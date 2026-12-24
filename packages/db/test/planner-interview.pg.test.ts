@@ -24,6 +24,12 @@ describe.skipIf(!enabled)('durable planner interview schema', () => {
       await c.query(`SET LOCAL search_path TO "${f.schema}", public`);
       await c.query(
         await readFile(
+          new URL('../migrations/0064_planning_manifest.down.sql', import.meta.url),
+          'utf8',
+        ),
+      );
+      await c.query(
+        await readFile(
           new URL('../migrations/0059_planner_scope_drafts.down.sql', import.meta.url),
           'utf8',
         ),

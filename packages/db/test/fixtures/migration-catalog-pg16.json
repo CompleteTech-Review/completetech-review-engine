@@ -265,6 +265,11 @@
       "version": "0063",
       "name": "0063_evidence_upload_admission.sql",
       "checksum": "65a835b4d7c09d2b183c56619899746d14fa8f7fbc915a75e8031b4249f94f61"
+    },
+    {
+      "version": "0064",
+      "name": "0064_planning_manifest.sql",
+      "checksum": "2dcaf709c8f6a9c7525a63bb70d8a18fd46015f413e004c920c19d24459803b2"
     }
   ],
   "catalog": [
@@ -575,6 +580,26 @@
     },
     {
       "kind": "array_type",
+      "name": "_planner_manifest_seals",
+      "definition": ["planner_manifest_seals", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_manifests",
+      "definition": ["planner_manifests", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_plan_approvals",
+      "definition": ["planner_plan_approvals", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_plan_items",
+      "definition": ["planner_plan_items", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
       "name": "_planner_receipts",
       "definition": ["planner_receipts", "ctr", null, null]
     },
@@ -612,6 +637,21 @@
       "kind": "array_type",
       "name": "_planner_sessions",
       "definition": ["planner_sessions", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_write_receipt_completions",
+      "definition": ["planner_write_receipt_completions", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_write_receipt_items",
+      "definition": ["planner_write_receipt_items", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_write_receipts",
+      "definition": ["planner_write_receipts", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -13572,6 +13612,627 @@
     },
     {
       "kind": "column",
+      "name": "planner_manifest_seals.created_at",
+      "definition": [
+        4,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_manifest_seals.manifest_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_manifest_seals.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_manifest_seals.transaction_id",
+      "definition": [
+        3,
+        "bigint",
+        true,
+        "txid_current()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_manifests.created_at",
+      "definition": [
+        5,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_manifests.draft_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_manifests.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        "gen_random_uuid()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_manifests.session_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_manifests.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_approvals.actor_id",
+      "definition": [
+        6,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_approvals.created_at",
+      "definition": [
+        11,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_approvals.draft_id",
+      "definition": [
+        5,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_approvals.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        "gen_random_uuid()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_approvals.manifest_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_approvals.permission",
+      "definition": [
+        7,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_approvals.permission_checked_at",
+      "definition": [
+        9,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_approvals.permission_source",
+      "definition": [
+        8,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_approvals.session_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_approvals.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_approvals.transaction_id",
+      "definition": [
+        10,
+        "bigint",
+        true,
+        "txid_current()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_items.action",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_items.expected_digest",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_items.expected_object_id",
+      "definition": [
+        7,
+        "text",
+        false,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_items.item_key",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_items.manifest_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_items.position",
+      "definition": [
+        4,
+        "integer",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_plan_items.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "planner_receipts.attempt_id",
       "definition": [
         4,
@@ -14953,6 +15614,443 @@
     {
       "kind": "column",
       "name": "planner_sessions.tenant_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipt_completions.created_at",
+      "definition": [
+        3,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipt_completions.receipt_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipt_completions.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipt_items.item_key",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipt_items.manifest_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipt_items.object_id",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipt_items.observed_at",
+      "definition": [
+        7,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipt_items.observed_digest",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipt_items.receipt_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipt_items.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipts.actor_id",
+      "definition": [
+        5,
+        "bigint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipts.approval_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipts.created_at",
+      "definition": [
+        9,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipts.id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        "gen_random_uuid()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipts.manifest_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipts.permission",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipts.permission_checked_at",
+      "definition": [
+        8,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipts.permission_source",
+      "definition": [
+        7,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_write_receipts.tenant_id",
       "definition": [
         2,
         "uuid",
@@ -24825,6 +25923,26 @@
     },
     {
       "kind": "composite_type",
+      "name": "planner_manifest_seals",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_manifests",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_plan_approvals",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_plan_items",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "planner_receipts",
       "definition": ["ctr", null, null]
     },
@@ -24861,6 +25979,21 @@
     {
       "kind": "composite_type",
       "name": "planner_sessions",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_write_receipt_completions",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_write_receipt_items",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_write_receipts",
       "definition": ["ctr", null, null]
     },
     {
@@ -29531,6 +30664,196 @@
     },
     {
       "kind": "constraint",
+      "name": "planner_manifest_seals.planner_manifest_seals_manifest_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (manifest_id, tenant_id) REFERENCES planner_manifests(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_manifest_seals.planner_manifest_seals_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, manifest_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_manifest_seals.planner_manifest_seals_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_manifests.planner_manifests_draft_id_session_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (draft_id, session_id, tenant_id) REFERENCES planner_drafts(id, session_id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_manifests.planner_manifests_id_tenant_id_key",
+      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_manifests.planner_manifests_id_tenant_id_session_id_draft_id_key",
+      "definition": ["UNIQUE (id, tenant_id, session_id, draft_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_manifests.planner_manifests_pkey",
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_manifests.planner_manifests_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_approvals.planner_plan_approvals_actor_id_check",
+      "definition": ["CHECK (actor_id > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_approvals.planner_plan_approvals_id_tenant_id_manifest_id_key",
+      "definition": ["UNIQUE (id, tenant_id, manifest_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_approvals.planner_plan_approvals_manifest_id_tenant_id_session_id_dr_fkey",
+      "definition": [
+        "FOREIGN KEY (manifest_id, tenant_id, session_id, draft_id) REFERENCES planner_manifests(id, tenant_id, session_id, draft_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_approvals.planner_plan_approvals_permission_check",
+      "definition": [
+        "CHECK (permission = ANY (ARRAY['admin'::text, 'maintain'::text, 'write'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_approvals.planner_plan_approvals_permission_source_check",
+      "definition": ["CHECK (permission_source = 'github_live'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_approvals.planner_plan_approvals_pkey",
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_approvals.planner_plan_approvals_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_approvals.planner_plan_approvals_tenant_id_manifest_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, manifest_id) REFERENCES planner_manifest_seals(tenant_id, manifest_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_items.planner_plan_items_action_check",
+      "definition": [
+        "CHECK (action = ANY (ARRAY['create'::text, 'update'::text, 'no_op'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_items.planner_plan_items_check",
+      "definition": [
+        "CHECK ((action = 'create'::text) = (expected_object_id IS NULL))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_items.planner_plan_items_expected_digest_check",
+      "definition": ["CHECK (expected_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_items.planner_plan_items_expected_object_id_check",
+      "definition": [
+        "CHECK (octet_length(expected_object_id) >= 1 AND octet_length(expected_object_id) <= 500 AND expected_object_id ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_items.planner_plan_items_item_key_check",
+      "definition": [
+        "CHECK (octet_length(item_key) >= 1 AND octet_length(item_key) <= 200 AND item_key ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_items.planner_plan_items_manifest_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (manifest_id, tenant_id) REFERENCES planner_manifests(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_items.planner_plan_items_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, manifest_id, item_key)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_items.planner_plan_items_position_check",
+      "definition": ["CHECK (\"position\" > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_items.planner_plan_items_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_plan_items.planner_plan_items_tenant_id_manifest_id_position_key",
+      "definition": ["UNIQUE (tenant_id, manifest_id, \"position\")", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "planner_receipts.planner_receipts_attempt_id_session_id_tenant_id_fkey",
       "definition": [
         "FOREIGN KEY (attempt_id, session_id, tenant_id) REFERENCES planner_attempts(id, session_id, tenant_id)",
@@ -30079,6 +31402,132 @@
       "kind": "constraint",
       "name": "planner_sessions.planner_sessions_tenant_id_repository_id_issue_number_key",
       "definition": ["UNIQUE (tenant_id, repository_id, issue_number)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipt_completions.planner_write_receipt_completions_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, receipt_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipt_completions.planner_write_receipt_completions_receipt_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (receipt_id, tenant_id) REFERENCES planner_write_receipts(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipt_completions.planner_write_receipt_completions_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipt_items.planner_write_receipt_items_object_id_check",
+      "definition": [
+        "CHECK (octet_length(object_id) >= 1 AND octet_length(object_id) <= 500 AND object_id ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipt_items.planner_write_receipt_items_observed_digest_check",
+      "definition": ["CHECK (observed_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipt_items.planner_write_receipt_items_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, receipt_id, item_key)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipt_items.planner_write_receipt_items_receipt_id_tenant_id_manifest__fkey",
+      "definition": [
+        "FOREIGN KEY (receipt_id, tenant_id, manifest_id) REFERENCES planner_write_receipts(id, tenant_id, manifest_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipt_items.planner_write_receipt_items_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipt_items.planner_write_receipt_items_tenant_id_manifest_id_item_key_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, manifest_id, item_key) REFERENCES planner_plan_items(tenant_id, manifest_id, item_key)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipt_items.planner_write_receipt_items_tenant_id_receipt_id_object_id_key",
+      "definition": ["UNIQUE (tenant_id, receipt_id, object_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipts.planner_write_receipts_actor_id_check",
+      "definition": ["CHECK (actor_id > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipts.planner_write_receipts_approval_id_tenant_id_manifest_id_fkey",
+      "definition": [
+        "FOREIGN KEY (approval_id, tenant_id, manifest_id) REFERENCES planner_plan_approvals(id, tenant_id, manifest_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipts.planner_write_receipts_id_tenant_id_key",
+      "definition": ["UNIQUE (id, tenant_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipts.planner_write_receipts_id_tenant_id_manifest_id_key",
+      "definition": ["UNIQUE (id, tenant_id, manifest_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipts.planner_write_receipts_permission_check",
+      "definition": [
+        "CHECK (permission = ANY (ARRAY['admin'::text, 'maintain'::text, 'write'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipts.planner_write_receipts_permission_source_check",
+      "definition": ["CHECK (permission_source = 'github_live'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipts.planner_write_receipts_pkey",
+      "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_write_receipts.planner_write_receipts_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -34393,6 +35842,16 @@
     },
     {
       "kind": "function",
+      "name": "validate_planning_evidence()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.validate_planning_evidence()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE found boolean; seal_tx bigint; n bigint; max_position integer;\nBEGIN\n  IF current_setting('transaction_isolation') <> 'read committed' THEN\n    RAISE EXCEPTION 'planning evidence requires read committed isolation' USING ERRCODE='25001';\n  END IF;\n  IF TG_TABLE_NAME = 'planner_manifests' THEN\n    EXECUTE format('SELECT transaction_id FROM %I.planner_scope_posts WHERE tenant_id=$1 AND draft_id=$2 AND kind=''seal''',TG_TABLE_SCHEMA)\n      INTO seal_tx USING NEW.tenant_id, NEW.draft_id;\n    IF seal_tx IS NULL OR seal_tx = txid_current() THEN\n      RAISE EXCEPTION 'manifest requires a committed scope seal';\n    END IF;\n  ELSIF TG_TABLE_NAME IN ('planner_plan_items','planner_manifest_seals') THEN\n    PERFORM pg_advisory_xact_lock(hashtextextended('planner-manifest:' || NEW.tenant_id::text || ':' || NEW.manifest_id::text,0));\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_manifest_seals WHERE tenant_id=$1 AND manifest_id=$2)',TG_TABLE_SCHEMA)\n      INTO found USING NEW.tenant_id,NEW.manifest_id;\n    IF found THEN RAISE EXCEPTION 'manifest is sealed'; END IF;\n    IF TG_TABLE_NAME = 'planner_manifest_seals' THEN\n      EXECUTE format('SELECT count(*),max(position) FROM %I.planner_plan_items WHERE tenant_id=$1 AND manifest_id=$2',TG_TABLE_SCHEMA)\n        INTO n,max_position USING NEW.tenant_id,NEW.manifest_id;\n      IF n = 0 OR n <> max_position THEN RAISE EXCEPTION 'manifest requires a nonempty contiguous item set'; END IF;\n      NEW.transaction_id := txid_current();\n    END IF;\n  ELSIF TG_TABLE_NAME = 'planner_plan_approvals' THEN\n    EXECUTE format('SELECT transaction_id FROM %I.planner_manifest_seals WHERE tenant_id=$1 AND manifest_id=$2',TG_TABLE_SCHEMA)\n      INTO seal_tx USING NEW.tenant_id,NEW.manifest_id;\n    IF seal_tx IS NULL OR seal_tx = txid_current() THEN RAISE EXCEPTION 'approval requires a committed manifest seal'; END IF;\n    NEW.transaction_id := txid_current();\n  ELSIF TG_TABLE_NAME = 'planner_write_receipts' THEN\n    EXECUTE format('SELECT transaction_id FROM %I.planner_plan_approvals WHERE tenant_id=$1 AND id=$2 AND manifest_id=$3',TG_TABLE_SCHEMA)\n      INTO seal_tx USING NEW.tenant_id,NEW.approval_id,NEW.manifest_id;\n    IF seal_tx IS NULL OR seal_tx = txid_current() THEN RAISE EXCEPTION 'receipt requires a committed approval'; END IF;\n  ELSIF TG_TABLE_NAME IN ('planner_write_receipt_items','planner_write_receipt_completions') THEN\n    PERFORM pg_advisory_xact_lock(hashtextextended('planner-receipt:' || NEW.tenant_id::text || ':' || NEW.receipt_id::text,0));\n    EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_write_receipt_completions WHERE tenant_id=$1 AND receipt_id=$2)',TG_TABLE_SCHEMA)\n      INTO found USING NEW.tenant_id,NEW.receipt_id;\n    IF found THEN RAISE EXCEPTION 'receipt is complete'; END IF;\n    IF TG_TABLE_NAME = 'planner_write_receipt_items' THEN\n      EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_plan_items WHERE tenant_id=$1 AND manifest_id=$2 AND item_key=$3 AND expected_digest=$4 AND (action=''create'' OR expected_object_id=$5))',TG_TABLE_SCHEMA)\n        INTO found USING NEW.tenant_id,NEW.manifest_id,NEW.item_key,NEW.observed_digest,NEW.object_id;\n      IF NOT found THEN RAISE EXCEPTION 'readback does not match planned item'; END IF;\n    ELSE\n      EXECUTE format('SELECT EXISTS (SELECT 1 FROM %1$I.planner_write_receipts r WHERE r.tenant_id=$1 AND r.id=$2 AND NOT EXISTS (SELECT 1 FROM %1$I.planner_plan_items p WHERE p.tenant_id=r.tenant_id AND p.manifest_id=r.manifest_id AND NOT EXISTS (SELECT 1 FROM %1$I.planner_write_receipt_items i WHERE i.tenant_id=r.tenant_id AND i.receipt_id=r.id AND i.manifest_id=p.manifest_id AND i.item_key=p.item_key)))',TG_TABLE_SCHEMA)\n        INTO found USING NEW.tenant_id,NEW.receipt_id;\n      IF NOT found THEN RAISE EXCEPTION 'receipt requires all planned readbacks'; END IF;\n    END IF;\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "webhook_consumer_route_sync()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.webhook_consumer_route_sync()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  EXECUTE pg_catalog.format(\n    'INSERT INTO %I.webhook_consumer_routes(reference_id,routing_tenant,app_namespace) VALUES($1,$2,$3)',\n    TG_TABLE_SCHEMA\n  ) USING NEW.id, NEW.tenant_id, NEW.app_namespace;\n  RETURN NULL;\nEND $function$\n",
@@ -37538,6 +38997,126 @@
     },
     {
       "kind": "index",
+      "name": "planner_manifest_seals_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_manifest_seals_pkey ON <fixture_schema>.planner_manifest_seals USING btree (tenant_id, manifest_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_manifests_id_tenant_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_manifests_id_tenant_id_key ON <fixture_schema>.planner_manifests USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_manifests_id_tenant_id_session_id_draft_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_manifests_id_tenant_id_session_id_draft_id_key ON <fixture_schema>.planner_manifests USING btree (id, tenant_id, session_id, draft_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_manifests_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_manifests_pkey ON <fixture_schema>.planner_manifests USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_plan_approvals_id_tenant_id_manifest_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_plan_approvals_id_tenant_id_manifest_id_key ON <fixture_schema>.planner_plan_approvals USING btree (id, tenant_id, manifest_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_plan_approvals_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_plan_approvals_pkey ON <fixture_schema>.planner_plan_approvals USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_plan_items_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_plan_items_pkey ON <fixture_schema>.planner_plan_items USING btree (tenant_id, manifest_id, item_key)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_plan_items_tenant_id_manifest_id_position_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_plan_items_tenant_id_manifest_id_position_key ON <fixture_schema>.planner_plan_items USING btree (tenant_id, manifest_id, \"position\")",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "planner_receipts_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX planner_receipts_id_tenant_id_key ON <fixture_schema>.planner_receipts USING btree (id, tenant_id)",
@@ -37736,6 +39315,96 @@
       "name": "planner_sessions_tenant_id_repository_id_issue_number_key",
       "definition": [
         "CREATE UNIQUE INDEX planner_sessions_tenant_id_repository_id_issue_number_key ON <fixture_schema>.planner_sessions USING btree (tenant_id, repository_id, issue_number)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_write_receipt_completions_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_write_receipt_completions_pkey ON <fixture_schema>.planner_write_receipt_completions USING btree (tenant_id, receipt_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_write_receipt_items_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_write_receipt_items_pkey ON <fixture_schema>.planner_write_receipt_items USING btree (tenant_id, receipt_id, item_key)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_write_receipt_items_tenant_id_receipt_id_object_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_write_receipt_items_tenant_id_receipt_id_object_id_key ON <fixture_schema>.planner_write_receipt_items USING btree (tenant_id, receipt_id, object_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_write_receipts_id_tenant_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_write_receipts_id_tenant_id_key ON <fixture_schema>.planner_write_receipts USING btree (id, tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_write_receipts_id_tenant_id_manifest_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_write_receipts_id_tenant_id_manifest_id_key ON <fixture_schema>.planner_write_receipts USING btree (id, tenant_id, manifest_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_write_receipts_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_write_receipts_pkey ON <fixture_schema>.planner_write_receipts USING btree (id)",
         true,
         true,
         true,
@@ -50449,6 +52118,443 @@
     },
     {
       "kind": "index_column",
+      "name": "planner_manifest_seals_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_manifest_seals_pkey.2",
+      "definition": [
+        "manifest_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_manifests_id_tenant_id_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_manifests_id_tenant_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_manifests_id_tenant_id_session_id_draft_id_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_manifests_id_tenant_id_session_id_draft_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_manifests_id_tenant_id_session_id_draft_id_key.3",
+      "definition": [
+        "session_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_manifests_id_tenant_id_session_id_draft_id_key.4",
+      "definition": [
+        "draft_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_manifests_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_plan_approvals_id_tenant_id_manifest_id_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_plan_approvals_id_tenant_id_manifest_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_plan_approvals_id_tenant_id_manifest_id_key.3",
+      "definition": [
+        "manifest_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_plan_approvals_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_plan_items_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_plan_items_pkey.2",
+      "definition": [
+        "manifest_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_plan_items_pkey.3",
+      "definition": [
+        "item_key",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_plan_items_tenant_id_manifest_id_position_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_plan_items_tenant_id_manifest_id_position_key.2",
+      "definition": [
+        "manifest_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_plan_items_tenant_id_manifest_id_position_key.3",
+      "definition": [
+        "position",
+        "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "planner_receipts_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -51189,6 +53295,328 @@
       "definition": [
         "issue_number",
         "integer",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_write_receipt_completions_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_write_receipt_completions_pkey.2",
+      "definition": [
+        "receipt_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_write_receipt_items_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_write_receipt_items_pkey.2",
+      "definition": [
+        "receipt_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_write_receipt_items_pkey.3",
+      "definition": [
+        "item_key",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_write_receipt_items_tenant_id_receipt_id_object_id_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_write_receipt_items_tenant_id_receipt_id_object_id_key.2",
+      "definition": [
+        "receipt_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_write_receipt_items_tenant_id_receipt_id_object_id_key.3",
+      "definition": [
+        "object_id",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_write_receipts_id_tenant_id_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_write_receipts_id_tenant_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_write_receipts_id_tenant_id_manifest_id_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_write_receipts_id_tenant_id_manifest_id_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_write_receipts_id_tenant_id_manifest_id_key.3",
+      "definition": [
+        "manifest_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_write_receipts_pkey.1",
+      "definition": [
+        "id",
+        "uuid",
         false,
         "",
         "",
@@ -60439,6 +62867,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"planner_drafts\", \"planner_manifests_draft_id_session_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_drafts\", \"planner_manifests_draft_id_session_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"planner_drafts\", \"planner_scope_drafts_draft_id_session_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -60849,6 +63287,156 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"planner_manifest_seals\", \"planner_manifest_seals_manifest_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_manifest_seals\", \"planner_manifest_seals_manifest_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_manifest_seals\", \"planner_manifest_seals_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_manifest_seals\", \"planner_manifest_seals_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_manifest_seals\", \"planner_plan_approvals_tenant_id_manifest_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_manifest_seals\", \"planner_plan_approvals_tenant_id_manifest_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_manifests\", \"planner_manifest_seals_manifest_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_manifests\", \"planner_manifest_seals_manifest_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_manifests\", \"planner_manifests_draft_id_session_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_manifests\", \"planner_manifests_draft_id_session_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_manifests\", \"planner_manifests_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_manifests\", \"planner_manifests_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_manifests\", \"planner_plan_approvals_manifest_id_tenant_id_session_id_dr_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_manifests\", \"planner_plan_approvals_manifest_id_tenant_id_session_id_dr_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_manifests\", \"planner_plan_items_manifest_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_manifests\", \"planner_plan_items_manifest_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_plan_approvals\", \"planner_plan_approvals_manifest_id_tenant_id_session_id_dr_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_plan_approvals\", \"planner_plan_approvals_manifest_id_tenant_id_session_id_dr_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_plan_approvals\", \"planner_plan_approvals_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_plan_approvals\", \"planner_plan_approvals_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_plan_approvals\", \"planner_plan_approvals_tenant_id_manifest_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_plan_approvals\", \"planner_plan_approvals_tenant_id_manifest_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_plan_approvals\", \"planner_write_receipts_approval_id_tenant_id_manifest_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_plan_approvals\", \"planner_write_receipts_approval_id_tenant_id_manifest_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_plan_items\", \"planner_plan_items_manifest_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_plan_items\", \"planner_plan_items_manifest_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_plan_items\", \"planner_plan_items_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_plan_items\", \"planner_plan_items_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_plan_items\", \"planner_write_receipt_items_tenant_id_manifest_id_item_key_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_plan_items\", \"planner_write_receipt_items_tenant_id_manifest_id_item_key_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"planner_receipts\", \"planner_receipts_attempt_id_session_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -61155,6 +63743,96 @@
     {
       "kind": "internal_trigger",
       "name": "[\"planner_sessions\", \"planner_sessions_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipt_completions\", \"planner_write_receipt_completions_receipt_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipt_completions\", \"planner_write_receipt_completions_receipt_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipt_completions\", \"planner_write_receipt_completions_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipt_completions\", \"planner_write_receipt_completions_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipt_items\", \"planner_write_receipt_items_receipt_id_tenant_id_manifest__fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipt_items\", \"planner_write_receipt_items_receipt_id_tenant_id_manifest__fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipt_items\", \"planner_write_receipt_items_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipt_items\", \"planner_write_receipt_items_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipt_items\", \"planner_write_receipt_items_tenant_id_manifest_id_item_key_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipt_items\", \"planner_write_receipt_items_tenant_id_manifest_id_item_key_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipts\", \"planner_write_receipt_completions_receipt_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipts\", \"planner_write_receipt_completions_receipt_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipts\", \"planner_write_receipt_items_receipt_id_tenant_id_manifest__fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipts\", \"planner_write_receipt_items_receipt_id_tenant_id_manifest__fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipts\", \"planner_write_receipts_approval_id_tenant_id_manifest_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipts\", \"planner_write_receipts_approval_id_tenant_id_manifest_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipts\", \"planner_write_receipts_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_write_receipts\", \"planner_write_receipts_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
@@ -62689,6 +65367,46 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_manifest_seals_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_manifest_seals_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_manifests_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_manifests_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_plan_approvals_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_plan_approvals_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_plan_items_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_plan_items_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"tenants\", \"planner_receipts_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -62765,6 +65483,36 @@
     {
       "kind": "internal_trigger",
       "name": "[\"tenants\", \"planner_sessions_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_write_receipt_completions_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_write_receipt_completions_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_write_receipt_items_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_write_receipt_items_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_write_receipts_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_write_receipts_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
@@ -64971,6 +67719,102 @@
     },
     {
       "kind": "policy",
+      "name": "planner_manifest_seals.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_manifest_seals.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_manifests.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_manifests.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_plan_approvals.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_plan_approvals.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_plan_items.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_plan_items.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "planner_receipts.ctr_tenant_access",
       "definition": [
         "*",
@@ -65152,6 +67996,78 @@
     {
       "kind": "policy",
       "name": "planner_sessions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_write_receipt_completions.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_write_receipt_completions.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_write_receipt_items.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_write_receipt_items.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_write_receipts.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_write_receipts.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -67335,6 +70251,86 @@
     },
     {
       "kind": "relation",
+      "name": "planner_manifest_seals",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_manifests",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_plan_approvals",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_plan_items",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "planner_receipts",
       "definition": [
         "r",
@@ -67476,6 +70472,66 @@
     {
       "kind": "relation",
       "name": "planner_sessions",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_write_receipt_completions",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_write_receipt_items",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_write_receipts",
       "definition": [
         "r",
         null,
@@ -69576,6 +72632,114 @@
     },
     {
       "kind": "trigger",
+      "name": "planner_manifest_seals.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_manifest_seals FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_manifest_seals.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_manifest_seals FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_manifest_seals.validate_planning_evidence",
+      "definition": [
+        "CREATE TRIGGER validate_planning_evidence BEFORE INSERT ON planner_manifest_seals FOR EACH ROW EXECUTE FUNCTION validate_planning_evidence()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_manifests.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_manifests FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_manifests.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_manifests FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_manifests.validate_planning_evidence",
+      "definition": [
+        "CREATE TRIGGER validate_planning_evidence BEFORE INSERT ON planner_manifests FOR EACH ROW EXECUTE FUNCTION validate_planning_evidence()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_plan_approvals.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_plan_approvals FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_plan_approvals.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_plan_approvals FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_plan_approvals.validate_planning_evidence",
+      "definition": [
+        "CREATE TRIGGER validate_planning_evidence BEFORE INSERT ON planner_plan_approvals FOR EACH ROW EXECUTE FUNCTION validate_planning_evidence()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_plan_items.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_plan_items FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_plan_items.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_plan_items FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_plan_items.validate_planning_evidence",
+      "definition": [
+        "CREATE TRIGGER validate_planning_evidence BEFORE INSERT ON planner_plan_items FOR EACH ROW EXECUTE FUNCTION validate_planning_evidence()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "planner_receipts.planner_receipts_identity",
       "definition": [
         "CREATE TRIGGER planner_receipts_identity BEFORE INSERT OR DELETE OR UPDATE ON planner_receipts FOR EACH ROW EXECUTE FUNCTION preserve_planner_receipt()",
@@ -69759,6 +72923,87 @@
       "name": "planner_sessions.prevent_truncate",
       "definition": [
         "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_sessions FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_write_receipt_completions.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_write_receipt_completions FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_write_receipt_completions.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_write_receipt_completions FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_write_receipt_completions.validate_planning_evidence",
+      "definition": [
+        "CREATE TRIGGER validate_planning_evidence BEFORE INSERT ON planner_write_receipt_completions FOR EACH ROW EXECUTE FUNCTION validate_planning_evidence()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_write_receipt_items.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_write_receipt_items FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_write_receipt_items.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_write_receipt_items FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_write_receipt_items.validate_planning_evidence",
+      "definition": [
+        "CREATE TRIGGER validate_planning_evidence BEFORE INSERT ON planner_write_receipt_items FOR EACH ROW EXECUTE FUNCTION validate_planning_evidence()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_write_receipts.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_write_receipts FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_write_receipts.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_write_receipts FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_write_receipts.validate_planning_evidence",
+      "definition": [
+        "CREATE TRIGGER validate_planning_evidence BEFORE INSERT ON planner_write_receipts FOR EACH ROW EXECUTE FUNCTION validate_planning_evidence()",
         "O",
         null
       ]

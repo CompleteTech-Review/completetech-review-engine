@@ -82,6 +82,7 @@ export default mergeConfig(databaseConfig, {
       'test/planner-interview.pg.test.ts',
       'test/planner-scope-drafts.test.ts',
       'test/planner-store.test.ts',
+      'test/planning-manifest.pg.test.ts',
       'test/preset-version.acceptance.test.ts',
       'test/processing-keys.test.ts',
       'test/publication-constraints.pg.test.ts',

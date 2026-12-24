@@ -226,6 +226,48 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'One immutable app-bound planning session per tenant repository issue.',
   },
   {
+    table: 'planner_manifests',
+    mechanism: 'natural_key',
+    keyColumns: ['id'],
+    note: 'Retain the caller-assigned manifest UUID and compare its tenant, session and exact draft on retry.',
+  },
+  {
+    table: 'planner_plan_items',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'manifest_id', 'item_key'],
+    note: 'Ordered immutable items are unique by key and position before sealing.',
+  },
+  {
+    table: 'planner_manifest_seals',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'manifest_id'],
+    note: 'A seal freezes one complete item set.',
+  },
+  {
+    table: 'planner_plan_approvals',
+    mechanism: 'natural_key',
+    keyColumns: ['id'],
+    note: 'An approval UUID pins one sealed manifest, draft, actor and permission observation.',
+  },
+  {
+    table: 'planner_write_receipts',
+    mechanism: 'natural_key',
+    keyColumns: ['id'],
+    note: 'Reuse the receipt UUID for the same operation and compare the approval and permission evidence on retry.',
+  },
+  {
+    table: 'planner_write_receipt_items',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'receipt_id', 'item_key'],
+    note: 'One readback per item and object within the receipt.',
+  },
+  {
+    table: 'planner_write_receipt_completions',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'receipt_id'],
+    note: 'A single completion freezes all matching readbacks.',
+  },
+  {
     table: 'planner_scope_drafts',
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'draft_id'],
