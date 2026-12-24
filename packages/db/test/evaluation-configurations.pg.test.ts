@@ -130,6 +130,14 @@ describe.skipIf(!enabled)('evaluation configuration identity in PostgreSQL', () 
       await owner.query(sql('0051_evaluation_configuration_references.sql'));
       await owner.query('COMMIT');
       expect(await store.read({ tenantId, runId: request.runId })).toMatchObject({ configuration });
+      expect(
+        await store.baseline(
+          tenantId,
+          request.runId,
+          request.corpusDigest,
+          request.configurationDigest,
+        ),
+      ).toMatchObject({ configuration });
     } finally {
       await owner.query('ROLLBACK');
       owner.release();
@@ -280,6 +288,38 @@ describe.skipIf(!enabled)('evaluation configuration identity in PostgreSQL', () 
         message: 'evaluation baseline configuration mismatch',
       });
       await owner.query('ROLLBACK');
+      // A standalone run can carry a forged digest when inserted directly; baseline
+      // lookup must verify its JSON even without a pinned child run.
+      const forgedRunId = randomUUID();
+      await owner.query('BEGIN');
+      await owner.query(
+        "SELECT set_config('search_path', $1, true), set_config('app.tenant_id', $2, true)",
+        [`"${fixture.schema}"`, tenantId],
+      );
+      await owner.query(
+        `INSERT INTO eval_runs (tenant_id, run_id, corpus_digest, configuration_digest, configuration,
+          runtime_provenance, lease_until)
+         VALUES ($1,$2,$3,$4,$5,$6,clock_timestamp()+interval '30 seconds')`,
+        [
+          tenantId,
+          forgedRunId,
+          request.corpusDigest,
+          request.configurationDigest,
+          other,
+          request.runtimeProvenance,
+        ],
+      );
+      await owner.query('COMMIT');
+      await store.finish({
+        tenantId,
+        runId: forgedRunId,
+        epoch: '1',
+        outcome,
+        results: [cleanResult],
+      });
+      await expect(
+        store.baseline(tenantId, forgedRunId, request.corpusDigest, request.configurationDigest),
+      ).rejects.toMatchObject({ reason: 'invalid_baseline' });
       await owner.query('BEGIN');
       await owner.query("SELECT set_config('search_path', $1, true)", [`"${fixture.schema}"`]);
       const down = readFileSync(

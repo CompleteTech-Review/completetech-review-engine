@@ -726,6 +726,15 @@ export function openEvaluationStore(database: TenantDatabase) {
           );
           const row = found.rows[0];
           if (!row) return null;
+          // A direct SQL writer can supply a digest unrelated to the stored JSON.
+          // Verify the same canonical identity used at begin before returning a baseline.
+          try {
+            if (evaluationDocumentDigest(row.configuration) !== configurationDigest) return null;
+          } catch (error) {
+            if (error instanceof EvaluationStoreError && error.reason === 'invalid_input')
+              return null;
+            throw error;
+          }
           const results = await q.query<{ result: EvaluationCaseResult }>(
             'SELECT result FROM eval_results WHERE tenant_id=$1 AND run_id=$2 ORDER BY case_id COLLATE "C"',
             [tenantId, runId],
