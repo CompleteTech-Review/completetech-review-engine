@@ -731,70 +731,12 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       new URL('../migrations/0023_durable_webhook_ingress.down.sql', import.meta.url),
       'utf8',
     );
-    const evaluationInverse = readFileSync(
-      new URL('../migrations/0041_evaluation_runtime.down.sql', import.meta.url),
-      'utf8',
-    );
-    const baseRefInverse = readFileSync(
-      new URL('../migrations/0044_snapshot_base_ref.down.sql', import.meta.url),
-      'utf8',
-    );
-    const grantInverse = readFileSync(
-      new URL('../migrations/0045_model_use_grants.down.sql', import.meta.url),
-      'utf8',
-    );
-    const configBindingInverse = readFileSync(
-      new URL('../migrations/0046_base_config_binding.down.sql', import.meta.url),
-      'utf8',
-    );
-    const spendCapsInverse = readFileSync(
-      new URL('../migrations/0049_spend_caps.down.sql', import.meta.url),
-      'utf8',
-    );
-    const paymentRetentionInverse = readFileSync(
-      new URL('../migrations/0048_payment_event_retention.down.sql', import.meta.url),
-      'utf8',
-    );
-    const changeAreaInverse = readFileSync(
-      new URL('../migrations/0047_review_run_change_areas.down.sql', import.meta.url),
-      'utf8',
-    );
-    const poolInverse = readFileSync(
-      new URL('../migrations/0042_model_pools_and_tiers.down.sql', import.meta.url),
-      'utf8',
-    );
-    const registryInverse = readFileSync(
-      new URL('../migrations/0040_model_registry.down.sql', import.meta.url),
-      'utf8',
-    );
-    const evidenceInverse = readFileSync(
-      new URL('../migrations/0039_evidence_artifacts.down.sql', import.meta.url),
-      'utf8',
-    );
-    const plannerInverse = readFileSync(
-      new URL('../migrations/0037_planner_comment_runtime.down.sql', import.meta.url),
-      'utf8',
-    );
-    const identityInverse = readFileSync(
-      new URL('../migrations/0036_identity_sessions.down.sql', import.meta.url),
-      'utf8',
-    );
-    const handoffInverse = readFileSync(
-      new URL('../migrations/0035_workflow_handoff.down.sql', import.meta.url),
-      'utf8',
-    );
-    const lifecycleInverse = readFileSync(
-      new URL('../migrations/0034_installation_lifecycle.down.sql', import.meta.url),
-      'utf8',
-    );
-    const snapshotInverse = readFileSync(
-      new URL('../migrations/0028_immutable_commit_snapshots.down.sql', import.meta.url),
-      'utf8',
-    );
-    const executionInverse = readFileSync(
-      new URL('../migrations/0024_review_execution_evidence.down.sql', import.meta.url),
-      'utf8',
-    );
+    const laterInverses = discoverMigrations(migrations)
+      .filter(({ version }) => version > '0023')
+      .reverse()
+      .map(({ name }) =>
+        readFileSync(join(migrations, name.replace(/\.sql$/, '.down.sql')), 'utf8'),
+      );
     const owner = String(fixture.worker.options.user).replaceAll('"', '""');
     const target = `inverse_${randomUUID().replaceAll('-', '')}`;
     const tenant = randomUUID();
@@ -922,22 +864,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         await client.query(`SET LOCAL search_path TO "${target}", public`);
         // Reverse the full later chain in order. Each inverse retains its guard.
         // A rejected 0023 downgrade rolls every preceding inverse back atomically.
-        await client.query(spendCapsInverse);
-        await client.query(paymentRetentionInverse);
-        await client.query(changeAreaInverse);
-        await client.query(configBindingInverse);
-        await client.query(grantInverse);
-        await client.query(baseRefInverse);
-        await client.query(poolInverse);
-        await client.query(evaluationInverse);
-        await client.query(registryInverse);
-        await client.query(evidenceInverse);
-        await client.query(plannerInverse);
-        await client.query(identityInverse);
-        await client.query(handoffInverse);
-        await client.query(lifecycleInverse);
-        await client.query(snapshotInverse);
-        await client.query(executionInverse);
+        for (const sql of laterInverses) await client.query(sql);
         if (scenario === 'roundtrip') {
           await client.query(inverse);
           await client.query('COMMIT');
@@ -1252,6 +1179,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         '0050',
         '0051',
         '0052',
+        '0053',
       ]);
       expect(
         (

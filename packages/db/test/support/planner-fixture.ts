@@ -89,6 +89,23 @@ export async function startPlannerFixture() {
         'GRANT SELECT,INSERT,UPDATE,DELETE ON ' + table(name) + ' TO planner_fixture_service',
       );
     }
+    for (const name of [
+      'planner_interviews',
+      'planner_interview_engagements',
+      'planner_interview_rounds',
+      'planner_interview_questions',
+      'planner_interview_options',
+      'planner_interview_round_seals',
+      'planner_interview_observations',
+      'planner_interview_answers',
+    ]) {
+      await postgres.admin.query(
+        'GRANT SELECT,INSERT ON ' + table(name) + ' TO planner_fixture_service',
+      );
+    }
+    await postgres.admin.query(
+      'GRANT SELECT ON ' + table('planner_interview_completions') + ' TO planner_fixture_service',
+    );
     const url = new URL('postgresql://localhost/postgres');
     url.username = 'planner_fixture_service';
     url.password = password;
@@ -208,6 +225,7 @@ export async function startPlannerFixture() {
       projectionTransform?: (payload: Record<string, unknown>) => Record<string, unknown>;
       eventHeader?: string;
       contentType?: string;
+      updatedAt?: string;
     }) {
       const binding = options.binding;
       const issueNumber = options.issueNumber ?? 7;
@@ -227,6 +245,7 @@ export async function startPlannerFixture() {
         comment: {
           id: commentId,
           body: options.body,
+          ...(options.updatedAt ? { updated_at: options.updatedAt } : {}),
           user: { id: authorId, login: 'fixture-author', type: userType },
         },
         sender: { id: senderId, login: 'fixture-author', type: senderType },
