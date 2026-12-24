@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./interview-rubrics": {
+      "types": "./dist/interview-rubrics.d.ts",
+      "default": "./dist/interview-rubrics.js"
     }
   },
   "files": [
