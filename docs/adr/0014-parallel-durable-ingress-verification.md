@@ -8,7 +8,10 @@
 - **Tracking issue:** #1266, #1277, #1296, #1297, #1278, #1279 (Epic #1262; cross-ref #3, #195, #751, #1171; `CTR-OPS-003`)
 
 The implemented gate now runs the direct and finite-send-latency profiles on
-separate runners. Both feed the required verification check. The current jobs
+separate runners. Both feed the required verification check. The webhook queue
+Terraform validation now runs once on the existing policy job in parallel
+with the workspace checks. The aggregate requires all four jobs to succeed.
+The original timing estimates below describe the earlier layout. The current jobs
 and their responsibilities are documented in the [branch-protection runbook](../operations/branch-protection.md).
 
 ## Authority and context

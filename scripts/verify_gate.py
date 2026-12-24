@@ -14,22 +14,23 @@ VERIFY_CONTEXT = "Lint, typecheck, test, build"
 
 VERIFY_AGGREGATE = {
     "name": VERIFY_CONTEXT,
-    "needs": ["verify-core", "durable-ingress", "durable-ingress-latency"],
+    "needs": ["verify-core", "durable-ingress", "durable-ingress-latency", "policy-examples"],
     "if": "${{ always() }}",
     "runs-on": "ubuntu-24.04",
     "timeout-minutes": 10,
     "steps": [
         {
-            "name": "Require core verification and durable ingress success",
+            "name": "Require workspace, ingress and policy checks",
             "shell": "bash",
             "env": {
                 "VERIFY_CORE_RESULT": "${{ needs.verify-core.result }}",
                 "DURABLE_INGRESS_RESULT": "${{ needs.durable-ingress.result }}",
                 "DURABLE_INGRESS_LATENCY_RESULT": "${{ needs.durable-ingress-latency.result }}",
+                "POLICY_EXAMPLES_RESULT": "${{ needs.policy-examples.result }}",
             },
             "run": (
                 'test "$VERIFY_CORE_RESULT" = success && test "$DURABLE_INGRESS_RESULT" = success '
-                '&& test "$DURABLE_INGRESS_LATENCY_RESULT" = success\n'
+                '&& test "$DURABLE_INGRESS_LATENCY_RESULT" = success && test "$POLICY_EXAMPLES_RESULT" = success\n'
             ),
         }
     ],
@@ -84,17 +85,6 @@ VERIFY_CORE_JOB = {
     "env": OWNED_ENV,
     "steps": [
         COMMON_SETUP[0],
-        {
-            "name": "Validate webhook queue module",
-            "run": (
-                'curl --retry 3 --retry-connrefused -fsSLo "$RUNNER_TEMP/terraform.zip" '
-                "https://releases.hashicorp.com/terraform/1.14.3/terraform_1.14.3_linux_amd64.zip\n"
-                'echo "178b2a602251bb68b94732aceca2cc1023d87597cb83dba92cab31b6689edb4d  '
-                '$RUNNER_TEMP/terraform.zip" | sha256sum -c -\n'
-                'unzip -j "$RUNNER_TEMP/terraform.zip" terraform -d "$RUNNER_TEMP/terraform-bin"\n'
-                'PATH="$RUNNER_TEMP/terraform-bin:$PATH" infra/terraform/webhook-queue-validation/check.sh\n'
-            ),
-        },
         *COMMON_SETUP[1:],
         TURBO_CACHE_STEP,
         {"name": "Check formatting", "run": "pnpm format:check"},
@@ -201,7 +191,41 @@ DURABLE_INGRESS_JOB = {
     ],
 }
 
+POLICY_EXAMPLES_JOB = {
+    "name": "OPA policy examples",
+    "runs-on": "ubuntu-24.04",
+    "timeout-minutes": 15,
+    "steps": [
+        COMMON_SETUP[0],
+        {
+            "name": "Validate webhook queue module",
+            "run": (
+                'curl --retry 3 --retry-connrefused -fsSLo "$RUNNER_TEMP/terraform.zip" '
+                "https://releases.hashicorp.com/terraform/1.14.3/terraform_1.14.3_linux_amd64.zip\n"
+                'echo "178b2a602251bb68b94732aceca2cc1023d87597cb83dba92cab31b6689edb4d  '
+                '$RUNNER_TEMP/terraform.zip" | sha256sum -c -\n'
+                'unzip -j "$RUNNER_TEMP/terraform.zip" terraform -d "$RUNNER_TEMP/terraform-bin"\n'
+                'PATH="$RUNNER_TEMP/terraform-bin:$PATH" infra/terraform/webhook-queue-validation/check.sh\n'
+            ),
+        },
+        {
+            "name": "Install OPA",
+            "run": (
+                'mkdir -p "$RUNNER_TEMP/opa-bin"\n'
+                "curl --retry 3 --retry-connrefused -fsSL --proto '=https' --tlsv1.2 \\\n"
+                '  -o "$RUNNER_TEMP/opa-bin/opa" \\\n'
+                "  https://github.com/open-policy-agent/opa/releases/download/v1.12.3/opa_linux_amd64_static\n"
+                'echo "4bc84eb39209026afe368b6b8a7be3574c67ca5f98d61dd32532cb38426344e0  $RUNNER_TEMP/opa-bin/opa" | sha256sum --check -\n'
+                'chmod +x "$RUNNER_TEMP/opa-bin/opa"\n'
+            ),
+        },
+        {"name": "Test policy examples", "run": 'OPA_BIN="$RUNNER_TEMP/opa-bin/opa" bash scripts/test-policies.sh\n'},
+    ],
+}
+
+
 VERIFY_PREREQUISITES = {
+    "policy-examples": POLICY_EXAMPLES_JOB,
     "verify-core": VERIFY_CORE_JOB,
     "durable-ingress": DURABLE_INGRESS_JOB,
     "durable-ingress-latency": {
