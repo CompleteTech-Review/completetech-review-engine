@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { OwnedSequencer } from './duration-sequencer.js';
 
 export default defineConfig({
   resolve: {
@@ -14,6 +15,7 @@ export default defineConfig({
     },
   },
   test: {
+    sequence: { sequencer: OwnedSequencer },
     environment: 'node',
     // Runs once before test workers can create or drop their temporary schemas.
     globalSetup: ['./test/support/database-preflight.ts'],

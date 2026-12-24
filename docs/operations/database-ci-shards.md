@@ -11,8 +11,8 @@ are unchanged.
 The service jobs (`database-work` and `database-work-2`) run
 `vitest.service.config.ts` with `--maxWorkers=2 --shard=1/2` and
 `--maxWorkers=2 --shard=2/2`. The required owned shards run the full database
-suite. The service config excludes 90 files covered there. These include
-44 isolated suites and 37 unit and diagnostic suites that exercise pure
+suite. The service config excludes 99 files covered there. These include
+51 isolated suites and 39 unit and diagnostic suites that exercise pure
 functions, mocks or synthetic subprocesses without using the service.
 Eight more suites enable their tests only in the owned fixture environment.
 The idempotency audit runs in a separate service step.
@@ -101,6 +101,34 @@ confirmed owned-cluster disposal.
 - Unsharded local `pnpm --filter @ctr/db verify:owned` (without `--shard`) remains
   unchanged and runs all seven phases with the complete unsharded suite.
 
+### Owned shard timing
+
+The owned suite has a separate [duration table](../../packages/db/owned-durations.json).
+The service suite excludes most of those files and runs different fixture modes.
+Before this change, Vitest divided the owned files by a hash of their paths.
+In [run 51646372787](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/51646372787)
+the two owned verification commands took 89.74 and 158.79 seconds. The first
+runner also performs the serial checks listed above. Allow four seconds for
+that work, based on the phase totals in that run and runs 51645636626,
+51646209027 and 51644709247.
+
+For two shards, order files by decreasing measured time and break ties by
+repository path relative to the database package. Send each file to the
+less loaded shard, starting with eight seconds of worker time on shard one
+to account for the two workers. Each shard gets at least one file when
+two or more exist. An unmeasured owned file gets a two-second estimate.
+Other shard counts use Vitest's default. The service suite uses the same
+algorithm with its own estimates and serial checks.
+
+The initial owned estimates are local PostgreSQL 16 measurements of the
+106 files on `dc6deeb9`. To refresh, run unsharded `verify:owned` with two
+workers and capture Vitest's per-file results at the end of the test phase.
+Use only the discovered source files and the timestamp of that invocation.
+Exclude temporary diagnostic fixtures and subsequent idempotency or service
+invocations. Use the median elapsed milliseconds per file, rounded to at least
+one millisecond. These estimates guide scheduling. Compare both hosted job
+durations and the complete check run before claiming a speedup.
+
 Run the offline selection and dispatch regression from the repository root after
 the frozen dependency install:
 
@@ -117,9 +145,10 @@ cover every test file and the service shards cover every file outside the
 reviewed exclusions. Removing or renaming an excluded suite fails the proof until
 its coverage is reconciled. It checks the PostgreSQL preflight on both configs
 and the presence of the `CTR_FIXTURE_TESTS`-gated suites in the shard union.
-Each configured sequencer must select nonempty, disjoint shards. The service
-partition must also reproduce the weighted assignment under reversed discovery
-order and balance the measured load including smoke checks.
+Each configured sequencer must select nonempty, disjoint shards, reproduce
+the assignment under reversed discovery order and balance the measured load
+including serial checks. The owned discovery test also inserts an untimed
+file and verifies the default behavior for three shards.
 A separate private temporary package runs real Vitest CLI shards against
 passing synthetic assertions, including nested paths and whitespace in filenames.
 Markers prove each file executes exactly once in the expected shard. A deliberately

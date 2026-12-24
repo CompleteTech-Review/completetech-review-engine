@@ -1,6 +1,7 @@
 import { Worker } from 'node:worker_threads';
 import type { MockReviewResult, ReviewInput } from './types.js';
 import type { DryRunPayload } from './publisher.js';
+import type { MockFindingObservation } from './mock-gateway.js';
 
 export interface MockStageResult {
   readonly executionStatus: 'completed' | 'failed' | 'cancelled' | 'timed_out';
@@ -11,6 +12,7 @@ export interface MockStageResult {
     readonly reason?: 'execution_failed' | 'cancelled' | 'deadline_exceeded';
     readonly result?: MockReviewResult;
     readonly publication?: DryRunPayload;
+    readonly observations?: readonly MockFindingObservation[];
   };
 }
 
@@ -70,6 +72,24 @@ export function executeMockStage(
   timeoutMs: number,
   signal?: AbortSignal,
 ): Promise<MockStageResult> {
+  return executeStage(input, timeoutMs, signal, false);
+}
+
+/** Run the same bounded worker with explicit producer observations. */
+export function executeObservedMockStage(
+  input: ReviewInput,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<MockStageResult> {
+  return executeStage(input, timeoutMs, signal, true);
+}
+
+function executeStage(
+  input: ReviewInput,
+  timeoutMs: number,
+  signal: AbortSignal | undefined,
+  observed: boolean,
+): Promise<MockStageResult> {
   let snapshot: ReviewInput;
   let headSha = '';
   const failure = (executionStatus: 'failed' | 'cancelled' | 'timed_out'): MockStageResult => ({
@@ -106,7 +126,7 @@ export function executeMockStage(
           import.meta.url,
         ),
         {
-          workerData: snapshot,
+          workerData: observed ? { mode: 'observed-mock-v1', input: snapshot } : snapshot,
           execArgv: [],
           env: {},
           resourceLimits: { maxOldGenerationSizeMb: 256 },
@@ -146,7 +166,11 @@ export function executeMockStage(
     worker.once('exit', () => finish(failure('failed')));
     worker.once(
       'message',
-      (message: { result?: MockReviewResult; publication?: DryRunPayload }) => {
+      (message: {
+        result?: MockReviewResult;
+        publication?: DryRunPayload;
+        observations?: readonly MockFindingObservation[];
+      }) => {
         // Thread code is fixed platform code. Check cross-boundary identity nonetheless.
         const result = message?.result;
         const publication = message?.publication;
@@ -160,7 +184,13 @@ export function executeMockStage(
           publication.headSha !== snapshot.headSha ||
           result.execution?.status !== 'completed' ||
           !['blocking', 'non_blocking', 'incomplete'].includes(result.decision?.outcome) ||
-          publication.dryRun !== true
+          publication.dryRun !== true ||
+          (observed &&
+            (!Array.isArray(message.observations) ||
+              message.observations.length !== result.findings.length ||
+              message.observations.some(
+                (observation, index) => observation?.finding?.id !== result.findings[index]?.id,
+              )))
         ) {
           finish(failure('failed'));
           return;
@@ -169,7 +199,12 @@ export function executeMockStage(
           executionStatus: 'completed',
           decision: result.decision.outcome,
           headSha,
-          evidence: { model: 'ctr-mock/heuristic-v1', result, publication },
+          evidence: {
+            model: 'ctr-mock/heuristic-v1',
+            result,
+            publication,
+            ...(observed ? { observations: message.observations! } : {}),
+          },
         });
       },
     );

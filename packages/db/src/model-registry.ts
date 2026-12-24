@@ -47,6 +47,27 @@ export interface RegistryHealthInput extends RegistryModelReference {
   readonly checkedAt: string;
   readonly validUntil: string;
 }
+/** Only the fixed bounded profile is recorded; transport and terms are not attested. */
+export interface RegistryProbeInput extends RegistryModelReference {
+  readonly id: string;
+  readonly checkedAt: string;
+  readonly outcome: 'passed' | 'failed';
+  readonly usage: { readonly inputTokens: number; readonly outputTokens: number } | null;
+}
+export interface RegistryProbeReceipt extends RegistryProbeInput {
+  readonly profile: 'ctr-provider-text-json/v1';
+  readonly evidence: 'adapter-invocation';
+  readonly transportProvenance: 'unattested';
+  /** A failed run does not assert which checks completed. */
+  readonly checks: readonly string[];
+  readonly unsupported: readonly ['tool_calls'];
+  readonly notExercised: readonly [
+    'live_error_conditions',
+    'cache_hit',
+    'terms_eligibility',
+    'retention',
+  ];
+}
 /** Persisted owner evidence; its presence is not a synthetic or human approval claim. */
 export interface RegistryActivationReview {
   readonly id: string;
@@ -108,6 +129,13 @@ export interface ModelRegistryStore {
     signal?: AbortSignal,
   ): Promise<void>;
   recordHealth(tenantId: string, input: RegistryHealthInput, signal?: AbortSignal): Promise<void>;
+  /** Atomically record a probe and its corresponding short-lived health observation. */
+  recordProbe(tenantId: string, input: RegistryProbeInput, signal?: AbortSignal): Promise<void>;
+  listProbes(
+    tenantId: string,
+    reference: RegistryModelReference,
+    signal?: AbortSignal,
+  ): Promise<RegistryProbeReceipt[]>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -225,6 +253,31 @@ function healthInput(input: RegistryHealthInput): RegistryHealthInput {
   const until = Date.parse(input.validUntil);
   if (until <= checked || until > checked + 300_000 || checked > Date.now() + 5_000) invalid();
   return { ...input };
+}
+
+function probeInput(input: RegistryProbeInput): RegistryProbeInput {
+  if (
+    !object(input, ['id', 'modelId', 'modelVersion', 'checkedAt', 'outcome', 'usage']) ||
+    !uuid(input.id) ||
+    !uuid(input.modelId) ||
+    !integer(input.modelVersion) ||
+    !canonicalTime(input.checkedAt) ||
+    Date.parse(input.checkedAt) > Date.now() + 5000 ||
+    (input.outcome !== 'passed' && input.outcome !== 'failed')
+  )
+    invalid();
+  if (input.outcome === 'failed') {
+    if (input.usage !== null) invalid();
+  } else if (
+    !object(input.usage, ['inputTokens', 'outputTokens']) ||
+    !Number.isSafeInteger(input.usage.inputTokens) ||
+    input.usage.inputTokens < 0 ||
+    !Number.isSafeInteger(input.usage.outputTokens) ||
+    input.usage.outputTokens < 0 ||
+    input.usage.outputTokens > 128
+  )
+    invalid();
+  return { ...input, usage: input.usage === null ? null : { ...input.usage } };
 }
 
 type ConnectionRow = {
@@ -595,6 +648,101 @@ export function createModelRegistryStore(database: TenantDatabase): ModelRegistr
             [tenantId, input.id, input.version, input.enabled],
           );
           if (result.rowCount !== 1) throw new RegistryStoreError('not_found');
+        },
+        signal,
+      );
+    },
+    async recordProbe(tenantId: string, value: RegistryProbeInput, signal?: AbortSignal) {
+      const input = probeInput(value);
+      const validUntil = new Date(Date.parse(input.checkedAt) + 300_000).toISOString();
+      return transaction(
+        tenantId,
+        async (q) => {
+          const state = await q.query(
+            `SELECT 1 FROM model_registry_states WHERE tenant_id=$1 AND id=$2 AND version=$3 FOR UPDATE`,
+            [tenantId, input.modelId, input.modelVersion],
+          );
+          if (state.rowCount !== 1) throw new RegistryStoreError('conflict');
+          await q.query(
+            `UPDATE model_registry_states SET health_status=$4,checked_at=$5,valid_until=$6
+           WHERE tenant_id=$1 AND id=$2 AND version=$3 AND (checked_at IS NULL OR checked_at < $5::timestamptz OR
+             (checked_at = $5::timestamptz AND NOT (health_status = 'unhealthy' AND $4 = 'healthy')))`,
+            [
+              tenantId,
+              input.modelId,
+              input.modelVersion,
+              input.outcome === 'passed' ? 'healthy' : 'unhealthy',
+              input.checkedAt,
+              validUntil,
+            ],
+          );
+          const inserted = await q.query(
+            `INSERT INTO model_probe_receipts (tenant_id,id,model_id,model_version,checked_at,outcome,profile,evidence,transport_provenance,input_tokens,output_tokens)
+           VALUES ($1,$2,$3,$4,$5,$6,'ctr-provider-text-json/v1','adapter-invocation','unattested',$7,$8) ON CONFLICT DO NOTHING`,
+            [
+              tenantId,
+              input.id,
+              input.modelId,
+              input.modelVersion,
+              input.checkedAt,
+              input.outcome,
+              input.usage?.inputTokens ?? null,
+              input.usage?.outputTokens ?? null,
+            ],
+          );
+          if (inserted.rowCount !== 1) throw new RegistryStoreError('conflict');
+        },
+        signal,
+      );
+    },
+    async listProbes(tenantId: string, reference: RegistryModelReference, signal?: AbortSignal) {
+      if (
+        !object(reference, ['modelId', 'modelVersion']) ||
+        !uuid(reference.modelId) ||
+        !integer(reference.modelVersion)
+      )
+        invalid();
+      return transaction(
+        tenantId,
+        async (q) => {
+          const result = await q.query<{
+            id: string;
+            checked_at: Date;
+            outcome: 'passed' | 'failed';
+            input_tokens: string | null;
+            output_tokens: string | null;
+          }>(
+            `SELECT id,checked_at,outcome,input_tokens,output_tokens FROM model_probe_receipts
+           WHERE tenant_id=$1 AND model_id=$2 AND model_version=$3 ORDER BY checked_at DESC,id DESC LIMIT 100`,
+            [tenantId, reference.modelId, reference.modelVersion],
+          );
+          return result.rows.map((row): RegistryProbeReceipt => ({
+            ...reference,
+            id: row.id,
+            checkedAt: row.checked_at.toISOString(),
+            outcome: row.outcome,
+            profile: 'ctr-provider-text-json/v1',
+            evidence: 'adapter-invocation',
+            transportProvenance: 'unattested',
+            checks:
+              row.outcome === 'passed'
+                ? [
+                    'invalid_request_rejection',
+                    'pre_cancel_rejection',
+                    'structured_invoke',
+                    'stream_completion',
+                  ]
+                : [],
+            unsupported: ['tool_calls'],
+            notExercised: ['live_error_conditions', 'cache_hit', 'terms_eligibility', 'retention'],
+            usage:
+              row.outcome === 'failed'
+                ? null
+                : {
+                    inputTokens: Number(row.input_tokens),
+                    outputTokens: Number(row.output_tokens),
+                  },
+          }));
         },
         signal,
       );

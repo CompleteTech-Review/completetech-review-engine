@@ -118,4 +118,25 @@ jobs:
           REPORT: ${{ runner.temp }}/evidence-service.json
         run: |
           pnpm --filter @ctr/evidence exec vitest run test/service-roundtrip.test.ts --maxWorkers=1 --reporter=default --reporter=json --outputFile.json="$REPORT"
-          node -e 'const r = require(process.env.REPORT); const s = r.testResults; if (!r.success || r.numTotalTests !== 12 || r.numPassedTests !== 12 || r.numPendingTests !== 0 || r.numFailedTests !== 0 || s.length !== 1 || !s[0].name.endsWith("/test/service-roundtrip.test.ts") || s[0].status !== "passed" || s[0].assertionResults.length !== 12 || s[0].assertionResults.some(t => t.status !== "passed")) process.exit(1)'
+          node <<'NODE'
+          const r = require(process.env.REPORT);
+          const s = r.testResults;
+          const required = [
+            'runs real CLI ingest/issue/download and serves the same normalized bytes over signed HTTP',
+            ...['LCOV', 'ESLint', 'JUnit', 'Cobertura', 'Vitest'].map(
+              name => `roundtrips synthetic ${name} via CLI and the owned evidence services`,
+            ),
+            'rejects unadmitted tenant/run and head bindings before creating an object',
+            'denies signed capabilities under another trusted tenant or immutable head profile',
+            'rejects expired signed HTTP capabilities without a sleep or a stale cached result',
+            'proves real KMS encryption context rejects a different tenant',
+            'recovers an accepted S3 PUT whose actual response socket was lost before acknowledgement',
+            'leaves cancellation after real object acceptance pending and safely reconciles the retry',
+            'refuses a corrupted real object before returning any download plaintext',
+          ];
+          if (!r.success || r.numTotalTests !== 13 || r.numPassedTests !== 13 ||
+              r.numPendingTests !== 0 || r.numFailedTests !== 0 || s.length !== 1 ||
+              !s[0].name.endsWith('/test/service-roundtrip.test.ts') || s[0].status !== 'passed' ||
+              s[0].assertionResults.length !== 13 || s[0].assertionResults.some(t => t.status !== 'passed') ||
+              required.some(title => s[0].assertionResults.filter(t => t.title === title).length !== 1)) process.exit(1);
+          NODE

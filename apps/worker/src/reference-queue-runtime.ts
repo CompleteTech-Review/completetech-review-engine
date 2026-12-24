@@ -9,6 +9,7 @@ import { createLocalQueue } from '@ctr/queue';
 import { createSnapshotAdmissionService } from './admit-snapshot.js';
 import { createQueueOrchestrator } from './queue-orchestrator.js';
 import { readReferenceConfiguration } from './reference-configuration.js';
+import { createPlannerQueueDispatch } from './planner-queue-dispatch.js';
 import { openTemporalHandoff } from './temporal-handoff.js';
 
 interface ReferenceRuntimePorts {
@@ -27,23 +28,27 @@ export async function openReferenceQueueRuntimeInternal(
   ports: ReferenceRuntimePorts,
 ) {
   const config = readReferenceConfiguration(environment);
+  const plannerEndpoint =
+    operation === 'consume' ? environment['CTR_QUEUE_SYNTHETIC_PLANNER_ENDPOINT'] : undefined;
   let database: TenantDatabase | undefined;
   let routing: ConsumerRouting | undefined;
   let localQueue: ReturnType<typeof createLocalQueue> | undefined;
   let temporal: Awaited<ReturnType<typeof openTemporalHandoff>> | undefined;
   let consumer: ReturnType<typeof createQueueOrchestrator> | undefined;
+  let planner: ReturnType<typeof createPlannerQueueDispatch> | undefined;
   let closed = false;
 
   async function close(): Promise<void> {
     if (closed) return;
     closed = true;
     localQueue?.close();
+    const plannerStopped = await Promise.allSettled([planner?.close()]);
     const stopped = await Promise.allSettled([
       temporal?.close(),
       routing?.close(),
       database?.close(),
     ]);
-    if (stopped.some((result) => result.status === 'rejected'))
+    if ([...plannerStopped, ...stopped].some((result) => result.status === 'rejected'))
       throw new Error('Local reference cleanup unavailable');
   }
 
@@ -58,7 +63,10 @@ export async function openReferenceQueueRuntimeInternal(
       connectionString: config.metadataDatabaseUrl,
       schema: config.schema,
     });
-    const store = openWorkflowHandoffStore(database, routing, { tenantId: config.tenantId });
+    const store = openWorkflowHandoffStore(database, routing, {
+      tenantId: config.tenantId,
+      deferPendingPlanner: plannerEndpoint !== undefined,
+    });
     const admission = ports.createAdmission(
       {
         tenantId: config.tenantId,
@@ -85,6 +93,14 @@ export async function openReferenceQueueRuntimeInternal(
         signal,
       );
       if (signal?.aborted) throw new Error();
+      if (plannerEndpoint !== undefined) {
+        planner = createPlannerQueueDispatch({
+          tenantId: config.tenantId,
+          database,
+          routing,
+          endpoint: plannerEndpoint,
+        });
+      }
       consumer = createQueueOrchestrator({
         tenantId: config.tenantId,
         topology: {
@@ -96,6 +112,7 @@ export async function openReferenceQueueRuntimeInternal(
         store,
         admission,
         temporal,
+        ...(planner ? { planner } : {}),
       });
     }
     return Object.freeze({

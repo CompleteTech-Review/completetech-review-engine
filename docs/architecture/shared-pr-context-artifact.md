@@ -21,8 +21,67 @@ committed artifact in place. The adapter must restrict access to the authorized
 tenant and run, store only the resolver's encoder output and preserve the original
 bytes. Source provenance and access authority remain the caller's responsibility.
 
-The in-memory test adapter demonstrates the contract with inert fixtures.
-Production acceptance for #343 still requires trusted readers and auxiliary
-producers, a durable adapter qualified for concurrent and interrupted runs, and
-an actual consumer that reuses the committed artifact. #789 and the existing
-human, security, legal, privacy and live acceptance gates remain open.
+The programmatic local mock entry point can be opted in and composed with an admitted-capture reader,
+`createLocalSharedContext`, an operator-supplied `KeyService` and an explicit
+expiry. The database repository stores the exact bytes in an authenticated
+`@ctr/evidence` envelope with tenant, run, head, artifact ID, digest and expiry
+as binding. Every use rechecks the admitted capture and its digest. The mock
+stage receives the committed context's head files only after they agree with the
+execution store's independently checked snapshot. No source enters workflow
+history or a provider call. The ordinary mock path remains available without
+this composition.
+
+### Local worker size limit
+
+The opt-in worker supports **4 MiB of encoded plaintext** per run. This
+matches the evidence envelope and migration 0057. The budget includes the
+domain prefix, escaped diff and file text, metadata, and auxiliary sections.
+Snapshot admission measures the inputs separately. A valid snapshot can
+therefore exceed this worker's limit.
+
+The worker returns `budget_exceeded` before writing a context or executing a
+stage. It never truncates a file or silently falls back to another mode.
+Repeating the same request cannot fix a size failure. Select an approved
+execution profile that can handle the snapshot or leave it unexecuted.
+Treat a missing receipt as incomplete. No decision is implied.
+
+### Access and retries
+
+The repository refuses to return or recreate the artifact at or after its
+stored expiry. It checks the deadline after sealing and opening and again
+after the database transaction returns. A commit that crosses the deadline
+may retain ciphertext, but the caller receives no plaintext. A later
+configuration cannot extend an existing artifact's lifetime.
+
+The worker gives context loading its own wait limit equal to the configured
+mock stage timeout. A cancellation or timeout stops the wait and signals the
+reader, symbol observer and artifact transaction. The worker starts no review
+stage on a failed context load. The database checks cancellation before
+committing. A transaction already committing can still retain its immutable
+record. A read or key operation already in flight may finish during cleanup.
+The reader allows one second to connect and five seconds per query. It
+discards interrupted connections instead of sending another query on a busy
+connection. If a client cannot be released safely, the reader preserves its
+existing quarantine behavior.
+
+Loading the context is an authorization check before execution. A rejected
+or timed-out load can mean the capture is missing or its grant was revoked.
+The worker propagates the failure without recording a review decision or
+execution receipt. Retrying the same admitted run must recheck authority.
+The [snapshot retry contract](../operations/snapshot-admission.md#execution-retries-and-retention)
+applies even if the snapshot was retained during an earlier attempt.
+
+The artifact and its context lineage are immutable, and their foreign keys pin
+the linked history. Retention and any future archive-before-purge process follow
+[ADR-0013](../adr/0013-history-table-retention-and-purge.md), including holds
+and cross-tier foreign-key closure. Expiry alone establishes neither purge
+eligibility nor authority to delete.
+
+The current local producer marks the TypeScript-family top-level symbol map
+`partial`: it examines at most 20 eligible head files, and unsupported or failed
+observations do not imply an empty file. Requirements and pre-stage evidence are
+`unknown`, with no items or source digest. Existing planner records do not bind
+requirements to this review run, and normalized evidence has no pre-stage
+completeness marker. These states do not meet the original full-content
+acceptance criterion; full #343 remains open along with #789 and the existing
+human, security, legal, privacy and live gates.

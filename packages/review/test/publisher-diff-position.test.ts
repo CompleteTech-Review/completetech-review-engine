@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { runMockReview } from '../src/pipeline.js';
 import {
   composeConsolidatedReview,
@@ -42,8 +42,10 @@ function context(): DiffPositionContext {
     },
   };
 }
+let positionBaseline: MockReviewResult;
+
 async function result(): Promise<MockReviewResult> {
-  const base = await runMockReview(fixture);
+  const base = structuredClone(positionBaseline);
   return {
     ...base,
     findings: base.findings.slice(0, 1).map((finding) => ({
@@ -56,6 +58,10 @@ async function result(): Promise<MockReviewResult> {
 }
 
 describe('supported dry-run composition with snapshot positions', () => {
+  beforeAll(async () => {
+    positionBaseline = await runMockReview(fixture);
+  });
+
   it('wires the reviewed SHA, exact path, RIGHT line and multi-line range into the consolidated payload', async () => {
     const base = await result();
     const positioned = {
@@ -402,8 +408,13 @@ describe('offline synthetic suggestions', () => {
     ].join('\n'),
   };
 
+  let baseline: MockReviewResult;
+  beforeAll(async () => {
+    baseline = await runMockReview({ ...fixture, files: [{ path, content }] });
+  });
+
   async function inertResult(line: number): Promise<MockReviewResult> {
-    const base = await runMockReview({ ...fixture, files: [{ path, content }] });
+    const base = structuredClone(baseline);
     return {
       ...base,
       findings: [

@@ -181,9 +181,10 @@ export async function cancelWorkflowHandoffBeforeStart(
 export function openWorkflowHandoffStore(
   database: TenantDatabase,
   routing: ConsumerRouting,
-  options: { readonly tenantId: string },
+  options: { readonly tenantId: string; readonly deferPendingPlanner?: boolean },
 ) {
   const tenantId = options?.tenantId;
+  const deferPendingPlanner = options?.deferPendingPlanner === true;
   if (typeof tenantId !== 'string' || !UUID.test(tenantId)) return fail('input');
   function reference(value: string): string {
     if (typeof value !== 'string' || !UUID.test(value)) return fail('input');
@@ -441,6 +442,22 @@ export function openWorkflowHandoffStore(
   return Object.freeze({
     async resolve(referenceId: string, signal?: AbortSignal): Promise<DeliveryResolution> {
       const rejected = await route(referenceId, signal);
+      if (
+        deferPendingPlanner &&
+        rejected?.kind === 'unavailable' &&
+        rejected.reason === 'unsupported_app'
+      ) {
+        // An accepted planner send may be visible before its confirmation.
+        // Only defer a same-tenant planner reference still pending in the outbox.
+        return transaction(async (queries) => {
+          const pending = await queries.query(
+            `SELECT 1 FROM webhook_outbox
+             WHERE tenant_id=$1 AND id=$2 AND app_namespace='planner' AND state='pending'`,
+            [tenantId, referenceId],
+          );
+          return pending.rows.length === 1 ? unavailable('not_queued') : rejected;
+        }, signal);
+      }
       return rejected ?? transaction((queries) => delivery(queries, referenceId), signal);
     },
     async find(referenceId: string, signal?: AbortSignal): Promise<WorkflowHandoff | undefined> {

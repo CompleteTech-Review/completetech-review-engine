@@ -88,10 +88,14 @@ the grant lock has its documented transaction ordering.
 
 Actual registered product App credentials and deployed control roles have not
 been demonstrated. Source unit and owned protocol tests do not establish live
-GitHub behavior, production provisioning or complete #281 acceptance. The real
-restricted-role PostgreSQL suite and supported caller roundtrip require separate
-recorded execution. Authenticated bootstrap claim, account ownership verification,
-all lifecycle webhook producers and active-run cancellation remain linked work.
+GitHub behavior, production provisioning or complete #281 acceptance. The owned
+caller roundtrip exercises active, suspended, unsuspended and deleted observations
+through loopback HTTP and a restricted PostgreSQL login, including exact receipt
+replays, routing and repository binding changes, and rejected reactivation. It does
+not invoke the webhook producer or prove cancellation of running reviews. The
+restricted-role suite and caller roundtrip require separate recorded execution.
+Authenticated bootstrap claim, account ownership verification, all lifecycle
+webhook producers and active-run cancellation remain linked work.
 
 Rollback disables the caller and revokes its function grants first. Preserve
 durable state and immutable replay receipts; the down migration must refuse to

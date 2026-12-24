@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   checkProviderRequest,
   normalizeProviderError,
@@ -180,7 +180,7 @@ export class RegistryRuntime {
     tenantId: string,
     reference: RegistryModelReference,
     signal?: AbortSignal,
-  ): Promise<ProviderCapabilityProbe> {
+  ): Promise<ProviderCapabilityProbe & { readonly receiptId: string }> {
     return this.bounded(signal, async (operationSignal) => {
       reference = Object.freeze({
         modelId: reference.modelId,
@@ -202,6 +202,7 @@ export class RegistryRuntime {
         operationSignal,
         false,
       );
+      const receiptId = randomUUID();
       let receipt: ProviderCapabilityProbe;
       try {
         receipt = await probeProviderCapabilities(
@@ -212,13 +213,14 @@ export class RegistryRuntime {
       } catch (error) {
         this.active(operationSignal);
         const checkedAt = new Date();
-        await this.options.store.recordHealth(
+        await this.options.store.recordProbe(
           tenantId,
           {
             ...reference,
-            status: 'unhealthy',
+            id: receiptId,
+            outcome: 'failed',
             checkedAt: checkedAt.toISOString(),
-            validUntil: new Date(checkedAt.getTime() + 300_000).toISOString(),
+            usage: null,
           },
           operationSignal,
         );
@@ -226,18 +228,19 @@ export class RegistryRuntime {
       }
       this.active(operationSignal);
       const checkedAt = new Date(receipt.checkedAt);
-      await this.options.store.recordHealth(
+      await this.options.store.recordProbe(
         tenantId,
         {
           ...reference,
-          status: 'healthy',
+          id: receiptId,
+          outcome: 'passed',
           checkedAt: checkedAt.toISOString(),
-          validUntil: new Date(checkedAt.getTime() + 300_000).toISOString(),
+          usage: receipt.usage,
         },
         operationSignal,
       );
       this.active(operationSignal);
-      return receipt;
+      return { ...receipt, receiptId };
     });
   }
 

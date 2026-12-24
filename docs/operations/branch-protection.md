@@ -31,12 +31,18 @@ pass the security audit.
 `Database migrations` runs the migration runner against a real Postgres service and
 exercises the tenancy constraints. It is required for every pull request.
 
-`Lint, typecheck, test, build` (`verify`) requires success from three parallel
-jobs. `verify-core` runs the workspace checks. `durable-ingress` runs the SQS
+`Lint, typecheck, test, build` (`verify`) requires success from four parallel
+jobs. `verify-core` runs the workspace checks. The existing `OPA policy examples`
+job (`policy-examples`) validates the webhook queue Terraform module before
+running the OPA examples. `durable-ingress` runs the SQS
 contract, recovery tests and direct load profile. `durable-ingress-latency` runs
-the finite-send-latency profile. Each ingress job owns its LocalStack 4.2.0 service
-and PostgreSQL 16 fixtures and validates its failure checkpoints before upload.
-The aggregate uses `always()` to report failures from any prerequisite, following
+the finite-send-latency profile. Each ingress job pulls LocalStack 4.2.0 while
+installing and building its dependencies. Both operations must succeed before
+the job starts its SQS-only container on the loopback interface and checks
+readiness. The job owns its PostgreSQL 16 fixtures, validates failure
+checkpoints before upload and removes its container even on failure.
+The aggregate uses `always()` and rejects every failed, cancelled or skipped
+prerequisite, following
 [ADR-0014](../adr/0014-parallel-durable-ingress-verification.md).
 
 The export also pins the values read from the live ruleset, so re-applying it does not

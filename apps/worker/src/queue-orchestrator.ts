@@ -1,6 +1,7 @@
 import type { Reference } from '@ctr/queue';
 import type { QueuedReviewDelivery, WorkflowHandoffStore } from '@ctr/db';
 import type { WorkflowHandoff } from '@ctr/queue';
+import type { PlannerProcessResult } from '@ctr/planner';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -49,6 +50,7 @@ export interface QueueWorkflowTopology {
 
 export type QueueOrchestrationResult =
   | { readonly kind: 'idle' }
+  | { readonly kind: 'planner_handled' }
   | { readonly kind: 'deferred'; readonly reason: 'ingress_confirmation_pending' }
   | { readonly kind: 'cancelled_before_start'; readonly runId: string; readonly workflowId: string }
   | {
@@ -77,11 +79,15 @@ export interface QueueOrchestratorOptions {
   readonly admission: QueueAdmissionPort;
   readonly temporal: QueueTemporalPort;
   readonly timeoutMs?: number;
+  /** Explicitly provisioned synthetic planner capability; absent by default. */
+  readonly planner?: {
+    process(referenceId: string, signal?: AbortSignal): Promise<PlannerProcessResult | undefined>;
+  };
 }
 
 /**
- * Local reference consumer. A queue acknowledgement certifies only a verified,
- * committed Temporal handoff, never a successful business review.
+ * Local reference consumer. Acknowledgement certifies either a committed review
+ * handoff or an ackable synthetic planner result, not completed business work.
  */
 export function createQueueOrchestrator(options: QueueOrchestratorOptions) {
   const tenantId = options.tenantId;
@@ -147,6 +153,16 @@ export function createQueueOrchestrator(options: QueueOrchestratorOptions) {
           await queue.changeVisibility(receipt, 5, active);
           check();
           return { kind: 'deferred', reason: 'ingress_confirmation_pending' };
+        }
+        if (resolved.reason === 'unsupported_app' && options.planner) {
+          const result = await options.planner.process(referenceId, active);
+          check();
+          if (result?.ackable === true && result.plannerWrites === false) {
+            acknowledging = true;
+            await queue.delete(receipt, active);
+            check();
+            return { kind: 'planner_handled' };
+          }
         }
         // Unsupported planner/tenant work is deliberately not called complete.
         // One bounded backoff is followed by an unavailable health result; the

@@ -13,3 +13,9 @@ export { createMockRegistryRuntime, runRegistryOperator } from './operator-comma
 export { createAnthropicRegistryRuntime } from './anthropic-runtime.js';
 export { mountedCredentialResolver } from './mounted-credential.js';
 export { validateFallbackList } from './fallback-list.js';
+export {
+  executeSpecialistStage,
+  type SpecialistStageDependencies,
+  type SpecialistStageResult,
+  type TrustedSpecialistStageBinding,
+} from './specialist-stage.js';

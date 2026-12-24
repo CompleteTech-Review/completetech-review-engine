@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { runMockReview } from '../src/pipeline.js';
 import { composeConsolidatedReview, type DiffPositionContext } from '../src/publisher.js';
+import type { MockReviewResult } from '../src/types.js';
 
 const headSha = 'a'.repeat(40);
 const path = 'src/greeting.ts';
@@ -30,17 +31,22 @@ const snapshot: DiffPositionContext['snapshot'] = {
 };
 
 describe('offline TypeScript type annotation syntax', () => {
-  it.each([
-    { replacement: 'export const greeting: string = "Welcome";', valid: true },
-    { replacement: 'export const greeting: = "Welcome";', valid: false },
-  ])('checks a prospective TypeScript file: $replacement', async ({ replacement, valid }) => {
-    const base = await runMockReview({
+  let baseline: MockReviewResult;
+  beforeAll(async () => {
+    baseline = await runMockReview({
       tenantId: 'synthetic-tenant',
       repository: 'synthetic/repo',
       pullRequestNumber: 7,
       headSha,
       files: [{ path, content }],
     });
+  });
+
+  it.each([
+    { replacement: 'export const greeting: string = "Welcome";', valid: true },
+    { replacement: 'export const greeting: = "Welcome";', valid: false },
+  ])('checks a prospective TypeScript file: $replacement', async ({ replacement, valid }) => {
+    const base = structuredClone(baseline);
     const result = {
       ...base,
       findings: [

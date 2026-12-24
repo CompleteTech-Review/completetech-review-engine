@@ -281,8 +281,10 @@ live vendor or claim that every capability was verified.
 The runtime records five-minute healthy state only after the entire profile
 succeeds. On profile failure it attempts to record unhealthy state and returns
 failure; cancellation and admission failure before the profile do not manufacture
-a new health result.
-A failed health write is not a successful probe. Managed operator output is
+a new health result. Each recorded probe atomically stores its
+[receipt](model-probe-receipts.md) with the health update. A successful probe
+returns a `receiptId`. Failure to store either record fails the operation.
+Managed operator output is
 `{mode: "managed", provider: "anthropic", receipt}` for a probe and
 `{mode: "managed", provider: "anthropic", response}` for invocation. It does not
 emit `liveProvider: true` as an inferred attestation. Retain actual transport and

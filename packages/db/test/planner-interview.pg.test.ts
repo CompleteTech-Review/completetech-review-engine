@@ -22,6 +22,18 @@ describe.skipIf(!enabled)('durable planner interview schema', () => {
     try {
       await c.query('BEGIN');
       await c.query(`SET LOCAL search_path TO "${f.schema}", public`);
+      await c.query(
+        await readFile(
+          new URL('../migrations/0064_planning_manifest.down.sql', import.meta.url),
+          'utf8',
+        ),
+      );
+      await c.query(
+        await readFile(
+          new URL('../migrations/0059_planner_scope_drafts.down.sql', import.meta.url),
+          'utf8',
+        ),
+      );
       await c.query(down);
       expect(
         (await c.query("SELECT to_regclass('planner_interviews') AS relation")).rows[0].relation,

@@ -65,7 +65,7 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
       requestStop(child);
       await exited;
     }, 30_000);
-    it('acquires from real HTTP, commits under a restricted login, and replays the actual CLI', async () => {
+    it('reconciles and replays the lifecycle through the actual CLI and restricted store', async () => {
       const root = await mkdtemp(join(tmpdir(), 'installation-joined-'));
       const fixturePath = fileURLToPath(
         new URL('../../db/test/support/installation-service-fixture.ts', import.meta.url),
@@ -84,6 +84,7 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
       const fixtureExit = new Promise<number | null>((resolve) => fixture.once('exit', resolve));
       const server = createServer();
       let calls = 0;
+      let state: 'active' | 'suspended' | 'deleted' = 'active';
       let serverFailure = false;
       try {
         const ready = await message(fixture, 'ready');
@@ -100,6 +101,7 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
           };
           const authorization = request.headers.authorization ?? '';
           if (request.url?.startsWith('/installation/repositories?')) {
+            if (state !== 'active') serverFailure = true;
             if (authorization !== `Bearer ${installationCredential}`) serverFailure = true;
             return json({
               total_count: 1,
@@ -144,6 +146,7 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
             return json({}, 401);
           }
           if (request.url === '/app') return json({ id: 201 });
+          if (request.url === '/app/installations/101' && state === 'deleted') return json({}, 404);
           if (request.url === '/app/installations/101')
             return json({
               id: 101,
@@ -151,9 +154,10 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
               account: { id: 42 },
               repository_selection: 'selected',
               updated_at: '2026-11-13T00:00:00Z',
-              suspended_at: null,
+              suspended_at: state === 'suspended' ? '2026-11-13T12:00:00Z' : null,
             });
           if (request.url === '/app/installations/101/access_tokens' && request.method === 'POST') {
+            if (state !== 'active') serverFailure = true;
             return json(
               {
                 token: installationCredential,
@@ -181,8 +185,7 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
           }),
           { mode: 0o600 },
         );
-        const deliveryId = randomUUID();
-        const run = () =>
+        const run = (deliveryId: string) =>
           new Promise<{ code: number | null; stdout: string; stderr: string }>(
             (resolve, reject) => {
               const child = spawn(
@@ -219,27 +222,71 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
               child.once('close', (code) => resolve({ code, stdout, stderr }));
             },
           );
-        const first = await run();
-        expect(first.code).toBe(0);
-        expect(first.stderr).toBe('');
-        expect(JSON.parse(first.stdout)).toEqual({
-          status: 'applied',
-          revision: '1',
-          state: 'active',
+        const inspect = async () => {
+          const inspected = message(fixture, 'inspection');
+          fixture.send({ type: 'inspect' }, () => {});
+          return inspected;
+        };
+        const transition = async (
+          nextState: typeof state,
+          revision: string,
+          repositories: number,
+          suspended: boolean,
+        ) => {
+          state = nextState;
+          const deliveryId = randomUUID();
+          for (const status of ['applied', 'replayed']) {
+            const result = await run(deliveryId);
+            expect(result.code).toBe(0);
+            expect(result.stderr).toBe('');
+            expect(JSON.parse(result.stdout)).toEqual({ status, revision, state: nextState });
+            expect(await inspect()).toMatchObject({
+              receipts: Number(revision),
+              repositories,
+              retainedRepositories: 1,
+              routes: suspended ? 0 : 1,
+              suspended,
+              revision,
+              state: nextState,
+            });
+          }
+          return deliveryId;
+        };
+        const activeDelivery = await transition('active', '1', 1, false);
+        await transition('suspended', '2', 0, true);
+        // A delivery ID is bound to its observation: a later, different capture
+        // cannot be presented as a replay or mutate the current state.
+        const conflict = await run(activeDelivery);
+        expect(conflict.code).toBe(1);
+        expect(conflict.stdout).toBe('');
+        expect(conflict.stderr).toBe('Installation reconciliation unavailable\n');
+        expect(await inspect()).toMatchObject({
+          receipts: 2,
+          repositories: 0,
+          routes: 0,
+          suspended: true,
+          revision: '2',
+          state: 'suspended',
         });
-        const second = await run();
-        expect(second.code).toBe(0);
-        expect(second.stderr).toBe('');
-        expect(JSON.parse(second.stdout)).toEqual({
-          status: 'replayed',
-          revision: '1',
-          state: 'active',
+        await transition('active', '3', 1, false);
+        await transition('deleted', '4', 0, true);
+        // A deleted binding cannot be reactivated by this control capability.
+        state = 'active';
+        const revival = await run(randomUUID());
+        expect(revival.code).toBe(1);
+        expect(revival.stdout).toBe('');
+        expect(revival.stderr).toBe('Installation reconciliation unavailable\n');
+        expect(await inspect()).toMatchObject({
+          receipts: 4,
+          repositories: 0,
+          retainedRepositories: 1,
+          routes: 0,
+          suspended: true,
+          revision: '4',
+          state: 'deleted',
         });
         expect(serverFailure).toBe(false);
-        expect(calls).toBe(12);
-        const inspected = message(fixture, 'inspection');
-        fixture.send({ type: 'inspect' }, () => {});
-        expect(await inspected).toMatchObject({ receipts: 1, repositories: 1, revision: '1' });
+        expect(calls).toBe(43);
       } finally {
         server.closeAllConnections();
         if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));

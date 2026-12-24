@@ -1,0 +1,3 @@
+ALTER TABLE review_run_agents DROP CONSTRAINT review_run_agents_group_member_fkey;
+ALTER TABLE review_run_agents DROP CONSTRAINT review_run_agents_group_run_fkey;
+ALTER TABLE fusion_groups DROP CONSTRAINT fusion_groups_run_identity_key;

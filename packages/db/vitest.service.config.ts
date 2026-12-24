@@ -1,6 +1,6 @@
 import { defaultExclude, mergeConfig } from 'vitest/config';
 import databaseConfig from './vitest.config.js';
-import { ServiceSequencer } from './service-sequencer.js';
+import { ServiceSequencer } from './duration-sequencer.js';
 
 // Exclude reviewed unit and isolated fixture suites covered by the required owned shards.
 // The idempotency audit also runs as an explicit service job step.
@@ -17,6 +17,7 @@ export default mergeConfig(databaseConfig, {
       'test/agent-manifest-canonical.test.ts',
       'test/authorization-audit.test.ts',
       'test/base-config-binding.pg.test.ts',
+      'test/billing-channel-authority.pg.test.ts',
       'test/billing-cleanup.test.ts',
       'test/billing-fixture-args.test.ts',
       'test/billing-fixture-guard.test.ts',
@@ -36,6 +37,7 @@ export default mergeConfig(databaseConfig, {
       'test/evaluation-configurations.pg.test.ts',
       'test/evaluation-store.test.ts',
       'test/evidence-artifacts.test.ts',
+      'test/evidence-upload-admission.pg.test.ts',
       'test/fixture-catalog-boundary.test.ts',
       'test/fixture-controller-stages.test.ts',
       'test/fixture-phases-postgres.test.ts',
@@ -49,6 +51,7 @@ export default mergeConfig(databaseConfig, {
       'test/fixture-watchdog-failure.test.ts',
       'test/fixture-watchdog-initialization.test.ts',
       'test/fixture-watchdog-lifecycle.test.ts',
+      'test/fusion-group-attribution.pg.test.ts',
       'test/idempotency-audit.test.ts',
       'test/identity-migration-rollback.test.ts',
       'test/identity-session-store.test.ts',
@@ -61,6 +64,8 @@ export default mergeConfig(databaseConfig, {
       'test/migration-fixture-cleanup.test.ts',
       'test/migration-fixture-errors.test.ts',
       'test/migration-fixture.test.ts',
+      'test/mock-agent-binding.test.ts',
+      'test/mock-agent-catalog.test.ts',
       'test/model-pool-store.test.ts',
       'test/model-pool-validation.test.ts',
       'test/model-registry.test.ts',
@@ -75,7 +80,9 @@ export default mergeConfig(databaseConfig, {
       'test/planner-answers.pg.test.ts',
       'test/planner-command-candidate.test.ts',
       'test/planner-interview.pg.test.ts',
+      'test/planner-scope-drafts.test.ts',
       'test/planner-store.test.ts',
+      'test/planning-manifest.pg.test.ts',
       'test/preset-version.acceptance.test.ts',
       'test/processing-keys.test.ts',
       'test/publication-constraints.pg.test.ts',
@@ -87,12 +94,14 @@ export default mergeConfig(databaseConfig, {
       'test/review-lineage-pr.pg.test.ts',
       'test/review-lineage.pg.test.ts',
       'test/security-audit.test.ts',
+      'test/shared-context-artifact-store.pg.test.ts',
       'test/shared-migration-cluster.test.ts',
       'test/snapshot-base-ref.test.ts',
       'test/snapshot-immutability.test.ts',
       'test/snapshot-migration-owner.test.ts',
       'test/spend-caps.pg.test.ts',
       'test/spend-caps.test.ts',
+      'test/subscription-connector-store.pg.test.ts',
       'test/tenant-rls.test.ts',
       'test/tenant-table-matrix.pg.test.ts',
       'test/trial-entitlement-scenario.test.ts',

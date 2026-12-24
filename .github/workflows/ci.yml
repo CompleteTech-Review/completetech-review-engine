@@ -29,13 +29,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Validate webhook queue module
-        run: |
-          curl --retry 3 --retry-connrefused -fsSLo "$RUNNER_TEMP/terraform.zip" https://releases.hashicorp.com/terraform/1.14.3/terraform_1.14.3_linux_amd64.zip
-          echo "178b2a602251bb68b94732aceca2cc1023d87597cb83dba92cab31b6689edb4d  $RUNNER_TEMP/terraform.zip" | sha256sum -c -
-          unzip -j "$RUNNER_TEMP/terraform.zip" terraform -d "$RUNNER_TEMP/terraform-bin"
-          PATH="$RUNNER_TEMP/terraform-bin:$PATH" infra/terraform/webhook-queue-validation/check.sh
-
       - name: Install pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -86,13 +79,6 @@ jobs:
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
       INGRESS_PROFILE: direct
-    services: &ingress-services
-      localstack:
-        image: localstack/localstack:4.2.0
-        env:
-          SERVICES: sqs
-        ports:
-          - 4566:4566
     steps: &ingress-steps
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -111,16 +97,25 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build ingress integration dependencies
-        run: pnpm --filter @ctr/api^... build
-
-      - name: Wait for LocalStack
+      - name: Install dependencies and pull LocalStack
         run: |
+          timeout 120s docker pull localstack/localstack:4.2.0 &
+          pull_pid=$!
+          cleanup_pull() {
+            kill "$pull_pid" 2>/dev/null || true
+            wait "$pull_pid" 2>/dev/null || true
+          }
+          trap cleanup_pull EXIT
+          pnpm install --frozen-lockfile
+          pnpm --filter @ctr/api^... build
+          wait "$pull_pid"
+          trap - EXIT
+
+      - name: Start and wait for LocalStack
+        run: |
+          docker run -d --name "ctr-ingress-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${INGRESS_PROFILE}" -p 127.0.0.1:4566:4566 -e SERVICES=sqs localstack/localstack:4.2.0
           for attempt in {1..60}; do
-            if curl --fail --silent http://127.0.0.1:4566/_localstack/health | grep -Eq '"sqs"[[:space:]]*:[[:space:]]*"(available|running)"'; then
+            if curl --fail --silent --max-time 2 http://127.0.0.1:4566/_localstack/health | grep -Eq '"sqs"[[:space:]]*:[[:space:]]*"(available|running)"'; then
               exit 0
             fi
             echo "Waiting for LocalStack ($attempt/60)"
@@ -175,6 +170,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+      - name: Remove LocalStack
+        if: ${{ always() }}
+        run: |
+          name="ctr-ingress-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${INGRESS_PROFILE}"
+          container_id="$(docker ps -aq --filter "name=^/${name}$")"
+          if [ -n "$container_id" ]; then
+            docker rm -f "$container_id"
+          fi
+
   durable-ingress-latency:
     name: Durable ingress integration (finite send latency)
     runs-on: ubuntu-24.04
@@ -182,24 +186,24 @@ jobs:
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
       INGRESS_PROFILE: finite-send-latency
-    services: *ingress-services
     steps: *ingress-steps
 
   verify:
     name: Lint, typecheck, test, build
-    needs: [verify-core, durable-ingress, durable-ingress-latency]
+    needs: [verify-core, durable-ingress, durable-ingress-latency, policy-examples]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Require core verification and durable ingress success
+      - name: Require workspace, ingress and policy checks
         shell: bash
         env:
           VERIFY_CORE_RESULT: ${{ needs.verify-core.result }}
           DURABLE_INGRESS_RESULT: ${{ needs.durable-ingress.result }}
           DURABLE_INGRESS_LATENCY_RESULT: ${{ needs.durable-ingress-latency.result }}
+          POLICY_EXAMPLES_RESULT: ${{ needs.policy-examples.result }}
         run: |
-          test "$VERIFY_CORE_RESULT" = success && test "$DURABLE_INGRESS_RESULT" = success && test "$DURABLE_INGRESS_LATENCY_RESULT" = success
+          test "$VERIFY_CORE_RESULT" = success && test "$DURABLE_INGRESS_RESULT" = success && test "$DURABLE_INGRESS_LATENCY_RESULT" = success && test "$POLICY_EXAMPLES_RESULT" = success
 
   workflow-lint:
     name: Workflow lint
@@ -268,13 +272,20 @@ jobs:
 
   policy-examples:
     name: OPA policy examples
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Validate webhook queue module
+        run: |
+          curl --retry 3 --retry-connrefused -fsSLo "$RUNNER_TEMP/terraform.zip" https://releases.hashicorp.com/terraform/1.14.3/terraform_1.14.3_linux_amd64.zip
+          echo "178b2a602251bb68b94732aceca2cc1023d87597cb83dba92cab31b6689edb4d  $RUNNER_TEMP/terraform.zip" | sha256sum -c -
+          unzip -j "$RUNNER_TEMP/terraform.zip" terraform -d "$RUNNER_TEMP/terraform-bin"
+          PATH="$RUNNER_TEMP/terraform-bin:$PATH" infra/terraform/webhook-queue-validation/check.sh
 
       - name: Install OPA
         run: |
@@ -516,7 +527,7 @@ jobs:
           CTR_FIXTURE_TESTS: '1'
 
       - name: Exercise persisted mock worker execution with real tenant roles
-        run: pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts test/snapshot-admission.integration.test.ts --maxWorkers=1
+        run: pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts test/snapshot-admission.integration.test.ts test/mock-ledger.test.mjs test/observed-mock.pg.test.mjs --maxWorkers=1
         env:
           CTR_FIXTURE_TESTS: '1'
 
@@ -565,7 +576,7 @@ jobs:
           fi
 
       - name: Build planner integration dependencies
-        run: pnpm --filter @ctr/planner^... -r build
+        run: pnpm --filter @ctr/planner^... --filter @ctr/worker^... -r build
 
       - name: Planner comment HTTP and owned database contract
         env:
@@ -574,6 +585,15 @@ jobs:
         run: |
           pnpm --filter @ctr/planner exec vitest run test/planner-service.integration.test.ts --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/planner-service.json"
           node -e 'const r = require(process.argv[1]); if (r.success !== true || r.numTotalTests !== 1 || r.numPassedTests !== 1 || r.numPendingTests !== 0 || r.numFailedTests !== 0) { throw new Error("planner service test did not pass exactly once without skips"); }' "$RUNNER_TEMP/planner-service.json"
+
+      - name: Verify comments-only planner delivery and replay
+        env:
+          CTR_PLANNER_DATABASE_TESTS: '1'
+          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
+        run: |
+          report="$RUNNER_TEMP/planner-queue.json"
+          pnpm --filter @ctr/worker exec vitest run test/planner-queue.integration.test.ts --maxWorkers=1 --reporter=json --outputFile="$report"
+          node -e 'const r = require(process.argv[1]); if (r.success !== true || r.numTotalTests !== 1 || r.numPassedTests !== 1 || r.numPendingTests !== 0 || r.numFailedTests !== 0 || r.testResults.length !== 1 || !r.testResults[0].name.endsWith("/test/planner-queue.integration.test.ts")) throw new Error("planner queue test must pass once without skips");' "$report"
 
   database-owned:
     name: Owned database verification

@@ -37,6 +37,7 @@ export interface SharedPrContextArtifactRepository {
   getOrCreate(
     key: RunKey,
     create: () => Promise<SharedPrContextArtifact>,
+    signal?: AbortSignal,
   ): Promise<SharedPrContextArtifact>;
 }
 
@@ -106,7 +107,9 @@ export async function resolveSharedPrContextArtifact(
   repository: SharedPrContextArtifactRepository,
   request: Readonly<{ binding: SharedPrContextRunBinding; budgetBytes: number }>,
   loadSources: () => Sources | Promise<Sources>,
+  signal?: AbortSignal,
 ): Promise<SharedPrContextArtifact> {
+  signal?.throwIfAborted();
   const binding = Object.freeze({ ...request.binding });
   const { budgetBytes } = request;
   const key = Object.freeze({ tenantId: binding.tenantId, runId: binding.runId });
@@ -122,9 +125,16 @@ export async function resolveSharedPrContextArtifact(
     throw new SharedPrContextArtifactError('invalid_request');
   }
 
-  const stored = await repository.getOrCreate(key, async () => {
-    const { capture, auxiliary } = await loadSources();
-    return buildSharedPrContext({ binding, capture, auxiliary, budgetBytes });
-  });
+  const stored = await repository.getOrCreate(
+    key,
+    async () => {
+      signal?.throwIfAborted();
+      const { capture, auxiliary } = await loadSources();
+      signal?.throwIfAborted();
+      return buildSharedPrContext({ binding, capture, auxiliary, budgetBytes });
+    },
+    signal,
+  );
+  signal?.throwIfAborted();
   return readArtifact(stored, binding, budgetBytes);
 }

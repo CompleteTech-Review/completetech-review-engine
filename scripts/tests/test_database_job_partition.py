@@ -104,6 +104,7 @@ class DatabasePartitionTests(unittest.TestCase):
         self.assertEqual(positions, sorted(positions))
         commands = ['test/authorization-integration.test.ts', 'test/identity-integration.test.ts',
                     'test/persisted-mock.integration.test.ts', 'test/snapshot-admission.integration.test.ts',
+                    'test/mock-ledger.test.mjs', 'test/observed-mock.pg.test.mjs',
                     '@ctr/installations test:integration', 'test/operator-integration.test.ts']
         for command in commands:
             with self.subTest(command=command):

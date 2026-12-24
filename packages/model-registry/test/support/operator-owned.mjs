@@ -170,6 +170,7 @@ try {
     'provider_connection_states',
     'model_registry_versions',
     'model_registry_states',
+    'model_probe_receipts',
   ]) {
     await fixture.admin.query(
       `GRANT SELECT,INSERT,UPDATE,DELETE ON "${fixture.schema}"."${table}" TO "${role}"`,
@@ -177,6 +178,9 @@ try {
   }
   await fixture.admin.query(
     `GRANT SELECT ON "${fixture.schema}".provider_activation_reviews TO "${role}"`,
+  );
+  await fixture.admin.query(
+    `GRANT EXECUTE ON FUNCTION "${fixture.schema}".subscription_read_configuration(uuid,text), "${fixture.schema}".subscription_read_review(uuid,text), "${fixture.schema}".subscription_enable_connector(uuid,text,bigint,bigint,text), "${fixture.schema}".subscription_connector_effective(uuid,text) TO "${role}"`,
   );
   const url = new URL('postgresql://localhost/postgres');
   url.username = role;
@@ -186,6 +190,61 @@ try {
   connectionString = url.toString();
   diagnosticCanaries.push(connectionString, connection.vaultReference);
 
+  // Synthetic subscription authority, provisioned by the fixture owner only.
+  const subscriptionId = 'synthetic-subscription';
+  const subscriptionInput = { connectorId: subscriptionId, idempotencyKey: 'synthetic-retry-1' };
+  await fixture.admin.query(
+    `INSERT INTO "${fixture.schema}".subscription_connector_configurations
+     (tenant_id, connector_id, provider, terms_version, revision)
+     VALUES ($1,$3,'synthetic-provider','synthetic-v1',1),($2,$3,'synthetic-provider','synthetic-v1',1)`,
+    [tenantA, tenantB, subscriptionId],
+  );
+  await fixture.admin.query(
+    `INSERT INTO "${fixture.schema}".subscription_operator_authorizations (tenant_id, role_oid, role_name, enabled)
+     SELECT $1, oid, rolname, true FROM pg_catalog.pg_roles WHERE rolname=$2`,
+    [tenantA, role],
+  );
+  await failure('enable-subscription', subscriptionInput); // Missing review.
+  await fixture.admin.query(
+    `INSERT INTO "${fixture.schema}".subscription_terms_reviews
+     (tenant_id,connector_id,id,connector_revision,provider,terms_version,decision,reviewed_by,reviewed_at,expires_at,revision)
+     VALUES ($1,$3,'synthetic-review',1,'synthetic-provider','synthetic-v1','approved','synthetic-reviewer',now()-interval '1 minute',now()+interval '1 hour',1),
+            ($2,$3,'synthetic-review',1,'synthetic-provider','synthetic-v1','approved','synthetic-reviewer',now()-interval '1 minute',now()+interval '1 hour',1)`,
+    [tenantA, tenantB, subscriptionId],
+  );
+  await failure('enable-subscription', subscriptionInput, { tenant: tenantB }); // Login lacks tenant B authorization.
+  await fixture.admin.query(
+    `INSERT INTO "${fixture.schema}".subscription_connector_configurations (tenant_id,connector_id,provider,terms_version,revision) VALUES ($1,'tenant-a-only','synthetic-provider','synthetic-v1',1)`,
+    [tenantA],
+  );
+  await failure(
+    'enable-subscription',
+    { ...subscriptionInput, connectorId: 'tenant-a-only' },
+    { tenant: tenantB },
+  );
+  assert.deepEqual(await success('enable-subscription', subscriptionInput), { enabled: true });
+  assert.deepEqual(await success('enable-subscription', subscriptionInput), { enabled: true }); // Idempotent retry.
+  await fixture.admin.query(
+    `UPDATE "${fixture.schema}".subscription_terms_reviews SET decision='revoked',revision=2 WHERE tenant_id=$1 AND connector_id=$2`,
+    [tenantA, subscriptionId],
+  );
+  await failure('enable-subscription', subscriptionInput);
+  await fixture.admin.query(
+    `UPDATE "${fixture.schema}".subscription_terms_reviews SET decision='approved', reviewed_at=now()-interval '2 hours', expires_at=now()-interval '1 hour', revision=3 WHERE tenant_id=$1 AND connector_id=$2`,
+    [tenantA, subscriptionId],
+  );
+  await failure('enable-subscription', subscriptionInput);
+  await fixture.admin.query(
+    `UPDATE "${fixture.schema}".subscription_terms_reviews SET reviewed_at=now()-interval '1 minute', expires_at=now()+interval '1 hour', connector_revision=2, revision=4 WHERE tenant_id=$1 AND connector_id=$2`,
+    [tenantA, subscriptionId],
+  );
+  await failure('enable-subscription', subscriptionInput); // Review no longer matches configuration revision.
+
+  // The normal registry pool rejects all security-definer privileges; the
+  // subscription operator uses its own dedicated login in deployment.
+  await fixture.admin.query(
+    `REVOKE EXECUTE ON FUNCTION "${fixture.schema}".subscription_read_configuration(uuid,text), "${fixture.schema}".subscription_read_review(uuid,text), "${fixture.schema}".subscription_enable_connector(uuid,text,bigint,bigint,text), "${fixture.schema}".subscription_connector_effective(uuid,text) FROM "${role}"`,
+  );
   const registeredConnection = await success('connection', connection);
   assert.equal(registeredConnection.enabled, false);
   assert.equal(registeredConnection.revoked, false);
@@ -405,6 +464,13 @@ try {
   assert.equal(managedProbe.receipt.evidence, 'adapter-invocation');
   assert.equal(managedProbe.receipt.model, managedModel.modelAlias);
   assert.deepEqual(managedProbe.receipt.usage, { inputTokens: 4, outputTokens: 6 });
+  const storedProbe = await fixture.admin.query(
+    `SELECT outcome,evidence,transport_provenance FROM "${fixture.schema}".model_probe_receipts WHERE tenant_id=$1 AND id=$2`,
+    [tenantA, managedProbe.receipt.receiptId],
+  );
+  assert.deepEqual(storedProbe.rows, [
+    { outcome: 'passed', evidence: 'adapter-invocation', transport_provenance: 'unattested' },
+  ]);
   assert.deepEqual(received, ['structured', 'stream']);
   assert.equal(requestCount, 2, 'capability probe must make exactly two HTTP requests');
   const healthy = await success('read', managedReference, managedOptions);

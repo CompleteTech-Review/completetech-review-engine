@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { execFile } from 'node:child_process';
-import { createHash, generateKeyPairSync, randomUUID, verify } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomBytes, randomUUID, verify } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -16,6 +16,8 @@ import { startWorkflowHandoffFixture } from '../../../../packages/db/test/suppor
 import { openInstallationControlDatabase } from '../../../../packages/db/src/installation-lifecycle.ts';
 import { openCommitSnapshotStore } from '../../../../packages/db/src/commit-snapshot-store.ts';
 import { openTenantDatabase } from '../../../../packages/db/src/tenant-database.ts';
+import { openReplayAdmittedCaptureReader } from '../../../../packages/db/src/admitted-capture-reader.ts';
+import { createLocalSharedContext } from '../../src/shared-context.ts';
 import { createAdmissionCaptureClientInternal } from '../../../../packages/github-app/src/admission-capture.ts';
 import {
   createSnapshotAdmissionServiceInternal,
@@ -460,6 +462,112 @@ try {
     [classified],
   );
   assert.equal(await count('review_execution_evidence', seed.tenantId), 1);
+
+  // Join the real admitted reader, encrypted shared context repository and
+  // mock executor with a controlled local KeyService. This key double models
+  // availability and binding, not a KMS deployment or key-management proof.
+  for (const table of ['context_snapshots', 'shared_context_artifacts']) {
+    await fixture.postgres.admin.query(
+      `GRANT SELECT, INSERT ON ${fixture.table(table)} TO snapshot_admission_service`,
+    );
+  }
+  const contextSeed = await fixture.seedBinding();
+  register(contextSeed);
+  const contextAdmission = await service(contextSeed).admit(input(contextSeed));
+  const contextPrepared = await prepared(contextSeed, contextAdmission);
+  const reader = await openReplayAdmittedCaptureReader({
+    connectionString: fixture.serviceConnectionString,
+    schema: fixture.schema,
+  });
+  const backingKey = randomBytes(32);
+  let generated = 0;
+  let unwrapped = 0;
+  let unavailable = false;
+  let generatedBinding;
+  const syntheticKeys = {
+    async generate(context) {
+      assert.equal(unavailable, false);
+      generated++;
+      generatedBinding = { ...context };
+      return {
+        plaintext: Buffer.from(backingKey),
+        wrapped: Buffer.from('synthetic-wrapped-key'),
+        keyId: 'synthetic-key',
+      };
+    },
+    async unwrap(wrapped, keyId, context) {
+      if (unavailable) throw new Error('synthetic key unavailable');
+      assert.equal(Buffer.from(wrapped).toString(), 'synthetic-wrapped-key');
+      assert.equal(keyId, 'synthetic-key');
+      assert.deepEqual(context, generatedBinding);
+      unwrapped++;
+      return Buffer.from(backingKey);
+    },
+  };
+  try {
+    const shared = createLocalSharedContext(
+      fixture.database,
+      reader,
+      syntheticKeys,
+      '2099-01-01T00:00:00.000Z',
+    );
+    const executor = createMockReviewExecutor(
+      mockConfiguration(contextSeed),
+      fixture.database,
+      shared,
+    );
+    const result = await executor.execute(contextPrepared);
+    assert.equal(result.status, 'completed');
+    assert.equal(result.replayed, false);
+    assert.equal(generated, 1);
+    assert.equal(unwrapped, 0);
+    assert.equal(generatedBinding.tenantId, contextSeed.tenantId);
+    assert.equal(generatedBinding.reviewRunId, contextAdmission.runId);
+    assert.equal(generatedBinding.headSha, headSha);
+    const stored = await fixture.postgres.admin.query(
+      `SELECT * FROM ${fixture.table('shared_context_artifacts')} WHERE tenant_id=$1 AND review_run_id=$2`,
+      [contextSeed.tenantId, contextAdmission.runId],
+    );
+    assert.equal(stored.rowCount, 1);
+    assert.equal(
+      Buffer.from(stored.rows[0].ciphertext).includes(Buffer.from(files[0].content)),
+      false,
+    );
+    const replay = await executor.execute(contextPrepared);
+    assert.equal(replay.replayed, true);
+    assert.equal(replay.evidenceDigest, result.evidenceDigest);
+    assert.equal(generated, 1, 'replay must reuse the first artifact');
+    assert.equal(unwrapped, 1);
+    const artifact = await shared.load(contextSeed.tenantId, contextAdmission.runId, headSha);
+    const context = JSON.parse(artifact.encodedContext.slice('ctr-shared-pr-context-v1\n'.length));
+    assert.equal(context.binding.snapshotId, contextAdmission.snapshotId);
+    assert.equal(context.captureContentHash, contextAdmission.contentHash);
+    assert.equal(context.diff, diff);
+    assert.deepEqual(
+      context.headFiles.map(({ filename, content }) => ({ filename, content })),
+      files.map(({ filename, content }) => ({ filename, content })),
+    );
+    assert.equal(context.auxiliary.symbols.status, 'partial');
+    assert.ok(context.auxiliary.symbols.items.some((item) => item.label === 'answer'));
+    assert.equal(context.auxiliary.requirements.status, 'unknown');
+    assert.equal(context.auxiliary.evidence.status, 'unknown');
+    await assert.rejects(shared.load(seed.tenantId, contextAdmission.runId, headSha));
+    await assert.rejects(shared.load(contextSeed.tenantId, contextAdmission.runId, 'b'.repeat(40)));
+    unavailable = true;
+    await assert.rejects(executor.execute(contextPrepared));
+    unavailable = false;
+    await fixture.postgres.admin.query(
+      `UPDATE ${fixture.table('installations')} SET suspended_at=now() WHERE id=$1`,
+      [contextSeed.installationId],
+    );
+    await assert.rejects(executor.execute(contextPrepared));
+    assert.equal(generated, 1);
+    assert.equal(await count('shared_context_artifacts', contextSeed.tenantId), 1);
+    assert.equal(await count('review_execution_evidence', contextSeed.tenantId), 1);
+  } finally {
+    backingKey.fill(0);
+    await reader.close();
+  }
 
   // Admission takes the PR row before inspecting an existing run. Execution
   // must wait on their common advisory mutex before taking run/PR row locks.
@@ -1505,28 +1613,30 @@ try {
     [developerTenant],
   );
   assert.equal((await withoutFlag.admit(input(developer))).runId, approved.admission.runId);
-  // Direct mock execution of a historical unreserved run must also fail closed.
-  const removed = await fixture.postgres.admin.query(
-    `DELETE FROM ${fixture.table('usage_reservations')} WHERE tenant_id=$1 AND review_run_id=$2 RETURNING id`,
-    [developerTenant, approved.admission.runId],
+  // The committed receipt and reservation now retain one immutable observation.
+  const mockUsage = await fixture.postgres.admin.query(
+    `SELECT e.review_run_id,e.kind,e.units::text,e.cost_micros::text,e.idempotency_key,e.details
+       FROM ${fixture.table('usage_events')} e WHERE e.tenant_id=$1`,
+    [developerTenant],
   );
-  assert.equal(removed.rowCount, 1);
+  assert.equal(mockUsage.rowCount, 1);
+  assert.deepEqual(mockUsage.rows[0], {
+    review_run_id: approved.admission.runId,
+    kind: 'review',
+    units: '1.0000',
+    cost_micros: '0',
+    idempotency_key: `developer-mock-usage:${approved.admission.runId}`,
+    details: {
+      contract: 'developer-mock-v1',
+      execution_status: 'completed',
+      evidence_digest: approved.execution.evidenceDigest,
+    },
+  });
   await assert.rejects(
-    createMockReviewExecutor(mockConfiguration(developer), fixture.database).execute(
-      await prepared(developer, approved.admission),
+    fixture.postgres.admin.query(
+      `DELETE FROM ${fixture.table('usage_reservations')} WHERE tenant_id=$1 AND review_run_id=$2`,
+      [developerTenant, approved.admission.runId],
     ),
-  );
-  await fixture.postgres.admin.query(
-    `INSERT INTO ${fixture.table('usage_reservations')}
-    (id,tenant_id,account_id,review_run_id,idempotency_key,requested_units,requested_cost_micros)
-    VALUES($1,$2,$3,$4,$5,1,0)`,
-    [
-      removed.rows[0].id,
-      developerTenant,
-      fixtureId('ledger:developer'),
-      approved.admission.runId,
-      `developer-mock-review:${approved.admission.runId}`,
-    ],
   );
   await assert.rejects(
     fixture.database.transaction(developerTenant, (q) =>

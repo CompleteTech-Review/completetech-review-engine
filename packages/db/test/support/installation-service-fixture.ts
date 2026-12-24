@@ -34,7 +34,11 @@ try {
           const proof = await fixture.admin.query(
             `SELECT (SELECT count(*)::int FROM "${fixture.schema}".installation_lifecycle_receipts WHERE tenant_id=$1) AS receipts,
               (SELECT count(*)::int FROM "${fixture.schema}".repository_installation_bindings WHERE tenant_id=$1 AND installation_id=$2) AS repositories,
-              (SELECT revision::text FROM "${fixture.schema}".installation_lifecycle_state WHERE tenant_id=$1 AND installation_id=$2) AS revision`,
+              (SELECT count(*)::int FROM "${fixture.schema}".repositories WHERE tenant_id=$1 AND github_repo_id=301 AND NOT archived) AS "retainedRepositories",
+              (SELECT count(*)::int FROM "${fixture.schema}".webhook_installation_routes WHERE installation_id=$2) AS routes,
+              (SELECT suspended_at IS NOT NULL FROM "${fixture.schema}".installations WHERE tenant_id=$1 AND id=$2) AS suspended,
+              (SELECT revision::text FROM "${fixture.schema}".installation_lifecycle_state WHERE tenant_id=$1 AND installation_id=$2) AS revision,
+              (SELECT state FROM "${fixture.schema}".installation_lifecycle_state WHERE tenant_id=$1 AND installation_id=$2) AS state`,
             [fixture.tenantId, fixture.installationId],
           );
           if (process.connected) process.send?.({ type: 'inspection', ...proof.rows[0] });

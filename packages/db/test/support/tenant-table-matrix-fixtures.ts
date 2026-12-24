@@ -28,6 +28,45 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     table: 'tenants',
     row: { id: tenant, slug: `matrix-${tenant}`, name: 'Synthetic matrix' },
   });
+  add(
+    'subscription_connector_configurations',
+    { connector_id: 'connector', provider: 'fixture', terms_version: 'v1', revision: 1 },
+    false,
+  );
+  add(
+    'subscription_terms_reviews',
+    {
+      connector_id: 'connector',
+      id: 'review',
+      connector_revision: 1,
+      provider: 'fixture',
+      terms_version: 'v1',
+      decision: 'approved',
+      reviewed_by: 'reviewer',
+      reviewed_at: now,
+      expires_at: later,
+      revision: 1,
+    },
+    false,
+  );
+  add(
+    'subscription_operator_authorizations',
+    { role_oid: ordinal, role_name: 'fixture', enabled: true },
+    false,
+  );
+  add(
+    'subscription_connector_activations',
+    {
+      idempotency_key: 'fixture',
+      connector_id: 'connector',
+      config_revision: 1,
+      review_revision: 1,
+      role_oid: ordinal,
+      role_name: 'fixture',
+      authorization_generation: 1,
+    },
+    false,
+  );
   add('organizations', { github_org_id: ordinal, login: `org-${ordinal}` });
   add('roles', { key: 'owner', name: 'Synthetic owner' });
   add('members', {
@@ -105,11 +144,53 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     commit_snapshot_id: id('commit_snapshots'),
     head_sha: head,
   });
+  add('evidence_upload_admission_roles', { role_oid: ordinal, role_name: 'fixture' }, false);
+  add(
+    'evidence_upload_approvals',
+    {
+      review_run_id: id('review_runs'),
+      installation_id: id('installations'),
+      repository_id: id('repositories'),
+      head_sha: head,
+      workflow_ref: 'fixture',
+      workflow_sha: head,
+      github_run_id: '1',
+      github_run_attempt: '1',
+      tool_name: 'fixture',
+      tool_version: 'v1',
+      tier: 0,
+      expires_at: later,
+    },
+    false,
+  );
+  add(
+    'evidence_upload_receipts',
+    {
+      installation_id: id('installations'),
+      token_digest: digest,
+      token_expires_at: later,
+      admitted_at: now,
+    },
+    false,
+  );
   add('context_snapshots', {
     review_run_id: id('review_runs'),
     head_sha: head,
     content_hash: digest,
   });
+  add(
+    'shared_context_artifacts',
+    {
+      review_run_id: id('review_runs'),
+      head_sha: head,
+      context_snapshot_id: id('context_snapshots'),
+      content_hash: digest,
+      byte_length: 1,
+      expires_at: '2099-01-01T00:00:00.000Z',
+      ciphertext: Buffer.from('synthetic'),
+    },
+    false,
+  );
   add('tool_executions', {
     review_run_id: id('review_runs'),
     head_sha: head,
@@ -468,11 +549,24 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     repository_full_name: 'synthetic/repo',
     issue_number: 1,
   });
+  const scope = JSON.stringify({
+    interview_id: id('planner_interviews'),
+    summary: 'Synthetic scope',
+    requirements: [
+      { key: 'R1', description: 'Requirement', source: 'Interview', status: 'proposed' },
+    ],
+    recommendations: [
+      { key: 'REC1', specialist_id: 'synthetic-specialist', body: 'Recommendation' },
+    ],
+    verifier_checks: [{ key: 'V1', verifier: 'verifier', result: 'Recorded' }],
+  });
+  // Use PostgreSQL's exact jsonb output for both the immutable bytes and their digest.
+  const document = `'${scope.replaceAll("'", "''")}'::jsonb::text`;
   add('planner_drafts', {
     session_id: id('planner_sessions'),
     version: 1,
-    document_json: '{}',
-    content_hash: hash('{}'),
+    document_json: sql(document),
+    content_hash: sql(`encode(sha256(convert_to(${document},'UTF8')),'hex')`),
   });
   add('planner_attempts', {
     session_id: id('planner_sessions'),
@@ -499,6 +593,48 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     session_key: 'matrix-interview',
     round_limit: 3,
   });
+  add(
+    'planner_scope_drafts',
+    {
+      draft_id: id('planner_drafts'),
+      session_id: id('planner_sessions'),
+      interview_id: id('planner_interviews'),
+      summary: 'Synthetic scope',
+    },
+    false,
+  );
+  add(
+    'planner_scope_requirements',
+    {
+      draft_id: id('planner_drafts'),
+      requirement_key: 'R1',
+      description: 'Requirement',
+      source: 'Interview',
+      status: 'proposed',
+    },
+    false,
+  );
+  add(
+    'planner_scope_recommendations',
+    {
+      draft_id: id('planner_drafts'),
+      recommendation_key: 'REC1',
+      specialist_id: 'synthetic-specialist',
+      body: 'Recommendation',
+    },
+    false,
+  );
+  add(
+    'planner_scope_verifier_checks',
+    {
+      draft_id: id('planner_drafts'),
+      check_key: 'V1',
+      verifier: 'verifier',
+      result: 'Recorded',
+    },
+    false,
+  );
+  add('planner_scope_posts', { draft_id: id('planner_drafts'), kind: 'seal' }, false);
   add('planner_interview_engagements', {
     interview_id: id('planner_interviews'),
     specialist_id: 'synthetic-specialist',
@@ -628,6 +764,17 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     prompt_compatibility: 'ctr-review/v1',
   });
   add('model_registry_states', { id: id('model_registry_versions'), version: 1 });
+  add('model_probe_receipts', {
+    model_id: id('model_registry_versions'),
+    model_version: 1,
+    checked_at: sql("date_trunc('milliseconds',clock_timestamp())"),
+    outcome: 'passed',
+    profile: 'ctr-provider-text-json/v1',
+    evidence: 'adapter-invocation',
+    transport_provenance: 'unattested',
+    input_tokens: 8,
+    output_tokens: 3,
+  });
   add('provider_activation_reviews', {
     connection_id: id('provider_connection_versions'),
     connection_version: 1,
@@ -727,6 +874,54 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     },
     false,
   );
+  // These records need committed lifecycle boundaries; the matrix stages their
+  // prerequisites in separate transactions before probing each candidate.
+  add('planner_manifests', {
+    session_id: id('planner_sessions'),
+    draft_id: id('planner_drafts'),
+  });
+  add(
+    'planner_plan_items',
+    {
+      manifest_id: id('planner_manifests'),
+      item_key: 'item',
+      position: 1,
+      action: 'create',
+      expected_digest: digest,
+    },
+    false,
+  );
+  add('planner_manifest_seals', { manifest_id: id('planner_manifests') }, false);
+  add('planner_plan_approvals', {
+    manifest_id: id('planner_manifests'),
+    session_id: id('planner_sessions'),
+    draft_id: id('planner_drafts'),
+    actor_id: 1,
+    permission: 'write',
+    permission_source: 'github_live',
+    permission_checked_at: now,
+  });
+  add('planner_write_receipts', {
+    manifest_id: id('planner_manifests'),
+    approval_id: id('planner_plan_approvals'),
+    actor_id: 1,
+    permission: 'write',
+    permission_source: 'github_live',
+    permission_checked_at: now,
+  });
+  add(
+    'planner_write_receipt_items',
+    {
+      receipt_id: id('planner_write_receipts'),
+      manifest_id: id('planner_manifests'),
+      item_key: 'item',
+      object_id: 'object',
+      observed_digest: digest,
+      observed_at: now,
+    },
+    false,
+  );
+  add('planner_write_receipt_completions', { receipt_id: id('planner_write_receipts') }, false);
   // Global catalogs are prerequisites, not tenant-scoped coverage claims.
   return [
     {

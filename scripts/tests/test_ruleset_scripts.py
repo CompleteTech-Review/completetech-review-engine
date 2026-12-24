@@ -552,8 +552,8 @@ class RequiredChecksTests(unittest.TestCase):
         workflow = yaml.safe_load((self.workflows / "ci.yml").read_text())
         step = workflow["jobs"]["verify"]["steps"][0]
         statuses = ("success", "failure", "cancelled", "skipped", "", "unexpected", None)
-        for core, ingress, latency in itertools.product(statuses, repeat=3):
-            with self.subTest(verify_core=core, durable_ingress=ingress, finite_latency=latency):
+        for core, ingress, latency, policy in itertools.product(statuses, repeat=4):
+            with self.subTest(verify_core=core, durable_ingress=ingress, finite_latency=latency, policy=policy):
                 env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
                 if core is not None:
                     env["VERIFY_CORE_RESULT"] = core
@@ -561,25 +561,27 @@ class RequiredChecksTests(unittest.TestCase):
                     env["DURABLE_INGRESS_RESULT"] = ingress
                 if latency is not None:
                     env["DURABLE_INGRESS_LATENCY_RESULT"] = latency
+                if policy is not None:
+                    env["POLICY_EXAMPLES_RESULT"] = policy
                 result = subprocess.run(
                     ["bash", "-e", "-o", "pipefail", "-c", step["run"]], env=env, check=False
                 )
-                self.assertEqual(result.returncode == 0, core == ingress == latency == "success")
+                self.assertEqual(result.returncode == 0, core == ingress == latency == policy == "success")
 
     def test_verify_aggregate_rejects_relaxed_controls(self) -> None:
         path = self.workflows / "ci.yml"
         original = path.read_text(encoding="utf-8")
         changes = [
             (
-                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency]\n    if: ${{ always() }}\n",
-                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency]\n",
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency, policy-examples]\n    if: ${{ always() }}\n",
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency, policy-examples]\n",
             ),
             (
-                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency]\n    if: ${{ always() }}\n",
-                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency]\n    if: ${{ success() }}\n",
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency, policy-examples]\n    if: ${{ always() }}\n",
+                "  verify:\n    name: Lint, typecheck, test, build\n    needs: [verify-core, durable-ingress, durable-ingress-latency, policy-examples]\n    if: ${{ success() }}\n",
             ),
-            ("    needs: [verify-core, durable-ingress, durable-ingress-latency]", "    needs: [verify-core]"),
-            ("    needs: [verify-core, durable-ingress, durable-ingress-latency]", "    needs: [durable-ingress]"),
+            ("    needs: [verify-core, durable-ingress, durable-ingress-latency, policy-examples]", "    needs: [verify-core]"),
+            ("    needs: [verify-core, durable-ingress, durable-ingress-latency, policy-examples]", "    needs: [durable-ingress]"),
             (
                 'test "$VERIFY_CORE_RESULT" = success && test "$DURABLE_INGRESS_RESULT" = success',
                 'test "$VERIFY_CORE_RESULT" = success || test "$DURABLE_INGRESS_RESULT" = success',
@@ -672,6 +674,32 @@ class RequiredChecksTests(unittest.TestCase):
                 workflow["jobs"]["verify"]["steps"][0]["env"][variable] = "success"
                 self.assert_verify_workflow_rejected(workflow)
 
+    def test_policy_prerequisite_rejects_validation_and_policy_mutations(self) -> None:
+        original = yaml.safe_load((self.workflows / "ci.yml").read_text())
+        for mutation in ("drop", "duplicate", "skip", "weaken", "dynamic", "conditional_job", "masked_job", "drop_opa"):
+            with self.subTest(mutation=mutation):
+                workflow = copy.deepcopy(original)
+                job = workflow["jobs"]["policy-examples"]
+                steps = job["steps"]
+                validation = next(step for step in steps if step["name"] == "Validate webhook queue module")
+                if mutation == "drop":
+                    steps.remove(validation)
+                elif mutation == "duplicate":
+                    steps.append(copy.deepcopy(validation))
+                elif mutation == "skip":
+                    validation["if"] = "${{ false }}"
+                elif mutation == "weaken":
+                    validation["continue-on-error"] = True
+                elif mutation == "dynamic":
+                    validation["run"] = "${{ inputs.validation_command }}"
+                elif mutation == "conditional_job":
+                    job["if"] = "${{ false }}"
+                elif mutation == "masked_job":
+                    job["continue-on-error"] = True
+                else:
+                    steps.pop()
+                self.assert_verify_workflow_rejected(workflow)
+
     def test_core_cache_rejects_broader_keys_and_restore_prefixes(self) -> None:
         original = yaml.safe_load((self.workflows / "ci.yml").read_text())
         steps = original["jobs"]["verify-core"]["steps"]
@@ -756,7 +784,7 @@ class RequiredChecksTests(unittest.TestCase):
         # verify-core must never reintroduce services.localstack.
         workflow = copy.deepcopy(original)
         workflow["jobs"]["verify-core"]["services"] = copy.deepcopy(
-            original["jobs"]["durable-ingress"]["services"]
+            {"localstack": {"image": "localstack/localstack:4.2.0"}}
         )
         self.assert_verify_workflow_rejected(workflow)
         for job_id, wrong_profile in (("durable-ingress", "finite-send-latency"),
@@ -765,23 +793,61 @@ class RequiredChecksTests(unittest.TestCase):
                 workflow = copy.deepcopy(original)
                 workflow["jobs"][job_id]["env"]["INGRESS_PROFILE"] = wrong_profile
                 self.assert_verify_workflow_rejected(workflow)
-        # LocalStack service and gating env mutations must fail closed.
+        # Container lifecycle and gating env mutations must fail closed.
         for mutation, edit in (
-            ("empty services", lambda j: j.update(services={})),
-            (
-                "wrong localstack image",
-                lambda j: j["services"]["localstack"].update(image="localstack/localstack:latest"),
-            ),
-            ("wrong localstack port", lambda j: j["services"]["localstack"].update(ports=["4567:4566"])),
-            ("missing SQS env", lambda j: j["steps"][6].update(env={})),
-            ("missing ingress flag", lambda j: j["steps"][9]["env"].update(CTR_INGRESS_INTEGRATION="0")),
-            ("missing PG bindir", lambda j: j["steps"][9]["env"].pop("CTR_TEST_PG_BINDIR")),
-            ("wrong joined step id", lambda j: j["steps"][9].update(id="other-id")),
+            ("unexpected services", lambda j: j.update(services={})),
+            ("wrong localstack image", lambda j: j["steps"][3].update(run=j["steps"][3]["run"].replace("4.2.0", "latest"))),
+            ("public localstack port", lambda j: j["steps"][4].update(run=j["steps"][4]["run"].replace("127.0.0.1:4566:4566", "4566:4566"))),
+            ("missing cleanup", lambda j: j["steps"].pop()),
+            ("missing SQS env", lambda j: j["steps"][5].update(env={})),
+            ("missing ingress flag", lambda j: j["steps"][8]["env"].update(CTR_INGRESS_INTEGRATION="0")),
+            ("missing PG bindir", lambda j: j["steps"][8]["env"].pop("CTR_TEST_PG_BINDIR")),
+            ("wrong joined step id", lambda j: j["steps"][8].update(id="other-id")),
         ):
             with self.subTest(durable_ingress_mutation=mutation):
                 workflow = copy.deepcopy(original)
                 edit(workflow["jobs"]["durable-ingress"])
                 self.assert_verify_workflow_rejected(workflow)
+
+    def test_ingress_pull_overlap_and_failure_cleanup(self) -> None:
+        workflow = yaml.safe_load((self.workflows / "ci.yml").read_text())
+        script = workflow["jobs"]["durable-ingress"]["steps"][3]["run"]
+        for scenario in ("success", "pull-fails", "install-fails"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                docker = root / "docker"
+                docker.write_text(textwrap.dedent("""\
+                    #!/bin/bash
+                    echo $$ > "$FAKE_STATE/docker-pid"
+                    if [ "$SCENARIO" = pull-fails ]; then exit 42; fi
+                    if [ "$SCENARIO" = install-fails ]; then exec sleep 30; fi
+                    for attempt in {1..100}; do
+                      [ -f "$FAKE_STATE/install-started" ] && exit 0
+                      sleep 0.01
+                    done
+                    exit 1
+                """))
+                pnpm = root / "pnpm"
+                pnpm.write_text(textwrap.dedent("""\
+                    #!/bin/bash
+                    for attempt in {1..100}; do
+                      [ -f "$FAKE_STATE/docker-pid" ] && break
+                      sleep 0.01
+                    done
+                    [ -f "$FAKE_STATE/docker-pid" ] || exit 1
+                    touch "$FAKE_STATE/install-started"
+                    [ "$SCENARIO" != install-fails ]
+                """))
+                docker.chmod(0o755)
+                pnpm.chmod(0o755)
+                env = {**os.environ, "PATH": f"{root}:{os.environ['PATH']}",
+                       "FAKE_STATE": directory, "SCENARIO": scenario}
+                result = subprocess.run(["bash", "-eo", "pipefail", "-c", script], env=env,
+                                        capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode == 0, scenario == "success", result.stderr)
+                pid = int((root / "docker-pid").read_text())
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(pid, 0)
 
     def test_ingress_failure_checkpoint_steps_are_exact(self) -> None:
         path = self.workflows / "ci.yml"
@@ -1361,10 +1427,12 @@ class RequiredChecksTests(unittest.TestCase):
         self.assertIn("is in a needs cycle", err)
 
     def test_unrelated_dynamic_matrix_in_a_non_required_job_passes(self) -> None:
-        self.edit_workflow(
-            "ci.yml",
-            "  policy-examples:\n    name: OPA policy examples\n",
-            "  policy-examples:\n    name: OPA policy examples\n    strategy:\n      matrix: \"${{ fromJSON('[1]') }}\"\n",
+        path = self.workflows / "ci.yml"
+        path.write_text(
+            path.read_text(encoding="utf-8")
+            + "  unrelated:\n    runs-on: ubuntu-latest\n    strategy:\n"
+            + "      matrix: \"${{ fromJSON('[1]') }}\"\n    steps: [{run: 'true'}]\n",
+            encoding="utf-8",
         )
         code, _, err = self.run_check()
         self.assertEqual(code, 0, err)

@@ -17,8 +17,19 @@ tables persist a derived or event-derived key (the remaining columns are added i
 exclusion constraint; `singleton` tables have one row per tenant; `append_only` tables keep
 history rather than mutating one row.
 
+| Table                                   | Mechanism       | Key columns                    | Why a retry is safe                                                              |
+| --------------------------------------- | --------------- | ------------------------------ | -------------------------------------------------------------------------------- |
+| `subscription_connector_configurations` | natural_key     | `tenant_id`, `connector_id`    | Retained configuration identity with increasing revision.                        |
+| `subscription_terms_reviews`            | natural_key     | `tenant_id`, `connector_id`    | Retained current review with increasing revision.                                |
+| `subscription_operator_authorizations`  | natural_key     | `tenant_id`, `role_oid`        | Retained tenant and login identity with advancing generation.                    |
+| `evidence_upload_admission_roles`       | natural_key     | `tenant_id`, `role_oid`        | One login binding per tenant and database role.                                  |
+| `evidence_upload_approvals`             | natural_key     | `tenant_id`, `review_run_id`   | One operator approval per tenant and review run.                                 |
+| `evidence_upload_receipts`              | natural_key     | `tenant_id`, `token_digest`    | One admission per tenant and verified token during the replay and quota windows. |
+| `subscription_connector_activations`    | idempotency_key | `tenant_id`, `idempotency_key` | Retries compare connector, revisions, login and authorization generation.        |
+
 | Table                            | Mechanism       | Key columns                                                  | Why a retry is safe                                                                                                  |
 | -------------------------------- | --------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `shared_context_artifacts`       | natural_key     | `tenant_id`, `review_run_id`                                 | Serialized first committed encrypted artifact; retries verify the retained bytes.                                    |
 | `context_snapshots`              | natural_key     | `id`, `tenant_id`                                            | Caller-assigned immutable identity; compare retained fields before accepting a retry.                                |
 | `tool_executions`                | natural_key     | `id`, `tenant_id`                                            | Caller-assigned immutable identity; compare retained fields before accepting a retry.                                |
 | `model_invocation_lineage`       | natural_key     | `tenant_id`, `model_invocation_id`                           | One immutable record per invocation; compare retained fields on retry.                                               |
@@ -112,3 +123,25 @@ Interview observations may retain multiple unavailable attempts for the same del
 reference on distinct fences. A partial unique index permits one terminal observation
 per tenant and reference; treating a conflict as an equivalent retry still requires
 payload comparison.
+
+The shared-context adapter holds a transaction-scoped advisory lock for each tenant/run while the encoder and authenticated envelope complete. It inserts a `context_snapshots` lineage row and encrypted artifact atomically; a failed transaction permits retry, and an uncertain commit must be resolved by reading again. The adapter requires a trusted authenticated envelope and key service, with tenant, run, head, lineage ID, plaintext digest and expiry bound as authenticated context. It caps plaintext at 4 MiB and envelope bytes at 6 MiB. Expired or unverifiable artifacts fail closed and are not replaced. The caller independently authorizes the tenant and rechecks the admitted capture before each use; storage isolation alone is not authorization. Existing retention and key provisioning gates remain in force.
+
+Migration 0059 keys structured scope records by tenant and draft, with an additional
+record key for requirements, recommendations and checks. The publication records
+also key on `kind`. The seal checks the complete child set against the immutable
+preview before a separate transaction can attest to posting. Duplicate keys
+reject. Callers must compare retained payloads to establish retry equivalence.
+The post record alone cannot establish remote publication.
+
+Migration 0064 retains immutable manifests, approvals and write receipts.
+Callers must retain their assigned UUIDs across retries and compare the full
+stored record. An item key identifies one item in the manifest and one
+readback in its receipt. The manifest has one seal and the receipt has one
+completion. These keys govern storage only. A trusted writer must separately
+reconcile any ambiguous remote operation before attempting another write.
+
+Migration 0065 stores one receipt per tenant and probe invocation ID. The
+registry assigns a fresh ID to each invocation and retains it for the store
+operation. Reusing the ID rejects the transaction, including its health update.
+Inspect the stored result before treating a duplicate as an equivalent retry.
+Repeating the provider call is a new invocation.

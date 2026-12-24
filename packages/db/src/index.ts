@@ -54,11 +54,22 @@ export {
   openReviewExecutionStore,
   ReviewExecutionStoreError,
   type MockExecutionConfiguration,
+  type ObservedExecutionBinding,
   type ReviewExecutionRequest,
   type ReviewExecutionSnapshot,
   type ReviewExecutionOutcome,
   type ReviewExecutionReceipt,
 } from './review-execution-store.js';
+export {
+  createMockAgentBinding,
+  MockAgentBindingError,
+  type MockAgentPin,
+} from './mock-agent-binding.js';
+export {
+  openMockAgentCatalog,
+  MockAgentCatalogError,
+  type MockAgentCatalogOptions,
+} from './mock-agent-catalog.js';
 export {
   openChangeAreaStore,
   snapshotChangedPaths,
@@ -149,6 +160,8 @@ export {
   type RegistryModelReference,
   type RegistryProviderId,
   type RegistrySelection,
+  type RegistryProbeInput,
+  type RegistryProbeReceipt,
   type RegistryStoreErrorReason,
   type RegistryVersionState,
 } from './model-registry.js';
@@ -161,6 +174,13 @@ export {
   type EvidenceArtifactMetadata,
   type EvidenceMetadataStore,
 } from './evidence-artifacts.js';
+export {
+  openEvidenceUploadAdmissionStore,
+  type EvidenceUploadAdmissionInput,
+  type EvidenceUploadAdmissionResult,
+  type EvidenceUploadAdmissionStore,
+  type EvidenceUploadTenantRoute,
+} from './evidence-upload-admission.js';
 
 export {
   openEvaluationStore,
@@ -195,6 +215,7 @@ export {
 
 export {
   openAdmittedCaptureReader,
+  openReplayAdmittedCaptureReader,
   AdmittedCaptureReaderError,
   type AdmittedCaptureReader,
   type AdmittedCaptureRequest,
@@ -237,3 +258,16 @@ export {
 } from './agent-manifest-binding.js';
 
 export { registerSpecialists } from './register-specialists.js';
+
+export {
+  createSharedContextArtifactRepository,
+  SharedContextStoreError,
+  type SharedContextEnvelope,
+  type SharedContextEnvelopeBinding,
+  type SharedContextArtifact,
+} from './shared-context-artifact-store.js';
+
+export {
+  openSubscriptionConnectorStore,
+  type SubscriptionConnectorStore,
+} from './subscription-connector-store.js';

@@ -16,6 +16,54 @@ export interface WritePathAuditEntry {
 
 export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
   {
+    table: 'evidence_upload_admission_roles',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'role_oid'],
+    note: 'One login binding per tenant and database role.',
+  },
+  {
+    table: 'evidence_upload_approvals',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'review_run_id'],
+    note: 'One operator approval per tenant and review run.',
+  },
+  {
+    table: 'evidence_upload_receipts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'token_digest'],
+    note: 'One admission per tenant and verified token during the replay and quota windows.',
+  },
+  {
+    table: 'subscription_connector_configurations',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'connector_id'],
+    note: 'Retained identity with strictly increasing configuration revision.',
+  },
+  {
+    table: 'subscription_terms_reviews',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'connector_id'],
+    note: 'Retained current review with strictly increasing review revision.',
+  },
+  {
+    table: 'subscription_operator_authorizations',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'role_oid'],
+    note: 'Retained tenant and login identity advances a generation on each owner-provisioned authority change.',
+  },
+  {
+    table: 'subscription_connector_activations',
+    mechanism: 'idempotency_key',
+    keyColumns: ['tenant_id', 'idempotency_key'],
+    note: 'Activation retries compare connector, revisions, authenticated login and authorization generation before replay.',
+  },
+  {
+    table: 'shared_context_artifacts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'review_run_id'],
+    note: 'One immutable encrypted artifact per tenant and run; serialized creation and verified reads preserve the first committed bytes.',
+  },
+  {
     table: 'context_snapshots',
     mechanism: 'natural_key',
     keyColumns: ['id', 'tenant_id'],
@@ -176,6 +224,78 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'repository_id', 'issue_number'],
     note: 'One immutable app-bound planning session per tenant repository issue.',
+  },
+  {
+    table: 'planner_manifests',
+    mechanism: 'natural_key',
+    keyColumns: ['id'],
+    note: 'Retain the caller-assigned manifest UUID and compare its tenant, session and exact draft on retry.',
+  },
+  {
+    table: 'planner_plan_items',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'manifest_id', 'item_key'],
+    note: 'Ordered immutable items are unique by key and position before sealing.',
+  },
+  {
+    table: 'planner_manifest_seals',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'manifest_id'],
+    note: 'A seal freezes one complete item set.',
+  },
+  {
+    table: 'planner_plan_approvals',
+    mechanism: 'natural_key',
+    keyColumns: ['id'],
+    note: 'An approval UUID pins one sealed manifest, draft, actor and permission observation.',
+  },
+  {
+    table: 'planner_write_receipts',
+    mechanism: 'natural_key',
+    keyColumns: ['id'],
+    note: 'Reuse the receipt UUID for the same operation and compare the approval and permission evidence on retry.',
+  },
+  {
+    table: 'planner_write_receipt_items',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'receipt_id', 'item_key'],
+    note: 'One readback per item and object within the receipt.',
+  },
+  {
+    table: 'planner_write_receipt_completions',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'receipt_id'],
+    note: 'A single completion freezes all matching readbacks.',
+  },
+  {
+    table: 'planner_scope_drafts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'draft_id'],
+    note: 'Immutable scope record; duplicate keys reject and retry equivalence requires payload comparison.',
+  },
+  {
+    table: 'planner_scope_requirements',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'draft_id', 'requirement_key'],
+    note: 'Immutable scope record; duplicate keys reject and retry equivalence requires payload comparison.',
+  },
+  {
+    table: 'planner_scope_recommendations',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'draft_id', 'recommendation_key'],
+    note: 'Immutable scope record; duplicate keys reject and retry equivalence requires payload comparison.',
+  },
+  {
+    table: 'planner_scope_verifier_checks',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'draft_id', 'check_key'],
+    note: 'Immutable scope record; duplicate keys reject and retry equivalence requires payload comparison.',
+  },
+  {
+    table: 'planner_scope_posts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'draft_id', 'kind'],
+    note: 'Immutable scope record; duplicate keys reject and retry equivalence requires payload comparison.',
   },
   {
     table: 'planner_drafts',
@@ -578,6 +698,12 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'id', 'version'],
     note: 'One mutable state per model revision; monotonic bounded health observations and stable enable operations retain identity.',
+  },
+  {
+    table: 'model_probe_receipts',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'id'],
+    note: 'One immutable receipt per tenant and probe invocation. Duplicate IDs reject the whole health transaction.',
   },
   {
     table: 'provider_activation_reviews',

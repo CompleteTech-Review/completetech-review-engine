@@ -2,6 +2,12 @@ import { DEVELOPER_FIXTURE_TENANT_ID, fixtureId } from './fixtures/billing-scena
 import { createHash } from 'node:crypto';
 import type { TenantDatabase, TenantQueries } from './tenant-database.js';
 import { lockSnapshotPullRequest } from './snapshot-lock.js';
+import {
+  persistNormalizedFindings,
+  verifyNormalizedFindings,
+  type NormalizedFindingObservation,
+  type NormalizedFindingReceipt,
+} from './normalized-findings.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{40}$/;
@@ -10,7 +16,7 @@ export interface MockExecutionConfiguration {
   readonly mode: 'mock';
   readonly model: 'ctr-mock/heuristic-v1';
   readonly timeoutMs: number;
-  readonly configurationVersion: 'mock-v1';
+  readonly configurationVersion: 'mock-v1' | 'mock-observed-v1';
 }
 
 export interface ReviewExecutionRequest {
@@ -42,6 +48,9 @@ export interface ReviewExecutionOutcome {
   /** Sanitized composer dry-run payload, never evidence that GitHub was written. */
   readonly publication: unknown;
   readonly reason?: string;
+  /** Present only on the explicitly versioned observed path. */
+  readonly observations?: readonly NormalizedFindingObservation[];
+  readonly runAgentId?: string;
 }
 
 export interface ReviewExecutionReceipt {
@@ -52,6 +61,7 @@ export interface ReviewExecutionReceipt {
   readonly evidenceDigest: string;
   readonly outcome: ReviewExecutionOutcome;
   readonly replayed: boolean;
+  readonly normalizedFindings?: readonly NormalizedFindingReceipt[];
 }
 
 export class ReviewExecutionStoreError extends Error {
@@ -278,7 +288,26 @@ export function snapshotFor(
  * perform no external effects: retries after a rolled-back COMMIT can execute it
  * again. Success is returned only after the checked tenant factory confirms COMMIT.
  */
-export function openReviewExecutionStore(database: TenantDatabase): {
+export interface ObservedExecutionBinding {
+  bind(
+    queries: TenantQueries,
+    input: { tenantId: string; runId: string },
+  ): Promise<{ runAgentId: string; manifestId: string; manifestKey: string }>;
+  verify(
+    queries: TenantQueries,
+    input: {
+      tenantId: string;
+      runId: string;
+      runAgentId: string;
+      expectedStatus: 'completed' | 'failed';
+    },
+  ): Promise<{ runAgentId: string; manifestId: string; manifestKey: string }>;
+}
+
+export function openReviewExecutionStore(
+  database: TenantDatabase,
+  observed?: ObservedExecutionBinding,
+): {
   run(
     request: ReviewExecutionRequest,
     operation: (snapshot: ReviewExecutionSnapshot) => Promise<ReviewExecutionOutcome>,
@@ -308,7 +337,9 @@ export function openReviewExecutionStore(database: TenantDatabase): {
       const config = record(JSON.parse(configText) as unknown, 'invalid_input');
       if (
         config['mode'] !== 'mock' ||
-        config['configurationVersion'] !== 'mock-v1' ||
+        (config['configurationVersion'] !== 'mock-v1' &&
+          config['configurationVersion'] !== 'mock-observed-v1') ||
+        (config['configurationVersion'] === 'mock-observed-v1') !== Boolean(observed) ||
         config['model'] !== 'ctr-mock/heuristic-v1' ||
         !Number.isInteger(config['timeoutMs']) ||
         Number(config['timeoutMs']) < 1 ||
@@ -317,40 +348,53 @@ export function openReviewExecutionStore(database: TenantDatabase): {
       )
         throw new ReviewExecutionStoreError('invalid_input');
       const configurationDigest = digest(configText);
-      return database.transaction(
-        request.tenantId,
-        async (queries) => {
-          const identity = await queries.query<{
-            repository_id: string;
-            pull_number: number;
-            capture_installation_id: string | null;
-          }>(
-            `SELECT r.repository_id,p.github_pr_number AS pull_number,s.capture_installation_id
+      let preflight: BoundAgent | undefined;
+      for (;;) {
+        const result = await database.transaction(
+          request.tenantId,
+          async (queries) => {
+            // Binding uses this same advisory lock before taking the run lock.
+            // Acquire it first here as well, avoiding inversion with direct binders.
+            if (observed) {
+              await queries.query(
+                `SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+                   'ctr-run-agent-v1:' || n.nspname || ':' || $1::text || ':' || $2::text, 0))
+                 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+                 WHERE c.oid='review_run_agents'::regclass`,
+                [request.tenantId, request.runId],
+              );
+            }
+            const identity = await queries.query<{
+              repository_id: string;
+              pull_number: number;
+              capture_installation_id: string | null;
+            }>(
+              `SELECT r.repository_id,p.github_pr_number AS pull_number,s.capture_installation_id
              FROM review_runs r JOIN pull_requests p ON p.id=r.pull_request_id AND p.tenant_id=r.tenant_id
              JOIN commit_snapshots s ON s.id=r.commit_snapshot_id AND s.tenant_id=r.tenant_id
              WHERE r.id=$1 AND r.tenant_id=$2 AND r.head_sha=$3`,
-            [request.runId, request.tenantId, request.expectedHeadSha],
-          );
-          const coordinate = identity.rows[0];
-          if (!coordinate || coordinate.pull_number !== request.expectedPullRequestNumber)
-            throw new ReviewExecutionStoreError('missing_run');
-          await lockSnapshotPullRequest(
-            queries,
-            request.tenantId,
-            coordinate.repository_id,
-            coordinate.pull_number,
-          );
-          // Lifecycle locks installation before repository and binding. This hint
-          // is revalidated against the locked snapshot and active binding below.
-          if (coordinate.capture_installation_id) {
-            const installation = await queries.query<{ id: string }>(
-              'SELECT id FROM installations WHERE tenant_id=$1 AND id=$2 FOR SHARE',
-              [request.tenantId, coordinate.capture_installation_id],
+              [request.runId, request.tenantId, request.expectedHeadSha],
             );
-            if (installation.rows.length !== 1) throw new ReviewExecutionStoreError('conflict');
-          }
-          const selected = await queries.query<RunRow>(
-            `SELECT r.id,r.status,r.decision,r.head_sha,s.files,p.github_pr_number AS pull_request_number,
+            const coordinate = identity.rows[0];
+            if (!coordinate || coordinate.pull_number !== request.expectedPullRequestNumber)
+              throw new ReviewExecutionStoreError('missing_run');
+            await lockSnapshotPullRequest(
+              queries,
+              request.tenantId,
+              coordinate.repository_id,
+              coordinate.pull_number,
+            );
+            // Lifecycle locks installation before repository and binding. This hint
+            // is revalidated against the locked snapshot and active binding below.
+            if (coordinate.capture_installation_id) {
+              const installation = await queries.query<{ id: string }>(
+                'SELECT id FROM installations WHERE tenant_id=$1 AND id=$2 FOR SHARE',
+                [request.tenantId, coordinate.capture_installation_id],
+              );
+              if (installation.rows.length !== 1) throw new ReviewExecutionStoreError('conflict');
+            }
+            const selected = await queries.query<RunRow>(
+              `SELECT r.id,r.status,r.decision,r.head_sha,s.files,p.github_pr_number AS pull_request_number,
                   repo.full_name AS repository,r.repository_id,r.commit_snapshot_id,
                   (s.capture_document IS NOT NULL) AS capture_verified,
                   s.capture_installation_id,s.capture_app_namespace,s.capture_github_app_id::text
@@ -359,27 +403,27 @@ export function openReviewExecutionStore(database: TenantDatabase): {
            JOIN repositories repo ON repo.id=r.repository_id AND repo.tenant_id=r.tenant_id
            WHERE r.id=$1 AND r.tenant_id=$2 AND r.head_sha=$3 AND repo.full_name=$4 AND p.github_pr_number=$5
            FOR UPDATE OF r FOR SHARE OF s,p,repo`,
-            [
-              request.runId,
-              request.tenantId,
-              request.expectedHeadSha,
-              request.expectedRepository,
-              request.expectedPullRequestNumber,
-            ],
-          );
-          const row = selected.rows[0];
-          if (!row) throw new ReviewExecutionStoreError('missing_run');
-          if (
-            row.repository_id !== coordinate.repository_id ||
-            row.capture_installation_id !== coordinate.capture_installation_id
-          )
-            throw new ReviewExecutionStoreError('conflict');
-          // Admission is a historical event. A queued verified capture must still
-          // have the same active, operator-provisioned binding when it executes.
-          // Legacy operator-owned mock fixture rows retain their existing contract.
-          if (row.capture_verified) {
-            const active = await queries.query<{ installation_id: string }>(
-              `SELECT i.id AS installation_id FROM repository_installation_bindings b
+              [
+                request.runId,
+                request.tenantId,
+                request.expectedHeadSha,
+                request.expectedRepository,
+                request.expectedPullRequestNumber,
+              ],
+            );
+            const row = selected.rows[0];
+            if (!row) throw new ReviewExecutionStoreError('missing_run');
+            if (
+              row.repository_id !== coordinate.repository_id ||
+              row.capture_installation_id !== coordinate.capture_installation_id
+            )
+              throw new ReviewExecutionStoreError('conflict');
+            // Admission is a historical event. A queued verified capture must still
+            // have the same active, operator-provisioned binding when it executes.
+            // Legacy operator-owned mock fixture rows retain their existing contract.
+            if (row.capture_verified) {
+              const active = await queries.query<{ installation_id: string }>(
+                `SELECT i.id AS installation_id FROM repository_installation_bindings b
                JOIN installations i ON i.id=b.installation_id AND i.tenant_id=b.tenant_id
                JOIN repositories repo ON repo.id=b.repository_id AND repo.tenant_id=b.tenant_id
                JOIN commit_snapshots s ON s.id=$6 AND s.tenant_id=b.tenant_id
@@ -391,124 +435,177 @@ export function openReviewExecutionStore(database: TenantDatabase): {
                  AND repo.full_name=(s.capture_document::jsonb->>'owner') || '/' || (s.capture_document::jsonb->>'repo')
                  AND i.suspended_at IS NULL AND NOT repo.archived
                FOR SHARE OF b`,
-              [
-                request.tenantId,
-                row.repository_id,
-                row.capture_installation_id,
-                row.capture_app_namespace,
-                row.capture_github_app_id,
-                row.commit_snapshot_id,
-              ],
-            );
-            if (active.rows.length !== 1) throw new ReviewExecutionStoreError('conflict');
-          }
-          // All entrypoints, including the direct mock command, must consume an
-          // admitted developer reservation for the reserved synthetic tenant.
-          if (
-            request.tenantId === DEVELOPER_FIXTURE_TENANT_ID ||
-            request.tenantId === fixtureId('tenant:developer')
-          ) {
-            if (fixtureId('tenant:developer') !== DEVELOPER_FIXTURE_TENANT_ID)
-              throw new ReviewExecutionStoreError('conflict');
-            const reserved = await queries.query(
-              `SELECT id FROM usage_reservations WHERE tenant_id=$1 AND review_run_id=$2
+                [
+                  request.tenantId,
+                  row.repository_id,
+                  row.capture_installation_id,
+                  row.capture_app_namespace,
+                  row.capture_github_app_id,
+                  row.commit_snapshot_id,
+                ],
+              );
+              if (active.rows.length !== 1) throw new ReviewExecutionStoreError('conflict');
+            }
+            // All entrypoints, including the direct mock command, must consume an
+            // admitted developer reservation for the reserved synthetic tenant.
+            if (
+              request.tenantId === DEVELOPER_FIXTURE_TENANT_ID ||
+              request.tenantId === fixtureId('tenant:developer')
+            ) {
+              if (fixtureId('tenant:developer') !== DEVELOPER_FIXTURE_TENANT_ID)
+                throw new ReviewExecutionStoreError('conflict');
+              const reserved = await queries.query(
+                `SELECT id FROM usage_reservations WHERE tenant_id=$1 AND review_run_id=$2
                AND account_id=$3 AND idempotency_key=$4 AND requested_units=1
                AND requested_cost_micros=0 AND status='reserved'`,
-              [
-                request.tenantId,
-                request.runId,
-                fixtureId('ledger:developer'),
-                `developer-mock-review:${request.runId}`,
-              ],
+                [
+                  request.tenantId,
+                  request.runId,
+                  fixtureId('ledger:developer'),
+                  `developer-mock-review:${request.runId}`,
+                ],
+              );
+              if (reserved.rows.length !== 1) throw new ReviewExecutionStoreError('conflict');
+            }
+            const snapshot = snapshotFor(row, request.tenantId);
+            const inputText = json(snapshot, 10_485_760);
+            const inputDigest = digest(inputText);
+            const existing = await queries.query<{
+              input_digest: string;
+              input_document: unknown;
+              configuration: unknown;
+              configuration_digest: string;
+              evidence_digest: string;
+              outcome: unknown;
+              execution_status: string;
+              decision: string;
+            }>('SELECT * FROM review_execution_evidence WHERE tenant_id=$1 AND review_run_id=$2', [
+              request.tenantId,
+              request.runId,
+            ]);
+            const receipt = existing.rows[0];
+            if (receipt) {
+              if (
+                receipt.input_digest !== inputDigest ||
+                receipt.configuration_digest !== configurationDigest ||
+                digest(json(receipt.input_document, 10_485_760)) !== inputDigest ||
+                digest(json(receipt.configuration, 1024)) !== configurationDigest
+              )
+                throw new ReviewExecutionStoreError('conflict');
+              const expectedStatus =
+                receipt.execution_status === 'timed_out'
+                  ? 'failed'
+                  : receipt.execution_status === 'incomplete'
+                    ? 'blocked'
+                    : receipt.execution_status;
+              if (
+                row.status !== expectedStatus ||
+                row.decision !== receipt.decision ||
+                digest(json(receipt.outcome, 8_388_608)) !== receipt.evidence_digest
+              )
+                throw new ReviewExecutionStoreError('conflict');
+              const storedOutcome = checkOutcome(receipt.outcome, snapshot);
+              if (
+                storedOutcome.status !== receipt.execution_status ||
+                storedOutcome.decision !== receipt.decision
+              )
+                throw new ReviewExecutionStoreError('conflict');
+              const normalizedFindings = observed
+                ? await verifyObserved(
+                    queries,
+                    observed,
+                    request,
+                    row.commit_snapshot_id,
+                    storedOutcome,
+                  )
+                : undefined;
+              return freeze({
+                runId: request.runId,
+                headSha: request.expectedHeadSha,
+                inputDigest,
+                configurationDigest,
+                evidenceDigest: receipt.evidence_digest,
+                outcome: storedOutcome,
+                ...(normalizedFindings ? { normalizedFindings } : {}),
+                replayed: true,
+              });
+            }
+            if (!['admitted', 'queued'].includes(row.status))
+              throw new ReviewExecutionStoreError('conflict');
+            if (observed && !preflight) {
+              preflight = await observed.bind(queries, {
+                tenantId: request.tenantId,
+                runId: request.runId,
+              });
+              return null;
+            }
+            await queries.query(
+              'UPDATE review_runs SET status=$1,started_at=clock_timestamp() WHERE id=$2 AND tenant_id=$3',
+              ['running', request.runId, request.tenantId],
             );
-            if (reserved.rows.length !== 1) throw new ReviewExecutionStoreError('conflict');
-          }
-          const snapshot = snapshotFor(row, request.tenantId);
-          const inputText = json(snapshot, 10_485_760);
-          const inputDigest = digest(inputText);
-          const existing = await queries.query<{
-            input_digest: string;
-            input_document: unknown;
-            configuration: unknown;
-            configuration_digest: string;
-            evidence_digest: string;
-            outcome: unknown;
-            execution_status: string;
-            decision: string;
-          }>('SELECT * FROM review_execution_evidence WHERE tenant_id=$1 AND review_run_id=$2', [
-            request.tenantId,
-            request.runId,
-          ]);
-          const receipt = existing.rows[0];
-          if (receipt) {
-            if (
-              receipt.input_digest !== inputDigest ||
-              receipt.configuration_digest !== configurationDigest ||
-              digest(json(receipt.input_document, 10_485_760)) !== inputDigest ||
-              digest(json(receipt.configuration, 1024)) !== configurationDigest
-            )
-              throw new ReviewExecutionStoreError('conflict');
-            const expectedStatus =
-              receipt.execution_status === 'timed_out'
-                ? 'failed'
-                : receipt.execution_status === 'incomplete'
-                  ? 'blocked'
-                  : receipt.execution_status;
-            if (
-              row.status !== expectedStatus ||
-              row.decision !== receipt.decision ||
-              digest(json(receipt.outcome, 8_388_608)) !== receipt.evidence_digest
-            )
-              throw new ReviewExecutionStoreError('conflict');
-            const storedOutcome = checkOutcome(receipt.outcome, snapshot);
-            if (
-              storedOutcome.status !== receipt.execution_status ||
-              storedOutcome.decision !== receipt.decision
-            )
-              throw new ReviewExecutionStoreError('conflict');
+            const binding = preflight;
+            if (binding) {
+              const started = await queries.query(
+                `UPDATE review_run_agents SET status='running', started_at=clock_timestamp()
+               WHERE tenant_id=$1 AND review_run_id=$2 AND id=$3 AND agent_manifest_id=$4 AND status='pending'`,
+                [request.tenantId, request.runId, binding.runAgentId, binding.manifestId],
+              );
+              if (started.rowCount !== 1) throw new ReviewExecutionStoreError('conflict');
+            }
+            const rawOutcome = await operation(snapshot);
+            const encoded = json(
+              binding ? { ...rawOutcome, runAgentId: binding.runAgentId } : rawOutcome,
+              8_388_608,
+            );
+            const outcome = checkOutcome(JSON.parse(encoded) as unknown, snapshot);
+            const evidenceDigest = digest(encoded);
+            let normalizedFindings: readonly NormalizedFindingReceipt[] | undefined;
+            if (binding) {
+              normalizedFindings = await persistObserved(
+                queries,
+                request,
+                row.commit_snapshot_id,
+                binding,
+                outcome,
+              );
+              const finished = await queries.query(
+                `UPDATE review_run_agents SET status=$1, completed_at=clock_timestamp()
+               WHERE tenant_id=$2 AND review_run_id=$3 AND id=$4 AND status='running'`,
+                [
+                  outcome.status === 'completed' ? 'completed' : 'failed',
+                  request.tenantId,
+                  request.runId,
+                  binding.runAgentId,
+                ],
+              );
+              if (finished.rowCount !== 1) throw new ReviewExecutionStoreError('conflict');
+            }
+            await persist(
+              queries,
+              request,
+              inputText,
+              inputDigest,
+              configText,
+              configurationDigest,
+              encoded,
+              evidenceDigest,
+              outcome,
+            );
             return freeze({
               runId: request.runId,
               headSha: request.expectedHeadSha,
               inputDigest,
               configurationDigest,
-              evidenceDigest: receipt.evidence_digest,
-              outcome: storedOutcome,
-              replayed: true,
+              evidenceDigest,
+              outcome,
+              ...(normalizedFindings ? { normalizedFindings } : {}),
+              replayed: false,
             });
-          }
-          if (!['admitted', 'queued'].includes(row.status))
-            throw new ReviewExecutionStoreError('conflict');
-          await queries.query(
-            'UPDATE review_runs SET status=$1,started_at=clock_timestamp() WHERE id=$2 AND tenant_id=$3',
-            ['running', request.runId, request.tenantId],
-          );
-          const rawOutcome = await operation(snapshot);
-          const encoded = json(rawOutcome, 8_388_608);
-          const outcome = checkOutcome(JSON.parse(encoded) as unknown, snapshot);
-          const evidenceDigest = digest(encoded);
-          await persist(
-            queries,
-            request,
-            inputText,
-            inputDigest,
-            configText,
-            configurationDigest,
-            encoded,
-            evidenceDigest,
-            outcome,
-          );
-          return freeze({
-            runId: request.runId,
-            headSha: request.expectedHeadSha,
-            inputDigest,
-            configurationDigest,
-            evidenceDigest,
-            outcome,
-            replayed: false,
-          });
-        },
-        request.signal,
-      );
+          },
+          request.signal,
+        );
+        if (result !== null) return result;
+      }
     },
   };
 }
@@ -557,4 +654,88 @@ async function persist(
     ],
   );
   if (updated.rowCount !== 1) throw new ReviewExecutionStoreError('conflict');
+}
+
+type BoundAgent = { runAgentId: string; manifestId: string; manifestKey: string };
+function observedBatch(outcome: ReviewExecutionOutcome): readonly NormalizedFindingObservation[] {
+  if (!Array.isArray(outcome.observations)) throw new ReviewExecutionStoreError('invalid_outcome');
+  if (outcome.status !== 'completed') {
+    if (outcome.observations.length) throw new ReviewExecutionStoreError('invalid_outcome');
+  } else {
+    const findings = record(outcome.result)['findings'];
+    if (
+      !Array.isArray(findings) ||
+      findings.length !== outcome.observations.length ||
+      json(findings, 8_388_608) !==
+        json(
+          outcome.observations.map((item) => item.finding),
+          8_388_608,
+        )
+    )
+      throw new ReviewExecutionStoreError('invalid_outcome');
+  }
+  return outcome.observations;
+}
+async function emptyObserved(
+  queries: TenantQueries,
+  request: ReviewExecutionRequest,
+): Promise<void> {
+  const rows = await queries.query<{ present: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM findings WHERE tenant_id=$1 AND review_run_id=$2)
+       OR EXISTS (SELECT 1 FROM finding_votes WHERE tenant_id=$1 AND review_run_id=$2) AS present`,
+    [request.tenantId, request.runId],
+  );
+  if (rows.rows.length !== 1 || rows.rows[0]?.present !== false)
+    throw new ReviewExecutionStoreError('conflict');
+}
+async function persistObserved(
+  queries: TenantQueries,
+  request: ReviewExecutionRequest,
+  commitSnapshotId: string,
+  binding: BoundAgent,
+  outcome: ReviewExecutionOutcome,
+  verify = false,
+): Promise<readonly NormalizedFindingReceipt[]> {
+  const observations = observedBatch(outcome);
+  if (!observations.length) {
+    await emptyObserved(queries, request);
+    return [];
+  }
+  const authority = {
+    tenantId: request.tenantId,
+    runId: request.runId,
+    headSha: request.expectedHeadSha,
+    commitSnapshotId,
+    runAgentId: binding.runAgentId,
+    agentManifestId: binding.manifestId,
+    agentKey: binding.manifestKey,
+  };
+  const receipts = verify
+    ? await verifyNormalizedFindings(queries, authority, observations)
+    : await persistNormalizedFindings(queries, authority, observations);
+  const votes = await queries.query<{ present: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM finding_votes WHERE tenant_id=$1 AND review_run_id=$2) AS present`,
+    [request.tenantId, request.runId],
+  );
+  if (votes.rows.length !== 1 || votes.rows[0]?.present !== false)
+    throw new ReviewExecutionStoreError('conflict');
+  return receipts;
+}
+async function verifyObserved(
+  queries: TenantQueries,
+  capability: ObservedExecutionBinding,
+  request: ReviewExecutionRequest,
+  commitSnapshotId: string,
+  outcome: ReviewExecutionOutcome,
+): Promise<readonly NormalizedFindingReceipt[]> {
+  if (typeof outcome.runAgentId !== 'string' || !UUID.test(outcome.runAgentId))
+    throw new ReviewExecutionStoreError('conflict');
+  const binding = await capability.verify(queries, {
+    tenantId: request.tenantId,
+    runId: request.runId,
+    runAgentId: outcome.runAgentId,
+    expectedStatus: outcome.status === 'completed' ? 'completed' : 'failed',
+  });
+  if (binding.runAgentId !== outcome.runAgentId) throw new ReviewExecutionStoreError('conflict');
+  return persistObserved(queries, request, commitSnapshotId, binding, outcome, true);
 }
