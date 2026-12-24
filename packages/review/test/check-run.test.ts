@@ -547,3 +547,33 @@ describe('dashboardRunUrl', () => {
     expect(() => dashboardRunUrl(origin, value)).toThrow(CheckRunLifecycleError);
   });
 });
+
+describe('completed check output validation', () => {
+  it.each([
+    ['invalid conclusion', { ...composed.check, conclusion: 'made_up' }],
+    ['missing output', { ...composed.check, output: undefined }],
+    [
+      'invalid output type',
+      { ...composed.check, output: { ...composed.check.output, summary: 3 } },
+    ],
+    [
+      'unknown output field',
+      { ...composed.check, output: { ...composed.check.output, extra: 'x' } },
+    ],
+  ])('rejects %s before reading or writing the check', async (_label, check) => {
+    const { writer, calls, reads } = fakeWriter();
+    const lifecycle = createAggregateCheckLifecycle(writer, {
+      runId,
+      headSha,
+      dashboardOrigin: origin,
+      existing: { id: 77, status: 'in_progress' },
+    });
+    await expect(
+      lifecycle.complete({ runId, check } as unknown as Pick<DryRunPayload, 'runId' | 'check'>),
+    ).rejects.toMatchObject({ reason: 'configuration' });
+    expect(reads).toEqual([]);
+    expect(calls).toEqual([]);
+    expect(lifecycle.status).toBe('in_progress');
+    await expect(lifecycle.complete(composed)).resolves.toMatchObject({ status: 'completed' });
+  });
+});

@@ -1,0 +1,84 @@
+import { CheckConclusionSchema, MAX_PUBLISHED_TEXT_LIMIT, ReviewEventSchema } from '@ctr/core';
+import { z } from 'zod';
+import { validPath } from './diff-position.js';
+
+// Branch protection and rulesets match this stable aggregate check name.
+export const AGGREGATE_CHECK_NAME = 'CompleteTech Review' as const;
+
+const sha = z.string().regex(/^[0-9a-f]{40}$/);
+const positiveInteger = z.number().int().positive().safe();
+const boundedText = z.string().refine((value) => {
+  if (value.length <= MAX_PUBLISHED_TEXT_LIMIT) return true;
+  let count = 0;
+  for (const _point of value) {
+    if (++count > MAX_PUBLISHED_TEXT_LIMIT) return false;
+  }
+  return true;
+});
+const position = z
+  .strictObject({
+    path: z.string().refine(validPath),
+    line: positiveInteger,
+    side: z.enum(['LEFT', 'RIGHT']),
+    start_line: positiveInteger.optional(),
+    start_side: z.enum(['LEFT', 'RIGHT']).optional(),
+    body: boundedText,
+  })
+  .refine(
+    (value) =>
+      (value.start_line === undefined && value.start_side === undefined) ||
+      (value.start_line !== undefined &&
+        value.start_side === value.side &&
+        value.start_line <= value.line),
+  );
+
+export const ReviewOutputSchema = z.strictObject({
+  event: ReviewEventSchema,
+  commit_id: sha,
+  body: boundedText,
+  comments: z.array(position),
+});
+
+// The lifecycle bounds summary and text after parsing; this input schema accepts
+// longer strings so it can preserve the documented truncation behavior.
+export const ComposedCheckSchema = z.strictObject({
+  name: z.literal(AGGREGATE_CHECK_NAME),
+  head_sha: sha,
+  status: z.literal('completed'),
+  conclusion: CheckConclusionSchema,
+  output: z.strictObject({ title: boundedText, summary: z.string(), text: z.string() }),
+});
+
+export const BoundedCheckOutputSchema = z.strictObject({
+  title: boundedText,
+  summary: boundedText,
+  text: boundedText,
+});
+
+const identity = z.strictObject({
+  runId: z
+    .string()
+    .regex(/^[A-Za-z0-9._-]{1,128}$/)
+    .refine((id) => id !== '.' && id !== '..'),
+  headSha: sha,
+});
+
+export function assertPublicationIdentity(value: unknown): void {
+  identity.parse(value);
+}
+
+/** Validate the exact rendered review and check fields plus their shared identity. */
+export function assertPublicationOutputs(value: {
+  readonly runId: string;
+  readonly headSha: string;
+  readonly review: unknown;
+  readonly check: unknown;
+}): void {
+  assertPublicationIdentity({ runId: value.runId, headSha: value.headSha });
+  const review = ReviewOutputSchema.parse(value.review);
+  const check = ComposedCheckSchema.parse(value.check);
+  BoundedCheckOutputSchema.parse(check.output);
+  if (review.commit_id !== value.headSha || check.head_sha !== value.headSha) {
+    throw new Error('publication outputs do not match the run head');
+  }
+}

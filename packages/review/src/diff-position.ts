@@ -43,7 +43,7 @@ type Lines = Map<number, DiffLine>;
 type FileLines = { LEFT: Lines; RIGHT: Lines };
 const sha = /^[0-9a-f]{40}$/;
 const integer = (n: number) => Number.isSafeInteger(n) && n >= 0 && !Object.is(n, -0);
-const validPath = (s: string) =>
+export const validPath = (s: string) =>
   typeof s === 'string' &&
   s.length > 0 &&
   Buffer.byteLength(s) <= 4096 &&

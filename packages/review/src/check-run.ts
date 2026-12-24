@@ -1,12 +1,11 @@
 import type { CheckConclusion } from '@ctr/core';
 import { boundCheckOutputText } from './check-output-bounds.js';
-
-/**
- * The stable aggregate check name. Branch protection and rulesets match this string,
- * so preserve the current publisher contract. #392's older Multi-Agent wording
- * predates this established name and must not rename existing merge gates.
- */
-export const AGGREGATE_CHECK_NAME = 'CompleteTech Review' as const;
+import {
+  AGGREGATE_CHECK_NAME,
+  BoundedCheckOutputSchema,
+  ComposedCheckSchema,
+} from './publication-schema.js';
+export { AGGREGATE_CHECK_NAME } from './publication-schema.js';
 
 export type CheckRunStatus = 'queued' | 'in_progress' | 'completed';
 
@@ -286,7 +285,8 @@ export function createAggregateCheckLifecycle(
       );
     },
     complete(payload, signal) {
-      const check = payload?.check;
+      const parsedCheck = ComposedCheckSchema.safeParse(payload?.check);
+      const check = parsedCheck.success ? parsedCheck.data : undefined;
       if (
         payload?.runId !== runId ||
         !check ||
@@ -303,6 +303,7 @@ export function createAggregateCheckLifecycle(
         summary: boundCheckOutputText(check.output.summary),
         text: boundCheckOutputText(check.output.text),
       };
+      BoundedCheckOutputSchema.parse(output);
       const conclusion = check.conclusion;
       return step(
         'completed',

@@ -3,6 +3,10 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import {
   EVIDENCE_RANK,
+  EvidenceLevelSchema,
+  PolicyScopeSchema,
+  SeveritySchema,
+  WorkflowStateSchema,
   MAX_PUBLISHED_TEXT_LIMIT,
   SEVERITY_RANK,
   applyPublicationSignal,
@@ -25,6 +29,7 @@ import type {
 } from '@ctr/core';
 import { AGGREGATE_CHECK_NAME, type ComposedCheck } from './check-run.js';
 import type { MockReviewResult } from './types.js';
+import { assertPublicationIdentity, assertPublicationOutputs } from './publication-schema.js';
 import {
   createDiffPositionResolver,
   type DiffPosition,
@@ -461,6 +466,19 @@ export function renderDryRunPayload(
   result: MockReviewResult,
   context?: DiffPositionContext,
 ): DryRunPayload {
+  assertPublicationIdentity({ runId: result.runId, headSha: result.headSha });
+  if (!Number.isSafeInteger(result.pullRequestNumber) || result.pullRequestNumber <= 0) {
+    throw new Error('invalid pull request number');
+  }
+  WorkflowStateSchema.parse(result.workflowState.state);
+  for (const layer of result.policy.layers) PolicyScopeSchema.parse(layer.scope);
+  for (const finding of result.findings) {
+    SeveritySchema.parse(finding.severity);
+    EvidenceLevelSchema.parse(finding.evidenceLevel);
+    if (finding.line !== undefined && !Number.isSafeInteger(finding.line)) {
+      throw new Error('invalid finding line');
+    }
+  }
   const budgeted = applyNoiseBudget(result, context);
   const body = renderReviewBody(result, budgeted);
   assertReviewBodyWithinLimit(body);
@@ -549,7 +567,7 @@ export function renderDryRunPayload(
     return published.events.slice(lifecycle.events.length);
   });
 
-  return {
+  const payload: DryRunPayload = {
     dryRun: true,
     fingerprintIdentity: result.fingerprintIdentity ?? null,
     ...(result.instructionAssessment
@@ -585,6 +603,8 @@ export function renderDryRunPayload(
     },
     writes: [],
   };
+  assertPublicationOutputs(payload);
+  return payload;
 }
 
 /** Single entry point for the one-review-per-run consolidated composer. */
@@ -597,6 +617,8 @@ export function composeConsolidatedReview(
 
 /** Persist the payload under `<directory>/<review-key>.json`; no network is used. */
 export function storeDryRunPayload(payload: DryRunPayload, directory: string): string {
+  assertPublicationOutputs(payload);
+  if (payload.summary.reviewKey !== `run:${payload.runId}`) throw new Error('invalid review key');
   mkdirSync(directory, { recursive: true });
   const key = payload.summary.reviewKey.replace(/[^a-zA-Z0-9._-]/g, '-');
   const path = join(directory, `${key}.json`);
