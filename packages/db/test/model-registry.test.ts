@@ -476,6 +476,61 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
     expect(committed.rows[0]?.count).toBe(1);
   });
 
+  it('selects coexisting model and connection versions independently', async () => {
+    const connectionId = randomUUID();
+    const modelId = randomUUID();
+    const connectionOne = { ...connection, id: connectionId, version: 1 };
+    const connectionTwo = {
+      ...connectionOne,
+      version: 2,
+      vaultReference: 'vault://local/mock-v2',
+    };
+    const modelOne: RegistryModelInput = {
+      ...model,
+      id: modelId,
+      version: 1,
+      connectionId,
+      connectionVersion: 2,
+    };
+    const modelTwo: RegistryModelInput = {
+      ...modelOne,
+      version: 2,
+      connectionVersion: 1,
+      modelAlias: 'review-large',
+      capabilities: { streaming: false, structuredOutput: false },
+      contextWindow: 16384,
+      maxOutputTokens: 2048,
+      promptCompatibility: 'plain-text/v1',
+    };
+    const savedOne = await store.registerConnection(tenantA, connectionOne);
+    const savedTwo = await store.registerConnection(tenantA, connectionTwo);
+    await store.registerModel(tenantA, modelOne);
+    await store.registerModel(tenantA, modelTwo);
+    await store.setConnectionEnabled(tenantA, { id: connectionId, version: 2, enabled: true });
+    await store.setModelEnabled(tenantA, { id: modelId, version: 1, enabled: true });
+    const health = {
+      status: 'healthy' as const,
+      checkedAt: '2024-01-01T00:00:00.000Z',
+      validUntil: '2024-01-01T00:01:00.000Z',
+    };
+    await store.recordHealth(tenantA, { modelId, modelVersion: 1, ...health });
+
+    expect(await store.getSelection(tenantA, { modelId, modelVersion: 1 })).toEqual({
+      connection: { ...savedTwo, enabled: true },
+      activationReview: null,
+      model: { ...modelOne, enabled: true, health },
+    });
+    expect(await store.getSelection(tenantA, { modelId, modelVersion: 2 })).toEqual({
+      connection: savedOne,
+      activationReview: null,
+      model: {
+        ...modelTwo,
+        enabled: false,
+        health: { status: 'unknown', checkedAt: null, validUntil: null },
+      },
+    });
+  });
+
   it('converges concurrent first registrations across every actual unique arbiter', async () => {
     const indexes = await fixture.admin.query(
       `SELECT indexdef FROM pg_indexes WHERE schemaname=$1 AND tablename='provider_connection_versions'`,
