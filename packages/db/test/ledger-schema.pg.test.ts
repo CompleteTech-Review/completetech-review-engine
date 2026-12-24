@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { isOperationalArchiveCandidate, type HistoryRetentionRow } from '@ctr/core';
+import { runReservationReference } from './support/retention-rehearsal.js';
 import { discoverMigrations } from '../src/migrations.js';
 import { withMigrationFixture } from './support/migration-fixture.js';
 
@@ -9,6 +11,109 @@ const enabled = Boolean(process.env['CTR_FIXTURE_TESTS']);
 const directory = fileURLToPath(new URL('../migrations/', import.meta.url));
 
 describe.runIf(enabled)('billing ledger schema on PostgreSQL', () => {
+  it('rehearses a catalog-backed ledger reference without mutating during assessment', async () => {
+    await withMigrationFixture(directory, async (f) => {
+      await f.up();
+      const t = (name: string) => `"${f.schema}"."${name}"`;
+      const [tenant, org, installation, repo, pr, snapshot, run] = [
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+      ];
+      await f.admin.query(
+        `INSERT INTO ${t('tenants')}(id,slug,name) VALUES($1,'retention-fixture','Fixture')`,
+        [tenant],
+      );
+      await f.admin.query(
+        `INSERT INTO ${t('organizations')}(id,tenant_id,github_org_id,login) VALUES($1,$2,1,'fixture')`,
+        [org, tenant],
+      );
+      await f.admin.query(
+        `INSERT INTO ${t('installations')}(id,tenant_id,organization_id,github_installation_id,app_slug) VALUES($1,$2,$3,1,'fixture')`,
+        [installation, tenant, org],
+      );
+      await f.admin.query(
+        `INSERT INTO ${t('repositories')}(id,tenant_id,organization_id,installation_id,github_repo_id,full_name) VALUES($1,$2,$3,$4,1,'fixture/repo')`,
+        [repo, tenant, org, installation],
+      );
+      await f.admin.query(
+        `INSERT INTO ${t('pull_requests')}(id,tenant_id,repository_id,github_pr_number,title,author_login,base_ref,head_ref,state) VALUES($1,$2,$3,1,'Fixture','fixture','main','branch','closed')`,
+        [pr, tenant, repo],
+      );
+      const sha = 'a'.repeat(40);
+      await f.admin.query(
+        `INSERT INTO ${t('commit_snapshots')}(id,tenant_id,repository_id,pull_request_id,head_sha) VALUES($1,$2,$3,$4,$5)`,
+        [snapshot, tenant, repo, pr, sha],
+      );
+      await f.admin.query(
+        `INSERT INTO ${t('review_runs')}(id,tenant_id,repository_id,pull_request_id,commit_snapshot_id,head_sha,status) VALUES($1,$2,$3,$4,$5,$6,'completed')`,
+        [run, tenant, repo, pr, snapshot, sha],
+      );
+      const account = await f.admin.query<{ id: string }>(
+        `INSERT INTO ${t('usage_ledger_accounts')}(tenant_id,review_unit_balance,monetary_balance_micros,safety_reserve_units) VALUES($1,100,1000,0) RETURNING id`,
+        [tenant],
+      );
+      const reservation = await f.admin.query<{ id: string }>(
+        `SELECT ${t('reserve_usage')}($1,$2,$3,'retention-fixture',5,100) AS id`,
+        [tenant, account.rows[0]!.id, run],
+      );
+      const client = await f.admin.connect();
+      try {
+        await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+        const before = await client.query(
+          `SELECT (SELECT row_to_json(r) FROM ${t('review_runs')} r WHERE id=$1) AS run, (SELECT row_to_json(r) FROM ${t('usage_reservations')} r WHERE id=$2) AS reservation`,
+          [run, reservation.rows[0]!.id],
+        );
+        const proof = await runReservationReference(client, f.schema, tenant, run);
+        expect(proof.constraints).toContainEqual({
+          child_columns: ['review_run_id', 'tenant_id'],
+          parent_columns: ['id', 'tenant_id'],
+          delete_action: 'c',
+        });
+        expect(proof.reservationIds).toEqual([reservation.rows[0]!.id]);
+        const at = 200 * 86400000;
+        const rootId = `review_runs:${tenant}:${run}`;
+        const childId = `usage_reservations:${tenant}:${proof.reservationIds[0]}`;
+        const row = (id: string): HistoryRetentionRow => ({
+          id,
+          tier: 'operational',
+          state: 'terminal',
+          terminalAt: 0,
+          tenantHold: 'clear',
+          recordHold: 'clear',
+          additionalRetentionUntil: 'none',
+          dependenciesComplete: true,
+          referencingIds: [],
+        });
+        // Fictional classification/holds and completeness exercise only the pure calculator.
+        const parent = { ...row(rootId), referencingIds: [childId] };
+        const child = row(childId);
+        const assess = (rows: HistoryRetentionRow[]) =>
+          isOperationalArchiveCandidate({ rows, rootId, at });
+        expect(assess([parent, child])).toBe(true); // Synthetic positive control, not a ledger classification.
+        expect(assess([parent, { ...child, tier: 'other' }])).toBe(false);
+        expect(assess([parent, { ...child, recordHold: 'held' }])).toBe(false);
+        expect(assess([parent])).toBe(false);
+        expect(assess([{ ...parent, dependenciesComplete: false }, child])).toBe(false);
+        const after = await client.query(
+          `SELECT (SELECT row_to_json(r) FROM ${t('review_runs')} r WHERE id=$1) AS run, (SELECT row_to_json(r) FROM ${t('usage_reservations')} r WHERE id=$2) AS reservation`,
+          [run, reservation.rows[0]!.id],
+        );
+        expect(after.rows).toEqual(before.rows);
+      } finally {
+        try {
+          await client.query('ROLLBACK');
+        } finally {
+          client.release();
+        }
+      }
+    });
+  }, 120_000);
+
   it('retains all four entities, enforces tenant-scoped identities and refuses history mutation', async () => {
     await withMigrationFixture(directory, async (f) => {
       const migrations = discoverMigrations(directory);

@@ -50,4 +50,14 @@ describe('ordinary operational archive candidate', () => {
     );
     expect(eligible([parent, row({ id: 'fictional-b', recordHold: 'held' })])).toBe(false);
   });
+  it('fails closed across branches, cycles, holds and ambiguous identities', () => {
+    const parent = row({ referencingIds: ['fictional-b', 'fictional-c'] });
+    const b = row({ id: 'fictional-b', referencingIds: ['fictional-a'] });
+    const c = row({ id: 'fictional-c' });
+    expect(eligible([parent, b, c])).toBe(true);
+    expect(eligible([parent, b, row({ id: 'fictional-c', tenantHold: 'held' })])).toBe(false);
+    expect(eligible([parent, b, row({ id: 'fictional-c', recordHold: 'unknown' })])).toBe(false);
+    expect(eligible([parent, b])).toBe(false);
+    expect(eligible([parent, b, c, c])).toBe(false);
+  });
 });
