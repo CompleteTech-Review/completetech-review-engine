@@ -659,10 +659,14 @@ describe('Actions evidence uploads', () => {
   it.each([-1, 0, 1])(
     'caps retention at 30 days and never exceeds the approved expiry (%s ms)',
     async (offset) => {
-      const now = Date.now();
-      const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+      // JOSE uses new Date() and the upload handler uses Date.now(). Keep
+      // both on the same side of the second boundary without pausing I/O.
+      const now = Date.UTC(2026, 0, 1, 0, 0, 0, 999);
+      let f: ReturnType<typeof fixture> | undefined;
+      vi.useFakeTimers({ now, toFake: ['Date'] });
       try {
-        const f = fixture();
+        // The evidence runtime captures Date.now when constructed.
+        f = fixture();
         const approvedExpiry = new Date(now + 30 * 86_400_000 + offset).toISOString();
         f.authorizeAndConsume.mockResolvedValueOnce({
           status: 'accepted',
@@ -676,9 +680,9 @@ describe('Actions evidence uploads', () => {
         expect(f.rows.get(artifactId)?.expiresAt).toBe(
           new Date(now + 30 * 86_400_000 + Math.min(offset, 0)).toISOString(),
         );
-        await f.app.close();
       } finally {
-        clock.mockRestore();
+        vi.useRealTimers();
+        await f?.app.close();
       }
     },
   );

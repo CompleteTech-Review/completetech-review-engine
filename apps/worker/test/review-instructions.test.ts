@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdmittedCaptureReader, TenantDatabase } from '@ctr/db';
-import type { BaseConfigClient } from '@ctr/github-app';
+import type { BaseConfigClient, SnapshotFile } from '@ctr/github-app';
 
 const ports = vi.hoisted(() => ({ inspect: vi.fn(), bind: vi.fn() }));
 vi.mock('@ctr/db', () => ({ openReviewConfigStore: () => ports }));
@@ -30,7 +30,7 @@ const binding = {
   owner: 'owner',
   repo: 'repo',
 };
-const document = JSON.stringify({
+const baseDocument = {
   schemaVersion: 1,
   app: 'review',
   installationId: 8,
@@ -43,7 +43,8 @@ const document = JSON.stringify({
   mergeBaseSha: sha('c'),
   files: [],
   diff: '',
-});
+};
+const document = JSON.stringify(baseDocument);
 const capture = {
   tenantId: id(1),
   runId: id(2),
@@ -71,6 +72,7 @@ const source = {
   blobSha: blob(content),
   content,
 };
+const headContent = 'schemaVersion: 1\ncustomInstructions: head-only\n';
 const config = { schemaVersion: 1 as const, customInstructions: 'hello' };
 const bound = {
   configId: id(10),
@@ -80,6 +82,13 @@ const bound = {
 };
 let reader: { read: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
 let client: { read: ReturnType<typeof vi.fn> };
+function supplyHeadChange(file: SnapshotFile, diff: string) {
+  const changed = JSON.stringify({ ...baseDocument, files: [file], diff });
+  reader.read.mockResolvedValue({
+    binding,
+    capture: { ...capture, document: changed, contentHash: hash(changed) },
+  });
+}
 function loader() {
   return createReviewInstructions(
     {} as TenantDatabase,
@@ -107,6 +116,81 @@ describe('review instructions', () => {
       { ...scope, blobSha: source.blobSha, configuration: config },
       undefined,
     );
+  });
+  it.each([
+    {
+      label: 'deletion',
+      file: {
+        filename: source.path,
+        status: 'removed',
+        sha: source.blobSha,
+        additions: 0,
+        deletions: 2,
+        changes: 2,
+        content: null,
+      },
+      diff: `diff --git a/${source.path} b/${source.path}\n--- a/${source.path}\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-schemaVersion: 1\n-customInstructions: hello\n`,
+    },
+    {
+      label: 'rename',
+      file: {
+        filename: '.github/renamed.yml',
+        status: 'renamed',
+        sha: blob(headContent),
+        previousFilename: source.path,
+        additions: 1,
+        deletions: 1,
+        changes: 2,
+        content: headContent,
+      },
+      diff: `diff --git a/${source.path} b/.github/renamed.yml\nsimilarity index 50%\nrename from ${source.path}\nrename to .github/renamed.yml\n--- a/${source.path}\n+++ b/.github/renamed.yml\n@@ -1,2 +1,2 @@\n schemaVersion: 1\n-customInstructions: hello\n+customInstructions: head-only\n`,
+    },
+    {
+      label: 'modification',
+      file: {
+        filename: source.path,
+        status: 'modified',
+        sha: blob(headContent),
+        additions: 1,
+        deletions: 1,
+        changes: 2,
+        content: headContent,
+      },
+      diff: `diff --git a/${source.path} b/${source.path}\n--- a/${source.path}\n+++ b/${source.path}\n@@ -1,2 +1,2 @@\n schemaVersion: 1\n-customInstructions: hello\n+customInstructions: head-only\n`,
+    },
+  ])('uses only pinned base policy for a head $label', async ({ file, diff }) => {
+    supplyHeadChange(file, diff);
+    await expect(loader().load(key)).resolves.toEqual({
+      configId: id(10),
+      digest: bound.digest,
+      customInstructions: 'hello',
+    });
+    expect(client.read).toHaveBeenCalledOnce();
+    expect(client.read).toHaveBeenCalledWith({ baseBranch: 'main', baseSha: sha('b') }, undefined);
+    expect(ports.bind).toHaveBeenCalledOnce();
+    expect(ports.bind).toHaveBeenCalledWith(
+      key,
+      { ...scope, blobSha: source.blobSha, configuration: config },
+      undefined,
+    );
+  });
+  it('fails closed when a head-only addition has no base policy', async () => {
+    const file = {
+      filename: source.path,
+      status: 'added',
+      sha: blob(headContent),
+      additions: 2,
+      deletions: 0,
+      changes: 2,
+      content: headContent,
+    };
+    const diff = `diff --git a/${source.path} b/${source.path}\n--- /dev/null\n+++ b/${source.path}\n@@ -0,0 +1,2 @@\n+schemaVersion: 1\n+customInstructions: head-only\n`;
+    supplyHeadChange(file, diff);
+    client.read.mockRejectedValue(new Error('missing base path'));
+    await expect(loader().load(key)).rejects.toThrow('Review instructions unavailable');
+    expect(client.read).toHaveBeenCalledOnce();
+    expect(client.read).toHaveBeenCalledWith({ baseBranch: 'main', baseSha: sha('b') }, undefined);
+    expect(ports.bind).not.toHaveBeenCalled();
   });
   it('reuses an existing verified binding without a network read', async () => {
     ports.inspect.mockResolvedValue({ ...scope, bound });

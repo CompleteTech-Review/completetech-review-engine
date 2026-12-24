@@ -102,7 +102,7 @@ describe('pinned base configuration', () => {
       client.close();
     },
   );
-  it.each(['addition', 'deletion', 'rename', 'modification'])('ignores a head %s', async () => {
+  it('reads the pinned base blob', async () => {
     const entry = file();
     const { client, transport } = setup(entry);
     expect(await client.read(request)).toMatchObject({
@@ -111,6 +111,7 @@ describe('pinned base configuration', () => {
       content: 'enabled: true\n',
     });
     expect(transport).toHaveBeenCalledTimes(5);
+    client.close();
   });
   it('fails on a missing base path without consulting head or branch', async () => {
     const missing = setup(file(), {
