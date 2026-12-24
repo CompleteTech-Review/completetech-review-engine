@@ -26,6 +26,24 @@ that step and the shard proof pins its package script chain. Before adding an
 exclusion, confirm the same cases run on the owned shards and update the independently reviewed list
 in `scripts/database-shards.test.mjs` alongside the service config.
 
+### Core CI selection
+
+Only the core job's unit test step sets `CTR_DB_CORE_PARTITION=1`. It leaves 35
+unconditional database test files to the required owned shards. Both jobs used
+to execute the same 341 cases in those files. This selection is independent of
+the service split. Mixed suites and tests with distinct database-flag behavior
+stay in core. Local `pnpm test` and `verify:owned` keep their full defaults.
+
+The flag participates in the database Turbo task's cache key. Database
+verification flags or a configured database URL disable the narrower selection.
+The shard guard compares real discovery with a separate list and repeats
+PostgreSQL discovery with the flag set to catch accidental propagation.
+New files remain in core and owned by default. If a delegated test gains an
+environment-specific branch, restore its core coverage by removing its entry
+from the core lists in the Vitest config and the shard guard. To roll back
+the entire optimization, revert this change including the workflow and its
+exact-step guard.
+
 All four database shards install the root tools and `@ctr/db` with its workspace
 dependencies. The root provides Vitest for shard discovery and dependency-cruiser
 for the boundary tests. These jobs keep the frozen lockfile and avoid archiving

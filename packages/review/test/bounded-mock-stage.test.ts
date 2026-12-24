@@ -95,7 +95,13 @@ describe('bounded shared mock stage', () => {
     });
     observed.holdTermination = () => barrier;
     let settled = false;
-    const pending = executeMockStage(input(), 10000).then((result) => {
+    // Exercise the legacy path with the same two findings as the observed
+    // stage without paying for another native worker just for this assertion.
+    const legacy = {
+      ...input(),
+      files: [{ path: 'src/index.ts', content: 'export const run = (x: string) => eval(x);' }],
+    };
+    const pending = executeMockStage(legacy, 10000).then((result) => {
       settled = true;
       return result;
     });
@@ -103,7 +109,10 @@ describe('bounded shared mock stage', () => {
       await vi.waitFor(() => expect(observed.terminations).toBe(1), { timeout: 12000 });
       expect(settled).toBe(false);
       release();
-      expect((await pending).executionStatus).toBe('completed');
+      const result = await pending;
+      expect(result.executionStatus).toBe('completed');
+      expect(result.evidence.result?.findings).toHaveLength(2);
+      expect(result.evidence).not.toHaveProperty('observations');
       expect(observed.workers[0]?.threadId).toBe(-1);
     } finally {
       release();

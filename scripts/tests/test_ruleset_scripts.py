@@ -638,6 +638,8 @@ class RequiredChecksTests(unittest.TestCase):
             ),
             ("      - name: Unit tests\n", "      - name: Unit tests\n        if: false\n"),
             ("      - name: Unit tests\n", "      - name: Unit tests\n        continue-on-error: true\n"),
+            ("          CTR_DB_CORE_PARTITION: '1'\n", ""),
+            ("CTR_DB_CORE_PARTITION: '1'", "CTR_DB_CORE_PARTITION: '0'"),
             ("if: ${{ env.INGRESS_PROFILE == 'direct' }}", "if: false"),
             ("      - name: Local SQS contract\n", "      - name: Local SQS contract\n        continue-on-error: true\n"),
             (

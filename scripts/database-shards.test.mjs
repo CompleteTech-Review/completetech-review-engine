@@ -20,6 +20,45 @@ const vitestRoot = dirname(vitestPackage);
 const vitestCLI = join(vitestRoot, 'vitest.mjs');
 const vitestAPI = import.meta.resolve('vitest');
 
+// A new suite stays in core unless its owned coverage is independently reviewed.
+const coreExclusions = [
+  'test/admitted-capture-reader.test.ts',
+  'test/agent-manifest-binding.test.ts',
+  'test/agent-manifest-canonical.test.ts',
+  'test/billing-cleanup.test.ts',
+  'test/change-area-store.test.ts',
+  'test/claim-isolation.test.ts',
+  'test/database-boundary.test.ts',
+  'test/disposable-postgres-diagnostics.test.ts',
+  'test/disposable-postgres-observation.test.ts',
+  'test/fixture-controller-stages.test.ts',
+  'test/fixture-shutdown-protocol.test.ts',
+  'test/fixture-supervisor-initialization.test.ts',
+  'test/fixture-supervisor-lifecycle.test.ts',
+  'test/fixture-supervisor-pool.test.ts',
+  'test/fixture-watchdog-lifecycle.test.ts',
+  'test/ingress-observer.test.ts',
+  'test/inverse-cleanup-diagnostics.test.ts',
+  'test/inverse-diagnostics.test.ts',
+  'test/migrate-args.test.ts',
+  'test/migration-fixture-cleanup.test.ts',
+  'test/migration-fixture-errors.test.ts',
+  'test/mock-agent-binding.test.ts',
+  'test/mock-agent-catalog.test.ts',
+  'test/model-pool-validation.test.ts',
+  'test/normalized-findings.test.ts',
+  'test/open-pr-head-recovery.test.ts',
+  'test/payment-events.test.ts',
+  'test/planner-command-candidate.test.ts',
+  'test/processing-keys.test.ts',
+  'test/register-specialists.test.ts',
+  'test/replay-diagnostics.test.ts',
+  'test/spend-caps.test.ts',
+  'test/trial-entitlement-scenario.test.ts',
+  'test/webhook-cleanup-diagnostics.test.ts',
+  'test/workflow-handoff.test.ts',
+];
+
 // Reviewed independently of the service config so adding an exclusion requires a coverage change.
 const serviceExclusions = [
   'test/admitted-capture-reader.pg.test.ts',
@@ -182,13 +221,16 @@ async function sourceFiles(directory) {
   return files.sort();
 }
 
-async function verifyPartition({ BaseSequencer, createVitest }, configFile, source, exclusions) {
+async function verifyPartition(
+  { BaseSequencer, createVitest },
+  configFile,
+  source,
+  exclusions,
+  coreJob = false,
+) {
   const excludedFiles = exclusions.map((file) => join(database, file));
   for (const file of excludedFiles) {
-    assert.ok(
-      source.includes(file),
-      `service exclusion has no corresponding source suite: ${file}`,
-    );
+    assert.ok(source.includes(file), `exclusion has no corresponding source suite: ${file}`);
   }
   const ctx = await createVitest(
     'test',
@@ -232,6 +274,12 @@ async function verifyPartition({ BaseSequencer, createVitest }, configFile, sour
       source.filter((file) => !excludedFiles.includes(file)),
       `${configFile} discovery omits or adds source test files`,
     );
+    if (coreJob) {
+      console.log(
+        JSON.stringify({ config: 'core', files: specs.length, delegated: exclusions.length }),
+      );
+      return;
+    }
     const shards = await selections(Sequencer, database, specs);
     if (configFile === 'vitest.config.ts') {
       // Exercise the resolved config, including a newly discovered, untimed suite.
@@ -353,6 +401,19 @@ async function discover() {
   );
   const vitest = await pinnedVitest();
   const source = await sourceFiles(join(database, 'test'));
+  await verifyPartition(vitest, 'vitest.config.ts', source, []);
+  await verifyPartition(vitest, 'vitest.service.config.ts', source, serviceExclusions);
+  for (const file of unique(coreExclusions)) {
+    assert.ok(
+      serviceExclusions.includes(file),
+      `${file} must be covered by the required owned partition`,
+    );
+  }
+  // This process is the isolated discovery child. Prove both the core selection
+  // and that a leaked flag cannot narrow the required PostgreSQL jobs.
+  process.env.CTR_DB_CORE_PARTITION = '1';
+  await verifyPartition(vitest, 'vitest.config.ts', source, coreExclusions, true);
+  process.env.DB_TESTS_REQUIRED = '1';
   await verifyPartition(vitest, 'vitest.config.ts', source, []);
   await verifyPartition(vitest, 'vitest.service.config.ts', source, serviceExclusions);
 }
