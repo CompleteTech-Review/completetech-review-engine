@@ -1,4 +1,5 @@
 import {
+  DEVELOPER_FIXTURE_TENANT_ID,
   openReviewExecutionStore,
   type MockExecutionConfiguration,
   type ReviewExecutionReceipt,
@@ -42,6 +43,14 @@ export function readMockWorkerConfiguration(
     !UUID.test(tenantId) ||
     !SCHEMA.test(schema) ||
     !/^[1-9][0-9]*$/.test(timeoutValue)
+  ) {
+    throw new Error('Invalid explicit mock review configuration');
+  }
+  if (
+    tenantId === DEVELOPER_FIXTURE_TENANT_ID &&
+    environment['BILLING_MODE'] !== undefined &&
+    environment['BILLING_MODE'] !== '' &&
+    environment['BILLING_MODE'] !== 'disabled'
   ) {
     throw new Error('Invalid explicit mock review configuration');
   }

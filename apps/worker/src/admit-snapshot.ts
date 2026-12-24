@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  DEVELOPER_FIXTURE_TENANT_ID,
   openChangeAreaStore,
   openCommitSnapshotStore,
   openTenantDatabase,
@@ -50,6 +51,13 @@ export function readSnapshotAdmissionConfiguration(
   const connectionString = environment['CTR_SNAPSHOT_TENANT_DATABASE_URL'];
   const schema = environment['CTR_SNAPSHOT_DATABASE_SCHEMA'] ?? 'public';
   if (!tenantId || !UUID.test(tenantId) || !connectionString || !SCHEMA.test(schema))
+    throw new SnapshotAdmissionRuntimeError('configuration');
+  if (
+    tenantId === DEVELOPER_FIXTURE_TENANT_ID &&
+    environment['BILLING_MODE'] !== undefined &&
+    environment['BILLING_MODE'] !== '' &&
+    environment['BILLING_MODE'] !== 'disabled'
+  )
     throw new SnapshotAdmissionRuntimeError('configuration');
   try {
     const url = new URL(connectionString);

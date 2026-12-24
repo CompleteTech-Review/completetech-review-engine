@@ -18,6 +18,7 @@ const seam = vi.hoisted(() => ({
   execute: vi.fn(),
 }));
 vi.mock('@ctr/db', () => ({
+  DEVELOPER_FIXTURE_TENANT_ID: '4bceca2b-8246-84fa-be81-1d9a5f874e6e',
   openChangeAreaStore: () => ({ record: seam.recordAreas }),
   openCommitSnapshotStore: () => ({ admit: seam.admit }),
   openTenantDatabase: seam.openDatabase,
@@ -123,6 +124,25 @@ describe('explicit operator admission configuration', () => {
       'Snapshot admission configuration',
     );
     expect(seam.openDatabase).not.toHaveBeenCalled();
+  });
+
+  it('rejects live billing for the developer fixture without changing other tenants', () => {
+    const fixture = {
+      ...environment,
+      CTR_SNAPSHOT_TENANT_ID: '4bceca2b-8246-84fa-be81-1d9a5f874e6e',
+    };
+    expect(readSnapshotAdmissionConfiguration(fixture).tenantId).toBe(
+      fixture.CTR_SNAPSHOT_TENANT_ID,
+    );
+    expect(() =>
+      readSnapshotAdmissionConfiguration({ ...fixture, BILLING_MODE: 'stripe' }),
+    ).toThrow('Snapshot admission configuration');
+    expect(() => readSnapshotAdmissionConfiguration({ ...fixture, BILLING_MODE: ' ' })).toThrow(
+      'Snapshot admission configuration',
+    );
+    expect(
+      readSnapshotAdmissionConfiguration({ ...environment, BILLING_MODE: 'stripe' }).tenantId,
+    ).toBe(tenantId);
   });
 
   it('freezes a separate tenant-bound configuration without retaining the environment', () => {

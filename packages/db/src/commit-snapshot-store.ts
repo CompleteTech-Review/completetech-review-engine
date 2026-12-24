@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { fixtureId } from './fixtures/billing-scenarios.js';
+import { DEVELOPER_FIXTURE_TENANT_ID, fixtureId } from './fixtures/billing-scenarios.js';
 import type { TenantDatabase, TenantQueries } from './tenant-database.js';
 import { lockSnapshotPullRequest } from './snapshot-lock.js';
 import { snapshotFor } from './review-execution-store.js';
@@ -361,9 +361,8 @@ export function openCommitSnapshotStore(
   database: TenantDatabase,
   options: { readonly developerMock?: boolean } = {},
 ) {
-  const developerMock = options.developerMock === true;
-  if (developerMock && fixtureId('tenant:developer') !== '4bceca2b-8246-84fa-be81-1d9a5f874e6e')
-    throw new SnapshotAdmissionError('unavailable');
+  const requestedDeveloperMock = options.developerMock === true;
+  const developerTenantId = DEVELOPER_FIXTURE_TENANT_ID;
   return Object.freeze({
     async admit(
       provided: SnapshotAdmissionRequest,
@@ -384,10 +383,15 @@ export function openCommitSnapshotStore(
         typeof capture !== 'function'
       )
         return fail('invalid_input');
-      if (
-        developerMock &&
-        (request.app !== 'review' || request.tenantId !== fixtureId('tenant:developer'))
-      )
+      // The reserved fixture tenant can never bypass its grant by using a
+      // different admission entrypoint or omitting the reference-mode flag.
+      const developerMock =
+        requestedDeveloperMock ||
+        request.tenantId === developerTenantId ||
+        request.tenantId === fixtureId('tenant:developer');
+      if (developerMock && fixtureId('tenant:developer') !== developerTenantId)
+        return fail('unavailable');
+      if (developerMock && (request.app !== 'review' || request.tenantId !== developerTenantId))
         return fail('unavailable');
       if (request.signal?.aborted) return fail('unavailable');
       const controller = new AbortController();
@@ -565,16 +569,30 @@ export function openCommitSnapshotStore(
               if (developerMock) {
                 const accountId = fixtureId('ledger:developer');
                 const key = `developer-mock-review:${runId}`;
+                // This lock also serializes the ledger trigger. Count retained
+                // reservations, not the mutable balance or current safety reserve.
+                const locked = await queries.query(
+                  `SELECT id FROM usage_ledger_accounts WHERE tenant_id=$1 AND id=$2 FOR UPDATE`,
+                  [request.tenantId, accountId],
+                );
+                if (locked.rows.length !== 1) return fail('unavailable');
                 const prior = await queries.query(
                   `SELECT id FROM usage_reservations WHERE tenant_id=$1 AND idempotency_key=$2`,
                   [request.tenantId, key],
                 );
-                if (prior.rows.length === 0)
+                if (prior.rows.length === 0) {
+                  const total = await queries.query<{ allowed: boolean }>(
+                    `SELECT COALESCE(SUM(requested_units),0)+1 <= 100 AS allowed
+                     FROM usage_reservations WHERE tenant_id=$1 AND account_id=$2`,
+                    [request.tenantId, accountId],
+                  );
+                  if (!total.rows[0]?.allowed) return fail('unavailable');
                   await queries.query(
                     `INSERT INTO usage_reservations(tenant_id,account_id,review_run_id,idempotency_key,requested_units,requested_cost_micros)
                    VALUES($1,$2,$3,$4,1,0)`,
                     [request.tenantId, accountId, runId, key],
                   );
+                }
                 const held = await queries.query(
                   `SELECT id FROM usage_reservations WHERE tenant_id=$1 AND account_id=$2 AND review_run_id=$3
                    AND idempotency_key=$4 AND requested_units=1 AND requested_cost_micros=0 AND status='reserved'`,

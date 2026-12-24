@@ -48,17 +48,26 @@ one safety unit. Fixture names, limits and balances are test data, not productio
 or entitlement policy. Loading a fixture does not provision a service credential.
 
 Set `CTR_QUEUE_DEVELOPER_GRANT_MODE=fixture-v3` on the local-synthetic queue
-reference process to enable this gate. It requires disabled mode and accepts only the
-deterministic developer fixture tenant. Without that setting, existing synthetic fixtures
-continue to use the original unmetered reference path. Its admission transaction checks the actual
-login's operator-owned `developer_review_credentials` row (OID, name, enabled state and
-half-open validity interval), the tenant-bound developer entitlement and its half-open
-window, the active synthetic account and subscription, and an authoritative disabled
-channel. It locks these authority rows, captures the requested head, and reserves one review
-unit against the fixture ledger atomically with the run. The login must not have
-permission to alter ledger balances or reservations, or insert settlements. A retry must match the existing
-open reservation. Missing or expired authority, another tenant or login, a live channel,
-or insufficient ledger headroom fails admission. It does not call a payment system.
+reference process to require this fixture. The configured reference runtime requires
+`BILLING_MODE=disabled` and rejects every other tenant. Independently of that flag,
+admission for the deterministic developer fixture tenant always requires its grant. This
+includes the standalone snapshot command and other callers of the shared admission store;
+omitting the flag cannot bypass the check. The standalone admission and mock commands
+reject an explicitly live `BILLING_MODE` for this tenant; unset and blank mean disabled.
+Other synthetic tenants retain their existing reference behavior.
+
+The admission transaction checks the actual login's operator-owned
+`developer_review_credentials` row (OID, name, enabled state and half-open validity
+interval), the tenant-bound developer entitlement and its half-open window, the active
+synthetic account and subscription, and an authoritative disabled channel. It locks these
+authority rows, captures the requested head, and reserves one review unit atomically with
+the run. A serialized check counts all retained reservations against the 100-unit grant,
+regardless of the account's mutable balance or safety reserve. Ledger headroom is enforced
+separately. A retry must match the existing open reservation and does not consume another
+unit. The login cannot alter ledger balances or reservations, or insert settlements.
+Missing or expired authority, another tenant or login, a live channel, or exhausted headroom
+fails admission. The direct mock execution command and reference worker also require the
+matching open reservation for this fixture tenant. No payment service is called.
 
 An operator must separately provision the restricted database login and its binding to the
 fixture entitlement; migration 0056 grants no privileges or credentials. The role needs
@@ -106,10 +115,18 @@ person; the local reference runtime still depends on its trusted operator config
 
 Reservations remain open: mock execution does not yet record or settle usage. This is
 conservative and eventually exhausts the fixture until an operator resets the disposable
-environment. The standalone snapshot command and other existing review paths are not
-covered by this gate. This path establishes a local mock scenario, not paid billing,
-production identity integration, live provider accounting or a completed production review.
-The original fixture contract and targeting rules remain in
+environment. The execution credential also requires SELECT on `usage_reservations` for
+this fixture. Review paths for other tenants do not acquire this developer permission.
+This path establishes a local mock scenario, not paid billing, production identity
+integration, live provider accounting or a completed production review.
+
+The limit assumes the admission and execution credentials cannot mutate quota evidence.
+The schema owner, superuser and other explicitly trusted maintenance principals can still
+alter or delete reservations or balances; they must preserve the fixture's retained history
+while the runtime is in use. These administrative principals remain outside the tenant
+runtime boundary. The owned PostgreSQL scenario exercises the actual reference runtime and
+handoff with controlled GitHub, queue and Temporal transports; it is not a hosted-service
+integration test. The original fixture contract and targeting rules remain in
 [`packages/db/README.md`](../../packages/db/README.md#billing-fixtures).
 
 ## Not covered here

@@ -10,7 +10,10 @@ import { createMockReviewExecutor, readMockWorkerConfiguration } from '../src/mo
 
 // Unit seam only: real PostgreSQL commit/rollback and RLS evidence lives in the DB suite.
 const seam = vi.hoisted(() => ({ run: vi.fn() }));
-vi.mock('@ctr/db', () => ({ openReviewExecutionStore: () => ({ run: seam.run }) }));
+vi.mock('@ctr/db', () => ({
+  DEVELOPER_FIXTURE_TENANT_ID: '4bceca2b-8246-84fa-be81-1d9a5f874e6e',
+  openReviewExecutionStore: () => ({ run: seam.run }),
+}));
 
 const tenantId = '00000000-0000-4000-8000-000000000001';
 const runId = '00000000-0000-4000-8000-000000000002';
@@ -63,6 +66,20 @@ afterEach(() => {
 });
 
 describe('explicit mock worker configuration', () => {
+  it('rejects live billing for the developer fixture without changing other tenants', () => {
+    const fixture = { ...environment, CTR_MOCK_TENANT_ID: '4bceca2b-8246-84fa-be81-1d9a5f874e6e' };
+    expect(readMockWorkerConfiguration(fixture)?.tenantId).toBe(fixture.CTR_MOCK_TENANT_ID);
+    expect(() => readMockWorkerConfiguration({ ...fixture, BILLING_MODE: 'stripe' })).toThrow(
+      'Invalid explicit mock review configuration',
+    );
+    expect(() => readMockWorkerConfiguration({ ...fixture, BILLING_MODE: ' ' })).toThrow(
+      'Invalid explicit mock review configuration',
+    );
+    expect(readMockWorkerConfiguration({ ...environment, BILLING_MODE: 'stripe' })?.tenantId).toBe(
+      tenantId,
+    );
+  });
+
   it('keeps an entirely unconfigured process disabled and ignores migration credentials', () => {
     expect(readMockWorkerConfiguration({})).toBeUndefined();
     expect(

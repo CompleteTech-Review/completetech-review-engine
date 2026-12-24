@@ -164,6 +164,17 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     source: 'override',
     effective_from: now,
   });
+  add(
+    'developer_review_credentials',
+    {
+      role_oid: ordinal,
+      role_name: `matrix-role-${ordinal}`,
+      entitlement_id: id('entitlements'),
+      valid_from: now,
+      valid_to: later,
+    },
+    false,
+  );
   add('agent_configurations', {
     agent_manifest_id: id('agent_manifests'),
     version: 1,

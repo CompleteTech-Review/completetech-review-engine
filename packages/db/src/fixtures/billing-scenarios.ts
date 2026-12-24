@@ -11,6 +11,8 @@ import { createHash } from 'node:crypto';
  */
 
 export const FIXTURE_NAMESPACE = 'ctr-billing-fixtures';
+/** Reserved v3 developer tenant, also protected by migration 0056. */
+export const DEVELOPER_FIXTURE_TENANT_ID = '4bceca2b-8246-84fa-be81-1d9a5f874e6e';
 export const FIXTURE_VERSION = 'v3';
 export const FIXTURE_KEY_PREFIX = `ctr-fixture:${FIXTURE_VERSION}`;
 export const FIXTURE_SLUG_PREFIX = 'ctr-fixture-';
