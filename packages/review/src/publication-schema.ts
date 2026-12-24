@@ -1,4 +1,9 @@
-import { CheckConclusionSchema, MAX_PUBLISHED_TEXT_LIMIT, ReviewEventSchema } from '@ctr/core';
+import {
+  CheckConclusionSchema,
+  MAX_PUBLISHED_TEXT_LIMIT,
+  ReviewEventPolicySchema,
+  ReviewEventSchema,
+} from '@ctr/core';
 import { z } from 'zod';
 import { validPath } from './diff-position.js';
 
@@ -89,11 +94,13 @@ const publication = z.object({
   writes: z.array(z.never()).length(0),
   repository: z.string().min(1),
   pullRequestNumber: positiveInteger,
+  reviewEventPolicy: ReviewEventPolicySchema,
   summary: z.object({
     reviewKey: z.string(),
     runId: identity.shape.runId,
     headSha: sha,
     reviewEvent: ReviewEventSchema,
+    reviewEventPolicy: ReviewEventPolicySchema,
     checkConclusion: CheckConclusionSchema,
   }),
   review: ReviewOutputSchema,
@@ -109,7 +116,19 @@ export function parsePublicationOutputs(value: unknown) {
     throw new Error('publication outputs do not match the run head');
   if (summary.reviewKey !== `run:${runId}` || summary.runId !== runId)
     throw new Error('invalid review key');
-  if (summary.reviewEvent !== review.event || summary.checkConclusion !== check.conclusion)
+  if (
+    summary.reviewEvent !== review.event ||
+    summary.checkConclusion !== check.conclusion ||
+    summary.reviewEventPolicy !== parsed.reviewEventPolicy
+  )
     throw new Error('publication outputs do not match the summary');
+  return parsed;
+}
+
+/** Only the v1 COMMENT policy may cross a local writer boundary. */
+export function parsePersistablePublicationOutputs(value: unknown) {
+  const parsed = parsePublicationOutputs(value);
+  if (parsed.review.event !== 'COMMENT' || parsed.reviewEventPolicy !== 'comment_only')
+    throw new Error('v1 publication requires a COMMENT under the comment-only policy');
   return parsed;
 }

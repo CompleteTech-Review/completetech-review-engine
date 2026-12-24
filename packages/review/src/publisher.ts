@@ -29,7 +29,11 @@ import type {
 } from '@ctr/core';
 import { AGGREGATE_CHECK_NAME, type ComposedCheck } from './check-run.js';
 import type { MockReviewResult } from './types.js';
-import { assertPublicationIdentity, parsePublicationOutputs } from './publication-schema.js';
+import {
+  assertPublicationIdentity,
+  parsePersistablePublicationOutputs,
+  parsePublicationOutputs,
+} from './publication-schema.js';
 import {
   createDiffPositionResolver,
   type DiffPosition,
@@ -619,19 +623,19 @@ export function renderDryRunPayload(
   return payload;
 }
 
-/** Single entry point for the one-review-per-run consolidated composer. */
+/** Compose the v1 COMMENT-only artifact; state-driven events are preview-only. */
 export function composeConsolidatedReview(
   result: MockReviewResult,
   context?: DiffPositionContext,
 ): DryRunPayload {
-  return renderDryRunPayload(result, context);
+  return renderDryRunPayload({ ...result, reviewEventPolicy: 'comment_only' }, context);
 }
 
 /** Persist the payload under `<directory>/<review-key>.json`; no network is used. */
 export function storeDryRunPayload(payload: DryRunPayload, directory: string): string {
   // Validate the actual JSON, including any serialization hooks, before I/O.
   const json = JSON.stringify(payload, null, 2);
-  const { summary } = parsePublicationOutputs(JSON.parse(json));
+  const { summary } = parsePersistablePublicationOutputs(JSON.parse(json));
   mkdirSync(directory, { recursive: true });
   const key = summary.reviewKey.replace(/[^a-zA-Z0-9._-]/g, '-');
   const path = join(directory, `${key}.json`);

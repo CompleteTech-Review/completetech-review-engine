@@ -29,10 +29,8 @@ export const CheckConclusionSchema = z.enum(['success', 'failure', 'neutral', 'a
 export type CheckConclusion = z.infer<typeof CheckConclusionSchema>;
 
 /**
- * The publisher's review-event policy. `comment_only` is the launch default: the
- * mapping still computes the ideal event, but APPROVE/REQUEST_CHANGES require an
- * explicit preview/test opt-in; ADR 0003 / #249 remains open. `state_driven` uses the
- * mapped event.
+ * ADR 0003 requires `comment_only` for v1 publication. The `state_driven`
+ * in-memory preview exposes the mapped event for offline policy evaluation.
  */
 export const ReviewEventPolicySchema = z.enum(['comment_only', 'state_driven']);
 export type ReviewEventPolicy = z.infer<typeof ReviewEventPolicySchema>;
