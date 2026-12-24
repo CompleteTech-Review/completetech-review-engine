@@ -21,3 +21,5 @@
 - [Incident-response tabletop](incident-response-tabletop.md) covers synthetic containment evidence and timing.
 
 - [History retention rehearsal](history-retention-rehearsal.md): synthetic local FK and hold decision exercise.
+
+- [Planner issue form setup](planner-form-setup.md) shows how to add the three scope questions through a reviewed repository change.

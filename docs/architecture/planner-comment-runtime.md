@@ -1,5 +1,9 @@
 # Planner comment runtime
 
+To add the three initial questions to a repository, start with
+[planner issue form setup](../operations/planner-form-setup.md).
+Installing the form is independent of the comment processor.
+
 **Source integration only:** migrations 0037 and 0053 provide the planner persistence
 contract. Deployment, retention validation and catalog capture remain pending; source
 tests alone do not establish production readiness or merge acceptance.
