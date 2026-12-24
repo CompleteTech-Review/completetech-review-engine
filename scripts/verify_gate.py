@@ -142,7 +142,7 @@ DURABLE_INGRESS_JOB = {
                 '  wait "$pull_pid" 2>/dev/null || true\n'
                 '}\n'
                 'trap cleanup_pull EXIT\n'
-                'pnpm install --frozen-lockfile\n'
+                'pnpm install --frozen-lockfile --filter @ctr/api... --filter @ctr/queue...\n'
                 'pnpm --filter @ctr/api^... build\n'
                 'wait "$pull_pid"\n'
                 'trap - EXIT\n'},
