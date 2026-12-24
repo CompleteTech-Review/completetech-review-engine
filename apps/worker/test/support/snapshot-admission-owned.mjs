@@ -1613,28 +1613,30 @@ try {
     [developerTenant],
   );
   assert.equal((await withoutFlag.admit(input(developer))).runId, approved.admission.runId);
-  // Direct mock execution of a historical unreserved run must also fail closed.
-  const removed = await fixture.postgres.admin.query(
-    `DELETE FROM ${fixture.table('usage_reservations')} WHERE tenant_id=$1 AND review_run_id=$2 RETURNING id`,
-    [developerTenant, approved.admission.runId],
+  // The committed receipt and reservation now retain one immutable observation.
+  const mockUsage = await fixture.postgres.admin.query(
+    `SELECT e.review_run_id,e.kind,e.units::text,e.cost_micros::text,e.idempotency_key,e.details
+       FROM ${fixture.table('usage_events')} e WHERE e.tenant_id=$1`,
+    [developerTenant],
   );
-  assert.equal(removed.rowCount, 1);
+  assert.equal(mockUsage.rowCount, 1);
+  assert.deepEqual(mockUsage.rows[0], {
+    review_run_id: approved.admission.runId,
+    kind: 'review',
+    units: '1.0000',
+    cost_micros: '0',
+    idempotency_key: `developer-mock-usage:${approved.admission.runId}`,
+    details: {
+      contract: 'developer-mock-v1',
+      execution_status: 'completed',
+      evidence_digest: approved.execution.evidenceDigest,
+    },
+  });
   await assert.rejects(
-    createMockReviewExecutor(mockConfiguration(developer), fixture.database).execute(
-      await prepared(developer, approved.admission),
+    fixture.postgres.admin.query(
+      `DELETE FROM ${fixture.table('usage_reservations')} WHERE tenant_id=$1 AND review_run_id=$2`,
+      [developerTenant, approved.admission.runId],
     ),
-  );
-  await fixture.postgres.admin.query(
-    `INSERT INTO ${fixture.table('usage_reservations')}
-    (id,tenant_id,account_id,review_run_id,idempotency_key,requested_units,requested_cost_micros)
-    VALUES($1,$2,$3,$4,$5,1,0)`,
-    [
-      removed.rows[0].id,
-      developerTenant,
-      fixtureId('ledger:developer'),
-      approved.admission.runId,
-      `developer-mock-review:${approved.admission.runId}`,
-    ],
   );
   await assert.rejects(
     fixture.database.transaction(developerTenant, (q) =>

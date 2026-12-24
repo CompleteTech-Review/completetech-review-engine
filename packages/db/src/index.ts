@@ -54,11 +54,22 @@ export {
   openReviewExecutionStore,
   ReviewExecutionStoreError,
   type MockExecutionConfiguration,
+  type ObservedExecutionBinding,
   type ReviewExecutionRequest,
   type ReviewExecutionSnapshot,
   type ReviewExecutionOutcome,
   type ReviewExecutionReceipt,
 } from './review-execution-store.js';
+export {
+  createMockAgentBinding,
+  MockAgentBindingError,
+  type MockAgentPin,
+} from './mock-agent-binding.js';
+export {
+  openMockAgentCatalog,
+  MockAgentCatalogError,
+  type MockAgentCatalogOptions,
+} from './mock-agent-catalog.js';
 export {
   openChangeAreaStore,
   snapshotChangedPaths,

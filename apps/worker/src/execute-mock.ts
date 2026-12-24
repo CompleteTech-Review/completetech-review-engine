@@ -1,10 +1,16 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openReplayAdmittedCaptureReader, openTenantDatabase } from '@ctr/db';
+import {
+  createMockAgentBinding,
+  openMockAgentCatalog,
+  openReplayAdmittedCaptureReader,
+  openTenantDatabase,
+} from '@ctr/db';
 import type { KeyService } from '@ctr/evidence';
 import { createLocalSharedContext } from './shared-context.js';
 import { prepareReview } from './activities.js';
 import { createMockReviewExecutor, readMockWorkerConfiguration } from './mock-execution.js';
+import { readMockObservationConfiguration } from './mock-observation-config.js';
 
 /** Privileged operator entrypoint. Public requests cannot set its environment or arguments. */
 export async function runPersistedMockReview(
@@ -14,6 +20,7 @@ export async function runPersistedMockReview(
   sharedContext?: { readonly keys: KeyService; readonly expiresAt: string },
 ): Promise<void> {
   const configuration = readMockWorkerConfiguration(environment);
+  const observation = readMockObservationConfiguration(environment);
   if (!configuration || args.length !== 5) {
     throw new Error(
       'Explicit mock configuration and run UUID, expected head, repository, PR number are required',
@@ -38,7 +45,17 @@ export async function runPersistedMockReview(
     transactionTimeoutMs: 30000,
   });
   let reader: Awaited<ReturnType<typeof openReplayAdmittedCaptureReader>> | undefined;
+  let catalog: Awaited<ReturnType<typeof openMockAgentCatalog>> | undefined;
   try {
+    if (observation)
+      catalog = await openMockAgentCatalog({
+        tenantConnectionString: configuration.connectionString,
+        schema: configuration.schema,
+        observer: observation.observer,
+        ...(signal ? { signal } : {}),
+      });
+    const observed =
+      catalog && observation ? createMockAgentBinding(catalog, observation.pin) : undefined;
     if (sharedContext)
       reader = await openReplayAdmittedCaptureReader({
         connectionString: configuration.connectionString,
@@ -55,10 +72,12 @@ export async function runPersistedMockReview(
       headSha,
       persistedRunId: runId,
     });
-    const result = await createMockReviewExecutor(configuration, database, context).execute(
-      prepared,
-      signal,
-    );
+    const result = await createMockReviewExecutor(
+      configuration,
+      database,
+      context,
+      observed,
+    ).execute(prepared, signal);
     // Deliberately omit raw evidence, snapshot contents and database credentials.
     process.stdout.write(`${JSON.stringify(result)}\n`);
     if (result.status !== 'completed' || result.decision !== 'non_blocking') process.exitCode = 1;
@@ -66,7 +85,11 @@ export async function runPersistedMockReview(
     try {
       await reader?.close();
     } finally {
-      await database.close();
+      try {
+        await catalog?.close();
+      } finally {
+        await database.close();
+      }
     }
   }
 }

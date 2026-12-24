@@ -1,11 +1,10 @@
 # Normalized finding and evidence persistence boundary
 
-Status: bounded adapter prerequisite for the remaining persistence items in #951
-and #947; integration remains open. This is an explicit implementation boundary,
-not a recovered original specification. It derives from migrations 0005, 0011,
-0013, 0014 and 0019, the existing core schemas, and the owned offline mock path.
-The replacement engineering contract and retention owner dependency #986 remain
-in force.
+The persisted mock CLI has an opt-in normalized execution mode for #951.
+It uses the owned offline checks, existing core schemas and tenant bindings from
+migrations 0005, 0011, 0013, 0014, 0019 and 0055. Production provider evidence,
+vote provenance and retention (#947 and #986) remain separate. The replacement
+engineering contract applies.
 
 `persistNormalizedFindings` accepts explicit findings and evidence observations
 inside a caller-owned checked tenant transaction. It validates the existing
@@ -45,41 +44,32 @@ the adapter's `NormalizedFindingStoreError` reason (`invalid_input`,
 `binding_mismatch` or `conflict`) or a database error code must capture it inside
 the callback (catch, record, rethrow so the transaction still aborts) and inspect
 the captured error after `transaction` rejects.
-The existing `openReviewExecutionStore` commits `review_execution_evidence` and
-review run terminal state in one checked tenant transaction. It does not write
-normalized findings, evidence, votes or run-agent rows. Its run lock and immutable
-receipt already provide a suitable atomic/replay boundary once the prerequisites
-below exist.
 
-## Missing producer and authority contracts
+## Observed execution
 
-`MockReviewResult.findings` contains `Finding` values. Neither `MockGatewayResponse`
-nor `MockReviewResult` contains `EvidenceRecord` observations with observation
-times. A finding's `evidenceLevel` is a classification, not enough information to
-reconstruct source, execution tier, observation time or tool provenance. In
-particular, reverse-mapping that label to a source does not prove that a tool ran.
-The fixed mock gateway does perform an offline TypeScript AST check, while its
-missing-adjacent-test observation remains model-inferred. The producer can describe
-those actual mock observations explicitly; persistence must not invent external
-scanner, sandbox, provider or runtime execution.
+`openReviewExecutionStore` retains the legacy `mock-v1` path by default.
+An explicit binding selects `mock-observed-v1`. The observed worker runs the
+built-in offline TypeScript AST check and missing-test heuristic inside the
+bounded worker thread. It captures the actual source and UTC clock reading at
+observation time. The first check is static-tool evidence. The second is a
+model-inferred coverage note. Neither establishes that a customer scanner or a
+live model ran. This single-agent binding rejects custom-instruction inputs,
+whose findings can have a different agent and a synthetic file.
 
-`0011` requires each finding to reference an existing composite
-`(review_run_agent_id, review_run_id, agent_manifest_id, tenant_id)` binding. The
-current runtime does not insert `review_run_agents`. The mock agent uses the legacy
-`AgentManifestSchema`; the registry validates `AgentManifestV1Schema`. An explicit
-versioned mock manifest/provisioning contract is needed. Creating a placeholder
-manifest inside persistence would erase that distinction.
+After admission checks, a separate transaction binds the operator-pinned
+manifest to a pending run agent. The tenant runtime has no catalog grant.
+The [catalog observer and binding](mock-agent-binding.md) check the actual
+legacy mock definition against the operator-approved V1 projection. Execution
+reacquires the run lock and repeats admission checks. A failed execution
+transaction can leave the pending binding available for retry. It cannot
+leave a partially committed batch of findings and evidence.
 
-The checked tenant database refuses runtime roles with privileges on global
-non-tenant catalog tables, including `agent_manifests`. Runtime normalization
-therefore must not add a catalog join or grant to that role. A trusted catalog
-capability must validate and pin the executed manifest identity before passing it
-to the tenant-scoped operation, which can then validate the run-agent tuple.
-
-The owned worker supplies no votes to the mock pipeline. The result retains vote
-summaries, not raw votes or their rationale and exact-call identities. Summary
-counts cannot become `finding_votes`. Zero actual votes means zero vote rows;
-nonempty vote persistence needs a separate explicit provenance contract.
+In the execution transaction the worker checks that the ordered observations
+exactly match the completed result. It writes normalized findings and evidence,
+marks the run agent terminal, and stores the execution receipt and run status.
+Clean or noncompleted outcomes must have zero findings and observations.
+The mock supplies no raw votes. The store requires the vote table to be empty
+for the run. Summary counts never produce vote rows.
 
 ## Required mapping and validation
 
@@ -149,13 +139,12 @@ constraint must succeed at commit. Any malformed binding, evidence, text or fail
 insert must roll back all new rows and run state. Do not catch a normalization
 failure and return completed review execution.
 
-Retry handling needs an explicit compatibility decision for preexisting immutable
-receipts. Those receipts have no normalized rows and no explicit evidence
-observations. Returning them as proof of normalized persistence is incorrect, and
-backfilling invented observation timestamps or sources is incorrect. A versioned
-producer/result contract must distinguish legacy receipt replay from a normalized
-run. For new runs, identical replay must return the prior result without duplicate
-rows; conflicts must fail rather than use unchecked `ON CONFLICT DO NOTHING`.
+The configuration version and input digests distinguish legacy and observed
+replay. Use the original configuration and pin to retry. Legacy receipts stay
+unchanged and do not acquire synthetic observations. Observed replay locks and
+verifies the retained agent binding, checks the complete retained batch and
+returns the original finding-to-row mapping. Missing or different observations
+fail the replay. Verification never repairs missing evidence.
 
 Lifecycle state is separate from finding status. Migrations 0013 and 0014 require
 ordered lifecycle events and epochs before advancing from detected; do not claim
@@ -163,24 +152,21 @@ the pipeline's confirmed state is normalized merely because a finding was insert
 Append-only evidence/vote and `ON DELETE RESTRICT` guards remain intact. This work
 must not add a deletion or owner-bypass path. Retention/purge remains #947/#986 work.
 
-## Integration and acceptance work
+## Operator setup and verification
 
-1. Extend the owned mock producer and review result contract to emit explicit
-   observation records and times, preserving model-inferred coverage notes.
-2. Define and provision the exact mock manifest and tenant run-agent binding through
-   existing trusted capabilities; extend fixture and operator role grants only for
-   necessary tenant tables. No global catalog access for the checked runtime role.
-3. Call the bounded DB adapter within the existing store transaction, with an
-   explicit legacy-receipt/versioning policy and caller-owned terminal receipt.
-4. Test malformed and cross-tenant/run/manifest/head/file bindings, source/level
-   mismatch, missing matching evidence, text bounds, conflicting replay, rollback
-   after each write, concurrent replay, and non-completed outcomes.
-5. Run an owned PostgreSQL suite under the real restricted runtime role and actual
-   migrations, proving the composite foreign keys, deferred constraints and RLS.
-   Pure mappings or mocked queries do not establish those runtime guarantees.
+The trusted persisted mock CLI accepts the usual explicit mock configuration
+plus all five observation settings. Set `CTR_MOCK_OBSERVED_MODE` to `enabled`,
+supply `CTR_MOCK_OBSERVED_MANIFEST_ID` and
+`CTR_MOCK_OBSERVED_MANIFEST_CHECKSUM`, and provision
+`CTR_MOCK_OBSERVED_CATALOG_USER` and `CTR_MOCK_OBSERVED_CATALOG_PASSWORD`
+through the trusted environment. Omit all five for legacy mode. A partial
+configuration fails. No untrusted request selects a catalog, login or pin.
+The queue worker and other entrypoints retain their existing behavior.
 
-Unit tests exercise input validation, trusted SQL parameters, explicit model/tool
-records, precise timestamps and conflicting replay through a query double. They
-do not establish SQL constraints or commit/rollback behavior. Hosted PostgreSQL
-execution remains required. This slice does not claim an integrated M1 persistence
-path, production evidence, or completion of #951/#947.
+The worker integration suite runs with `CTR_FIXTURE_TESTS=1` in the database
+operator job. It exercises real PostgreSQL with separate roles, actual observation
+timestamps and sources, legacy compatibility, concurrent retry, malformed records,
+tenant isolation and rollback at evidence and receipt insertion. A disposable
+fixture simulates retained-data corruption to prove replay refuses missing rows.
+Production credentials, provider execution and history purge are outside this
+offline contract.

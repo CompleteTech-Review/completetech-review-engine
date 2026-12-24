@@ -74,6 +74,8 @@ const serviceExclusions = [
   'test/migration-fixture-cleanup.test.ts',
   'test/migration-fixture-errors.test.ts',
   'test/migration-fixture.test.ts',
+  'test/mock-agent-binding.test.ts',
+  'test/mock-agent-catalog.test.ts',
   'test/model-pool-store.test.ts',
   'test/model-pool-validation.test.ts',
   'test/model-registry.test.ts',

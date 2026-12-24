@@ -5,6 +5,8 @@ import {
   type EvidenceSource,
   type Finding,
   type FindingIdentityV2,
+  EvidenceRecordSchema,
+  type EvidenceRecord,
 } from '@ctr/core';
 import { MOCK_AGENT } from './mock-agent.js';
 import { extractAnchors, validateAnchorFiles } from './fingerprint-anchor.js';
@@ -22,6 +24,22 @@ export interface MockGatewayResponse {
     readonly inputTokens: number;
     readonly outputTokens: number;
   };
+}
+
+export interface MockFindingObservation {
+  readonly finding: Finding;
+  readonly evidence: readonly { readonly record: EvidenceRecord; readonly observedAt: string }[];
+}
+
+interface MockFindingDetails {
+  rule: string;
+  title: string;
+  body: string;
+  severity: Finding['severity'];
+  source: EvidenceSource;
+  confidence: number;
+  line?: number;
+  identity: FindingIdentityV2;
 }
 
 /**
@@ -43,7 +61,50 @@ export interface ReviewModelGateway {
  */
 export class MockModelGateway implements ReviewModelGateway {
   async complete(request: MockGatewayRequest): Promise<MockGatewayResponse> {
+    return (await this.execute(request)).response;
+  }
+
+  /** Capture the actual checks performed by this gateway, using a caller-owned clock. */
+  async completeObserved(
+    request: MockGatewayRequest,
+    now: () => Date,
+  ): Promise<{ response: MockGatewayResponse; observations: readonly MockFindingObservation[] }> {
+    return this.execute(request, now);
+  }
+
+  private async execute(
+    request: MockGatewayRequest,
+    now?: () => Date,
+  ): Promise<{ response: MockGatewayResponse; observations: readonly MockFindingObservation[] }> {
     const findings: Finding[] = [];
+    const observations: MockFindingObservation[] = [];
+    const emit = (file: ReviewFile, details: MockFindingDetails, summary: string) => {
+      const finding = this.finding(request.headSha, file, details);
+      findings.push(finding);
+      if (now !== undefined) {
+        const date = now();
+        if (!(date instanceof Date) || !Number.isFinite(date.getTime()))
+          throw new TypeError('Invalid mock observation clock');
+        const observedAt = date.toISOString();
+        if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(observedAt))
+          throw new TypeError('Invalid mock observation clock');
+        observations.push({
+          finding,
+          evidence: [
+            {
+              record: EvidenceRecordSchema.parse({
+                source: details.source,
+                evidenceLevel: assignEvidenceLevel(details.source),
+                tier: 0,
+                summary,
+                details: {},
+              }),
+              observedAt,
+            },
+          ],
+        });
+      }
+    };
     validateAnchorFiles(request.files);
     const sources = request.files.filter((file) => /\.(?:[cm]?[jt]s|[jt]sx)$/i.test(file.path));
     const anchors = await extractAnchors(
@@ -56,8 +117,9 @@ export class MockModelGateway implements ReviewModelGateway {
     for (const file of request.files) {
       const anchor = byPath.get(file.path);
       if (anchor) {
-        findings.push(
-          this.finding(request.headSha, file, {
+        emit(
+          file,
+          {
             rule: 'security/no-eval',
             title: 'Avoid eval() on untrusted input',
             body: '`eval()` executes arbitrary code. Parse or validate the input instead.',
@@ -66,7 +128,8 @@ export class MockModelGateway implements ReviewModelGateway {
             confidence: 0.99,
             line: anchor.line,
             identity: ['source', 'typescript-5.9.3/ast-v1', anchor.anchor, anchor.discriminator],
-          }),
+          },
+          'The offline TypeScript AST check found an eval call.',
         );
       }
 
@@ -77,8 +140,9 @@ export class MockModelGateway implements ReviewModelGateway {
       ) {
         const testPath = file.path.replace(/\.ts$/, '.test.ts');
         if (!request.files.some((candidate) => candidate.path === testPath)) {
-          findings.push(
-            this.finding(request.headSha, file, {
+          emit(
+            file,
+            {
               rule: 'tests/missing',
               title: 'Changed source file has no adjacent test',
               body: `No \`${testPath}\` was included in this change. Add a test or explain why it is not needed.`,
@@ -86,38 +150,32 @@ export class MockModelGateway implements ReviewModelGateway {
               source: 'model',
               confidence: 0.6,
               identity: ['file', 'tests/missing'],
-            }),
+            },
+            'The mock heuristic found no adjacent test in the supplied changes.',
           );
         }
       }
     }
 
     return {
-      findings: findings.map((finding) => FindingSchema.parse(finding)),
-      fingerprintIdentity: { algorithm: 'ctr-finding/v2', anchorCodec: 'typescript-5.9.3/ast-v1' },
-      usage: {
-        inputTokens: Math.ceil(
-          request.files.reduce((total, file) => total + file.content.length, 0) / 4,
-        ),
-        outputTokens: findings.length * 24,
+      response: {
+        findings: findings.map((finding) => FindingSchema.parse(finding)),
+        fingerprintIdentity: {
+          algorithm: 'ctr-finding/v2',
+          anchorCodec: 'typescript-5.9.3/ast-v1',
+        },
+        usage: {
+          inputTokens: Math.ceil(
+            request.files.reduce((total, file) => total + file.content.length, 0) / 4,
+          ),
+          outputTokens: findings.length * 24,
+        },
       },
+      observations,
     };
   }
 
-  private finding(
-    headSha: string,
-    file: ReviewFile,
-    details: {
-      rule: string;
-      title: string;
-      body: string;
-      severity: Finding['severity'];
-      source: EvidenceSource;
-      confidence: number;
-      line?: number;
-      identity: FindingIdentityV2;
-    },
-  ): Finding {
+  private finding(headSha: string, file: ReviewFile, details: MockFindingDetails): Finding {
     const fingerprint = buildFindingFingerprintV2({
       agentId: MOCK_AGENT.key,
       rule: details.rule,

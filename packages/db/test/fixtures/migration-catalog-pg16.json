@@ -255,6 +255,11 @@
       "version": "0061",
       "name": "0061_fusion_group_attribution.sql",
       "checksum": "5cba49e237ab6a06afe2e3e95573907e3a6c0d0989e5151f0b19f3c774fdb002"
+    },
+    {
+      "version": "0062",
+      "name": "0062_mock_ledger.sql",
+      "checksum": "1410ffb6b6bd03221925487c539dc7d019b6f9bed10db0bdfade50b7ba04bcec"
     }
   ],
   "catalog": [
@@ -32967,6 +32972,16 @@
         "CREATE OR REPLACE FUNCTION <fixture_schema>.lock_billing_channel_authority()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE old_tenant uuid; new_tenant uuid; target uuid;\nBEGIN\n  IF current_setting('transaction_isolation') <> 'read committed' THEN\n    RAISE EXCEPTION 'billing channel authority requires read committed isolation';\n  END IF;\n  IF TG_OP <> 'INSERT' THEN old_tenant := OLD.tenant_id; END IF;\n  IF TG_OP <> 'DELETE' THEN new_tenant := NEW.tenant_id; END IF;\n  FOR target IN SELECT DISTINCT t FROM unnest(ARRAY[old_tenant, new_tenant]) AS t\n                WHERE t IS NOT NULL ORDER BY t LOOP\n    PERFORM pg_advisory_xact_lock(hashtextextended('billing-authority:' || TG_TABLE_SCHEMA || ':' || target::text, 0));\n  END LOOP;\n  RETURN COALESCE(NEW, OLD);\nEND;\n$function$\n",
         "ctr",
         null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "post_developer_mock_usage()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.post_developer_mock_usage()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE reservation uuid; context_tenant uuid;\nBEGIN\n  IF NEW.tenant_id <> '4bceca2b-8246-84fa-be81-1d9a5f874e6e'::uuid THEN\n    RETURN NEW;\n  END IF;\n  EXECUTE format('SELECT %I.tenant_context_id()', TG_TABLE_SCHEMA) INTO context_tenant;\n  IF context_tenant IS DISTINCT FROM NEW.tenant_id OR\n     NEW.configuration->>'mode' IS DISTINCT FROM 'mock' OR\n     COALESCE(NEW.configuration->>'configurationVersion','') NOT IN ('mock-v1','mock-observed-v1') OR\n     NEW.configuration->>'model' IS DISTINCT FROM 'ctr-mock/heuristic-v1' THEN\n    RAISE EXCEPTION 'developer mock ledger binding rejected' USING ERRCODE = '23514';\n  END IF;\n  EXECUTE format('SELECT id FROM %I.usage_reservations WHERE tenant_id=$1 AND review_run_id=$2 AND account_id=$3 AND idempotency_key=$4 AND requested_units=1 AND requested_cost_micros=0 AND status=''reserved''', TG_TABLE_SCHEMA)\n    INTO reservation USING NEW.tenant_id, NEW.review_run_id,\n      '3d39710d-53ca-82fb-b034-7b96d8165ad5'::uuid,\n      'developer-mock-review:' || NEW.review_run_id::text;\n  IF reservation IS NULL THEN\n    RAISE EXCEPTION 'developer mock reservation unavailable' USING ERRCODE = '23514';\n  END IF;\n  EXECUTE format('INSERT INTO %I.usage_events (tenant_id,reservation_id,review_run_id,kind,units,cost_micros,idempotency_key,details) VALUES ($1,$2,$3,''review'',1,0,$4,$5)', TG_TABLE_SCHEMA)\n    USING NEW.tenant_id, reservation, NEW.review_run_id,\n      'developer-mock-usage:' || NEW.review_run_id::text,\n      jsonb_build_object('contract','developer-mock-v1','execution_status',NEW.execution_status,\n                         'evidence_digest',NEW.evidence_digest);\n  RETURN NEW;\nEND $function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
         null
       ]
     },
@@ -68579,6 +68594,15 @@
       "name": "resolution_events.resolution_events_prevent_truncate",
       "definition": [
         "CREATE TRIGGER resolution_events_prevent_truncate BEFORE TRUNCATE ON resolution_events FOR EACH STATEMENT EXECUTE FUNCTION prevent_resolution_event_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_execution_evidence.developer_mock_usage_after_receipt",
+      "definition": [
+        "CREATE TRIGGER developer_mock_usage_after_receipt AFTER INSERT ON review_execution_evidence FOR EACH ROW EXECUTE FUNCTION post_developer_mock_usage()",
         "O",
         null
       ]

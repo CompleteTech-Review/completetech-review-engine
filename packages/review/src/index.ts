@@ -4,9 +4,11 @@ export {
   MockModelGateway,
   type MockGatewayRequest,
   type MockGatewayResponse,
+  type MockFindingObservation,
   type ReviewModelGateway,
 } from './mock-gateway.js';
 export { buildRunId, runMockReview, runMockReviewWithReconciliation } from './pipeline.js';
+export { runObservedMockReview } from './mock-observations.js';
 export type { NormalizedFailure, ResolvedMockFixture } from './mock-fixture.js';
 export {
   MockProviderAdapter,
@@ -93,7 +95,11 @@ export {
   type ConnectorTermsStores,
 } from './connector-terms-guard.js';
 
-export { executeMockStage, type MockStageResult } from './bounded-mock-stage.js';
+export {
+  executeMockStage,
+  executeObservedMockStage,
+  type MockStageResult,
+} from './bounded-mock-stage.js';
 
 export { buildSharedPrContext, SharedPrContextError } from './shared-pr-context.js';
 

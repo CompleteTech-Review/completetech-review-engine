@@ -1,0 +1,298 @@
+import { createAgentManifestRegistry } from '../../../packages/db/src/agent-manifest-registry.ts';
+import { createMockAgentBinding } from '../../../packages/db/src/mock-agent-binding.ts';
+import { observedManifest } from './support/observed-manifest.mjs';
+import { randomUUID } from 'node:crypto';
+import process from 'node:process';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  DEVELOPER_FIXTURE_TENANT_ID,
+  fixtureId,
+} from '../../../packages/db/src/fixtures/billing-scenarios.ts';
+import { startReviewExecutionFixture } from '../../../packages/db/test/support/review-execution-fixture.ts';
+import { prepareReview } from '../src/activities.js';
+import { createMockReviewExecutor } from '../src/mock-execution.js';
+
+const enabled =
+  process.env['DB_TESTS_REQUIRED'] === '1' || process.env['CTR_FIXTURE_TESTS'] === '1';
+describe.skipIf(!enabled)('developer mock usage on the real worker', () => {
+  let fixture;
+  const tenantId = DEVELOPER_FIXTURE_TENANT_ID;
+  const accountId = fixtureId('ledger:developer');
+  const repositoryId = randomUUID();
+  const pullRequestId = randomUUID();
+  beforeAll(async () => {
+    fixture = await startReviewExecutionFixture();
+    const q = fixture.postgres.admin;
+    const t = fixture.table;
+    const organizationId = randomUUID();
+    const installationId = randomUUID();
+    await q.query(`GRANT SELECT ON ${t('usage_reservations')} TO mock_execution_service`);
+    await q.query(`INSERT INTO ${t('tenants')}(id,slug,name) VALUES($1,'dev-mock','Developer')`, [
+      tenantId,
+    ]);
+    await q.query(
+      `INSERT INTO ${t('organizations')}(id,tenant_id,github_org_id,login) VALUES($1,$2,1,'fixture')`,
+      [organizationId, tenantId],
+    );
+    await q.query(
+      `INSERT INTO ${t('installations')}(id,tenant_id,organization_id,github_installation_id,app_slug) VALUES($1,$2,$3,1,'completetech-review')`,
+      [installationId, tenantId, organizationId],
+    );
+    await q.query(
+      `INSERT INTO ${t('repositories')}(id,tenant_id,organization_id,installation_id,github_repo_id,full_name) VALUES($1,$2,$3,$4,1,'fixture/repo')`,
+      [repositoryId, tenantId, organizationId, installationId],
+    );
+    await q.query(
+      `INSERT INTO ${t('pull_requests')}(id,tenant_id,repository_id,github_pr_number,title,author_login,base_ref,head_ref,state) VALUES($1,$2,$3,1,'Fixture','fixture','main','branch','open')`,
+      [pullRequestId, tenantId, repositoryId],
+    );
+    await q.query(
+      `INSERT INTO ${t('usage_ledger_accounts')}(id,tenant_id,review_unit_balance,safety_reserve_units) VALUES($1,$2,10,0)`,
+      [accountId, tenantId],
+    );
+  }, 30000);
+  afterAll(async () => {
+    await fixture?.close();
+  });
+
+  async function seed(reserve = true, timeoutMs = 10000) {
+    const q = fixture.postgres.admin;
+    const t = fixture.table;
+    const snapshotId = randomUUID();
+    const runId = randomUUID();
+    const headSha = randomUUID().replaceAll('-', '') + 'a'.repeat(8);
+    await q.query(
+      `INSERT INTO ${t('commit_snapshots')}(id,tenant_id,repository_id,pull_request_id,head_sha,files) VALUES($1,$2,$3,$4,$5,$6::jsonb)`,
+      [
+        snapshotId,
+        tenantId,
+        repositoryId,
+        pullRequestId,
+        headSha,
+        JSON.stringify([{ path: 'src/a.ts', content: 'export const a = 1;' }]),
+      ],
+    );
+    await q.query(
+      `INSERT INTO ${t('review_runs')}(id,tenant_id,repository_id,pull_request_id,commit_snapshot_id,head_sha) VALUES($1,$2,$3,$4,$5,$6)`,
+      [runId, tenantId, repositoryId, pullRequestId, snapshotId, headSha],
+    );
+    if (reserve)
+      await q.query(
+        `INSERT INTO ${t('usage_reservations')}(tenant_id,account_id,review_run_id,idempotency_key,requested_units,requested_cost_micros) VALUES($1,$2,$3,$4,1,0)`,
+        [tenantId, accountId, runId, `developer-mock-review:${runId}`],
+      );
+    const prepared = await prepareReview({
+      tenantId,
+      repository: 'fixture/repo',
+      pullRequestNumber: 1,
+      headSha,
+      persistedRunId: runId,
+    });
+    const configuration = {
+      tenantId,
+      connectionString: fixture.serviceConnectionString,
+      schema: fixture.schema,
+      execution: {
+        mode: 'mock',
+        configurationVersion: 'mock-v1',
+        model: 'ctr-mock/heuristic-v1',
+        timeoutMs,
+      },
+    };
+    return {
+      runId,
+      prepared,
+      configuration,
+      executor: createMockReviewExecutor(configuration, fixture.database),
+    };
+  }
+  it('does not grant the execution role ledger mutation or direct trigger access', async () => {
+    const permissions = await fixture.postgres.admin.query(
+      `SELECT has_table_privilege('mock_execution_service',$1,'INSERT') AS insert_event,
+              has_table_privilege('mock_execution_service',$2,'UPDATE') AS update_reservation,
+              has_function_privilege('mock_execution_service',$3,'EXECUTE') AS execute_trigger`,
+      [
+        `${fixture.schema}.usage_events`,
+        `${fixture.schema}.usage_reservations`,
+        `${fixture.schema}.post_developer_mock_usage()`,
+      ],
+    );
+    expect(permissions.rows[0]).toEqual({
+      insert_event: false,
+      update_reservation: false,
+      execute_trigger: false,
+    });
+  });
+  it('atomically posts a run-bound synthetic usage event and replays without another event', async () => {
+    const run = await seed();
+    const first = await run.executor.execute(run.prepared);
+    expect(first.status).toBe('completed');
+    expect((await run.executor.execute(run.prepared)).replayed).toBe(true);
+    const events = await fixture.postgres.admin.query(
+      `SELECT e.tenant_id,e.review_run_id,e.reservation_id,e.kind,e.units::text,e.cost_micros::text,e.idempotency_key,e.details,r.review_run_id AS reservation_run FROM ${fixture.table('usage_events')} e JOIN ${fixture.table('usage_reservations')} r ON r.id=e.reservation_id WHERE e.review_run_id=$1`,
+      [run.runId],
+    );
+    expect(events.rows).toHaveLength(1);
+    expect(events.rows[0]).toMatchObject({
+      tenant_id: tenantId,
+      review_run_id: run.runId,
+      reservation_run: run.runId,
+      kind: 'review',
+      units: '1.0000',
+      cost_micros: '0',
+      idempotency_key: `developer-mock-usage:${run.runId}`,
+      details: {
+        contract: 'developer-mock-v1',
+        execution_status: 'completed',
+        evidence_digest: first.evidenceDigest,
+      },
+    });
+    await expect(
+      fixture.postgres.admin.query(
+        `DELETE FROM ${fixture.table('usage_events')} WHERE review_run_id=$1`,
+        [run.runId],
+      ),
+    ).rejects.toThrow();
+  }, 30000);
+  it('posts exactly one zero-cost event for an observed mock receipt and replay', async () => {
+    const run = await seed();
+    for (const [name, privileges] of [
+      ['review_run_agents', 'SELECT, INSERT, UPDATE'],
+      ['findings', 'SELECT, INSERT'],
+      ['finding_evidence', 'SELECT, INSERT'],
+      ['finding_votes', 'SELECT'],
+    ]) {
+      await fixture.postgres.admin.query(
+        `GRANT ${privileges} ON ${fixture.table(name)} TO mock_execution_service`,
+      );
+    }
+    const registry = createAgentManifestRegistry(fixture.postgres.admin, {
+      schema: fixture.schema,
+      registrar: 'owned-ledger',
+    });
+    const { id, checksum } = await registry.register(observedManifest);
+    const executor = createMockReviewExecutor(
+      run.configuration,
+      fixture.database,
+      undefined,
+      createMockAgentBinding(registry, { id, checksum }),
+    );
+    const first = await executor.execute(run.prepared);
+    expect(first.status).toBe('completed');
+    expect((await executor.execute(run.prepared)).replayed).toBe(true);
+    const posted = await fixture.postgres.admin.query(
+      `SELECT r.configuration->>'configurationVersion' AS version, e.units::text, e.cost_micros::text,
+       e.details->>'evidence_digest' AS digest FROM ${fixture.table('review_execution_evidence')} r
+       JOIN ${fixture.table('usage_events')} e ON (e.tenant_id,e.review_run_id)=(r.tenant_id,r.review_run_id)
+       WHERE r.tenant_id=$1 AND r.review_run_id=$2`,
+      [tenantId, run.runId],
+    );
+    expect(posted.rows).toEqual([
+      {
+        version: 'mock-observed-v1',
+        units: '1.0000',
+        cost_micros: '0',
+        digest: first.evidenceDigest,
+      },
+    ]);
+  }, 30000);
+
+  it('serializes concurrent execution retries into one receipt and one usage event', async () => {
+    const run = await seed();
+    const results = await Promise.allSettled([
+      run.executor.execute(run.prepared),
+      run.executor.execute(run.prepared),
+    ]);
+    // A duplicate may hit the checked database's bounded lock wait; it must be
+    // safely retryable after the winning execution commits.
+    expect(results.some((result) => result.status === 'fulfilled')).toBe(true);
+    const retry = await run.executor.execute(run.prepared);
+    expect(retry.replayed).toBe(true);
+    for (const result of results) {
+      if (result.status === 'fulfilled') {
+        expect(result.value.evidenceDigest).toBe(retry.evidenceDigest);
+      }
+    }
+    const retained = await fixture.postgres.admin.query(
+      `SELECT
+         (SELECT count(*)::int FROM ${fixture.table('usage_reservations')} WHERE tenant_id=$1 AND review_run_id=$2) AS reservations,
+         (SELECT count(*)::int FROM ${fixture.table('review_execution_evidence')} WHERE tenant_id=$1 AND review_run_id=$2) AS receipts,
+         (SELECT count(*)::int FROM ${fixture.table('usage_events')} WHERE tenant_id=$1 AND review_run_id=$2) AS events`,
+      [tenantId, run.runId],
+    );
+    expect(retained.rows[0]).toEqual({ reservations: 1, receipts: 1, events: 1 });
+  }, 30000);
+
+  it('protects committed usage against update, truncate and cascading reservation deletion', async () => {
+    const run = await seed();
+    await run.executor.execute(run.prepared);
+    for (const sql of [
+      `UPDATE ${fixture.table('usage_events')} SET units=0 WHERE review_run_id=$1`,
+      `DELETE FROM ${fixture.table('usage_reservations')} WHERE review_run_id=$1`,
+    ]) {
+      await expect(fixture.postgres.admin.query(sql, [run.runId])).rejects.toThrow();
+    }
+    await expect(
+      fixture.postgres.admin.query(`TRUNCATE ${fixture.table('usage_events')}`),
+    ).rejects.toThrow();
+    const retained = await fixture.postgres.admin.query(
+      `SELECT e.units::text, e.cost_micros::text FROM ${fixture.table('usage_events')} e
+       JOIN ${fixture.table('usage_reservations')} r ON r.id=e.reservation_id
+       WHERE e.tenant_id=$1 AND e.review_run_id=$2 AND r.review_run_id=$2`,
+      [tenantId, run.runId],
+    );
+    expect(retained.rows).toEqual([{ units: '1.0000', cost_micros: '0' }]);
+  }, 30000);
+
+  it('rejects missing reservations and rolls back aborted execution', async () => {
+    const missing = await seed(false);
+    await expect(missing.executor.execute(missing.prepared)).rejects.toThrow();
+    const cancelled = await seed();
+    const signal = globalThis.AbortSignal.abort();
+    await expect(cancelled.executor.execute(cancelled.prepared, signal)).rejects.toThrow();
+    const events = await fixture.postgres.admin.query(
+      `SELECT count(*)::int AS count FROM ${fixture.table('usage_events')} WHERE review_run_id=ANY($1::uuid[])`,
+      [[missing.runId, cancelled.runId]],
+    );
+    expect(events.rows[0].count).toBe(0);
+    expect((await cancelled.executor.execute(cancelled.prepared)).status).toBe('completed');
+  }, 30000);
+  it('retains timed out attempts and rolls back a failed posting', async () => {
+    const timedOut = await seed(true, 1);
+    const outcome = await timedOut.executor.execute(timedOut.prepared);
+    expect(outcome.status).toBe('timed_out');
+    const recorded = await fixture.postgres.admin.query(
+      `SELECT units::text,cost_micros::text,details FROM ${fixture.table('usage_events')} WHERE review_run_id=$1`,
+      [timedOut.runId],
+    );
+    expect(recorded.rows).toHaveLength(1);
+    expect(recorded.rows[0]).toMatchObject({
+      units: '1.0000',
+      cost_micros: '0',
+      details: { execution_status: 'timed_out' },
+    });
+
+    const run = await seed();
+    const schema = fixture.schema;
+    await fixture.postgres.admin.query(
+      `CREATE FUNCTION "${schema}".reject_mock_usage() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test failure'; END $$`,
+    );
+    await fixture.postgres.admin.query(
+      `CREATE TRIGGER reject_mock_usage BEFORE INSERT ON ${fixture.table('usage_events')} FOR EACH ROW EXECUTE FUNCTION "${schema}".reject_mock_usage()`,
+    );
+    try {
+      await expect(run.executor.execute(run.prepared)).rejects.toThrow();
+      const state = await fixture.postgres.admin.query(
+        `SELECT r.status,(SELECT count(*)::int FROM ${fixture.table('review_execution_evidence')} e WHERE e.review_run_id=r.id) AS receipts,(SELECT count(*)::int FROM ${fixture.table('usage_events')} e WHERE e.review_run_id=r.id) AS events FROM ${fixture.table('review_runs')} r WHERE r.id=$1`,
+        [run.runId],
+      );
+      expect(state.rows[0]).toEqual({ status: 'admitted', receipts: 0, events: 0 });
+    } finally {
+      await fixture.postgres.admin.query(
+        `DROP TRIGGER reject_mock_usage ON ${fixture.table('usage_events')}`,
+      );
+      await fixture.postgres.admin.query(`DROP FUNCTION "${schema}".reject_mock_usage()`);
+    }
+    expect((await run.executor.execute(run.prepared)).status).toBe('completed');
+  }, 30000);
+});
