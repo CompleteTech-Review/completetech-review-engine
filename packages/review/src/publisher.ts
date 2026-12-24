@@ -163,13 +163,25 @@ function renderSuggestion(
   context: DiffPositionContext | undefined,
   index: number,
   position: DiffPosition,
+  contentFor: (path: string) => string | null,
 ): string {
   const candidates = context?.suggestions;
   if (position.side !== 'RIGHT' || typeof candidates?.get !== 'function') return '';
-  const candidate = candidates.get(index);
+  let candidate: ReturnType<NonNullable<DiffPositionContext['suggestions']>['get']>;
+  try {
+    candidate = candidates.get(index);
+  } catch {
+    return '';
+  }
   if (!candidate) return '';
 
-  const { expected, replacement } = candidate;
+  let expected: string;
+  let replacement: string;
+  try {
+    ({ expected, replacement } = candidate);
+  } catch {
+    return '';
+  }
   if (
     typeof expected !== 'string' ||
     typeof replacement !== 'string' ||
@@ -183,7 +195,7 @@ function renderSuggestion(
     return '';
   }
 
-  const content = context?.snapshot.files.find((file) => file.filename === position.path)?.content;
+  const content = contentFor(position.path);
   if (typeof content !== 'string' || content.includes('\r')) return '';
 
   const lines = content.split('\n');
@@ -301,7 +313,7 @@ export function applyNoiseBudget(
   const inline = selected.map(({ finding, index, position }) => {
     const title = sanitizePublishedText(finding.title, { maxLength: 500 });
     const text = sanitizePublishedText(finding.body);
-    const suggestion = renderSuggestion(context, index, position!);
+    const suggestion = renderSuggestion(context, index, position!, resolve.contentFor);
     return {
       finding,
       comment: {
