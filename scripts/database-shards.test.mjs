@@ -20,50 +20,95 @@ const vitestCLI = join(vitestRoot, 'vitest.mjs');
 const vitestAPI = import.meta.resolve('vitest');
 
 // Reviewed independently of the service config so adding an exclusion requires a coverage change.
-const ownedFixtureSuites = [
+const serviceExclusions = [
   'test/admitted-capture-reader.pg.test.ts',
+  'test/admitted-capture-reader.test.ts',
+  'test/agent-manifest-binding.pg.test.ts',
+  'test/agent-manifest-binding.test.ts',
+  'test/agent-manifest-canonical.test.ts',
   'test/authorization-audit.test.ts',
   'test/base-config-binding.pg.test.ts',
+  'test/billing-cleanup.test.ts',
+  'test/billing-fixture-args.test.ts',
+  'test/billing-fixture-guard.test.ts',
   'test/catalog-baseline.test.ts',
   'test/change-area-store.pg.test.ts',
+  'test/change-area-store.test.ts',
   'test/change-audit.test.ts',
+  'test/claim-isolation.test.ts',
   'test/commit-snapshot-store.test.ts',
   'test/credential-ownership.test.ts',
+  'test/database-boundary.test.ts',
   'test/database-preflight.test.ts',
+  'test/disposable-postgres-diagnostics.test.ts',
+  'test/disposable-postgres-observation.test.ts',
   'test/disposable-postgres.test.ts',
   'test/evaluation-configurations.pg.test.ts',
   'test/evaluation-store.test.ts',
   'test/evidence-artifacts.test.ts',
   'test/fixture-catalog-boundary.test.ts',
+  'test/fixture-controller-stages.test.ts',
   'test/fixture-phases-postgres.test.ts',
+  'test/fixture-phases.test.ts',
   'test/fixture-review-regressions.test.ts',
+  'test/fixture-shutdown-protocol.test.ts',
   'test/fixture-slow-postmaster.test.ts',
+  'test/fixture-supervisor-initialization.test.ts',
+  'test/fixture-supervisor-lifecycle.test.ts',
+  'test/fixture-supervisor-pool.test.ts',
   'test/fixture-watchdog-failure.test.ts',
+  'test/fixture-watchdog-initialization.test.ts',
+  'test/fixture-watchdog-lifecycle.test.ts',
   'test/identity-migration-rollback.test.ts',
   'test/identity-session-store.test.ts',
+  'test/ingress-observer.test.ts',
   'test/installation-lifecycle.test.ts',
+  'test/inverse-cleanup-diagnostics.test.ts',
+  'test/inverse-diagnostics.test.ts',
+  'test/ledger-schema.pg.test.ts',
+  'test/migrate-args.test.ts',
+  'test/migration-fixture-cleanup.test.ts',
+  'test/migration-fixture-errors.test.ts',
   'test/migration-fixture.test.ts',
   'test/model-pool-store.test.ts',
+  'test/model-pool-validation.test.ts',
   'test/model-registry.test.ts',
   'test/model-use-grants.pg.test.ts',
   'test/normalized-findings.pg.test.ts',
+  'test/normalized-findings.test.ts',
+  'test/open-pr-head-recovery.test.ts',
   'test/owned-fixture-pool.test.ts',
   'test/payment-event-retention.pg.test.ts',
   'test/payment-events.pg.test.ts',
+  'test/payment-events.test.ts',
+  'test/planner-answers.pg.test.ts',
+  'test/planner-command-candidate.test.ts',
+  'test/planner-interview.pg.test.ts',
   'test/planner-store.test.ts',
   'test/preset-version.acceptance.test.ts',
+  'test/processing-keys.test.ts',
   'test/publication-constraints.pg.test.ts',
+  'test/register-specialists.pg.test.ts',
+  'test/register-specialists.test.ts',
+  'test/replay-diagnostics.test.ts',
   'test/repository-inverses.test.ts',
   'test/review-execution-store.test.ts',
+  'test/review-lineage-pr.pg.test.ts',
+  'test/review-lineage.pg.test.ts',
   'test/security-audit.test.ts',
   'test/shared-migration-cluster.test.ts',
   'test/snapshot-base-ref.test.ts',
   'test/snapshot-immutability.test.ts',
   'test/snapshot-migration-owner.test.ts',
   'test/spend-caps.pg.test.ts',
+  'test/spend-caps.test.ts',
   'test/tenant-rls.test.ts',
   'test/tenant-table-matrix.pg.test.ts',
+  'test/trial-entitlement-scenario.test.ts',
+  'test/webhook-cleanup-diagnostics.test.ts',
   'test/webhook-inbox.test.ts',
+  'test/workflow-handoff.integration.test.ts',
+  'test/workflow-handoff.test.ts',
 ];
 
 // Allowlist avoids even copying inherited DB/PG credentials, integration flags,
@@ -194,16 +239,44 @@ async function verifyPartition({ BaseSequencer, createVitest }, configFile, sour
         Math.abs(loads[0] + 22_000 - loads[1]) < 2_000,
         'service shards must balance measured work including smoke checks',
       );
+      const billingFiles = ['runtime', 'safety'].map((name) =>
+        join(database, `test/billing-fixtures-${name}.test.ts`),
+      );
+      assert.deepEqual(
+        shards.map((group) => group.filter((spec) => billingFiles.includes(spec.moduleId)).length),
+        [1, 1],
+        'schedule the largest billing fixture suites on separate service runners',
+      );
     }
     const shardedModules = new Set(shards.flat().map((spec) => spec.moduleId));
+    const owned = configFile === 'vitest.config.ts';
+    for (const file of serviceExclusions) {
+      assert.equal(
+        shardedModules.has(join(database, file)),
+        owned,
+        `expected ${file} only in the full owned partition`,
+      );
+    }
+    assert.equal(
+      shardedModules.has(join(database, 'test/workflow-handoff.integration.test.ts')),
+      owned,
+      'workflow handoff requires the owned fixture flag',
+    );
     for (const fixtureFile of [
-      join(database, 'test/workflow-handoff.integration.test.ts'),
       join(database, 'test/agent-manifest-registry.test.ts'),
       join(database, 'test/database-verification.test.ts'),
+      join(database, 'test/agent-manifest-rotation.test.ts'),
+      join(database, 'test/billing-fixtures-cli.test.ts'),
+      join(database, 'test/billing-fixtures.test.ts'),
+      join(database, 'test/billing-fixtures-runtime.test.ts'),
+      join(database, 'test/billing-fixtures-safety.test.ts'),
+      join(database, 'test/idempotency-audit.test.ts'),
+      join(database, 'test/migrations.test.ts'),
+      join(database, 'test/review-telemetry-dashboard.test.ts'),
     ]) {
       assert.ok(
         shardedModules.has(fixtureFile),
-        `complementary shard union omits required owned-fixture suite: ${fixtureFile}`,
+        `complementary shard union omits required shared suite: ${fixtureFile}`,
       );
     }
     console.log(
@@ -230,7 +303,7 @@ async function discover() {
   const vitest = await pinnedVitest();
   const source = await sourceFiles(join(database, 'test'));
   await verifyPartition(vitest, 'vitest.config.ts', source, []);
-  await verifyPartition(vitest, 'vitest.service.config.ts', source, ownedFixtureSuites);
+  await verifyPartition(vitest, 'vitest.service.config.ts', source, serviceExclusions);
 }
 
 function child(args, options = {}) {

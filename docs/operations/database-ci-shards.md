@@ -10,9 +10,14 @@ are unchanged.
 
 The service jobs (`database-work` and `database-work-2`) run
 `vitest.service.config.ts` with `--maxWorkers=2 --shard=1/2` and
-`--maxWorkers=2 --shard=2/2`. The service config excludes 43 suites that use
-their own disposable PostgreSQL clusters. The required owned shards run every
-suite, including these 43. New test files enter both configurations by default.
+`--maxWorkers=2 --shard=2/2`. The required owned shards run the full database
+suite. The service config excludes 88 files covered there. In addition to
+43 previously isolated suites, 37 unit and diagnostic suites exercise pure
+functions, mocks or synthetic subprocesses without using the service, and
+eight suites enable their tests only in the owned fixture environment.
+The shard proof checks the presence of each exclusion in the full owned
+partition and checks that the ten shared suites remain in both configurations.
+New files enter both configurations by default.
 Keep any suite that reads the service database in both, even if some of its
 tests also start their own clusters. Before adding an exclusion, confirm the
 same cases run on the owned shards and update the independently reviewed list
@@ -49,7 +54,15 @@ collect the reported
 Vitest milliseconds for each relative test path across recent matching runs,
 omit skipped files without timings and take each median. Keep the separate
 idempotency audit out of the sample. The initial sample includes 129 observations
-over 43 files. New and untimed files receive the median file weight of 23 ms.
+over 43 files. Weights for suites removed from the service jobs are omitted.
+New and untimed files receive the original median file weight of 23 ms.
+
+The billing fixture tests now run in three files so the two longest groups
+can start on separate runners. Their initial weights divide the former
+27,359 ms median in proportion to the number of full schema migrations.
+Runtime uses eight, safety uses seven, and reference uses three including
+its shared setup. These are estimates until the next hosted timing refresh.
+The split retains all 28 cases and all 18 migrations.
 
 The service sequencer assigns the longest files first, using path order to break
 ties. It starts each shard with a file, then gives the next file to the shard
@@ -61,9 +74,9 @@ Vitest partition and separate verification phases.
 
 The service suites preserve `DATABASE_URL` and `DB_TESTS_REQUIRED=1`, with
 `CTR_FIXTURE_TESTS` absent. File completeness does not imply that optional assertion
-modes ran. In particular, `workflow-handoff.integration.test.ts` and the disposable
-PostgreSQL assertions in `agent-manifest-registry.test.ts` enable their owned
-fixture assertions with `CTR_FIXTURE_TESTS=1`.
+modes ran. The workflow handoff integration suite runs on the owned shards
+where `CTR_FIXTURE_TESTS=1`. The shared registry suite exercises its mock
+cases on both configurations and its PostgreSQL cases on the owned shards.
 
 The two explicit owned verification prerequisites (`database-owned` and
 `database-owned-2`) execute `pnpm --filter @ctr/db verify:owned` against independent
