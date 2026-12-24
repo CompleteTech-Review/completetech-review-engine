@@ -7,6 +7,8 @@ import {
   openTenantDatabase,
 } from '@ctr/db';
 import type { KeyService } from '@ctr/evidence';
+import type { BaseConfigClient } from '@ctr/github-app';
+import { createReviewInstructions } from './review-instructions.js';
 import { createLocalSharedContext } from './shared-context.js';
 import { prepareReview } from './activities.js';
 import { createMockReviewExecutor, readMockWorkerConfiguration } from './mock-execution.js';
@@ -18,6 +20,7 @@ export async function runPersistedMockReview(
   environment: NodeJS.ProcessEnv = process.env,
   signal?: AbortSignal,
   sharedContext?: { readonly keys: KeyService; readonly expiresAt: string },
+  instructionProfile?: { readonly baseConfigClient: Pick<BaseConfigClient, 'read'> },
 ): Promise<void> {
   const configuration = readMockWorkerConfiguration(environment);
   const observation = readMockObservationConfiguration(environment);
@@ -38,6 +41,9 @@ export async function runPersistedMockReview(
     confirmation !== '--mock'
   ) {
     throw new Error('Invalid persisted mock review arguments');
+  }
+  if (instructionProfile && (!sharedContext || observation)) {
+    throw new Error('Invalid mock instruction profile');
   }
   const database = openTenantDatabase({
     connectionString: configuration.connectionString,
@@ -65,6 +71,10 @@ export async function runPersistedMockReview(
       reader && sharedContext
         ? createLocalSharedContext(database, reader, sharedContext.keys, sharedContext.expiresAt)
         : undefined;
+    const instructions =
+      reader && instructionProfile
+        ? createReviewInstructions(database, reader, instructionProfile.baseConfigClient)
+        : undefined;
     const prepared = await prepareReview({
       tenantId: configuration.tenantId,
       repository,
@@ -77,6 +87,7 @@ export async function runPersistedMockReview(
       database,
       context,
       observed,
+      instructions,
     ).execute(prepared, signal);
     // Deliberately omit raw evidence, snapshot contents and database credentials.
     process.stdout.write(`${JSON.stringify(result)}\n`);
