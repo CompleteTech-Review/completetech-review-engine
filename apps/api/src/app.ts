@@ -7,6 +7,7 @@ import { openAuthorizationAuditStore } from '@ctr/db';
 import { registerAuthorization, type AuthorizationOptions } from './authorization.js';
 import { registerStripeWebhook, type StripeEventSink } from './stripe-webhook.js';
 import { registerEvidenceUploads, type EvidenceUploadOptions } from './evidence-upload.js';
+import { registerSqliteDevelopment } from './sqlite-drafts.js';
 import { LOCAL_REFERENCE_INGRESS_LIMITS, type DurableIngressRuntime } from './durable-ingress.js';
 
 const SERVICE_NAME = 'completetech-review-api';
@@ -24,6 +25,8 @@ export interface LogSink {
 
 export interface BuildAppOptions {
   readonly config: RuntimeConfig;
+  /** Isolated single-user development composition; never combines with production services. */
+  readonly sqliteDevelopment?: { readonly databasePath: string };
   readonly telemetry?: RuntimeMeasurements;
   readonly authorization?: AuthorizationOptions;
   /** Server-constructed durable runtime; absent means webhook acceptance stays unavailable. */
@@ -50,7 +53,21 @@ export interface BuildAppOptions {
  * `fastify.inject` and lets the process entry point own signals and shutdown.
  */
 export function buildApp(options: BuildAppOptions): FastifyInstance {
+  if (
+    options.sqliteDevelopment &&
+    (options.config.NODE_ENV !== 'development' ||
+      options.config.HOST !== '127.0.0.1' ||
+      options.config.BILLING_MODE !== 'disabled' ||
+      options.config.DATABASE_URL !== undefined ||
+      options.telemetry ||
+      options.authorization ||
+      options.durableIngress ||
+      options.paymentEvents ||
+      options.evidenceUploads)
+  )
+    throw new Error('SQLite API mode requires isolated development configuration');
   const app = Fastify({
+    ...(options.sqliteDevelopment ? { bodyLimit: 16 * 1024 } : {}),
     // Defense in depth. The request serializer omits the headers object but logs
     // host and accept-version as request fields. This list still censors
     // these fields in any log call, or any serializer, that carries them.
@@ -117,24 +134,30 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
         response.end(body);
       },
     },
-    trustProxy: options.config.TRUST_PROXY,
+    trustProxy: options.sqliteDevelopment ? false : options.config.TRUST_PROXY,
   });
 
-  if (options.telemetry) registerApiTelemetry(app, options.telemetry);
+  const sqliteReady = options.sqliteDevelopment
+    ? registerSqliteDevelopment(app, options.sqliteDevelopment.databasePath)
+    : undefined;
 
-  const audit =
-    options.authorization === undefined &&
-    options.config.AUTHORIZATION_TENANT_DATABASE_URL !== undefined &&
-    options.config.AUTHORIZATION_SECURITY_DATABASE_URL !== undefined
-      ? openAuthorizationAuditStore({
-          tenantConnectionString: options.config.AUTHORIZATION_TENANT_DATABASE_URL,
-          securityConnectionString: options.config.AUTHORIZATION_SECURITY_DATABASE_URL,
-          schema: options.config.AUTHORIZATION_DATABASE_SCHEMA,
-        })
-      : undefined;
-  registerAuthorization(app, options.authorization ?? (audit ? { audit } : undefined));
-  if (audit) app.addHook('onClose', () => audit.close());
-  if (options.evidenceUploads) registerEvidenceUploads(app, options.evidenceUploads);
+  if (!options.sqliteDevelopment) {
+    if (options.telemetry) registerApiTelemetry(app, options.telemetry);
+
+    const audit =
+      options.authorization === undefined &&
+      options.config.AUTHORIZATION_TENANT_DATABASE_URL !== undefined &&
+      options.config.AUTHORIZATION_SECURITY_DATABASE_URL !== undefined
+        ? openAuthorizationAuditStore({
+            tenantConnectionString: options.config.AUTHORIZATION_TENANT_DATABASE_URL,
+            securityConnectionString: options.config.AUTHORIZATION_SECURITY_DATABASE_URL,
+            schema: options.config.AUTHORIZATION_DATABASE_SCHEMA,
+          })
+        : undefined;
+    registerAuthorization(app, options.authorization ?? (audit ? { audit } : undefined));
+    if (audit) app.addHook('onClose', () => audit.close());
+    if (options.evidenceUploads) registerEvidenceUploads(app, options.evidenceUploads);
+  }
 
   const publicRoute = { config: { authorization: { kind: 'public' as const } } };
   app.get('/healthz', publicRoute, async () => ({
@@ -143,12 +166,21 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     version: SERVICE_VERSION,
   }));
 
-  app.get('/readyz', publicRoute, async () => ({
-    status: 'ready',
-    checks: {
-      database: options.config.DATABASE_URL === undefined ? 'not_configured' : 'configured',
-    },
-  }));
+  app.get('/readyz', publicRoute, async () => {
+    sqliteReady?.();
+    return {
+      status: 'ready',
+      checks: {
+        database: sqliteReady
+          ? 'sqlite'
+          : options.config.DATABASE_URL === undefined
+            ? 'not_configured'
+            : 'configured',
+      },
+    };
+  });
+
+  if (options.sqliteDevelopment) return app;
 
   app.get('/', publicRoute, async () => ({
     service: SERVICE_NAME,
