@@ -289,3 +289,10 @@ export {
   type RoutingDecisionRecord,
   type RoutingDecisionStore,
 } from './routing-decision-store.js';
+
+export {
+  openDecisionVoteReader,
+  DecisionVoteReadError,
+  type DecisionVote,
+  type DecisionVoteBinding,
+} from './decision-votes.js';

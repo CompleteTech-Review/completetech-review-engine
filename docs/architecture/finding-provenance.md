@@ -29,18 +29,23 @@ persisted row's `finding_id` corresponds to `findingId`. Its `vote`,
 assessment fields, while core accepts omission of severity, evidence level,
 confidence and rationale for existing callers.
 
-Core requires a nonempty `agentId`. The vote row holds run-agent and manifest
-UUIDs, but does not directly define the core agent identifier. A future reader
-must obtain the intended identifier from an established runtime contract. It
-must not infer it from a UUID or substitute a placeholder. The row's `id`,
-`tenant_id`, `review_run_id`, `review_run_agent_id`, `agent_manifest_id`,
-`model_invocation_id`, `idempotency_key`, `details` and `created_at` have
-no direct fields in `ModelVoteSchema`. Their omission from a decision input
-does not remove the need to retain and validate provenance at the persistence
-boundary.
+Core requires a nonempty `agentId`. The reader from `openDecisionVoteReader` validates a trusted catalog
+record and uses its validated key. The same query checks the tenant, run, specialist
+assignment and head alongside the local catalog ID, key, version and checksum.
+The reader needs only those four catalog columns. A valid document from a different
+catalog cannot substitute a different checksum under the same ID.
+The function returns the mapped vote alongside its
+row identity, tenant, run, agent, manifest, invocation, idempotency key, details and
+creation time. The persisted finding UUID is the decision finding ID; callers must
+use that same ID for their decision findings. A missing or mismatched binding fails
+closed. The reader owns a checked transaction with a [dedicated read-only
+login](tenant-database.md). The caller must authorize the binding and provide
+the trusted catalog loader. The mock execution role has no vote read or write grant.
 
-The synthetic decision test illustrates the assessment field correspondence.
-The runtime reader and persisted-row integration remain future work.
+The PostgreSQL integration test exercises a persisted vote through
+`computeAgentDecision`. This bounded reader does not activate a production caller or
+produce votes. The M1 gateway/agent runtime's persisted mandatory-tool results and vote
+producer remain open work; the caller must supply mandatory-tool status separately.
 
 ## Duplicate findings
 

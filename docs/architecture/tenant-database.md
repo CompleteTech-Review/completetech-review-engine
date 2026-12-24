@@ -44,6 +44,15 @@ Future table grants need the same review as their policy. RLS does not make a
 PostgreSQL superuser safe, prevent administrators altering policies, or authorize
 an arbitrary client to choose a tenant.
 
+The [decision vote reader](finding-provenance.md) uses its own restricted login.
+Its fixed query joins the assigned specialist to four columns in the local
+`agent_manifests` catalog. Only this internal connection mode permits column
+`SELECT` on `id`, `key`, `version` and `checksum`. It rejects table-wide
+catalog grants, additional catalog columns, data modification privileges and
+reads from tenant tables outside `review_runs`, `review_run_agents` and
+`finding_votes`. The ordinary tenant factory rejects this login. Only the
+disposable test provisions grants. Production provisioning remains separate.
+
 The global denial writer requires a separate login with `USAGE` on the schema
 and only `SELECT, INSERT` on `security_audit_events`. It rejects superuser,
 bypass, owner, role-escalating, schema-creating and broader data-access
