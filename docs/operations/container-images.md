@@ -41,6 +41,10 @@ An explicitly authorized publish pushes two tags:
 The job records the pushed manifest digest in its summary and in a per-image
 `digest-<image>` artifact. Use the digest, not the moving `main` tag, when deploying.
 
+GitHub Actions keeps Docker's `.dockerbuild` records for 14 days so you can
+inspect recent builds. Published digest artifacts and workflow logs keep the
+repository's default retention period.
+
 ## Node base image updates
 
 The three Dockerfiles share one pinned base, `node:24.22.3-bookworm-slim@sha256:…`. Dependabot
