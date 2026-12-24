@@ -245,6 +245,16 @@
       "version": "0059",
       "name": "0059_planner_scope_drafts.sql",
       "checksum": "1b3140bb06a782d26f0f2ecb311b94a85421eed7a06030c9eda09b883e900f20"
+    },
+    {
+      "version": "0060",
+      "name": "0060_billing_channel_authority.sql",
+      "checksum": "bab4b266c67378f1561df8dc22a43bb4bbbfaa7ed9613b27f8369e2ee3491207"
+    },
+    {
+      "version": "0061",
+      "name": "0061_fusion_group_attribution.sql",
+      "checksum": "5cba49e237ab6a06afe2e3e95573907e3a6c0d0989e5151f0b19f3c774fdb002"
     }
   ],
   "catalog": [
@@ -24772,6 +24782,17 @@
     },
     {
       "kind": "constraint",
+      "name": "billing_channels.billing_channels_authority_no_overlap",
+      "definition": [
+        "EXCLUDE USING gist (billing_account_id WITH =, tstzrange(effective_from, effective_to, '[)'::text) WITH &&) WHERE (authoritative) DEFERRABLE INITIALLY DEFERRED",
+        true,
+        true,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "billing_channels.billing_channels_billing_account_id_tenant_id_fkey",
       "definition": [
         "FOREIGN KEY (billing_account_id, tenant_id) REFERENCES billing_accounts(id, tenant_id) ON DELETE CASCADE",
@@ -26466,6 +26487,11 @@
         true,
         null
       ]
+    },
+    {
+      "kind": "constraint",
+      "name": "fusion_groups.fusion_groups_run_identity_key",
+      "definition": ["UNIQUE (id, tenant_id, review_run_id)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -30462,6 +30488,28 @@
     },
     {
       "kind": "constraint",
+      "name": "review_run_agents.review_run_agents_group_member_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, fusion_group_id, agent_manifest_id) REFERENCES fusion_group_members(tenant_id, fusion_group_id, agent_manifest_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_run_agents.review_run_agents_group_run_fkey",
+      "definition": [
+        "FOREIGN KEY (fusion_group_id, tenant_id, review_run_id) REFERENCES fusion_groups(id, tenant_id, review_run_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "review_run_agents.review_run_agents_id_run_manifest_tenant_key",
       "definition": [
         "UNIQUE (id, review_run_id, agent_manifest_id, tenant_id)",
@@ -32594,9 +32642,29 @@
     },
     {
       "kind": "function",
+      "name": "check_billing_channel_authority()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.check_billing_channel_authority()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE old_tenant uuid; new_tenant uuid; target uuid; valid boolean;\n  saved_context text := current_setting('app.tenant_id', true);\nBEGIN\n  IF TG_TABLE_SCHEMA IS DISTINCT FROM (SELECT n.nspname FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid JOIN pg_namespace n ON n.oid=p.pronamespace WHERE t.tgrelid=TG_RELID AND t.tgname=TG_NAME) THEN\n    RAISE EXCEPTION 'invalid billing authority trigger target';\n  END IF;\n  IF TG_OP <> 'INSERT' THEN old_tenant := OLD.tenant_id; END IF;\n  IF TG_OP <> 'DELETE' THEN new_tenant := NEW.tenant_id; END IF;\n  FOR target IN SELECT DISTINCT t FROM unnest(ARRAY[old_tenant, new_tenant]) AS t WHERE t IS NOT NULL LOOP\n    PERFORM set_config('app.tenant_id', target::text, true);\n    EXECUTE format('SELECT NOT EXISTS (SELECT 1 FROM %I.billing_accounts a WHERE a.tenant_id=$1 AND NOT COALESCE((SELECT range_agg(tstzrange(c.effective_from,c.effective_to,''[)'')) @> tstzrange(now(),NULL,''[)'') FROM %I.billing_channels c WHERE c.billing_account_id=a.id AND c.authoritative),false))', TG_TABLE_SCHEMA, TG_TABLE_SCHEMA)\n      INTO valid USING target;\n    IF NOT valid THEN\n      RAISE EXCEPTION 'tenant % must have exactly one authoritative billing channel continuously from now onward', target;\n    END IF;\n  END LOOP;\n  PERFORM set_config('app.tenant_id', COALESCE(saved_context, ''), true);\n  RETURN NULL;\nEND;\n$function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "check_pool_membership()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.check_pool_membership()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE expected integer;\nDECLARE actual integer;\nBEGIN\n  IF TG_TABLE_NAME = 'allowed_model_pool_versions' THEN\n    expected := NEW.member_count;\n    EXECUTE format('SELECT count(*) FROM %I.allowed_model_pool_members WHERE tenant_id = $1 AND pool_id = $2 AND pool_version = $3 AND ordinal < $4', TG_TABLE_SCHEMA)\n      INTO actual USING NEW.tenant_id, NEW.id, NEW.version, expected;\n    IF actual <> expected THEN\n      RAISE EXCEPTION 'pool membership incomplete' USING ERRCODE = '23514';\n    END IF;\n  ELSE\n    EXECUTE format('SELECT member_count FROM %I.allowed_model_pool_versions WHERE tenant_id = $1 AND id = $2 AND version = $3', TG_TABLE_SCHEMA)\n      INTO expected USING NEW.tenant_id, NEW.pool_id, NEW.pool_version;\n    IF expected IS NULL OR NEW.ordinal >= expected THEN\n      RAISE EXCEPTION 'pool member ordinal outside definition' USING ERRCODE = '23514';\n    END IF;\n  END IF;\n  RETURN NULL;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "current_billing_channel()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.current_billing_channel()\n RETURNS text\n LANGUAGE plpgsql\n SET search_path TO '<fixture_schema>'\nAS $function$\nDECLARE\n  target uuid;\n  tenant_exists boolean;\n  account_exists boolean;\n  active_count bigint;\n  active_channel text;\nBEGIN\n  PERFORM pg_catalog.set_config('search_path', pg_catalog.format('pg_catalog, %I, pg_temp', (pg_catalog.current_schemas(false))[1]), true);\n  target := tenant_context_id();\n  IF current_setting('transaction_isolation') <> 'read committed' THEN\n    RAISE EXCEPTION 'billing channel lookup requires read committed isolation';\n  END IF;\n  IF NOT pg_catalog.row_security_active('tenants'::regclass)\n     OR NOT pg_catalog.row_security_active('billing_accounts'::regclass)\n     OR NOT pg_catalog.row_security_active('billing_channels'::regclass) THEN\n    RAISE EXCEPTION 'billing channel lookup requires active row security' USING ERRCODE = '42501';\n  END IF;\n  -- One statement gives all three reads the same read-committed snapshot.\n  SELECT EXISTS (SELECT 1 FROM tenants WHERE id = target),\n         EXISTS (SELECT 1 FROM billing_accounts WHERE tenant_id = target),\n         count(*), min(channel)\n    INTO tenant_exists, account_exists, active_count, active_channel\n    FROM billing_channels\n   WHERE tenant_id = target AND authoritative\n     AND effective_from <= statement_timestamp()\n     AND (effective_to IS NULL OR statement_timestamp() < effective_to);\n  IF NOT tenant_exists THEN\n    RAISE EXCEPTION 'billing channel lookup requires an existing tenant' USING ERRCODE = '42501';\n  END IF;\n  IF NOT account_exists AND active_count = 0 THEN\n    RETURN 'disabled';\n  END IF;\n  IF NOT account_exists OR active_count <> 1 THEN\n    RAISE EXCEPTION 'billing channel authority is missing or ambiguous';\n  END IF;\n  RETURN active_channel;\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -32894,6 +32962,16 @@
     },
     {
       "kind": "function",
+      "name": "lock_billing_channel_authority()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.lock_billing_channel_authority()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE old_tenant uuid; new_tenant uuid; target uuid;\nBEGIN\n  IF current_setting('transaction_isolation') <> 'read committed' THEN\n    RAISE EXCEPTION 'billing channel authority requires read committed isolation';\n  END IF;\n  IF TG_OP <> 'INSERT' THEN old_tenant := OLD.tenant_id; END IF;\n  IF TG_OP <> 'DELETE' THEN new_tenant := NEW.tenant_id; END IF;\n  FOR target IN SELECT DISTINCT t FROM unnest(ARRAY[old_tenant, new_tenant]) AS t\n                WHERE t IS NOT NULL ORDER BY t LOOP\n    PERFORM pg_advisory_xact_lock(hashtextextended('billing-authority:' || TG_TABLE_SCHEMA || ':' || target::text, 0));\n  END LOOP;\n  RETURN COALESCE(NEW, OLD);\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "preserve_evidence_artifact()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.preserve_evidence_artifact()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF TG_OP = 'INSERT' THEN\n    IF NEW.status <> 'pending' OR NEW.cipher_digest IS NOT NULL THEN\n      RAISE EXCEPTION 'evidence artifact must begin pending' USING ERRCODE = '23514';\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'evidence artifact metadata is retained' USING ERRCODE = '23514';\n  END IF;\n  IF ROW(NEW.id, NEW.tenant_id, NEW.review_run_id, NEW.head_sha,\n      NEW.plaintext_digest, NEW.plaintext_bytes, NEW.expires_at, NEW.created_at)\n    IS DISTINCT FROM ROW(OLD.id, OLD.tenant_id, OLD.review_run_id, OLD.head_sha,\n      OLD.plaintext_digest, OLD.plaintext_bytes, OLD.expires_at, OLD.created_at)\n    OR OLD.status <> 'pending' OR NEW.status <> 'ready'\n    OR OLD.cipher_digest IS NOT NULL OR NEW.cipher_digest IS NULL THEN\n    RAISE EXCEPTION 'evidence artifact identity is immutable' USING ERRCODE = '23514';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
@@ -32977,6 +33055,16 @@
       "name": "prevent_audit_event_mutation()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_audit_event_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'audit_events are append-only';\n  RETURN NULL;\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "prevent_billing_channel_truncate()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_billing_channel_truncate()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'billing channels cannot be truncated';\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -33892,6 +33980,21 @@
       "name": "billing_accounts_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX billing_accounts_tenant_id_key ON <fixture_schema>.billing_accounts USING btree (tenant_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "billing_channels_authority_no_overlap",
+      "definition": [
+        "CREATE INDEX billing_channels_authority_no_overlap ON <fixture_schema>.billing_channels USING gist (billing_account_id, tstzrange(effective_from, effective_to, '[)'::text)) WHERE authoritative",
         true,
         true,
         true,
@@ -34957,6 +35060,21 @@
       "name": "fusion_groups_pkey",
       "definition": [
         "CREATE UNIQUE INDEX fusion_groups_pkey ON <fixture_schema>.fusion_groups USING btree (id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "fusion_groups_run_identity_key",
+      "definition": [
+        "CREATE UNIQUE INDEX fusion_groups_run_identity_key ON <fixture_schema>.fusion_groups USING btree (id, tenant_id, review_run_id)",
         true,
         true,
         true,
@@ -39955,6 +40073,52 @@
     },
     {
       "kind": "index_column",
+      "name": "billing_channels_authority_no_overlap.1",
+      "definition": [
+        "billing_account_id",
+        "gbtreekey32",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "billing_channels_authority_no_overlap.2",
+      "definition": [
+        "tstzrange",
+        "tstzrange",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "billing_channels_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -43569,6 +43733,75 @@
       "name": "fusion_groups_pkey.1",
       "definition": [
         "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "fusion_groups_run_identity_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "fusion_groups_run_identity_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "fusion_groups_run_identity_key.3",
+      "definition": [
+        "review_run_id",
         "uuid",
         false,
         "",
@@ -57593,6 +57826,11 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"billing_channels\", \"billing_channels_authority_no_overlap\", 21, \"unique_key_recheck()\"]",
+      "definition": ["O", true, true, "unique_key_recheck()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"billing_channels\", \"billing_channels_billing_account_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -58213,6 +58451,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"fusion_group_members\", \"review_run_agents_group_member_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"fusion_group_members\", \"review_run_agents_group_member_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"fusion_groups\", \"fusion_group_members_fusion_group_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -58249,6 +58497,16 @@
     {
       "kind": "internal_trigger",
       "name": "[\"fusion_groups\", \"review_run_agents_fusion_group_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"fusion_groups\", \"review_run_agents_group_run_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"fusion_groups\", \"review_run_agents_group_run_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
@@ -60279,6 +60537,26 @@
     {
       "kind": "internal_trigger",
       "name": "[\"review_run_agents\", \"review_run_agents_fusion_group_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_run_agents\", \"review_run_agents_group_member_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_run_agents\", \"review_run_agents_group_member_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_run_agents\", \"review_run_agents_group_run_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_run_agents\", \"review_run_agents_group_run_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
@@ -66948,9 +67226,18 @@
     },
     {
       "kind": "trigger",
+      "name": "billing_accounts.billing_accounts_authority_lock",
+      "definition": [
+        "CREATE TRIGGER billing_accounts_authority_lock BEFORE INSERT OR DELETE OR UPDATE ON billing_accounts FOR EACH ROW EXECUTE FUNCTION lock_billing_channel_authority()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "billing_accounts.billing_accounts_require_channel",
       "definition": [
-        "CREATE CONSTRAINT TRIGGER billing_accounts_require_channel AFTER INSERT ON billing_accounts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION assert_single_authoritative_billing_channel()",
+        "CREATE CONSTRAINT TRIGGER billing_accounts_require_channel AFTER INSERT OR DELETE OR UPDATE ON billing_accounts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_billing_channel_authority()",
         "O",
         null
       ]
@@ -66975,6 +67262,15 @@
     },
     {
       "kind": "trigger",
+      "name": "billing_channels.billing_channels_authority_lock",
+      "definition": [
+        "CREATE TRIGGER billing_channels_authority_lock BEFORE INSERT OR DELETE OR UPDATE ON billing_channels FOR EACH ROW EXECUTE FUNCTION lock_billing_channel_authority()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
       "name": "billing_channels.billing_channels_key_immutable",
       "definition": [
         "CREATE TRIGGER billing_channels_key_immutable BEFORE UPDATE ON billing_channels FOR EACH ROW EXECUTE FUNCTION prevent_idempotency_key_change()",
@@ -66986,7 +67282,16 @@
       "kind": "trigger",
       "name": "billing_channels.billing_channels_one_authoritative",
       "definition": [
-        "CREATE CONSTRAINT TRIGGER billing_channels_one_authoritative AFTER INSERT OR DELETE OR UPDATE ON billing_channels DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION assert_single_authoritative_billing_channel()",
+        "CREATE CONSTRAINT TRIGGER billing_channels_one_authoritative AFTER INSERT OR DELETE OR UPDATE ON billing_channels DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_billing_channel_authority()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "billing_channels.billing_channels_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER billing_channels_prevent_truncate BEFORE TRUNCATE ON billing_channels FOR EACH STATEMENT EXECUTE FUNCTION prevent_billing_channel_truncate()",
         "O",
         null
       ]
