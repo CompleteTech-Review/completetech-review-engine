@@ -122,3 +122,10 @@ per tenant and reference; treating a conflict as an equivalent retry still requi
 payload comparison.
 
 The shared-context adapter holds a transaction-scoped advisory lock for each tenant/run while the encoder and authenticated envelope complete. It inserts a `context_snapshots` lineage row and encrypted artifact atomically; a failed transaction permits retry, and an uncertain commit must be resolved by reading again. The adapter requires a trusted authenticated envelope and key service, with tenant, run, head, lineage ID, plaintext digest and expiry bound as authenticated context. It caps plaintext at 4 MiB and envelope bytes at 6 MiB. Expired or unverifiable artifacts fail closed and are not replaced. The caller independently authorizes the tenant and rechecks the admitted capture before each use; storage isolation alone is not authorization. Existing retention and key provisioning gates remain in force.
+
+Migration 0059 keys structured scope records by tenant and draft, with an additional
+record key for requirements, recommendations and checks. The publication records
+also key on `kind`. The seal checks the complete child set against the immutable
+preview before a separate transaction can attest to posting. Duplicate keys
+reject. Callers must compare retained payloads to establish retry equivalence.
+The post record alone cannot establish remote publication.

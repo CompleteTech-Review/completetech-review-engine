@@ -58,6 +58,11 @@ const immutable = new Map<string, string>([
     'usage_events',
     'usage_settlements',
     'planner_drafts',
+    'planner_scope_drafts',
+    'planner_scope_requirements',
+    'planner_scope_recommendations',
+    'planner_scope_verifier_checks',
+    'planner_scope_posts',
     'planner_attempts',
     'planner_comment_fences',
     'planner_delivery_observations',
@@ -110,6 +115,8 @@ const parentHidden: Record<string, string> = {
   planner_interview_round_seals: 'P0001',
   planner_interview_observations: 'P0001',
   planner_interview_answers: 'P0001',
+  // A foreign scope seal cannot read the immutable tenant preview it must match.
+  planner_scope_posts: 'P0001',
   eval_results: '23514',
 };
 // AFTER INSERT guards are reached only after the target's own WITH CHECK.

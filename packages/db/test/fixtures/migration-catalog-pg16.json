@@ -240,6 +240,11 @@
       "version": "0058",
       "name": "0058_subscription_connector_authority.sql",
       "checksum": "1911ce2acff9d6a8186b68795117d94177af9c926ef327ae98e168a3d67a1b73"
+    },
+    {
+      "version": "0059",
+      "name": "0059_planner_scope_drafts.sql",
+      "checksum": "1b3140bb06a782d26f0f2ecb311b94a85421eed7a06030c9eda09b883e900f20"
     }
   ],
   "catalog": [
@@ -537,6 +542,31 @@
       "kind": "array_type",
       "name": "_planner_receipts",
       "definition": ["planner_receipts", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_scope_drafts",
+      "definition": ["planner_scope_drafts", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_scope_posts",
+      "definition": ["planner_scope_posts", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_scope_recommendations",
+      "definition": ["planner_scope_recommendations", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_scope_requirements",
+      "definition": ["planner_scope_requirements", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_planner_scope_verifier_checks",
+      "definition": ["planner_scope_verifier_checks", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -13277,6 +13307,650 @@
     },
     {
       "kind": "column",
+      "name": "planner_scope_drafts.created_at",
+      "definition": [
+        6,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_drafts.draft_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_drafts.interview_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_drafts.session_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_drafts.summary",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_drafts.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_posts.comment_id",
+      "definition": [
+        4,
+        "bigint",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_posts.draft_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_posts.kind",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_posts.recorded_at",
+      "definition": [
+        5,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_posts.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_posts.transaction_id",
+      "definition": [
+        6,
+        "bigint",
+        true,
+        "txid_current()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_recommendations.body",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_recommendations.draft_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_recommendations.recommendation_key",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_recommendations.specialist_id",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_recommendations.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_requirements.description",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_requirements.draft_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_requirements.requirement_key",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_requirements.source",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_requirements.status",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_requirements.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_verifier_checks.check_key",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_verifier_checks.draft_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_verifier_checks.result",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_verifier_checks.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "planner_scope_verifier_checks.verifier",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "planner_send_resolutions.created_at",
       "definition": [
         7,
@@ -23554,6 +24228,31 @@
     },
     {
       "kind": "composite_type",
+      "name": "planner_scope_drafts",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_scope_posts",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_scope_recommendations",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_scope_requirements",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "planner_scope_verifier_checks",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "planner_send_resolutions",
       "definition": ["ctr", null, null]
     },
@@ -28023,6 +28722,11 @@
     },
     {
       "kind": "constraint",
+      "name": "planner_interviews.planner_interviews_scope_key",
+      "definition": ["UNIQUE (id, tenant_id, session_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
       "name": "planner_interviews.planner_interviews_session_id_tenant_id_repository_id_fkey",
       "definition": [
         "FOREIGN KEY (session_id, tenant_id, repository_id) REFERENCES planner_sessions(id, tenant_id, repository_id)",
@@ -28197,6 +28901,281 @@
       "kind": "constraint",
       "name": "planner_receipts.planner_receipts_tenant_id_fkey",
       "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_drafts.planner_scope_drafts_draft_id_session_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (draft_id, session_id, tenant_id) REFERENCES planner_drafts(id, session_id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_drafts.planner_scope_drafts_interview_id_tenant_id_session_id_fkey",
+      "definition": [
+        "FOREIGN KEY (interview_id, tenant_id, session_id) REFERENCES planner_interviews(id, tenant_id, session_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_drafts.planner_scope_drafts_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, draft_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_drafts.planner_scope_drafts_summary_check",
+      "definition": [
+        "CHECK (octet_length(summary) >= 1 AND octet_length(summary) <= 65536 AND summary ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_drafts.planner_scope_drafts_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_posts.planner_scope_posts_check",
+      "definition": [
+        "CHECK ((kind = 'post'::text) = (comment_id IS NOT NULL))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_posts.planner_scope_posts_comment_id_check",
+      "definition": ["CHECK (comment_id > 0)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_posts.planner_scope_posts_kind_check",
+      "definition": [
+        "CHECK (kind = ANY (ARRAY['seal'::text, 'post'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_posts.planner_scope_posts_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, draft_id, kind)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_posts.planner_scope_posts_tenant_id_comment_id_key",
+      "definition": ["UNIQUE (tenant_id, comment_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_posts.planner_scope_posts_tenant_id_draft_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, draft_id) REFERENCES planner_scope_drafts(tenant_id, draft_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_posts.planner_scope_posts_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_recommendations.planner_scope_recommendations_body_check",
+      "definition": [
+        "CHECK (octet_length(body) >= 1 AND octet_length(body) <= 4000 AND body ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_recommendations.planner_scope_recommendations_pkey",
+      "definition": [
+        "PRIMARY KEY (tenant_id, draft_id, recommendation_key)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_recommendations.planner_scope_recommendations_recommendation_key_check",
+      "definition": [
+        "CHECK (octet_length(recommendation_key) >= 1 AND octet_length(recommendation_key) <= 200 AND recommendation_key ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_recommendations.planner_scope_recommendations_specialist_id_check",
+      "definition": [
+        "CHECK (octet_length(specialist_id) >= 1 AND octet_length(specialist_id) <= 200 AND specialist_id ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_recommendations.planner_scope_recommendations_tenant_id_draft_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, draft_id) REFERENCES planner_scope_drafts(tenant_id, draft_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_recommendations.planner_scope_recommendations_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_requirements.planner_scope_requirements_description_check",
+      "definition": [
+        "CHECK (octet_length(description) >= 1 AND octet_length(description) <= 4000 AND description ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_requirements.planner_scope_requirements_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, draft_id, requirement_key)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_requirements.planner_scope_requirements_requirement_key_check",
+      "definition": [
+        "CHECK (octet_length(requirement_key) >= 1 AND octet_length(requirement_key) <= 200 AND requirement_key ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_requirements.planner_scope_requirements_source_check",
+      "definition": [
+        "CHECK (octet_length(source) >= 1 AND octet_length(source) <= 4000 AND source ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_requirements.planner_scope_requirements_status_check",
+      "definition": [
+        "CHECK (status = ANY (ARRAY['decided'::text, 'proposed'::text, 'assumption'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_requirements.planner_scope_requirements_tenant_id_draft_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, draft_id) REFERENCES planner_scope_drafts(tenant_id, draft_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_requirements.planner_scope_requirements_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_verifier_checks.planner_scope_verifier_checks_check_key_check",
+      "definition": [
+        "CHECK (octet_length(check_key) >= 1 AND octet_length(check_key) <= 200 AND check_key ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_verifier_checks.planner_scope_verifier_checks_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, draft_id, check_key)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_verifier_checks.planner_scope_verifier_checks_result_check",
+      "definition": [
+        "CHECK (octet_length(result) >= 1 AND octet_length(result) <= 4000 AND result ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_verifier_checks.planner_scope_verifier_checks_tenant_id_draft_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id, draft_id) REFERENCES planner_scope_drafts(tenant_id, draft_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_verifier_checks.planner_scope_verifier_checks_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "planner_scope_verifier_checks.planner_scope_verifier_checks_verifier_check",
+      "definition": [
+        "CHECK (octet_length(verifier) >= 1 AND octet_length(verifier) <= 200 AND verifier ~ '[^[:space:]]'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
     },
     {
       "kind": "constraint",
@@ -32535,6 +33514,16 @@
     },
     {
       "kind": "function",
+      "name": "validate_planner_scope_insert()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.validate_planner_scope_insert()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE sealed boolean; posted boolean; matches boolean; seal_tx bigint;\nBEGIN\n  IF current_setting('transaction_isolation') <> 'read committed' THEN\n    RAISE EXCEPTION 'planner scope mutations require read committed isolation' USING ERRCODE='25001';\n  END IF;\n  PERFORM pg_advisory_xact_lock(hashtextextended('planner-scope:' || NEW.tenant_id::text || ':' || NEW.draft_id::text, 0));\n  EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_scope_posts WHERE tenant_id=$1 AND draft_id=$2 AND kind=''seal''), EXISTS (SELECT 1 FROM %I.planner_scope_posts WHERE tenant_id=$1 AND draft_id=$2 AND kind=''post'')',TG_TABLE_SCHEMA,TG_TABLE_SCHEMA)\n    INTO sealed,posted USING NEW.tenant_id,NEW.draft_id;\n  IF TG_TABLE_NAME <> 'planner_scope_posts' THEN\n    IF sealed THEN RAISE EXCEPTION 'sealed planner scope is immutable'; END IF;\n  ELSIF NEW.kind = 'post' THEN\n    EXECUTE format('SELECT transaction_id FROM %I.planner_scope_posts WHERE tenant_id=$1 AND draft_id=$2 AND kind=''seal''',TG_TABLE_SCHEMA) INTO seal_tx USING NEW.tenant_id,NEW.draft_id;\n    IF NOT sealed OR posted OR seal_tx = txid_current() THEN\n      RAISE EXCEPTION 'planner scope must be sealed in a committed transaction before posting';\n    END IF;\n    NEW.transaction_id := txid_current();\n  ELSE\n    NEW.transaction_id := txid_current();\n    IF sealed THEN RAISE EXCEPTION 'planner scope is already sealed'; END IF;\n    EXECUTE format($query$\n      SELECT d.document_json = jsonb_build_object(\n        'interview_id', s.interview_id::text, 'summary', s.summary,\n        'requirements', COALESCE((SELECT jsonb_agg(jsonb_build_object(\n          'key', r.requirement_key, 'description', r.description, 'source', r.source, 'status', r.status)\n          ORDER BY r.requirement_key COLLATE \"C\") FROM %1$I.planner_scope_requirements r\n          WHERE r.tenant_id=s.tenant_id AND r.draft_id=s.draft_id), '[]'::jsonb),\n        'recommendations', COALESCE((SELECT jsonb_agg(jsonb_build_object(\n          'key', r.recommendation_key, 'specialist_id', r.specialist_id, 'body', r.body)\n          ORDER BY r.recommendation_key COLLATE \"C\") FROM %1$I.planner_scope_recommendations r\n          WHERE r.tenant_id=s.tenant_id AND r.draft_id=s.draft_id), '[]'::jsonb),\n        'verifier_checks', COALESCE((SELECT jsonb_agg(jsonb_build_object(\n          'key', v.check_key, 'verifier', v.verifier, 'result', v.result)\n          ORDER BY v.check_key COLLATE \"C\") FROM %1$I.planner_scope_verifier_checks v\n          WHERE v.tenant_id=s.tenant_id AND v.draft_id=s.draft_id), '[]'::jsonb))::text\n      FROM %1$I.planner_scope_drafts s JOIN %1$I.planner_drafts d\n        ON d.id=s.draft_id AND d.tenant_id=s.tenant_id AND d.session_id=s.session_id\n      WHERE s.tenant_id=$1 AND s.draft_id=$2\n    $query$,TG_TABLE_SCHEMA) INTO matches USING NEW.tenant_id,NEW.draft_id;\n    IF matches IS DISTINCT FROM true THEN\n      RAISE EXCEPTION 'planner scope does not match immutable preview';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "validate_planner_send_resolution()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.validate_planner_send_resolution()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE valid boolean;\nBEGIN\n  EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.planner_receipts WHERE tenant_id=$1 AND id=$2 AND state=''sending'' AND lease_epoch=$3 AND lease_owner=$4 AND lease_until>clock_timestamp() FOR SHARE)',TG_TABLE_SCHEMA)\n    INTO STRICT valid USING NEW.tenant_id,NEW.receipt_id,NEW.lease_epoch,NEW.lease_owner;\n  IF NOT valid OR NEW.retry_not_before < clock_timestamp() - interval '1 second'\n    OR NEW.retry_not_before > clock_timestamp() + interval '7 days'\n    OR (NEW.reason='rate_limited' AND NEW.retry_not_before < clock_timestamp() + interval '59 seconds')\n  THEN RAISE EXCEPTION 'invalid planner send resolution'; END IF;\n  RETURN NEW;\nEND $function$\n",
@@ -35555,6 +36544,21 @@
     },
     {
       "kind": "index",
+      "name": "planner_interviews_scope_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_interviews_scope_key ON <fixture_schema>.planner_interviews USING btree (id, tenant_id, session_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "planner_interviews_tenant_id_repository_id_session_key_key",
       "definition": [
         "CREATE UNIQUE INDEX planner_interviews_tenant_id_repository_id_session_key_key ON <fixture_schema>.planner_interviews USING btree (tenant_id, repository_id, session_key)",
@@ -35618,6 +36622,96 @@
       "name": "planner_receipts_tenant_id_attempt_id_key",
       "definition": [
         "CREATE UNIQUE INDEX planner_receipts_tenant_id_attempt_id_key ON <fixture_schema>.planner_receipts USING btree (tenant_id, attempt_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_scope_drafts_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_scope_drafts_pkey ON <fixture_schema>.planner_scope_drafts USING btree (tenant_id, draft_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_scope_posts_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_scope_posts_pkey ON <fixture_schema>.planner_scope_posts USING btree (tenant_id, draft_id, kind)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_scope_posts_tenant_id_comment_id_key",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_scope_posts_tenant_id_comment_id_key ON <fixture_schema>.planner_scope_posts USING btree (tenant_id, comment_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_scope_recommendations_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_scope_recommendations_pkey ON <fixture_schema>.planner_scope_recommendations USING btree (tenant_id, draft_id, recommendation_key)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_scope_requirements_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_scope_requirements_pkey ON <fixture_schema>.planner_scope_requirements USING btree (tenant_id, draft_id, requirement_key)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "planner_scope_verifier_checks_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX planner_scope_verifier_checks_pkey ON <fixture_schema>.planner_scope_verifier_checks USING btree (tenant_id, draft_id, check_key)",
         true,
         true,
         true,
@@ -47900,6 +48994,75 @@
     },
     {
       "kind": "index_column",
+      "name": "planner_interviews_scope_key.1",
+      "definition": [
+        "id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interviews_scope_key.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_interviews_scope_key.3",
+      "definition": [
+        "session_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "planner_interviews_tenant_id_repository_id_session_key_key.1",
       "definition": [
         "tenant_id",
@@ -48119,6 +49282,374 @@
         0,
         -1,
         "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_drafts_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_drafts_pkey.2",
+      "definition": [
+        "draft_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_posts_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_posts_pkey.2",
+      "definition": [
+        "draft_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_posts_pkey.3",
+      "definition": [
+        "kind",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_posts_tenant_id_comment_id_key.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_posts_tenant_id_comment_id_key.2",
+      "definition": [
+        "comment_id",
+        "bigint",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_recommendations_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_recommendations_pkey.2",
+      "definition": [
+        "draft_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_recommendations_pkey.3",
+      "definition": [
+        "recommendation_key",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_requirements_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_requirements_pkey.2",
+      "definition": [
+        "draft_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_requirements_pkey.3",
+      "definition": [
+        "requirement_key",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_verifier_checks_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_verifier_checks_pkey.2",
+      "definition": [
+        "draft_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "planner_scope_verifier_checks_pkey.3",
+      "definition": [
+        "check_key",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
         "",
         null,
         true,
@@ -57542,6 +59073,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"planner_drafts\", \"planner_scope_drafts_draft_id_session_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_drafts\", \"planner_scope_drafts_draft_id_session_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"planner_dry_run_authorizations\", \"planner_dry_run_authorization_attempt_id_session_id_tenant_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -57932,6 +59473,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"planner_interviews\", \"planner_scope_drafts_interview_id_tenant_id_session_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_interviews\", \"planner_scope_drafts_interview_id_tenant_id_session_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"planner_receipts\", \"planner_receipts_attempt_id_session_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -57969,6 +59520,156 @@
       "kind": "internal_trigger",
       "name": "[\"planner_receipts\", \"planner_send_resolutions_receipt_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_drafts\", \"planner_scope_drafts_draft_id_session_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_drafts\", \"planner_scope_drafts_draft_id_session_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_drafts\", \"planner_scope_drafts_interview_id_tenant_id_session_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_drafts\", \"planner_scope_drafts_interview_id_tenant_id_session_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_drafts\", \"planner_scope_drafts_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_drafts\", \"planner_scope_drafts_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_drafts\", \"planner_scope_posts_tenant_id_draft_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_drafts\", \"planner_scope_posts_tenant_id_draft_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_drafts\", \"planner_scope_recommendations_tenant_id_draft_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_drafts\", \"planner_scope_recommendations_tenant_id_draft_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_drafts\", \"planner_scope_requirements_tenant_id_draft_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_drafts\", \"planner_scope_requirements_tenant_id_draft_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_drafts\", \"planner_scope_verifier_checks_tenant_id_draft_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_drafts\", \"planner_scope_verifier_checks_tenant_id_draft_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_posts\", \"planner_scope_posts_tenant_id_draft_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_posts\", \"planner_scope_posts_tenant_id_draft_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_posts\", \"planner_scope_posts_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_posts\", \"planner_scope_posts_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_recommendations\", \"planner_scope_recommendations_tenant_id_draft_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_recommendations\", \"planner_scope_recommendations_tenant_id_draft_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_recommendations\", \"planner_scope_recommendations_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_recommendations\", \"planner_scope_recommendations_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_requirements\", \"planner_scope_requirements_tenant_id_draft_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_requirements\", \"planner_scope_requirements_tenant_id_draft_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_requirements\", \"planner_scope_requirements_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_requirements\", \"planner_scope_requirements_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_verifier_checks\", \"planner_scope_verifier_checks_tenant_id_draft_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_verifier_checks\", \"planner_scope_verifier_checks_tenant_id_draft_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_verifier_checks\", \"planner_scope_verifier_checks_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"planner_scope_verifier_checks\", \"planner_scope_verifier_checks_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -59578,6 +61279,56 @@
     {
       "kind": "internal_trigger",
       "name": "[\"tenants\", \"planner_receipts_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_scope_drafts_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_scope_drafts_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_scope_posts_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_scope_posts_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_scope_recommendations_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_scope_recommendations_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_scope_requirements_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_scope_requirements_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_scope_verifier_checks_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"planner_scope_verifier_checks_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
@@ -61745,6 +63496,126 @@
     {
       "kind": "policy",
       "name": "planner_receipts.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_scope_drafts.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_scope_drafts.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_scope_posts.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_scope_posts.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_scope_recommendations.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_scope_recommendations.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_scope_requirements.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_scope_requirements.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_scope_verifier_checks.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "planner_scope_verifier_checks.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -63936,6 +65807,106 @@
     },
     {
       "kind": "relation",
+      "name": "planner_scope_drafts",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_scope_posts",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_scope_recommendations",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_scope_requirements",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "planner_scope_verifier_checks",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "planner_send_resolutions",
       "definition": [
         "r",
@@ -65988,6 +67959,132 @@
       "name": "planner_receipts.prevent_truncate",
       "definition": [
         "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_receipts FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_scope_drafts.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_scope_drafts FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_scope_drafts.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_scope_drafts FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_scope_posts.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_scope_posts FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_scope_posts.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_scope_posts FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_scope_posts.validate_scope_insert",
+      "definition": [
+        "CREATE TRIGGER validate_scope_insert BEFORE INSERT ON planner_scope_posts FOR EACH ROW EXECUTE FUNCTION validate_planner_scope_insert()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_scope_recommendations.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_scope_recommendations FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_scope_recommendations.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_scope_recommendations FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_scope_recommendations.validate_scope_insert",
+      "definition": [
+        "CREATE TRIGGER validate_scope_insert BEFORE INSERT ON planner_scope_recommendations FOR EACH ROW EXECUTE FUNCTION validate_planner_scope_insert()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_scope_requirements.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_scope_requirements FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_scope_requirements.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_scope_requirements FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_scope_requirements.validate_scope_insert",
+      "definition": [
+        "CREATE TRIGGER validate_scope_insert BEFORE INSERT ON planner_scope_requirements FOR EACH ROW EXECUTE FUNCTION validate_planner_scope_insert()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_scope_verifier_checks.preserve_record",
+      "definition": [
+        "CREATE TRIGGER preserve_record BEFORE DELETE OR UPDATE ON planner_scope_verifier_checks FOR EACH ROW EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_scope_verifier_checks.prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON planner_scope_verifier_checks FOR EACH STATEMENT EXECUTE FUNCTION preserve_planner_record()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "planner_scope_verifier_checks.validate_scope_insert",
+      "definition": [
+        "CREATE TRIGGER validate_scope_insert BEFORE INSERT ON planner_scope_verifier_checks FOR EACH ROW EXECUTE FUNCTION validate_planner_scope_insert()",
         "O",
         null
       ]

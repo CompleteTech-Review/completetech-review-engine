@@ -809,6 +809,12 @@ describe.skipIf(!enabled)('planner store with actual checked PostgreSQL roles', 
       await client.query('BEGIN');
       await client.query('SET LOCAL search_path TO "' + owned.schema + '",pg_catalog');
       // Unapply the dependent empty interview schema before the older runtime.
+      await client.query(
+        await readFile(
+          new URL('../migrations/0059_planner_scope_drafts.down.sql', import.meta.url),
+          'utf8',
+        ),
+      );
       await client.query(interviewDowngrade);
       await client.query(downgrade);
       expect(
