@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { stdout } from 'node:process';
+import { openWorkflowHandoffStore } from '@ctr/db';
 import { startPlannerFixture } from '../../../../packages/db/test/support/planner-fixture.ts';
 import { createPlannerProcessor } from '../../../../packages/planner/src/index.ts';
 import { createPlannerQueueDispatch } from '../../src/planner-queue-dispatch.ts';
@@ -33,7 +34,7 @@ try {
     }),
   });
   const body = `/approve-plan ${draft.version} ${draft.hash}`;
-  const delivery = await fixture.seedDelivery({ binding, body });
+  const delivery = await fixture.seedDelivery({ binding, body, queued: false });
   const comments = new Map([
     [
       delivery.commentId,
@@ -117,14 +118,20 @@ try {
     endpoint,
   });
   let deletes = 0;
+  const delays = [];
   const queue = {
     delete: async () => {
       deletes++;
     },
-    changeVisibility: async () => {},
+    changeVisibility: async (receipt, seconds) => {
+      delays.push([receipt, seconds]);
+    },
     receive: async () => ({ deliveries: [], rejected: [] }),
   };
-  const store = { resolve: async () => ({ kind: 'unavailable', reason: 'unsupported_app' }) };
+  const store = openWorkflowHandoffStore(fixture.database, routing, {
+    tenantId: binding.tenantId,
+    deferPendingPlanner: true,
+  });
   const consumer = createQueueOrchestrator({
     tenantId: binding.tenantId,
     topology: { namespace: 'fixture', orchestratorQueue: 'one', agentQueue: 'two' },
@@ -138,6 +145,20 @@ try {
     reference: { version: 1, id: delivery.referenceId },
     receipt: 'fixture-receipt',
   };
+  // A queue send may become visible before the durable confirmation commits.
+  assert.deepEqual(await consumer.process(message), {
+    kind: 'deferred',
+    reason: 'ingress_confirmation_pending',
+  });
+  assert.deepEqual(delays, [['fixture-receipt', 5]]);
+  assert.equal(deletes, 0);
+  assert.equal(calls.length, 0);
+  const confirmation = await fixture.postgres.admin.query(
+    `UPDATE ${fixture.table('webhook_outbox')} SET state='queued', queued_at=now()
+      WHERE id=$1 AND tenant_id=$2 AND state='pending'`,
+    [delivery.referenceId, binding.tenantId],
+  );
+  assert.equal(confirmation.rowCount, 1);
   assert.deepEqual(await consumer.process(message), { kind: 'planner_handled' });
   assert.equal(deletes, 1);
   assert.match(comments.get(20001).body, /Dry-run authorization recorded/);

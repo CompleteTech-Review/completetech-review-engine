@@ -28,6 +28,8 @@ export async function openReferenceQueueRuntimeInternal(
   ports: ReferenceRuntimePorts,
 ) {
   const config = readReferenceConfiguration(environment);
+  const plannerEndpoint =
+    operation === 'consume' ? environment['CTR_QUEUE_SYNTHETIC_PLANNER_ENDPOINT'] : undefined;
   let database: TenantDatabase | undefined;
   let routing: ConsumerRouting | undefined;
   let localQueue: ReturnType<typeof createLocalQueue> | undefined;
@@ -61,7 +63,10 @@ export async function openReferenceQueueRuntimeInternal(
       connectionString: config.metadataDatabaseUrl,
       schema: config.schema,
     });
-    const store = openWorkflowHandoffStore(database, routing, { tenantId: config.tenantId });
+    const store = openWorkflowHandoffStore(database, routing, {
+      tenantId: config.tenantId,
+      deferPendingPlanner: plannerEndpoint !== undefined,
+    });
     const admission = ports.createAdmission(
       {
         tenantId: config.tenantId,
@@ -88,7 +93,6 @@ export async function openReferenceQueueRuntimeInternal(
         signal,
       );
       if (signal?.aborted) throw new Error();
-      const plannerEndpoint = environment['CTR_QUEUE_SYNTHETIC_PLANNER_ENDPOINT'];
       if (plannerEndpoint !== undefined) {
         planner = createPlannerQueueDispatch({
           tenantId: config.tenantId,

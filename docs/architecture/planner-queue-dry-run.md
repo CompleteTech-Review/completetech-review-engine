@@ -9,6 +9,11 @@ Use only isolated synthetic database and queue data. This service is a test fixt
 Keep real App credentials, customer data and production connections out of it.
 The runtime uses no GitHub client or credential for this capability.
 
+When the opt-in consumer sees a same-tenant planner reference with a pending
+outbox row, it defers the message for five seconds. It neither calls the fixture
+nor acknowledges the delivery. Once ingress confirms the send, a redelivery
+can proceed through the same consumer.
+
 The existing metadata router first identifies an unsupported planner namespace. The
 planner dispatcher independently checks the operator-selected tenant and planner
 namespace before invoking the processor. The processor separately checks the queued
