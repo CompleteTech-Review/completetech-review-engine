@@ -36,9 +36,10 @@ the runner never constructs actual conclusions from expected values. Policy-decl
 missing specialists and explicit failed specialists/tools exercise fail-closed
 handling even under requested fail-open. An inconclusive-then-accepted sequence
 checks sticky disputed readiness while its finding lifecycle becomes confirmed.
-Preview `state_driven` inputs test APPROVE/REQUEST_CHANGES composition only; the
-normal comment-only case retains COMMENT. Every publication is a dry-run plan
-with zero external writes. No runtime activation safeguard is changed.
+The in-memory `state_driven` preview tests how policy maps to APPROVE and
+REQUEST_CHANGES. The v1 consolidated composer always selects COMMENT. Both local
+writers require the comment-only policy and event on the serialized artifact.
+The evaluation performs no external writes.
 
 `policyFloor` measures **policy testcase correctness**. A correctly expected
 failed, incomplete or disputed workflow is a matched testcase and remains a

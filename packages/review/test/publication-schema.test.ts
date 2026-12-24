@@ -1,11 +1,13 @@
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { WorkflowStateSchema } from '@ctr/core';
 import { expect, it } from 'vitest';
 import {
   composeConsolidatedReview,
   MockReviewPublisher,
   runMockReview,
+  renderDryRunPayload,
   storeDryRunPayload,
   type DryRunPayload,
 } from '../src/index.js';
@@ -27,6 +29,13 @@ it('validates rendered review and check output before either local writer create
     { ...payload, summary: { ...payload.summary, headSha: 'b'.repeat(40) } },
     { ...payload, summary: { ...payload.summary, runId: 'other' } },
     { ...payload, summary: { ...payload.summary, reviewEvent: 'APPROVE' } },
+    { ...payload, reviewEventPolicy: 'state_driven' },
+    { ...payload, summary: { ...payload.summary, reviewEventPolicy: 'state_driven' } },
+    {
+      ...payload,
+      reviewEventPolicy: 'state_driven',
+      summary: { ...payload.summary, reviewEventPolicy: 'state_driven' },
+    },
     { ...payload, summary: { ...payload.summary, checkConclusion: 'failure' } },
     { ...payload, toJSON: () => ({ ...payload, review: { ...payload.review, event: 'INVALID' } }) },
     { ...payload, review: { ...payload.review, event: 'APPROVED' } },
@@ -60,5 +69,44 @@ it('validates rendered review and check output before either local writer create
     expect(() =>
       composeConsolidatedReview({ ...result, ...identity } as unknown as typeof result),
     ).toThrow();
+  }
+});
+
+it('keeps state-driven previews in memory while v1 artifacts use COMMENT', async () => {
+  const result = await runMockReview({
+    tenantId: 'fixture',
+    repository: 'example/project',
+    pullRequestNumber: 7,
+    headSha: 'a'.repeat(40),
+    files: [{ path: 'src/types.d.ts', content: 'export type Answer = number;\n' }],
+    reviewEventPolicy: 'state_driven',
+  });
+  expect(renderDryRunPayload(result).review.event).toBe('APPROVE');
+  for (const state of WorkflowStateSchema.options) {
+    const scenario = { ...result, workflowState: { ...result.workflowState, state } };
+    const artifact = composeConsolidatedReview(scenario);
+    expect(artifact.review.event).toBe('COMMENT');
+    expect(artifact.summary.reviewEvent).toBe('COMMENT');
+    expect(artifact.reviewEventPolicy).toBe('comment_only');
+    expect(artifact.summary.reviewEventPolicy).toBe('comment_only');
+    expect(artifact.check).toEqual(renderDryRunPayload(scenario).check);
+  }
+  const payload = composeConsolidatedReview(result);
+  const directory = mkdtempSync(join(tmpdir(), 'publication-event-'));
+  try {
+    for (const event of ['APPROVE', 'REQUEST_CHANGES'] as const) {
+      const bad = {
+        ...payload,
+        review: { ...payload.review, event },
+        summary: { ...payload.summary, reviewEvent: event },
+      };
+      for (const value of [bad, { ...payload, toJSON: () => bad }]) {
+        expect(() => storeDryRunPayload(value, directory)).toThrow();
+        expect(() => new MockReviewPublisher(directory).publish(value)).toThrow();
+        expect(readdirSync(directory)).toEqual([]);
+      }
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });
