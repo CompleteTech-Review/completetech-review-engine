@@ -31,6 +31,22 @@ execution store's independently checked snapshot. No source enters workflow
 history or a provider call. The ordinary mock path remains available without
 this composition.
 
+### Local worker size limit
+
+The opt-in worker supports **4 MiB of encoded plaintext** per run. This
+matches the evidence envelope and migration 0057. The budget includes the
+domain prefix, escaped diff and file text, metadata, and auxiliary sections.
+Snapshot admission measures the inputs separately. A valid snapshot can
+therefore exceed this worker's limit.
+
+The worker returns `budget_exceeded` before writing a context or executing a
+stage. It never truncates a file or silently falls back to another mode.
+Repeating the same request cannot fix a size failure. Select an approved
+execution profile that can handle the snapshot or leave it unexecuted.
+Treat a missing receipt as incomplete. No decision is implied.
+
+### Access and retries
+
 The repository refuses to return or recreate the artifact at or after its
 stored expiry. It checks the deadline after sealing and opening and again
 after the database transaction returns. A commit that crosses the deadline

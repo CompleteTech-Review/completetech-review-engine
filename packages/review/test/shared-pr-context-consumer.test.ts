@@ -58,6 +58,36 @@ function repository(): SharedPrContextArtifactRepository {
 }
 
 describe('trusted shared context consumer', () => {
+  it('accepts the exact local envelope limit and rejects one encoded byte more without truncation', async () => {
+    const read = (diff: string) => {
+      const source = JSON.stringify({ ...JSON.parse(document), diff });
+      return {
+        async read() {
+          return {
+            binding,
+            capture: {
+              ...admittedCapture,
+              document: source,
+              contentHash: createHash('sha256').update(source).digest('hex'),
+            },
+          };
+        },
+      };
+    };
+    const empty = await consumeSharedPrContext(read(''), repository(), request);
+    // A newline expands to two JSON bytes. The admitted diff still fits in 2 MiB.
+    const room = request.budgetBytes - empty.byteLength;
+    const diff = '\n'.repeat(Math.floor(room / 2)) + 'x'.repeat(room % 2);
+    expect(Buffer.byteLength(diff + 'x')).toBeLessThanOrEqual(2 * 1024 * 1024);
+    const repo = repository();
+    await expect(consumeSharedPrContext(read(diff + 'x'), repo, request)).rejects.toMatchObject({
+      reason: 'budget_exceeded',
+    });
+    const stored = await consumeSharedPrContext(read(diff), repo, request);
+    expect(stored.byteLength).toBe(4 * 1024 * 1024);
+    expect(JSON.parse(stored.encodedContext.split('\n')[1]!).diff).toBe(diff);
+  });
+
   it('rechecks authority, reuses committed bytes, and marks absent facts unknown', async () => {
     const reader = { read: vi.fn(async () => ({ binding, capture: admittedCapture })) };
     const repo = repository();
