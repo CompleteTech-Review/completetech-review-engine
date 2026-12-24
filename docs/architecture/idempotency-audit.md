@@ -19,6 +19,9 @@ history rather than mutating one row.
 
 | Table                            | Mechanism       | Key columns                                                  | Why a retry is safe                                                                                                  |
 | -------------------------------- | --------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `context_snapshots`              | natural_key     | `id`, `tenant_id`                                            | Caller-assigned immutable identity; compare retained fields before accepting a retry.                                |
+| `tool_executions`                | natural_key     | `id`, `tenant_id`                                            | Caller-assigned immutable identity; compare retained fields before accepting a retry.                                |
+| `model_invocation_lineage`       | natural_key     | `tenant_id`, `model_invocation_id`                           | One immutable record per invocation; compare retained fields on retry.                                               |
 | `review_unit_quotes`             | idempotency_key | `tenant_id`, `idempotency_key`                               | Duplicate keys conflict; callers must compare the retained quote before treating a retry as equal.                   |
 | `credit_ledger_entries`          | idempotency_key | `tenant_id`, `idempotency_key`                               | Duplicate keys conflict; callers must compare the retained entry before treating a retry as equal.                   |
 | `planner_interviews`             | natural_key     | `tenant_id`, `session_id`                                    | Duplicate keys reject; retained payload comparison is needed for retry equivalence.                                  |
