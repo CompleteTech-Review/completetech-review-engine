@@ -10,6 +10,7 @@ import {
 } from '@ctr/db';
 import { MOCK_AGENT } from '@ctr/review';
 import type { createLocalSharedContext } from './shared-context.js';
+import type { createReviewInstructions } from './review-instructions.js';
 import { executeMockStage, executeObservedMockStage, type MockStageResult } from './mock-stage.js';
 import type { PreparedReview, ReviewWorkflowResult } from './types.js';
 import { reviewIdentity } from './activities.js';
@@ -120,6 +121,7 @@ export function createMockReviewExecutor(
   database: TenantDatabase,
   sharedContext?: ReturnType<typeof createLocalSharedContext>,
   observed?: ReturnType<typeof createMockAgentBinding>,
+  instructions?: ReturnType<typeof createReviewInstructions>,
 ): MockReviewExecutor {
   const binding: ObservedExecutionBinding | undefined = observed && {
     bind: (queries, input) => observed.bind(queries, { ...input, executedAgent: MOCK_AGENT }),
@@ -132,6 +134,8 @@ export function createMockReviewExecutor(
     ...configuration.execution,
     configurationVersion: observed ? ('mock-observed-v1' as const) : ('mock-v1' as const),
   });
+  if (execution.repositoryConfig !== undefined || (instructions && (!sharedContext || observed)))
+    throw new Error('Invalid mock instruction profile');
   return {
     async execute(prepared, signal) {
       const persisted = prepared.persisted ? { ...prepared.persisted } : undefined;
@@ -147,6 +151,7 @@ export function createMockReviewExecutor(
         throw new Error('Mock review trusted run binding rejected');
       }
       let artifact: Awaited<ReturnType<NonNullable<typeof sharedContext>['load']>> | undefined;
+      let policy: Awaited<ReturnType<NonNullable<typeof instructions>['load']>> | undefined;
       if (sharedContext) {
         // Loading also checks capture authority. Failure here remains retryable: it
         // cannot safely be turned into a terminal receipt before that check succeeds.
@@ -171,6 +176,24 @@ export function createMockReviewExecutor(
             stopped,
           ]);
           contextSignal.throwIfAborted();
+          if (instructions) {
+            policy = await Promise.race([
+              instructions.load(
+                {
+                  tenantId,
+                  runId: persisted.runId,
+                  expectedHeadSha: headSha,
+                  expectedRepository: persisted.repository,
+                  expectedPullRequestNumber: persisted.pullRequestNumber,
+                },
+                contextSignal,
+              ),
+              stopped,
+            ]);
+            contextSignal.throwIfAborted();
+            if (!policy) throw new Error('Review instructions unavailable');
+            policy = Object.freeze({ ...policy });
+          }
         } finally {
           if (timer) clearTimeout(timer);
           if (onAbort) contextSignal.removeEventListener('abort', onAbort);
@@ -198,7 +221,12 @@ export function createMockReviewExecutor(
             expectedHeadSha: headSha,
             expectedRepository: persisted.repository,
             expectedPullRequestNumber: persisted.pullRequestNumber,
-            configuration: execution,
+            configuration: policy
+              ? {
+                  ...execution,
+                  repositoryConfig: { configId: policy.configId, digest: policy.digest },
+                }
+              : execution,
             signal: executionSignal,
           },
           async (snapshot) => {
@@ -225,6 +253,9 @@ export function createMockReviewExecutor(
                 repository: snapshot.repository,
                 pullRequestNumber: snapshot.pullRequestNumber,
                 headSha: snapshot.headSha,
+                ...(policy?.customInstructions === undefined
+                  ? {}
+                  : { customInstructions: policy.customInstructions }),
                 files: contextFiles ? (contextFiles as typeof snapshot.files) : snapshot.files,
               },
               execution.timeoutMs,
