@@ -155,9 +155,6 @@ describe.skipIf(!enabled)('identity store with real restricted PostgreSQL roles'
       githubUserId: session.githubUserId,
     };
     const first = await store.beginPermissionRefresh!(scope);
-    expect((await store.session(session.tenantId, session.sessionHash))?.permissionRefreshId).toBe(
-      first!.refreshId,
-    );
     expect(first?.repositories).toEqual([
       {
         repositoryId: fixture.repositoryA,

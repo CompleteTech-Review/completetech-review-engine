@@ -48,10 +48,12 @@ The local candidate list is limited to 1,000 repositories. Over-limit results
 are unavailable. The dashboard must clear its prior view on an error or expiry.
 
 If the authenticated refresh cannot confirm its first database write, the
-response also sets a Secure, HttpOnly, five-minute denial cookie scoped to the
-previous observation. A browser returning it cannot display that observation
-or use it to read reviews, even through another worker. It grants no access
-and never blocks a new observation. This fallback depends on delivery and
+response also sets a unique Secure, HttpOnly, five-minute denial cookie for
+the current session. A browser returning it cannot display repositories or
+read reviews, even through another worker. The marker also blocks competing
+results that may have been in flight at failure. A subsequent authenticated
+refresh can retire only markers that came with its request. A delayed failure
+can therefore require an extra refresh. This fallback depends on delivery and
 retention of the response cookie. An unreachable database cannot persist a
 revocation. Requests that never authenticate or reach the server cannot start
 a refresh. Clients must keep results hidden after network errors.

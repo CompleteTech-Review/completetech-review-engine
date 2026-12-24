@@ -364,46 +364,77 @@ describe('identity session service', () => {
     }
   });
 
-  it('hides a prior observation across workers if invalidation cannot commit', async () => {
-    const fixture = setup();
-    const ports = snapshotPorts(fixture);
-    const { sessionCookie } = await login(fixture);
-    const url = `/tenants/${IDENTITY_TENANT}/auth/repositories`;
-    const info = await fixture.app.inject({ url: sessionUrl, headers: { cookie: sessionCookie } });
-    const headers = {
-      cookie: sessionCookie,
-      origin: ORIGIN,
-      'x-ctr-csrf': info.json().csrf as string,
-    };
-    const previous = ports.complete.mock.calls[0]![0].refreshId;
-    const session = [...fixture.memory.sessions.values()][0]!;
-    fixture.memory.store.session.mockResolvedValueOnce({
-      ...session,
-      permissionRefreshId: previous,
-    });
-    ports.begin.mockRejectedValueOnce(new Error('invalidation failed before commit'));
-    const failed = await fixture.app.inject({ method: 'POST', url: `${url}/refresh`, headers });
-    expect(failed.statusCode).toBe(503);
-    const cookies = [failed.headers['set-cookie']].flat();
-    const denied = cookies.find((entry) => entry?.startsWith('__Host-ctr_review_unavailable_'));
-    expect(denied).toContain('HttpOnly; Secure; SameSite=Lax; Max-Age=300');
-    const blocked = { ...headers, cookie: `${sessionCookie}; ${denied!.split(';')[0]}` };
-    // A second worker sees the same committed session and observation.
-    const other = setup();
-    Object.assign(other.memory.store, fixture.memory.store);
-    const hidden = await other.app.inject({ url, headers: blocked });
-    expect(hidden.json()).toEqual({ state: 'unavailable', repositories: [] });
-    expect((await other.app.inject({ url: reviewsUrl(), headers: blocked })).statusCode).toBe(403);
-    // A later successful refresh supersedes the failed observation even if
-    // the failure response was delayed in transit.
-    const recovered = await fixture.app.inject({
-      method: 'POST',
-      url: `${url}/refresh`,
-      headers: blocked,
-    });
-    expect(recovered.json().state).toBe('ready');
-    expect((await other.app.inject({ url, headers: blocked })).json().state).toBe('ready');
-  });
+  it.each(['ready', 'in flight'])(
+    'hides prior data (%s) across workers if invalidation cannot commit',
+    async (state) => {
+      const fixture = setup();
+      const ports = snapshotPorts(fixture);
+      const { sessionCookie } = await login(fixture);
+      const url = `/tenants/${IDENTITY_TENANT}/auth/repositories`;
+      const info = await fixture.app.inject({
+        url: sessionUrl,
+        headers: { cookie: sessionCookie },
+      });
+      const headers = {
+        cookie: sessionCookie,
+        origin: ORIGIN,
+        'x-ctr-csrf': info.json().csrf as string,
+      };
+      // Both requests can load the same session before the first starts a
+      // generation, then the second fails to write while the first is listing.
+      let release!: () => void;
+      let earlier: Promise<unknown> | undefined;
+      if (state === 'in flight') {
+        ports.list.mockImplementationOnce(async () => {
+          await new Promise<void>((done) => {
+            release = done;
+          });
+          return [
+            { githubInstallationId: '5678', githubRepoId: '1234', fullName: 'trusted/repository' },
+          ];
+        });
+        earlier = Promise.resolve(
+          fixture.app.inject({ method: 'POST', url: `${url}/refresh`, headers }),
+        );
+        await vi.waitFor(() => expect(release).toBeDefined());
+      }
+      ports.begin.mockRejectedValueOnce(new Error('invalidation failed before commit'));
+      const failed = await fixture.app.inject({ method: 'POST', url: `${url}/refresh`, headers });
+      if (earlier) {
+        release();
+        await earlier;
+        expect(ports.complete).toHaveBeenCalledTimes(2);
+      }
+      expect(failed.statusCode).toBe(503);
+      const cookies = [failed.headers['set-cookie']].flat();
+      const denied = cookies.find((entry) => entry?.startsWith('__Host-ctr_review_unavailable_'));
+      expect(denied).toContain('HttpOnly; Secure; SameSite=Lax; Max-Age=300');
+      const blocked = { ...headers, cookie: `${sessionCookie}; ${denied!.split(';')[0]}` };
+      // A second worker sees the same committed session and observation.
+      const other = setup();
+      Object.assign(other.memory.store, fixture.memory.store);
+      const hidden = await other.app.inject({ url, headers: blocked });
+      expect(hidden.json()).toEqual({ state: 'unavailable', repositories: [] });
+      expect((await other.app.inject({ url: reviewsUrl(), headers: blocked })).statusCode).toBe(
+        403,
+      );
+      // Only a request carrying the denial marker can clear it. A delayed
+      // success from an earlier request must not restore the view.
+      const recovered = await fixture.app.inject({
+        method: 'POST',
+        url: `${url}/refresh`,
+        headers: blocked,
+      });
+      expect(recovered.json().state).toBe('ready');
+      expect([recovered.headers['set-cookie']].flat()).toContainEqual(
+        expect.stringContaining(
+          `${denied!.split('=')[0]}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
+        ),
+      );
+      expect((await other.app.inject({ url, headers: blocked })).json().state).toBe('unavailable');
+      expect((await other.app.inject({ url, headers })).json().state).toBe('ready');
+    },
+  );
 
   it('establishes a session when the repository provider fails', async () => {
     const fixture = setup();

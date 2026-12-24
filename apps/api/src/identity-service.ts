@@ -108,8 +108,15 @@ export function createIdentityService(options: IdentityServiceOptions) {
   const contexts = new WeakMap<FastifyRequest, RequestIdentity>();
   const updates = new WeakMap<FastifyRequest, string[]>();
   const pendingInvalidations = new WeakMap<FastifyRequest, string>();
-  const unavailableCookie = (cookie: SessionCookie, refreshId: string) =>
-    `__Host-ctr_${options.appNamespace}_unavailable_${hash(`${cookie.secret}|${refreshId}`)}`;
+  const denialPrefix = (cookie: SessionCookie) =>
+    `__Host-ctr_${options.appNamespace}_unavailable_${hash(`unavailable|${cookie.secret}`)}_`;
+  const denials = (request: FastifyRequest, cookie: SessionCookie) => {
+    const prefix = denialPrefix(cookie);
+    return (request.headers.cookie ?? '')
+      .split(';')
+      .map((part) => part.split('=')[0]!.trim())
+      .filter((name) => name.startsWith(prefix) && NONCE.test(name.slice(prefix.length)));
+  };
   const active = new Set<AbortController>();
   const resolvers = new Set<AbortController>();
   const pending = new Set<Promise<unknown>>();
@@ -193,7 +200,8 @@ export function createIdentityService(options: IdentityServiceOptions) {
     requireActive(signal);
     const now = Date.now();
     if (!stored || stored.expiresAtMs - stored.observedAtMs > SNAPSHOT_MS) return unavailable();
-    if (cookieValue(request, unavailableCookie(cookie, stored.refreshId)) !== null)
+    const refreshed = contexts.get(request)?.refresh?.begun;
+    if (refreshed ? refreshed.refreshId !== stored.refreshId : denials(request, cookie).length > 0)
       return unavailable();
     const scope = {
       tenantId: cookie.tenantId,
@@ -328,11 +336,11 @@ export function createIdentityService(options: IdentityServiceOptions) {
       params(request).tenantId === cookie.tenantId &&
       csrfAllowed(request, cookie, session)
     ) {
-      // A failed write may leave the old generation in storage. If we cannot
-      // confirm invalidation before replying, block just that observation for
-      // this browser, including requests routed to a different worker.
-      if (session.permissionRefreshId)
-        pendingInvalidations.set(request, unavailableCookie(cookie, session.permissionRefreshId));
+      // A failed write may leave any concurrent generation in storage.
+      // Retire only markers that arrived with this request. An earlier
+      // successful response cannot erase a later failure marker.
+      for (const name of denials(request, cookie)) setCookie(request, name, '', 0);
+      pendingInvalidations.set(request, denialPrefix(cookie) + nonce());
       const begun = options.store.beginPermissionRefresh
         ? await options.store.beginPermissionRefresh(scopeFor(cookie), signal)
         : null;

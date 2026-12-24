@@ -24,7 +24,6 @@ export interface IdentityMembership {
   };
 }
 export interface IdentitySessionRecord {
-  readonly permissionRefreshId?: string | null;
   readonly id: string;
   readonly tenantId: string;
   readonly sessionHash: string;
@@ -773,9 +772,8 @@ export function openIdentitySessionStore(
             token_expires_at: Date;
             absolute_expires_at: Date;
             last_seen_at: Date;
-            permission_refresh_id: string | null;
           }>(
-            `SELECT s.id,s.tenant_id,s.session_hash,s.csrf_hash,s.member_id,s.github_user_id::text,s.login,s.encrypted_token,s.privilege_fingerprint,s.token_expires_at,s.absolute_expires_at,s.last_seen_at,s.permission_refresh_id
+            `SELECT s.id,s.tenant_id,s.session_hash,s.csrf_hash,s.member_id,s.github_user_id::text,s.login,s.encrypted_token,s.privilege_fingerprint,s.token_expires_at,s.absolute_expires_at,s.last_seen_at
           FROM identity_sessions s JOIN members m ON m.id=s.member_id AND m.tenant_id=s.tenant_id AND m.github_user_id=s.github_user_id
           WHERE s.tenant_id=$1 AND s.app_namespace=$2 AND s.github_app_id=$3 AND s.session_hash=$4
             AND s.token_expires_at>statement_timestamp() AND s.absolute_expires_at>statement_timestamp() AND s.last_seen_at>statement_timestamp()-interval '30 minutes'`,
@@ -796,7 +794,6 @@ export function openIdentitySessionStore(
                 tokenExpiresAt: date(row.token_expires_at),
                 absoluteExpiresAt: date(row.absolute_expires_at),
                 lastSeenAt: date(row.last_seen_at),
-                permissionRefreshId: row.permission_refresh_id,
               }
             : null;
         },
