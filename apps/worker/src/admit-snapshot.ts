@@ -1,17 +1,24 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  assertFileAnalysisFixtureDatabase,
   assertLocalFixtureDatabase,
   DEVELOPER_FIXTURE_TENANT_ID,
   openChangeAreaStore,
   openCommitSnapshotStore,
   openTenantDatabase,
+  type AdmittedCaptureReader,
   type SnapshotAdmissionBinding,
   type SnapshotAdmissionReceipt,
   type TenantDatabase,
 } from '@ctr/db';
 import { createAdmissionCaptureClient, type AdmissionCaptureClient } from '@ctr/github-app';
 import { prepareReview } from './activities.js';
+import {
+  createAdmittedFileAnalysis,
+  type FileAnalysisPolicy,
+  type AdmittedRoutingFacts,
+} from './admitted-file-analysis.js';
 import {
   createMockReviewExecutor,
   readMockWorkerConfiguration,
@@ -143,6 +150,59 @@ export function createSnapshotAdmissionServiceInternal(
 
   return Object.freeze({
     admit,
+    /** Trusted operator boundary. Policy, Git objects, reader and routing facts
+     * are server capabilities and must never be populated from a PR request. */
+    async admitAndPlanReview(
+      value: SnapshotAdmissionInput,
+      options: {
+        reader: AdmittedCaptureReader;
+        objectDirectory: string;
+        policy: FileAnalysisPolicy;
+        facts: AdmittedRoutingFacts;
+      },
+      signal?: AbortSignal,
+    ) {
+      // ADR 0013 and #986 require an approved archive/hold/purge path before
+      // these immutable path records may be used for a customer repository.
+      try {
+        assertFileAnalysisFixtureDatabase(database, { connectionString, schema });
+      } catch {
+        throw new SnapshotAdmissionRuntimeError('configuration');
+      }
+      const request = input(value);
+      if (request.app !== 'review') throw new SnapshotAdmissionRuntimeError('input');
+      const { reader, objectDirectory } = options;
+      const { policy, facts } = structuredClone({ policy: options.policy, facts: options.facts });
+      const admission = await admit(request, signal);
+      checkSignal(signal);
+      try {
+        const analyzer = createAdmittedFileAnalysis(database, reader, objectDirectory);
+        const { analysis, floor } = await analyzer.route(
+          { tenantId, runId: admission.runId, expectedHeadSha: admission.headSha },
+          policy,
+          facts,
+          signal,
+        );
+        checkSignal(signal);
+        if (analysis.snapshotHash !== admission.contentHash) throw new Error('Snapshot mismatch');
+        // An optional exclusion never narrows the work of a required agent.
+        return {
+          admission,
+          analysis,
+          floor,
+          required: floor.mandatoryAgents.map((agent) => ({
+            agent,
+            snapshotId: admission.snapshotId,
+            headSha: admission.headSha,
+            paths: analysis.selection.routingPaths,
+          })),
+          optionalPaths: analysis.selection.optionalPaths,
+        };
+      } catch {
+        checkSignal(signal);
+        throw new SnapshotAdmissionRuntimeError('admission_failed');
+      }
+    },
     async admitAndExecuteMock(
       value: SnapshotAdmissionInput,
       mockConfiguration: MockWorkerConfiguration,
@@ -189,12 +249,14 @@ export function createSnapshotAdmissionService(
   database: TenantDatabase,
   developerMock = false,
 ) {
-  return createSnapshotAdmissionServiceInternal(
+  const { admit, admitAndExecuteMock } = createSnapshotAdmissionServiceInternal(
     configuration,
     database,
     createAdmissionCaptureClient,
     developerMock,
   );
+  // Explicitly keep the fixture-only planning operation off the runtime API.
+  return Object.freeze({ admit, admitAndExecuteMock });
 }
 
 function outputAdmission(receipt: SnapshotAdmissionReceipt) {

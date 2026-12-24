@@ -148,6 +148,12 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'One immutable changed-area classification per run; replay must reproduce the same digest from the snapshot.',
   },
   {
+    table: 'review_run_file_analysis',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'review_run_id'],
+    note: 'One immutable analysis per run. Replay requires identical capture, pinned inputs and file selection.',
+  },
+  {
     table: 'review_run_routing',
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'review_run_id'],

@@ -1,4 +1,13 @@
 export { assertLocalFixtureDatabase } from './fixtures/load-args.js';
+export {
+  assertFileAnalysisFixtureDatabase,
+  openFileAnalysisFixtureDatabase,
+  openFileAnalysisStore,
+  FileAnalysisStoreError,
+  type FileAnalysisKey,
+  type FileAnalysisRecord,
+  type FileAnalysisStore,
+} from './file-analysis-store.js';
 export { openReviewConfigStore } from './review-config-store.js';
 export { DEVELOPER_FIXTURE_TENANT_ID } from './fixtures/billing-scenarios.js';
 export {

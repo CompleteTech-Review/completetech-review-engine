@@ -112,6 +112,45 @@ const configuration = () => readSnapshotAdmissionConfiguration(environment);
 const database = {} as TenantDatabase;
 
 describe('explicit operator admission configuration', () => {
+  it('keeps file analysis unavailable outside disposable local fixtures pending retention support', async () => {
+    const normal = createSnapshotAdmissionService(configuration(), database);
+    expect(normal).not.toHaveProperty('admitAndPlanReview');
+    const remote = createSnapshotAdmissionServiceInternal(
+      { ...configuration(), connectionString: 'postgres://service@example.invalid/tenant' },
+      database,
+      seam.captureFactory,
+    );
+    const local = createSnapshotAdmissionServiceInternal(
+      configuration(),
+      database,
+      seam.captureFactory,
+    );
+    try {
+      // Rejection must happen before accessing any capability or opening a connection.
+      vi.stubEnv('CTR_FIXTURE_TESTS', '1');
+      await expect(remote.admitAndPlanReview(request, {} as never)).rejects.toMatchObject({
+        reason: 'configuration',
+      });
+      // A local configuration cannot authorize a separately injected database.
+      await expect(local.admitAndPlanReview(request, {} as never)).rejects.toMatchObject({
+        reason: 'configuration',
+      });
+      vi.stubEnv('NODE_ENV', 'production');
+      await expect(local.admitAndPlanReview(request, {} as never)).rejects.toMatchObject({
+        reason: 'configuration',
+      });
+      vi.stubEnv('NODE_ENV', 'test');
+      vi.stubEnv('CTR_FIXTURE_TESTS', undefined);
+      vi.stubEnv('DB_TESTS_REQUIRED', undefined);
+      await expect(local.admitAndPlanReview(request, {} as never)).rejects.toMatchObject({
+        reason: 'configuration',
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(seam.admit).not.toHaveBeenCalled();
+    expect(seam.captureFactory).not.toHaveBeenCalled();
+  });
   it.each([
     {},
     { DATABASE_URL: connectionString },

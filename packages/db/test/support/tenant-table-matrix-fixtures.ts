@@ -765,6 +765,22 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
   });
   add('model_registry_states', { id: id('model_registry_versions'), version: 1 });
   add(
+    'review_run_file_analysis',
+    {
+      review_run_id: id('review_runs'),
+      snapshot_id: id('commit_snapshots'),
+      head_sha: head,
+      input_digest: digest,
+      analysis: {
+        baseSha: head,
+        snapshotHash: digest,
+        attributesHash: digest,
+        policyDigest: digest,
+      },
+    },
+    false,
+  );
+  add(
     'review_run_routing',
     {
       review_run_id: id('review_runs'),

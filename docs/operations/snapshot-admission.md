@@ -110,6 +110,14 @@ evidence. Capture timestamps do not participate in the digest. Admission creates
 or returns the same stable run without resetting a terminal state. Success is
 returned only after the checked database factory confirms COMMIT.
 
+## Local review planning fixture
+
+The [admitted file analysis](../architecture/admitted-file-analysis.md)
+fixture uses the internal admission service to plan a synthetic review.
+The server API and CLI exclude this operation. Do not grant a deployed
+role access to `review_run_file_analysis`. The operational retention and
+purge prerequisites in #986 must be satisfied before enabling it.
+
 ## Execution, retries and retention
 
 Execution is a subsequent transaction. Before effects or receipt replay, a
