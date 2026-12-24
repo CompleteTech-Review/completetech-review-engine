@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { createPlannerStore, openTenantDatabase } from '@ctr/db';
 import { parsePlannerConfiguration, readPlannerFile } from './configuration.js';
-import { createPlannerProcessor } from './runtime.js';
+import { createPlannerProcessor, PlannerRuntimeError } from './runtime.js';
 
 const help =
   'Usage: ctr-planner --config /absolute/private.json process <outbox-uuid>\n' +
@@ -72,7 +72,11 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch(() => {
-  process.stderr.write('Planner operation unavailable\n');
+main().catch((error: unknown) => {
+  process.stderr.write(
+    error instanceof PlannerRuntimeError && error.reason === 'registration_conflict'
+      ? 'Planner round registration conflicted with another change. Inspect the current comment and retry.\n'
+      : 'Planner operation unavailable\n',
+  );
   process.exitCode = 1;
 });

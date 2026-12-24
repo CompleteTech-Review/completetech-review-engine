@@ -84,7 +84,9 @@ interface RoundImport {
 }
 
 export class PlannerRuntimeError extends Error {
-  constructor(readonly reason: 'configuration' | 'unavailable' | 'invalid_input') {
+  constructor(
+    readonly reason: 'configuration' | 'unavailable' | 'invalid_input' | 'registration_conflict',
+  ) {
     super(`Planner runtime ${reason}`);
     this.name = 'PlannerRuntimeError';
   }
@@ -647,6 +649,16 @@ export function createPlannerProcessor(options: PlannerProcessorOptions) {
         if (operationSignal.aborted) throw new PlannerRuntimeError('unavailable');
         const draft = await store.getDraft(snapshot, operationSignal);
         if (!draft || operationSignal.aborted) throw new PlannerRuntimeError('unavailable');
+        const barrier = await store.beginInterviewRegistration(
+          {
+            tenantId: snapshot.tenantId,
+            repositoryId: snapshot.repositoryId,
+            issueNumber: snapshot.issueNumber,
+            commentId: round.commentId,
+          },
+          operationSignal,
+        );
+        if (operationSignal.aborted) throw new PlannerRuntimeError('unavailable');
         const client = createClient(transportBinding(draft.binding));
         try {
           const issue = await client.getIssue(snapshot.issueNumber, operationSignal);
@@ -657,31 +669,38 @@ export function createPlannerProcessor(options: PlannerProcessorOptions) {
             live.id !== round.commentId ||
             live.issueNumber !== snapshot.issueNumber ||
             live.actorType !== 'Bot' ||
-            live.appId !== draft.binding.githubAppId ||
-            live.body !== round.body
+            live.appId !== draft.binding.githubAppId
           )
             throw new PlannerRuntimeError('unavailable');
+          if (live.body !== round.body) throw new PlannerRuntimeError('registration_conflict');
           const verifiedAt = new Date().toISOString();
-          const saved = await store.registerInterviewRound(
-            {
-              tenantId: snapshot.tenantId,
-              repositoryId: snapshot.repositoryId,
-              issueNumber: snapshot.issueNumber,
-              sessionKey: round.sessionKey,
-              roundLimit: round.roundLimit,
-              roundNumber: round.roundNumber,
-              commentId: round.commentId,
-              body: round.body,
-              questions: round.questions,
-              engagements: round.engagements,
-              bodyHash: hash(round.body),
-              liveCommentHash: hash(live.body),
-              liveAppId: live.appId,
-              liveActorId: live.actorId,
-              verifiedAt,
-            },
-            operationSignal,
-          );
+          const saved = await store
+            .registerInterviewRound(
+              {
+                tenantId: snapshot.tenantId,
+                repositoryId: snapshot.repositoryId,
+                issueNumber: snapshot.issueNumber,
+                sessionKey: round.sessionKey,
+                roundLimit: round.roundLimit,
+                roundNumber: round.roundNumber,
+                commentId: round.commentId,
+                registrationFence: barrier.registrationFence,
+                body: round.body,
+                questions: round.questions,
+                engagements: round.engagements,
+                bodyHash: hash(round.body),
+                liveCommentHash: hash(live.body),
+                liveAppId: live.appId,
+                liveActorId: live.actorId,
+                verifiedAt,
+              },
+              operationSignal,
+            )
+            .catch((error: unknown) => {
+              if (record(error).reason === 'conflict')
+                throw new PlannerRuntimeError('registration_conflict');
+              throw error;
+            });
           if (operationSignal.aborted) throw new PlannerRuntimeError('unavailable');
           return Object.freeze({
             status: 'interview_round_registered' as const,

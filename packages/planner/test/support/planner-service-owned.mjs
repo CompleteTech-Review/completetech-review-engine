@@ -287,6 +287,144 @@ try {
       input: { tenantId: binding.tenantId, referenceId: delivery.referenceId },
     };
   }
+  // Registration and delivery share a per-comment acquisition boundary.
+  // Hold each side before its durable decision to exercise both orderings.
+  for (const ordering of ['edit-before-seal', 'seal-before-ignore']) {
+    const race = await scenario();
+    const baseline = 'Question 5: Choose\n- [ ] 5A Yes\n- [ ] 5B No';
+    const botComment = {
+      id: race.delivery.commentId + 2_000_000,
+      issue_url: `https://api.github.com/repos/${race.binding.owner}/${race.binding.repo}/issues/7`,
+      user: { id: 420, login: 'planner[bot]', type: 'Bot' },
+      performed_via_github_app: { id: 42 },
+      body: baseline,
+    };
+    race.state.comments.push(botComment);
+    const roundText = JSON.stringify({
+      sessionKey: 'registration-race',
+      roundLimit: 1,
+      roundNumber: 1,
+      commentId: botComment.id,
+      body: baseline,
+      engagements: [{ specialistId: 'writer', reason: 'Synthetic' }],
+      questions: [
+        {
+          question: 5,
+          position: 1,
+          specialistId: 'writer',
+          prompt: 'Choose',
+          options: [
+            { key: 'A', text: 'Yes' },
+            { key: 'B', text: 'No' },
+          ],
+        },
+      ],
+    });
+    const registrationInput = {
+      tenantId: race.binding.tenantId,
+      repositoryId: race.binding.repositoryId,
+      issueNumber: 7,
+      roundText,
+    };
+    const selected = baseline.replace('[ ] 5A', '[x] 5A');
+    const eventTime = new Date(Math.floor(Date.now() / 1000) * 1000 - 3000)
+      .toISOString()
+      .replace('.000Z', 'Z');
+    async function seedEdit(body) {
+      const edit = await fixture.seedDelivery({
+        binding: race.binding,
+        commentId: botComment.id,
+        body,
+        action: 'edited',
+        authorId: 420,
+        userType: 'Bot',
+        senderType: 'User',
+        rawTransform(payload) {
+          payload.comment.updated_at = eventTime;
+          return payload;
+        },
+        projectionTransform(payload) {
+          payload.comment.updated_at = eventTime;
+          return payload;
+        },
+      });
+      return { tenantId: race.binding.tenantId, referenceId: edit.referenceId };
+    }
+    let release;
+    let announce;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const held = new Promise((resolve) => {
+      announce = resolve;
+    });
+    if (ordering === 'edit-before-seal') {
+      const registration = race
+        .makeProcessor({
+          ...fixture.store,
+          async registerInterviewRound(...args) {
+            announce();
+            await gate;
+            return fixture.store.registerInterviewRound(...args);
+          },
+        })
+        .registerInterviewRound(registrationInput);
+      void registration.catch(() => {});
+      try {
+        await deadline(held);
+        botComment.body = selected;
+        botComment.updated_at = eventTime;
+        const edit = await seedEdit(selected);
+        assert.equal((await race.processor.process(edit)).kind, 'ignored_delivery');
+      } finally {
+        release();
+      }
+      await assert.rejects(registration, { reason: 'registration_conflict' });
+      const rounds = await fixture.database.transaction(race.binding.tenantId, (q) =>
+        q.query('SELECT count(*)::int AS count FROM planner_interview_rounds WHERE tenant_id=$1', [
+          race.binding.tenantId,
+        ]),
+      );
+      assert.equal(rounds.rows[0].count, 0);
+      // Recovery is explicit: the operator preserves the selection, restores the
+      // unchecked body and retries registration, then the actor reapplies it.
+      botComment.body = baseline;
+      assert.equal(
+        (await race.processor.registerInterviewRound(registrationInput)).status,
+        'interview_round_registered',
+      );
+      botComment.body = selected;
+      const recovered = await seedEdit(selected);
+      assert.equal((await race.processor.process(recovered)).decision, 'accepted');
+    } else {
+      botComment.updated_at = eventTime;
+      const edit = await seedEdit(baseline);
+      const pending = race
+        .makeProcessor({
+          ...fixture.store,
+          async ignoreDelivery(...args) {
+            announce();
+            await gate;
+            return fixture.store.ignoreDelivery(...args);
+          },
+        })
+        .process(edit);
+      try {
+        await deadline(held);
+        assert.equal(
+          (await race.processor.registerInterviewRound(registrationInput)).status,
+          'interview_round_registered',
+        );
+      } finally {
+        release();
+      }
+      assert.equal((await pending).ackable, false);
+      const retried = await race.processor.process(edit);
+      assert.equal(retried.decision, 'invalid');
+      assert.equal(retried.ackable, true);
+    }
+    passed.push(`registration_${ordering}`);
+  }
   // Import a real app-owned round, then exercise the signed webhook processor
   // against the same owned PostgreSQL and loopback GitHub protocol as commands.
   {

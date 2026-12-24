@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PlannerInterviewDecisionInput } from '../src/planner-store.js';
 import { plannerHash, startPlannerFixture } from './support/planner-fixture.js';
 
@@ -13,6 +13,204 @@ describe.skipIf(!enabled)('planner interview answers on PostgreSQL', () => {
     await fixture?.close();
   }, 15_000);
 
+  async function raceFixture() {
+    const binding = await fixture.seedBinding();
+    await fixture.store.putPreview(fixture.previewInput(binding));
+    const body = 'Question 1: Choose?\n- [ ] 1A Yes\n- [ ] 1B No';
+    const commentId = 88001;
+    const scope = {
+      tenantId: binding.tenantId,
+      repositoryId: binding.repositoryId,
+      issueNumber: 7,
+      commentId,
+    };
+    const registration = {
+      ...scope,
+      sessionKey: 'race-interview',
+      roundLimit: 1,
+      roundNumber: 1,
+      body,
+      bodyHash: plannerHash(body),
+      liveCommentHash: plannerHash(body),
+      liveAppId: binding.githubAppId,
+      liveActorId: 333,
+      verifiedAt: new Date().toISOString(),
+      engagements: [{ specialistId: 'writer', reason: 'clarify' }],
+      questions: [
+        {
+          question: 1,
+          position: 1,
+          specialistId: 'writer',
+          prompt: 'Choose?',
+          options: [
+            { key: 'A', text: 'Yes' },
+            { key: 'B', text: 'No' },
+          ],
+        },
+      ],
+    };
+    const updatedAt = new Date().toISOString().replace(/\.\d{3}Z$/u, 'Z');
+    const answer = body.replace('[ ] 1A', '[x] 1A');
+    const event = await fixture.seedDelivery({
+      binding,
+      body: answer,
+      commentId,
+      authorId: 333,
+      senderId: 123,
+      userType: 'Bot',
+      senderType: 'User',
+      action: 'edited',
+      updatedAt,
+    });
+    return { binding, body, scope, registration, answer, event, updatedAt };
+  }
+
+  it('rejects registration if a concurrent edit was already acquired and ignored', async () => {
+    const r = await raceFixture();
+    const checkpoint = await fixture.store.beginInterviewRegistration(r.scope);
+    const acquired = await fixture.store.loadDelivery(r.event);
+    expect(
+      await fixture.store.getInterviewRound({
+        ...r.event,
+        observationFence: acquired!.observationFence!,
+      }),
+    ).toBeNull();
+    const [registration, ignored] = await Promise.allSettled([
+      fixture.store.registerInterviewRound({ ...r.registration, ...checkpoint }),
+      fixture.store.ignoreDelivery({ ...r.event, reason: 'non_command' }),
+    ]);
+    expect(registration.status).toBe('rejected');
+    if (registration.status === 'rejected')
+      expect(registration.reason).toMatchObject({ reason: 'conflict' });
+    expect(ignored.status).toBe('fulfilled');
+    const retained = await fixture.postgres.admin.query(
+      `SELECT id FROM ${fixture.table('planner_interviews')} WHERE tenant_id=$1`,
+      [r.binding.tenantId],
+    );
+    expect(retained.rowCount).toBe(0);
+    // A new checkpoint is scoped to this comment, and a new live verification
+    // may safely register its then-current baseline.
+    const fresh = await fixture.store.beginInterviewRegistration(r.scope);
+    expect(fresh.registrationFence).not.toBe(checkpoint.registrationFence);
+    expect(
+      await fixture.store.registerInterviewRound({
+        ...r.registration,
+        ...fresh,
+        verifiedAt: new Date().toISOString(),
+      }),
+    ).toHaveProperty('roundId');
+  }, 30_000);
+
+  it('refuses stale ignore after a concurrent seal and routes the edit to live authorization', async () => {
+    const r = await raceFixture();
+    const acquired = await fixture.store.loadDelivery(r.event);
+    expect(
+      await fixture.store.getInterviewRound({
+        ...r.event,
+        observationFence: acquired!.observationFence!,
+      }),
+    ).toBeNull();
+    // This checkpoint follows acquisition; the still-unfinished handler must not
+    // acknowledge its stale null lookup once the registration wins the lock.
+    const checkpoint = await fixture.store.beginInterviewRegistration(r.scope);
+    const gate = await fixture.postgres.admin.connect();
+    let registrationPromise: ReturnType<typeof fixture.store.registerInterviewRound> | undefined;
+    let ignorePromise: ReturnType<typeof fixture.store.ignoreDelivery> | undefined;
+    try {
+      await gate.query('BEGIN');
+      const key = `planner-session:${r.binding.tenantId}:${r.binding.repositoryId}:7`;
+      await gate.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [key]);
+      const gatePid = Number(
+        (await gate.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid,
+      );
+      const waiters = async () =>
+        Number(
+          (
+            await fixture.postgres.admin.query<{ n: number }>(
+              `SELECT count(*)::int AS n FROM pg_locks held JOIN pg_locks waiting ON waiting.locktype=held.locktype AND waiting.classid=held.classid AND waiting.objid=held.objid AND waiting.objsubid=held.objsubid WHERE held.pid=$1 AND held.locktype='advisory' AND held.granted AND NOT waiting.granted`,
+              [gatePid],
+            )
+          ).rows[0]!.n,
+        );
+      registrationPromise = fixture.store.registerInterviewRound({
+        ...r.registration,
+        ...checkpoint,
+      });
+      void registrationPromise.catch(() => undefined);
+      await vi.waitFor(async () => expect(await waiters()).toBeGreaterThanOrEqual(1), {
+        interval: 5,
+        timeout: 500,
+      });
+      ignorePromise = fixture.store.ignoreDelivery({ ...r.event, reason: 'non_command' });
+      // Attach a rejection handler while the operation waits behind the gate.
+      void ignorePromise.catch(() => undefined);
+      await vi.waitFor(async () => expect(await waiters()).toBeGreaterThanOrEqual(2), {
+        interval: 5,
+        timeout: 500,
+      });
+      await gate.query('COMMIT');
+      const round = await registrationPromise;
+      await expect(ignorePromise).rejects.toMatchObject({ reason: 'conflict' });
+      const ignored = await fixture.postgres.admin.query(
+        `SELECT id FROM ${fixture.table('planner_ignored_deliveries')} WHERE tenant_id=$1 AND reference_id=$2`,
+        [r.binding.tenantId, r.event.referenceId],
+      );
+      expect(ignored.rowCount).toBe(0);
+      const next = await fixture.store.loadDelivery(r.event);
+      expect(
+        await fixture.store.getInterviewRound({
+          ...r.event,
+          observationFence: next!.observationFence!,
+        }),
+      ).toMatchObject({ roundId: round.roundId });
+      const decision = await fixture.store.recordInterviewDecision({
+        tenantId: r.binding.tenantId,
+        referenceId: r.event.referenceId,
+        observationFence: next!.observationFence!,
+        actorId: 123,
+        actorLogin: 'fixture-author',
+        permission: 'write',
+        permissionSource: 'github_live',
+        permissionCheckedAt: new Date().toISOString(),
+        liveReadConfirmed: true,
+        liveScopeMatches: true,
+        liveActorIsBot: true,
+        liveCommentHash: plannerHash(r.answer),
+        liveAppId: r.binding.githubAppId,
+        liveActorId: 333,
+        liveUpdatedAt: r.updatedAt,
+      });
+      expect(decision.outcome).toBe('accepted');
+      const answers = await fixture.postgres.admin.query(
+        `SELECT option_key FROM ${fixture.table('planner_interview_answers')} WHERE tenant_id=$1`,
+        [r.binding.tenantId],
+      );
+      expect(answers.rows).toEqual([{ option_key: 'A' }]);
+    } finally {
+      await gate.query('ROLLBACK').catch(() => undefined);
+      gate.release();
+      await Promise.allSettled([registrationPromise, ignorePromise].filter((p) => p !== undefined));
+    }
+  }, 30_000);
+
+  it('does not let unrelated comment edits block a registration', async () => {
+    const r = await raceFixture();
+    const checkpoint = await fixture.store.beginInterviewRegistration(r.scope);
+    const other = await fixture.seedDelivery({
+      binding: r.binding,
+      body: 'unrelated',
+      commentId: r.scope.commentId + 1,
+      action: 'edited',
+    });
+    await fixture.store.loadDelivery(other);
+    expect(await fixture.store.ignoreDelivery({ ...other, reason: 'non_command' })).toHaveProperty(
+      'auditId',
+    );
+    expect(
+      await fixture.store.registerInterviewRound({ ...r.registration, ...checkpoint }),
+    ).toHaveProperty('roundId');
+  }, 30_000);
+
   it('seals a verified baseline and atomically audits authorized, denied, invalid and replayed edits', async () => {
     const binding = await fixture.seedBinding();
     await fixture.store.putPreview(fixture.previewInput(binding));
@@ -26,6 +224,12 @@ describe.skipIf(!enabled)('planner interview answers on PostgreSQL', () => {
       roundLimit: 3,
       roundNumber: 1,
       commentId: 9001,
+      ...(await fixture.store.beginInterviewRegistration({
+        tenantId: binding.tenantId,
+        repositoryId: binding.repositoryId,
+        issueNumber: 7,
+        commentId: 9001,
+      })),
       body,
       bodyHash: plannerHash(body),
       liveCommentHash: plannerHash(body),
@@ -293,7 +497,8 @@ describe.skipIf(!enabled)('planner interview answers on PostgreSQL', () => {
     );
     expect((await edit(answer, 13)).result.outcome).toBe('stale');
     const rows = await fixture.postgres.admin.query(
-      `SELECT outcome,count(*)::int AS count FROM ${fixture.table('planner_interview_observations')} GROUP BY outcome`,
+      `SELECT outcome,count(*)::int AS count FROM ${fixture.table('planner_interview_observations')} WHERE tenant_id=$1 GROUP BY outcome`,
+      [binding.tenantId],
     );
     expect(Object.fromEntries(rows.rows.map((r) => [r.outcome, r.count]))).toEqual({
       accepted: 2,
@@ -303,7 +508,8 @@ describe.skipIf(!enabled)('planner interview answers on PostgreSQL', () => {
       unavailable: 2,
     });
     const answers = await fixture.postgres.admin.query(
-      `SELECT option_key FROM ${fixture.table('planner_interview_answers')} ORDER BY option_key`,
+      `SELECT option_key FROM ${fixture.table('planner_interview_answers')} WHERE tenant_id=$1 ORDER BY option_key`,
+      [binding.tenantId],
     );
     expect(answers.rows.map((r) => r.option_key)).toEqual(['A', 'A', 'B', 'B']);
     await expect(
