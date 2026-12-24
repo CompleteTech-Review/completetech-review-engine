@@ -6,8 +6,9 @@ comment range. The diff resolver requires the repository, pull request and head 
 match the review, validates blob hashes and diff lines, and requires the entire range to
 lie in one hunk. The composer compares the expected whole lines with the content retained
 by that validation and screens the replacement before rendering suggestion markup. A
-rejected replacement leaves a valid ordinary comment intact; an unprovable position stays
-in the summary.
+rejected replacement leaves a valid ordinary comment intact. This includes failures
+reading the optional suggestion map, its lookup method or the candidate fields.
+An unprovable position stays in the summary.
 
 For JavaScript and TypeScript extensions, TypeScript's in-memory transpilation diagnostics
 screen the prospective file for syntax errors. This is not type checking, execution, or

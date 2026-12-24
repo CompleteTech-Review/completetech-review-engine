@@ -169,19 +169,12 @@ function renderSuggestion(
   position: DiffPosition,
   contentFor: (path: string) => string | null,
 ): string {
-  const candidates = context?.suggestions;
-  if (position.side !== 'RIGHT' || typeof candidates?.get !== 'function') return '';
-  let candidate: ReturnType<NonNullable<DiffPositionContext['suggestions']>['get']>;
-  try {
-    candidate = candidates.get(index);
-  } catch {
-    return '';
-  }
-  if (!candidate) return '';
-
+  if (position.side !== 'RIGHT') return '';
   let expected: string;
   let replacement: string;
   try {
+    const candidate = context?.suggestions?.get(index);
+    if (!candidate) return '';
     ({ expected, replacement } = candidate);
   } catch {
     return '';
