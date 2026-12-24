@@ -43,6 +43,9 @@ const operatorOnly = new Set([
   'subscription_terms_reviews',
   'subscription_operator_authorizations',
   'subscription_connector_activations',
+  'evidence_upload_admission_roles',
+  'evidence_upload_approvals',
+  'evidence_upload_receipts',
 ]);
 const immutable = new Map<string, string>([
   ...[

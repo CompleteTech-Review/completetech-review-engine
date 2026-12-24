@@ -260,6 +260,11 @@
       "version": "0062",
       "name": "0062_mock_ledger.sql",
       "checksum": "1410ffb6b6bd03221925487c539dc7d019b6f9bed10db0bdfade50b7ba04bcec"
+    },
+    {
+      "version": "0063",
+      "name": "0063_evidence_upload_admission.sql",
+      "checksum": "65a835b4d7c09d2b183c56619899746d14fa8f7fbc915a75e8031b4249f94f61"
     }
   ],
   "catalog": [
@@ -357,6 +362,21 @@
       "kind": "array_type",
       "name": "_evidence_artifacts",
       "definition": ["evidence_artifacts", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_evidence_upload_admission_roles",
+      "definition": ["evidence_upload_admission_roles", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_evidence_upload_approvals",
+      "definition": ["evidence_upload_approvals", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_evidence_upload_receipts",
+      "definition": ["evidence_upload_receipts", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -4632,6 +4652,558 @@
       "definition": [
         2,
         "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_admission_roles.enabled",
+      "definition": [
+        4,
+        "boolean",
+        true,
+        "false",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_admission_roles.role_name",
+      "definition": [
+        3,
+        "name",
+        true,
+        null,
+        "",
+        "",
+        "\"C\"",
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_admission_roles.role_oid",
+      "definition": [
+        2,
+        "oid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_admission_roles.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_approvals.created_at",
+      "definition": [
+        13,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_approvals.enabled",
+      "definition": [
+        15,
+        "boolean",
+        true,
+        "false",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_approvals.expires_at",
+      "definition": [
+        14,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_approvals.github_run_attempt",
+      "definition": [
+        9,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_approvals.github_run_id",
+      "definition": [
+        8,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_approvals.head_sha",
+      "definition": [
+        5,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_approvals.installation_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_approvals.repository_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_approvals.review_run_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_approvals.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_approvals.tier",
+      "definition": [
+        12,
+        "smallint",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_approvals.tool_name",
+      "definition": [
+        10,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_approvals.tool_version",
+      "definition": [
+        11,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_approvals.workflow_ref",
+      "definition": [
+        6,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_approvals.workflow_sha",
+      "definition": [
+        7,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_receipts.admitted_at",
+      "definition": [
+        5,
+        "timestamp with time zone",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_receipts.installation_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_receipts.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_receipts.token_digest",
+      "definition": [
+        3,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "evidence_upload_receipts.token_expires_at",
+      "definition": [
+        4,
+        "timestamp with time zone",
         true,
         null,
         "",
@@ -24043,6 +24615,21 @@
     },
     {
       "kind": "composite_type",
+      "name": "evidence_upload_admission_roles",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "evidence_upload_approvals",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "evidence_upload_receipts",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "feedback_signals",
       "definition": ["ctr", null, null]
     },
@@ -25979,6 +26566,155 @@
         true,
         null
       ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_admission_roles.evidence_upload_admission_roles_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, role_oid)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_admission_roles.evidence_upload_admission_roles_tenant_id_fkey",
+      "definition": ["FOREIGN KEY (tenant_id) REFERENCES tenants(id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_approvals.evidence_upload_approvals_created_at_check",
+      "definition": [
+        "CHECK (isfinite(created_at) AND created_at <= clock_timestamp())",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_approvals.evidence_upload_approvals_expires_at_check",
+      "definition": ["CHECK (isfinite(expires_at))", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_approvals.evidence_upload_approvals_github_run_attempt_check",
+      "definition": [
+        "CHECK (github_run_attempt ~ '^[1-9][0-9]{0,9}$'::text)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_approvals.evidence_upload_approvals_github_run_id_check",
+      "definition": ["CHECK (github_run_id ~ '^[1-9][0-9]{0,19}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_approvals.evidence_upload_approvals_head_sha_check",
+      "definition": ["CHECK (head_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_approvals.evidence_upload_approvals_installation_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (installation_id, tenant_id) REFERENCES installations(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_approvals.evidence_upload_approvals_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, review_run_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_approvals.evidence_upload_approvals_repository_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (repository_id, tenant_id) REFERENCES repositories(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_approvals.evidence_upload_approvals_review_run_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (review_run_id, tenant_id) REFERENCES review_runs(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_approvals.evidence_upload_approvals_tier_check",
+      "definition": ["CHECK (tier >= 0 AND tier <= 2)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_approvals.evidence_upload_approvals_tool_name_check",
+      "definition": [
+        "CHECK (length(tool_name) >= 1 AND length(tool_name) <= 128)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_approvals.evidence_upload_approvals_tool_version_check",
+      "definition": [
+        "CHECK (length(tool_version) >= 1 AND length(tool_version) <= 128)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_approvals.evidence_upload_approvals_workflow_ref_check",
+      "definition": [
+        "CHECK (length(workflow_ref) >= 1 AND length(workflow_ref) <= 512)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_approvals.evidence_upload_approvals_workflow_sha_check",
+      "definition": ["CHECK (workflow_sha ~ '^[0-9a-f]{40}$'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_receipts.evidence_upload_receipts_installation_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (installation_id, tenant_id) REFERENCES installations(id, tenant_id)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_receipts.evidence_upload_receipts_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, token_digest)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "evidence_upload_receipts.evidence_upload_receipts_token_digest_check",
+      "definition": ["CHECK (token_digest ~ '^[0-9a-f]{64}$'::text)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -32767,6 +33503,26 @@
     },
     {
       "kind": "function",
+      "name": "evidence_upload_consume(p_tenant uuid, p jsonb)",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.evidence_upload_consume(p_tenant uuid, p jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO '<fixture_schema>'\nAS $function$\nDECLARE a record; r record; i record; lifecycle record; pr record; actor oid; instant timestamptz; retention_deadline timestamptz; n bigint;\nBEGIN\n  PERFORM pg_catalog.set_config('search_path', pg_catalog.format('pg_catalog, %I, pg_temp', (pg_catalog.current_schemas(false))[1]), true);\n  IF current_setting('transaction_isolation') <> 'read committed' OR tenant_context_id() IS DISTINCT FROM p_tenant THEN RAISE EXCEPTION 'invalid admission transaction'; END IF;\n  SELECT oid INTO actor FROM pg_roles WHERE rolname=session_user AND rolcanlogin;\n  PERFORM 1 FROM evidence_upload_admission_roles WHERE tenant_id=p_tenant AND role_oid=actor AND role_name=session_user AND enabled FOR SHARE;\n  IF NOT FOUND THEN RETURN '{\"status\":\"denied\"}'::jsonb; END IF;\n  SELECT * INTO a FROM evidence_upload_approvals WHERE tenant_id=p_tenant AND review_run_id=(p->>'reviewRunId')::uuid FOR SHARE;\n  IF NOT FOUND THEN RETURN '{\"status\":\"denied\"}'::jsonb; END IF;\n  SELECT * INTO i FROM installations WHERE tenant_id=p_tenant AND id=a.installation_id AND app_namespace='review' AND suspended_at IS NULL FOR SHARE;\n  IF NOT FOUND THEN RETURN '{\"status\":\"denied\"}'::jsonb; END IF;\n  SELECT * INTO lifecycle FROM installation_lifecycle_state WHERE tenant_id=p_tenant AND installation_id=i.id AND state='active' FOR SHARE;\n  IF NOT FOUND THEN RETURN '{\"status\":\"denied\"}'::jsonb; END IF;\n  SELECT repo.*, org.github_org_id INTO r FROM repositories repo JOIN organizations org ON (org.id,org.tenant_id)=(repo.organization_id,repo.tenant_id)\n    JOIN repository_installation_bindings b ON (b.tenant_id,b.repository_id,b.installation_id,b.app_namespace)=(repo.tenant_id,repo.id,i.id,'review')\n    WHERE repo.tenant_id=p_tenant AND repo.id=a.repository_id AND NOT repo.archived FOR SHARE OF repo,org,b;\n  IF NOT FOUND THEN RETURN '{\"status\":\"denied\"}'::jsonb; END IF;\n  SELECT rr.*, pull.state INTO pr FROM review_runs rr JOIN pull_requests pull ON (pull.id,pull.tenant_id)=(rr.pull_request_id,rr.tenant_id)\n    WHERE rr.tenant_id=p_tenant AND rr.id=a.review_run_id AND rr.repository_id=r.id AND rr.head_sha=a.head_sha AND pull.state='open'\n      AND rr.status IN ('admitted','queued','running','verifying','awaiting_developer') FOR SHARE OF rr,pull;\n  IF NOT FOUND THEN RETURN '{\"status\":\"denied\"}'::jsonb; END IF;\n  PERFORM pg_advisory_xact_lock(hashtextextended('ctr-upload-token:'||p_tenant::text||':'||(p->>'tokenDigest'),0));\n  PERFORM pg_advisory_xact_lock(hashtextextended('ctr-upload:'||p_tenant::text||':'||i.id::text,0));\n  instant := clock_timestamp();\n  retention_deadline := LEAST(a.expires_at, a.created_at + interval '720 hours');\n  IF NOT a.enabled OR NOT isfinite(a.created_at) OR a.created_at>instant OR NOT isfinite(a.expires_at) OR retention_deadline<=instant OR (p->>'expiresAt')::double precision <= extract(epoch FROM instant)\n    OR p->>'repository' IS DISTINCT FROM r.full_name OR p->>'repositoryId' IS DISTINCT FROM r.github_repo_id::text\n    OR p->>'repositoryOwnerId' IS DISTINCT FROM r.github_org_id::text OR p->>'workflowRef' IS DISTINCT FROM a.workflow_ref\n    OR p->>'workflowSha' IS DISTINCT FROM a.workflow_sha OR p->>'eventName' IS DISTINCT FROM 'push'\n    OR p->>'sha' IS DISTINCT FROM a.head_sha OR p->>'runId' IS DISTINCT FROM a.github_run_id\n    OR p->>'runAttempt' IS DISTINCT FROM a.github_run_attempt THEN RETURN '{\"status\":\"denied\"}'::jsonb; END IF;\n  -- Expired receipts may be removed only after both replay and rate windows end.\n  DELETE FROM evidence_upload_receipts WHERE tenant_id=p_tenant AND installation_id=i.id AND token_expires_at<=instant AND admitted_at<=instant-interval '1 minute';\n  IF EXISTS (SELECT 1 FROM evidence_upload_receipts WHERE tenant_id=p_tenant AND token_digest=p->>'tokenDigest') THEN RETURN '{\"status\":\"replay\"}'::jsonb; END IF;\n  SELECT count(*) INTO n FROM evidence_upload_receipts WHERE tenant_id=p_tenant AND installation_id=i.id AND admitted_at>instant-interval '1 minute';\n  IF n>=60 THEN RETURN '{\"status\":\"rate_limited\"}'::jsonb; END IF;\n  INSERT INTO evidence_upload_receipts VALUES(p_tenant,i.id,p->>'tokenDigest',to_timestamp((p->>'expiresAt')::double precision),instant);\n  RETURN jsonb_build_object('status','accepted','tenantId',p_tenant,'installationId',i.id,'headSha',a.head_sha,'expiresAt',to_char(retention_deadline AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'),'provenance',jsonb_build_object('toolName',a.tool_name,'toolVersion',a.tool_version,'tier',a.tier));\nEND $function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "evidence_upload_owner_guard()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.evidence_upload_owner_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner WHERE c.oid=TG_RELID AND r.rolname=current_user)\n     AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=current_user AND rolsuper) THEN\n    RAISE EXCEPTION 'upload admission authority requires owner' USING ERRCODE='42501';\n  END IF;\n  IF TG_TABLE_NAME='evidence_upload_approvals' AND TG_OP='UPDATE' THEN\n    IF NEW.created_at IS DISTINCT FROM OLD.created_at THEN\n      RAISE EXCEPTION 'upload approval creation time is immutable' USING ERRCODE='23514';\n    END IF;\n  END IF;\n  IF TG_OP='DELETE' THEN RETURN OLD; END IF;\n  RETURN NEW;\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
       "name": "freeze_suppression()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.freeze_suppression()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n  IF NEW.id IS DISTINCT FROM OLD.id\n     OR NEW.tenant_id IS DISTINCT FROM OLD.tenant_id\n     OR NEW.repository_id IS DISTINCT FROM OLD.repository_id\n     OR NEW.finding_id IS DISTINCT FROM OLD.finding_id\n     OR NEW.fingerprint IS DISTINCT FROM OLD.fingerprint\n     OR NEW.rule_key IS DISTINCT FROM OLD.rule_key\n     OR NEW.scope IS DISTINCT FROM OLD.scope\n     OR NEW.reason IS DISTINCT FROM OLD.reason\n     OR NEW.created_by IS DISTINCT FROM OLD.created_by\n     OR NEW.audit_event_id IS DISTINCT FROM OLD.audit_event_id\n     OR NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key\n     OR NEW.expires_at IS DISTINCT FROM OLD.expires_at\n     OR NEW.details IS DISTINCT FROM OLD.details\n     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN\n    RAISE EXCEPTION 'suppression % is immutable', OLD.id;\n  END IF;\n  IF OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at THEN\n    RAISE EXCEPTION 'suppression % is already revoked', OLD.id;\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
@@ -34580,6 +35336,66 @@
       "name": "evidence_artifacts_run_idx",
       "definition": [
         "CREATE INDEX evidence_artifacts_run_idx ON <fixture_schema>.evidence_artifacts USING btree (tenant_id, review_run_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "evidence_upload_admission_roles_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX evidence_upload_admission_roles_pkey ON <fixture_schema>.evidence_upload_admission_roles USING btree (tenant_id, role_oid)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "evidence_upload_approvals_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX evidence_upload_approvals_pkey ON <fixture_schema>.evidence_upload_approvals USING btree (tenant_id, review_run_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "evidence_upload_receipts_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX evidence_upload_receipts_pkey ON <fixture_schema>.evidence_upload_receipts USING btree (tenant_id, token_digest)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "evidence_upload_receipts_quota",
+      "definition": [
+        "CREATE INDEX evidence_upload_receipts_quota ON <fixture_schema>.evidence_upload_receipts USING btree (tenant_id, installation_id, admitted_at)",
         true,
         true,
         true,
@@ -42162,6 +42978,213 @@
       "definition": [
         "review_run_id",
         "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_upload_admission_roles_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_upload_admission_roles_pkey.2",
+      "definition": [
+        "role_oid",
+        "oid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_upload_approvals_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_upload_approvals_pkey.2",
+      "definition": [
+        "review_run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_upload_receipts_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_upload_receipts_pkey.2",
+      "definition": [
+        "token_digest",
+        "text",
+        false,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_upload_receipts_quota.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_upload_receipts_quota.2",
+      "definition": [
+        "installation_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "evidence_upload_receipts_quota.3",
+      "definition": [
+        "admitted_at",
+        "timestamp with time zone",
         false,
         "",
         "",
@@ -58246,6 +59269,56 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"evidence_upload_admission_roles\", \"evidence_upload_admission_roles_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"evidence_upload_admission_roles\", \"evidence_upload_admission_roles_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"evidence_upload_approvals\", \"evidence_upload_approvals_installation_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"evidence_upload_approvals\", \"evidence_upload_approvals_installation_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"evidence_upload_approvals\", \"evidence_upload_approvals_repository_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"evidence_upload_approvals\", \"evidence_upload_approvals_repository_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"evidence_upload_approvals\", \"evidence_upload_approvals_review_run_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"evidence_upload_approvals\", \"evidence_upload_approvals_review_run_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"evidence_upload_receipts\", \"evidence_upload_receipts_installation_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"evidence_upload_receipts\", \"evidence_upload_receipts_installation_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"feedback_signals\", \"feedback_signals_finding_id_review_run_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -58653,6 +59726,26 @@
       "kind": "internal_trigger",
       "name": "[\"installations\", \"commit_snapshots_capture_installation_fk\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"installations\", \"evidence_upload_approvals_installation_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"installations\", \"evidence_upload_approvals_installation_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"installations\", \"evidence_upload_receipts_installation_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"installations\", \"evidence_upload_receipts_installation_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -60266,6 +61359,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"repositories\", \"evidence_upload_approvals_repository_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"repositories\", \"evidence_upload_approvals_repository_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"repositories\", \"overrides_repository_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -60643,6 +61746,16 @@
       "kind": "internal_trigger",
       "name": "[\"review_runs\", \"evidence_artifacts_review_run_id_head_sha_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_runs\", \"evidence_upload_approvals_review_run_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_runs\", \"evidence_upload_approvals_review_run_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -61213,6 +62326,16 @@
       "kind": "internal_trigger",
       "name": "[\"tenants\", \"evidence_artifacts_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"evidence_upload_admission_roles_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"evidence_upload_admission_roles_tenant_id_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -62853,6 +63976,78 @@
     {
       "kind": "policy",
       "name": "evidence_artifacts.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "evidence_upload_admission_roles.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "evidence_upload_admission_roles.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "evidence_upload_approvals.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "evidence_upload_approvals.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "evidence_upload_receipts.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "evidence_upload_receipts.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -65260,6 +66455,66 @@
     },
     {
       "kind": "relation",
+      "name": "evidence_upload_admission_roles",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "evidence_upload_approvals",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
+      "name": "evidence_upload_receipts",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "feedback_signals",
       "definition": [
         "r",
@@ -67550,6 +68805,60 @@
       "name": "evidence_artifacts.evidence_artifacts_prevent_truncate",
       "definition": [
         "CREATE TRIGGER evidence_artifacts_prevent_truncate BEFORE TRUNCATE ON evidence_artifacts FOR EACH STATEMENT EXECUTE FUNCTION prevent_evidence_artifact_truncate()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "evidence_upload_admission_roles.evidence_upload_role_guard",
+      "definition": [
+        "CREATE TRIGGER evidence_upload_role_guard BEFORE INSERT OR DELETE OR UPDATE ON evidence_upload_admission_roles FOR EACH ROW EXECUTE FUNCTION evidence_upload_owner_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "evidence_upload_admission_roles.evidence_upload_role_truncate",
+      "definition": [
+        "CREATE TRIGGER evidence_upload_role_truncate BEFORE TRUNCATE ON evidence_upload_admission_roles FOR EACH STATEMENT EXECUTE FUNCTION evidence_upload_owner_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "evidence_upload_approvals.evidence_upload_approval_guard",
+      "definition": [
+        "CREATE TRIGGER evidence_upload_approval_guard BEFORE INSERT OR DELETE OR UPDATE ON evidence_upload_approvals FOR EACH ROW EXECUTE FUNCTION evidence_upload_owner_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "evidence_upload_approvals.evidence_upload_approval_truncate",
+      "definition": [
+        "CREATE TRIGGER evidence_upload_approval_truncate BEFORE TRUNCATE ON evidence_upload_approvals FOR EACH STATEMENT EXECUTE FUNCTION evidence_upload_owner_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "evidence_upload_receipts.evidence_upload_receipt_guard",
+      "definition": [
+        "CREATE TRIGGER evidence_upload_receipt_guard BEFORE INSERT OR DELETE OR UPDATE ON evidence_upload_receipts FOR EACH ROW EXECUTE FUNCTION evidence_upload_owner_guard()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "evidence_upload_receipts.evidence_upload_receipt_truncate",
+      "definition": [
+        "CREATE TRIGGER evidence_upload_receipt_truncate BEFORE TRUNCATE ON evidence_upload_receipts FOR EACH STATEMENT EXECUTE FUNCTION evidence_upload_owner_guard()",
         "O",
         null
       ]

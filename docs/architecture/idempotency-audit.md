@@ -17,12 +17,15 @@ tables persist a derived or event-derived key (the remaining columns are added i
 exclusion constraint; `singleton` tables have one row per tenant; `append_only` tables keep
 history rather than mutating one row.
 
-| Table                                   | Mechanism       | Key columns                    | Why a retry is safe                                                       |
-| --------------------------------------- | --------------- | ------------------------------ | ------------------------------------------------------------------------- |
-| `subscription_connector_configurations` | natural_key     | `tenant_id`, `connector_id`    | Retained configuration identity with increasing revision.                 |
-| `subscription_terms_reviews`            | natural_key     | `tenant_id`, `connector_id`    | Retained current review with increasing revision.                         |
-| `subscription_operator_authorizations`  | natural_key     | `tenant_id`, `role_oid`        | Retained tenant and login identity with advancing generation.             |
-| `subscription_connector_activations`    | idempotency_key | `tenant_id`, `idempotency_key` | Retries compare connector, revisions, login and authorization generation. |
+| Table                                   | Mechanism       | Key columns                    | Why a retry is safe                                                              |
+| --------------------------------------- | --------------- | ------------------------------ | -------------------------------------------------------------------------------- |
+| `subscription_connector_configurations` | natural_key     | `tenant_id`, `connector_id`    | Retained configuration identity with increasing revision.                        |
+| `subscription_terms_reviews`            | natural_key     | `tenant_id`, `connector_id`    | Retained current review with increasing revision.                                |
+| `subscription_operator_authorizations`  | natural_key     | `tenant_id`, `role_oid`        | Retained tenant and login identity with advancing generation.                    |
+| `evidence_upload_admission_roles`       | natural_key     | `tenant_id`, `role_oid`        | One login binding per tenant and database role.                                  |
+| `evidence_upload_approvals`             | natural_key     | `tenant_id`, `review_run_id`   | One operator approval per tenant and review run.                                 |
+| `evidence_upload_receipts`              | natural_key     | `tenant_id`, `token_digest`    | One admission per tenant and verified token during the replay and quota windows. |
+| `subscription_connector_activations`    | idempotency_key | `tenant_id`, `idempotency_key` | Retries compare connector, revisions, login and authorization generation.        |
 
 | Table                            | Mechanism       | Key columns                                                  | Why a retry is safe                                                                                                  |
 | -------------------------------- | --------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |

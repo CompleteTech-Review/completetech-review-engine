@@ -172,6 +172,13 @@ export {
   type EvidenceArtifactMetadata,
   type EvidenceMetadataStore,
 } from './evidence-artifacts.js';
+export {
+  openEvidenceUploadAdmissionStore,
+  type EvidenceUploadAdmissionInput,
+  type EvidenceUploadAdmissionResult,
+  type EvidenceUploadAdmissionStore,
+  type EvidenceUploadTenantRoute,
+} from './evidence-upload-admission.js';
 
 export {
   openEvaluationStore,
