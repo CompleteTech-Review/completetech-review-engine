@@ -87,6 +87,31 @@ export function identityMemory() {
     revokeSession: vi.fn<IdentitySessionStore['revokeSession']>(async (tenantId, sessionHash) => {
       sessions.delete(key(tenantId, sessionHash));
     }),
+    permissionSnapshot: vi.fn<NonNullable<IdentitySessionStore['permissionSnapshot']>>(
+      async (input) => {
+        const session = sessions.get(key(input.tenantId, input.sessionHash));
+        if (!session || session.githubUserId !== input.githubUserId) return null;
+        const repository = membership.value?.repository;
+        const observedAtMs = Date.now();
+        return {
+          refreshId: '80000000-0000-4000-8000-000000000001',
+          observedAtMs,
+          expiresAtMs: observedAtMs + 300_000,
+          repositories:
+            repository && membership.repositoryAvailable
+              ? [
+                  {
+                    repositoryId: repository.id,
+                    installationId: repository.installationId,
+                    githubRepoId: repository.githubRepoId,
+                    githubInstallationId: '5678',
+                    fullName: repository.fullName,
+                  },
+                ]
+              : [],
+        };
+      },
+    ),
     reviews: vi.fn<IdentitySessionStore['reviews']>(async () => ({
       allowed: flags.readsAllowed,
       reviews: flags.readsAllowed

@@ -30,6 +30,12 @@ export interface GitHubUserClient {
     fullName: string,
     signal?: AbortSignal,
   ): Promise<{ id: string; fullName: string; canRead: boolean } | null>;
+  accessibleRepositories?(
+    accessToken: string,
+    githubAppId: string,
+    installationIds: readonly string[],
+    signal?: AbortSignal,
+  ): Promise<readonly { githubInstallationId: string; githubRepoId: string; fullName: string }[]>;
 }
 
 const invalid = () => new GitHubUserClientError('invalid_input');
@@ -44,6 +50,12 @@ const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const id = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+const stringId = (value: unknown): value is string =>
+  typeof value === 'string' && /^[1-9]\d*$/.test(value) && id(Number(value));
+const repoName = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  /^[A-Za-z0-9][A-Za-z0-9-]{0,99}\/[A-Za-z0-9_.-]{1,100}$/.test(value) &&
+  !['.', '..'].includes(value.split('/')[1] ?? '');
 const cancel = (body: ReadableStream<Uint8Array> | null): void => {
   if (body) void body.cancel().catch(() => {});
 };
@@ -254,12 +266,7 @@ export function createGitHubUserClient(options: GitHubUserClientOptions): GitHub
       return { id: String(result.id), login: result.login };
     },
     async repository(accessToken, fullName, signal) {
-      if (
-        typeof fullName !== 'string' ||
-        !/^[A-Za-z0-9][A-Za-z0-9-]{0,99}\/[A-Za-z0-9_.-]{1,100}$/.test(fullName) ||
-        ['.', '..'].includes(fullName.split('/')[1] ?? '')
-      )
-        throw invalid();
+      if (!repoName(fullName)) throw invalid();
       const [owner, name] = fullName.split('/') as [string, string];
       let result: Record<string, unknown>;
       try {
@@ -292,6 +299,119 @@ export function createGitHubUserClient(options: GitHubUserClientOptions): GitHub
         fullName: result.full_name,
         canRead: result.permissions.pull,
       };
+    },
+    async accessibleRepositories(accessToken, githubAppId, installationIds, signal) {
+      const requestHeaders = headers(accessToken);
+      if (
+        !stringId(githubAppId) ||
+        !Array.isArray(installationIds) ||
+        installationIds.length > 100 ||
+        installationIds.some((value) => !stringId(value)) ||
+        new Set(installationIds).size !== installationIds.length
+      )
+        throw invalid();
+      if (signal?.aborted) throw unavailable();
+      if (installationIds.length === 0) return [];
+
+      // Bound the whole traversal as well as each individual response.
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      const timer = setTimeout(abort, timeoutMs);
+      signal?.addEventListener('abort', abort, { once: true });
+      try {
+        async function pages(
+          path: string,
+          key: 'installations' | 'repositories',
+        ): Promise<unknown[]> {
+          const entries: unknown[] = [];
+          let total: number | undefined;
+          for (let page = 1; page <= 10; page++) {
+            const result = await json(
+              `https://api.github.com${path}?per_page=100&page=${page}`,
+              { headers: requestHeaders },
+              2 * 1024 * 1024,
+              controller.signal,
+            );
+            if (controller.signal.aborted) throw unavailable();
+            if (
+              typeof result.total_count !== 'number' ||
+              !Number.isSafeInteger(result.total_count) ||
+              result.total_count < 0 ||
+              result.total_count > 1000 ||
+              (total !== undefined && result.total_count !== total) ||
+              !Array.isArray(result[key])
+            )
+              throw unavailable();
+            total = result.total_count;
+            const items = result[key] as unknown[];
+            if (items.length !== Math.min(100, total - entries.length)) throw unavailable();
+            entries.push(...items);
+            if (entries.length === total) return entries;
+          }
+          throw unavailable();
+        }
+
+        const requested = new Set(installationIds);
+        const observedInstallations = new Set<string>();
+        const matching: string[] = [];
+        for (const entry of await pages('/user/installations', 'installations')) {
+          if (
+            !object(entry) ||
+            !id(entry.id) ||
+            !id(entry.app_id) ||
+            !(entry.suspended_at === null || typeof entry.suspended_at === 'string')
+          )
+            throw unavailable();
+          const installationId = String(entry.id);
+          if (observedInstallations.has(installationId)) throw unavailable();
+          observedInstallations.add(installationId);
+          if (
+            String(entry.app_id) === githubAppId &&
+            entry.suspended_at === null &&
+            requested.has(installationId)
+          )
+            matching.push(installationId);
+        }
+        const repositories: {
+          githubInstallationId: string;
+          githubRepoId: string;
+          fullName: string;
+        }[] = [];
+        const observedRepositories = new Set<string>();
+        const observedNames = new Set<string>();
+        for (const installationId of matching) {
+          for (const entry of await pages(
+            `/user/installations/${installationId}/repositories`,
+            'repositories',
+          )) {
+            if (
+              !object(entry) ||
+              !id(entry.id) ||
+              !repoName(entry.full_name) ||
+              !object(entry.permissions) ||
+              typeof entry.permissions.pull !== 'boolean'
+            )
+              throw unavailable();
+            const repoId = String(entry.id);
+            const name = entry.full_name.toLowerCase();
+            if (observedRepositories.has(repoId) || observedNames.has(name)) throw unavailable();
+            observedRepositories.add(repoId);
+            observedNames.add(name);
+            if (entry.permissions.pull)
+              repositories.push({
+                githubInstallationId: installationId,
+                githubRepoId: repoId,
+                fullName: entry.full_name,
+              });
+          }
+        }
+        if (controller.signal.aborted) throw unavailable();
+        return repositories;
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', abort);
+        controller.abort();
+      }
     },
   });
 }

@@ -145,6 +145,207 @@ describe.skipIf(!enabled)('identity store with real restricted PostgreSQL roles'
     };
   };
 
+  it('keeps snapshots scoped, invalidates old workers and rechecks current access', async () => {
+    const store = fixture.store();
+    const session = await makeSession();
+    expect(await store.createSession(session)).toBe(true);
+    const scope = {
+      tenantId: session.tenantId,
+      sessionHash: session.sessionHash,
+      githubUserId: session.githubUserId,
+    };
+    const first = await store.beginPermissionRefresh!(scope);
+    expect(first?.repositories).toEqual([
+      {
+        repositoryId: fixture.repositoryA,
+        installationId: fixture.installationA,
+        githubRepoId: '101',
+        githubInstallationId: '101',
+        fullName: 'tenant-a/repo-a',
+      },
+    ]);
+    expect(
+      await store.completePermissionRefresh!({
+        ...scope,
+        refreshId: first!.refreshId,
+        repositories: first!.repositories,
+      }),
+    ).toBe(true);
+    expect((await store.permissionSnapshot!(scope))?.repositories).toEqual(first!.repositories);
+    expect(await store.permissionSnapshot!({ ...scope, githubUserId: '2002' })).toBeNull();
+    const second = await store.beginPermissionRefresh!(scope);
+    expect(await store.permissionSnapshot!(scope)).toBeNull();
+    // A failed newer provider request must not be overwritten by a stale success.
+    expect(
+      await store.completePermissionRefresh!({
+        ...scope,
+        refreshId: first!.refreshId,
+        repositories: first!.repositories,
+      }),
+    ).toBe(false);
+    expect(await store.permissionSnapshot!(scope)).toBeNull();
+    expect(
+      await store.completePermissionRefresh!({
+        ...scope,
+        refreshId: second!.refreshId,
+        repositories: second!.repositories,
+      }),
+    ).toBe(true);
+    try {
+      await fixture.admin.query(
+        `UPDATE "${fixture.schema}".installations SET suspended_at=statement_timestamp() WHERE id=$1`,
+        [fixture.installationA],
+      );
+      expect((await store.permissionSnapshot!(scope))?.repositories).toEqual([]);
+    } finally {
+      await fixture.admin.query(
+        `UPDATE "${fixture.schema}".installations SET suspended_at=NULL WHERE id=$1`,
+        [fixture.installationA],
+      );
+    }
+    await fixture.admin.query(
+      `UPDATE "${fixture.schema}".identity_sessions SET permission_observed_at=statement_timestamp()-interval '5 minutes' WHERE id=$1`,
+      [session.id],
+    );
+    expect(await store.permissionSnapshot!(scope)).toBeNull();
+    const third = await store.beginPermissionRefresh!(scope);
+    expect(
+      await store.completePermissionRefresh!({
+        ...scope,
+        refreshId: third!.refreshId,
+        repositories: third!.repositories,
+      }),
+    ).toBe(true);
+    const grant = await fixture.admin.query<{ role_id: string; granted_at: string }>(
+      `DELETE FROM "${fixture.schema}".member_roles WHERE tenant_id=$1 AND member_id=$2 RETURNING role_id,granted_at::text`,
+      [fixture.tenantA, fixture.memberA],
+    );
+    try {
+      expect(await store.permissionSnapshot!(scope)).toBeNull();
+      expect(await store.beginPermissionRefresh!(scope)).toBeNull();
+    } finally {
+      for (const row of grant.rows)
+        await fixture.admin.query(
+          `INSERT INTO "${fixture.schema}".member_roles(tenant_id,member_id,role_id,granted_at) VALUES($1,$2,$3,$4)`,
+          [fixture.tenantA, fixture.memberA, row.role_id, row.granted_at],
+        );
+    }
+    expect(await store.permissionSnapshot!(scope)).toBeNull();
+    const fourth = await store.beginPermissionRefresh!(scope);
+    const newSessionHash = hash();
+    expect(
+      await store.refreshSession({
+        tenantId: scope.tenantId,
+        sessionHash: scope.sessionHash,
+        newSessionHash,
+        newCsrfHash: hash(),
+        expectedPrivilegeFingerprint: session.privilegeFingerprint,
+        privilegeFingerprint: session.privilegeFingerprint,
+      }),
+    ).toBe(true);
+    expect(
+      await store.completePermissionRefresh!({
+        ...scope,
+        refreshId: fourth!.refreshId,
+        repositories: fourth!.repositories,
+      }),
+    ).toBe(false);
+    expect(await store.permissionSnapshot!({ ...scope, sessionHash: newSessionHash })).toBeNull();
+  });
+
+  it('copies validated permission fields before async persistence and ignores toJSON', async () => {
+    const store = fixture.store();
+    const session = await makeSession();
+    expect(await store.createSession(session)).toBe(true);
+    const scope = {
+      tenantId: session.tenantId,
+      sessionHash: session.sessionHash,
+      githubUserId: session.githubUserId,
+    };
+    const refresh = await store.beginPermissionRefresh!(scope);
+    const repo = { ...refresh!.repositories[0]!, toJSON: () => ({ fullName: 'attacker/repo' }) };
+    const submitted = [repo];
+    const completion = store.completePermissionRefresh!({
+      ...scope,
+      refreshId: refresh!.refreshId,
+      repositories: submitted,
+    });
+    repo.fullName = 'attacker/repo';
+    submitted.length = 0;
+    expect(await completion).toBe(true);
+    expect((await store.permissionSnapshot!(scope))?.repositories).toEqual(refresh!.repositories);
+  });
+
+  it('does not revive a previous snapshot after an eligibility read fails', async () => {
+    const store = fixture.store();
+    const session = await makeSession();
+    expect(await store.createSession(session)).toBe(true);
+    const scope = {
+      tenantId: session.tenantId,
+      sessionHash: session.sessionHash,
+      githubUserId: session.githubUserId,
+    };
+    const first = await store.beginPermissionRefresh!(scope);
+    expect(await store.completePermissionRefresh!({ ...scope, ...first! })).toBe(true);
+    expect((await store.permissionSnapshot!(scope))?.repositories).toEqual(first!.repositories);
+    const rename = (name: string) =>
+      fixture.admin.query(`UPDATE "${fixture.schema}".repositories SET full_name=$1 WHERE id=$2`, [
+        name,
+        fixture.repositoryA,
+      ]);
+    try {
+      await rename('invalid-candidate-name');
+      await expect(store.beginPermissionRefresh!(scope)).rejects.toThrow(
+        'Identity session unavailable',
+      );
+    } finally {
+      await rename('tenant-a/repo-a');
+    }
+    expect(await store.permissionSnapshot!(scope)).toBeNull();
+  });
+
+  it('commits snapshot invalidation when the eligible repository budget overflows', async () => {
+    const store = fixture.store();
+    const session = await makeSession();
+    expect(await store.createSession(session)).toBe(true);
+    const scope = {
+      tenantId: session.tenantId,
+      sessionHash: session.sessionHash,
+      githubUserId: session.githubUserId,
+    };
+    const refresh = await store.beginPermissionRefresh!(scope);
+    expect(
+      await store.completePermissionRefresh!({
+        ...scope,
+        refreshId: refresh!.refreshId,
+        repositories: refresh!.repositories,
+      }),
+    ).toBe(true);
+    try {
+      await fixture.admin.query(
+        `INSERT INTO "${fixture.schema}".repositories(tenant_id,organization_id,installation_id,github_repo_id,full_name)
+        SELECT $1,$2,$3,1000000+n,'tenant-a/overflow-'||n FROM generate_series(1,1000) n`,
+        [fixture.tenantA, fixture.orgA, fixture.installationA],
+      );
+      await fixture.admin.query(
+        `INSERT INTO "${fixture.schema}".repository_installation_bindings(tenant_id,repository_id,installation_id,organization_id,app_namespace,github_app_id)
+        SELECT tenant_id,id,$3,organization_id,'review',8001 FROM "${fixture.schema}".repositories WHERE tenant_id=$1 AND organization_id=$2 AND github_repo_id BETWEEN 1000001 AND 1001000`,
+        [fixture.tenantA, fixture.orgA, fixture.installationA],
+      );
+      expect(await store.beginPermissionRefresh!(scope)).toBeNull();
+    } finally {
+      await fixture.admin.query(
+        `DELETE FROM "${fixture.schema}".repository_installation_bindings WHERE tenant_id=$1 AND repository_id IN (SELECT id FROM "${fixture.schema}".repositories WHERE tenant_id=$1 AND github_repo_id BETWEEN 1000001 AND 1001000)`,
+        [fixture.tenantA],
+      );
+      await fixture.admin.query(
+        `DELETE FROM "${fixture.schema}".repositories WHERE tenant_id=$1 AND github_repo_id BETWEEN 1000001 AND 1001000`,
+        [fixture.tenantA],
+      );
+    }
+    expect(await store.permissionSnapshot!(scope)).toBeNull();
+  }, 30_000);
+
   it('commits one-use app-qualified states and refuses conflicting retry/foreign tenant', async () => {
     const store = fixture.store();
     const state = {
@@ -416,6 +617,13 @@ describe.skipIf(!enabled)('identity store with real restricted PostgreSQL roles'
       );
       expect(await store.session(input.tenantId, input.sessionHash)).toBeNull();
       expect(
+        await store.beginPermissionRefresh!({
+          tenantId: input.tenantId,
+          sessionHash: input.sessionHash,
+          githubUserId: input.githubUserId,
+        }),
+      ).toBeNull();
+      expect(
         await store.refreshSession({
           tenantId: input.tenantId,
           sessionHash: input.sessionHash,
@@ -568,10 +776,47 @@ describe.skipIf(!enabled)('identity store with real restricted PostgreSQL roles'
       githubRepoId: '101',
       fullName: 'tenant-a/repo-a',
     };
+    const scope = {
+      tenantId: input.tenantId,
+      sessionHash: input.sessionHash,
+      githubUserId: input.githubUserId,
+    };
+    expect(await store.reviews(request)).toEqual({ allowed: false, reviews: [] });
+    const refresh = await store.beginPermissionRefresh!(scope);
+    expect(
+      await store.completePermissionRefresh!({
+        ...scope,
+        refreshId: refresh!.refreshId,
+        repositories: refresh!.repositories,
+      }),
+    ).toBe(true);
     expect(await store.reviews(request)).toEqual({
       allowed: true,
       reviews: [{ id: seeded.runId, headSha: seeded.headSha, status: 'admitted', decision: null }],
     });
+    // An earlier authorization cannot survive a failed subsequent refresh.
+    const nextRefresh = await store.beginPermissionRefresh!(scope);
+    expect(await store.reviews(request)).toEqual({ allowed: false, reviews: [] });
+    expect(
+      await store.completePermissionRefresh!({
+        ...scope,
+        refreshId: nextRefresh!.refreshId,
+        repositories: nextRefresh!.repositories,
+      }),
+    ).toBe(true);
+    await fixture.admin.query(
+      `UPDATE "${fixture.schema}".identity_sessions SET permission_observed_at=statement_timestamp()-interval '5 minutes' WHERE id=$1`,
+      [input.id],
+    );
+    expect(await store.reviews(request)).toEqual({ allowed: false, reviews: [] });
+    const currentRefresh = await store.beginPermissionRefresh!(scope);
+    expect(
+      await store.completePermissionRefresh!({
+        ...scope,
+        refreshId: currentRefresh!.refreshId,
+        repositories: currentRefresh!.repositories,
+      }),
+    ).toBe(true);
     for (const changed of [
       { githubUserId: '2002' },
       { githubRepoId: '202' },
@@ -583,18 +828,6 @@ describe.skipIf(!enabled)('identity store with real restricted PostgreSQL roles'
         allowed: false,
         reviews: [],
       });
-    const grant = await fixture.admin.query<{ role_id: string }>(
-      `DELETE FROM "${fixture.schema}".member_roles WHERE tenant_id=$1 AND member_id=$2 RETURNING role_id`,
-      [fixture.tenantA, fixture.memberA],
-    );
-    try {
-      expect(await store.reviews(request)).toEqual({ allowed: false, reviews: [] });
-    } finally {
-      await fixture.admin.query(
-        `INSERT INTO "${fixture.schema}".member_roles(tenant_id,member_id,role_id) VALUES($1,$2,$3)`,
-        [fixture.tenantA, fixture.memberA, grant.rows[0]!.role_id],
-      );
-    }
     await fixture.admin.query(
       `UPDATE "${fixture.schema}".repositories SET archived=true WHERE id=$1`,
       [fixture.repositoryA],
@@ -607,6 +840,21 @@ describe.skipIf(!enabled)('identity store with real restricted PostgreSQL roles'
         [fixture.repositoryA],
       );
     }
+    expect((await store.reviews(request)).allowed).toBe(true);
+    const grant = await fixture.admin.query<{ role_id: string }>(
+      `DELETE FROM "${fixture.schema}".member_roles WHERE tenant_id=$1 AND member_id=$2 RETURNING role_id`,
+      [fixture.tenantA, fixture.memberA],
+    );
+    try {
+      expect(await store.reviews(request)).toEqual({ allowed: false, reviews: [] });
+    } finally {
+      await fixture.admin.query(
+        `INSERT INTO "${fixture.schema}".member_roles(tenant_id,member_id,role_id) VALUES($1,$2,$3)`,
+        [fixture.tenantA, fixture.memberA, grant.rows[0]!.role_id],
+      );
+    }
+    // Re-granting the same role cannot restore the previous membership fingerprint.
+    expect(await store.reviews(request)).toEqual({ allowed: false, reviews: [] });
   });
 
   it('refuses extra read/write and column-only grants, including broad session UPDATE', async () => {
@@ -632,7 +880,7 @@ describe.skipIf(!enabled)('identity store with real restricted PostgreSQL roles'
     }
     // Restore only the allowed column grants after the table UPDATE revocation.
     await fixture.admin.query(
-      `GRANT UPDATE(session_hash,csrf_hash,privilege_fingerprint,last_seen_at) ON "${fixture.schema}".identity_sessions TO identity_service`,
+      `GRANT UPDATE(session_hash,csrf_hash,privilege_fingerprint,last_seen_at,permission_refresh_id,permission_observed_at,permission_repositories) ON "${fixture.schema}".identity_sessions TO identity_service`,
     );
     expect(
       (await store.member({ tenantId: fixture.tenantA, githubUserId: '1001' }))?.memberId,

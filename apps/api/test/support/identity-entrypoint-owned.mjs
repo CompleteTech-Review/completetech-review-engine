@@ -241,6 +241,16 @@ try {
         userCount++;
         return json(response, { id: 1001, login: 'alice' });
       }
+      if (incoming.url === '/user/installations?per_page=100&page=1')
+        return json(response, {
+          total_count: 1,
+          installations: [{ id: 101, app_id: 8001, suspended_at: null }],
+        });
+      if (incoming.url === '/user/installations/101/repositories?per_page=100&page=1')
+        return json(response, {
+          total_count: 1,
+          repositories: [{ id: 101, full_name: 'tenant-a/repo-a', permissions: { pull: true } }],
+        });
       assert.equal(incoming.url, '/repos/tenant-a/repo-a');
       repositoryCount++;
       json(response, { id: 101, full_name: 'tenant-a/repo-a', permissions: { pull: true } });

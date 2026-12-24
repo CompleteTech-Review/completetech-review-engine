@@ -58,6 +58,8 @@ export {
   type IdentityOAuthState,
   type IdentitySessionRecord,
   type IdentityMembership,
+  type IdentityPermissionRepository,
+  type IdentityPermissionScope,
   type IdentityCreateSession,
 } from './identity-session-store.js';
 export {

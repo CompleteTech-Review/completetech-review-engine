@@ -28,7 +28,12 @@ globalThis.fetch = (input, options) => {
     (original.origin === 'https://github.com' &&
       original.pathname === '/login/oauth/access_token') ||
       (original.origin === 'https://api.github.com' &&
-        ['/user', '/repos/tenant-a/repo-a'].includes(original.pathname)),
+        [
+          '/user',
+          '/user/installations',
+          '/user/installations/101/repositories',
+          '/repos/tenant-a/repo-a',
+        ].includes(original.pathname)),
   );
   return fetch(`${destination.origin}${original.pathname}${original.search}`, options);
 };

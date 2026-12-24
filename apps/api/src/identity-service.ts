@@ -3,9 +3,11 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type {
   AuthorizationAuditStore,
   IdentityMembership,
+  IdentityPermissionScope,
   IdentitySessionRecord,
   IdentitySessionStore,
 } from '@ctr/db';
+import { PermissionSnapshotSchema, permissionSnapshotRepositories } from '@ctr/core';
 import type { AuthorizationOptions, VerifiedPrincipal } from './authorization.js';
 import type { IdentityCipher } from './identity-crypto.js';
 import type { createGitHubUserClient } from './github-user-client.js';
@@ -29,16 +31,22 @@ interface SessionCookie {
   readonly csrf: string;
   readonly expiresAt: number;
 }
+type BegunRefresh = Awaited<
+  ReturnType<NonNullable<IdentitySessionStore['beginPermissionRefresh']>>
+>;
 interface RequestIdentity {
   readonly cookie: SessionCookie;
   readonly session: IdentitySessionRecord;
   readonly user: { readonly id: string; readonly login: string };
   readonly membership: IdentityMembership | null;
+  readonly refresh?: { readonly sessionHash: string; readonly begun: BegunRefresh };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NONCE = /^[A-Za-z0-9_-]{43}$/;
 const STATE_MS = 5 * 60_000;
+const SNAPSHOT_MS = 5 * 60_000;
+const OPERATION_MS = 8000;
 const SESSION_MS = 8 * 60 * 60_000;
 const READ_ROLES = new Set([
   'platform_operator',
@@ -99,6 +107,16 @@ export function createIdentityService(options: IdentityServiceOptions) {
   const stateName = `__Host-ctr_${options.appNamespace}_oauth`;
   const contexts = new WeakMap<FastifyRequest, RequestIdentity>();
   const updates = new WeakMap<FastifyRequest, string[]>();
+  const pendingInvalidations = new WeakMap<FastifyRequest, string>();
+  const denialPrefix = (cookie: SessionCookie) =>
+    `__Host-ctr_${options.appNamespace}_unavailable_${hash(`unavailable|${cookie.secret}`)}_`;
+  const denials = (request: FastifyRequest, cookie: SessionCookie) => {
+    const prefix = denialPrefix(cookie);
+    return (request.headers.cookie ?? '')
+      .split(';')
+      .map((part) => part.split('=')[0]!.trim())
+      .filter((name) => name.startsWith(prefix) && NONCE.test(name.slice(prefix.length)));
+  };
   const active = new Set<AbortController>();
   const resolvers = new Set<AbortController>();
   const pending = new Set<Promise<unknown>>();
@@ -169,6 +187,129 @@ export function createIdentityService(options: IdentityServiceOptions) {
     if (closed || signal.aborted) throw new Error('Identity unavailable');
   };
 
+  const scopeFor = (cookie: SessionCookie): IdentityPermissionScope => ({
+    tenantId: cookie.tenantId,
+    sessionHash: hash(cookie.secret),
+    githubUserId: cookie.githubUserId,
+  });
+  const unavailable = () => ({ state: 'unavailable' as const, repositories: [] });
+
+  async function snapshot(request: FastifyRequest, cookie: SessionCookie, signal: AbortSignal) {
+    if (!options.store.permissionSnapshot) return unavailable();
+    const stored = await options.store.permissionSnapshot(scopeFor(cookie), signal);
+    requireActive(signal);
+    const now = Date.now();
+    if (!stored || stored.expiresAtMs - stored.observedAtMs > SNAPSHOT_MS) return unavailable();
+    const refreshed = contexts.get(request)?.refresh?.begun;
+    if (refreshed ? refreshed.refreshId !== stored.refreshId : denials(request, cookie).length > 0)
+      return unavailable();
+    const scope = {
+      tenantId: cookie.tenantId,
+      sessionId: cookie.sessionId,
+      githubUserId: cookie.githubUserId,
+      appNamespace: options.appNamespace,
+      githubAppId: options.githubAppId,
+    };
+    const parsed = PermissionSnapshotSchema.safeParse({
+      state: 'ready',
+      scope,
+      observedAtMs: stored.observedAtMs,
+      expiresAtMs: stored.expiresAtMs,
+      repositories: stored.repositories.map(({ repositoryId, installationId }) => ({
+        repositoryId,
+        installationId,
+      })),
+    });
+    if (!parsed.success || now < stored.observedAtMs || now >= stored.expiresAtMs)
+      return unavailable();
+    const allowed = permissionSnapshotRepositories(parsed.data, scope, now);
+    const ids = new Set(
+      allowed.map(({ repositoryId, installationId }) => `${repositoryId}|${installationId}`),
+    );
+    return {
+      state: 'ready' as const,
+      observedAtMs: stored.observedAtMs,
+      expiresAtMs: stored.expiresAtMs,
+      repositories: stored.repositories.filter(({ repositoryId, installationId }) =>
+        ids.has(`${repositoryId}|${installationId}`),
+      ),
+    };
+  }
+
+  async function refreshPermissions(
+    cookie: SessionCookie,
+    token: string,
+    signal: AbortSignal,
+    started?: { readonly sessionHash: string; readonly begun: BegunRefresh },
+  ) {
+    const { beginPermissionRefresh, completePermissionRefresh } = options.store;
+    if (!beginPermissionRefresh) return false;
+    const scope = scopeFor(cookie);
+    // Beginning a refresh invalidates any earlier observation before contacting GitHub.
+    const begun = started
+      ? started.sessionHash === scope.sessionHash
+        ? started.begun
+        : null
+      : await beginPermissionRefresh.call(options.store, scope, signal);
+    requireActive(signal);
+    if (!begun || !completePermissionRefresh || !options.client.accessibleRepositories)
+      return false;
+    const installations = [...new Set(begun.repositories.map((item) => item.githubInstallationId))];
+    const remote = await options.client.accessibleRepositories(
+      token,
+      options.githubAppId,
+      installations,
+      signal,
+    );
+    requireActive(signal);
+    const visible = begun.repositories.filter((candidate) =>
+      remote.some(
+        (item) =>
+          item.githubInstallationId === candidate.githubInstallationId &&
+          item.githubRepoId === candidate.githubRepoId &&
+          item.fullName.toLowerCase() === candidate.fullName.toLowerCase(),
+      ),
+    );
+    return completePermissionRefresh.call(
+      options.store,
+      { ...scope, refreshId: begun.refreshId, repositories: visible },
+      signal,
+    );
+  }
+
+  // The optional lookup must not consume the time left to issue the session cookie.
+  // Keep stalled providers bounded and tracked for shutdown, even after login returns.
+  let loginRefreshes = 0;
+  async function refreshAtLogin(
+    cookie: SessionCookie,
+    token: string,
+    parent: AbortSignal,
+    deadline: number,
+  ) {
+    const remaining = deadline - performance.now();
+    if (remaining <= 0 || loginRefreshes >= 16) return;
+    const timer = new AbortController();
+    const signal = AbortSignal.any([parent, timer.signal]);
+    const timeout = setTimeout(() => timer.abort(), remaining);
+    const stopped = new Promise<void>((resolve) => {
+      signal.addEventListener('abort', () => resolve(), { once: true });
+    });
+    loginRefreshes++;
+    const work = refreshPermissions(cookie, token, signal)
+      .catch(() => false)
+      .finally(() => {
+        loginRefreshes--;
+        pending.delete(work);
+      });
+    pending.add(work);
+    try {
+      await Promise.race([work, stopped]);
+    } finally {
+      clearTimeout(timeout);
+      timer.abort();
+    }
+  }
+
   const resolveIdentity: NonNullable<AuthorizationOptions['resolve']> = async (request, signal) => {
     if (closed || signal.aborted) throw new Error('Identity unavailable');
     const cookie = decodeSession(request);
@@ -185,6 +326,27 @@ export function createIdentityService(options: IdentityServiceOptions) {
     ) {
       // A late response carrying an already-rotated cookie must not erase a newer cookie.
       return null;
+    }
+    // Invalidate before the provider lookup. The generation is reused by the
+    // handler so an older request cannot supersede a newer refresh.
+    let refresh: RequestIdentity['refresh'];
+    if (
+      request.method === 'POST' &&
+      request.routeOptions?.url === '/tenants/:tenantId/auth/repositories/refresh' &&
+      params(request).tenantId === cookie.tenantId &&
+      csrfAllowed(request, cookie, session)
+    ) {
+      // A failed write may leave any concurrent generation in storage.
+      // Retire only markers that arrived with this request. An earlier
+      // successful response cannot erase a later failure marker.
+      for (const name of denials(request, cookie)) setCookie(request, name, '', 0);
+      pendingInvalidations.set(request, denialPrefix(cookie) + nonce());
+      const begun = options.store.beginPermissionRefresh
+        ? await options.store.beginPermissionRefresh(scopeFor(cookie), signal)
+        : null;
+      if (begun) pendingInvalidations.delete(request);
+      requireActive(signal);
+      refresh = { sessionHash, begun };
     }
     const token = options.cipher.open(
       'oauth_token',
@@ -255,6 +417,18 @@ export function createIdentityService(options: IdentityServiceOptions) {
         remote.id === membership.repository.githubRepoId &&
         remote.fullName.toLowerCase() === membership.repository.fullName.toLowerCase();
     }
+    if (canRead && membership.repository) {
+      const current = await snapshot(request, nextCookie, signal);
+      canRead =
+        current.state === 'ready' &&
+        current.repositories.some(
+          (item) =>
+            item.repositoryId === membership.repository!.id &&
+            item.installationId === membership.repository!.installationId &&
+            item.githubRepoId === membership.repository!.githubRepoId &&
+            item.fullName.toLowerCase() === membership.repository!.fullName.toLowerCase(),
+        );
+    }
     if (signal.aborted) throw new Error('Identity unavailable');
     contexts.set(request, {
       cookie: nextCookie,
@@ -266,6 +440,7 @@ export function createIdentityService(options: IdentityServiceOptions) {
       },
       user,
       membership,
+      ...(refresh ? { refresh } : {}),
     });
     const principal: VerifiedPrincipal = {
       tenantId: cookie.tenantId,
@@ -303,7 +478,7 @@ export function createIdentityService(options: IdentityServiceOptions) {
     const controller = new AbortController();
     active.add(controller);
     const abort = () => controller.abort();
-    const timer = setTimeout(abort, 8000);
+    const timer = setTimeout(abort, OPERATION_MS);
     request.raw.once('aborted', abort);
     reply.raw.once('close', abort);
     let rejectAbort: () => void = () => {};
@@ -341,6 +516,8 @@ export function createIdentityService(options: IdentityServiceOptions) {
     if (registered || closed) throw new Error('Identity unavailable');
     registered = true;
     app.addHook('onSend', async (request, reply, payload) => {
+      const blocked = pendingInvalidations.get(request);
+      if (blocked) setCookie(request, blocked, '1', SNAPSHOT_MS);
       const cookies = updates.get(request);
       if (cookies?.length) {
         const previous = reply.getHeader('set-cookie');
@@ -428,6 +605,7 @@ export function createIdentityService(options: IdentityServiceOptions) {
     app.get('/auth/github/callback', publicOptions, async (request, reply) => {
       setCookie(request, stateName, '', 0);
       try {
+        const refreshDeadline = performance.now() + OPERATION_MS - 1000;
         const result = await operation(request, reply, async (signal) => {
           const rawCookie = cookieValue(request, stateName);
           const query = request.query as Record<string, unknown>;
@@ -550,6 +728,8 @@ export function createIdentityService(options: IdentityServiceOptions) {
             csrf,
             expiresAt: absoluteExpiresAt,
           };
+          await refreshAtLogin(sessionCookie, token.accessToken, signal, refreshDeadline);
+          requireActive(signal);
           setCookie(
             request,
             sessionName,
@@ -575,6 +755,61 @@ export function createIdentityService(options: IdentityServiceOptions) {
         const context = contexts.get(request);
         if (!context) return reply.code(503).send({ error: 'identity_unavailable' });
         return { tenantId: context.cookie.tenantId, user: context.user, csrf: context.cookie.csrf };
+      },
+    );
+    const publicSnapshot = (value: Awaited<ReturnType<typeof snapshot>>) =>
+      value.state === 'ready'
+        ? {
+            ...value,
+            repositories: value.repositories.map(({ repositoryId, fullName }) => ({
+              repositoryId,
+              fullName,
+            })),
+          }
+        : value;
+    app.get(
+      '/tenants/:tenantId/auth/repositories',
+      {
+        logLevel: 'silent',
+        config: { authorization: { kind: 'protected', action: 'session', target } },
+      },
+      async (request, reply) => {
+        const context = contexts.get(request);
+        if (!context) return reply.code(503).send({ error: 'identity_unavailable' });
+        try {
+          return publicSnapshot(
+            await operation(request, reply, (signal) => snapshot(request, context.cookie, signal)),
+          );
+        } catch {
+          return unavailable();
+        }
+      },
+    );
+    app.post(
+      '/tenants/:tenantId/auth/repositories/refresh',
+      {
+        logLevel: 'silent',
+        bodyLimit: 1024,
+        config: { authorization: { kind: 'protected', action: 'session', target } },
+      },
+      async (request, reply) => {
+        const context = contexts.get(request);
+        if (!context) return reply.code(503).send({ error: 'identity_unavailable' });
+        try {
+          return await operation(request, reply, async (signal) => {
+            const token = options.cipher.open(
+              'oauth_token',
+              `${appContext}|${context.cookie.tenantId}|${context.session.id}|${context.user.id}`,
+              context.session.encryptedToken,
+            );
+            if (!(await refreshPermissions(context.cookie, token, signal, context.refresh)))
+              return unavailable();
+            requireActive(signal);
+            return publicSnapshot(await snapshot(request, context.cookie, signal));
+          });
+        } catch {
+          return unavailable();
+        }
       },
     );
     app.post(

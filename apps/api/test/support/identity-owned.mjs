@@ -30,6 +30,7 @@ let service;
 let stage = 'setup';
 let providerFailure;
 let remoteRead = true;
+let listingAvailable = true;
 let remoteUser = true;
 let exchangeCount = 0;
 let readCount = 0;
@@ -187,6 +188,24 @@ try {
           remoteUser ? { id: 1001, login: 'alice' } : {},
           remoteUser ? 200 : 401,
         );
+      if (incoming.url === '/user/installations?per_page=100&page=1') {
+        if (!listingAvailable) return send(response, {}, 503);
+        return send(response, {
+          total_count: 2,
+          installations: [
+            { id: 101, app_id: 8001, suspended_at: null },
+            { id: 202, app_id: 8001, suspended_at: null },
+          ],
+        });
+      }
+      if (incoming.url === '/user/installations/101/repositories?per_page=100&page=1')
+        return send(response, {
+          total_count: 2,
+          repositories: [
+            { id: 101, full_name: 'tenant-a/repo-a', permissions: { pull: remoteRead } },
+            { id: 303, full_name: 'tenant-a/unbound', permissions: { pull: true } },
+          ],
+        });
       assert.equal(incoming.url, '/repos/tenant-a/repo-a');
       send(response, { id: 101, full_name: 'tenant-a/repo-a', permissions: { pull: remoteRead } });
     })().catch(() => {
@@ -235,6 +254,33 @@ try {
   assert.equal(encrypted.rows.length, 1);
   assert.notEqual(encrypted.rows[0].encrypted_token, accessToken);
   assert.equal(JSON.stringify(encrypted.rows).includes(accessToken), false);
+  const listPath = `/tenants/${fixture.tenantA}/auth/repositories`;
+  const listHeaders = { cookie: signed.session };
+  const listed = await call('GET', listPath, listHeaders);
+  assert.equal(listed.status, 200);
+  assert.equal(listed.headers['cache-control'], 'no-store');
+  const initial = JSON.parse(listed.body);
+  assert.equal(initial.state, 'ready');
+  assert.equal(initial.expiresAtMs - initial.observedAtMs, 300_000);
+  assert.deepEqual(initial.repositories, [
+    { repositoryId: fixture.repositoryA, fullName: 'tenant-a/repo-a' },
+  ]);
+  const csrf = JSON.parse(
+    (await call('GET', `/tenants/${fixture.tenantA}/auth/session`, listHeaders)).body,
+  ).csrf;
+  const refresh = () =>
+    call('POST', listPath + '/refresh', { ...listHeaders, origin, 'x-ctr-csrf': csrf });
+  assert.equal((await call('POST', listPath + '/refresh', { ...listHeaders, origin })).status, 403);
+  listingAvailable = false;
+  assert.deepEqual(JSON.parse((await refresh()).body), { state: 'unavailable', repositories: [] });
+  assert.deepEqual(JSON.parse((await call('GET', listPath, listHeaders)).body), {
+    state: 'unavailable',
+    repositories: [],
+  });
+  assert.equal((await call('GET', reviewPath, listHeaders)).status, 403);
+  assert.equal(readCount, 0);
+  listingAvailable = true;
+  assert.deepEqual(JSON.parse((await refresh()).body).repositories, initial.repositories);
   const view = await call('GET', reviewPath, { cookie: signed.session });
   assert.equal(view.status, 200);
   assert.equal(view.headers['cache-control'], 'no-store');
