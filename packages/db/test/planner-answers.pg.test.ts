@@ -83,6 +83,44 @@ describe.skipIf(!enabled)('planner interview answers on PostgreSQL', () => {
         liveCommentHash: plannerHash(hidden),
       }),
     ).rejects.toMatchObject({ reason: 'invalid_input' });
+    for (const hiddenBlock of [
+      `<!--\n${body}\n-->`,
+      `\`\`\`\n${body}\n\`\`\``,
+      `~~~\n${body}\n~~~`,
+      body
+        .split('\n')
+        .map((line) => `    ${line}`)
+        .join('\n'),
+      `${body}\n===`,
+      `${body}\n=`,
+      `${body}\n--`,
+    ]) {
+      await expect(
+        fixture.store.registerInterviewRound({
+          ...registration,
+          body: hiddenBlock,
+          bodyHash: plannerHash(hiddenBlock),
+          liveCommentHash: plannerHash(hiddenBlock),
+        }),
+      ).rejects.toMatchObject({ reason: 'invalid_input' });
+    }
+    const markedOptionBody = body.replace('5A Alpha', '5A Al*pha*');
+    await expect(
+      fixture.store.registerInterviewRound({
+        ...registration,
+        body: markedOptionBody,
+        bodyHash: plannerHash(markedOptionBody),
+        liveCommentHash: plannerHash(markedOptionBody),
+        questions: registration.questions.map((q, i) =>
+          i
+            ? q
+            : {
+                ...q,
+                options: q.options.map((o) => (o.key === 'A' ? { ...o, text: 'Al*pha*' } : o)),
+              },
+        ),
+      }),
+    ).rejects.toMatchObject({ reason: 'invalid_input' });
     await expect(
       fixture.store.registerInterviewRound({ ...registration, sessionKey: 'bad\ud800' }),
     ).rejects.toMatchObject({ reason: 'invalid_input' });

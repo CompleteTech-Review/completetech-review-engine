@@ -104,11 +104,23 @@ App identity. It does not create or edit the comment. The round JSON has this sh
 }
 ```
 
-One to three questions and two to 26 options per question are supported. Each question
-has exactly one visible plain-text line `Question <number>: <prompt>` immediately
-followed by its option lines in key order. Each option has exactly one baseline line
-`- [ ] <question><option> <text>`; option keys are uppercase letters. An edit can change only these checkbox markers and must check
-exactly one option for every question. The durable transaction retains accepted
+Register one to three questions in position order. Each question has exactly one
+visible line `Question <number>: <prompt>` followed immediately by two to 26
+lines of the form `- [ ] <question><option> <text>` in uppercase option-key order.
+Other question headers and extra options for those numbers are rejected.
+
+Use UTF-8 and LF line breaks, with at most 65,536 bytes in the entire comment.
+The whole comment must be plain text so that an HTML comment or code fence cannot
+hide the questions. Empty lines are allowed outside a question and its options.
+Avoid indentation, trailing whitespace, doubled spaces, control or format characters,
+Unicode line and paragraph separators, and Markdown list or heading markers.
+The validator rejects asterisks, underscores, backticks, tildes, backslashes,
+angle brackets, ampersands and hash signs. Square brackets are reserved for the
+checkbox markers `- [ ] `, `- [x] ` and `- [X] `. These restrictions also apply to
+the prompt and option text.
+
+An edit may change only the registered markers and must check exactly one option
+per question. Other task checkboxes must stay unchanged. The transaction retains accepted
 choices and audits rejected or unavailable attempts. It rechecks the current session,
 registered round, signed delivery, latest acquisition fence, live bot comment and
 the editing sender's current repository permission. The sender is taken from the

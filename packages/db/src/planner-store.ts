@@ -601,19 +601,37 @@ function interviewChoices(
   }
   return seen.size === expected.size ? choices : null;
 }
+// Only plain visible text is admitted. HTML, Markdown formatting, controls,
+// repeated spaces, and hidden directional or line-formatting characters could
+// make the rendered comment differ from its registered question and options.
+function plainInterviewText(text: string): boolean {
+  return (
+    text.length > 0 &&
+    text.trim() === text &&
+    !/ {2}|[\p{Cc}\p{Cf}\p{Zl}\p{Zp}*_`~\\<>[\]&#]/u.test(text)
+  );
+}
+function plainInterviewLine(line: string): boolean {
+  if (line === '') return true;
+  // Background checkboxes remain visible and immutable in answer edits.
+  if (/^- \[[ xX]\] /u.test(line)) return plainInterviewText(line.slice(6));
+  // Reject Markdown list markers and setext headings as well as indentation.
+  return plainInterviewText(line) && !/^(?:[-+] |[0-9]+[.)] |[-= ]+$)/u.test(line);
+}
 // The structured question is the text people actually see above its options.
-// Keep this representation plain so Markdown cannot hide or alter the prompt.
+// A deliberately narrow whole-document format excludes enclosing hidden blocks.
 function validInterviewBaseline(
   body: string,
   questions: readonly PlannerInterviewQuestionInput[],
 ): boolean {
   const lines = body.split('\n');
+  if (!lines.every(plainInterviewLine)) return false;
   const expectedPrompts = new Set<string>();
   let previous = -1;
   for (const q of [...questions].sort((a, b) => a.position - b.position)) {
     if (
-      q.prompt.trim() !== q.prompt ||
-      / {2}|[\p{Cc}\p{Cf}\p{Zl}\p{Zp}*_`~\\<>[\]&#]/u.test(q.prompt)
+      !plainInterviewText(q.prompt) ||
+      !q.options.every((option) => plainInterviewText(option.text))
     )
       return false;
     const prompt = `Question ${q.question}: ${q.prompt}`;
