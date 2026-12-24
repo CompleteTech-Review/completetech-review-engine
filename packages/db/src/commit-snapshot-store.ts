@@ -421,8 +421,27 @@ export function openCommitSnapshotStore(
                 if (!developerMock) return;
                 // A reference credential may hold only the ledger capabilities needed
                 // to reserve, never the ability to mint balance or release the hold.
-                const permissions = await queries.query<{ safe: boolean }>(`SELECT
-                  NOT pg_catalog.has_table_privilege(current_user, 'usage_ledger_accounts', 'INSERT,UPDATE,DELETE')
+                const permissions = await queries.query<{
+                  safe: boolean;
+                }>(`WITH RECURSIVE ancestors(oid, path, depth, cascades) AS (
+                  SELECT 'usage_reservations'::regclass::oid, ARRAY['usage_reservations'::regclass::oid], 0, true
+                  UNION ALL
+                  SELECT c.confrelid, a.path || c.confrelid, a.depth + 1,
+                    a.cascades AND c.confdeltype = 'c'
+                  FROM ancestors a JOIN pg_catalog.pg_constraint c ON c.conrelid = a.oid AND c.contype = 'f'
+                  WHERE a.depth < 16 AND NOT c.confrelid = ANY(a.path)
+                )
+                SELECT
+                  -- DELETE follows only cascading FKs. TRUNCATE ... CASCADE follows
+                  -- references regardless of ON DELETE. Include indirect parents.
+                  NOT EXISTS (SELECT 1 FROM ancestors a WHERE
+                    (a.cascades AND pg_catalog.has_table_privilege(current_user, a.oid, 'DELETE'))
+                    OR pg_catalog.has_table_privilege(current_user, a.oid, 'TRUNCATE'))
+                  -- Never silently accept an unexpectedly deeper dependency graph.
+                  AND NOT EXISTS (SELECT 1 FROM ancestors a JOIN pg_catalog.pg_constraint c
+                    ON c.conrelid=a.oid AND c.contype='f'
+                    WHERE a.depth=16 AND NOT c.confrelid=ANY(a.path))
+                  AND NOT pg_catalog.has_table_privilege(current_user, 'usage_ledger_accounts', 'INSERT,UPDATE,DELETE')
                   AND NOT pg_catalog.has_any_column_privilege(current_user, 'usage_ledger_accounts', 'INSERT')
                   AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute col
                     WHERE col.attrelid='usage_ledger_accounts'::regclass AND col.attnum>0 AND NOT col.attisdropped

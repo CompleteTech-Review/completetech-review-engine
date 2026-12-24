@@ -1629,6 +1629,119 @@ try {
       );
     }
   }
+  // Reservation parents include run and ledger ancestry. PostgreSQL role
+  // membership is rejected by the tenant pool; PUBLIC also confers inherited
+  // privileges and must be rejected by the admission capability check.
+  const unrelatedDelete = await fixture.postgres.admin.query(
+    `SELECT pg_catalog.has_table_privilege('snapshot_admission_service',$1::regclass,'DELETE') AS granted`,
+    [fixture.table('review_workflow_handoffs')],
+  );
+  assert.equal(unrelatedDelete.rows[0].granted, true);
+  for (const [table, privilege, recipient] of [
+    ['review_runs', 'DELETE', 'snapshot_admission_service'],
+    ['commit_snapshots', 'TRUNCATE', 'snapshot_admission_service'],
+    ['repositories', 'DELETE', 'snapshot_admission_service'],
+    ['billing_accounts', 'DELETE', 'snapshot_admission_service'],
+    ['tenants', 'DELETE', 'snapshot_admission_service'],
+    ['review_runs', 'DELETE', 'PUBLIC'],
+    ['repositories', 'DELETE', 'PUBLIC'],
+    ['review_runs', 'TRUNCATE', 'snapshot_admission_service'],
+    ['billing_accounts', 'TRUNCATE', 'snapshot_admission_service'],
+    ['review_runs', 'TRUNCATE', 'PUBLIC'],
+  ]) {
+    const hasPrivilege = async () =>
+      (
+        await fixture.postgres.admin.query(
+          `SELECT pg_catalog.has_table_privilege('snapshot_admission_service',$1::regclass,$2) AS granted`,
+          [fixture.table(table), privilege],
+        )
+      ).rows[0].granted;
+    assert.equal(await hasPrivilege(), false);
+    await fixture.postgres.admin.query(
+      `GRANT ${privilege} ON ${fixture.table(table)} TO ${recipient}`,
+    );
+    try {
+      assert.equal(await hasPrivilege(), true);
+      const requestsBeforeDenial = requests;
+      await assert.rejects(
+        developerService.admit(input(developer)),
+        {
+          reason: 'admission_failed',
+        },
+        `${recipient} ${privilege} ${table} must fail closed`,
+      );
+      assert.equal(requests, requestsBeforeDenial);
+    } finally {
+      await fixture.postgres.admin.query(
+        `REVOKE ${privilege} ON ${fixture.table(table)} FROM ${recipient}`,
+      );
+    }
+    assert.equal(await hasPrivilege(), false);
+  }
+  await fixture.postgres.admin.query(`CREATE ROLE developer_cascade_parent NOLOGIN`);
+  await fixture.postgres.admin.query(
+    `GRANT DELETE ON ${fixture.table('review_runs')} TO developer_cascade_parent`,
+  );
+  await fixture.postgres.admin.query(
+    'GRANT developer_cascade_parent TO snapshot_admission_service',
+  );
+  try {
+    const inherited = await fixture.postgres.admin.query(
+      `SELECT pg_catalog.has_table_privilege('snapshot_admission_service',$1::regclass,'DELETE') AS granted`,
+      [fixture.table('review_runs')],
+    );
+    assert.equal(inherited.rows[0].granted, true);
+    const requestsBeforeDenial = requests;
+    await assert.rejects(developerService.admit(input(developer)), { reason: 'admission_failed' });
+    assert.equal(requests, requestsBeforeDenial);
+  } finally {
+    await fixture.postgres.admin.query(
+      'REVOKE developer_cascade_parent FROM snapshot_admission_service',
+    );
+    await fixture.postgres.admin.query(
+      `REVOKE DELETE ON ${fixture.table('review_runs')} FROM developer_cascade_parent`,
+    );
+    await fixture.postgres.admin.query('DROP ROLE developer_cascade_parent');
+  }
+  // DELETE on the snapshot parent is RESTRICT, so it cannot cascade to the
+  // retained run/reservation and should not be mistaken for a cascade path.
+  await fixture.postgres.admin.query(
+    `GRANT DELETE ON ${fixture.table('commit_snapshots')} TO snapshot_admission_service`,
+  );
+  try {
+    assert.equal((await developerService.admit(input(developer))).runId, approved.admission.runId);
+  } finally {
+    await fixture.postgres.admin.query(
+      `REVOKE DELETE ON ${fixture.table('commit_snapshots')} FROM snapshot_admission_service`,
+    );
+  }
+  // A future unexpectedly deep FK graph must fail closed instead of being
+  // silently truncated. These tables live only in the disposable test schema.
+  for (let index = 17; index >= 0; index--) {
+    const parent =
+      index === 17
+        ? ''
+        : `REFERENCES ${fixture.table(`deep_parent_${index + 1}`)}(id) ON DELETE CASCADE`;
+    await fixture.postgres.admin.query(
+      `CREATE TABLE ${fixture.table(`deep_parent_${index}`)} (id integer PRIMARY KEY, parent integer ${parent})`,
+    );
+  }
+  await fixture.postgres.admin.query(
+    `ALTER TABLE ${fixture.table('tenants')} ADD COLUMN owned_deep_parent integer REFERENCES ${fixture.table('deep_parent_0')}(id) ON DELETE CASCADE`,
+  );
+  try {
+    const requestsBeforeDenial = requests;
+    await assert.rejects(developerService.admit(input(developer)), { reason: 'admission_failed' });
+    assert.equal(requests, requestsBeforeDenial);
+  } finally {
+    await fixture.postgres.admin.query(
+      `ALTER TABLE ${fixture.table('tenants')} DROP COLUMN owned_deep_parent`,
+    );
+    for (let index = 0; index <= 17; index++)
+      await fixture.postgres.admin.query(`DROP TABLE ${fixture.table(`deep_parent_${index}`)}`);
+  }
+  // Unrelated scoped deletes do not prevent an exact already-authorized replay.
+  assert.equal((await developerService.admit(input(developer))).runId, approved.admission.runId);
   const unrelated = await fixture.seedBinding();
   register(unrelated);
   await assert.rejects(service(unrelated, fixture.database, true).admit(input(unrelated)), {

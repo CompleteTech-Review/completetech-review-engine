@@ -120,6 +120,16 @@ this fixture. Review paths for other tenants do not acquire this developer permi
 This path establishes a local mock scenario, not paid billing, production identity
 integration, live provider accounting or a completed production review.
 
+The admission credential must also lack DELETE on every table whose deletion can cascade
+to a reservation, including review runs and their cascading parents, ledger accounts,
+billing accounts and tenants. It must lack TRUNCATE on reservations and every referenced
+ancestor, regardless of the foreign key's delete action. Admission checks effective
+privileges, including grants through PUBLIC, against the PostgreSQL foreign-key graph on
+each transaction before capture and again before admission. The traversal is cycle-aware
+and bounded to 16 edges; a deeper graph fails closed. Tenant database sessions separately
+reject role memberships and TRUNCATE on protected tables. A non-cascading DELETE privilege
+on an unrelated table is not by itself a denial.
+
 The limit assumes the admission and execution credentials cannot mutate quota evidence.
 The schema owner, superuser and other explicitly trusted maintenance principals can still
 alter or delete reservations or balances; they must preserve the fixture's retained history
