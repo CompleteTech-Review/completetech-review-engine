@@ -107,3 +107,34 @@ reuses a name. Reconciliation vacates an obsolete name to the reserved
 before assigning the current name. A name held by another organization or a
 binding to another installation is refused for operator resolution. This does
 not delete historical rows or reassign their numeric identities.
+
+## Operator-triggered signed delivery
+
+To reconcile a retained [installation delivery](https://docs.github.com/en/webhooks/webhook-events-and-payloads#installation)
+for a provisioned binding, add `webhookSecretPath` to a separate private profile for
+the same App. It must be an absolute path to the exact secret bytes, without an
+extra newline. That profile accepts only signed deliveries. The original
+profile without this field still supports `--delivery`.
+
+```sh
+ctr-installation-reconcile --config /private/signed.json \
+  --webhook-body /private/body --webhook-headers /private/headers.json
+```
+
+Use private, caller-owned regular files in a trusted directory. Preserve the
+raw body bytes and store exactly three strings in the headers JSON object,
+with lowercase names `x-github-event`, `x-github-delivery` and
+`x-hub-signature-256`. Use the original event name (`installation`), delivery
+UUID and signature. Reject duplicate fields when retaining the headers.
+Keep these files out of logs and source control.
+
+The [signature](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries)
+covers the body. The delivery ID and event header are transport metadata.
+The operator checks the App, installation and account IDs from the signed
+body against its scoped binding. A `created`, `deleted`, `suspend` or
+`unsuspend` action triggers a fresh GitHub read. The current authenticated
+observation determines the committed state. A different observation for
+an existing delivery ID conflicts with its immutable receipt.
+
+This command requires a provisioned control binding and a trusted operator.
+Automatic delivery, bootstrap provisioning and durable retries remain under #281.

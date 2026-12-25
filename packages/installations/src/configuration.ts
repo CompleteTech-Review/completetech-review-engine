@@ -14,11 +14,11 @@ export type InstallationConfiguration = Readonly<{
   app: 'review' | 'planner';
   clientId: string;
   privateKeyPath: string;
+  webhookSecretPath?: string;
 }>;
 
-export async function readInstallationConfiguration(
-  path: string,
-): Promise<InstallationConfiguration> {
+/** Read one private, caller-owned regular file without following a final symlink. */
+export async function readPrivateFile(path: string, maxBytes: number): Promise<Buffer> {
   if (typeof path !== 'string' || !path.startsWith('/') || path.length > 4096)
     throw new InstallationConfigurationError();
   let file;
@@ -28,7 +28,7 @@ export async function readInstallationConfiguration(
     if (
       !info.isFile() ||
       info.size < 1 ||
-      info.size > 16384 ||
+      info.size > maxBytes ||
       (info.mode & 0o077) !== 0 ||
       info.uid !== process.getuid?.()
     )
@@ -36,14 +36,45 @@ export async function readInstallationConfiguration(
     const buffer = Buffer.alloc(info.size + 1);
     const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
     if (bytesRead !== info.size) throw new InstallationConfigurationError();
-    const value: unknown = JSON.parse(
-      new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, bytesRead)),
-    );
+    return buffer.subarray(0, bytesRead);
+  } catch {
+    throw new InstallationConfigurationError();
+  } finally {
+    await file?.close().catch(() => {});
+  }
+}
+
+export async function readPrivateJson(path: string): Promise<Record<string, unknown>> {
+  try {
+    const buffer = await readPrivateFile(path, 16384);
+    const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buffer));
     if (!value || typeof value !== 'object' || Array.isArray(value))
       throw new InstallationConfigurationError();
-    const v = value as Record<string, unknown>;
+    return value as Record<string, unknown>;
+  } catch {
+    throw new InstallationConfigurationError();
+  }
+}
+
+export async function readInstallationConfiguration(
+  path: string,
+): Promise<InstallationConfiguration> {
+  const v = await readPrivateJson(path);
+  try {
+    const fields = [
+      'app',
+      'clientId',
+      'databaseUrl',
+      'privateKeyPath',
+      'schema',
+      'webhookSecretPath',
+    ];
     if (
-      Object.keys(v).sort().join(',') !== 'app,clientId,databaseUrl,privateKeyPath,schema' ||
+      Object.keys(v).some((key) => !fields.includes(key)) ||
+      (v.webhookSecretPath !== undefined &&
+        (typeof v.webhookSecretPath !== 'string' ||
+          !v.webhookSecretPath.startsWith('/') ||
+          v.webhookSecretPath.length > 4096)) ||
       (v.app !== 'review' && v.app !== 'planner') ||
       typeof v.clientId !== 'string' ||
       !/^[A-Za-z0-9_.]{1,128}$/.test(v.clientId) ||
@@ -63,12 +94,11 @@ export async function readInstallationConfiguration(
       app: v.app,
       clientId: v.clientId,
       privateKeyPath: v.privateKeyPath,
+      ...(v.webhookSecretPath === undefined ? {} : { webhookSecretPath: v.webhookSecretPath }),
       schema: v.schema,
       databaseUrl: v.databaseUrl,
     });
   } catch {
     throw new InstallationConfigurationError();
-  } finally {
-    await file?.close().catch(() => {});
   }
 }
