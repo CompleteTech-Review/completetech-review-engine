@@ -143,6 +143,7 @@ const serviceExclusions = [
   'test/replay-diagnostics.test.ts',
   'test/repository-inverses.test.ts',
   'test/review-execution-store.test.ts',
+  'test/review-transport-store.test.ts',
   'test/review-config-store.pg.test.ts',
   'test/review-lineage-pr.pg.test.ts',
   'test/review-lineage.pg.test.ts',

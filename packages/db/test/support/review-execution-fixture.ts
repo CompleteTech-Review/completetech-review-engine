@@ -26,6 +26,15 @@ export async function startReviewExecutionFixture() {
     await postgres.admin.query(
       `GRANT SELECT, INSERT ON ${table('review_execution_evidence')} TO mock_execution_service`,
     );
+    await postgres.admin.query(
+      `GRANT SELECT ON ${table('review_workflow_handoffs')} TO mock_execution_service`,
+    );
+    await postgres.admin.query(
+      `GRANT SELECT (reference_id,tenant_id,run_id) ON ${table('webhook_workflow_receipts')} TO mock_execution_service`,
+    );
+    await postgres.admin.query(
+      `GRANT SELECT, INSERT ON ${table('review_transport_outcomes')} TO mock_execution_service`,
+    );
     const url = new URL('postgresql://localhost/postgres');
     url.username = 'mock_execution_service';
     url.password = password;

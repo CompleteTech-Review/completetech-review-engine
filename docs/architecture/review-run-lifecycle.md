@@ -55,7 +55,10 @@ The unconfigured worker response lacks a persisted receipt and cannot establish
 this outcome. A completed evaluation with an incomplete decision retains its
 completed status.
 
-An abort that rolls back the transaction leaves no committed review outcome.
-Recording an authoritative service timeout or final cancellation after rollback,
-reconciling Temporal state across restarts and handling competing transport events
-remain open under #342.
+An aborted transaction leaves no execution receipt. The local reference worker
+[reconciles a verified service outcome](review-reconciliation.md) for a pinned
+Temporal run. If failure or cancellation wins the transaction, the review ends
+incomplete. If a committed decision already exists, the worker retains it and
+records the transport result separately. A missing service history or unverified
+run remains unresolved. Real service fault recovery still needs qualification
+under #342.

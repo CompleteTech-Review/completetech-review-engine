@@ -499,6 +499,20 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     { reference_id: id('webhook_outbox'), run_id: id('review_runs') },
     false,
   );
+  add(
+    'review_transport_outcomes',
+    {
+      review_run_id: id('review_runs'),
+      temporal_run_id: id('temporal-run'),
+      transport_status: 'failed',
+    },
+    false,
+  );
+  // Handoffs must be inserted prepared, then advanced through starting.
+  steps[steps.length - 1]!.before = [
+    `UPDATE review_workflow_handoffs SET state='starting' WHERE run_id='${id('review_runs')}'`,
+    `UPDATE review_workflow_handoffs SET state='started', temporal_run_id='${id('temporal-run')}' WHERE run_id='${id('review_runs')}'`,
+  ];
   const encrypted = `v1.synthetic.${'a'.repeat(16)}.synthetic.${'a'.repeat(22)}`;
   add(
     'identity_oauth_states',
