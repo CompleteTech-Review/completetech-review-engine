@@ -27,6 +27,12 @@ describe('private installation configuration', () => {
     expect(Object.isFrozen(result)).toBe(true);
   });
 
+  it('binds an optional webhook secret file to the private operator profile', async () => {
+    const configured = { ...valid, webhookSecretPath: '/private/hook' };
+    await writeFile(path, JSON.stringify(configured));
+    expect(await readInstallationConfiguration(path)).toEqual(configured);
+  });
+
   it.each([0o640, 0o604, 0o666])('refuses file permission mode %s', async (mode) => {
     await chmod(path, mode);
     await expect(readInstallationConfiguration(path)).rejects.toThrow(
@@ -58,6 +64,9 @@ describe('private installation configuration', () => {
 
   it.each([
     { ...valid, app: 'other' },
+    { ...valid, webhookSecretPath: null },
+    { ...valid, webhookSecretPath: 'untrusted-relative-path' },
+    { ...valid, webhookSecretPath: '/private/hook', unexpected: true },
     { ...valid, schema: 'public;private' },
     { ...valid, privateKeyPath: 'relative.pem' },
     { ...valid, databaseUrl: 'https://example.invalid/secret' },

@@ -6,3 +6,4 @@ export {
   createReconciliationDeliveryId,
 } from './runtime.js';
 export type { InstallationAcquisition, InstallationControl } from './runtime.js';
+export { reconcileSignedInstallationWebhook } from './webhook.js';

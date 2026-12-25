@@ -1,5 +1,5 @@
 import { fork, spawn, type ChildProcess } from 'node:child_process';
-import { generateKeyPairSync, randomUUID, verify } from 'node:crypto';
+import { createHmac, generateKeyPairSync, randomUUID, verify } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -185,7 +185,42 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
           }),
           { mode: 0o600 },
         );
-        const run = (deliveryId: string) =>
+        const signedConfigPath = join(root, 'signed-config.json');
+        const webhookSecretPath = join(root, 'hook-key');
+        const secret = randomUUID();
+        await writeFile(webhookSecretPath, secret, { mode: 0o600 });
+        await writeFile(
+          signedConfigPath,
+          JSON.stringify({
+            app: 'review',
+            clientId: 'Iv1.synthetic',
+            privateKeyPath: keyPath,
+            databaseUrl: ready.connectionString,
+            schema: ready.schema,
+            webhookSecretPath,
+          }),
+          { mode: 0o600 },
+        );
+        const bodyPath = join(root, 'delivery.json');
+        const headersPath = join(root, 'headers.json');
+        async function delivery(id: string, action: string) {
+          const body = JSON.stringify({
+            action,
+            installation: { id: 101, app_id: 201, account: { id: 42 } },
+          });
+          await writeFile(bodyPath, body, { mode: 0o600 });
+          await writeFile(
+            headersPath,
+            JSON.stringify({
+              'x-github-event': 'installation',
+              'x-github-delivery': id,
+              'x-hub-signature-256':
+                'sha256=' + createHmac('sha256', secret).update(body).digest('hex'),
+            }),
+            { mode: 0o600 },
+          );
+        }
+        const run = (deliveryId: string, signed = false) =>
           new Promise<{ code: number | null; stdout: string; stderr: string }>(
             (resolve, reject) => {
               const child = spawn(
@@ -197,9 +232,15 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
                   fileURLToPath(new URL('./support/loopback-fetch.mjs', import.meta.url)),
                   fileURLToPath(new URL('../src/cli.ts', import.meta.url)),
                   '--config',
-                  configPath,
-                  '--delivery',
-                  deliveryId,
+                  ...(signed
+                    ? [
+                        signedConfigPath,
+                        '--webhook-body',
+                        bodyPath,
+                        '--webhook-headers',
+                        headersPath,
+                      ]
+                    : [configPath, '--delivery', deliveryId]),
                 ],
                 {
                   env: {
@@ -227,7 +268,19 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
           fixture.send({ type: 'inspect' }, () => {});
           return inspected;
         };
+        // The private file must be verified as received, before GitHub acquisition.
+        const invalidId = randomUUID();
+        await delivery(invalidId, 'created');
+        await writeFile(bodyPath, '{}');
+        expect(await run(invalidId, true)).toEqual({
+          code: 1,
+          stdout: '',
+          stderr: 'Installation reconciliation unavailable\n',
+        });
+        expect(calls).toBe(0);
+        expect(await inspect()).toMatchObject({ receipts: 0 });
         const transition = async (
+          action: string,
           nextState: typeof state,
           revision: string,
           repositories: number,
@@ -235,8 +288,9 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
         ) => {
           state = nextState;
           const deliveryId = randomUUID();
+          await delivery(deliveryId, action);
           for (const status of ['applied', 'replayed']) {
-            const result = await run(deliveryId);
+            const result = await run(deliveryId, status === 'applied');
             expect(result.code).toBe(0);
             expect(result.stderr).toBe('');
             expect(JSON.parse(result.stdout)).toEqual({ status, revision, state: nextState });
@@ -252,8 +306,8 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
           }
           return deliveryId;
         };
-        const activeDelivery = await transition('active', '1', 1, false);
-        await transition('suspended', '2', 0, true);
+        const activeDelivery = await transition('created', 'active', '1', 1, false);
+        await transition('suspend', 'suspended', '2', 0, true);
         // A delivery ID is bound to its observation: a later, different capture
         // cannot be presented as a replay or mutate the current state.
         const conflict = await run(activeDelivery);
@@ -268,8 +322,8 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
           revision: '2',
           state: 'suspended',
         });
-        await transition('active', '3', 1, false);
-        await transition('deleted', '4', 0, true);
+        await transition('unsuspend', 'active', '3', 1, false);
+        await transition('deleted', 'deleted', '4', 0, true);
         // A deleted binding cannot be reactivated by this control capability.
         state = 'active';
         const revival = await run(randomUUID());
