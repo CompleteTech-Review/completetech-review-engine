@@ -37,3 +37,25 @@ outcome.
 To roll back, stop the new worker and restore the previous version. Retain
 the outcome table when populated. The inverse migration requires the table
 owner and refuses to discard retained observations.
+
+## Service fault qualification
+
+The [owned queue test](../../apps/worker/test/support/queue-temporal-owned.mjs)
+stops and restarts the supported worker with its restricted PostgreSQL login.
+The [fault cases](../../apps/worker/test/support/review-transport-faults.mjs)
+start pinned executions on a disposable local Temporal service with admitted
+snapshots and the normal workflow input and memo.
+
+- Cancel one execution before workers poll. Expect a cancelled, incomplete review.
+- Suspend one installation after admission. Verify in Temporal history that
+  activity attempts were exhausted and the failed review remains incomplete.
+- Let an execution time out with no worker polling. Verify the review fails
+  incomplete and the transport records the timeout.
+- Commit through the real mock executor and discard the response while the
+  workflow is running. Let the service time out. After restart, verify that the
+  completed review keeps its decision and evidence digest alongside the timeout.
+
+The first three cases require zero execution receipts. The two timeout cases
+use short deadlines only in the fixture. Production start settings are unchanged.
+These tests qualify the local reference contract. They do not invoke a live
+publisher or certify deployed credentials.
