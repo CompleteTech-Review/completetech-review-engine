@@ -126,10 +126,13 @@ describe.skipIf(!enabled)('identity store with real restricted PostgreSQL roles'
   afterAll(async () => {
     await fixture?.close();
   });
-  const makeSession = async (tenantId?: string): Promise<IdentityCreateSession> => {
+  const makeSession = async (
+    tenantId?: string,
+    store = membershipStore,
+  ): Promise<IdentityCreateSession> => {
     const tenant = tenantId ?? fixture.tenantA;
-    const user = tenant === fixture.tenantA ? '1001' : '2002';
-    const member = await membershipStore.member({ tenantId: tenant, githubUserId: user });
+    const user = tenant === fixture.tenantB ? '2002' : '1001';
+    const member = await store.member({ tenantId: tenant, githubUserId: user });
     return {
       id: randomUUID(),
       tenantId: tenant,
@@ -856,6 +859,100 @@ describe.skipIf(!enabled)('identity store with real restricted PostgreSQL roles'
     // Re-granting the same role cannot restore the previous membership fingerprint.
     expect(await store.reviews(request)).toEqual({ allowed: false, reviews: [] });
   });
+
+  it('only exposes validated routing to an explicitly opted-in, narrowly granted store', async () => {
+    const isolated = await startIdentitySessionFixture();
+    try {
+      const defaultStore = isolated.store();
+      const input = await makeSession(isolated.tenantA, defaultStore);
+      await defaultStore.createSession(input);
+      const scope = {
+        tenantId: input.tenantId,
+        sessionHash: input.sessionHash,
+        githubUserId: input.githubUserId,
+      };
+      const refresh = await defaultStore.beginPermissionRefresh!(scope);
+      await defaultStore.completePermissionRefresh!({
+        ...scope,
+        refreshId: refresh!.refreshId,
+        repositories: refresh!.repositories,
+      });
+      const recorded = await isolated.seedReview();
+      const missing = await isolated.seedReview(
+        isolated.tenantA,
+        isolated.repositoryA,
+        'b'.repeat(40),
+      );
+      const model = randomUUID(),
+        connection = randomUUID();
+      await isolated.admin.query(
+        `INSERT INTO "${isolated.schema}".provider_connection_versions (tenant_id,id,version,provider_id,endpoint_origin,vault_reference) VALUES ($1,$2,1,'mock','mock://local','vault://test/mock')`,
+        [isolated.tenantA, connection],
+      );
+      await isolated.admin.query(
+        `INSERT INTO "${isolated.schema}".model_registry_versions (tenant_id,id,version,connection_id,connection_version,model_alias,streaming,structured_output,context_window,max_output_tokens,prompt_compatibility) VALUES ($1,$2,1,$3,1,'test',true,false,100,10,'plain-text/v1')`,
+        [isolated.tenantA, model, connection],
+      );
+      const decision = {
+        tableVersion: 'v1',
+        mandatoryAgents: ['a'],
+        selectedAgents: ['a'],
+        depth: 1,
+        justification: 'approved',
+      };
+      await isolated.admin.query(
+        `INSERT INTO "${isolated.schema}".review_run_routing (tenant_id,review_run_id,snapshot_id,head_sha,input_digest,floor_depth,model_id,model_version,decision) VALUES ($1,$2,$3,$4,$5,1,$6,1,$7::jsonb)`,
+        [
+          isolated.tenantA,
+          recorded.runId,
+          recorded.snapshotId,
+          recorded.headSha,
+          'd'.repeat(64),
+          model,
+          JSON.stringify(decision),
+        ],
+      );
+      const request = {
+        ...scope,
+        repositoryId: isolated.repositoryA,
+        githubRepoId: '101',
+        fullName: 'tenant-a/repo-a',
+      };
+      const opted = isolated.store({ includeRouting: true });
+      await expect(opted.reviews(request)).rejects.toThrow('Identity session unavailable');
+      const columns = 'tenant_id,review_run_id,head_sha,snapshot_id,decision,floor_depth';
+      await isolated.admin.query(
+        `GRANT SELECT (${columns}) ON "${isolated.schema}".review_run_routing TO identity_service`,
+      );
+      try {
+        await expect(defaultStore.reviews(request)).rejects.toThrow('Identity session unavailable');
+        const result = await opted.reviews(request);
+        expect(result.allowed).toBe(true);
+        expect(result.reviews.find((r) => r.id === recorded.runId)?.routing).toEqual(decision);
+        expect(result.reviews.find((r) => r.id === missing.runId)?.routing).toBeNull();
+        expect(await opted.reviews({ ...request, repositoryId: isolated.repositoryB })).toEqual({
+          allowed: false,
+          reviews: [],
+        });
+        await isolated.admin.query(
+          `GRANT SELECT (input_digest) ON "${isolated.schema}".review_run_routing TO identity_service`,
+        );
+        try {
+          await expect(opted.reviews(request)).rejects.toThrow('Identity session unavailable');
+        } finally {
+          await isolated.admin.query(
+            `REVOKE SELECT (input_digest) ON "${isolated.schema}".review_run_routing FROM identity_service`,
+          );
+        }
+      } finally {
+        await isolated.admin.query(
+          `REVOKE SELECT (${columns}) ON "${isolated.schema}".review_run_routing FROM identity_service`,
+        );
+      }
+    } finally {
+      await isolated.close();
+    }
+  }, 30_000);
 
   it('refuses extra read/write and column-only grants, including broad session UPDATE', async () => {
     const store = fixture.store();

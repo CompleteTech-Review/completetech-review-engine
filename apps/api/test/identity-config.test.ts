@@ -85,6 +85,30 @@ describe('private identity configuration', () => {
     );
   });
 
+  it('requires an explicit boolean to enable routing reads', async () => {
+    const base = configuration();
+    expect(
+      (await loadIdentityConfiguration(await file(base))).database.includeRouting,
+    ).toBeUndefined();
+    for (const enabled of [true, false]) {
+      const value = {
+        ...base,
+        database: { ...base.database, includeRouting: enabled },
+      };
+      expect((await loadIdentityConfiguration(await file(value))).database.includeRouting).toBe(
+        enabled,
+      );
+    }
+    for (const invalid of [null, 'true', 1, {}, []]) {
+      await reject(
+        await file({
+          ...base,
+          database: { ...base.database, includeRouting: invalid },
+        }),
+      );
+    }
+  });
+
   it('accepts read-only private files and normalizes an HTTPS origin/default database port', async () => {
     const input = configuration();
     input.publicOrigin = 'https://APP.EXAMPLE.TEST:443/';
@@ -247,7 +271,9 @@ describe('private identity configuration', () => {
       // not check one inode and then mutate a replacement between filesystem calls.
       const probe = await open(path, 'a+');
       const identity = await probe.stat();
-      const prototype = Object.getPrototypeOf(probe) as { read: FileHandle['read'] };
+      const prototype = Object.getPrototypeOf(probe) as {
+        read: FileHandle['read'];
+      };
       const originalRead = prototype.read;
       let mutated = false;
       let totalRead = 0;

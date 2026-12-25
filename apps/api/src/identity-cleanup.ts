@@ -27,6 +27,7 @@ async function run(): Promise<void> {
   const store = openIdentitySessionStore({
     connectionString: configuration.database.identityUrl,
     schema: configuration.database.schema,
+    includeRouting: configuration.database.includeRouting === true,
     appNamespace: configuration.github.namespace,
     githubAppId: configuration.github.appId,
   });

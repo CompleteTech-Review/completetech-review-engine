@@ -18,6 +18,7 @@ export interface IdentityServerConfiguration {
     readonly tenantAuditUrl: string;
     readonly securityAuditUrl: string;
     readonly schema: string;
+    readonly includeRouting?: boolean;
   };
 }
 
@@ -176,12 +177,14 @@ function parse(value: unknown): IdentityServerConfiguration {
   });
   createIdentityCipher(sessionKeys);
 
-  const database = record(root.database, [
-    'identityUrl',
-    'tenantAuditUrl',
-    'securityAuditUrl',
-    'schema',
-  ]);
+  const database = record(root.database);
+  const databaseFields = ['identityUrl', 'tenantAuditUrl', 'securityAuditUrl', 'schema'];
+  if (
+    Object.keys(database).some((key) => ![...databaseFields, 'includeRouting'].includes(key)) ||
+    databaseFields.some((key) => !Object.hasOwn(database, key)) ||
+    (Object.hasOwn(database, 'includeRouting') && typeof database.includeRouting !== 'boolean')
+  )
+    throw unavailable();
   const identity = postgres(database.identityUrl);
   const tenantAudit = postgres(database.tenantAuditUrl);
   const securityAudit = postgres(database.securityAuditUrl);
@@ -206,6 +209,9 @@ function parse(value: unknown): IdentityServerConfiguration {
       tenantAuditUrl: tenantAudit.url,
       securityAuditUrl: securityAudit.url,
       schema,
+      ...(database.includeRouting === undefined
+        ? {}
+        : { includeRouting: database.includeRouting as boolean }),
     }),
   });
 }
@@ -264,9 +270,10 @@ export async function loadIdentityConfiguration(
         before.ctimeNs !== after.ctimeNs
       )
         throw unavailable();
-      const json = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
-        bytes.subarray(0, count),
-      );
+      const json = new TextDecoder('utf-8', {
+        fatal: true,
+        ignoreBOM: true,
+      }).decode(bytes.subarray(0, count));
       const configuration = parse(JSON.parse(json) as unknown);
       const certificates = new Set(
         [

@@ -1,6 +1,12 @@
+import type { PassiveRoutingRecord } from '@ctr/core';
+
 export const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
-type Session = { tenantId: string; user: { id: string; login: string }; csrf: string };
+type Session = {
+  tenantId: string;
+  user: { id: string; login: string };
+  csrf: string;
+};
 export type Snapshot = {
   deadline: number;
   wallDeadline: number;
@@ -83,7 +89,10 @@ export function parseSnapshot(
       return null;
     ids.add(repo.repositoryId);
     names.add(repo.fullName.toLowerCase());
-    repositories.push({ repositoryId: repo.repositoryId, fullName: repo.fullName });
+    repositories.push({
+      repositoryId: repo.repositoryId,
+      fullName: repo.fullName,
+    });
   }
   return {
     deadline: requestStart + (value.expiresAtMs - value.servedAtMs),
@@ -91,4 +100,97 @@ export function parseSnapshot(
     expiresAtMs: value.expiresAtMs,
     repositories,
   };
+}
+
+export type Review = {
+  id: string;
+  headSha: string;
+  status: string;
+  decision: string | null;
+  routing?: PassiveRoutingRecord | null;
+};
+const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 4096;
+const keys = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.length <= 100 && v.every(text) && new Set(v).size === v.length;
+
+// Only data needed by the UI is retained; malformed responses fail closed.
+export function parseReviews(value: unknown): Review[] | null {
+  if (!object(value) || !Array.isArray(value.reviews) || value.reviews.length > 50) return null;
+  const result: Review[] = [];
+  const ids = new Set<string>();
+  for (const item of value.reviews) {
+    if (
+      !object(item) ||
+      typeof item.id !== 'string' ||
+      !uuid.test(item.id) ||
+      ids.has(item.id) ||
+      typeof item.headSha !== 'string' ||
+      !/^[a-f0-9]{40}$/.test(item.headSha) ||
+      !text(item.status) ||
+      !(item.decision === null || text(item.decision))
+    )
+      return null;
+    ids.add(item.id);
+    let routing: PassiveRoutingRecord | null | undefined =
+      item.routing === undefined ? undefined : null;
+    if (item.routing !== undefined && item.routing !== null) {
+      const r = item.routing;
+      if (
+        !object(r) ||
+        !text(r.tableVersion) ||
+        !keys(r.selectedAgents) ||
+        !keys(r.mandatoryAgents) ||
+        r.mandatoryAgents.some(
+          (agent: string) => !(r.selectedAgents as string[]).includes(agent),
+        ) ||
+        typeof r.depth !== 'number' ||
+        !Number.isSafeInteger(r.depth) ||
+        r.depth < 0 ||
+        !(
+          r.justification === null ||
+          (text(r.justification) && r.justification.trim().length > 0)
+        ) ||
+        !(
+          r.risk === undefined ||
+          (typeof r.risk === 'string' && ['low', 'medium', 'high', 'critical'].includes(r.risk))
+        ) ||
+        !(r.policy === undefined || text(r.policy)) ||
+        !(
+          r.tiers === undefined ||
+          (object(r.tiers) &&
+            Object.keys(r.tiers).length <= 100 &&
+            Object.entries(r.tiers).every(
+              ([agent, tier]) => (r.selectedAgents as string[]).includes(agent) && text(tier),
+            ))
+        ) ||
+        !(
+          r.fusionGroups === undefined ||
+          (Array.isArray(r.fusionGroups) &&
+            r.fusionGroups.length <= 100 &&
+            r.fusionGroups.every(
+              (group) =>
+                keys(group) &&
+                group.length >= 2 &&
+                group.length <= 30 &&
+                group.every(
+                  (agent) =>
+                    (r.selectedAgents as string[]).includes(agent) &&
+                    !(r.mandatoryAgents as string[]).includes(agent),
+                ),
+            ) &&
+            new Set(r.fusionGroups.flat()).size === r.fusionGroups.flat().length)
+        )
+      )
+        return null;
+      routing = r as PassiveRoutingRecord;
+    }
+    result.push({
+      id: item.id,
+      headSha: item.headSha,
+      status: item.status,
+      decision: item.decision,
+      ...(routing === undefined ? {} : { routing }),
+    });
+  }
+  return result;
 }
