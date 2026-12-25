@@ -18,10 +18,11 @@ export async function qualifyTransportFaults({
   environment,
   signal,
   startWorker,
+  convertToDraft,
 }) {
   const rpc = (call) =>
     connection.withDeadline(Date.now() + 10000, () => connection.withAbortSignal(signal, call));
-  async function start(timeoutMs = 120000) {
+  async function start(timeoutMs = 120000, loseConfirmation = false) {
     const binding = await fixture.seedBinding({ tenantId });
     const { referenceId, store, admission } = await fixture.seed({ binding });
     const ready = await store.resolve(referenceId, signal);
@@ -41,8 +42,10 @@ export async function qualifyTransportFaults({
     );
     const proof = await temporal.ensureStarted(run, signal);
     assert.equal(proof.temporalRunId, handle.firstExecutionRunId);
-    const pinned = await store.confirmStarted(run, proof.temporalRunId, signal);
-    return { pinned, handle, binding };
+    const pinned = loseConfirmation
+      ? { ...run, state: 'started', temporalRunId: proof.temporalRunId }
+      : await store.confirmStarted(run, proof.temporalRunId, signal);
+    return { pinned, handle, binding, store };
   }
   const read = async ({ pinned }) =>
     (
@@ -57,8 +60,21 @@ export async function qualifyTransportFaults({
       )
     ).rows[0];
 
-  const cancelled = await start();
-  await rpc(() => cancelled.handle.cancel());
+  const cancelled = await start(120000, true);
+  assert.equal(
+    (await cancelled.store.find(cancelled.pinned.referenceId, signal)).state,
+    'starting',
+  );
+  // The cancellation must come from the consumer, with the original
+  // workflow ID, pinned Temporal run ID and verified first history event.
+  await convertToDraft(cancelled.binding);
+  assert.deepEqual(
+    await cancelled.store.find(cancelled.pinned.referenceId, signal),
+    cancelled.pinned,
+  );
+  const replay = () =>
+    cancelled.store.confirmStarted(cancelled.pinned, cancelled.pinned.temporalRunId, signal);
+  assert.equal((await replay()).draftCancellation, 'pending');
   const failed = await start();
   // Revoke authority after admission so all activity retries fail before a receipt.
   const revoked = await fixture.postgres.admin.query(
@@ -146,4 +162,5 @@ export async function qualifyTransportFaults({
     });
     assert.equal(await temporal.terminalStatus(item.pinned, signal), expected);
   }
+  assert.equal((await replay()).draftCancellation, 'terminal');
 }

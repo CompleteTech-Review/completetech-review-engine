@@ -45,6 +45,8 @@ export interface TemporalExecutionProof {
   readonly inputDigest: string;
   readonly memo?: Readonly<Record<string, unknown>>;
   readonly terminalStatus?: string;
+  /** Present only when the service status code and name both prove RUNNING. */
+  readonly running?: true;
 }
 
 export interface TemporalStartRequest {
@@ -67,6 +69,7 @@ export interface TemporalHandoffPort {
     scope: TemporalHandoffScope,
   ): Promise<TemporalExecutionProof | undefined>;
   start(request: TemporalStartRequest, scope: TemporalHandoffScope): Promise<string>;
+  cancel?(workflowId: string, runId: string, scope: TemporalHandoffScope): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -214,6 +217,10 @@ function actualInputDigest(value: unknown): string {
 }
 
 export interface TemporalHandoffClient {
+  findStarted(
+    handoff: WorkflowHandoff,
+    signal?: AbortSignal,
+  ): Promise<Readonly<{ temporalRunId: string }> | undefined>;
   ensureStarted(
     handoff: WorkflowHandoff,
     signal?: AbortSignal,
@@ -222,6 +229,10 @@ export interface TemporalHandoffClient {
     handoff: WorkflowHandoff,
     signal?: AbortSignal,
   ): Promise<ReviewTransportStatus | undefined>;
+  requestCancellation(
+    handoff: WorkflowHandoff,
+    signal?: AbortSignal,
+  ): Promise<'requested' | 'terminal'>;
   close(): Promise<void>;
 }
 
@@ -326,6 +337,15 @@ export function createTemporalHandoffClient(
       if (handoff.state === 'cancelled') return fail('cancelled');
       return withDeadline(signal, (scope) => perform(handoff, scope));
     },
+    async findStarted(value: WorkflowHandoff, signal?: AbortSignal) {
+      if (closed || signal?.aborted) return fail('cancelled');
+      const handoff = snapshot(value);
+      if (handoff.state !== 'starting' || handoff.namespace !== namespace) return fail('conflict');
+      return withDeadline(signal, async (scope) => {
+        const proof = await port.describe(handoff.workflowId, undefined, scope);
+        return proof ? Object.freeze({ temporalRunId: verify(proof, handoff) }) : undefined;
+      });
+    },
     async terminalStatus(value: WorkflowHandoff, signal?: AbortSignal) {
       if (closed || signal?.aborted) return fail('cancelled');
       const handoff = snapshot(value);
@@ -349,6 +369,31 @@ export function createTemporalHandoffClient(
           default:
             return undefined;
         }
+      });
+    },
+    async requestCancellation(value: WorkflowHandoff, signal?: AbortSignal) {
+      if (closed || signal?.aborted) return fail('cancelled');
+      const handoff = snapshot(value);
+      if (handoff.state !== 'started' || !handoff.temporalRunId || handoff.namespace !== namespace)
+        return fail('conflict');
+      const runId = handoff.temporalRunId;
+      return withDeadline(signal, async (scope) => {
+        const proof = await port.describe(handoff.workflowId, runId, scope);
+        if (scope.signal.aborted) return fail('cancelled');
+        if (!proof) return fail('unavailable');
+        verify(proof, handoff, runId);
+        if (proof.running === true && proof.terminalStatus !== undefined)
+          return fail('unavailable');
+        if (
+          ['COMPLETED', 'FAILED', 'CANCELLED', 'TERMINATED', 'TIMED_OUT'].includes(
+            proof.terminalStatus ?? '',
+          )
+        )
+          return 'terminal' as const;
+        if (proof.running !== true || proof.terminalStatus !== undefined || !port.cancel)
+          return fail('unavailable');
+        await port.cancel(handoff.workflowId, runId, scope);
+        return 'requested' as const;
       });
     },
     close() {
@@ -450,12 +495,18 @@ export function createSdkTemporalHandoffPort(
           taskQueue: description.taskQueue,
           inputDigest,
           ...(terminal && terminal === description.status.name ? { terminalStatus: terminal } : {}),
+          ...(description.status?.code === 1 && description.status.name === 'RUNNING'
+            ? { running: true as const }
+            : {}),
           ...(description.memo ? { memo: description.memo } : {}),
         };
       } catch (error) {
         if (error instanceof WorkflowNotFoundError) return;
         throw error;
       }
+    },
+    async cancel(workflowId: string, runId: string, scope: TemporalHandoffScope) {
+      await scoped(scope, () => client.workflow.getHandle(workflowId, runId).cancel());
     },
     async start(request: TemporalStartRequest, scope: TemporalHandoffScope) {
       const handle = await scoped(scope, () =>

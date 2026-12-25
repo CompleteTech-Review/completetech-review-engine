@@ -54,6 +54,7 @@ export type {
   AdmissionCaptureClient,
   AdmissionPullRequest,
 } from './admission-capture.js';
+export { readReviewReadiness } from './review-readiness.js';
 export function createAdmissionCaptureClient(binding: AdmissionBinding): AdmissionCaptureClient {
   return createAdmissionCaptureClientInternal(binding, process.env, fetch);
 }

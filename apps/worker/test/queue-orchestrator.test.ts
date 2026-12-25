@@ -116,6 +116,11 @@ function fixture(hooks: Partial<Record<Phase, () => void>> = {}) {
       mark('find');
       return persisted;
     }),
+    draftCancellationTargets: vi.fn<WorkflowHandoffStore['draftCancellationTargets']>(async () => ({
+      kind: 'current',
+
+      targets: [],
+    })),
     findForCancellation: vi.fn<WorkflowHandoffStore['findForCancellation']>(async () => {
       throw new Error('Receipt processing must not enter the operator cancellation path');
     }),
@@ -148,6 +153,8 @@ function fixture(hooks: Partial<Record<Phase, () => void>> = {}) {
     }),
   } satisfies QueueAdmissionPort;
   const temporal = {
+    findStarted: vi.fn<QueueTemporalPort['findStarted']>(),
+    requestCancellation: vi.fn<QueueTemporalPort['requestCancellation']>(async () => 'requested'),
     ensureStarted: vi.fn<QueueTemporalPort['ensureStarted']>(async () => {
       mark('ensureStarted');
       return { temporalRunId };
@@ -408,6 +415,262 @@ describe('durable queue-to-Temporal orchestration ordering', () => {
 });
 
 describe('server authority and immutable inputs', () => {
+  it.each(['requested', 'terminal'] as const)(
+    'cancels a prior-head handoff on draft conversion and acknowledges after %s',
+    async (outcome) => {
+      const h = fixture();
+      const prior = {
+        ...h.prepared,
+        referenceId: otherId,
+        headSha: 'c'.repeat(40),
+        state: 'started' as const,
+        temporalRunId,
+      };
+      const entered = deferred<void>();
+      const finish = deferred<typeof outcome>();
+      h.store.resolve.mockResolvedValueOnce({ kind: 'converted_to_draft', delivery: h.delivery });
+      h.store.draftCancellationTargets.mockResolvedValueOnce({
+        kind: 'current',
+
+        targets: [prior],
+      });
+      h.temporal.requestCancellation.mockImplementationOnce(async () => {
+        entered.resolve();
+        return await finish.promise;
+      });
+      const pending = createQueueOrchestrator(h.options).process(h.message);
+      await entered.promise;
+      expect(h.queue.delete).not.toHaveBeenCalled();
+      finish.resolve(outcome);
+      expect(await pending).toEqual({ kind: 'draft_conversion_handled' });
+      expect(h.store.draftCancellationTargets).toHaveBeenCalledWith(
+        referenceId,
+        topology,
+        expect.any(AbortSignal),
+      );
+      expect(h.temporal.requestCancellation).toHaveBeenCalledWith(prior, expect.any(AbortSignal));
+      expect(h.queue.delete).toHaveBeenCalledWith('receipt-original', expect.any(AbortSignal));
+      expect(h.admission.admit).not.toHaveBeenCalled();
+      expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+    },
+  );
+
+  it('acknowledges a superseded conversion without cancelling or admitting work', async () => {
+    const h = fixture();
+    h.store.resolve.mockResolvedValueOnce({ kind: 'converted_to_draft', delivery: h.delivery });
+    h.store.draftCancellationTargets.mockResolvedValueOnce({
+      kind: 'superseded',
+
+      targets: [],
+    });
+    expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+      kind: 'draft_conversion_handled',
+    });
+    expect(h.queue.delete).toHaveBeenCalledOnce();
+    expect(h.temporal.requestCancellation).not.toHaveBeenCalled();
+    expect(h.admission.admit).not.toHaveBeenCalled();
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+  });
+
+  it('requests available cancellations and defers while a start confirmation is pending', async () => {
+    const h = fixture();
+    const started = { ...h.prepared, state: 'started' as const, temporalRunId };
+    h.store.resolve.mockResolvedValueOnce({ kind: 'converted_to_draft', delivery: h.delivery });
+    h.store.draftCancellationTargets.mockResolvedValueOnce({
+      kind: 'current',
+      targets: [started, { ...h.prepared, state: 'starting' }],
+    });
+    expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+      kind: 'deferred',
+      reason: 'start_confirmation_pending',
+    });
+    expect(h.temporal.requestCancellation).toHaveBeenCalledWith(started, expect.any(AbortSignal));
+    expect(h.queue.changeVisibility).toHaveBeenCalledWith(
+      'receipt-original',
+      5,
+      expect.any(AbortSignal),
+    );
+    expect(h.queue.delete).not.toHaveBeenCalled();
+    expect(h.admission.admit).not.toHaveBeenCalled();
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+  });
+
+  it.each(['lookup', 'cancellation', 'tenant', 'pull', 'topology'] as const)(
+    'retains a conversion receipt on %s failure or mismatch',
+    async (failure) => {
+      const h = fixture();
+      h.store.resolve.mockResolvedValueOnce({ kind: 'converted_to_draft', delivery: h.delivery });
+      const started = {
+        ...h.prepared,
+        state: 'started' as const,
+        temporalRunId,
+        ...(failure === 'tenant' ? { tenantId: otherId } : {}),
+        ...(failure === 'pull' ? { pullNumber: 8 } : {}),
+        ...(failure === 'topology' ? { namespace: 'other-namespace' } : {}),
+      };
+      h.store.draftCancellationTargets.mockResolvedValueOnce({
+        kind: 'current',
+
+        targets: [started],
+      });
+      if (failure === 'lookup')
+        h.store.draftCancellationTargets
+          .mockReset()
+          .mockRejectedValueOnce(new Error('lookup failed'));
+      if (failure === 'cancellation')
+        h.temporal.requestCancellation.mockRejectedValueOnce(new Error('cancel failed'));
+      expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+        kind: 'unavailable',
+        reason: 'handoff_failed',
+      });
+      expect(h.queue.delete).not.toHaveBeenCalled();
+      expect(h.admission.admit).not.toHaveBeenCalled();
+      expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+    },
+  );
+
+  it('pins a previously accepted start before cancelling on conversion', async () => {
+    const h = fixture();
+    const starting = { ...h.prepared, state: 'starting' as const };
+    h.store.resolve.mockResolvedValueOnce({ kind: 'converted_to_draft', delivery: h.delivery });
+    h.store.draftCancellationTargets.mockResolvedValueOnce({
+      kind: 'current',
+      targets: [starting],
+    });
+    h.store.confirmStarted.mockResolvedValueOnce({
+      ...starting,
+      state: 'started',
+      temporalRunId,
+      draftCancellation: 'pending',
+    });
+    h.temporal.findStarted.mockResolvedValueOnce({ temporalRunId });
+    expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+      kind: 'draft_conversion_handled',
+    });
+    expect(h.temporal.findStarted).toHaveBeenCalledWith(starting, expect.any(AbortSignal));
+    expect(h.store.confirmStarted).toHaveBeenCalledWith(
+      starting,
+      temporalRunId,
+      expect.any(AbortSignal),
+    );
+    expect(h.temporal.requestCancellation).toHaveBeenCalledWith(
+      expect.objectContaining({ state: 'started', temporalRunId }),
+      expect.any(AbortSignal),
+    );
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+  });
+
+  it('defers same-head replay behind cancellation and reports only a reconciled terminal result', async () => {
+    const h = fixture();
+    const prior = { ...h.prepared, state: 'started' as const, temporalRunId };
+    h.seed(prior);
+    const consumer = createQueueOrchestrator(h.options);
+    h.store.confirmStarted
+      .mockResolvedValueOnce({ ...prior, draftCancellation: 'pending' })
+      .mockResolvedValueOnce({ ...prior, draftCancellation: 'terminal' });
+    expect(await consumer.process(h.message)).toEqual({
+      kind: 'deferred',
+      reason: 'draft_cancellation_pending',
+    });
+    expect(h.queue.delete).not.toHaveBeenCalled();
+    expect(await consumer.process({ ...h.message, receipt: 'reconciled' })).toEqual({
+      kind: 'terminal_replay',
+      runId,
+      workflowId,
+    });
+    expect(h.queue.delete).toHaveBeenCalledWith('reconciled', expect.any(AbortSignal));
+    expect(h.admission.admit).not.toHaveBeenCalled();
+  });
+
+  it('never issues a new start while recovering a draft attempt', async () => {
+    const h = fixture();
+    const starting = { ...h.prepared, state: 'starting' as const };
+    h.seed(starting);
+    h.store.markAttempted.mockResolvedValueOnce({ ...starting, confirmOnly: true });
+    expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+      kind: 'deferred',
+      reason: 'start_confirmation_pending',
+    });
+    expect(h.temporal.findStarted).toHaveBeenCalledOnce();
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+    expect(h.queue.delete).not.toHaveBeenCalled();
+  });
+
+  it('holds and acknowledges a ready delivery if the last-moment attempt remains prepared', async () => {
+    const h = fixture();
+    h.store.markAttempted.mockResolvedValueOnce(h.prepared);
+    expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+      kind: 'draft_held',
+    });
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+    expect(h.queue.delete).toHaveBeenCalledWith('receipt-original', expect.any(AbortSignal));
+  });
+
+  it('acknowledges a draft only after deletion, then admits a ready delivery for the same head', async () => {
+    const h = fixture();
+    const entered = deferred<void>();
+    const deleted = deferred<void>();
+    h.store.resolve.mockResolvedValueOnce({ kind: 'draft', delivery: h.delivery });
+    h.queue.delete.mockImplementationOnce(async () => {
+      entered.resolve();
+      await deleted.promise;
+    });
+    const consumer = createQueueOrchestrator(h.options);
+    const pending = consumer.process(h.message);
+    await entered.promise;
+    expect(h.store.find).not.toHaveBeenCalled();
+    expect(h.admission.admit).not.toHaveBeenCalled();
+    expect(h.store.prepare).not.toHaveBeenCalled();
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+    deleted.resolve();
+    expect(await pending).toEqual({ kind: 'draft_skipped' });
+    expect(h.queue.delete).toHaveBeenCalledWith('receipt-original', expect.any(AbortSignal));
+
+    expect(await consumer.process({ ...h.message, receipt: 'ready-receipt' })).toMatchObject({
+      kind: 'handed_off',
+      replayed: false,
+    });
+    expect(h.admission.admit).toHaveBeenCalledOnce();
+    expect(h.queue.delete.mock.calls[1]?.[0]).toBe('ready-receipt');
+  });
+
+  it.each([
+    ['tenant', { tenantId: otherId }],
+    ['reference', { referenceId: otherId }],
+    ['app', { app: 'other' as 'review' }],
+  ] as const)('does not acknowledge a draft with a different %s', async (_field, wrong) => {
+    const h = fixture();
+    h.store.resolve.mockResolvedValueOnce({ kind: 'draft', delivery: { ...h.delivery, ...wrong } });
+    expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+      kind: 'unavailable',
+      reason: 'handoff_failed',
+    });
+    expect(h.store.find).not.toHaveBeenCalled();
+    expect(h.admission.admit).not.toHaveBeenCalled();
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+    expect(h.queue.delete).not.toHaveBeenCalled();
+  });
+
+  it('safely retries a draft when acknowledgement is unknown', async () => {
+    const h = fixture();
+    h.store.resolve.mockResolvedValue({ kind: 'draft', delivery: h.delivery });
+    h.queue.delete.mockRejectedValueOnce(new Error('delete failed'));
+    const consumer = createQueueOrchestrator(h.options);
+    expect(await consumer.process(h.message)).toEqual({
+      kind: 'unavailable',
+      reason: 'acknowledgement_unknown',
+    });
+    expect(await consumer.process({ ...h.message, receipt: 'retry-receipt' })).toEqual({
+      kind: 'draft_skipped',
+    });
+    expect(h.store.resolve).toHaveBeenCalledTimes(2);
+    expect(h.queue.delete.mock.calls[1]?.[0]).toBe('retry-receipt');
+    expect(h.store.find).not.toHaveBeenCalled();
+    expect(h.admission.admit).not.toHaveBeenCalled();
+    expect(h.store.prepare).not.toHaveBeenCalled();
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+  });
+
   it('defers a send-before-confirmation reference and resumes polling after confirmation', async () => {
     const h = fixture();
     h.store.resolve.mockResolvedValueOnce({ kind: 'unavailable', reason: 'not_queued' });

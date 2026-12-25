@@ -18,6 +18,7 @@ import { openCommitSnapshotStore } from '../../../../packages/db/src/commit-snap
 import { openTenantDatabase } from '../../../../packages/db/src/tenant-database.ts';
 import { openReplayAdmittedCaptureReader } from '../../../../packages/db/src/admitted-capture-reader.ts';
 import { createLocalSharedContext } from '../../src/shared-context.ts';
+import { readReviewReadinessInternal } from '../../../../packages/github-app/src/review-readiness.ts';
 import { createAdmissionCaptureClientInternal } from '../../../../packages/github-app/src/admission-capture.ts';
 import {
   createSnapshotAdmissionServiceInternal,
@@ -185,6 +186,7 @@ async function respond(request, response) {
       user: { login: 'actual-github-author' },
       state: 'open',
       merged: false,
+      draft: false,
       changed_files: activeFiles.length,
       base: { sha: state.baseSha, ref: 'main', repo: { id: state.seed.githubRepositoryId } },
       head: {
@@ -1523,6 +1525,14 @@ try {
     {
       openDatabase: () => ({ transaction: fixture.database.transaction, close: async () => {} }),
       openRouting: () => ({ ...fixture.routing, close: async () => {} }),
+      readReviewReadiness: (binding, pullNumber, signal) =>
+        readReviewReadinessInternal(
+          binding,
+          pullNumber,
+          signal,
+          keys.get(binding.app).environment,
+          transport,
+        ),
       createAdmission: (configuration, database, developerMock) =>
         createSnapshotAdmissionServiceInternal(
           configuration,

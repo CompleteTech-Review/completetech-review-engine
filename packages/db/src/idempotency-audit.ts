@@ -142,6 +142,12 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'One immutable receipt per run; replay requires the same exact head, input and configuration digests.',
   },
   {
+    table: 'review_draft_cancellations',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'review_run_id'],
+    note: 'One immutable cancellation per review, bound to its Temporal run and queued reference.',
+  },
+  {
     table: 'review_transport_outcomes',
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'review_run_id'],

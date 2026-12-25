@@ -8,7 +8,20 @@ production queue durability, planner execution or a published GitHub check.
 The consumer resolves the opaque reference using a separately credentialed,
 read-only routing projection. A checked tenant transaction then validates retained
 signed delivery bytes, queued state and the active installation/repository binding.
-Snapshot admission captures immutable files and records the run. A canonical
+
+For an open draft, a verified `opened`, `reopened` or `synchronize` event returns
+`draft_skipped` after receipt deletion. The consumer keeps polling. The skip
+applies only to that delivery and creates no snapshot, run or handoff. A later
+`ready_for_review` delivery can admit the same head. Review admission requires
+an explicit non-draft state on both live metadata reads around capture. An
+unavailable or stale capture retains the receipt for recovery.
+
+The consumer checks the live Review App binding, PR number, draft state and
+head again under the prepared handoff lock before its first attempt. On
+`draft_held` the run has already been admitted. The prepared handoff remains
+available for a later same-head ready event without starting a workflow.
+
+For eligible reviews, snapshot admission captures immutable files and records the run. A canonical
 per-run handoff records its exact snapshot, head, content hash, namespace and queues.
 The first start attempt is committed before any Temporal start request.
 
@@ -18,7 +31,7 @@ then commits its run ID before deleting the SQS receipt. A lost response remains
 uncertain and retryable through the same deterministic workflow ID. The ten-minute first-attempt retry window covers the consumer's 120-second SQS
 visibility lease and bounded processing time, while verified namespace retention
 must be at least one day. An expired unresolved start is unavailable; it must not silently create another execution.
-Acknowledgement proves this durable handoff, not a successful review.
+The `handed_off` result confirms this durable handoff. Review completion is tracked separately.
 
 ## Processes and credentials
 
@@ -66,6 +79,50 @@ onto an arbitrary shared production queue and interpret that behavior as healthy
 planner routing.
 
 ## Cancellation and recovery
+
+On `converted_to_draft`, the consumer revalidates the signed delivery and checks
+the current PR through the bound Review App. The consumer locks existing
+handoffs for that tenant, installation, repository and PR before the live
+read. A new ready run cannot enter that selection while the response is in
+flight. A live non-draft supersedes an uncommitted conversion. If the PR is still a
+draft, a push since the event does not exempt outstanding earlier heads.
+Unavailable or malformed identity retains the message.
+
+The consumer checks the configured topology and verifies a pinned execution
+against the first Temporal history event before requesting cancellation.
+For an uncertain start it can recover and persist the verified run ID.
+If no execution is visible, the conversion stays retryable with a five-second
+visibility backoff. A retry for a draft or superseded head can only look up
+an already attempted execution. It cannot issue a new start.
+
+Migration 0071 records one immutable cancellation intent per tenant and
+review run, including committed attempts without a start response. It binds
+the Review App outbox reference to the canonical handoff. A known execution
+also records its exact Temporal run ID. Until an unknown attempt is verified,
+the consumer can only look up the execution. A missing response is never
+a reason to authorize another start, even if the PR becomes ready. If an
+execution never appears, the outstanding attempt needs operator investigation.
+The consumer needs `SELECT, INSERT` on `review_draft_cancellations`
+and column-level `SELECT` on `tenant_id`, `review_run_id` and `temporal_run_id`
+of `review_transport_outcomes` within its tenant. Outcome details and writes
+remain private to the execution role. The fixture
+grants these separately from the execution role. Apply the migration before
+deploying the consumer. Stop the consumer before rollback. The inverse refuses
+to discard retained intents, so keep the table when reverting code with data.
+
+The consumer commits intent under the handoff lock before contacting Temporal.
+If the response is lost, the original reference can retry the same intent
+even after a ready transition. A concurrent same-head ready delivery returns
+`deferred` with `draft_cancellation_pending` until the reconciler records the
+pinned transport outcome. It then returns `terminal_replay`. The existing
+[processing key](../architecture/idempotency-keys.md) keeps the original
+review and reservation for that snapshot.
+
+`draft_conversion_handled` means the event was superseded, no work remained,
+or each running target accepted a cancellation request. The reconciler
+records terminal transport state separately. Completion can win the race.
+A draft event never replaces a committed decision, releases a reservation
+or authorizes rerunning an already terminal review of the same snapshot.
 
 `queue:reference cancel-before-start <reference-uuid>` permanently cancels only an
 exact prepared handoff for which no start attempt was recorded. The billing store

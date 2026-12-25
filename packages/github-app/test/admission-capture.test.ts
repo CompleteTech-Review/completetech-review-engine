@@ -59,6 +59,7 @@ function pull() {
     user: { login: 'dependabot[bot]' },
     state: 'open',
     merged: false,
+    draft: false,
     changed_files: 1,
     base: { sha: baseSha, ref: 'main', repo: { id: 23 } },
     head: { sha: headSha, ref: 'feature/real-source' },
@@ -293,6 +294,8 @@ describe('admission capture', () => {
   });
 
   it.each([
+    ['missing draft', (value: ReturnType<typeof pull>) => ({ ...value, draft: undefined })],
+    ['malformed draft', (value: ReturnType<typeof pull>) => ({ ...value, draft: 'false' })],
     ['missing title', (value: ReturnType<typeof pull>) => ({ ...value, title: undefined })],
     ['blank title', (value: ReturnType<typeof pull>) => ({ ...value, title: '  ' })],
     [
@@ -327,6 +330,23 @@ describe('admission capture', () => {
     client.close();
   });
 
+  it('declines a live draft before fetching review content', async () => {
+    const { client, calls } = fixture({ changePull: (value) => ({ ...value, draft: true }) });
+    await expect(client.capture(request)).rejects.toMatchObject({ reason: 'stale' });
+    expect(calls.filter((call) => call.endsWith('/pulls/7'))).toHaveLength(1);
+    expect(calls.some((call) => call.includes('/compare/'))).toBe(false);
+    client.close();
+  });
+
+  it('keeps planner capture independent of review readiness', async () => {
+    const { client } = fixture({
+      app: 'planner',
+      changePull: (value) => ({ ...value, draft: true }),
+    });
+    expect((await client.capture(request)).snapshot.headSha).toBe(headSha);
+    client.close();
+  });
+
   it.each(['closed', 'merged'] as const)('does not admit %s PR state', async (state) => {
     const { client } = fixture({
       changePull: (value) =>
@@ -336,7 +356,7 @@ describe('admission capture', () => {
     client.close();
   });
 
-  it.each(['head', 'base', 'ref', 'count', 'closed'] as const)(
+  it.each(['head', 'base', 'ref', 'count', 'closed', 'draft'] as const)(
     'rejects a final authoritative %s change',
     async (change) => {
       const { client } = fixture({
@@ -345,6 +365,7 @@ describe('admission capture', () => {
           if (change === 'head') return { ...value, head: { ...value.head, sha: 'e'.repeat(40) } };
           if (change === 'base') return { ...value, base: { ...value.base, sha: 'e'.repeat(40) } };
           if (change === 'ref') return { ...value, head: { ...value.head, ref: 'other' } };
+          if (change === 'draft') return { ...value, draft: true };
           if (change === 'count') return { ...value, changed_files: 0 };
           return { ...value, state: 'closed' };
         },

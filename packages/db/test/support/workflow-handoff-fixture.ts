@@ -19,6 +19,12 @@ export async function startWorkflowHandoffFixture() {
         `GRANT SELECT,INSERT,UPDATE,DELETE ON ${table(name)} TO snapshot_admission_service`,
       );
     }
+    await postgres.admin.query(
+      `GRANT SELECT, INSERT ON ${table('review_draft_cancellations')} TO snapshot_admission_service`,
+    );
+    await postgres.admin.query(
+      `GRANT SELECT (tenant_id, review_run_id, temporal_run_id) ON ${table('review_transport_outcomes')} TO snapshot_admission_service`,
+    );
     const password = randomUUID();
     await postgres.admin.query(`CREATE ROLE workflow_consumer_route LOGIN PASSWORD '${password}'`);
     await postgres.admin.query(`GRANT USAGE ON SCHEMA "${schema}" TO workflow_consumer_route`);
@@ -38,16 +44,23 @@ export async function startWorkflowHandoffFixture() {
         headSha?: string;
         projectedHeadSha?: string;
         form?: boolean;
+        action?: string;
+        draft?: boolean;
       } = {},
     ) {
       const binding = options.binding ?? (await fixture.seedBinding());
       const headSha = options.headSha ?? 'a'.repeat(40);
       const payload = {
-        action: 'opened',
+        action: options.action ?? 'opened',
         number: 7,
         installation: { id: binding.githubInstallationId },
         repository: { id: binding.githubRepositoryId },
-        pull_request: { number: 7, state: 'open', draft: false, head: { sha: headSha } },
+        pull_request: {
+          number: 7,
+          state: 'open',
+          draft: options.draft ?? false,
+          head: { sha: headSha },
+        },
       };
       const body = Buffer.from(
         options.form
@@ -60,7 +73,7 @@ export async function startWorkflowHandoffFixture() {
       const saved = await postgres.admin.query<{ id: string }>(
         `INSERT INTO ${table('webhook_deliveries')}(tenant_id,app_slug,delivery_id,event,action,payload,signature_valid,
           installation_id,github_app_id,raw_body,raw_sha256,retained_headers,key_generation)
-         VALUES($1,$2,$3,'pull_request','opened',$4,true,$5,$6,$7,$8,$9,'current') RETURNING id`,
+         VALUES($1,$2,$3,'pull_request',$10,$4,true,$5,$6,$7,$8,$9,'current') RETURNING id`,
         [
           binding.tenantId,
           binding.app,
@@ -75,6 +88,7 @@ export async function startWorkflowHandoffFixture() {
             'x-github-delivery': deliveryId,
             'x-github-event': 'pull_request',
           },
+          payload.action,
         ],
       );
       const outbox = await postgres.admin.query<{ id: string }>(
