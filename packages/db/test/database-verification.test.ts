@@ -12,6 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
+import OwnedTimingReporter, { parseTimingLine } from './support/owned-timing-reporter.js';
 import { ProcessEvidence } from './support/disposable-postgres.js';
 import { ownerPhaseScript } from './support/database-verification-owner-phase.js';
 import { tmpdir } from 'node:os';
@@ -913,6 +914,8 @@ describe('verification diagnostics', () => {
       'run',
       '--maxWorkers=2',
       '--shard=1/2',
+      '--reporter=default',
+      '--reporter=./test/support/owned-timing-reporter.ts',
     ]);
     const shard2 = verificationPhases({ index: 2, count: 2 });
     expect(shard2.map((phase) => phase.name)).toEqual(['inventory', 'tests']);
@@ -921,6 +924,8 @@ describe('verification diagnostics', () => {
       'run',
       '--maxWorkers=2',
       '--shard=2/2',
+      '--reporter=default',
+      '--reporter=./test/support/owned-timing-reporter.ts',
     ]);
     for (const bad of [
       { index: 0, count: 2 },
@@ -1042,4 +1047,76 @@ describe.skipIf(!realEnabled)('owned database verification with real PostgreSQL'
       await waitFor(() => owner.exitCode !== null || owner.signalCode !== null);
     }
   }, 90_000);
+});
+
+describe('owned shard timing summary', () => {
+  const prefix = 'CTR_OWNED_FILE_MS_V1 ';
+  const id = '0123456789abcdef';
+  const line =
+    prefix +
+    JSON.stringify([
+      [id, 320],
+      ['aaaaaaaaaaaaaaaa', null],
+    ]);
+  it('emits only successful run observations, distinguishing a skipped file from a fast one', async () => {
+    const reporter = new OwnedTimingReporter();
+    type Module = Parameters<typeof reporter.onTestRunEnd>[0][number];
+    const file = (relativeModuleId: string, state = 'passed', duration = 0.1) =>
+      ({
+        relativeModuleId,
+        state: () => state,
+        diagnostic: () => ({ duration }),
+      }) as unknown as Module;
+    const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    try {
+      const passed = file('test/database-verification.test.ts');
+      await reporter.onTestRunEnd([passed], [], 'failed');
+      await reporter.onTestRunEnd([passed], [], 'interrupted');
+      await reporter.onTestRunEnd([passed, passed], [], 'passed');
+      await reporter.onTestRunEnd([file('test/support/nested.test.ts')], [], 'passed');
+      await reporter.onTestRunEnd([file('test/a.test.ts', 'passed', Number.NaN)], [], 'passed');
+      expect(write).not.toHaveBeenCalled();
+      await reporter.onTestRunEnd([passed, file('test/example.test.ts', 'skipped')], [], 'passed');
+      expect(write).toHaveBeenCalledOnce();
+      const output = String(write.mock.calls[0]?.[0]);
+      expect(output).not.toContain('.test.ts');
+      expect(parseTimingLine(output)).toMatch(
+        /^CTR_OWNED_FILE_MS_V1 \[\["1af41319dfdd3aa9",0\],\["[0-9a-f]{16}",null\]\]$/,
+      );
+    } finally {
+      write.mockRestore();
+    }
+  });
+  it('retains only the timing marker and numeric or skipped observations', () => {
+    const log = new BoundedLog([]);
+    log.write(Buffer.from('unrelated output\n' + line + '\nmore output\n'));
+    expect(parseTimingLine(log.text())).toBe(line);
+  });
+  it('discards missing, truncated, ambiguous or invalid observations', () => {
+    for (const raw of [
+      '',
+      line + line,
+      line + '\n' + line,
+      'log: ' + line,
+      line.slice(0, -2),
+      line + '\n' + prefix + '[',
+      line + 'unexpected',
+      prefix + 'x'.repeat(4000),
+    ])
+      expect(parseTimingLine(raw)).toBeUndefined();
+    for (const value of [
+      [],
+      [
+        [id, 1],
+        [id, 2],
+      ],
+      [[id, -1]],
+      [[id, 1.1]],
+      [[id, 1_200_001]],
+      [[id, '123']],
+      [['test/not-allowed.test.ts', 1]],
+      [[id, 2, 'extra']],
+    ])
+      expect(parseTimingLine(prefix + JSON.stringify(value))).toBeUndefined();
+  });
 });

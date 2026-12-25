@@ -150,14 +150,29 @@ two or more exist. An unmeasured owned file gets a two-second estimate.
 Other shard counts use Vitest's default. The service suite uses the same
 algorithm with its own estimates and serial checks.
 
-The initial owned estimates are local PostgreSQL 16 measurements of the
-106 files on `dc6deeb9`. To refresh, run unsharded `verify:owned` with two
-workers and capture Vitest's per-file results at the end of the test phase.
-Use only the discovered source files and the timestamp of that invocation.
-Exclude temporary diagnostic fixtures and subsequent idempotency or service
-invocations. Use the median elapsed milliseconds per file, rounded to at least
-one millisecond. These estimates guide scheduling. Compare both hosted job
-durations and the complete check run before claiming a speedup.
+The initial owned estimates are local PostgreSQL 16 measurements of 106 files
+on `dc6deeb9`. Successful sharded `verify:owned` commands now print one
+`CTR_OWNED_FILE_MS_V1` line after cleanup. Each pair contains a file ID
+and Vitest's module duration in rounded milliseconds. A skipped file has
+a null duration. This measures tests and hooks. The phase total also
+includes setup, collection and worker overhead.
+
+To match a file ID to a path, take the first 16 lowercase hex characters
+of the SHA-256 digest of its UTF-8 path relative to `packages/db`, with
+forward slashes and no trailing newline. Use the exact revision tested.
+For example, `test/database-verification.test.ts` has ID `1af41319dfdd3aa9`.
+
+Only use complete, successful pairs of jobs from the same workflow run,
+attempt and tested revision. Check that each discovered file occurs once
+across the two shards. Discard partial, duplicate or unrecognized records.
+The timing line is optional and bounded to 4,000 bytes. Unusable data
+does not change the test result. The service jobs, unsharded runs and
+separate idempotency invocation are excluded.
+
+For a scheduling refresh, compare repeated runs with the same fixture and
+worker configuration. Take the median of measured values for each file,
+excluding nulls, and round up to at least one millisecond. Compare both
+hosted jobs and the complete check run before claiming a speedup.
 
 Run the offline selection and dispatch regression from the repository root after
 the frozen dependency install:
