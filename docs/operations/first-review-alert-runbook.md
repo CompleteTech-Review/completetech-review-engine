@@ -36,7 +36,12 @@ those are available; ownership and rotation still need confirmation.
    If pre-validated cohort data becomes available, include cohort size, pending,
    failed and late counts with p50/p95; empty completed cohorts have null
    percentiles. Late overlaps the other statuses. See the [cohort contract](../../packages/observability/src/first-review-cohort.ts).
-5. Preserve only the minimum approved, bounded diagnostic categories, counts,
+5. If the [review operations dashboard](review-telemetry-dashboard.md) is
+   available for the affected tenant, compare **Queue depth and status** with
+   **Agent failure rate**. A growing backlog calls for a worker health check.
+   If a mandatory agent failed, inspect its execution history. Neither panel
+   confirms that a review reached GitHub.
+6. Preserve only the minimum approved, bounded diagnostic categories, counts,
    units, time window and disposition. Do not copy request bodies, credentials,
    review content or identifying customer data into an incident note. Escalate
    unresolved or missing evidence using the confirmed incident process; do not
