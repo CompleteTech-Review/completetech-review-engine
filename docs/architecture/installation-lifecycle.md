@@ -124,8 +124,8 @@ ctr-installation-reconcile --config /private/signed.json \
 Use private, caller-owned regular files in a trusted directory. Preserve the
 raw body bytes and store exactly three strings in the headers JSON object,
 with lowercase names `x-github-event`, `x-github-delivery` and
-`x-hub-signature-256`. Use the original event name (`installation`), delivery
-UUID and signature. Reject duplicate fields when retaining the headers.
+`x-hub-signature-256`. Use the original event name (`installation` or
+`installation_repositories`), delivery UUID and signature. Reject duplicate fields when retaining the headers.
 Keep these files out of logs and source control.
 
 The [signature](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries)
@@ -135,6 +135,19 @@ body against its scoped binding. A `created`, `deleted`, `suspend` or
 `unsuspend` action triggers a fresh GitHub read. The current authenticated
 observation determines the committed state. A different observation for
 an existing delivery ID conflicts with its immutable receipt.
+
+For [repository scope changes](https://docs.github.com/en/webhooks/webhook-events-and-payloads#installation_repositories),
+use the same profile. The operator accepts `added` and `removed` with the
+original selection mode and both repository arrays. A selection change can
+leave the removal array empty. The operator always fetches current membership,
+even for an empty or stale delta. It replaces the bindings and records the
+authenticated snapshot in the immutable delivery receipt in one transaction.
+The receipt describes the observed scope at reconciliation time. It does
+not reconstruct every intermediate change between deliveries.
+
+Removing a binding prevents new access through that binding after commit.
+The operator does not guarantee immediate delivery or cancel work that
+already started. Those requirements remain open under #282.
 
 This command requires a provisioned control binding and a trusted operator.
 Automatic delivery, bootstrap provisioning and durable retries remain under #281.

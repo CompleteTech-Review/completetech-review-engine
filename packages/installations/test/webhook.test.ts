@@ -128,3 +128,92 @@ describe('signed installation trigger', () => {
     expect(p.acquire).not.toHaveBeenCalled();
   });
 });
+
+describe('signed installation repository scope trigger', () => {
+  const event = 'installation_repositories';
+  function scope(overrides: Record<string, unknown> = {}) {
+    return {
+      ...input(
+        Buffer.from(
+          JSON.stringify({
+            action: 'added',
+            installation: { id: 43, app_id: 44, account: { id: 42 } },
+            repository_selection: 'selected',
+            repositories_added: [{ id: 51 }],
+            repositories_removed: [],
+            ...overrides,
+          }),
+        ),
+      ),
+      event,
+    };
+  }
+
+  it.each([
+    ['added', 'selected', [{ id: 51 }], []],
+    ['removed', 'selected', [], [{ id: 52 }]],
+    ['removed', 'selected', [], []],
+    ['added', 'all', [], []],
+  ] as const)(
+    'uses the current observation for %s (%s), even when the delivery is stale',
+    async (action, selection, added, removed) => {
+      const p = setup();
+      const delivery = scope({
+        action,
+        repository_selection: selection,
+        repositories_added: added,
+        repositories_removed: removed,
+      });
+      await expect(
+        reconcileSignedInstallationWebhook(p.control, p.acquire, { app: 'review' }, delivery),
+      ).resolves.toEqual(result);
+      expect(p.acquire).toHaveBeenCalledOnce();
+      expect(p.apply).toHaveBeenCalledWith(
+        { deliveryId, expectedRevision: '3', expectedBinding: binding, observation },
+        expect.any(AbortSignal),
+      );
+    },
+  );
+
+  it('rejects mismatched events, malformed scope and altered bytes before lookup', async () => {
+    for (const invalid of [
+      { ...scope(), event: 'installation' },
+      { ...input(body('created')), event },
+      { ...scope(), body: scope({ action: 'removed' }).body },
+      scope({ action: 'suspend' }),
+      scope({ action: 'edited' }),
+      scope({ repository_selection: undefined }),
+      scope({ repository_selection: 'some' }),
+      scope({ repositories_removed: undefined }),
+      scope({ repositories_added: {} }),
+      scope({ repositories_added: [null] }),
+      scope({ repositories_added: [{ id: '51' }] }),
+      scope({ repositories_removed: [{ id: 0 }] }),
+      scope({ repositories_removed: [{ id: Number.MAX_SAFE_INTEGER + 1 }] }),
+    ]) {
+      const p = setup();
+      await expect(
+        reconcileSignedInstallationWebhook(p.control, p.acquire, { app: 'review' }, invalid),
+      ).rejects.toThrow();
+      expect(p.read).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each([
+    { id: 43, app_id: 99, account: { id: 42 } },
+    { id: 99, app_id: 44, account: { id: 42 } },
+    { id: 43, app_id: 44, account: { id: 99 } },
+  ])('refuses a signed scope change for a different binding', async (installation) => {
+    const p = setup();
+    await expect(
+      reconcileSignedInstallationWebhook(
+        p.control,
+        p.acquire,
+        { app: 'review' },
+        scope({ installation }),
+      ),
+    ).rejects.toThrow();
+    expect(p.acquire).not.toHaveBeenCalled();
+    expect(p.apply).not.toHaveBeenCalled();
+  });
+});

@@ -34,7 +34,16 @@ try {
           const proof = await fixture.admin.query(
             `SELECT (SELECT count(*)::int FROM "${fixture.schema}".installation_lifecycle_receipts WHERE tenant_id=$1) AS receipts,
               (SELECT count(*)::int FROM "${fixture.schema}".repository_installation_bindings WHERE tenant_id=$1 AND installation_id=$2) AS repositories,
-              (SELECT count(*)::int FROM "${fixture.schema}".repositories WHERE tenant_id=$1 AND github_repo_id=301 AND NOT archived) AS "retainedRepositories",
+              (SELECT count(*)::int FROM "${fixture.schema}".repositories WHERE tenant_id=$1 AND github_repo_id IN (301,302) AND NOT archived) AS "retainedRepositories",
+              (SELECT array_agg(r.github_repo_id::int ORDER BY r.github_repo_id)
+               FROM "${fixture.schema}".repository_installation_bindings b
+               JOIN "${fixture.schema}".repositories r ON r.id=b.repository_id AND r.tenant_id=b.tenant_id
+               WHERE b.tenant_id=$1 AND b.installation_id=$2) AS "boundRepositoryIds",
+              (SELECT jsonb_object_agg(receipt.revision::text, ARRAY(
+                 SELECT (repo->>'id')::int FROM jsonb_array_elements(receipt.observation->'repositories') repo
+                 ORDER BY (repo->>'id')::int))
+               FROM "${fixture.schema}".installation_lifecycle_receipts receipt
+               WHERE receipt.tenant_id=$1 AND receipt.installation_id=$2) AS "receiptRepositoryIds",
               (SELECT count(*)::int FROM "${fixture.schema}".webhook_installation_routes WHERE installation_id=$2) AS routes,
               (SELECT suspended_at IS NOT NULL FROM "${fixture.schema}".installations WHERE tenant_id=$1 AND id=$2) AS suspended,
               (SELECT revision::text FROM "${fixture.schema}".installation_lifecycle_state WHERE tenant_id=$1 AND installation_id=$2) AS revision,
