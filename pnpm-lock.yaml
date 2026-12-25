@@ -263,6 +263,9 @@ importers:
         specifier: workspace:*
         version: link:../review
     devDependencies:
+      '@ctr/github-app':
+        specifier: workspace:*
+        version: link:../github-app
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5

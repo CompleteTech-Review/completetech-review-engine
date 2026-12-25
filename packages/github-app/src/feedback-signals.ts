@@ -108,11 +108,9 @@ export interface GitHubFeedbackDelivery {
    * signals share an idempotency key and differ only in `occurredAt`; precision
    * scoring treats those as one signal at the earliest time.
    *
-   * This is receipt time, not event time. Reactions and applied suggestions carry
-   * GitHub's event time instead, so ordering across sources (and resolve/reopen
-   * ordering under delayed, manually redelivered or out-of-order deliveries) is
-   * approximate; "earliest time" only helps when the first delivery was captured.
-   * A trusted event time (for example from a thread query) remains #782 work.
+   * Reactions use GitHub's creation time. Applied suggestions use the first trusted
+   * observation of the change. Cross-source ordering and the order of delayed thread
+   * deliveries remain approximate until a trusted event time is available (#782).
    */
   readonly receivedAt: string;
   readonly payload: unknown;
@@ -295,6 +293,11 @@ export function extractSuggestion(body: string): string | undefined {
 }
 
 export interface SuggestionObservation {
+  /**
+   * Server time of the first verified observation of this change. The caller must
+   * persist and reuse this instant on replay, including after a process restart.
+   */
+  readonly observedAt: string;
   readonly commentId: number;
   /** Body of our published inline comment. */
   readonly commentBody: string;
@@ -320,12 +323,8 @@ export interface SuggestionObservation {
     /** GitHub user id of the commit author; null when the author has no GitHub account. */
     readonly authorId: number | null;
     readonly authorIsBot: boolean;
-    /**
-     * Git committer time. This is committer-supplied metadata, not a GitHub-recorded
-     * time: callers must clamp it to a trusted observation time (for example push or
-     * webhook receipt time) before relying on cross-source ordering (#782).
-     */
-    readonly committedAt: string;
+    /** @deprecated Optional Git metadata. The mapper ignores this author-controlled time. */
+    readonly committedAt?: string;
   };
 }
 
@@ -334,9 +333,8 @@ export interface SuggestionObservation {
  * human-authored commit replaces the reviewed lines at the anchor with the suggested
  * text, as shown by its parent diff and the resulting file.
  *
- * Dormant for comments this system publishes today: the review publisher escapes
- * backticks in inline comment bodies, so they carry no suggestion block and this
- * returns no signal until the composer can emit suggestions (#782).
+ * The composer can append a validated suggestion after the sanitized prose.
+ * Callers must bind the original published comment and parent change to that run.
  */
 export function mapAppliedSuggestion(
   observation: SuggestionObservation,
@@ -393,7 +391,7 @@ export function mapAppliedSuggestion(
         bot: false,
         unattributed: false,
       },
-      observation.commit.committedAt,
+      observation.observedAt,
       `github:suggestion:${observation.commentId}:${observation.commit.sha}:${ref.findingId}`,
     ),
   ];

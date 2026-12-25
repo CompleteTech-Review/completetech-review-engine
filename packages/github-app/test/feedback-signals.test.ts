@@ -323,6 +323,7 @@ describe('applied suggestion detection', () => {
   const body = 'Use a constant.\n\n```suggestion\nconst limit = MAX;\nreturn limit;\n```\n';
   const observation = {
     commentId: 102,
+    observedAt: '2026-11-03T12:05:00Z',
     commentBody: body,
     startLine: 2,
     original: 'return 10;',
@@ -332,7 +333,7 @@ describe('applied suggestion detection', () => {
       sha: 'a'.repeat(40),
       authorId: 7,
       authorIsBot: false,
-      committedAt: '2026-11-03T12:05:00Z',
+      committedAt: '2099-11-03T12:05:00Z',
     },
   };
 
@@ -428,6 +429,25 @@ describe('applied suggestion detection', () => {
       },
     ]);
   });
+
+  it('ignores future, backdated and absent Git timestamps on replay', () => {
+    const expected = mapAppliedSuggestion(observation, index);
+    const { sha, authorId, authorIsBot } = observation.commit;
+    const commit = { sha, authorId, authorIsBot };
+    for (const metadata of [commit, { ...commit, committedAt: '1999-01-01T00:00:00Z' }]) {
+      expect(mapAppliedSuggestion({ ...observation, commit: metadata }, index)).toEqual(expected);
+    }
+  });
+
+  it.each([undefined, null, 'invalid', '2026-11-03T12:05:00'])(
+    'rejects a missing or malformed first observation (%s) even with commit metadata',
+    (observedAt) => {
+      const invalid = { ...observation, observedAt } as unknown as typeof observation;
+      expect(() => mapAppliedSuggestion(invalid, index)).toThrow(
+        new FeedbackPayloadError('signal'),
+      );
+    },
+  );
 
   it('emits nothing when the range differs, the author is a bot or the comment is not ours', () => {
     expect(mapAppliedSuggestion({ ...observation, startLine: 1 }, index)).toEqual([]);
@@ -526,11 +546,7 @@ describe('applied suggestion detection', () => {
     }
   });
 
-  // Pins the sanitizer half of the dormancy contract: a body built in the publisher's
-  // current inline format (packages/review/src/publisher.ts) through sanitizePublishedText
-  // carries no extractable suggestion. It does not execute the publisher, so a publisher
-  // change that bypasses sanitization is not detected here; revisit #782 before enabling.
-  it('pins that sanitized bodies in the publisher format carry no extractable suggestion', () => {
+  it('ignores suggestion fences smuggled through sanitized titles and finding prose', () => {
     const findingBody = `Use a constant.\n\n\`\`\`suggestion\nconst limit = MAX;\n\`\`\`\n`;
     const title = '```suggestion';
     const commentBody = `**HIGH · verified**\n\n${sanitizePublishedText(title, { maxLength: 500 })}\n\n${sanitizePublishedText(findingBody)}`;
