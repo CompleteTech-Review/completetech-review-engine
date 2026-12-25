@@ -8,7 +8,19 @@ production queue durability, planner execution or a published GitHub check.
 The consumer resolves the opaque reference using a separately credentialed,
 read-only routing projection. A checked tenant transaction then validates retained
 signed delivery bytes, queued state and the active installation/repository binding.
-Snapshot admission captures immutable files and records the run. A canonical
+
+For an open draft, a verified `opened`, `reopened` or `synchronize` event returns
+`draft_skipped` after receipt deletion. The consumer keeps polling. The skip
+applies only to that delivery and creates no snapshot, run or handoff. A later
+`ready_for_review` delivery can admit the same head. Review admission requires
+an explicit non-draft state on both live metadata reads around capture. An
+unavailable or stale capture retains the receipt for recovery.
+
+A `converted_to_draft` event remains unsupported. Skipping an incoming draft
+does not cancel a prepared or running workflow, or close the race between
+the last metadata read and workflow start.
+
+For eligible reviews, snapshot admission captures immutable files and records the run. A canonical
 per-run handoff records its exact snapshot, head, content hash, namespace and queues.
 The first start attempt is committed before any Temporal start request.
 
@@ -18,7 +30,7 @@ then commits its run ID before deleting the SQS receipt. A lost response remains
 uncertain and retryable through the same deterministic workflow ID. The ten-minute first-attempt retry window covers the consumer's 120-second SQS
 visibility lease and bounded processing time, while verified namespace retention
 must be at least one day. An expired unresolved start is unavailable; it must not silently create another execution.
-Acknowledgement proves this durable handoff, not a successful review.
+The `handed_off` result confirms this durable handoff. Review completion is tracked separately.
 
 ## Processes and credentials
 

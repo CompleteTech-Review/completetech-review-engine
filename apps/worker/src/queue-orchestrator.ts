@@ -51,6 +51,7 @@ export interface QueueWorkflowTopology {
 export type QueueOrchestrationResult =
   | { readonly kind: 'idle' }
   | { readonly kind: 'planner_handled' }
+  | { readonly kind: 'draft_skipped' }
   | { readonly kind: 'deferred'; readonly reason: 'ingress_confirmation_pending' }
   | { readonly kind: 'cancelled_before_start'; readonly runId: string; readonly workflowId: string }
   | {
@@ -86,8 +87,8 @@ export interface QueueOrchestratorOptions {
 }
 
 /**
- * Local reference consumer. Acknowledgement certifies either a committed review
- * handoff or an ackable synthetic planner result, not completed business work.
+ * Local reference consumer. Acknowledgement follows a committed review handoff,
+ * a verified draft skip, or an ackable synthetic planner result.
  */
 export function createQueueOrchestrator(options: QueueOrchestratorOptions) {
   const tenantId = options.tenantId;
@@ -145,7 +146,7 @@ export function createQueueOrchestrator(options: QueueOrchestratorOptions) {
       check();
       const resolved = await store.resolve(referenceId, active);
       check();
-      if (resolved.kind !== 'ready') {
+      if (resolved.kind === 'unavailable') {
         if (resolved.reason === 'not_queued') {
           // SQS may expose an accepted send before ingress commits confirmation.
           // Keep this authoritative pending reference retryable without exiting
@@ -172,8 +173,21 @@ export function createQueueOrchestrator(options: QueueOrchestratorOptions) {
         return { kind: 'unavailable', reason: 'unsupported_work' };
       }
       const delivery: QueuedReviewDelivery = Object.freeze({ ...resolved.delivery });
-      if (delivery.tenantId !== tenantId || delivery.referenceId !== referenceId)
+      if (
+        delivery.tenantId !== tenantId ||
+        delivery.referenceId !== referenceId ||
+        delivery.app !== 'review'
+      )
         throw new Error('Queue orchestration binding mismatch');
+
+      if (resolved.kind === 'draft') {
+        // Only this immutable delivery is skipped. A ready event for the same
+        // head has its own reference and may still acquire a review.
+        acknowledging = true;
+        await queue.delete(receipt, active);
+        check();
+        return { kind: 'draft_skipped' };
+      }
 
       let handoff = await store.find(referenceId, active);
       check();

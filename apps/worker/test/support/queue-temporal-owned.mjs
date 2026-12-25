@@ -461,15 +461,20 @@ async function waitForApi(address) {
   throw new Error('Owned ingress executable did not become ready');
 }
 
-async function produceReference(binding, apiAddress, secret, deliveryId = randomUUID()) {
+async function produceReference(
+  binding,
+  apiAddress,
+  secret,
+  { deliveryId = randomUUID(), action = 'opened', draft = false } = {},
+) {
   bindings.set(binding.githubInstallationId, binding);
   const raw = Buffer.from(
     JSON.stringify({
-      action: 'opened',
+      action,
       number: 7,
       installation: { id: binding.githubInstallationId },
       repository: { id: binding.githubRepositoryId },
-      pull_request: { number: 7, state: 'open', draft: false, head: { sha: headSha } },
+      pull_request: { number: 7, state: 'open', draft, head: { sha: headSha } },
     }),
   );
   const response = await globalThis.fetch(`${apiAddress}/github/webhooks/review`, {
@@ -604,6 +609,7 @@ async function respond(request, response) {
       user: { login: 'fixture-author' },
       state: 'open',
       merged: false,
+      draft: false,
       changed_files: sourceFiles.length,
       base: { sha: baseSha, ref: 'main', repo: { id: binding.githubRepositoryId } },
       head: { sha: headSha, ref: 'topic' },
@@ -961,19 +967,6 @@ try {
   let first;
   if (mode === 'roundtrip') {
     phase = 'roundtrip';
-    const firstDeliveryId = randomUUID();
-    firstReference = await produceReference(
-      firstBinding,
-      apiAddress,
-      webhookSecret,
-      firstDeliveryId,
-    );
-    first = await consumer.pollOnce(stop.signal);
-    assert.equal(first.kind, 'handed_off');
-    assert.equal(first.replayed, false);
-    assert.equal((await store.find(firstReference.id)).state, 'started');
-    const firstEvidence = await completed(client, first);
-    assert.ok(acquisitionRequests >= 8);
     const reviewCounts = async () => {
       const result = await fixture.postgres.admin.query(
         `SELECT
@@ -986,7 +979,29 @@ try {
       );
       return result.rows[0];
     };
-    const oneReview = { deliveries: 1, outbox: 1, runs: 1, handoffs: 1, evidence: 1 };
+    const readsBeforeDraft = acquisitionRequests;
+    const draftReference = await produceReference(firstBinding, apiAddress, webhookSecret, {
+      draft: true,
+    });
+    assert.deepEqual(await consumer.pollOnce(stop.signal), { kind: 'draft_skipped' });
+    assert.equal(acquisitionRequests, readsBeforeDraft);
+    assert.equal(await store.find(draftReference.id), undefined);
+    assert.deepEqual(await reviewCounts(), {
+      deliveries: 1,
+      outbox: 1,
+      runs: 0,
+      handoffs: 0,
+      evidence: 0,
+    });
+    const readyDelivery = { deliveryId: randomUUID(), action: 'ready_for_review' };
+    firstReference = await produceReference(firstBinding, apiAddress, webhookSecret, readyDelivery);
+    first = await consumer.pollOnce(stop.signal);
+    assert.equal(first.kind, 'handed_off');
+    assert.equal(first.replayed, false);
+    assert.equal((await store.find(firstReference.id)).state, 'started');
+    const firstEvidence = await completed(client, first);
+    assert.ok(acquisitionRequests >= 8);
+    const oneReview = { deliveries: 2, outbox: 2, runs: 1, handoffs: 1, evidence: 1 };
     assert.deepEqual(await reviewCounts(), oneReview);
     phase = 'replay';
     const readsBeforeHttpReplay = acquisitionRequests;
@@ -994,7 +1009,7 @@ try {
       firstBinding,
       apiAddress,
       webhookSecret,
-      firstDeliveryId,
+      readyDelivery,
     );
     assert.deepEqual(httpReplay, firstReference);
     assert.deepEqual(await reviewCounts(), oneReview);

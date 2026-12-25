@@ -185,6 +185,7 @@ async function respond(request, response) {
       user: { login: 'actual-github-author' },
       state: 'open',
       merged: false,
+      draft: false,
       changed_files: activeFiles.length,
       base: { sha: state.baseSha, ref: 'main', repo: { id: state.seed.githubRepositoryId } },
       head: {

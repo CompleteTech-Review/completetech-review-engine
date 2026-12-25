@@ -64,6 +64,45 @@ describe.skipIf(process.env['CTR_FIXTURE_TESTS'] !== '1')(
       }
     });
 
+    it('does not prepare a signed draft and prepares a later ready delivery on the same head', async () => {
+      const draft = await fixture.seed({ draft: true });
+      const resolved = await draft.store.resolve(draft.referenceId);
+      expect(resolved).toMatchObject({ kind: 'draft', delivery: { headSha: 'a'.repeat(40) } });
+      if (resolved.kind !== 'draft') throw new Error('Expected verified draft delivery');
+      await expect(
+        draft.store.prepare(resolved.delivery, draft.admission, topology),
+      ).rejects.toMatchObject({ reason: 'not_ready' });
+      await expect(draft.store.find(draft.referenceId)).resolves.toBeUndefined();
+      const rows = await fixture.postgres.admin.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM ${fixture.table('review_workflow_handoffs')} WHERE run_id=$1`,
+        [draft.admission.runId],
+      );
+      expect(rows.rows[0]?.n).toBe(0);
+      const ready = await fixture.seed({ binding: draft.binding, action: 'ready_for_review' });
+      const next = await ready.store.resolve(ready.referenceId);
+      if (next.kind !== 'ready') throw new Error('Expected ready delivery');
+      await expect(
+        ready.store.prepare(next.delivery, ready.admission, topology),
+      ).resolves.toMatchObject({ state: 'prepared', headSha: resolved.delivery.headSha });
+    });
+
+    it('does not classify drafts after installation or repository authority is revoked', async () => {
+      for (const target of ['installation', 'repository'] as const) {
+        const seeded = await fixture.seed({ draft: true });
+        if (target === 'installation')
+          await fixture.postgres.admin.query(
+            `UPDATE ${fixture.table('installations')} SET suspended_at=now() WHERE id=$1`,
+            [seeded.binding.installationId],
+          );
+        else
+          await fixture.postgres.admin.query(
+            `UPDATE ${fixture.table('repositories')} SET archived=true WHERE id=$1`,
+            [seeded.binding.repositoryId],
+          );
+        expect((await seeded.store.resolve(seeded.referenceId)).kind).toBe('unavailable');
+      }
+    });
+
     it('commits exact start identity and converges repeated confirmations', async () => {
       const seeded = await prepared();
       const attempt = await seeded.store.markAttempted(seeded.handoff);

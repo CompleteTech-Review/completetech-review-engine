@@ -226,22 +226,97 @@ describe('workflow handoff source contract', () => {
     expect(f.calls()).toBe(0);
   });
 
-  it.each(['not_queued', 'invalid_digest', 'wrong_installation', 'draft', 'unsupported_event'])(
+  it.each(['not_queued', 'invalid_digest', 'wrong_installation', 'unsupported_event'])(
     'fails closed for %s without preparing a workflow',
     async (kind) => {
       const f = fixture();
       if (kind === 'not_queued') f.delivery.state = 'pending';
       if (kind === 'invalid_digest') f.delivery.rawHash = '0'.repeat(64);
       if (kind === 'wrong_installation') f.delivery.githubInstallationId = '999';
-      if (kind === 'draft') f.delivery.payload.pull_request.draft = true;
       if (kind === 'unsupported_event') f.delivery.event = 'issues';
-      if (kind === 'draft') {
-        f.delivery.rawBody = Buffer.from(JSON.stringify(f.delivery.payload));
-        f.delivery.rawHash = createHash('sha256').update(f.delivery.rawBody).digest('hex');
-      }
       expect((await f.store.resolve(referenceId)).kind).toBe('unavailable');
     },
   );
+
+  it.each(['opened', 'reopened', 'synchronize'])(
+    'classifies a signed queued %s draft without permitting preparation',
+    async (action) => {
+      const f = fixture();
+      f.delivery.action = action;
+      f.delivery.payload.action = action;
+      f.delivery.payload.pull_request.draft = true;
+      f.delivery.rawBody = Buffer.from(JSON.stringify(f.delivery.payload));
+      f.delivery.rawHash = createHash('sha256').update(f.delivery.rawBody).digest('hex');
+      await expect(f.store.resolve(referenceId)).resolves.toEqual({
+        kind: 'draft',
+        delivery: expected,
+      });
+      await expect(f.store.prepare(expected, receipt, topology)).rejects.toMatchObject({
+        reason: 'not_ready',
+      });
+      await expect(f.store.find(referenceId)).resolves.toBeUndefined();
+
+      f.delivery.action = 'ready_for_review';
+      f.delivery.payload.action = 'ready_for_review';
+      f.delivery.payload.pull_request.draft = false;
+      f.delivery.rawBody = Buffer.from(JSON.stringify(f.delivery.payload));
+      f.delivery.rawHash = createHash('sha256').update(f.delivery.rawBody).digest('hex');
+      await expect(f.store.resolve(referenceId)).resolves.toEqual({
+        kind: 'ready',
+        delivery: expected,
+      });
+      await expect(f.store.prepare(expected, receipt, topology)).resolves.toMatchObject({
+        state: 'prepared',
+      });
+    },
+  );
+
+  it.each([
+    ['ready_for_review', true],
+    ['opened', undefined],
+    ['opened', 'true'],
+  ])('rejects invalid draft field for %s', async (action, draft) => {
+    const f = fixture();
+    f.delivery.action = action as string;
+    f.delivery.payload.action = action as string;
+    Object.assign(f.delivery.payload.pull_request, { draft });
+    f.delivery.rawBody = Buffer.from(JSON.stringify(f.delivery.payload));
+    f.delivery.rawHash = createHash('sha256').update(f.delivery.rawBody).digest('hex');
+    await expect(f.store.resolve(referenceId)).resolves.toEqual({
+      kind: 'unavailable',
+      reason: 'invalid_delivery',
+    });
+  });
+
+  it('keeps converted_to_draft unsupported by delivery resolution', async () => {
+    const f = fixture();
+    f.delivery.action = 'converted_to_draft';
+    f.delivery.payload.action = 'converted_to_draft';
+    f.delivery.payload.pull_request.draft = true;
+    f.delivery.rawBody = Buffer.from(JSON.stringify(f.delivery.payload));
+    f.delivery.rawHash = createHash('sha256').update(f.delivery.rawBody).digest('hex');
+    await expect(f.store.resolve(referenceId)).resolves.toEqual({
+      kind: 'unavailable',
+      reason: 'unsupported_event',
+    });
+  });
+
+  it('does not classify a draft before validating signed bytes and authority', async () => {
+    for (const invalid of ['digest', 'installation', 'tenant'] as const) {
+      const f = fixture();
+      f.delivery.payload.pull_request.draft = true;
+      f.delivery.rawBody = Buffer.from(JSON.stringify(f.delivery.payload));
+      f.delivery.rawHash = createHash('sha256').update(f.delivery.rawBody).digest('hex');
+      if (invalid === 'digest') f.delivery.rawHash = '0'.repeat(64);
+      if (invalid === 'installation') f.delivery.githubInstallationId = '999';
+      if (invalid === 'tenant')
+        f.routing.resolve = async () => ({ tenantId: randomUUID(), app: 'review' });
+      expect((await f.store.resolve(referenceId)).kind).toBe('unavailable');
+      await expect(f.store.prepare(expected, receipt, topology)).rejects.toMatchObject({
+        reason: 'not_ready',
+      });
+    }
+  });
 
   it('derives execution identity from retained signed bytes rather than a separate payload projection', async () => {
     const f = fixture();

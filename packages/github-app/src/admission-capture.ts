@@ -84,6 +84,12 @@ function metadata(value: unknown, binding: AdmissionBinding, pullNumber: number)
   )
     throw new SnapshotError('response');
   if (pr.state !== 'open' || pr.merged !== false) throw new SnapshotError('stale');
+  // A delayed ready event can still name the current head after a conversion.
+  // Require explicit review eligibility on both sides of capture.
+  if (binding.app === 'review') {
+    if (typeof pr.draft !== 'boolean') throw new SnapshotError('response');
+    if (pr.draft) throw new SnapshotError('stale');
+  }
   const authorLogin = text(record(pr.user).login, 256);
   if (/[\p{Cc}\s]/u.test(authorLogin)) throw new SnapshotError('response');
   return {

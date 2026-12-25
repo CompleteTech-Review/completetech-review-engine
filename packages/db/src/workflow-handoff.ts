@@ -26,6 +26,7 @@ export interface QueuedReviewDelivery {
 }
 export type DeliveryResolution =
   | Readonly<{ kind: 'ready'; delivery: QueuedReviewDelivery }>
+  | Readonly<{ kind: 'draft'; delivery: QueuedReviewDelivery }>
   | Readonly<{
       kind: 'unavailable';
       reason:
@@ -321,7 +322,8 @@ export function openWorkflowHandoffStore(
       pullNumber > 2_147_483_647 ||
       pull?.['number'] !== pullNumber ||
       pull['state'] !== 'open' ||
-      pull['draft'] !== false ||
+      typeof pull['draft'] !== 'boolean' ||
+      (value.action === 'ready_for_review' && pull['draft']) ||
       typeof headSha !== 'string' ||
       !SHA.test(headSha) ||
       payload?.['action'] !== value.action
@@ -352,7 +354,7 @@ export function openWorkflowHandoffStore(
     );
     if (bound.rows.length !== 1 || !UUID.test(bound.rows[0]!.id)) return unavailable('missing');
     return Object.freeze({
-      kind: 'ready',
+      kind: pull['draft'] ? 'draft' : 'ready',
       delivery: Object.freeze({
         referenceId,
         tenantId,

@@ -408,6 +408,71 @@ describe('durable queue-to-Temporal orchestration ordering', () => {
 });
 
 describe('server authority and immutable inputs', () => {
+  it('acknowledges a draft only after deletion, then admits a ready delivery for the same head', async () => {
+    const h = fixture();
+    const entered = deferred<void>();
+    const deleted = deferred<void>();
+    h.store.resolve.mockResolvedValueOnce({ kind: 'draft', delivery: h.delivery });
+    h.queue.delete.mockImplementationOnce(async () => {
+      entered.resolve();
+      await deleted.promise;
+    });
+    const consumer = createQueueOrchestrator(h.options);
+    const pending = consumer.process(h.message);
+    await entered.promise;
+    expect(h.store.find).not.toHaveBeenCalled();
+    expect(h.admission.admit).not.toHaveBeenCalled();
+    expect(h.store.prepare).not.toHaveBeenCalled();
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+    deleted.resolve();
+    expect(await pending).toEqual({ kind: 'draft_skipped' });
+    expect(h.queue.delete).toHaveBeenCalledWith('receipt-original', expect.any(AbortSignal));
+
+    expect(await consumer.process({ ...h.message, receipt: 'ready-receipt' })).toMatchObject({
+      kind: 'handed_off',
+      replayed: false,
+    });
+    expect(h.admission.admit).toHaveBeenCalledOnce();
+    expect(h.queue.delete.mock.calls[1]?.[0]).toBe('ready-receipt');
+  });
+
+  it.each([
+    ['tenant', { tenantId: otherId }],
+    ['reference', { referenceId: otherId }],
+    ['app', { app: 'other' as 'review' }],
+  ] as const)('does not acknowledge a draft with a different %s', async (_field, wrong) => {
+    const h = fixture();
+    h.store.resolve.mockResolvedValueOnce({ kind: 'draft', delivery: { ...h.delivery, ...wrong } });
+    expect(await createQueueOrchestrator(h.options).process(h.message)).toEqual({
+      kind: 'unavailable',
+      reason: 'handoff_failed',
+    });
+    expect(h.store.find).not.toHaveBeenCalled();
+    expect(h.admission.admit).not.toHaveBeenCalled();
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+    expect(h.queue.delete).not.toHaveBeenCalled();
+  });
+
+  it('safely retries a draft when acknowledgement is unknown', async () => {
+    const h = fixture();
+    h.store.resolve.mockResolvedValue({ kind: 'draft', delivery: h.delivery });
+    h.queue.delete.mockRejectedValueOnce(new Error('delete failed'));
+    const consumer = createQueueOrchestrator(h.options);
+    expect(await consumer.process(h.message)).toEqual({
+      kind: 'unavailable',
+      reason: 'acknowledgement_unknown',
+    });
+    expect(await consumer.process({ ...h.message, receipt: 'retry-receipt' })).toEqual({
+      kind: 'draft_skipped',
+    });
+    expect(h.store.resolve).toHaveBeenCalledTimes(2);
+    expect(h.queue.delete.mock.calls[1]?.[0]).toBe('retry-receipt');
+    expect(h.store.find).not.toHaveBeenCalled();
+    expect(h.admission.admit).not.toHaveBeenCalled();
+    expect(h.store.prepare).not.toHaveBeenCalled();
+    expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+  });
+
   it('defers a send-before-confirmation reference and resumes polling after confirmation', async () => {
     const h = fixture();
     h.store.resolve.mockResolvedValueOnce({ kind: 'unavailable', reason: 'not_queued' });
