@@ -287,7 +287,8 @@ describe('Stripe webhook route', () => {
     const recorded: PaymentProviderEventInput[] = [];
     const sink: StripeEventSink = {
       async recordEvent(input) {
-        if (seen.has(input.providerEventId)) return { outcome: 'duplicate', id: 'row-1' };
+        if (seen.has(input.providerEventId))
+          return { outcome: 'duplicate', id: 'row-1', status: 'processed' };
         seen.add(input.providerEventId);
         recorded.push(input);
         return { outcome: 'recorded', id: 'row-1' };
@@ -330,7 +331,7 @@ describe('Stripe webhook route', () => {
   const nowSigned = (secret: string, body: Buffer) =>
     sign(secret, body, Math.floor(Date.now() / 1000));
 
-  it('persists a verified event once and acknowledges a replay as a duplicate', async () => {
+  it('persists a verified event once and acknowledges a processed replay', async () => {
     const { sink, recorded } = fakeSink();
     const app = build(stripeEnv, sink);
     const body = event();
@@ -343,9 +344,57 @@ describe('Stripe webhook route', () => {
     expect(first.statusCode).toBe(200);
     expect(first.json()).toEqual({ received: true, duplicate: false });
     const replay = await post(app, body, nowSigned(PREVIOUS, body));
+    expect(replay.statusCode).toBe(200);
     expect(replay.json()).toEqual({ received: true, duplicate: true });
     expect(recorded).toHaveLength(1);
     expect(recorded[0]?.payload).not.toHaveProperty('data');
+  });
+
+  it.each(['received', 'processing', 'failed'] as const)(
+    'keeps a %s replay unavailable without exposing the retained event',
+    async (status) => {
+      const logs: string[] = [];
+      const app = build(
+        stripeEnv,
+        {
+          async recordEvent() {
+            return { outcome: 'duplicate', id: 'retained-event-id', status };
+          },
+        },
+        logs,
+      );
+      const body = event();
+      const replay = await post(app, body, nowSigned(CURRENT, body));
+      expect(replay.statusCode).toBe(503);
+      expect(replay.json()).toEqual({
+        error: 'webhook_unavailable',
+        message: 'Webhook acceptance is not available',
+      });
+      expect(logs.join('')).not.toContain('stripe webhook accepted');
+      expect(logs.join('')).not.toContain('retained-event-id');
+    },
+  );
+
+  it('acknowledges an ignored replay without exposing processing status', async () => {
+    const app = build(stripeEnv, {
+      async recordEvent() {
+        return { outcome: 'duplicate', id: 'row-1', status: 'ignored' };
+      },
+    });
+    const body = event();
+    const replay = await post(app, body, nowSigned(CURRENT, body));
+    expect(replay.statusCode).toBe(200);
+    expect(replay.json()).toEqual({ received: true, duplicate: true });
+  });
+
+  it('rejects a legacy duplicate response without retained status', async () => {
+    const app = build(stripeEnv, {
+      async recordEvent() {
+        return { outcome: 'duplicate', id: 'row-1' };
+      },
+    } as unknown as StripeEventSink);
+    const body = event();
+    expect((await post(app, body, nowSigned(CURRENT, body))).statusCode).toBe(503);
   });
 
   it('rejects unsigned, mis-signed and stale deliveries without storing them', async () => {

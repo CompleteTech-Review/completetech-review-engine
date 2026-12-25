@@ -295,6 +295,11 @@
       "version": "0069",
       "name": "0069_review_transport_outcomes.sql",
       "checksum": "4a4f40d2bec64a4137471d5bbff364016b5a8bf665b2b0117faef006eb4dcc12"
+    },
+    {
+      "version": "0070",
+      "name": "0070_payment_event_initial_state.sql",
+      "checksum": "809787cec209c04a796d1a3ca8f540ba511699ea5d7dd57c80b5e333e3498f31"
     }
   ],
   "catalog": [
@@ -36200,6 +36205,16 @@
       "name": "guard_model_use_grant_truncate()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_model_use_grant_truncate()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'model use grant identities cannot be truncated' USING ERRCODE = '23514';\nEND;\n$function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "guard_payment_event_initial_state()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.guard_payment_event_initial_state()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  IF NEW.status IS DISTINCT FROM 'received' OR NEW.attempts IS DISTINCT FROM 0 THEN\n    RAISE EXCEPTION 'invalid initial payment event state' USING ERRCODE = '23514';\n  END IF;\n  NEW.received_at := statement_timestamp();\n  RETURN NEW;\nEND;\n$function$\n",
         "ctr",
         null,
         null
@@ -74274,6 +74289,15 @@
       "name": "overrides.overrides_prevent_truncate",
       "definition": [
         "CREATE TRIGGER overrides_prevent_truncate BEFORE TRUNCATE ON overrides FOR EACH STATEMENT EXECUTE FUNCTION prevent_override_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "payment_provider_events.payment_provider_events_initial_state",
+      "definition": [
+        "CREATE TRIGGER payment_provider_events_initial_state BEFORE INSERT ON payment_provider_events FOR EACH ROW EXECUTE FUNCTION guard_payment_event_initial_state()",
         "O",
         null
       ]

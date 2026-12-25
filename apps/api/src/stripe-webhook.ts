@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import {
   PaymentEventStoreError,
   type PaymentProviderEventInput,
-  type PaymentWriteResult,
+  type PaymentEventWriteResult,
 } from '@ctr/db';
 
 /**
@@ -195,7 +195,7 @@ export function projectStripeEvent(body: Buffer): PaymentProviderEventInput | un
 }
 
 export interface StripeEventSink {
-  recordEvent(input: PaymentProviderEventInput): Promise<PaymentWriteResult>;
+  recordEvent(input: PaymentProviderEventInput): Promise<PaymentEventWriteResult>;
 }
 
 export interface StripeWebhookOptions {
@@ -261,13 +261,24 @@ export function registerStripeWebhook(app: FastifyInstance, options: StripeWebho
           request.log.warn({ reason: 'invalid_event' }, 'stripe webhook rejected');
           return send(reply, 400, 'invalid_event', 'Webhook event is malformed');
         }
-        let result: PaymentWriteResult;
+        let result: PaymentEventWriteResult;
         try {
           result = await options.sink.recordEvent(event);
         } catch (error) {
           // Only the store's fixed reason is logged; any other error stays opaque.
           const reason = error instanceof PaymentEventStoreError ? error.reason : 'unavailable';
           request.log.warn({ reason: `persistence_${reason}` }, 'stripe webhook not stored');
+          return send(reply, 503, 'webhook_unavailable', 'Webhook acceptance is not available');
+        }
+        // A matching delivery key alone cannot establish successful processing.
+        if (
+          result.outcome !== 'recorded' &&
+          !(
+            result.outcome === 'duplicate' &&
+            (result.status === 'processed' || result.status === 'ignored')
+          )
+        ) {
+          request.log.warn({ reason: 'unconfirmed_replay' }, 'stripe webhook unavailable');
           return send(reply, 503, 'webhook_unavailable', 'Webhook acceptance is not available');
         }
         request.log.info(

@@ -20,7 +20,12 @@ reconciliation job, or billing effects. Issues #846 and #703 remain open.
 - Responses: 400 `invalid_signature` for verification failures; 400 `invalid_event` for
   malformed verified envelopes; 415 for a non-JSON content type; 413 over 256 KiB; 503
   when signing or persistence is unavailable or persistence reports a conflicting claim;
-  200 `{ received, duplicate }` only after persistence reports success.
+  200 `{ received, duplicate }` for a newly recorded event or an identical replay
+  whose retained status is `processed` or `ignored`.
+- Matching an event that is still `received`, is `processing` or has `failed`
+  yields the same generic 503. A missing or unknown replay status also fails
+  closed. The response never exposes the row ID or status. This check does
+  not reopen a failed event or change the current persistence restrictions.
 
 ## Stored projection and replay identity
 
@@ -70,6 +75,12 @@ not label that changed observation as a successful replay.
 
 ## Retained state and rollback
 
+Migration 0070 requires new events to enter as `received` with zero attempts.
+The database sets `received_at` to the start of the insert statement, even
+when a caller supplies a different time. Applying this migration preserves
+all existing rows. To roll it back, stop ingestion and run the 0070 inverse
+as the migration owner. This removes only the initial-state guard.
+
 Migration 0048 retains each provider event identity, attribution, minimized payload and
 receipt time. DELETE and TRUNCATE are refused, preserving provider event deduplication
 keys. Attempts cannot decrease. `received` may move to `processing`, `ignored` or
@@ -83,8 +94,8 @@ redirect the built-ins they use.
 
 No historical row is rewritten and no accepted tenant policy is relaxed. Retention also
 refuses parent deletion cascades that would erase these rows; tenant offboarding/erasure
-requires the separate policy under #986. The inverse runs atomically as the migration
-owner, locks both tables, checks all tenants including quarantined NULL rows, and refuses
+requires the separate policy under #986. The 0048 inverse runs as a single statement under the
+migration owner, locks both tables, checks all tenants including quarantined NULL rows, and refuses
 to remove the guards while any record remains. Only empty-table rollback is supported.
 The owner temporarily disables FORCE within that transaction for the all-tenant check;
 a refusal rolls the entire transaction back, including the FORCE change. There is no

@@ -11,18 +11,27 @@ import { startDisposablePostgres, type DisposablePostgres } from './support/disp
 // Retention does not prove processing, scheduling, or once-only processor charges (#846/#703).
 const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
 const migrations = fileURLToPath(new URL('../migrations/', import.meta.url));
+const initialInverse = new URL(
+  '../migrations/0070_payment_event_initial_state.down.sql',
+  import.meta.url,
+);
 const inverse = new URL('../migrations/0048_payment_event_retention.down.sql', import.meta.url);
 const tables = ['payment_provider_events', 'reconciliation_records'] as const;
 type Queryable = Pick<Pool, 'query'>;
 
-async function insertEvent(pool: Queryable, schema: string, tenantId: string | null = null) {
+async function insertEvent(
+  pool: Queryable,
+  schema: string,
+  tenantId: string | null = null,
+  accountId: string | null = null,
+) {
   const id = randomUUID();
   const key = `synthetic:${randomUUID()}`;
   await pool.query(
     `INSERT INTO "${schema}".payment_provider_events
-     (id, tenant_id, provider, provider_event_id, event_type, payload, received_at)
-     VALUES ($1,$2,'stripe',$3,'invoice.paid','{"synthetic":true}','2026-11-01T00:00:00Z')`,
-    [id, tenantId, key],
+     (id, tenant_id, billing_account_id, provider, provider_event_id, event_type, payload, received_at)
+     VALUES ($1,$2,$4,'stripe',$3,'invoice.paid','{"synthetic":true}','2026-11-01T00:00:00Z')`,
+    [id, tenantId, key, accountId],
   );
   return { id, key };
 }
@@ -31,14 +40,15 @@ async function insertReconciliation(
   pool: Queryable,
   schema: string,
   tenantId: string | null = null,
+  accountId: string | null = null,
 ) {
   const id = randomUUID();
   const key = `synthetic:${randomUUID()}`;
   await pool.query(
     `INSERT INTO "${schema}".reconciliation_records
-     (id, tenant_id, provider, reconciliation_key, object_type, object_id, outcome, details)
-     VALUES ($1,$2,'stripe',$3,'invoice','synthetic-invoice','matched','{"synthetic":true}')`,
-    [id, tenantId, key],
+     (id, tenant_id, billing_account_id, provider, reconciliation_key, object_type, object_id, outcome, details)
+     VALUES ($1,$2,$4,'stripe',$3,'invoice','synthetic-invoice','matched','{"synthetic":true}')`,
+    [id, tenantId, key, accountId],
   );
   return { id, key };
 }
@@ -105,6 +115,40 @@ describe.skipIf(!enabled)('payment retention contracts on owned PostgreSQL', () 
     await fixture?.close();
   });
 
+  it.each([
+    ['processing', 0],
+    ['processed', 0],
+    ['ignored', 0],
+    ['failed', 0],
+    ['received', 1],
+  ] as const)(
+    'refuses initial status %s and attempts %i without reserving the event key',
+    async (status, attempts) => {
+      const key = `synthetic:${randomUUID()}`;
+      const insert = (state: string, count: number) =>
+        admin.query(
+          `INSERT INTO "${schema}".payment_provider_events
+       (provider, provider_event_id, event_type, payload, status, attempts)
+       VALUES ('stripe',$1,'invoice.paid','{}',$2,$3)`,
+          [key, state, count],
+        );
+      await expectGuard(insert(status, attempts), 'invalid initial payment event state');
+      expect((await insert('received', 0)).rowCount).toBe(1);
+    },
+  );
+
+  it('timestamps receipt at the database independently of a supplied date', async () => {
+    const key = `synthetic:${randomUUID()}`;
+    const result = await admin.query(
+      `INSERT INTO "${schema}".payment_provider_events
+       (provider, provider_event_id, event_type, payload, received_at)
+       VALUES ('stripe',$1,'invoice.paid','{}','2000-01-01T00:00:00Z')
+       RETURNING status, attempts, received_at = statement_timestamp() AS pinned`,
+      [key],
+    );
+    expect(result.rows).toEqual([{ status: 'received', attempts: 0, pinned: true }]);
+  });
+
   it('rejects every reconciliation update, delete and truncate with fixed diagnostics', async () => {
     const row = await insertReconciliation(admin, schema);
     for (const change of [
@@ -133,8 +177,7 @@ describe.skipIf(!enabled)('payment retention contracts on owned PostgreSQL', () 
     ).toBe(1);
   });
 
-  it('freezes every event identity field, including attribution and the replay key', async () => {
-    const row = await insertEvent(admin, schema);
+  async function seedAccount(tenantId: string) {
     const accountId = randomUUID();
     const client = await admin.connect();
     try {
@@ -142,13 +185,13 @@ describe.skipIf(!enabled)('payment retention contracts on owned PostgreSQL', () 
       await client.query('BEGIN');
       await client.query(`INSERT INTO "${schema}".billing_accounts(id,tenant_id) VALUES ($1,$2)`, [
         accountId,
-        tenantA,
+        tenantId,
       ]);
       await client.query(
         `INSERT INTO "${schema}".billing_channels
          (tenant_id,billing_account_id,channel,authoritative,external_ref)
          VALUES ($1,$2,'disabled',true,$3)`,
-        [tenantA, accountId, `synthetic:authoritative:${accountId}`],
+        [tenantId, accountId, `synthetic:authoritative:${accountId}`],
       );
       await client.query('COMMIT');
     } catch (error) {
@@ -157,6 +200,12 @@ describe.skipIf(!enabled)('payment retention contracts on owned PostgreSQL', () 
     } finally {
       client.release();
     }
+    return accountId;
+  }
+
+  it('freezes every event identity field, including attribution and the replay key', async () => {
+    const row = await insertEvent(admin, schema);
+    const accountId = await seedAccount(tenantA);
     const attributed = await insertEvent(admin, schema, tenantA);
     const mutations: Array<[string, unknown, string]> = [
       ['id', randomUUID(), row.id],
@@ -450,6 +499,28 @@ describe.skipIf(!enabled)('payment retention contracts on owned PostgreSQL', () 
       })),
     );
   });
+
+  it.each(
+    tables.flatMap((table) => ['tenants', 'billing_accounts'].map((parent) => ({ table, parent }))),
+  )('refuses deleting $parent when its cascade reaches $table', async ({ table, parent }) => {
+    const tenantId = await seedTenant(admin, schema);
+    const accountId = parent === 'billing_accounts' ? await seedAccount(tenantId) : null;
+    const insert = table === 'payment_provider_events' ? insertEvent : insertReconciliation;
+    const child = await insert(admin, schema, tenantId, accountId);
+    const parentId = accountId ?? tenantId;
+    await expectGuard(
+      admin.query(`DELETE FROM "${schema}".${parent} WHERE id=$1`, [parentId]),
+      table === 'payment_provider_events'
+        ? 'payment events are retained'
+        : 'reconciliation records are immutable',
+    );
+    expect(
+      (await admin.query(`SELECT id FROM "${schema}".${parent} WHERE id=$1`, [parentId])).rows,
+    ).toEqual([{ id: parentId }]);
+    expect(
+      (await admin.query(`SELECT id FROM "${schema}".${table} WHERE id=$1`, [child.id])).rows,
+    ).toEqual([{ id: child.id }]);
+  });
 });
 
 describe.skipIf(!enabled)('payment retention inverse on owned PostgreSQL', () => {
@@ -490,7 +561,7 @@ describe.skipIf(!enabled)('payment retention inverse on owned PostgreSQL', () =>
             expect((await client.query(`SELECT id FROM ${table} WHERE id=$1`, [id])).rowCount).toBe(
               0,
             );
-            return client.query(sql);
+            return client.query({ name: 'retention-refusal', text: sql });
           }),
           'cannot remove payment retention guards while records remain',
         );
@@ -520,21 +591,36 @@ describe.skipIf(!enabled)('payment retention inverse on owned PostgreSQL', () =>
       const before = await flags(admin, schema);
       const client = await worker.connect();
       try {
-        await client.query('BEGIN');
-        await client.query(`SET LOCAL search_path TO "${schema}", pg_catalog`);
-        await client.query(await readFile(inverse, 'utf8'));
-        const removed = await client.query("DELETE FROM schema_migrations WHERE version='0048'");
-        expect(removed.rowCount).toBe(1);
-        await client.query('COMMIT');
+        // Named statements enforce one command per inverse. No outer BEGIN hides
+        // an incomplete rollback or a gap in the all-tenant retention check.
+        await client.query(`SET search_path TO "${schema}", pg_catalog`);
+        await client.query({
+          name: 'remove-initial-state',
+          text: await readFile(initialInverse, 'utf8'),
+        });
+        await client.query({ name: 'remove-retention', text: await readFile(inverse, 'utf8') });
+        const removed = await client.query(
+          "DELETE FROM schema_migrations WHERE version IN ('0048', '0070')",
+        );
+        expect(removed.rowCount).toBe(2);
       } finally {
-        await client.query('ROLLBACK');
-        client.release();
+        client.release(true);
       }
       expect(await flags(admin, schema)).toEqual(before);
       expect((await runMigrations(worker, { directory: migrations, schema })).applied).toEqual([
         '0048',
+        '0070',
       ]);
       expect(await flags(admin, schema)).toEqual(before);
+      await expectGuard(
+        admin.query(
+          `INSERT INTO "${schema}".payment_provider_events
+          (provider, provider_event_id, event_type, payload, status)
+          VALUES ('stripe',$1,'invoice.paid','{}','processed')`,
+          [randomUUID()],
+        ),
+        'invalid initial payment event state',
+      );
       const event = await insertEvent(admin, schema);
       const reconciliation = await insertReconciliation(admin, schema);
       await expectGuard(

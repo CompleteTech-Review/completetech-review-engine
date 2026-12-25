@@ -245,6 +245,7 @@ export {
   PAYMENT_PROVIDERS,
   type BillingChannel,
   type PaymentEventStore,
+  type PaymentEventWriteResult,
   type PaymentProvider,
   type PaymentProviderEventInput,
   type PaymentQueryable,

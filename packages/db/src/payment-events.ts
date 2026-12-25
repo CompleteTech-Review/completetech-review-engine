@@ -84,8 +84,16 @@ export interface PaymentWriteResult {
   readonly id: string;
 }
 
+export type PaymentEventWriteResult =
+  | { readonly outcome: 'recorded'; readonly id: string }
+  | {
+      readonly outcome: 'duplicate';
+      readonly id: string;
+      readonly status: 'received' | 'processing' | 'processed' | 'ignored' | 'failed';
+    };
+
 export interface PaymentEventStore {
-  recordEvent(input: PaymentProviderEventInput): Promise<PaymentWriteResult>;
+  recordEvent(input: PaymentProviderEventInput): Promise<PaymentEventWriteResult>;
   recordReconciliation(input: ReconciliationRecordInput): Promise<PaymentWriteResult>;
   close(): Promise<void>;
 }
@@ -200,7 +208,7 @@ export function createPaymentEventStore(
       const id = inserted[0]?.['id'];
       if (typeof id === 'string') return { outcome: 'recorded', id };
       const existing = await run(
-        `SELECT id::text AS id, event_type, tenant_id::text, billing_account_id::text, payload FROM ${events} WHERE provider = $1 AND provider_event_id = $2`,
+        `SELECT id::text AS id, event_type, tenant_id::text, billing_account_id::text, payload, status FROM ${events} WHERE provider = $1 AND provider_event_id = $2`,
         [input.provider, input.providerEventId],
       );
       const row = existing[0];
@@ -212,7 +220,16 @@ export function createPaymentEventStore(
         !isDeepStrictEqual(row['payload'], input.payload)
       )
         throw new PaymentEventStoreError('conflict');
-      return { outcome: 'duplicate', id: row['id'] };
+      const status = row['status'];
+      if (
+        status !== 'received' &&
+        status !== 'processing' &&
+        status !== 'processed' &&
+        status !== 'ignored' &&
+        status !== 'failed'
+      )
+        throw new PaymentEventStoreError('unavailable');
+      return { outcome: 'duplicate', id: row['id'], status };
     },
 
     async recordReconciliation(input) {
