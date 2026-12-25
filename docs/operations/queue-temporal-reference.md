@@ -103,7 +103,9 @@ the consumer can only look up the execution. A missing response is never
 a reason to authorize another start, even if the PR becomes ready. If an
 execution never appears, the outstanding attempt needs operator investigation.
 The consumer needs `SELECT, INSERT` on `review_draft_cancellations`
-and `SELECT` on `review_transport_outcomes` within its tenant. The fixture
+and column-level `SELECT` on `tenant_id`, `review_run_id` and `temporal_run_id`
+of `review_transport_outcomes` within its tenant. Outcome details and writes
+remain private to the execution role. The fixture
 grants these separately from the execution role. Apply the migration before
 deploying the consumer. Stop the consumer before rollback. The inverse refuses
 to discard retained intents, so keep the table when reverting code with data.

@@ -73,9 +73,24 @@ describe.skipIf(!enabled)('restricted joined mock role with owned PostgreSQL', (
         'DELETE FROM review_transport_outcomes WHERE false',
       ])
         await expect(query(worker, tenantId, sql)).rejects.toThrow();
+      // The consumer may test whether the pinned execution was reconciled.
+      // Outcome details and writes stay with the execution role.
       await expect(
-        query(fixture.database, tenantId, 'SELECT * FROM review_transport_outcomes'),
-      ).rejects.toThrow();
+        query(
+          fixture.database,
+          tenantId,
+          'SELECT tenant_id, review_run_id, temporal_run_id FROM review_transport_outcomes',
+        ),
+      ).resolves.toBeDefined();
+      for (const sql of [
+        'SELECT * FROM review_transport_outcomes',
+        'SELECT transport_status FROM review_transport_outcomes',
+        'SELECT created_at FROM review_transport_outcomes',
+        'INSERT INTO review_transport_outcomes DEFAULT VALUES',
+      ])
+        await expect(query(fixture.database, tenantId, sql)).rejects.toMatchObject({
+          reason: 'unavailable',
+        });
       for (const sql of [
         'UPDATE installations SET id=gen_random_uuid() WHERE id=$1',
         "UPDATE installations SET app_namespace='planner' WHERE id=$1",
