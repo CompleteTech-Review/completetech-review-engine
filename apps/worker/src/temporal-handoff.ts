@@ -1,3 +1,4 @@
+import type { ReviewTransportStatus } from '@ctr/db';
 import { Client, Connection, defaultPayloadConverter } from '@temporalio/client';
 import { WorkflowNotFoundError } from '@temporalio/common';
 import {
@@ -43,6 +44,7 @@ export interface TemporalExecutionProof {
   /** Calculated from the actual first Started-event payload, not copied from memo. */
   readonly inputDigest: string;
   readonly memo?: Readonly<Record<string, unknown>>;
+  readonly terminalStatus?: string;
 }
 
 export interface TemporalStartRequest {
@@ -216,6 +218,10 @@ export interface TemporalHandoffClient {
     handoff: WorkflowHandoff,
     signal?: AbortSignal,
   ): Promise<Readonly<{ temporalRunId: string }>>;
+  terminalStatus(
+    handoff: WorkflowHandoff,
+    signal?: AbortSignal,
+  ): Promise<ReviewTransportStatus | undefined>;
   close(): Promise<void>;
 }
 
@@ -284,34 +290,66 @@ export function createTemporalHandoffClient(
     return Object.freeze({ temporalRunId: verify(description, handoff, returnedRunId) });
   }
 
+  async function withDeadline<T>(
+    signal: AbortSignal | undefined,
+    action: (scope: TemporalHandoffScope) => Promise<T>,
+  ): Promise<T> {
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), timeoutMs);
+    timer.unref();
+    const scope = Object.freeze({
+      signal: AbortSignal.any([closing.signal, deadline.signal, ...(signal ? [signal] : [])]),
+      deadline: now() + timeoutMs,
+    });
+    const operation = action(scope);
+    active.add(operation);
+    try {
+      const result = await operation;
+      if (signal?.aborted || closing.signal.aborted) return fail('cancelled');
+      if (deadline.signal.aborted) return fail('unavailable');
+      return result;
+    } catch (error) {
+      if (signal?.aborted || closing.signal.aborted) return fail('cancelled');
+      if (deadline.signal.aborted) return fail('unavailable');
+      if (error instanceof TemporalHandoffError) throw error;
+      return fail('unavailable');
+    } finally {
+      clearTimeout(timer);
+      active.delete(operation);
+    }
+  }
+
   return Object.freeze({
     async ensureStarted(value: WorkflowHandoff, signal?: AbortSignal) {
       if (closed || signal?.aborted) return fail('cancelled');
       const handoff = snapshot(value);
       if (handoff.state === 'cancelled') return fail('cancelled');
-      const deadline = new AbortController();
-      const timer = setTimeout(() => deadline.abort(), timeoutMs);
-      timer.unref();
-      const scope = Object.freeze({
-        signal: AbortSignal.any([closing.signal, deadline.signal, ...(signal ? [signal] : [])]),
-        deadline: now() + timeoutMs,
+      return withDeadline(signal, (scope) => perform(handoff, scope));
+    },
+    async terminalStatus(value: WorkflowHandoff, signal?: AbortSignal) {
+      if (closed || signal?.aborted) return fail('cancelled');
+      const handoff = snapshot(value);
+      if (handoff.state !== 'started' || !handoff.temporalRunId || handoff.namespace !== namespace)
+        return fail('conflict');
+      return withDeadline(signal, async (scope) => {
+        const proof = await port.describe(handoff.workflowId, handoff.temporalRunId, scope);
+        if (!proof) return undefined;
+        verify(proof, handoff, handoff.temporalRunId);
+        switch (proof.terminalStatus) {
+          case 'COMPLETED':
+            return 'completed' as const;
+          case 'FAILED':
+            return 'failed' as const;
+          case 'CANCELLED':
+            return 'cancelled' as const;
+          case 'TIMED_OUT':
+            return 'timed_out' as const;
+          case 'TERMINATED':
+            return 'terminated' as const;
+          default:
+            return undefined;
+        }
       });
-      const operation = perform(handoff, scope);
-      active.add(operation);
-      try {
-        const result = await operation;
-        if (signal?.aborted || closing.signal.aborted) return fail('cancelled');
-        if (deadline.signal.aborted) return fail('unavailable');
-        return result;
-      } catch (error) {
-        if (signal?.aborted || closing.signal.aborted) return fail('cancelled');
-        if (deadline.signal.aborted) return fail('unavailable');
-        if (error instanceof TemporalHandoffError) throw error;
-        return fail('unavailable');
-      } finally {
-        clearTimeout(timer);
-        active.delete(operation);
-      }
     },
     close() {
       if (!closePromise) {
@@ -397,12 +435,21 @@ export function createSdkTemporalHandoffPort(
         } catch {
           return fail('conflict');
         }
+        const statusNames: Readonly<Record<number, string>> = {
+          2: 'COMPLETED',
+          3: 'FAILED',
+          4: 'CANCELLED',
+          5: 'TERMINATED',
+          7: 'TIMED_OUT',
+        };
+        const terminal = description.status && statusNames[description.status.code];
         return {
           workflowId: description.workflowId,
           runId: description.runId,
           type: description.type,
           taskQueue: description.taskQueue,
           inputDigest,
+          ...(terminal && terminal === description.status.name ? { terminalStatus: terminal } : {}),
           ...(description.memo ? { memo: description.memo } : {}),
         };
       } catch (error) {

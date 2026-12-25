@@ -298,3 +298,5 @@ export {
   type DecisionVote,
   type DecisionVoteBinding,
 } from './decision-votes.js';
+
+export { openReviewTransportStore, type ReviewTransportStatus } from './review-transport-store.js';

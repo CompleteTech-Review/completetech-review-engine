@@ -407,6 +407,18 @@ describe('pinned SDK wrapper with fake typed SDK operations', () => {
     return { value, describe, start, getHandle, connection, port, scope, history };
   }
 
+  it('accepts service terminal status only when SDK status code and name agree', async () => {
+    const { value, port, scope, describe } = sdkFixture();
+    describe.mockResolvedValue(
+      Object.assign(proof(value), { status: { code: 7, name: 'TIMED_OUT' } }),
+    );
+    expect((await port.describe(value.workflowId, RUN, scope))?.terminalStatus).toBe('TIMED_OUT');
+    describe.mockResolvedValue(
+      Object.assign(proof(value), { status: { code: 2, name: 'TIMED_OUT' } }),
+    );
+    expect((await port.describe(value.workflowId, RUN, scope))?.terminalStatus).toBeUndefined();
+  });
+
   it('always sends REJECT_DUPLICATE/FAIL and bounded metadata-only workflow arguments', async () => {
     const { value, port, scope, start, connection } = sdkFixture();
     const request = {
@@ -547,5 +559,48 @@ describe('pinned SDK wrapper with fake typed SDK operations', () => {
       ),
     ).rejects.toEqual(new TemporalHandoffError('cancelled'));
     expect(connect).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('pinned terminal service status', () => {
+  it.each([
+    ['COMPLETED', 'completed'],
+    ['FAILED', 'failed'],
+    ['CANCELLED', 'cancelled'],
+    ['TIMED_OUT', 'timed_out'],
+    ['TERMINATED', 'terminated'],
+    ['RUNNING', undefined],
+    ['CONTINUED_AS_NEW', undefined],
+    ['UNKNOWN', undefined],
+  ] as const)('maps only verified %s for the exact pinned execution', async (name, expected) => {
+    const { client, port } = fixture();
+    const value = handoff({ state: 'started', temporalRunId: RUN });
+    port.describe.mockReset().mockResolvedValue({ ...proof(value), terminalStatus: name });
+    expect(await client.terminalStatus(value)).toBe(expected);
+    expect(port.describe.mock.calls[0]?.slice(0, 2)).toEqual([value.workflowId, RUN]);
+    await client.close();
+  });
+  it('rejects a terminal response for a different execution or input', async () => {
+    const { client, port } = fixture();
+    const value = handoff({ state: 'started', temporalRunId: RUN });
+    port.describe.mockReset().mockResolvedValue({
+      ...proof(value),
+      runId: '99999999-9999-4999-8999-999999999999',
+      terminalStatus: 'FAILED',
+    });
+    await expect(client.terminalStatus(value)).rejects.toEqual(
+      new TemporalHandoffError('conflict'),
+    );
+    port.describe.mockResolvedValue({
+      ...proof(value),
+      inputDigest: 'd'.repeat(64),
+      terminalStatus: 'FAILED',
+    });
+    await expect(client.terminalStatus(value)).rejects.toEqual(
+      new TemporalHandoffError('conflict'),
+    );
+    port.describe.mockResolvedValue(undefined);
+    expect(await client.terminalStatus(value)).toBeUndefined();
+    await client.close();
   });
 });

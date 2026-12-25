@@ -1,11 +1,12 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NativeConnection, Worker } from '@temporalio/worker';
-import { openTenantDatabase, type TenantDatabase } from '@ctr/db';
+import { openTenantDatabase, openReviewTransportStore, type TenantDatabase } from '@ctr/db';
 import { readMockWorkerConfiguration } from './mock-execution.js';
 import { createReferenceActivities } from './reference-activities.js';
 import { readReferenceWorkerConfiguration } from './reference-configuration.js';
 import { openTemporalHandoff } from './temporal-handoff.js';
+import { reconcileReviewTransports } from './review-transport-reconciler.js';
 
 /** Actual fixed-profile launcher with separate orchestration and activity queues. */
 export async function runReferenceWorker(
@@ -36,8 +37,12 @@ export async function runReferenceWorker(
   const workers: Worker[] = [];
   const runs: Promise<void>[] = [];
   let stopping = false;
+  let reconciliation: Promise<void> | undefined;
+  let temporal: Awaited<ReturnType<typeof openTemporalHandoff>> | undefined;
+  const reconciliationStop = new AbortController();
   const shutdown = () => {
     stopping = true;
+    reconciliationStop.abort();
     for (const worker of workers) {
       if (worker.getState() === 'RUNNING') worker.shutdown();
     }
@@ -51,7 +56,7 @@ export async function runReferenceWorker(
     // The real client checks connection reachability with a bounded timeout
     // before constructing native workers. Namespace retention is checked by the
     // handoff adapter before any fresh start. This never selects a Cloud fallback.
-    const preflight = await openTemporalHandoff(
+    temporal = await openTemporalHandoff(
       {
         address: configuration.temporalAddress,
         namespace: configuration.namespace,
@@ -59,13 +64,17 @@ export async function runReferenceWorker(
       },
       signal,
     );
-    await preflight.close();
     check();
     database = openTenantDatabase({
       connectionString: configuration.tenantDatabaseUrl,
       schema: configuration.schema,
       transactionTimeoutMs: 30_000,
     });
+    reconciliation = reconcileReviewTransports(
+      openReviewTransportStore(database, configuration.tenantId, configuration),
+      temporal,
+      reconciliationStop.signal,
+    );
     connection = await NativeConnection.connect({ address: configuration.temporalAddress });
     check();
     const orchestration = await Worker.create({
@@ -117,9 +126,17 @@ export async function runReferenceWorker(
     shutdown();
     await Promise.allSettled(runs);
     try {
-      await connection?.close();
+      await reconciliation;
     } finally {
-      await database?.close();
+      try {
+        await temporal?.close();
+      } finally {
+        try {
+          await connection?.close();
+        } finally {
+          await database?.close();
+        }
+      }
     }
   }
 }

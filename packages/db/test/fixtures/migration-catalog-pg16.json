@@ -290,6 +290,11 @@
       "version": "0068",
       "name": "0068_permission_snapshots.sql",
       "checksum": "0a17e313efe96093241b936cf35ea528e85e25775844ffd6a7a7fdcb36d6b74b"
+    },
+    {
+      "version": "0069",
+      "name": "0069_review_transport_outcomes.sql",
+      "checksum": "4a4f40d2bec64a4137471d5bbff364016b5a8bf665b2b0117faef006eb4dcc12"
     }
   ],
   "catalog": [
@@ -767,6 +772,11 @@
       "kind": "array_type",
       "name": "_review_runs",
       "definition": ["review_runs", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_review_transport_outcomes",
+      "definition": ["review_transport_outcomes", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -20639,6 +20649,121 @@
     },
     {
       "kind": "column",
+      "name": "review_transport_outcomes.created_at",
+      "definition": [
+        5,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_transport_outcomes.review_run_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_transport_outcomes.temporal_run_id",
+      "definition": [
+        3,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_transport_outcomes.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_transport_outcomes.transport_status",
+      "definition": [
+        4,
+        "text",
+        true,
+        null,
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "review_unit_quotes.account_id",
       "definition": [
         3,
@@ -26837,6 +26962,11 @@
     {
       "kind": "composite_type",
       "name": "review_runs",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
+      "name": "review_transport_outcomes",
       "definition": ["ctr", null, null]
     },
     {
@@ -34011,6 +34141,44 @@
     },
     {
       "kind": "constraint",
+      "name": "review_transport_outcomes.review_transport_outcomes_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, review_run_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_transport_outcomes.review_transport_outcomes_review_run_id_tenant_id_temporal_fkey",
+      "definition": [
+        "FOREIGN KEY (review_run_id, tenant_id, temporal_run_id) REFERENCES review_workflow_handoffs(run_id, tenant_id, temporal_run_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_transport_outcomes.review_transport_outcomes_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_transport_outcomes.review_transport_outcomes_transport_status_check",
+      "definition": [
+        "CHECK (transport_status = ANY (ARRAY['completed'::text, 'failed'::text, 'cancelled'::text, 'timed_out'::text, 'terminated'::text]))",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "review_unit_quotes.review_unit_quotes_account_id_tenant_id_fkey",
       "definition": [
         "FOREIGN KEY (account_id, tenant_id) REFERENCES usage_ledger_accounts(id, tenant_id) ON DELETE RESTRICT",
@@ -34088,6 +34256,11 @@
       "kind": "constraint",
       "name": "review_unit_quotes.review_unit_quotes_tenant_id_idempotency_key_key",
       "definition": ["UNIQUE (tenant_id, idempotency_key)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_workflow_handoffs.review_workflow_handoff_transport_pin",
+      "definition": ["UNIQUE (run_id, tenant_id, temporal_run_id)", false, false, true, null]
     },
     {
       "kind": "constraint",
@@ -36487,6 +36660,16 @@
       "name": "prevent_review_run_routing_mutation()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_review_run_routing_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'review run routing is immutable' USING ERRCODE = '23514';\nEND $function$\n",
+        "ctr",
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "prevent_review_transport_outcome_mutation()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_review_transport_outcome_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'review transport outcomes are immutable' USING ERRCODE='23514';\nEND $function$\n",
         "ctr",
         null,
         null
@@ -41504,6 +41687,21 @@
     },
     {
       "kind": "index",
+      "name": "review_transport_outcomes_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX review_transport_outcomes_pkey ON <fixture_schema>.review_transport_outcomes USING btree (tenant_id, review_run_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
       "name": "review_unit_quotes_id_tenant_id_key",
       "definition": [
         "CREATE UNIQUE INDEX review_unit_quotes_id_tenant_id_key ON <fixture_schema>.review_unit_quotes USING btree (id, tenant_id)",
@@ -41537,6 +41735,21 @@
       "name": "review_unit_quotes_tenant_id_idempotency_key_key",
       "definition": [
         "CREATE UNIQUE INDEX review_unit_quotes_tenant_id_idempotency_key_key ON <fixture_schema>.review_unit_quotes USING btree (tenant_id, idempotency_key)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "review_workflow_handoff_transport_pin",
+      "definition": [
+        "CREATE UNIQUE INDEX review_workflow_handoff_transport_pin ON <fixture_schema>.review_workflow_handoffs USING btree (run_id, tenant_id, temporal_run_id)",
         true,
         true,
         true,
@@ -58858,6 +59071,52 @@
     },
     {
       "kind": "index_column",
+      "name": "review_transport_outcomes_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_transport_outcomes_pkey.2",
+      "definition": [
+        "review_run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "review_unit_quotes_id_tenant_id_key.1",
       "definition": [
         "id",
@@ -58962,6 +59221,75 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_workflow_handoff_transport_pin.1",
+      "definition": [
+        "run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_workflow_handoff_transport_pin.2",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_workflow_handoff_transport_pin.3",
+      "definition": [
+        "temporal_run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -66062,6 +66390,26 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"review_transport_outcomes\", \"review_transport_outcomes_review_run_id_tenant_id_temporal_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_transport_outcomes\", \"review_transport_outcomes_review_run_id_tenant_id_temporal_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_transport_outcomes\", \"review_transport_outcomes_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_transport_outcomes\", \"review_transport_outcomes_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"review_unit_quotes\", \"review_unit_quotes_account_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -66089,6 +66437,16 @@
       "kind": "internal_trigger",
       "name": "[\"review_unit_quotes\", \"review_unit_quotes_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_workflow_handoffs\", \"review_transport_outcomes_review_run_id_tenant_id_temporal_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_workflow_handoffs\", \"review_transport_outcomes_review_run_id_tenant_id_temporal_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -67099,6 +67457,16 @@
       "kind": "internal_trigger",
       "name": "[\"tenants\", \"review_runs_tenant_id_fkey\", 9, \"\\\"RI_FKey_cascade_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_cascade_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"review_transport_outcomes_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"review_transport_outcomes_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -69966,6 +70334,30 @@
     },
     {
       "kind": "policy",
+      "name": "review_transport_outcomes.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_transport_outcomes.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
       "name": "review_unit_quotes.ctr_tenant_access",
       "definition": [
         "*",
@@ -72458,6 +72850,26 @@
     },
     {
       "kind": "relation",
+      "name": "review_transport_outcomes",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        null,
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "review_unit_quotes",
       "definition": [
         "r",
@@ -74924,6 +75336,24 @@
       "name": "review_runs.review_runs_policy_scope",
       "definition": [
         "CREATE TRIGGER review_runs_policy_scope BEFORE INSERT OR UPDATE OF policy_version_id, repository_id ON review_runs FOR EACH ROW EXECUTE FUNCTION enforce_review_run_policy_scope()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_transport_outcomes.review_transport_outcome_immutable",
+      "definition": [
+        "CREATE TRIGGER review_transport_outcome_immutable BEFORE DELETE OR UPDATE ON review_transport_outcomes FOR EACH ROW EXECUTE FUNCTION prevent_review_transport_outcome_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_transport_outcomes.review_transport_outcome_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER review_transport_outcome_prevent_truncate BEFORE TRUNCATE ON review_transport_outcomes FOR EACH STATEMENT EXECUTE FUNCTION prevent_review_transport_outcome_mutation()",
         "O",
         null
       ]

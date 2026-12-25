@@ -1027,6 +1027,25 @@ try {
     assert.equal(cliResult.runId, first.runId);
     assert.equal(cliResult.temporalRunId, first.temporalRunId);
     assert.equal(cliResult.replayed, true);
+    // Prove the real reference process observes the pinned service result using
+    // its restricted role, independently of review execution and command replay.
+    const until = Date.now() + 15_000;
+    let observed;
+    while (!observed && Date.now() < until) {
+      check();
+      observed = (
+        await fixture.postgres.admin.query(
+          `SELECT temporal_run_id, transport_status FROM ${fixture.table('review_transport_outcomes')}
+         WHERE tenant_id=$1 AND review_run_id=$2`,
+          [firstBinding.tenantId, first.runId],
+        )
+      ).rows[0];
+      if (!observed) await delay(250, undefined, { signal: stop.signal });
+    }
+    assert.deepEqual(observed, {
+      temporal_run_id: first.temporalRunId,
+      transport_status: 'completed',
+    });
     assert.equal(
       acquisitionRequests,
       readsBeforeReplay,

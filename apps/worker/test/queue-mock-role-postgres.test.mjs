@@ -60,6 +60,22 @@ describe.skipIf(!enabled)('restricted joined mock role with owned PostgreSQL', (
         db.transaction(tenant, (tx) => tx.query(sql, values));
       const handoffs = await query(worker, tenantId, 'SELECT * FROM review_workflow_handoffs');
       expect(handoffs.rowCount).toBe(0);
+      const receipts = await query(
+        worker,
+        tenantId,
+        'SELECT reference_id,tenant_id,run_id FROM webhook_workflow_receipts',
+      );
+      expect(receipts.rowCount).toBe(0);
+      for (const sql of [
+        'SELECT created_at FROM webhook_workflow_receipts',
+        'UPDATE webhook_workflow_receipts SET run_id=run_id WHERE false',
+        'UPDATE review_transport_outcomes SET transport_status=transport_status WHERE false',
+        'DELETE FROM review_transport_outcomes WHERE false',
+      ])
+        await expect(query(worker, tenantId, sql)).rejects.toThrow();
+      await expect(
+        query(fixture.database, tenantId, 'SELECT * FROM review_transport_outcomes'),
+      ).rejects.toThrow();
       for (const sql of [
         'UPDATE installations SET id=gen_random_uuid() WHERE id=$1',
         "UPDATE installations SET app_namespace='planner' WHERE id=$1",
