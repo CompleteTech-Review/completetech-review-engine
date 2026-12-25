@@ -153,6 +153,17 @@ describe('review operations dashboard definition', () => {
     expect(dashboard.templating?.list?.[1]?.type).toBe('query');
   });
 
+  it.each(['first-review-alert-runbook.md', 'webhook-queue.md'])(
+    'links the review dashboard guide from %s',
+    (name) => {
+      const guide = readFileSync(
+        new URL(`../../../docs/operations/${name}`, import.meta.url),
+        'utf8',
+      );
+      expect(guide).toContain('](review-telemetry-dashboard.md)');
+    },
+  );
+
   it('is linked from the operations runbook and dashboard', () => {
     expect(runbook).toContain('review-operations.json');
     expect(runbook).toContain('#720');
@@ -497,7 +508,13 @@ describe.skipIf(!hasDatabase)('review operations dashboard SQL', () => {
     await expect(reader.query("UPDATE tenants SET slug = 'changed'")).rejects.toMatchObject({
       code: '42501',
     });
-    await expect(reader.query('SET ROLE ctr')).rejects.toMatchObject({ code: '42501' });
+    // The fixture owner can differ from the CI login. Ask PostgreSQL to quote its name.
+    const owner = await pool!.query<{ identifier: string }>(
+      'SELECT pg_catalog.quote_ident(current_user) AS identifier',
+    );
+    await expect(reader.query(`SET ROLE ${owner.rows[0]!.identifier}`)).rejects.toMatchObject({
+      code: '42501',
+    });
     // Errors discard Pool.query clients: a new connection still has the pinned
     // role defaults, independent of the old pooled connection's tenant setting.
     expect((await reader.query('SELECT slug FROM tenants')).rows).toEqual([

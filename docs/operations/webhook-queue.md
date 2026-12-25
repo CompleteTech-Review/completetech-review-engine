@@ -82,6 +82,13 @@ identifiers and actions. Check consumer health, deployment configuration, error
 class and remaining retention time. Fix the cause and confirm duplicate protection
 before recovery.
 
+If messages are draining but reviews are delayed, check **Queue depth and
+status** in the affected tenant's
+[review operations dashboard](review-telemetry-dashboard.md) when available.
+That panel counts admitted review runs. Use the SQS metrics above to assess
+message backlog and dead-letter depth. A delivery can fail before admission
+and never appear on the dashboard.
+
 An authorized operator can start a supported SQS DLQ move task using existing
 approved access, initially at bounded velocity. Monitor the task, source backlog,
 DLQ depth, age and consumer outcomes. Stop or cancel the task if failures recur.
