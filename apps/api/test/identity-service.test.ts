@@ -679,6 +679,40 @@ describe('identity session service', () => {
     expect(fixture.audit.writeTenant).not.toHaveBeenCalled();
   });
 
+  it('exposes routing returned by the authorized review read', async () => {
+    const fixture = setup();
+    const { sessionCookie } = await login(fixture);
+    const routing = {
+      tableVersion: 'v1',
+      mandatoryAgents: ['security'],
+      selectedAgents: ['security'],
+      depth: 1,
+      justification: null,
+    };
+    fixture.memory.store.reviews.mockResolvedValueOnce({
+      allowed: true,
+      reviews: [
+        {
+          id: '60000000-0000-4000-8000-000000000001',
+          headSha: 'a'.repeat(40),
+          status: 'completed',
+          decision: 'non_blocking',
+          routing,
+        },
+      ],
+    });
+    const response = await fixture.app.inject({
+      url: reviewsUrl(),
+      headers: { cookie: sessionCookie },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().reviews[0].routing).toEqual(routing);
+    expect(fixture.audit.writeTenant).toHaveBeenLastCalledWith(
+      expect.objectContaining({ action: 'review_read', outcome: 'allow' }),
+      expect.any(AbortSignal),
+    );
+  });
+
   it('refuses forged caller identity and role claims', async () => {
     const fixture = setup();
     const response = await fixture.app.inject({

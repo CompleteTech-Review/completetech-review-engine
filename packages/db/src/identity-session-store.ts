@@ -1,3 +1,4 @@
+import { PassiveRoutingRecordSchema, type PassiveRoutingRecord } from '@ctr/core';
 import { createHash, randomUUID } from 'node:crypto';
 import { openTenantDatabase, type TenantQueries } from './tenant-database.js';
 
@@ -6,6 +7,7 @@ export interface IdentitySessionStoreOptions {
   readonly schema?: string;
   readonly appNamespace: 'review' | 'planner';
   readonly githubAppId: string;
+  readonly includeRouting?: boolean;
 }
 export interface IdentityOAuthState {
   readonly encryptedVerifier: string;
@@ -140,6 +142,7 @@ export interface IdentitySessionStore {
       readonly headSha: string;
       readonly status: string;
       readonly decision: string | null;
+      readonly routing?: PassiveRoutingRecord | null;
     }[];
   }>;
   close(): Promise<void>;
@@ -229,7 +232,11 @@ const date = (value: unknown): number => {
 };
 
 /** Additional least-privilege boundary: this credential cannot provision members or grants. */
-async function assertSessionRole(queries: TenantQueries, schema: string): Promise<void> {
+async function assertSessionRole(
+  queries: TenantQueries,
+  schema: string,
+  includeRouting: boolean,
+): Promise<void> {
   const result = await queries.query<{ safe: boolean }>(
     `SELECT
       (SELECT count(*) = 2 FROM pg_catalog.pg_class c
@@ -238,15 +245,28 @@ async function assertSessionRole(queries: TenantQueries, schema: string): Promis
           AND pg_catalog.has_table_privilege(current_user,c.oid,'SELECT')
           AND pg_catalog.has_table_privilege(current_user,c.oid,'INSERT')
           AND pg_catalog.has_table_privilege(current_user,c.oid,'DELETE'))
+      AND (NOT $5::boolean OR EXISTS (SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+        WHERE n.nspname=$1 AND c.relname='review_run_routing' AND c.relkind='r'
+          AND NOT pg_catalog.has_table_privilege(current_user,c.oid,'SELECT')
+          AND (SELECT count(*)=6 FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid
+            AND a.attnum>0 AND NOT a.attisdropped AND a.attname=ANY($6::text[])
+            AND pg_catalog.has_column_privilege(current_user,c.oid,a.attnum,'SELECT'))))
       AND NOT EXISTS (
         SELECT 1 FROM pg_catalog.pg_class c
         JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
         WHERE n.nspname NOT IN ('pg_catalog','information_schema')
           AND n.nspname !~ '^pg_(toast|temp)' AND c.relkind IN ('r','p','v','m','f')
           AND (
-            ((n.nspname<>$1 OR NOT c.relname=ANY($2::text[] || $3::text[])) AND
+            ((n.nspname<>$1 OR NOT (c.relname=ANY($2::text[] || $3::text[]) OR ($5::boolean AND c.relname='review_run_routing'))) AND
               (pg_catalog.has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
                 OR pg_catalog.has_any_column_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')))
+            OR (n.nspname=$1 AND $5::boolean AND c.relname='review_run_routing' AND
+              (pg_catalog.has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+                OR pg_catalog.has_any_column_privilege(current_user,c.oid,'INSERT,UPDATE,REFERENCES')
+                OR EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid
+                  AND a.attnum>0 AND NOT a.attisdropped AND NOT a.attname=ANY($6::text[])
+                  AND pg_catalog.has_column_privilege(current_user,c.oid,a.attnum,'SELECT'))))
             OR (n.nspname=$1 AND c.relname=ANY($2::text[]) AND
               (pg_catalog.has_table_privilege(current_user,c.oid,'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
                 OR pg_catalog.has_any_column_privilege(current_user,c.oid,'INSERT,UPDATE,REFERENCES')))
@@ -260,7 +280,14 @@ async function assertSessionRole(queries: TenantQueries, schema: string): Promis
                   AND a.attnum>0 AND NOT a.attisdropped AND NOT a.attname=ANY($4::text[])
                   AND pg_catalog.has_column_privilege(current_user,c.oid,a.attnum,'UPDATE'))))
           )) AS safe`,
-    [schema, READ_TABLES, OWN_TABLES, MUTABLE_COLUMNS],
+    [
+      schema,
+      READ_TABLES,
+      OWN_TABLES,
+      MUTABLE_COLUMNS,
+      includeRouting,
+      ['tenant_id', 'review_run_id', 'head_sha', 'snapshot_id', 'decision', 'floor_depth'],
+    ],
   );
   if (!result.rows[0]?.safe) throw unavailable();
 }
@@ -283,7 +310,8 @@ export function openIdentitySessionStore(
     typeof options.connectionString !== 'string' ||
     !options.connectionString ||
     !['review', 'planner'].includes(options.appNamespace) ||
-    !validNumberId(options.githubAppId)
+    !validNumberId(options.githubAppId) ||
+    (options.includeRouting !== undefined && typeof options.includeRouting !== 'boolean')
   )
     throw invalid();
   const schema = options.schema ?? 'public';
@@ -322,6 +350,7 @@ export function openIdentitySessionStore(
   } catch {
     throw invalid();
   }
+  const includeRouting = options.includeRouting === true;
   const appNamespace = options.appNamespace;
   const githubAppId = options.githubAppId;
   const database = openTenantDatabase({
@@ -340,7 +369,7 @@ export function openIdentitySessionStore(
       return await database.transaction(
         tenantId,
         async (queries) => {
-          await assertSessionRole(queries, schema);
+          await assertSessionRole(queries, schema, includeRouting);
           await queries.query("SET LOCAL lock_timeout = '1000ms'");
           return operation(queries);
         },
@@ -924,7 +953,13 @@ export function openIdentitySessionStore(
           // an allowed role was revoked and re-granted during the request.
           const result = await queries.query<{
             allowed: boolean;
-            reviews: { id: string; headSha: string; status: string; decision: string | null }[];
+            reviews: {
+              id: string;
+              headSha: string;
+              status: string;
+              decision: string | null;
+              routingData?: { decision: unknown; floor: unknown } | null;
+            }[];
           }>(
             `WITH authorized AS (
           SELECT s.id FROM identity_sessions s
@@ -942,8 +977,9 @@ export function openIdentitySessionStore(
             AND s.privilege_fingerprint=$9 AND m.id=$10 AND m.organization_id=$11
             AND ${MEMBER_GRANTS}=$12::jsonb AND s.permission_refresh_id=$13
         ) SELECT EXISTS(SELECT 1 FROM authorized) AS allowed,
-          COALESCE((SELECT jsonb_agg(jsonb_build_object('id',rr.id,'headSha',rr.head_sha,'status',rr.status,'decision',rr.decision) ORDER BY rr.created_at DESC,rr.id)
-            FROM (SELECT id,head_sha,status,decision,created_at FROM review_runs WHERE tenant_id=$1 AND repository_id=$6 AND EXISTS(SELECT 1 FROM authorized) ORDER BY created_at DESC,id LIMIT 50) rr),'[]'::jsonb) AS reviews`,
+          COALESCE((SELECT jsonb_agg(jsonb_build_object('id',rr.id,'headSha',rr.head_sha,'status',rr.status,'decision',rr.decision${includeRouting ? ", 'routingData', CASE WHEN routing.review_run_id IS NULL THEN NULL ELSE jsonb_build_object('decision',routing.decision,'floor',routing.floor_depth) END" : ''}) ORDER BY rr.created_at DESC,rr.id)
+            FROM (SELECT id,head_sha,status,decision,created_at${includeRouting ? ',tenant_id,commit_snapshot_id' : ''} FROM review_runs WHERE tenant_id=$1 AND repository_id=$6 AND EXISTS(SELECT 1 FROM authorized) ORDER BY created_at DESC,id LIMIT 50) rr
+            ${includeRouting ? 'LEFT JOIN review_run_routing routing ON routing.tenant_id=rr.tenant_id AND routing.review_run_id=rr.id AND routing.snapshot_id=rr.commit_snapshot_id AND routing.head_sha=rr.head_sha' : ''}),'[]'::jsonb) AS reviews`,
             [
               tenantId,
               appNamespace,
@@ -960,7 +996,31 @@ export function openIdentitySessionStore(
               eligible.permission_refresh_id,
             ],
           );
-          return result.rows[0] ?? { allowed: false, reviews: [] };
+          const row = result.rows[0] ?? { allowed: false, reviews: [] };
+          if (!includeRouting) return row;
+          return {
+            ...row,
+            reviews: row.reviews.map(({ routingData, ...review }) => {
+              if (routingData === null) return { ...review, routing: null };
+              if (
+                !routingData ||
+                !Number.isInteger(routingData.floor) ||
+                (routingData.floor as number) < 0
+              )
+                throw unavailable();
+              const parsed = PassiveRoutingRecordSchema.safeParse(routingData.decision);
+              if (
+                !parsed.success ||
+                parsed.data.depth < (routingData.floor as number) ||
+                parsed.data.justification === null ||
+                !parsed.data.justification.trim() ||
+                Buffer.byteLength(parsed.data.justification) > 4096 ||
+                Buffer.byteLength(JSON.stringify(parsed.data)) > 65536
+              )
+                throw unavailable();
+              return { ...review, routing: parsed.data };
+            }),
+          };
         },
         signal,
       );

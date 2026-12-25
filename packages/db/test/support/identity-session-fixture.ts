@@ -142,11 +142,10 @@ export async function startIdentitySessionFixture() {
         stores.push(store);
         return store;
       },
-      async seedReview(tenantId = tenantA, repositoryId = repositoryA) {
+      async seedReview(tenantId = tenantA, repositoryId = repositoryA, headSha = 'a'.repeat(40)) {
         const pullRequestId = randomUUID(),
           snapshotId = randomUUID(),
           runId = randomUUID();
-        const headSha = 'a'.repeat(40);
         await cluster.admin.query(
           `INSERT INTO "${schema}".pull_requests(id,tenant_id,repository_id,github_pr_number,title,author_login,base_ref,head_ref,state) VALUES($1,$2,$3,1,'Synthetic identity fixture','alice','main','fixture','open') ON CONFLICT(tenant_id,repository_id,github_pr_number) DO UPDATE SET title=EXCLUDED.title RETURNING id`,
           [pullRequestId, tenantId, repositoryId],
@@ -163,7 +162,7 @@ export async function startIdentitySessionFixture() {
           `INSERT INTO "${schema}".review_runs(id,tenant_id,repository_id,pull_request_id,commit_snapshot_id,head_sha) VALUES($1,$2,$3,$4,$5,$6)`,
           [runId, tenantId, repositoryId, pr.rows[0]!.id, snapshotId, headSha],
         );
-        return { runId, headSha };
+        return { runId, snapshotId, headSha };
       },
       async close() {
         await Promise.all(stores.map((store) => store.close()));

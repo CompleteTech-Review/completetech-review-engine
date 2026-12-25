@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseSession, parseSnapshot, remainingLifetime } from '../app/dashboard/[tenantId]/data';
+import {
+  parseReviews,
+  parseSession,
+  parseSnapshot,
+  remainingLifetime,
+} from '../app/dashboard/[tenantId]/data';
 
 const tenant = '10000000-0000-4000-8000-000000000001';
 const now = 1_000_000;
@@ -8,7 +13,12 @@ const ready = {
   observedAtMs: now - 1000,
   servedAtMs: now,
   expiresAtMs: now + 1000,
-  repositories: [{ repositoryId: '20000000-0000-4000-8000-000000000001', fullName: 'owner/repo' }],
+  repositories: [
+    {
+      repositoryId: '20000000-0000-4000-8000-000000000001',
+      fullName: 'owner/repo',
+    },
+  ],
 };
 
 describe('tenant dashboard response validation', () => {
@@ -43,9 +53,15 @@ describe('tenant dashboard response validation', () => {
     { ...ready, expiresAtMs: now + 300_000 },
     { ...ready, expiresAtMs: NaN },
     { ...ready, state: 'unavailable', repositories: [] },
-    { ...ready, repositories: [{ repositoryId: 'bad', fullName: 'owner/repo' }] },
+    {
+      ...ready,
+      repositories: [{ repositoryId: 'bad', fullName: 'owner/repo' }],
+    },
     { ...ready, repositories: [ready.repositories[0], ready.repositories[0]] },
-    { ...ready, repositories: [{ ...ready.repositories[0], fullName: 'owner/..' }] },
+    {
+      ...ready,
+      repositories: [{ ...ready.repositories[0], fullName: 'owner/..' }],
+    },
     {
       ...ready,
       repositories: [ready.repositories[0], { repositoryId: tenant, fullName: 'Owner/Repo' }],
@@ -65,4 +81,64 @@ describe('tenant dashboard response validation', () => {
     expect(parseSession({ ...session, csrf: 'mismatched-format' }, tenant)).toBeNull();
     expect(parseSession({ ...session, tenantId: 'other' }, 'other')).toBeNull();
   });
+});
+
+it('validates review routing without inventing missing metadata', () => {
+  const review = {
+    id: '30000000-0000-4000-8000-000000000001',
+    headSha: 'a'.repeat(40),
+    status: 'completed',
+    decision: null,
+  };
+  const routing = {
+    tableVersion: '1',
+    selectedAgents: ['alpha'],
+    mandatoryAgents: ['alpha'],
+    depth: 1,
+    justification: null,
+  };
+  expect(parseReviews({ reviews: [review] })?.[0]?.routing).toBeUndefined();
+  expect(parseReviews({ reviews: [{ ...review, routing: null }] })?.[0]?.routing).toBeNull();
+  for (const extra of [
+    { risk: ['low'] },
+    { fusionGroups: [['unknown', 'alpha']] },
+    { risk: 'urgent' },
+    { fusionGroups: [['alpha']] },
+  ]) {
+    expect(
+      parseReviews({ reviews: [{ ...review, routing: { ...routing, ...extra } }] }),
+    ).toBeNull();
+  }
+  expect(parseReviews({ reviews: [{ ...review, headSha: 'b'.repeat(41) }] })).toBeNull();
+  expect(parseReviews({ reviews: [{ ...review, routing }] })?.[0]?.routing).toEqual(routing);
+  expect(
+    parseReviews({
+      reviews: [{ ...review, routing: { ...routing, mandatoryAgents: ['other'] } }],
+    }),
+  ).toBeNull();
+  expect(
+    parseReviews({
+      reviews: [{ ...review, routing: { ...routing, tiers: { other: 'high' } } }],
+    }),
+  ).toBeNull();
+  expect(
+    parseReviews({
+      reviews: [{ ...review, routing: { ...routing, depth: -1 } }],
+    }),
+  ).toBeNull();
+  const selectedAgents = Array.from({ length: 101 }, (_, i) => 'agent-' + i);
+  const wide = {
+    ...routing,
+    selectedAgents,
+    mandatoryAgents: [],
+    policy: 'x'.repeat(4097),
+    tiers: Object.fromEntries(selectedAgents.map((a) => [a, 'standard'])),
+  };
+  expect(parseReviews({ reviews: [{ ...review, routing: wide }] })?.[0]?.routing).toEqual(wide);
+  for (const extra of [{ policy: 'x'.repeat(65536) }, { justification: 'é'.repeat(2049) }]) {
+    expect(
+      parseReviews({ reviews: [{ ...review, routing: { ...routing, ...extra } }] }),
+    ).toBeNull();
+  }
+  expect(parseReviews({ reviews: [review, review] })).toBeNull();
 });

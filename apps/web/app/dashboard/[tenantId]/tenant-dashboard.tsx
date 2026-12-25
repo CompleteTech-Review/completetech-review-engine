@@ -1,12 +1,26 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { parseSession, parseSnapshot, remainingLifetime, uuid, type Snapshot } from './data';
+import {
+  parseReviews,
+  parseSession,
+  parseSnapshot,
+  remainingLifetime,
+  uuid,
+  type Review,
+  type Snapshot,
+} from './data';
 import styles from './tenant-dashboard.module.css';
 
 type View =
   | { state: 'loading' | 'signed-out' | 'unavailable' | 'insecure' }
-  | { state: 'ready'; login: string; csrf: string; snapshot: Snapshot };
+  | {
+      state: 'ready';
+      login: string;
+      userId: string;
+      csrf: string;
+      snapshot: Snapshot;
+    };
 
 export default function TenantDashboard({ tenantId }: { tenantId: string }) {
   const [view, setView] = useState<View>({ state: 'loading' });
@@ -73,7 +87,13 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
           remainingLifetime(snapshot) === 0
         )
           throw new Error('session or snapshot changed');
-        setView({ state: 'ready', login: confirmed.user.login, csrf: confirmed.csrf, snapshot });
+        setView({
+          state: 'ready',
+          login: confirmed.user.login,
+          userId: confirmed.user.id,
+          csrf: confirmed.csrf,
+          snapshot,
+        });
       } catch {
         if (active()) setView({ state: 'unavailable' });
       } finally {
@@ -250,6 +270,13 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
                 {view.snapshot.repositories.map((repo) => (
                   <li key={repo.repositoryId}>
                     <span aria-hidden="true">◇</span> {repo.fullName}
+                    <RepositoryReviews
+                      tenantId={tenantId}
+                      repositoryId={repo.repositoryId}
+                      repositoryName={repo.fullName}
+                      identity={view}
+                      onInvalid={clear}
+                    />
                   </li>
                 ))}
               </ul>
@@ -258,5 +285,165 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
         )}
       </section>
     </main>
+  );
+}
+
+function RepositoryReviews({
+  tenantId,
+  repositoryId,
+  repositoryName,
+  identity,
+  onInvalid,
+}: {
+  tenantId: string;
+  repositoryId: string;
+  repositoryName: string;
+  onInvalid: (state: 'unavailable') => void;
+  identity: { userId: string; login: string; csrf: string; snapshot: Snapshot };
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [result, setResult] = useState<Review[] | 'loading' | 'unavailable'>('loading');
+  useEffect(() => {
+    if (!expanded) return;
+    const controller = new AbortController();
+    let active = true;
+    const valid = () =>
+      active &&
+      !controller.signal.aborted &&
+      document.visibilityState === 'visible' &&
+      remainingLifetime(identity.snapshot) > 0;
+    const options = {
+      cache: 'no-store' as const,
+      credentials: 'same-origin' as const,
+      redirect: 'error' as const,
+      signal: controller.signal,
+    };
+    const session = async () => {
+      const response = await fetch(`/tenants/${tenantId}/auth/session`, options);
+      if (!response.ok) {
+        if (valid()) onInvalid('unavailable');
+        throw new Error('session unavailable');
+      }
+      const parsed = parseSession(await response.json(), tenantId);
+      if (
+        !parsed ||
+        parsed.user.id !== identity.userId ||
+        parsed.user.login !== identity.login ||
+        parsed.csrf !== identity.csrf ||
+        !valid()
+      ) {
+        if (valid()) onInvalid('unavailable');
+        throw new Error('session changed');
+      }
+    };
+    void (async () => {
+      try {
+        await session();
+        if (!valid()) return;
+        const response = await fetch(
+          `/tenants/${tenantId}/repositories/${repositoryId}/reviews`,
+          options,
+        );
+        if (!response.ok) {
+          if ((response.status === 401 || response.status === 403) && valid())
+            onInvalid('unavailable');
+          throw new Error('reviews unavailable');
+        }
+        const reviews = parseReviews(await response.json());
+        if (!reviews || !valid()) throw new Error('invalid reviews');
+        await session();
+        if (valid()) setResult(reviews);
+      } catch {
+        if (valid()) setResult('unavailable');
+      }
+    })();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [expanded, tenantId, repositoryId, identity, onInvalid]);
+  const toggle = () => {
+    setResult('loading');
+    setExpanded((previous) => !previous);
+  };
+  return (
+    <div className={styles.reviewArea}>
+      <button className={styles.secondary} type="button" aria-expanded={expanded} onClick={toggle}>
+        {expanded ? 'Hide reviews' : 'Show reviews'}
+        <span className={styles.srOnly}> for {repositoryName}</span>
+      </button>
+      {expanded && (
+        <div aria-live="polite">
+          {result === 'loading' ? (
+            <p>Loading reviews…</p>
+          ) : result === 'unavailable' ? (
+            <p>Reviews are unavailable. Hide and show reviews to try again.</p>
+          ) : result.length === 0 ? (
+            <p>No reviews available.</p>
+          ) : (
+            <ul className={styles.reviews}>
+              {result.map((review) => (
+                <li key={review.id}>
+                  <strong>Review {review.headSha.slice(0, 12)}</strong> · {review.status}
+                  {review.decision !== null && ` · ${review.decision}`}
+                  {review.routing ? (
+                    <dl>
+                      <dt>Routing table</dt>
+                      <dd>{review.routing.tableVersion}</dd>
+                      {review.routing.policy && (
+                        <>
+                          <dt>Policy</dt>
+                          <dd>{review.routing.policy}</dd>
+                        </>
+                      )}
+                      <dt>Selected agents</dt>
+                      <dd>{review.routing.selectedAgents.join(', ') || 'None'}</dd>
+                      <dt>Mandatory agents</dt>
+                      <dd>{review.routing.mandatoryAgents.join(', ') || 'None'}</dd>
+                      <dt>Depth</dt>
+                      <dd>{review.routing.depth}</dd>
+                      {review.routing.tiers && (
+                        <>
+                          <dt>Tiers</dt>
+                          <dd>
+                            {Object.entries(review.routing.tiers)
+                              .map(([agent, tier]) => `${agent}: ${tier}`)
+                              .join(', ') || 'None'}
+                          </dd>
+                        </>
+                      )}
+                      {review.routing.risk && (
+                        <>
+                          <dt>Risk</dt>
+                          <dd>{review.routing.risk}</dd>
+                        </>
+                      )}
+                      {review.routing.fusionGroups && (
+                        <>
+                          <dt>Fusion groups</dt>
+                          <dd>
+                            {review.routing.fusionGroups
+                              .map((group) => group.join(', '))
+                              .join(' · ') || 'None'}
+                          </dd>
+                        </>
+                      )}
+                      {review.routing.justification && (
+                        <>
+                          <dt>Justification</dt>
+                          <dd>{review.routing.justification}</dd>
+                        </>
+                      )}
+                    </dl>
+                  ) : review.routing === null ? (
+                    <p>No routing details recorded.</p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
