@@ -33,7 +33,7 @@ export async function reconcileSignedInstallationWebhook(
     input.secret.length > 4096 ||
     typeof input.signature !== 'string' ||
     !/^sha256=[0-9a-f]{64}$/.test(input.signature) ||
-    input.event !== 'installation'
+    (input.event !== 'installation' && input.event !== 'installation_repositories')
   )
     throw invalid();
   const expected = createHmac('sha256', input.secret).update(input.body).digest();
@@ -54,11 +54,25 @@ export async function reconcileSignedInstallationWebhook(
   if (
     !object(payload) ||
     typeof payload.action !== 'string' ||
-    !['created', 'deleted', 'suspend', 'unsuspend'].includes(payload.action) ||
     !object(payload.installation) ||
     !object(payload.installation.account)
   )
     throw invalid();
+  if (input.event === 'installation') {
+    if (!['created', 'deleted', 'suspend', 'unsuspend'].includes(payload.action)) throw invalid();
+  } else {
+    // Selection changes may have empty deltas. Never infer membership from them.
+    const validRepositories = (value: unknown) =>
+      Array.isArray(value) &&
+      value.every((repo: unknown) => object(repo) && id(repo.id) !== undefined);
+    if (
+      (payload.action !== 'added' && payload.action !== 'removed') ||
+      (payload.repository_selection !== 'all' && payload.repository_selection !== 'selected') ||
+      !validRepositories(payload.repositories_added) ||
+      !validRepositories(payload.repositories_removed)
+    )
+      throw invalid();
+  }
   const installationId = id(payload.installation.id);
   const accountId = id(payload.installation.account.id);
   const appId = id(payload.installation.app_id);
