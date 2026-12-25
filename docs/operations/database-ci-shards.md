@@ -150,8 +150,23 @@ two or more exist. An unmeasured owned file gets a two-second estimate.
 Other shard counts use Vitest's default. The service suite uses the same
 algorithm with its own estimates and serial checks.
 
-The initial owned estimates are local PostgreSQL 16 measurements of 106 files
-on `dc6deeb9`. Successful sharded `verify:owned` commands now print one
+The [owned table](../../packages/db/owned-durations.json) uses the median
+module time for each of 112 files from three successful pairs of hosted
+PostgreSQL 16 jobs. Each first attempt reported all 112 files exactly once,
+with no missing durations. The sample replaces 106 local estimates and the
+fallback for six newer tests.
+
+| Run                                                                                                      | Revision   | First command | Second command |
+| -------------------------------------------------------------------------------------------------------- | ---------- | ------------: | -------------: |
+| [#1556 PR](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/51709173986)   | `bea8cf79` |      120.31 s |        97.02 s |
+| [#1556 main](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/51709748201) | `e6a09773` |      174.40 s |       141.14 s |
+| [#1557 PR](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/51709928445)   | `55f2803b` |      171.72 s |       100.59 s |
+
+These command totals were observed using the previous weights. The new
+weights change the partition from 56 files per shard to 57 on the first and
+55 on the second. Host speed, scheduling and serial checks can still differ.
+
+Successful sharded `verify:owned` commands print one
 `CTR_OWNED_FILE_MS_V1` line after cleanup. Each pair contains a file ID
 and Vitest's module duration in rounded milliseconds. A skipped file has
 a null duration. This measures tests and hooks. The phase total also
