@@ -28,6 +28,7 @@ import {
 } from '../../src/temporal-handoff.ts';
 import { cleanOwnedProcessExit, watchOwnedProcess } from './owned-process-lifecycle.ts';
 import { queueDiagnostic, sendQueueDiagnostic } from './queue-diagnostics.mjs';
+import { qualifyTransportFaults } from './review-transport-faults.mjs';
 import { createQueueMockExecutionCredential } from './queue-mock-execution-role.mjs';
 
 // Use the SDK owned by the queue package, rather than relying on an undeclared
@@ -1242,6 +1243,28 @@ try {
       ).rows[0].n,
       4,
     );
+  }
+  if (mode === 'roundtrip') {
+    phase = 'recovery';
+    await stopChild(workerProcess, [143]);
+    workerProcess = undefined;
+    await qualifyTransportFaults({
+      fixture,
+      tenantId: firstBinding.tenantId,
+      topology,
+      client,
+      connection,
+      temporal,
+      environment: referenceEnvironment,
+      signal: stop.signal,
+      startWorker: async () => {
+        workerProcess = executable('../../dist/run-reference-worker.js', [], referenceEnvironment);
+        await waitForPollers();
+      },
+    });
+    // The earlier successful workflow also survives a process restart.
+    assert.equal((await store.find(firstReference.id)).temporalRunId, first.temporalRunId);
+    await completed(client, first);
   }
   assert.equal(protocolFailure, undefined);
   check();

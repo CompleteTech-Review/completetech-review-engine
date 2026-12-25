@@ -60,5 +60,4 @@ An aborted transaction leaves no execution receipt. The local reference worker
 Temporal run. If failure or cancellation wins the transaction, the review ends
 incomplete. If a committed decision already exists, the worker retains it and
 records the transport result separately. A missing service history or unverified
-run remains unresolved. Real service fault recovery still needs qualification
-under #342.
+run remains unresolved. The [service fault cases](review-reconciliation.md#service-fault-qualification) exercise this boundary.
