@@ -30,6 +30,7 @@ function fakeDatabase() {
           events
             ? {
                 id,
+                status: 'received',
                 event_type: values[4],
                 tenant_id: values[0],
                 billing_account_id: values[1],
@@ -67,8 +68,32 @@ describe('payment event store', () => {
     const store = createPaymentEventStore(db, { schema: 'billing_test' });
     const first = await store.recordEvent(event);
     expect(first.outcome).toBe('recorded');
-    await expect(store.recordEvent(event)).resolves.toEqual({ outcome: 'duplicate', id: first.id });
+    await expect(store.recordEvent(event)).resolves.toEqual({
+      outcome: 'duplicate',
+      id: first.id,
+      status: 'received',
+    });
     expect(rows.size).toBe(1);
+  });
+
+  it('returns each retained replay status and refuses an absent or unknown status', async () => {
+    const { db, rows } = fakeDatabase();
+    const store = createPaymentEventStore(db);
+    const { id } = await store.recordEvent(event);
+    const row = rows.get('e:stripe:evt_1')!;
+    for (const status of ['received', 'processing', 'processed', 'ignored', 'failed']) {
+      row['status'] = status;
+      await expect(store.recordEvent(event)).resolves.toEqual({ outcome: 'duplicate', id, status });
+    }
+    for (const status of [undefined, null, 'unknown', 1]) {
+      row['status'] = status;
+      await expect(store.recordEvent(event)).rejects.toMatchObject({ reason: 'unavailable' });
+    }
+    delete row['status'];
+    await expect(store.recordEvent(event)).rejects.toMatchObject({ reason: 'unavailable' });
+    await expect(store.recordEvent({ ...event, eventType: 'different' })).rejects.toMatchObject({
+      reason: 'conflict',
+    });
   });
 
   it('rejects a reused event id that carries another event type', async () => {

@@ -67,6 +67,13 @@ describe.skipIf(!enabled)('payment event store on PostgreSQL', () => {
     const results = await Promise.all(Array.from({ length: 6 }, () => store.recordEvent(input)));
     expect(results.filter((result) => result.outcome === 'recorded')).toHaveLength(1);
     expect(new Set(results.map((result) => result.id)).size).toBe(1);
+    expect(results.filter((result) => result.outcome === 'duplicate')).toEqual(
+      Array.from({ length: 5 }, () => ({
+        outcome: 'duplicate',
+        id: results[0]!.id,
+        status: 'received',
+      })),
+    );
     expect(await count('payment_provider_events', 'provider_event_id', providerEventId)).toBe(1);
     const row = (
       await pool.query(
@@ -78,6 +85,34 @@ describe.skipIf(!enabled)('payment event store on PostgreSQL', () => {
     await expect(
       store.recordEvent({ ...input, eventType: 'charge.refunded' }),
     ).rejects.toMatchObject({ reason: 'conflict' });
+  });
+
+  it('returns the retained status for every allowed event state', async () => {
+    for (const status of ['received', 'processing', 'processed', 'ignored', 'failed'] as const) {
+      const input = {
+        provider: 'stripe' as const,
+        providerEventId: `evt_${randomUUID()}`,
+        eventType: 'invoice.paid',
+        payload: { statusTest: status },
+      };
+      const first = await store.recordEvent(input);
+      if (status === 'processed') {
+        await pool.query(
+          `UPDATE "${schema}".payment_provider_events SET status='processing' WHERE id=$1`,
+          [first.id],
+        );
+      }
+      if (status !== 'received') {
+        await pool.query(`UPDATE "${schema}".payment_provider_events SET status=$1 WHERE id=$2`, [
+          status,
+          first.id,
+        ]);
+      }
+      const replays = await Promise.all(Array.from({ length: 3 }, () => store.recordEvent(input)));
+      expect(replays).toEqual(
+        Array.from({ length: 3 }, () => ({ outcome: 'duplicate', id: first.id, status })),
+      );
+    }
   });
 
   it('refuses a reused event key with a changed payload or attribution', async () => {
