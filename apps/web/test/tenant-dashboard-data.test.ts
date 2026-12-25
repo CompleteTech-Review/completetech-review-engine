@@ -126,5 +126,19 @@ it('validates review routing without inventing missing metadata', () => {
       reviews: [{ ...review, routing: { ...routing, depth: -1 } }],
     }),
   ).toBeNull();
+  const selectedAgents = Array.from({ length: 101 }, (_, i) => 'agent-' + i);
+  const wide = {
+    ...routing,
+    selectedAgents,
+    mandatoryAgents: [],
+    policy: 'x'.repeat(4097),
+    tiers: Object.fromEntries(selectedAgents.map((a) => [a, 'standard'])),
+  };
+  expect(parseReviews({ reviews: [{ ...review, routing: wide }] })?.[0]?.routing).toEqual(wide);
+  for (const extra of [{ policy: 'x'.repeat(65536) }, { justification: 'é'.repeat(2049) }]) {
+    expect(
+      parseReviews({ reviews: [{ ...review, routing: { ...routing, ...extra } }] }),
+    ).toBeNull();
+  }
   expect(parseReviews({ reviews: [review, review] })).toBeNull();
 });

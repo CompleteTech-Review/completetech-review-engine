@@ -109,9 +109,9 @@ export type Review = {
   decision: string | null;
   routing?: PassiveRoutingRecord | null;
 };
-const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 4096;
+const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const keys = (v: unknown): v is string[] =>
-  Array.isArray(v) && v.length <= 100 && v.every(text) && new Set(v).size === v.length;
+  Array.isArray(v) && v.every(text) && new Set(v).size === v.length;
 
 // Only data needed by the UI is retained; malformed responses fail closed.
 export function parseReviews(value: unknown): Review[] | null {
@@ -137,18 +137,24 @@ export function parseReviews(value: unknown): Review[] | null {
       const r = item.routing;
       if (
         !object(r) ||
+        new TextEncoder().encode(JSON.stringify(r)).byteLength > 65_536 ||
         !text(r.tableVersion) ||
         !keys(r.selectedAgents) ||
-        !keys(r.mandatoryAgents) ||
-        r.mandatoryAgents.some(
-          (agent: string) => !(r.selectedAgents as string[]).includes(agent),
-        ) ||
+        !keys(r.mandatoryAgents)
+      )
+        return null;
+      const selected = new Set(r.selectedAgents);
+      const mandatory = new Set(r.mandatoryAgents);
+      if (
+        r.mandatoryAgents.some((agent) => !selected.has(agent)) ||
         typeof r.depth !== 'number' ||
         !Number.isSafeInteger(r.depth) ||
         r.depth < 0 ||
         !(
           r.justification === null ||
-          (text(r.justification) && r.justification.trim().length > 0)
+          (text(r.justification) &&
+            r.justification.trim().length > 0 &&
+            new TextEncoder().encode(r.justification).byteLength <= 4096)
         ) ||
         !(
           r.risk === undefined ||
@@ -158,25 +164,17 @@ export function parseReviews(value: unknown): Review[] | null {
         !(
           r.tiers === undefined ||
           (object(r.tiers) &&
-            Object.keys(r.tiers).length <= 100 &&
-            Object.entries(r.tiers).every(
-              ([agent, tier]) => (r.selectedAgents as string[]).includes(agent) && text(tier),
-            ))
+            Object.entries(r.tiers).every(([agent, tier]) => selected.has(agent) && text(tier)))
         ) ||
         !(
           r.fusionGroups === undefined ||
           (Array.isArray(r.fusionGroups) &&
-            r.fusionGroups.length <= 100 &&
             r.fusionGroups.every(
               (group) =>
                 keys(group) &&
                 group.length >= 2 &&
                 group.length <= 30 &&
-                group.every(
-                  (agent) =>
-                    (r.selectedAgents as string[]).includes(agent) &&
-                    !(r.mandatoryAgents as string[]).includes(agent),
-                ),
+                group.every((agent) => selected.has(agent) && !mandatory.has(agent)),
             ) &&
             new Set(r.fusionGroups.flat()).size === r.fusionGroups.flat().length)
         )
