@@ -5,6 +5,7 @@ import {
   type TenantDatabase,
   type ConsumerRouting,
 } from '@ctr/db';
+import { readReviewReadiness } from '@ctr/github-app';
 import { createLocalQueue } from '@ctr/queue';
 import { createSnapshotAdmissionService } from './admit-snapshot.js';
 import { createQueueOrchestrator } from './queue-orchestrator.js';
@@ -15,6 +16,7 @@ import { openTemporalHandoff } from './temporal-handoff.js';
 interface ReferenceRuntimePorts {
   readonly openDatabase: typeof openTenantDatabase;
   readonly openRouting: typeof openWorkflowConsumerRouting;
+  readonly readReviewReadiness: typeof readReviewReadiness;
   readonly createAdmission: typeof createSnapshotAdmissionService;
   readonly createQueue: typeof createLocalQueue;
   readonly openTemporal: typeof openTemporalHandoff;
@@ -66,6 +68,7 @@ export async function openReferenceQueueRuntimeInternal(
     const store = openWorkflowHandoffStore(database, routing, {
       tenantId: config.tenantId,
       deferPendingPlanner: plannerEndpoint !== undefined,
+      readReviewReadiness: ports.readReviewReadiness,
     });
     const admission = ports.createAdmission(
       {
@@ -147,6 +150,7 @@ export async function openReferenceQueueRuntime(
   return openReferenceQueueRuntimeInternal(environment, signal, operation, {
     openDatabase: openTenantDatabase,
     openRouting: openWorkflowConsumerRouting,
+    readReviewReadiness,
     createAdmission: createSnapshotAdmissionService,
     createQueue: createLocalQueue,
     openTemporal: openTemporalHandoff,

@@ -513,6 +513,15 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     `UPDATE review_workflow_handoffs SET state='starting' WHERE run_id='${id('review_runs')}'`,
     `UPDATE review_workflow_handoffs SET state='started', temporal_run_id='${id('temporal-run')}' WHERE run_id='${id('review_runs')}'`,
   ];
+  add(
+    'review_draft_cancellations',
+    {
+      review_run_id: id('review_runs'),
+      temporal_run_id: id('temporal-run'),
+      reference_id: id('webhook_outbox'),
+    },
+    false,
+  );
   const encrypted = `v1.synthetic.${'a'.repeat(16)}.synthetic.${'a'.repeat(22)}`;
   add(
     'identity_oauth_states',

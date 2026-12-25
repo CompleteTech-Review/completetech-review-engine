@@ -894,11 +894,12 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
       for (const value of Object.values(latestTables.rows[0]!))
         expect(value === null).toBe(scenario === 'roundtrip');
       const handoffTables = await fixture.admin.query(
-        'SELECT to_regclass($1) AS handoff, to_regclass($2) AS routes, to_regclass($3) AS receipts',
+        'SELECT to_regclass($1) AS handoff, to_regclass($2) AS routes, to_regclass($3) AS receipts, to_regclass($4) AS cancellations',
         [
           `${target}.review_workflow_handoffs`,
           `${target}.webhook_consumer_routes`,
           `${target}.webhook_workflow_receipts`,
+          `${target}.review_draft_cancellations`,
         ],
       );
       for (const value of Object.values(handoffTables.rows[0]!))
@@ -1197,6 +1198,7 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
         '0068',
         '0069',
         '0070',
+        '0071',
       ]);
       expect(
         (

@@ -88,6 +88,7 @@ function fixture() {
       let rows: unknown[] = [];
       if (sql.startsWith('SET LOCAL lock_timeout')) rows = [];
       else if (sql.includes('pg_advisory_xact_lock')) rows = [];
+      else if (sql.includes('FROM review_draft_cancellations')) rows = [];
       else if (sql.includes('SELECT installation_id AS'))
         rows = [{ installationId: delivery.installationId }];
       else if (sql.includes('SELECT id FROM installations'))
@@ -288,17 +289,22 @@ describe('workflow handoff source contract', () => {
     });
   });
 
-  it('keeps converted_to_draft unsupported by delivery resolution', async () => {
-    const f = fixture();
-    f.delivery.action = 'converted_to_draft';
-    f.delivery.payload.action = 'converted_to_draft';
-    f.delivery.payload.pull_request.draft = true;
-    f.delivery.rawBody = Buffer.from(JSON.stringify(f.delivery.payload));
-    f.delivery.rawHash = createHash('sha256').update(f.delivery.rawBody).digest('hex');
-    await expect(f.store.resolve(referenceId)).resolves.toEqual({
-      kind: 'unavailable',
-      reason: 'unsupported_event',
-    });
+  it('classifies only signed converted_to_draft deliveries with draft true', async () => {
+    for (const draft of [true, false]) {
+      const f = fixture();
+      f.delivery.action = 'converted_to_draft';
+      f.delivery.payload.action = 'converted_to_draft';
+      f.delivery.payload.pull_request.draft = draft;
+      f.delivery.rawBody = Buffer.from(JSON.stringify(f.delivery.payload));
+      f.delivery.rawHash = createHash('sha256').update(f.delivery.rawBody).digest('hex');
+      const result = await f.store.resolve(referenceId);
+      if (draft)
+        expect(result).toMatchObject({
+          kind: 'converted_to_draft',
+          delivery: { headSha: 'a'.repeat(40) },
+        });
+      else expect(result).toEqual({ kind: 'unavailable', reason: 'invalid_delivery' });
+    }
   });
 
   it('does not classify a draft before validating signed bytes and authority', async () => {

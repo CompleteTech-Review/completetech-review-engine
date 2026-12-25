@@ -39,6 +39,14 @@ export interface QueueAdmissionPort {
 }
 
 export interface QueueTemporalPort {
+  findStarted(
+    handoff: WorkflowHandoff,
+    signal?: AbortSignal,
+  ): Promise<{ temporalRunId: string } | undefined>;
+  requestCancellation(
+    handoff: WorkflowHandoff,
+    signal?: AbortSignal,
+  ): Promise<'requested' | 'terminal'>;
   ensureStarted(handoff: WorkflowHandoff, signal?: AbortSignal): Promise<{ temporalRunId: string }>;
 }
 
@@ -52,7 +60,16 @@ export type QueueOrchestrationResult =
   | { readonly kind: 'idle' }
   | { readonly kind: 'planner_handled' }
   | { readonly kind: 'draft_skipped' }
-  | { readonly kind: 'deferred'; readonly reason: 'ingress_confirmation_pending' }
+  | { readonly kind: 'draft_conversion_handled' }
+  | { readonly kind: 'draft_held' }
+  | { readonly kind: 'terminal_replay'; readonly runId: string; readonly workflowId: string }
+  | {
+      readonly kind: 'deferred';
+      readonly reason:
+        | 'ingress_confirmation_pending'
+        | 'start_confirmation_pending'
+        | 'draft_cancellation_pending';
+    }
   | { readonly kind: 'cancelled_before_start'; readonly runId: string; readonly workflowId: string }
   | {
       readonly kind: 'handed_off';
@@ -88,7 +105,7 @@ export interface QueueOrchestratorOptions {
 
 /**
  * Local reference consumer. Acknowledgement follows a committed review handoff,
- * a verified draft skip, or an ackable synthetic planner result.
+ * a verified draft disposition, or an ackable synthetic planner result.
  */
 export function createQueueOrchestrator(options: QueueOrchestratorOptions) {
   const tenantId = options.tenantId;
@@ -180,6 +197,70 @@ export function createQueueOrchestrator(options: QueueOrchestratorOptions) {
       )
         throw new Error('Queue orchestration binding mismatch');
 
+      if (resolved.kind === 'converted_to_draft') {
+        const plan = await store.draftCancellationTargets(referenceId, topology, active);
+        check();
+        if (plan.kind === 'current') {
+          // Prior heads of this PR can still have an in-flight workflow.
+          // Check the entire selection before issuing the first request.
+          const targets = plan.targets.map((target) => Object.freeze({ ...target }));
+          if (
+            targets.some(
+              (target) =>
+                target.tenantId !== tenantId ||
+                target.pullNumber !== delivery.pullNumber ||
+                target.namespace !== topology.namespace ||
+                target.orchestratorQueue !== topology.orchestratorQueue ||
+                target.agentQueue !== topology.agentQueue ||
+                !(
+                  target.state === 'starting' ||
+                  (target.state === 'started' && target.temporalRunId)
+                ),
+            )
+          )
+            throw new Error('Draft cancellation binding mismatch');
+          let pending = false;
+          for (const target of targets) {
+            let pinned = target;
+            if (target.state === 'starting') {
+              const found = await temporal.findStarted(target, active);
+              check();
+              if (!found) {
+                pending = true;
+                continue;
+              }
+              const confirmed = await store.confirmStarted(target, found.temporalRunId, active);
+              check();
+              if (
+                confirmed.state !== 'started' ||
+                confirmed.temporalRunId !== found.temporalRunId ||
+                confirmed.workflowId !== target.workflowId ||
+                confirmed.inputDigest !== target.inputDigest ||
+                !confirmed.draftCancellation
+              )
+                throw new Error('Draft confirmation mismatch');
+              if (confirmed.draftCancellation === 'terminal') continue;
+              pinned = confirmed;
+            }
+            const result = await temporal.requestCancellation(pinned, active);
+            check();
+            if (result !== 'requested' && result !== 'terminal')
+              throw new Error('Unknown cancellation result');
+          }
+          if (pending) {
+            // A committed start attempt might already be running. Wait for
+            // confirmation of its exact execution ID without starving polling.
+            await queue.changeVisibility(receipt, 5, active);
+            check();
+            return { kind: 'deferred', reason: 'start_confirmation_pending' };
+          }
+        } else if (plan.kind !== 'superseded') throw new Error('Unknown draft disposition');
+        acknowledging = true;
+        await queue.delete(receipt, active);
+        check();
+        return { kind: 'draft_conversion_handled' };
+      }
+
       if (resolved.kind === 'draft') {
         // Only this immutable delivery is skipped. A ready event for the same
         // head has its own reference and may still acquire a review.
@@ -244,10 +325,32 @@ export function createQueueOrchestrator(options: QueueOrchestratorOptions) {
           workflowId: handoff.workflowId,
         };
       }
-      handoff = await store.markAttempted(handoff, active);
+      const attempt = await store.markAttempted(handoff, active);
       check();
-      const started = await temporal.ensureStarted(handoff, active);
+      if (attempt.state === 'prepared') {
+        if (
+          handoff.state !== 'prepared' ||
+          handoff.runId !== attempt.runId ||
+          handoff.inputDigest !== attempt.inputDigest ||
+          attempt.referenceId !== referenceId ||
+          attempt.tenantId !== tenantId
+        )
+          throw new Error('Held handoff mismatch');
+        acknowledging = true;
+        await queue.delete(receipt, active);
+        check();
+        return { kind: 'draft_held' };
+      }
+      handoff = attempt;
+      const started = attempt.confirmOnly
+        ? await temporal.findStarted(handoff, active)
+        : await temporal.ensureStarted(handoff, active);
       check();
+      if (!started) {
+        await queue.changeVisibility(receipt, 5, active);
+        check();
+        return { kind: 'deferred', reason: 'start_confirmation_pending' };
+      }
       const confirmed = await store.confirmStarted(handoff, started.temporalRunId, active);
       check();
       if (
@@ -257,9 +360,20 @@ export function createQueueOrchestrator(options: QueueOrchestratorOptions) {
         confirmed.workflowId !== handoff.workflowId
       )
         throw new Error('Queue orchestration confirmation mismatch');
+      if (confirmed.draftCancellation === 'pending') {
+        await queue.changeVisibility(receipt, 5, active);
+        check();
+        return { kind: 'deferred', reason: 'draft_cancellation_pending' };
+      }
       acknowledging = true;
       await queue.delete(receipt, active);
       check();
+      if (confirmed.draftCancellation === 'terminal')
+        return {
+          kind: 'terminal_replay',
+          runId: confirmed.runId,
+          workflowId: confirmed.workflowId,
+        };
       return {
         kind: 'handed_off',
         runId: confirmed.runId,

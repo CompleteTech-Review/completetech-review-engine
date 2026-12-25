@@ -18,6 +18,7 @@ import { createLocalQueue } from '@ctr/queue';
 import { openTenantDatabase } from '../../../../packages/db/src/tenant-database.ts';
 import { openWorkflowConsumerRouting } from '../../../../packages/db/src/workflow-consumer-routing.ts';
 import { openWorkflowHandoffStore } from '../../../../packages/db/src/workflow-handoff.ts';
+import { readReviewReadinessInternal } from '../../../../packages/github-app/src/review-readiness.ts';
 import { createAdmissionCaptureClientInternal } from '../../../../packages/github-app/src/admission-capture.ts';
 import { startWorkflowHandoffFixture } from '../../../../packages/db/test/support/workflow-handoff-fixture.ts';
 import { createSnapshotAdmissionServiceInternal } from '../../src/admit-snapshot.ts';
@@ -196,6 +197,7 @@ const diff = sourceFiles
   })
   .join('');
 const bindings = new Map();
+const draftRepositories = new Set();
 const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const privateKeyPath = join(root, 'app.pem');
 const appEnvironment = {
@@ -609,7 +611,7 @@ async function respond(request, response) {
       user: { login: 'fixture-author' },
       state: 'open',
       merged: false,
-      draft: false,
+      draft: draftRepositories.has(binding.githubRepositoryId),
       changed_files: sourceFiles.length,
       base: { sha: baseSha, ref: 'main', repo: { id: binding.githubRepositoryId } },
       head: { sha: headSha, ref: 'topic' },
@@ -840,6 +842,8 @@ try {
     await import('../../../../packages/db/src/workflow-handoff.ts');
   const store = openWorkflowHandoffStore(fixture.database, fixture.routing, {
     tenantId: firstBinding.tenantId,
+    readReviewReadiness: (binding, pullNumber, signal) =>
+      readReviewReadinessInternal(binding, pullNumber, signal, appEnvironment, transport),
   });
   server = createServer((request, response) => {
     void respond(request, response).catch((error) => {
@@ -1272,6 +1276,16 @@ try {
       temporal,
       environment: referenceEnvironment,
       signal: stop.signal,
+      convertToDraft: async (binding) => {
+        draftRepositories.add(binding.githubRepositoryId);
+        await produceReference(binding, apiAddress, webhookSecret, {
+          action: 'converted_to_draft',
+          draft: true,
+        });
+        assert.deepEqual(await consumer.pollOnce(stop.signal), {
+          kind: 'draft_conversion_handled',
+        });
+      },
       startWorker: async () => {
         workerProcess = executable('../../dist/run-reference-worker.js', [], referenceEnvironment);
         await waitForPollers();

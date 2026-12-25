@@ -19,6 +19,12 @@ export async function startWorkflowHandoffFixture() {
         `GRANT SELECT,INSERT,UPDATE,DELETE ON ${table(name)} TO snapshot_admission_service`,
       );
     }
+    await postgres.admin.query(
+      `GRANT SELECT, INSERT ON ${table('review_draft_cancellations')} TO snapshot_admission_service`,
+    );
+    await postgres.admin.query(
+      `GRANT SELECT ON ${table('review_transport_outcomes')} TO snapshot_admission_service`,
+    );
     const password = randomUUID();
     await postgres.admin.query(`CREATE ROLE workflow_consumer_route LOGIN PASSWORD '${password}'`);
     await postgres.admin.query(`GRANT USAGE ON SCHEMA "${schema}" TO workflow_consumer_route`);

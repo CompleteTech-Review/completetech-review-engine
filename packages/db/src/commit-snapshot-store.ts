@@ -296,7 +296,11 @@ interface BindingRow {
   [key: string]: unknown;
 }
 
-async function resolve(queries: TenantQueries, request: SnapshotAdmissionRequest) {
+/** Shared with delivery processing. Call inside the tenant transaction. */
+export async function resolveSnapshotBinding(
+  queries: TenantQueries,
+  request: Pick<SnapshotAdmissionRequest, 'tenantId' | 'repositoryId' | 'app'>,
+) {
   const select = `SELECT i.id AS installation_id,i.github_installation_id::text,r.github_repo_id::text,
       i.github_app_id::text,r.full_name
      FROM repositories r JOIN repository_installation_bindings b
@@ -416,7 +420,10 @@ export function openCommitSnapshotStore(
                 request.repositoryId,
                 request.pullNumber,
               );
-              const { internalInstallationId, binding } = await resolve(queries, request);
+              const { internalInstallationId, binding } = await resolveSnapshotBinding(
+                queries,
+                request,
+              );
               const requireDeveloperGrant = async () => {
                 if (!developerMock) return;
                 // A reference credential may hold only the ledger capabilities needed

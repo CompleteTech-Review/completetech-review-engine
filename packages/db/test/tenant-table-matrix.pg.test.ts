@@ -96,6 +96,7 @@ const immutable = new Map<string, string>([
     'model_invocation_lineage',
     'review_execution_evidence',
     'review_transport_outcomes',
+    'review_draft_cancellations',
     'review_run_change_areas',
     'review_run_file_analysis',
     'review_run_routing',

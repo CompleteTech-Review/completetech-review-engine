@@ -59,6 +59,13 @@ function fixture() {
       .mockResolvedValueOnce(undefined)
       .mockResolvedValue(proof(value)),
     start: vi.fn<TemporalHandoffPort['start']>().mockResolvedValue(RUN),
+    cancel: vi.fn(
+      async (
+        _workflowId: string,
+        _runId: string,
+        _scope: { signal: AbortSignal; deadline: number },
+      ) => {},
+    ),
     close: vi.fn(async () => {}),
   };
   const client = createTemporalHandoffClient(port, { now: () => NOW });
@@ -364,7 +371,8 @@ describe('pinned SDK wrapper with fake typed SDK operations', () => {
     const value = handoff();
     const describe = vi.fn(async () => proof(value));
     const start = vi.fn(async () => ({ firstExecutionRunId: RUN }));
-    const getHandle = vi.fn(() => ({ describe }));
+    const cancel = vi.fn(async () => {});
+    const getHandle = vi.fn(() => ({ describe, cancel }));
     const workflow = { start, getHandle } as unknown as Client['workflow'];
     const history = {
       history: {
@@ -404,8 +412,40 @@ describe('pinned SDK wrapper with fake typed SDK operations', () => {
       value.namespace,
     );
     const scope = { signal: new AbortController().signal, deadline: NOW + 1000 };
-    return { value, describe, start, getHandle, connection, port, scope, history };
+    return { value, describe, start, getHandle, cancel, connection, port, scope, history };
   }
+
+  it('requires matching RUNNING status and cancels the exact SDK handle under the scope', async () => {
+    const { value, port, scope, describe, getHandle, cancel, connection, history } = sdkFixture();
+    describe.mockResolvedValue(
+      Object.assign(proof(value), { status: { code: 1, name: 'RUNNING' } }),
+    );
+    expect((await port.describe(value.workflowId, RUN, scope))?.running).toBe(true);
+    await port.cancel!(value.workflowId, RUN, scope);
+    expect(getHandle).toHaveBeenLastCalledWith(value.workflowId, RUN);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(connection.withDeadline).toHaveBeenLastCalledWith(scope.deadline, expect.any(Function));
+    expect(connection.withAbortSignal).toHaveBeenLastCalledWith(scope.signal, expect.any(Function));
+    describe.mockResolvedValue(
+      Object.assign(proof(value), { status: { code: 2, name: 'RUNNING' } }),
+    );
+    expect((await port.describe(value.workflowId, RUN, scope))?.running).toBeUndefined();
+    history.history.events[0]!.workflowExecutionStartedEventAttributes.input.payloads = [
+      defaultPayloadConverter.toPayload({
+        ...workflowHandoffInput(value),
+        repository: 'changed/repository',
+      })!,
+    ];
+    describe.mockResolvedValue(
+      Object.assign(proof(value), { status: { code: 1, name: 'RUNNING' } }),
+    );
+    const client = createTemporalHandoffClient(port, { now: () => NOW });
+    await expect(
+      client.requestCancellation(handoff({ state: 'started', temporalRunId: RUN })),
+    ).rejects.toEqual(new TemporalHandoffError('conflict'));
+    expect(cancel).toHaveBeenCalledTimes(1);
+    await client.close();
+  });
 
   it('accepts service terminal status only when SDK status code and name agree', async () => {
     const { value, port, scope, describe } = sdkFixture();
@@ -601,6 +641,97 @@ describe('pinned terminal service status', () => {
     );
     port.describe.mockResolvedValue(undefined);
     expect(await client.terminalStatus(value)).toBeUndefined();
+    await client.close();
+  });
+});
+
+describe('pinned cancellation', () => {
+  it('recovers only verified existing executions without ever starting one', async () => {
+    const { client, port, value } = fixture();
+    expect(await client.findStarted(value)).toBeUndefined();
+    expect(await client.findStarted(value)).toEqual({ temporalRunId: RUN });
+    port.describe.mockResolvedValueOnce({ ...proof(value), inputDigest: 'f'.repeat(64) });
+    await expect(client.findStarted(value)).rejects.toMatchObject({ reason: 'conflict' });
+    expect(port.start).not.toHaveBeenCalled();
+    expect(port.cancel).not.toHaveBeenCalled();
+    await client.close();
+  });
+
+  it('requests cancellation only after verifying the exact started execution and retries safely', async () => {
+    const { client, port } = fixture();
+    const value = handoff({ state: 'started', temporalRunId: RUN });
+    port.describe.mockReset().mockResolvedValue({ ...proof(value), running: true });
+    port.cancel.mockRejectedValueOnce(new Error('private transport detail'));
+    await expect(client.requestCancellation(value)).rejects.toEqual(
+      new TemporalHandoffError('unavailable'),
+    );
+    await expect(client.requestCancellation(value)).resolves.toBe('requested');
+    expect(port.describe.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      [value.workflowId, RUN],
+      [value.workflowId, RUN],
+    ]);
+    expect(port.cancel.mock.calls.map((call) => call.slice(0, 2))).toEqual([
+      [value.workflowId, RUN],
+      [value.workflowId, RUN],
+    ]);
+    expect(port.start).not.toHaveBeenCalled();
+    await client.close();
+  });
+
+  it.each(['COMPLETED', 'FAILED', 'CANCELLED', 'TERMINATED', 'TIMED_OUT'])(
+    'recognizes verified terminal %s without cancellation',
+    async (terminalStatus) => {
+      const { client, port } = fixture();
+      const value = handoff({ state: 'started', temporalRunId: RUN });
+      port.describe.mockReset().mockResolvedValue({ ...proof(value), terminalStatus });
+      await expect(client.requestCancellation(value)).resolves.toBe('terminal');
+      expect(port.cancel).not.toHaveBeenCalled();
+      await client.close();
+    },
+  );
+
+  it('refuses missing, ambiguous, conflicting or forged execution evidence', async () => {
+    const { client, port } = fixture();
+    const value = handoff({ state: 'started', temporalRunId: RUN });
+    for (const evidence of [
+      undefined,
+      proof(value),
+      { ...proof(value), terminalStatus: 'CONTINUED_AS_NEW' },
+      { ...proof(value), running: true as const, terminalStatus: 'FAILED' },
+      { ...proof(value), running: true as const, inputDigest: '0'.repeat(64) },
+      { ...proof(value), running: true as const, runId: '99999999-9999-4999-8999-999999999999' },
+    ]) {
+      port.describe.mockReset().mockResolvedValue(evidence);
+      await expect(client.requestCancellation(value)).rejects.toBeInstanceOf(TemporalHandoffError);
+    }
+    await expect(client.requestCancellation(handoff())).rejects.toEqual(
+      new TemporalHandoffError('conflict'),
+    );
+    await expect(
+      client.requestCancellation(
+        handoff({ state: 'started', temporalRunId: RUN, namespace: 'other' }),
+      ),
+    ).rejects.toEqual(new TemporalHandoffError('conflict'));
+    expect(port.cancel).not.toHaveBeenCalled();
+    expect(port.start).not.toHaveBeenCalled();
+    await client.close();
+  });
+
+  it('does not cancel when aborted before or during description', async () => {
+    const { client, port } = fixture();
+    const value = handoff({ state: 'started', temporalRunId: RUN });
+    const controller = new AbortController();
+    port.describe.mockReset().mockImplementation(async () => {
+      controller.abort();
+      return { ...proof(value), running: true };
+    });
+    await expect(client.requestCancellation(value, controller.signal)).rejects.toEqual(
+      new TemporalHandoffError('cancelled'),
+    );
+    await expect(client.requestCancellation(value, controller.signal)).rejects.toEqual(
+      new TemporalHandoffError('cancelled'),
+    );
+    expect(port.cancel).not.toHaveBeenCalled();
     await client.close();
   });
 });

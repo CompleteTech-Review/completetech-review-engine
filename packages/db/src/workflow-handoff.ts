@@ -8,6 +8,7 @@ import {
 } from '@ctr/queue';
 import type { TenantDatabase, TenantQueries } from './tenant-database.js';
 import type { ConsumerRouting } from './workflow-consumer-routing.js';
+import { resolveSnapshotBinding, type SnapshotAdmissionBinding } from './commit-snapshot-store.js';
 import { lockSnapshotPullRequest } from './snapshot-lock.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -27,6 +28,7 @@ export interface QueuedReviewDelivery {
 export type DeliveryResolution =
   | Readonly<{ kind: 'ready'; delivery: QueuedReviewDelivery }>
   | Readonly<{ kind: 'draft'; delivery: QueuedReviewDelivery }>
+  | Readonly<{ kind: 'converted_to_draft'; delivery: QueuedReviewDelivery }>
   | Readonly<{
       kind: 'unavailable';
       reason:
@@ -78,11 +80,11 @@ type DeliveryRow = {
   githubAppId: string;
 };
 
-const HANDOFF_SELECT = `SELECT h.run_id AS "runId",h.tenant_id AS "tenantId",h.snapshot_id AS "snapshotId",
+const HANDOFF_COLUMNS = `h.run_id AS "runId",h.tenant_id AS "tenantId",h.snapshot_id AS "snapshotId",
   h.head_sha AS "headSha",h.content_hash AS "contentHash",h.repository,h.pull_number AS "pullNumber",
   h.workflow_id AS "workflowId",h.namespace,h.orchestrator_queue AS "orchestratorQueue",h.agent_queue AS "agentQueue",
-  h.input_digest AS "inputDigest",h.state,h.attempted_at AS "attemptedAt",h.temporal_run_id AS "temporalRunId",h.cancelled_at AS "cancelledAt"
-  FROM review_workflow_handoffs h`;
+  h.input_digest AS "inputDigest",h.state,h.attempted_at AS "attemptedAt",h.temporal_run_id AS "temporalRunId",h.cancelled_at AS "cancelledAt"`;
+const HANDOFF_SELECT = `SELECT ${HANDOFF_COLUMNS} FROM review_workflow_handoffs h`;
 type HandoffRow = Omit<
   WorkflowHandoff,
   'referenceId' | 'attemptedAt' | 'temporalRunId' | 'cancelledAt'
@@ -182,9 +184,19 @@ export async function cancelWorkflowHandoffBeforeStart(
 export function openWorkflowHandoffStore(
   database: TenantDatabase,
   routing: ConsumerRouting,
-  options: { readonly tenantId: string; readonly deferPendingPlanner?: boolean },
+  options: {
+    readonly tenantId: string;
+    readonly deferPendingPlanner?: boolean;
+    /** Only the supported consumer supplies a live Review App reader. */
+    readonly readReviewReadiness?: (
+      binding: SnapshotAdmissionBinding,
+      pullNumber: number,
+      signal?: AbortSignal,
+    ) => Promise<{ draft: boolean; headSha: string }>;
+  },
 ) {
   const tenantId = options?.tenantId;
+  const readReviewReadiness = options?.readReviewReadiness;
   const deferPendingPlanner = options?.deferPendingPlanner === true;
   if (typeof tenantId !== 'string' || !UUID.test(tenantId)) return fail('input');
   function reference(value: string): string {
@@ -266,7 +278,9 @@ export function openWorkflowHandoffStore(
     if (value.app !== 'review') return unavailable('unsupported_app');
     if (
       value.event !== 'pull_request' ||
-      !['opened', 'reopened', 'synchronize', 'ready_for_review'].includes(value.action ?? '')
+      !['opened', 'reopened', 'synchronize', 'ready_for_review', 'converted_to_draft'].includes(
+        value.action ?? '',
+      )
     )
       return unavailable('unsupported_event');
     // The retained JSON projection is convenient for queries, but cannot establish
@@ -324,6 +338,7 @@ export function openWorkflowHandoffStore(
       pull['state'] !== 'open' ||
       typeof pull['draft'] !== 'boolean' ||
       (value.action === 'ready_for_review' && pull['draft']) ||
+      (value.action === 'converted_to_draft' && !pull['draft']) ||
       typeof headSha !== 'string' ||
       !SHA.test(headSha) ||
       payload?.['action'] !== value.action
@@ -354,7 +369,12 @@ export function openWorkflowHandoffStore(
     );
     if (bound.rows.length !== 1 || !UUID.test(bound.rows[0]!.id)) return unavailable('missing');
     return Object.freeze({
-      kind: pull['draft'] ? 'draft' : 'ready',
+      kind:
+        value.action === 'converted_to_draft'
+          ? 'converted_to_draft'
+          : pull['draft']
+            ? 'draft'
+            : 'ready',
       delivery: Object.freeze({
         referenceId,
         tenantId,
@@ -429,6 +449,23 @@ export function openWorkflowHandoffStore(
       return fail('conflict');
     return actual;
   }
+  async function observe(
+    binding: SnapshotAdmissionBinding,
+    request: QueuedReviewDelivery,
+    signal?: AbortSignal,
+  ) {
+    if (!readReviewReadiness || signal?.aborted) return fail('not_ready');
+    const current = await readReviewReadiness(binding, request.pullNumber, signal);
+    if (
+      signal?.aborted ||
+      typeof current.draft !== 'boolean' ||
+      typeof current.headSha !== 'string' ||
+      !SHA.test(current.headSha)
+    )
+      return fail('not_ready');
+    return { draft: current.draft, headSha: current.headSha };
+  }
+
   async function requireHandoff(queries: TenantQueries, expected: WorkflowHandoff) {
     const resolved = await delivery(queries, reference(expected.referenceId));
     if (resolved.kind !== 'ready') return fail('not_ready');
@@ -438,7 +475,7 @@ export function openWorkflowHandoffStore(
       actual.pullNumber !== resolved.delivery.pullNumber
     )
       return fail('conflict');
-    return actual;
+    return { actual, source: resolved.delivery };
   }
 
   return Object.freeze({
@@ -461,6 +498,82 @@ export function openWorkflowHandoffStore(
         }, signal);
       }
       return rejected ?? transaction((queries) => delivery(queries, referenceId), signal);
+    },
+    async draftCancellationTargets(
+      referenceId: string,
+      topology: WorkflowTopology,
+      signal?: AbortSignal,
+    ) {
+      const queues = Object.freeze({ ...topology });
+      if (await route(referenceId, signal)) return fail('not_ready');
+      return transaction(async (queries) => {
+        const resolved = await delivery(queries, referenceId);
+        if (resolved.kind !== 'converted_to_draft') return fail('not_ready');
+        const request = resolved.delivery;
+        const { internalInstallationId, binding } = await resolveSnapshotBinding(queries, request);
+        // Only lock handoffs. The running activity holds the pull-request mutex
+        // and its run row until it stops. Waiting for it would defeat cancellation.
+        // Include prepared rows to serialize with the final pre-start check.
+        const candidates = await queries.query<HandoffRow & { referenceId: string }>(
+          `SELECT ${HANDOFF_COLUMNS},
+             (SELECT w.reference_id FROM webhook_workflow_receipts w
+                WHERE w.tenant_id=h.tenant_id AND w.run_id=h.run_id ORDER BY w.created_at,w.reference_id LIMIT 1) AS "referenceId"
+           FROM review_workflow_handoffs h
+           JOIN review_runs r ON r.tenant_id=h.tenant_id AND r.id=h.run_id
+           JOIN pull_requests p ON p.tenant_id=r.tenant_id AND p.id=r.pull_request_id AND p.repository_id=r.repository_id
+           JOIN commit_snapshots c ON c.tenant_id=r.tenant_id AND c.id=h.snapshot_id
+           WHERE h.tenant_id=$1 AND r.repository_id=$2 AND p.github_pr_number=$3 AND h.pull_number=$3
+             AND h.repository=$4 AND c.capture_app_namespace='review'
+             AND c.capture_installation_id=$5 AND c.capture_github_app_id=$6
+             AND h.state IN ('prepared','starting','started') AND r.decision IS NULL
+           ORDER BY h.run_id FOR UPDATE OF h`,
+          [
+            tenantId,
+            request.repositoryId,
+            request.pullNumber,
+            `${binding.owner}/${binding.repo}`,
+            internalInstallationId,
+            binding.githubAppId,
+          ],
+        );
+        // Freeze the candidates before observing GitHub. A new ready run
+        // created after this observation cannot enter the cancellation set.
+        // Conversion is PR-wide. A draft push can advance the head while the
+        // event is queued, and the prior head still needs cancellation.
+        const retained = await queries.query<{ review_run_id: string }>(
+          `
+          SELECT review_run_id FROM review_draft_cancellations WHERE tenant_id=$1 AND reference_id=$2`,
+          [tenantId, referenceId],
+        );
+        const committed = new Set(retained.rows.map((item) => item.review_run_id));
+        const draft = (await observe(binding, request, signal)).draft;
+        const targets: WorkflowHandoff[] = [];
+        if (!draft && !committed.size) return { kind: 'superseded' as const, targets };
+        for (const candidate of candidates.rows) {
+          const handoff = row(candidate, reference(candidate.referenceId));
+          if (handoff.state !== 'started' && handoff.state !== 'starting') continue;
+          if (!draft && !committed.has(handoff.runId)) continue;
+          if (
+            handoff.namespace !== queues.namespace ||
+            handoff.orchestratorQueue !== queues.orchestratorQueue ||
+            handoff.agentQueue !== queues.agentQueue
+          )
+            return fail('conflict');
+          if (!committed.has(handoff.runId)) {
+            // Commit the intent under the same lock as ready confirmation.
+            // A lost cancel response cannot make a later ready receipt
+            // report this exact run as an active handoff.
+            await queries.query(
+              `INSERT INTO review_draft_cancellations
+              (tenant_id,review_run_id,temporal_run_id,reference_id)
+              VALUES($1,$2,$3,$4) ON CONFLICT (tenant_id,review_run_id) DO NOTHING`,
+              [tenantId, handoff.runId, handoff.temporalRunId ?? null, referenceId],
+            );
+          }
+          targets.push(handoff);
+        }
+        return { kind: 'current' as const, targets };
+      }, signal);
     },
     async find(referenceId: string, signal?: AbortSignal): Promise<WorkflowHandoff | undefined> {
       if (await route(referenceId, signal)) return;
@@ -577,12 +690,33 @@ export function openWorkflowHandoffStore(
         return linked;
       }, signal);
     },
-    async markAttempted(expected: WorkflowHandoff, signal?: AbortSignal): Promise<WorkflowHandoff> {
+    async markAttempted(
+      expected: WorkflowHandoff,
+      signal?: AbortSignal,
+    ): Promise<WorkflowHandoff & { readonly confirmOnly?: true }> {
       const request = Object.freeze({ ...expected });
       return transaction(async (queries) => {
-        const actual = await requireHandoff(queries, request);
+        const { actual, source } = await requireHandoff(queries, request);
         if (actual.state === 'cancelled') return fail('conflict');
-        if (actual.state !== 'prepared') return actual;
+        if (actual.state === 'started') return actual;
+        if (actual.state === 'starting') {
+          const held = await queries.query(
+            'SELECT 1 FROM review_draft_cancellations WHERE tenant_id=$1 AND review_run_id=$2',
+            [tenantId, actual.runId],
+          );
+          if (held.rows.length) return Object.freeze({ ...actual, confirmOnly: true as const });
+        }
+        if (readReviewReadiness) {
+          const { binding } = await resolveSnapshotBinding(queries, source);
+          const current = await observe(binding, source, signal);
+          // Recover a lost start response without creating a workflow for a
+          // draft or stale head. Never undo the committed attempt marker.
+          if (actual.state === 'starting' && (current.draft || current.headSha !== source.headSha))
+            return Object.freeze({ ...actual, confirmOnly: true as const });
+          if (current.headSha !== source.headSha) return fail('not_ready');
+          if (current.draft) return actual;
+        }
+        if (actual.state === 'starting') return actual;
         await queries.query(
           "UPDATE review_workflow_handoffs SET state='starting' WHERE run_id=$1 AND tenant_id=$2 AND state='prepared' AND input_digest=$3",
           [actual.runId, tenantId, actual.inputDigest],
@@ -594,23 +728,36 @@ export function openWorkflowHandoffStore(
       expected: WorkflowHandoff,
       temporalRunId: string,
       signal?: AbortSignal,
-    ): Promise<WorkflowHandoff> {
+    ): Promise<WorkflowHandoff & { readonly draftCancellation?: 'pending' | 'terminal' }> {
       const request = Object.freeze({ ...expected });
       if (typeof temporalRunId !== 'string' || !UUID.test(temporalRunId)) return fail('input');
       return transaction(async (queries) => {
-        const actual = await requireHandoff(queries, request);
-        if (actual.state === 'started') {
-          if (actual.temporalRunId !== temporalRunId) return fail('conflict');
-          return actual;
+        const { actual } = await requireHandoff(queries, request);
+        let confirmed: WorkflowHandoff | undefined = actual;
+        if (actual.state === 'starting') {
+          await queries.query(
+            "UPDATE review_workflow_handoffs SET state='started',temporal_run_id=$3 WHERE run_id=$1 AND tenant_id=$2 AND state='starting' AND input_digest=$4",
+            [actual.runId, tenantId, temporalRunId, actual.inputDigest],
+          );
+          confirmed = await read(queries, actual.referenceId);
         }
-        if (actual.state !== 'starting') return fail('conflict');
-        await queries.query(
-          "UPDATE review_workflow_handoffs SET state='started',temporal_run_id=$3 WHERE run_id=$1 AND tenant_id=$2 AND state='starting' AND input_digest=$4",
-          [actual.runId, tenantId, temporalRunId, actual.inputDigest],
-        );
-        const confirmed = await read(queries, actual.referenceId);
         if (confirmed?.state !== 'started' || confirmed.temporalRunId !== temporalRunId)
-          return fail('unavailable');
+          return fail('conflict');
+        const intent = await queries.query<{ terminal: boolean }>(
+          `
+            SELECT o.review_run_id IS NOT NULL AS terminal FROM review_draft_cancellations d
+            LEFT JOIN review_transport_outcomes o ON o.tenant_id=d.tenant_id
+              AND o.review_run_id=d.review_run_id AND o.temporal_run_id=$3
+            WHERE d.tenant_id=$1 AND d.review_run_id=$2 AND (d.temporal_run_id IS NULL OR d.temporal_run_id=$3)`,
+          [tenantId, actual.runId, temporalRunId],
+        );
+        if (intent.rows.length)
+          return Object.freeze({
+            ...confirmed,
+            draftCancellation: intent.rows[0]!.terminal
+              ? ('terminal' as const)
+              : ('pending' as const),
+          });
         return confirmed;
       }, signal);
     },

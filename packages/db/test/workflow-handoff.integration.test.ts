@@ -86,6 +86,262 @@ describe.skipIf(process.env['CTR_FIXTURE_TESTS'] !== '1')(
       ).resolves.toMatchObject({ state: 'prepared', headSha: resolved.delivery.headSha });
     });
 
+    it('targets each confirmed prior run once and reports unconfirmed starts while draft', async () => {
+      const first = await prepared();
+      const started = await first.store.confirmStarted(
+        await first.store.markAttempted(first.handoff),
+        randomUUID(),
+      );
+      const duplicate = await fixture.seed({ binding: first.binding });
+      const duplicateDelivery = await duplicate.store.resolve(duplicate.referenceId);
+      if (duplicateDelivery.kind !== 'ready') throw new Error('Expected ready delivery');
+      await duplicate.store.prepare(duplicateDelivery.delivery, duplicate.admission, topology);
+      const pending = await fixture.seed({ binding: first.binding, headSha: 'd'.repeat(40) });
+      const pendingDelivery = await pending.store.resolve(pending.referenceId);
+      if (pendingDelivery.kind !== 'ready') throw new Error('Expected ready delivery');
+      const pendingHandoff = await pending.store.prepare(
+        pendingDelivery.delivery,
+        pending.admission,
+        topology,
+      );
+      const starting = await pending.store.markAttempted(pendingHandoff);
+      const untouched = await fixture.seed({ binding: first.binding, headSha: 'e'.repeat(40) });
+      const untouchedDelivery = await untouched.store.resolve(untouched.referenceId);
+      if (untouchedDelivery.kind !== 'ready') throw new Error('Expected ready delivery');
+      await untouched.store.prepare(untouchedDelivery.delivery, untouched.admission, topology);
+      const conversion = await fixture.seed({
+        binding: first.binding,
+        action: 'converted_to_draft',
+        draft: true,
+      });
+      let liveDraft = true;
+      const store = openWorkflowHandoffStore(fixture.database, fixture.routing, {
+        tenantId: first.binding.tenantId,
+        readReviewReadiness: async () => ({ draft: liveDraft, headSha: 'f'.repeat(40) }),
+      });
+      await expect(
+        store.draftCancellationTargets(conversion.referenceId, topology),
+      ).resolves.toEqual({
+        kind: 'current',
+        targets: expect.arrayContaining([started, starting]),
+      });
+      expect(
+        (await store.draftCancellationTargets(conversion.referenceId, topology)).targets,
+      ).toHaveLength(2);
+      await expect(store.markAttempted(starting)).resolves.toMatchObject({
+        state: 'starting',
+        confirmOnly: true,
+      });
+      liveDraft = false;
+      // The original request might have been accepted before a crash. Its
+      // intent survives a ready transition, including for unknown attempts.
+      await expect(
+        store.draftCancellationTargets(conversion.referenceId, topology),
+      ).resolves.toEqual({
+        kind: 'current',
+        targets: expect.arrayContaining([started, starting]),
+      });
+      const stale = await fixture.seed({
+        binding: first.binding,
+        action: 'converted_to_draft',
+        draft: true,
+      });
+      await expect(store.draftCancellationTargets(stale.referenceId, topology)).resolves.toEqual({
+        kind: 'superseded',
+        targets: [],
+      });
+    });
+
+    it('keeps an unresolved start fenced across ready and a late Temporal response', async () => {
+      const initial = await prepared();
+      const starting = await initial.store.markAttempted(initial.handoff);
+      const conversion = await fixture.seed({
+        binding: initial.binding,
+        action: 'converted_to_draft',
+        draft: true,
+      });
+      let draft = true;
+      const reader = openWorkflowHandoffStore(fixture.database, fixture.routing, {
+        tenantId: initial.binding.tenantId,
+        readReviewReadiness: async () => ({ draft, headSha: starting.headSha }),
+      });
+      const plan = await reader.draftCancellationTargets(conversion.referenceId, topology);
+      expect(plan.targets).toEqual([starting]);
+      // Nothing was yet visible in Temporal. Ready arrives before the next poll.
+      draft = false;
+      await expect(reader.markAttempted(starting)).resolves.toMatchObject({
+        state: 'starting',
+        confirmOnly: true,
+      });
+      await expect(
+        reader.draftCancellationTargets(conversion.referenceId, topology),
+      ).resolves.toEqual(plan);
+      const temporalRunId = randomUUID();
+      await expect(initial.store.confirmStarted(starting, temporalRunId)).resolves.toMatchObject({
+        draftCancellation: 'pending',
+      });
+      const recovered = await reader.draftCancellationTargets(conversion.referenceId, topology);
+      expect(recovered.targets).toEqual([{ ...starting, state: 'started', temporalRunId }]);
+      await expect(initial.store.confirmStarted(starting, randomUUID())).rejects.toMatchObject({
+        reason: 'conflict',
+      });
+    });
+
+    it('fences a same-head ready replay until the exact cancellation has a reconciled outcome', async () => {
+      const prior = await prepared();
+      const temporalRunId = randomUUID();
+      const started = await prior.store.confirmStarted(
+        await prior.store.markAttempted(prior.handoff),
+        temporalRunId,
+      );
+      const conversion = await fixture.seed({
+        binding: prior.binding,
+        action: 'converted_to_draft',
+        draft: true,
+      });
+      const reader = openWorkflowHandoffStore(fixture.database, fixture.routing, {
+        tenantId: prior.binding.tenantId,
+        readReviewReadiness: async () => ({ draft: true, headSha: started.headSha }),
+      });
+      await expect(
+        reader.draftCancellationTargets(conversion.referenceId, {
+          ...topology,
+          namespace: 'other',
+        }),
+      ).rejects.toMatchObject({ reason: 'conflict' });
+      expect(
+        (await prior.store.confirmStarted(started, temporalRunId)).draftCancellation,
+      ).toBeUndefined();
+      await reader.draftCancellationTargets(conversion.referenceId, topology);
+      const ready = await fixture.seed({ binding: prior.binding, action: 'ready_for_review' });
+      const resolved = await ready.store.resolve(ready.referenceId);
+      if (resolved.kind !== 'ready') throw new Error('Expected ready delivery');
+      const replay = await ready.store.prepare(resolved.delivery, ready.admission, topology);
+      expect(replay.runId).toBe(started.runId);
+      await expect(ready.store.confirmStarted(replay, temporalRunId)).resolves.toMatchObject({
+        draftCancellation: 'pending',
+      });
+      const name = fixture.table('review_draft_cancellations');
+      for (const statement of [
+        `UPDATE ${name} SET reference_id=reference_id`,
+        `DELETE FROM ${name}`,
+        `TRUNCATE ${name}`,
+      ]) {
+        await expect(fixture.postgres.admin.query(statement)).rejects.toMatchObject({
+          code: '23514',
+        });
+      }
+      const inverse = await readFile(
+        new URL('../migrations/0071_review_draft_cancellations.down.sql', import.meta.url),
+        'utf8',
+      );
+      for (const [pool, code] of [
+        [fixture.postgres.admin, '42501'],
+        [fixture.postgres.worker, '23514'],
+      ] as const) {
+        const client = await pool.connect();
+        try {
+          await client.query('BEGIN');
+          await client.query(`SET LOCAL search_path="${fixture.schema}",pg_catalog`);
+          await expect(client.query(inverse)).rejects.toMatchObject({ code });
+        } finally {
+          await client.query('ROLLBACK');
+          client.release();
+        }
+      }
+      expect(
+        (
+          await fixture.postgres.admin.query(
+            'SELECT relforcerowsecurity FROM pg_class WHERE oid=$1::regclass',
+            [name],
+          )
+        ).rows[0]?.relforcerowsecurity,
+      ).toBe(true);
+      await fixture.postgres.admin.query(
+        `INSERT INTO ${fixture.table('review_transport_outcomes')}(tenant_id,review_run_id,temporal_run_id,transport_status) VALUES ($1,$2,$3,'cancelled')`,
+        [started.tenantId, started.runId, temporalRunId],
+      );
+      await expect(ready.store.confirmStarted(replay, temporalRunId)).resolves.toMatchObject({
+        draftCancellation: 'terminal',
+      });
+    });
+
+    it('rejects cancellation without current conversion authority or valid live metadata', async () => {
+      const conversion = await fixture.seed({ action: 'converted_to_draft', draft: true });
+      const wrongAction = await fixture.seed({ binding: conversion.binding });
+      const store = openWorkflowHandoffStore(fixture.database, fixture.routing, {
+        tenantId: conversion.binding.tenantId,
+        readReviewReadiness: async () => ({ draft: true, headSha: 'invalid' }),
+      });
+      await expect(
+        conversion.store.draftCancellationTargets(conversion.referenceId, topology),
+      ).rejects.toThrow();
+      await expect(
+        store.draftCancellationTargets(conversion.referenceId, topology),
+      ).rejects.toThrow();
+      await expect(
+        store.draftCancellationTargets(wrongAction.referenceId, topology),
+      ).rejects.toThrow();
+      await fixture.postgres.admin.query(
+        `UPDATE ${fixture.table('installations')} SET suspended_at=now() WHERE id=$1`,
+        [conversion.binding.installationId],
+      );
+      await expect(
+        store.draftCancellationTargets(conversion.referenceId, topology),
+      ).rejects.toThrow();
+    });
+
+    it('excludes a ready run that starts during the live conversion check', async () => {
+      const prior = await prepared();
+      const running = await prior.store.confirmStarted(
+        await prior.store.markAttempted(prior.handoff),
+        randomUUID(),
+      );
+      const conversion = await fixture.seed({
+        binding: prior.binding,
+        action: 'converted_to_draft',
+        draft: true,
+      });
+      const next = await fixture.seed({
+        binding: prior.binding,
+        headSha: 'd'.repeat(40),
+        action: 'ready_for_review',
+      });
+      const ready = await next.store.resolve(next.referenceId);
+      if (ready.kind !== 'ready') throw new Error('Expected ready delivery');
+      const store = openWorkflowHandoffStore(fixture.database, fixture.routing, {
+        tenantId: prior.binding.tenantId,
+        readReviewReadiness: async () => {
+          // The already-observed draft response arrives after another consumer
+          // has started the next ready run. It cannot authorize its cancellation.
+          const later = await next.store.prepare(ready.delivery, next.admission, topology);
+          await next.store.confirmStarted(await next.store.markAttempted(later), randomUUID());
+          return { draft: true, headSha: 'a'.repeat(40) };
+        },
+      });
+      await expect(
+        store.draftCancellationTargets(conversion.referenceId, topology),
+      ).resolves.toEqual({
+        kind: 'current',
+        targets: [running],
+      });
+    });
+
+    it('holds a prepared attempt during live draft and starts it after readiness returns', async () => {
+      const seeded = await prepared();
+      let draft = true;
+      const store = openWorkflowHandoffStore(fixture.database, fixture.routing, {
+        tenantId: seeded.binding.tenantId,
+        readReviewReadiness: async () => ({ draft, headSha: 'a'.repeat(40) }),
+      });
+      await expect(store.markAttempted(seeded.handoff)).resolves.toEqual(seeded.handoff);
+      await expect(store.find(seeded.referenceId)).resolves.toEqual(seeded.handoff);
+      draft = false;
+      await expect(store.markAttempted(seeded.handoff)).resolves.toMatchObject({
+        state: 'starting',
+      });
+    });
+
     it('does not classify drafts after installation or repository authority is revoked', async () => {
       for (const target of ['installation', 'repository'] as const) {
         const seeded = await fixture.seed({ draft: true });

@@ -300,6 +300,11 @@
       "version": "0070",
       "name": "0070_payment_event_initial_state.sql",
       "checksum": "809787cec209c04a796d1a3ca8f540ba511699ea5d7dd57c80b5e333e3498f31"
+    },
+    {
+      "version": "0071",
+      "name": "0071_review_draft_cancellations.sql",
+      "checksum": "0da6da549b0091aead22622a87b1eb014f8ba3672d8d220b041578456a07f55b"
     }
   ],
   "catalog": [
@@ -747,6 +752,11 @@
       "kind": "array_type",
       "name": "_review_checks",
       "definition": ["review_checks", "ctr", null, null]
+    },
+    {
+      "kind": "array_type",
+      "name": "_review_draft_cancellations",
+      "definition": ["review_draft_cancellations", "ctr", null, null]
     },
     {
       "kind": "array_type",
@@ -19205,6 +19215,144 @@
     },
     {
       "kind": "column",
+      "name": "review_draft_cancellations.app_namespace",
+      "definition": [
+        5,
+        "text",
+        true,
+        "'review'::text",
+        "",
+        "",
+        "\"default\"",
+        null,
+        0,
+        -1,
+        "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_draft_cancellations.created_at",
+      "definition": [
+        6,
+        "timestamp with time zone",
+        true,
+        "clock_timestamp()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_draft_cancellations.reference_id",
+      "definition": [
+        4,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_draft_cancellations.review_run_id",
+      "definition": [
+        2,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_draft_cancellations.temporal_run_id",
+      "definition": [
+        3,
+        "uuid",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_draft_cancellations.tenant_id",
+      "definition": [
+        1,
+        "uuid",
+        true,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "review_execution_evidence.configuration",
       "definition": [
         8,
@@ -26941,6 +27089,11 @@
     },
     {
       "kind": "composite_type",
+      "name": "review_draft_cancellations",
+      "definition": ["ctr", null, null]
+    },
+    {
+      "kind": "composite_type",
       "name": "review_execution_evidence",
       "definition": ["ctr", null, null]
     },
@@ -33473,6 +33626,60 @@
     },
     {
       "kind": "constraint",
+      "name": "review_draft_cancellations.review_draft_cancellations_app_namespace_check",
+      "definition": ["CHECK (app_namespace = 'review'::text)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_draft_cancellations.review_draft_cancellations_pkey",
+      "definition": ["PRIMARY KEY (tenant_id, review_run_id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_draft_cancellations.review_draft_cancellations_reference_id_tenant_id_app_name_fkey",
+      "definition": [
+        "FOREIGN KEY (reference_id, tenant_id, app_namespace) REFERENCES webhook_outbox(id, tenant_id, app_namespace) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_draft_cancellations.review_draft_cancellations_review_run_id_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (review_run_id, tenant_id) REFERENCES review_workflow_handoffs(run_id, tenant_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_draft_cancellations.review_draft_cancellations_review_run_id_tenant_id_tempora_fkey",
+      "definition": [
+        "FOREIGN KEY (review_run_id, tenant_id, temporal_run_id) REFERENCES review_workflow_handoffs(run_id, tenant_id, temporal_run_id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_draft_cancellations.review_draft_cancellations_tenant_id_fkey",
+      "definition": [
+        "FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "review_execution_evidence.review_execution_evidence_check",
       "definition": [
         "CHECK (execution_status = 'completed'::text OR decision = 'incomplete'::text)",
@@ -36625,6 +36832,16 @@
       "name": "prevent_retained_agent_manifest_mutation()",
       "definition": [
         "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_retained_agent_manifest_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE retained boolean;\nBEGIN\n  IF TG_TABLE_NAME <> 'agent_manifests' OR TG_TABLE_SCHEMA IS DISTINCT FROM (\n    SELECT n.nspname FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid\n    JOIN pg_namespace n ON n.oid=p.pronamespace WHERE t.tgrelid=TG_RELID AND t.tgname=TG_NAME\n  ) THEN\n    RAISE EXCEPTION 'invalid retention trigger target';\n  END IF;\n  IF current_setting('transaction_isolation') <> 'read committed' THEN\n    RAISE EXCEPTION 'manifest retention requires read committed isolation';\n  END IF;\n  EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I.agent_manifest_retention WHERE agent_manifest_id=$1)', TG_TABLE_SCHEMA)\n    INTO retained USING OLD.id;\n  IF retained THEN\n    RAISE EXCEPTION 'agent manifest % is retained and is immutable', OLD.id;\n  END IF;\n  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+        "ctr",
+        ["ctr=X/ctr"],
+        null
+      ]
+    },
+    {
+      "kind": "function",
+      "name": "prevent_review_draft_cancellation_mutation()",
+      "definition": [
+        "CREATE OR REPLACE FUNCTION <fixture_schema>.prevent_review_draft_cancellation_mutation()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'pg_catalog'\nAS $function$\nBEGIN\n  RAISE EXCEPTION 'review draft cancellations are immutable' USING ERRCODE='23514';\nEND $function$\n",
         "ctr",
         ["ctr=X/ctr"],
         null
@@ -41345,6 +41562,36 @@
       "name": "review_checks_tenant_run_idx",
       "definition": [
         "CREATE INDEX review_checks_tenant_run_idx ON <fixture_schema>.review_checks USING btree (tenant_id, review_run_id, status)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "review_draft_cancellations_pkey",
+      "definition": [
+        "CREATE UNIQUE INDEX review_draft_cancellations_pkey ON <fixture_schema>.review_draft_cancellations USING btree (tenant_id, review_run_id)",
+        true,
+        true,
+        true,
+        false,
+        false,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "index",
+      "name": "review_draft_cancellations_reference_idx",
+      "definition": [
+        "CREATE INDEX review_draft_cancellations_reference_idx ON <fixture_schema>.review_draft_cancellations USING btree (tenant_id, reference_id)",
         true,
         true,
         true,
@@ -57729,6 +57976,98 @@
     },
     {
       "kind": "index_column",
+      "name": "review_draft_cancellations_pkey.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_draft_cancellations_pkey.2",
+      "definition": [
+        "review_run_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_draft_cancellations_reference_idx.1",
+      "definition": [
+        "tenant_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
+      "name": "review_draft_cancellations_reference_idx.2",
+      "definition": [
+        "reference_id",
+        "uuid",
+        false,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        false,
+        null
+      ]
+    },
+    {
+      "kind": "index_column",
       "name": "review_execution_evidence_pkey.1",
       "definition": [
         "tenant_id",
@@ -65975,6 +66314,46 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"review_draft_cancellations\", \"review_draft_cancellations_reference_id_tenant_id_app_name_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_draft_cancellations\", \"review_draft_cancellations_reference_id_tenant_id_app_name_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_draft_cancellations\", \"review_draft_cancellations_review_run_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_draft_cancellations\", \"review_draft_cancellations_review_run_id_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_draft_cancellations\", \"review_draft_cancellations_review_run_id_tenant_id_tempora_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_draft_cancellations\", \"review_draft_cancellations_review_run_id_tenant_id_tempora_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_draft_cancellations\", \"review_draft_cancellations_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_draft_cancellations\", \"review_draft_cancellations_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"review_execution_evidence\", \"review_execution_evidence_review_run_id_head_sha_tenant_id_fkey\", 17, \"\\\"RI_FKey_check_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_upd\"()", "", null]
     },
@@ -66452,6 +66831,26 @@
       "kind": "internal_trigger",
       "name": "[\"review_unit_quotes\", \"review_unit_quotes_tenant_id_fkey\", 5, \"\\\"RI_FKey_check_ins\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_check_ins\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_workflow_handoffs\", \"review_draft_cancellations_review_run_id_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_workflow_handoffs\", \"review_draft_cancellations_review_run_id_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_workflow_handoffs\", \"review_draft_cancellations_review_run_id_tenant_id_tempora_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"review_workflow_handoffs\", \"review_draft_cancellations_review_run_id_tenant_id_tempora_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -67415,6 +67814,16 @@
     },
     {
       "kind": "internal_trigger",
+      "name": "[\"tenants\", \"review_draft_cancellations_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"tenants\", \"review_draft_cancellations_tenant_id_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
       "name": "[\"tenants\", \"review_execution_evidence_tenant_id_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
     },
@@ -68012,6 +68421,16 @@
       "kind": "internal_trigger",
       "name": "[\"webhook_outbox\", \"planner_ignored_deliveries_reference_id_tenant_id_app_name_fkey\", 9, \"\\\"RI_FKey_noaction_del\\\"()\"]",
       "definition": ["O", false, false, "\"RI_FKey_noaction_del\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"webhook_outbox\", \"review_draft_cancellations_reference_id_tenant_id_app_name_fkey\", 17, \"\\\"RI_FKey_noaction_upd\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_noaction_upd\"()", "", null]
+    },
+    {
+      "kind": "internal_trigger",
+      "name": "[\"webhook_outbox\", \"review_draft_cancellations_reference_id_tenant_id_app_name_fkey\", 9, \"\\\"RI_FKey_restrict_del\\\"()\"]",
+      "definition": ["O", false, false, "\"RI_FKey_restrict_del\"()", "", null]
     },
     {
       "kind": "internal_trigger",
@@ -70194,6 +70613,30 @@
     {
       "kind": "policy",
       "name": "review_checks.ctr_tenant_guard",
+      "definition": [
+        "*",
+        false,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_draft_cancellations.ctr_tenant_access",
+      "definition": [
+        "*",
+        true,
+        ["PUBLIC"],
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        "(tenant_id = <fixture_schema>.tenant_context_id())",
+        null
+      ]
+    },
+    {
+      "kind": "policy",
+      "name": "review_draft_cancellations.ctr_tenant_guard",
       "definition": [
         "*",
         false,
@@ -72745,6 +73188,26 @@
     },
     {
       "kind": "relation",
+      "name": "review_draft_cancellations",
+      "definition": [
+        "r",
+        null,
+        "ctr",
+        ["ctr=arwdDxt/ctr"],
+        null,
+        true,
+        true,
+        "p",
+        "d",
+        null,
+        "heap",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "relation",
       "name": "review_execution_evidence",
       "definition": [
         "r",
@@ -75189,6 +75652,24 @@
       "name": "resolution_events.resolution_events_prevent_truncate",
       "definition": [
         "CREATE TRIGGER resolution_events_prevent_truncate BEFORE TRUNCATE ON resolution_events FOR EACH STATEMENT EXECUTE FUNCTION prevent_resolution_event_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_draft_cancellations.review_draft_cancellation_immutable",
+      "definition": [
+        "CREATE TRIGGER review_draft_cancellation_immutable BEFORE DELETE OR UPDATE ON review_draft_cancellations FOR EACH ROW EXECUTE FUNCTION prevent_review_draft_cancellation_mutation()",
+        "O",
+        null
+      ]
+    },
+    {
+      "kind": "trigger",
+      "name": "review_draft_cancellations.review_draft_cancellation_prevent_truncate",
+      "definition": [
+        "CREATE TRIGGER review_draft_cancellation_prevent_truncate BEFORE TRUNCATE ON review_draft_cancellations FOR EACH STATEMENT EXECUTE FUNCTION prevent_review_draft_cancellation_mutation()",
         "O",
         null
       ]
