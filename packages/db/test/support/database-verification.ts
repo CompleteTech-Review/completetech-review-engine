@@ -104,7 +104,17 @@ export function verificationPhases(shard?: VerificationShard): readonly Verifica
   const validated = validateVerificationShard(shard);
   const shardArg = `--shard=${validated.index}/${validated.count}`;
   const withShard = (phase: VerificationPhase): VerificationPhase =>
-    phase.name === 'tests' ? { ...phase, args: [...phase.args, shardArg] } : phase;
+    phase.name === 'tests'
+      ? {
+          ...phase,
+          args: [
+            ...phase.args,
+            shardArg,
+            '--reporter=default',
+            '--reporter=./test/support/owned-timing-reporter.ts',
+          ],
+        }
+      : phase;
   if (validated.index === 1) return DATABASE_VERIFICATION_PHASES.map(withShard);
   return DATABASE_VERIFICATION_PHASES.filter(
     (phase) => phase.name === 'inventory' || phase.name === 'tests',

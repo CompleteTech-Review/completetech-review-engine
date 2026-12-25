@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { parseTimingLine } from './support/owned-timing-reporter.js';
 import {
   parseVerificationArguments,
   runDatabaseVerification,
@@ -59,6 +60,13 @@ for (const [signal, code] of [
 try {
   const options = parseVerificationArguments(process.argv.slice(2), process.cwd());
   const archive = await runDatabaseVerification({ ...options, signal: cancellation.signal });
+  // Read only this run's bounded, redacted phase log after successful disposal.
+  if (options.shard) {
+    const timing = await readFile(join(archive, 'tests.log'), 'utf8')
+      .then(parseTimingLine)
+      .catch(() => undefined);
+    if (timing) process.stdout.write(timing + '\n');
+  }
   const summary = await formatTimingSummary(archive);
   process.stdout.write(
     `Owned database verification passed${summary}. Bounded evidence: ${archive}\n`,
