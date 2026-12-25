@@ -30,6 +30,7 @@
     "@ctr/review": "workspace:*"
   },
   "devDependencies": {
+    "@ctr/github-app": "workspace:*",
     "@types/node": "^24.19.5",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",

@@ -185,6 +185,53 @@ describe('per-agent precision from feedback signals', () => {
     ).toThrow(FeedbackPrecisionError);
   });
 
+  it('fails closed on malformed finding identities', () => {
+    const valid = { findingId: 'f1', reviewRunId: 'run-1', agentId: 'dataguard' };
+    const invalid: unknown[] = [
+      null,
+      undefined,
+      {},
+      ...(['findingId', 'reviewRunId', 'agentId'] as const).flatMap((field) => [
+        { ...valid, [field]: null },
+        { ...valid, [field]: undefined },
+        { ...valid, [field]: 123 },
+        { ...valid, [field]: {} },
+      ]),
+      { ...valid, findingId: 'x'.repeat(201) },
+      { ...valid, reviewRunId: 'x'.repeat(201) },
+    ];
+    for (const finding of invalid) {
+      const input = [finding] as Parameters<typeof scoreFeedbackPrecision>[0];
+      expect(() => scoreFeedbackPrecision(input, [])).toThrow(FeedbackPrecisionError);
+      expect(() => scoreFeedbackPrecision(input, [])).toThrow(
+        new FeedbackPrecisionError('finding'),
+      );
+    }
+  });
+
+  it('keeps validated finding attribution stable when a signal getter mutates the input', () => {
+    const finding = { findingId: 'f1', reviewRunId: 'run-1', agentId: 'dataguard', extra: true };
+    const feedback = {
+      ...signal('f1', 'resolve', 1),
+      get findingId() {
+        finding.findingId = 'changed';
+        finding.reviewRunId = 'changed';
+        finding.agentId = 'changed';
+        return 'f1';
+      },
+    };
+    expect(scoreFeedbackPrecision([finding], [feedback])).toEqual([
+      {
+        agentId: 'dataguard',
+        findings: 1,
+        accepted: 1,
+        rejected: 0,
+        undetermined: 0,
+        precision: 1,
+      },
+    ]);
+  });
+
   it('fails closed on signals not linked to a known finding or with conflicting keys', () => {
     const fail = (signals: unknown[], reason: string, input = findings) => {
       expect(() => scoreFeedbackPrecision(input, signals)).toThrow(FeedbackPrecisionError);

@@ -1,6 +1,7 @@
 import {
   CapturedFeedbackSignalSchema,
   FEEDBACK_POLARITY,
+  FindingSchema,
   type CapturedFeedbackSignal,
 } from '@ctr/core';
 
@@ -29,6 +30,12 @@ export interface AgentFeedbackPrecision {
 }
 
 const LIMIT = 100_000;
+
+// Keep only the validated attribution fields, even when the caller supplies a full finding.
+const FeedbackFindingSchema = FindingSchema.pick({ agentId: true }).extend({
+  findingId: CapturedFeedbackSignalSchema.shape.findingId,
+  reviewRunId: CapturedFeedbackSignalSchema.shape.reviewRunId,
+});
 
 interface Instant {
   /** Epoch milliseconds of the whole second. */
@@ -87,16 +94,16 @@ export function scoreFeedbackPrecision(
     throw new FeedbackPrecisionError('too_many');
   }
   const byId = new Map<string, FeedbackFinding>();
-  for (const finding of findings) {
-    if (!finding.findingId || !finding.reviewRunId || !finding.agentId) {
-      throw new FeedbackPrecisionError('finding');
-    }
+  for (const input of findings) {
+    const parsed = FeedbackFindingSchema.safeParse(input);
+    if (!parsed.success) throw new FeedbackPrecisionError('finding');
+    const finding = parsed.data;
     if (byId.has(finding.findingId)) throw new FeedbackPrecisionError('duplicate_finding');
     byId.set(finding.findingId, finding);
   }
 
   // GitHub webhook redeliveries can change their receipt time. All other sources
-  // carry an immutable event time as part of the signal identity.
+  // carry an immutable event or first-observation time as part of the signal identity.
   const seen = new Map<string, { identity: string; timed: TimedSignal }>();
   for (const input of signalInputs) {
     const parsed = CapturedFeedbackSignalSchema.safeParse(input);
