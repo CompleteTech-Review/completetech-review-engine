@@ -20,6 +20,10 @@ const validators: Validators = {
 };
 const exampleNames = ['agent-dedicated.v1.json', 'agent-fusible.v1.json'];
 const example = JSON.parse(readFileSync(join(examplesPath, 'agent-dedicated.v1.json'), 'utf8'));
+const pipelineGuardDoc = new URL(
+  '../../../docs/architecture/pipelineguard-manifest-example.md',
+  import.meta.url,
+);
 
 function withInventory(run: (directory: string) => void): void {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-agent-inventory-'));
@@ -51,6 +55,33 @@ it('validates the documented FrontendForge illustration with the published schem
 });
 
 describe('illustrative V1 manifest inventory', () => {
+  it('validates the embedded PipelineGuard example with the published schema and parser', () => {
+    const content = readFileSync(pipelineGuardDoc, 'utf8');
+    const blocks = [...content.matchAll(/^```json\r?\n([\s\S]*?)^```\r?$/gm)];
+    expect(blocks).toHaveLength(1);
+    const manifest: unknown = JSON.parse(blocks[0]![1]!);
+    expect(validate(manifest), JSON.stringify(validate.errors)).toBe(true);
+    expect(AgentManifestV1Schema.parse(manifest)).toStrictEqual(manifest);
+  });
+  it('points readers to the existing PipelineGuard registration and fusion checks', () => {
+    const content = readFileSync(pipelineGuardDoc, 'utf8');
+    for (const target of [
+      '../../schemas/specialists/agent-pipeline-guard.v1.json',
+      '../operations/register-specialists.md',
+      '../../packages/core/src/specialist-eligibility.ts',
+      '../../packages/core/src/fusion-isolation.ts',
+      'pipeline-guard-ci-evidence.md',
+    ]) {
+      expect(content).toContain(`](${target})`);
+      expect(() => readFileSync(new URL(target, pipelineGuardDoc))).not.toThrow();
+    }
+    expect(content).toMatch(/only.*low.*risk/i);
+    expect(content).toMatch(/rejects? mandatory members/i);
+    expect(content).toMatch(
+      /offline CI evidence projection.*no production adapter or runtime invokes it/i,
+    );
+    expect(content).toMatch(/runtime integration and evidence mapping.*separate work/i);
+  });
   it('validates the documented ResilienceGuard illustration with both validators', () => {
     const document = readFileSync(
       fileURLToPath(
@@ -180,19 +211,23 @@ describe('illustrative V1 manifest inventory', () => {
       put(dir, 'agent-b.v1.json', example);
       put(dir, 'agent-a.v1.json', example);
       const inspected: Array<[string, unknown]> = [];
-      validateInventory(dir, ['agent-b.v1.json', 'agent-a.v1.json'], validators, (name, value) => {
-        inspected.push([name, value]);
-      });
+      const inspect = (name: string, value: unknown) => inspected.push([name, value]);
+      const names = ['agent-b.v1.json', 'agent-a.v1.json'];
+      validateInventory(dir, names, validators, inspect);
       expect(inspected).toEqual([
         ['agent-a.v1.json', example],
         ['agent-b.v1.json', example],
       ]);
       inspected.length = 0;
-      expect(() =>
-        validateInventory(dir, ['agent-a.v1.json'], validators, (name, value) => {
-          inspected.push([name, value]);
-        }),
-      ).toThrow('agent inventory mismatch');
+      expect(() => validateInventory(dir, ['agent-a.v1.json'], validators, inspect)).toThrow(
+        'agent inventory mismatch',
+      );
+      expect(inspected).toEqual([]);
+
+      put(dir, 'agent-a.v1.json', {});
+      expect(() => validateInventory(dir, names, validators, inspect)).toThrow(
+        'agent-a.v1.json: invalid manifest',
+      );
       expect(inspected).toEqual([]);
     });
   });
