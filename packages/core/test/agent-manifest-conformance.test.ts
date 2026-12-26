@@ -105,6 +105,25 @@ describe('illustrative V1 manifest inventory', () => {
       );
     });
   });
+  it('inspects validated expected manifests and propagates inspection failures', () => {
+    withInventory((dir) => {
+      const name = 'agent-example.v1.json';
+      put(dir, name, example);
+      const inspected: unknown[] = [];
+      validateInventory(dir, [name], validators, (filename, value) => {
+        inspected.push([filename, value]);
+      });
+      expect(inspected).toEqual([[name, example]]);
+      expect(() =>
+        validateInventory(dir, [name], validators, () => {
+          throw new Error('inspection rejected manifest');
+        }),
+      ).toThrow('inspection rejected manifest');
+      expect(() => validateInventory(dir, ['agent-other.v1.json'], validators)).toThrow(
+        'agent inventory mismatch',
+      );
+    });
+  });
   it('rejects an empty or duplicate expected inventory', () => {
     withInventory((dir) => {
       expect(() => validateInventory(dir, [], validators)).toThrow('invalid expected inventory');
