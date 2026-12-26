@@ -37,6 +37,28 @@ A cap or snapshot alone does not stop an already dispatched call or prove spend
 has stopped. Confirm the applicable authorized response and independent outcome
 with the operating owner.
 
+## Offline evidence and acceptance gaps
+
+The existing registry operator accepts `enable-connection` with an exact
+connection ID, version and `enabled: false` in its JSON input. The offline
+`packages/model-registry/test/runtime.test.ts` test exercises that command
+against a synthetic store and confirms that a later registry invocation is
+refused before credential resolution or adapter construction. It also checks
+that a store failure is not reported as success. Existing store code locks the
+selected state row for an update; this synthetic test does not verify database
+permissions, transactions, concurrency or deployment. It does not cancel an
+in-flight operation, disable other connection versions, or revoke a provider key.
+
+Neither acceptance criterion is established for the complete set of actions.
+The registry command relies on a trusted shell and database credential; it does
+not authenticate an individual responder or write an action audit. The operating
+owner must designate the authority and provision and verify the identity and
+audit boundary before it can serve as an incident control. The credential issuer
+and operating owner must provide and verify issued-token revocation. The spend
+control implementer must integrate a durable stop with each paid-effect dispatch,
+and the operating owner must establish its authorized, audited operational path.
+The responsible systems must verify each action and its audit in deployment.
+
 ## Audit and evidence handoff
 
 For each attempted action, give the authorized incident owner the affected scope
