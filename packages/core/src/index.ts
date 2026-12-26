@@ -481,6 +481,12 @@ export {
 } from './policy-audit.js';
 
 export {
+  PIPELINE_GUARD_EVIDENCE_CEILINGS,
+  PipelineGuardFindingSchema,
+  type PipelineGuardFinding,
+} from './pipeline-guard.js';
+
+export {
   CLEAN_CODE_MAX_EVIDENCE,
   CleanCodeFindingSchema,
   buildCleanCodePrompt,
