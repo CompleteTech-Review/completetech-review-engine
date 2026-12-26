@@ -158,3 +158,9 @@ export {
   type SharedPrContextArtifactRepository,
   type SharedPrContextRunBinding,
 } from './shared-pr-context-artifact.js';
+
+export {
+  planStaleReviewDismissals,
+  type StaleReviewObservation,
+  type StaleReviewPlanInput,
+} from './stale-review-plan.js';
