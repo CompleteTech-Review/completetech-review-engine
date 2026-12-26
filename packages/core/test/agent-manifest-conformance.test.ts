@@ -446,3 +446,32 @@ describe('illustrative V1 manifest inventory', () => {
     });
   });
 });
+
+it.each([
+  { name: 'LF', lineEnding: '\n' },
+  { name: 'CRLF', lineEnding: '\r\n' },
+])(
+  'validates the embedded SignalWatch example with $name and matches canonical evidence tiers',
+  ({ lineEnding }) => {
+    const doc = readFileSync(
+      new URL('../../../docs/architecture/signalwatch-manifest-example.md', import.meta.url),
+      'utf8',
+    ).replace(/\r?\n/g, lineEnding);
+    const normalizedDoc = doc.replaceAll('\r\n', '\n');
+    const json = /^```json\n([\s\S]+?)^```$/m.exec(normalizedDoc)?.[1];
+    if (json === undefined) throw new Error('SignalWatch example is missing its JSON block');
+    const manifest: unknown = JSON.parse(json);
+    const canonical = AgentManifestV1Schema.parse(
+      JSON.parse(
+        readFileSync(
+          new URL('../../../schemas/specialists/agent-signal-watch.v1.json', import.meta.url),
+          'utf8',
+        ),
+      ),
+    );
+
+    expect(validate(manifest), JSON.stringify(validate.errors)).toBe(true);
+    expect(AgentManifestV1Schema.safeParse(manifest)).toEqual({ success: true, data: manifest });
+    expect(manifest).toHaveProperty('evidenceByTier', canonical.evidenceByTier);
+  },
+);
