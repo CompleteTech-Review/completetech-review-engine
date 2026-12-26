@@ -225,3 +225,4 @@ export {
   PlatformScoutResponseSchema,
   buildPlatformScoutPrompt,
 } from './platform-scout.js';
+export { evaluateTestPilotCi } from './test-pilot-ci.js';
