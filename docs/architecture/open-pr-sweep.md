@@ -28,4 +28,29 @@ workflow handoff as webhook processing. Inventory and admission errors must rema
 retryable; a run record alone does not prove that a workflow was enqueued. Multiple
 processes may sweep concurrently, so correctness must come from durable shared
 idempotency, not the local overlap guard. Live GitHub and infrastructure behavior
-remain unverified. Sweep metrics and alerting are separate work.
+remain unverified.
+
+`createSweepReporter` in `@ctr/observability` can be passed as the scheduler's
+`report` callback with runtime measurements and an alert delivery callback. Each
+complete result records the number of newly admitted heads in the existing
+`ctr.recovery.sweep.missed_pull_requests` histogram, including zero; reused heads
+are not counted. Any failed inventory or admission makes the count incomplete,
+so no count is exported for that sweep and it breaks the consecutive sequence.
+Two successive complete positive results invoke the alert callback for the second
+and each subsequent positive result. Invalid results also break continuity. The
+reporter updates its state before asynchronous alert delivery, so overlapping
+reports do not reorder its decisions. A rejected alert is propagated to the
+scheduler's `onReportError`; retrying the whole report would count it twice, so
+that handler should retry delivery separately. Metric exporter failures are handled
+by runtime telemetry health, not by the alert callback.
+
+This adapter is process-local, starts with no prior sweep, and does not deduplicate
+or coordinate across processes. It requires one ordered reporting stream and must
+not be used to assert continuity across restarts, missed reports or competing
+schedulers. The histogram aggregates samples, so its sum and count alone cannot
+reconstruct individual sweeps. The callback is a delivery seam, not a configured
+alarm or notification service. An implementer must wire it to the actual scheduler,
+telemetry and reliable alert routing, and establish durable ordered continuity for
+production; the operating owner must select cadence and destinations and verify
+live exports and notification delivery. Until then neither acceptance criterion is
+proven in production.
