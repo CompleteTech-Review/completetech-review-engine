@@ -38,3 +38,29 @@ durable delivery and provisioning are prerequisites for enabling deliveries;
 see [webhook ingress](../architecture/webhook-ingress.md) and
 [installation lifecycle](../architecture/installation-lifecycle.md). These plans
 do not establish a live deployment, a security approval or production access.
+
+## Sandbox planning permission probe
+
+The manually dispatched [CI workflow](../../.github/workflows/review-planning-permissions.yml)
+uses the review App's unrestricted installation token to attempt issue creation,
+milestone creation and organization Project V2 creation. It verifies the App and
+installation association and reads the configured repository first. Only explicit
+GitHub integration-permission refusals pass; authentication failures, rate limits,
+validation errors, ambiguous GraphQL errors and successful writes fail. The offline
+[test](../../scripts/review-planning-permissions.test.mjs) exercises these decisions;
+it is not evidence of GitHub's live permissions.
+
+An owner must provision a disposable sandbox organization and repository, install
+and verify the development review App there, and configure the GitHub Actions
+`review-permission-sandbox` environment: variables `CTR_REVIEW_APP_CLIENT_ID`,
+`CTR_SANDBOX_INSTALLATION_ID`, and `CTR_SANDBOX_REPOSITORY` (owner/repository),
+and secret `CTR_REVIEW_APP_PRIVATE_KEY`. Protect the environment and its main
+branch access. The Project attempt targets the repository's owning organization,
+so it must also be disposable. Do not configure a production organization. The
+workflow runs only on manual dispatch from main; missing configuration fails.
+
+If a write unexpectedly succeeds, the run fails immediately and may leave an issue,
+milestone or organization Project behind. An authorized sandbox administrator must
+inspect and remove any probe object and investigate the grant. The probe does not
+clean up using elevated credentials. A live run and its CI result remain dependent on
+owner provisioning; a checked-in manifest alone cannot prove installed permissions.
