@@ -92,6 +92,19 @@ describe('illustrative V1 manifest inventory', () => {
       ).toThrow('invalid expected inventory');
     });
   });
+  it('inspects validated entries only after checking the complete inventory', () => {
+    withInventory((dir) => {
+      put(dir, 'agent-example.v1.json', example);
+      const inspected: unknown[] = [];
+      const inspect = (name: string, value: unknown) => inspected.push([name, value]);
+      expect(() => validateInventory(dir, ['agent-missing.v1.json'], validators, inspect)).toThrow(
+        'agent inventory mismatch',
+      );
+      expect(inspected).toEqual([]);
+      validateInventory(dir, ['agent-example.v1.json'], validators, inspect);
+      expect(inspected).toEqual([['agent-example.v1.json', example]]);
+    });
+  });
   it('rejects agent-named directories and symlinks', () => {
     withInventory((dir) => {
       mkdirSync(join(dir, 'agent-dir.v1.json'));
