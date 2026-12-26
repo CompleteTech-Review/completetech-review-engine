@@ -141,14 +141,29 @@ export class RegistryRuntime {
         throw this.providerError(provider.providerId, error);
       }
       this.active(operationSignal);
+      // The adapter owns its response object. Read each field once before validation or
+      // awaiting schema parsing, so later mutations cannot replace validated values.
+      let snapshot: Omit<ProviderResponse<T>, 'output'>;
+      try {
+        const usage = response.usage;
+        snapshot = {
+          provider: response.provider,
+          model: response.model,
+          text: response.text,
+          finishReason: response.finishReason,
+          usage: { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens },
+        };
+      } catch {
+        throw new RegistryRuntimeError('output_invalid');
+      }
       if (
-        response.provider !== provider.providerId ||
-        response.model !== selection.model.modelAlias ||
-        typeof response.text !== 'string' ||
-        Buffer.byteLength(response.text) > 2_000_000 ||
-        (response.finishReason !== 'stop' && response.finishReason !== 'length') ||
-        !ProviderUsageSchema.safeParse(response.usage).success ||
-        response.usage.outputTokens > request.maxOutputTokens!
+        snapshot.provider !== provider.providerId ||
+        snapshot.model !== selection.model.modelAlias ||
+        typeof snapshot.text !== 'string' ||
+        Buffer.byteLength(snapshot.text) > 2_000_000 ||
+        (snapshot.finishReason !== 'stop' && snapshot.finishReason !== 'length') ||
+        !ProviderUsageSchema.safeParse(snapshot.usage).success ||
+        snapshot.usage.outputTokens > request.maxOutputTokens!
       )
         throw new RegistryRuntimeError('output_invalid');
       let output: T | undefined;
@@ -156,22 +171,12 @@ export class RegistryRuntime {
         output =
           checked === undefined
             ? undefined
-            : await parseStructuredOutput(provider.providerId, checked.schema, response.text);
+            : await parseStructuredOutput(provider.providerId, checked.schema, snapshot.text);
       } catch {
         throw new RegistryRuntimeError('output_invalid');
       }
       this.active(operationSignal);
-      return {
-        provider: response.provider,
-        model: response.model,
-        text: response.text,
-        output,
-        usage: {
-          inputTokens: response.usage.inputTokens,
-          outputTokens: response.usage.outputTokens,
-        },
-        finishReason: response.finishReason,
-      };
+      return { ...snapshot, output };
     });
   }
 

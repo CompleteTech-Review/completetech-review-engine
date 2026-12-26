@@ -859,6 +859,46 @@ describe('registry invocation bounded failures', () => {
     ).rejects.toMatchObject({ reason: 'output_invalid' });
   });
 
+  it('returns the same adapter response values that were validated', async () => {
+    const h = harness();
+    let reads = 0;
+    h.invoke.mockResolvedValueOnce({
+      provider: 'mock',
+      model: 'registered-review-model',
+      get text() {
+        reads += 1;
+        return reads <= 3 ? '{"findings":[]}' : 'unvalidated';
+      },
+      output: undefined,
+      finishReason: 'stop',
+      usage: { inputTokens: 1, outputTokens: 1 },
+    });
+    const result = await h.runtime.invoke(TENANT, REFERENCE, {
+      ...PLAIN,
+      structuredOutput: { name: 'findings', schema: ReviewFindingsSchema },
+    });
+    expect(reads).toBe(1);
+    expect(result.text).toBe('{"findings":[]}');
+    expect(result.output).toEqual({ findings: [] });
+  });
+
+  it('rejects an adapter response whose fields cannot be read', async () => {
+    const h = harness();
+    h.invoke.mockResolvedValueOnce({
+      get provider(): string {
+        throw new Error('private adapter detail');
+      },
+      model: 'registered-review-model',
+      text: '{}',
+      output: undefined,
+      finishReason: 'stop',
+      usage: { inputTokens: 1, outputTokens: 1 },
+    });
+    await expect(h.runtime.invoke(TENANT, REFERENCE, PLAIN)).rejects.toMatchObject({
+      reason: 'output_invalid',
+    });
+  });
+
   it.each([
     'wrong-provider',
     'wrong-model',
