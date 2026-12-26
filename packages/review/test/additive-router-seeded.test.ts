@@ -1,4 +1,5 @@
-import { classifyChangedAreas, evaluateAdditiveRouter, evaluateRoutingFloor } from '@ctr/core';
+import { classifyChangedAreas, evaluateRoutingFloor } from '@ctr/core';
+import { evaluateAdditiveRouter } from '@ctr/core/additive-router';
 import { expect, it } from 'vitest';
 
 it('preserves independently expected floors across seeded additive proposals', () => {
