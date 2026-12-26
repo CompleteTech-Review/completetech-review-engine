@@ -1,0 +1,6 @@
+paths:
+  .github/workflows/changesets.yml:
+    ignore:
+      # actionlint 1.7.12 predates GitHub's concurrency queue. The release
+      # workflow regression test verifies the queue setting in Ruleset guard.
+      - '^unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"$'
