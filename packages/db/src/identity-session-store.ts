@@ -1,4 +1,4 @@
-import { PassiveRoutingRecordSchema, type PassiveRoutingRecord } from '@ctr/core';
+import { PassiveRoutingRecordSchema, type DashboardReview } from '@ctr/core';
 import { createHash, randomUUID } from 'node:crypto';
 import { openTenantDatabase, type TenantQueries } from './tenant-database.js';
 
@@ -137,13 +137,7 @@ export interface IdentitySessionStore {
     signal?: AbortSignal,
   ): Promise<{
     readonly allowed: boolean;
-    readonly reviews: readonly {
-      readonly id: string;
-      readonly headSha: string;
-      readonly status: string;
-      readonly decision: string | null;
-      readonly routing?: PassiveRoutingRecord | null;
-    }[];
+    readonly reviews: readonly DashboardReview[];
   }>;
   close(): Promise<void>;
 }

@@ -1,3 +1,8 @@
+import type {
+  DashboardSessionResponse,
+  DashboardSnapshotResponse,
+  DashboardReviewsResponse,
+} from '@ctr/core';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type {
@@ -192,7 +197,7 @@ export function createIdentityService(options: IdentityServiceOptions) {
     sessionHash: hash(cookie.secret),
     githubUserId: cookie.githubUserId,
   });
-  const unavailable = () => ({ state: 'unavailable' as const, repositories: [] });
+  const unavailable = () => ({ state: 'unavailable' as const, repositories: [] as [] });
 
   async function snapshot(request: FastifyRequest, cookie: SessionCookie, signal: AbortSignal) {
     if (!options.store.permissionSnapshot) return unavailable();
@@ -774,10 +779,16 @@ export function createIdentityService(options: IdentityServiceOptions) {
       async (request, reply) => {
         const context = contexts.get(request);
         if (!context) return reply.code(503).send({ error: 'identity_unavailable' });
-        return { tenantId: context.cookie.tenantId, user: context.user, csrf: context.cookie.csrf };
+        return {
+          tenantId: context.cookie.tenantId,
+          user: context.user,
+          csrf: context.cookie.csrf,
+        } satisfies DashboardSessionResponse;
       },
     );
-    const publicSnapshot = (value: Awaited<ReturnType<typeof snapshot>>) =>
+    const publicSnapshot = (
+      value: Awaited<ReturnType<typeof snapshot>>,
+    ): DashboardSnapshotResponse =>
       value.state === 'ready'
         ? {
             ...value,
@@ -908,7 +919,7 @@ export function createIdentityService(options: IdentityServiceOptions) {
             return result;
           });
           if (!result.allowed) return reply.code(403).send({ error: 'access_denied' });
-          return { reviews: result.reviews };
+          return { reviews: result.reviews } satisfies DashboardReviewsResponse;
         } catch {
           return reply.code(503).send({ error: 'identity_unavailable' });
         }
