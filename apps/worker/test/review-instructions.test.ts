@@ -240,6 +240,48 @@ describe('review instructions', () => {
     await expect(loader().load(key)).rejects.toThrow('Review instructions unavailable');
     expect(ports.bind).not.toHaveBeenCalled();
   });
+  it('does not accept a head edit that removes an agent from unsupported base policy', async () => {
+    const basePolicy = 'schemaVersion: 1\nagents: [security]\n';
+    const headPolicy = 'schemaVersion: 1\n';
+    supplyHeadChange(
+      {
+        filename: source.path,
+        status: 'modified',
+        sha: blob(headPolicy),
+        additions: 0,
+        deletions: 1,
+        changes: 1,
+        content: headPolicy,
+      },
+      `diff --git a/${source.path} b/${source.path}\n--- a/${source.path}\n+++ b/${source.path}\n@@ -1,2 +1 @@\n schemaVersion: 1\n-agents: [security]\n`,
+    );
+    client.read.mockResolvedValue({ ...source, content: basePolicy, blobSha: blob(basePolicy) });
+
+    await expect(loader().load(key)).rejects.toThrow('Review instructions unavailable');
+    expect(client.read).toHaveBeenCalledOnce();
+    expect(client.read).toHaveBeenCalledWith({ baseBranch: 'main', baseSha: sha('b') }, undefined);
+    expect(ports.bind).not.toHaveBeenCalled();
+
+    const headConfig = { schemaVersion: 1 };
+    const headBound = {
+      ...bound,
+      blobSha: blob(headPolicy),
+      configuration: headConfig,
+      digest: hash(JSON.stringify(headConfig)),
+    };
+    client.read.mockResolvedValue({ ...source, content: headPolicy, blobSha: blob(headPolicy) });
+    ports.bind.mockResolvedValue({ ...scope, bound: headBound });
+    await expect(loader().load(key)).resolves.toEqual({
+      configId: id(10),
+      digest: headBound.digest,
+    });
+    expect(ports.bind).toHaveBeenCalledOnce();
+    expect(ports.bind).toHaveBeenCalledWith(
+      key,
+      { ...scope, blobSha: blob(headPolicy), configuration: headConfig },
+      undefined,
+    );
+  });
   it('rejects changed capture scope and invalid bound digests', async () => {
     ports.inspect.mockResolvedValue({ ...scope, snapshotId: id(99), bound });
     await expect(loader().load(key)).rejects.toThrow('Review instructions unavailable');
