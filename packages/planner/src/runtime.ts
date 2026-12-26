@@ -373,9 +373,11 @@ export function createPlannerProcessor(options: PlannerProcessorOptions) {
           if (issue.number !== delivery.issueNumber) return unavailable();
           actorLogin = live.actorLogin;
           const checked = await client.getPermission(actorLogin, live.actorId, signal);
-          permission = checked.permission;
-          permissionSource = 'github_live';
-          permissionCheckedAt = checked.checkedAt;
+          if (checked.actorId === live.actorId) {
+            permission = checked.permission;
+            permissionSource = 'github_live';
+            permissionCheckedAt = checked.checkedAt;
+          }
         }
       } catch {
         // Unknown permission is not reported as a verified GitHub denial.
