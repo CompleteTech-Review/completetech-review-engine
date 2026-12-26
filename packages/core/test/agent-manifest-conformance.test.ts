@@ -33,6 +33,17 @@ function put(directory: string, name: string, value: unknown): void {
 }
 
 describe('illustrative V1 manifest inventory', () => {
+  it('validates the documented DocSmith example with the schema and parser', () => {
+    const docPath = fileURLToPath(
+      new URL('../../../docs/architecture/docsmith-manifest-example.md', import.meta.url),
+    );
+    const doc = readFileSync(docPath, 'utf8');
+    const block = /```json\s*([\s\S]*?)\s*```/.exec(doc);
+    expect(block).not.toBeNull();
+    const value: unknown = JSON.parse(block![1]!);
+    expect(validators.schema(value)).toBe(true);
+    expect(validators.runtime(value)).toEqual({ success: true, data: value });
+  });
   it('keeps the passive CleanCode example valid and aligned with canonical evidence tiers', () => {
     const illustrative = JSON.parse(
       readFileSync(
