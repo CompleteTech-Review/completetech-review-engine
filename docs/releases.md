@@ -60,6 +60,8 @@ writer's guide is [`.changeset/README.md`](../.changeset/README.md).
 
 ## Companion GitHub Action
 
+For dry-run examples across five ecosystems, see the [Action guide](action/README.md).
+
 The [companion Action](https://github.com/CompleteTech-Review/completetech-review-action)
 has its own release history. The engine's package-version commands cover the packages
 in this repository. The owner decides licensing and publication at the first tagged
