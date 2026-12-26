@@ -93,6 +93,7 @@ VERIFY_CORE_JOB = {
         },
         {"name": "Lint", "run": "pnpm lint"},
         {"name": "Typecheck", "run": "pnpm typecheck"},
+        {"name": "Review app permission probe tests", "run": "node --test scripts/review-planning-permissions.test.mjs"},
         {"name": "Unit tests", "run": "pnpm test", "env": {"CTR_DB_CORE_PARTITION": "1"}},
         {
             "name": "Planner permission probe tests",

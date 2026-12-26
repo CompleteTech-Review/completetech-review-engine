@@ -702,6 +702,25 @@ class RequiredChecksTests(unittest.TestCase):
                     steps.pop()
                 self.assert_verify_workflow_rejected(workflow)
 
+    def test_core_requires_review_app_permission_probe_tests(self) -> None:
+        original = yaml.safe_load((self.workflows / "ci.yml").read_text())
+        steps = original["jobs"]["verify-core"]["steps"]
+        index = next(i for i, step in enumerate(steps) if step["name"] == "Review app permission probe tests")
+        self.assertEqual(steps[index - 1]["name"], "Typecheck")
+        self.assertEqual(steps[index + 1]["name"], "Unit tests")
+        self.assertEqual(steps[index]["run"], "node --test scripts/review-planning-permissions.test.mjs")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 0, err)
+        for mutation in ("drop", "change"):
+            with self.subTest(mutation=mutation):
+                workflow = copy.deepcopy(original)
+                candidate = workflow["jobs"]["verify-core"]["steps"]
+                if mutation == "drop":
+                    candidate.pop(index)
+                else:
+                    candidate[index]["run"] = "true"
+                self.assert_verify_workflow_rejected(workflow)
+
     def test_planner_probe_step_is_required_and_exact(self) -> None:
         original = yaml.safe_load((self.workflows / "ci.yml").read_text())
         steps = original["jobs"]["verify-core"]["steps"]

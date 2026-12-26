@@ -1,0 +1,58 @@
+name: Review app planning permission probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-app-planning-permissions
+  cancel-in-progress: false
+
+jobs:
+  dispatch_request:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      allowed: ${{ steps.policy.outputs.allowed }}
+    steps:
+      # Actions string comparisons ignore case. Check the ref before requesting the environment.
+      - name: Require the exact main branch
+        id: policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          allowed=false
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            allowed=true
+          fi
+          printf 'allowed=%s\n' "$allowed" >> "$GITHUB_OUTPUT"
+
+  sandbox:
+    needs: dispatch_request
+    if: needs.dispatch_request.outputs.allowed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: review-permission-sandbox
+    steps:
+      - name: Checkout dispatch commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Check probe behavior
+        run: node --test scripts/review-planning-permissions.test.mjs
+      - name: Attempt sandbox writes
+        env:
+          CTR_EXPECTED_REVIEW_APP_ID: ${{ vars.CTR_EXPECTED_REVIEW_APP_ID }}
+          CTR_REVIEW_APP_CLIENT_ID: ${{ vars.CTR_REVIEW_APP_CLIENT_ID }}
+          CTR_REVIEW_APP_PRIVATE_KEY: ${{ secrets.CTR_REVIEW_APP_PRIVATE_KEY }}
+          CTR_SANDBOX_INSTALLATION_ID: ${{ vars.CTR_SANDBOX_INSTALLATION_ID }}
+          CTR_SANDBOX_REPOSITORY: ${{ vars.CTR_SANDBOX_REPOSITORY }}
+        run: node scripts/review-planning-permissions.mjs
