@@ -86,3 +86,26 @@ plus concurrency and failure handling that avoids unaudited changes. It must bin
 PR changes to the trusted base configuration and preserve CTR-REQ-023: a review
 never uses its own PR-head configuration. Override conflict semantics are tracked
 separately under `CTR-E17-F08-T02`. This preparation is not an applied or audited edit.
+
+## File and server override conflicts
+
+`resolveRepositoryPolicyOverride` composes a validated base file and inherited
+policy with a server override offline. The caller supplies trusted base and override
+revisions. Only thresholds and additional mandatory agents are accepted; paths,
+presets and custom instructions have no defined tightening order and are rejected.
+Agent entries add to the base mandatory set. Each threshold is checked against the
+resolved base policy using the existing tightening rules. A relaxation is ignored
+and reported with the field, effective base value, attempted server value and
+retained effective value; other valid tightening fields still apply. Equal values
+are accepted. The returned base value can come from inherited policy rather than
+an explicit file setting. Resolve again against the current trusted base revision
+whenever either input changes. Invalid input fails the entire calculation.
+
+This is an offline calculation and conflict data, not a dashboard display or an
+applied override. The edit preparation helper does not bind an override to the
+current base file. The owner of the blocked dashboard edit flow must integrate
+this calculation at both write and effective-policy read boundaries, display its
+conflicts, provide scoped authorization and atomic audited storage, and handle
+concurrent base or override changes. Until then it does not enforce production
+server overrides or show live conflicts. The original §11/§15 remains unavailable;
+this uses the existing replacement tightening contract and makes no owner decision.

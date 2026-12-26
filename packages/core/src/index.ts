@@ -579,3 +579,7 @@ export {
 } from './model-guard.js';
 
 export { prepareRepositoryPolicyEdit } from './repository-policy-edit.js';
+export {
+  resolveRepositoryPolicyOverride,
+  type RepositoryPolicyOverrideConflict,
+} from './repository-policy-override.js';
