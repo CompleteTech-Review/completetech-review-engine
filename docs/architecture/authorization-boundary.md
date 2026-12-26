@@ -19,11 +19,12 @@ must authenticate credentials and resolve current membership and grants from
 trusted server state. It receives an AbortSignal and must not perform the
 protected operation itself. There is no default identity, role grant, superuser
 bypass or request-header permission mechanism. With no resolver, a protected
-route records an unresolved-actor security denial. OAuth/session authentication
-and the action-to-role policy are still missing; this PR does not invent them.
+route records an unresolved-actor security denial. The ordinary API has no default
+OAuth/session resolver or general action-to-role policy. The separately configured identity service described below supplies a
+bounded session and repository-read resolver.
 
-The resolver returns one verified actor, its tenant, and explicit `review` or
-`tech_writer` grants. The protected route extracts its requested tenant and
+The resolver returns one verified actor, its tenant, and explicit `review`,
+`tech_writer`, `review_read` or `session` grants. The protected route extracts its requested tenant and
 scope separately in `onRequest`, before body parsing; the target must derive from
 route parameters or other already-available request metadata, not a request body. A mismatching tenant is denied even if the actor has the
 requested action. The mismatch record belongs to the verified actor's tenant;
@@ -110,3 +111,39 @@ never runs. It does not claim that client disconnect cancels the audit write. Th
 dedicated database CI job runs this integration explicitly; ordinary no-service
 unit runs report its skip. Local test doubles prove hook control flow only; they
 do not prove a live authenticated user or production database deployment.
+
+## Source coverage inventory
+
+This inventory describes the source tree, not a deployed authorization policy or
+an exhaustive claim about future endpoints:
+
+- `app.ts` installs the boundary for the ordinary API. Root, health and readiness
+  are public. GitHub and Stripe webhook routes use their separate signature
+  verification paths. The optional `/evidence/uploads` route uses its own Actions
+  OIDC verifier; the boundary permits that exemption only for its exact POST path.
+- `identity-application.ts` supplies the identity service resolver to that same
+  boundary. Session, repository snapshot, snapshot refresh and logout routes
+  declare `session`; the repository reviews route declares `review_read`.
+  Login and callback are public entry points with their own identity flow and
+  audit writes. See `identity-service.ts` and `github-user-sessions.md` for the
+  distinction between these flows and trusted authorization.
+- `sqliteDevelopment` skips this boundary and registers local draft routes under
+  a separate development-only, loopback-restricted mode. It is not evidence of
+  tenant authorization or audited human decisions.
+- `packages/core/src/review-command.ts` parses commands only; it does not authorize,
+  execute or audit them. No authority for a command follows from parsing it or
+  from the `review_read` grant.
+
+The injection tests in `apps/api/test/authorization.test.ts` demonstrate the
+boundary with synthetic routes and principals. `identity-service.test.ts` also
+exercises a session-backed review read, its tenant allow, unresolved denial,
+matching-tenant and cross-tenant denial, and failure before a read when audit
+persistence rejects. These use test doubles and do not prove deployed identities,
+real database persistence, or authorization of a local policy operation. The
+separate database and HTTP fixture evidence is described above.
+
+Both issue criteria remain open. The security and authorization owner must identify
+any qualifying local policy operation and its explicit authority before an
+operation-specific integration can be designed. Future sensitive endpoints and
+command execution require their own trusted identity, permission and audit
+integration; operators must provision and verify deployed credentials and grants.
