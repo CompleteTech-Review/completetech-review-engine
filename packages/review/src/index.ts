@@ -192,3 +192,9 @@ export {
   JourneyWiseResponseSchema,
   buildJourneyWisePrompt,
 } from './journey-wise.js';
+
+export {
+  PLATFORM_SCOUT_FINDING_TYPES,
+  PlatformScoutResponseSchema,
+  buildPlatformScoutPrompt,
+} from './platform-scout.js';
