@@ -1,0 +1,32 @@
+.card {
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.status {
+  font-weight: 700;
+}
+
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+}
+
+.metrics dt {
+  font-weight: 700;
+}
+
+.metrics dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.timeline {
+  padding-inline-start: 1.5rem;
+}
+
+.timeline li + li {
+  margin-block-start: 1rem;
+}
