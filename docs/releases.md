@@ -91,3 +91,43 @@ For a `v1` promotion, record the old and new targets, then verify that the
 published `v1` and the signed exact version tag resolve to the same commit.
 The issue remains open until the signed release and compatible `v1` movement
 are demonstrated.
+
+### Release evidence and promotion procedure
+
+This procedure must be performed in a checkout of the companion repository by an
+authorized release operator. The engine's release-notes workflow does not publish
+the Action. Before starting, obtain the owner's authorized signer identity and
+verification material through a trusted channel, and confirm the companion's
+branch and tag protections allow the intended release. Stop if any check fails or
+the signer cannot be authenticated.
+
+1. Record the reviewed commit SHA and evidence of its passing checks and matching
+   `dist/`. Review the changes against the current `v1` contract and select the
+   exact semver according to the rules above. A prerelease is not a `v1` target.
+2. Have the authorized signer create a signed annotated tag for that exact commit.
+   Verify the tag with `git verify-tag <exact-tag>` using the independently trusted
+   signer material; check that the signer is authorized, that
+   `git cat-file -t refs/tags/<exact-tag>` reports `tag`, and that
+   `git rev-parse refs/tags/<exact-tag>^{commit}` is the reviewed SHA. A successful
+   cryptographic verification alone does not establish signer authorization.
+3. Publish the exact tag without overwriting any existing tag and create the
+   GitHub release tied to it. Fetch the published exact tag into a clean verification
+   checkout, repeat signature and target verification, and record the release URL,
+   tag, signer identity and verification result, and commit SHA in the tracking
+   issue. If publication or verification fails, stop before moving `v1`.
+4. For a compatible stable `1.x` release only, record the current remote `v1`
+   target and confirm this version is newer than its current stable target. Move
+   `v1` to the verified exact tag's commit using a lease against the observed old
+   tag object; for the first release create it only if absent. If the lease fails
+   or the remote state is uncertain, re-fetch and re-evaluate rather than forcing
+   an update. Do not move `v1` for prereleases, breaking changes or older releases.
+5. Fetch both published tags into a clean verification checkout. Confirm that
+   `v1` and the signed exact tag peel to the same reviewed commit, verify the exact
+   tag signature again, and record the old and new `v1` targets and results in the
+   tracking issue. If verification fails, stop and investigate; an authorized
+   operator must assess any rollback against the then-current remote tag before
+   changing it. Never rewrite the exact release tag.
+
+The procedure describes the evidence required; it does not demonstrate that a
+release was signed or that `v1` moved. Those live steps require access to the
+companion repository, an authorized signer and the owner's publication decision.
