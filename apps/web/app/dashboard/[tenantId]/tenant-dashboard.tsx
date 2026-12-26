@@ -11,6 +11,7 @@ import {
   type Snapshot,
 } from './data';
 import styles from './tenant-dashboard.module.css';
+import { pollReviews } from './review-polling';
 
 type View =
   | { state: 'loading' | 'signed-out' | 'unavailable' | 'insecure' }
@@ -336,7 +337,7 @@ function RepositoryReviews({
         throw new Error('session changed');
       }
     };
-    void (async () => {
+    const stop = pollReviews(async () => {
       try {
         await session();
         if (!valid()) return;
@@ -356,9 +357,10 @@ function RepositoryReviews({
       } catch {
         if (valid()) setResult('unavailable');
       }
-    })();
+    });
     return () => {
       active = false;
+      stop();
       controller.abort();
     };
   }, [expanded, tenantId, repositoryId, identity, onInvalid]);
@@ -377,7 +379,7 @@ function RepositoryReviews({
           {result === 'loading' ? (
             <p>Loading reviews…</p>
           ) : result === 'unavailable' ? (
-            <p>Reviews are unavailable. Hide and show reviews to try again.</p>
+            <p>Reviews are unavailable. Retrying automatically.</p>
           ) : result.length === 0 ? (
             <p>No reviews available.</p>
           ) : (

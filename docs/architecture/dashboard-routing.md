@@ -1,6 +1,6 @@
 # Optional dashboard routing details
 
-In the tenant dashboard, choose **Show reviews** under a repository to see up to 50 recent reviews identified by head SHA. Expanding a repository makes one review request and checks the current session before and after it. The dashboard clears its contents if the session changes or the permission snapshot expires. The detail view shows the persisted routing decision and any optional metadata supplied at recording time. It cannot run agents or change routing.
+In the tenant dashboard, choose **Show reviews** under a repository to see up to 50 recent reviews identified by head SHA. Expanding a repository refreshes reviews 15 seconds after each request finishes and checks the current session before and after each request. Requests never overlap; closing the view or leaving the page stops polling. A failed refresh clears the previous results and retries. The dashboard clears its contents if the session changes or the permission snapshot expires. The detail view shows the persisted routing decision and any optional metadata supplied at recording time. It cannot run agents or change routing. The API returns only the 50 most recent reviews for each repository, without PR numbers; it cannot establish a complete organization overview or link each review to a PR view. Blocked PRs without a review and older reviews are not represented.
 
 ## Deployment
 
