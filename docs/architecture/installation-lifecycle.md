@@ -74,6 +74,19 @@ fixed error categories or the receipt status/revision/state, never the database
 URL, App token, raw observation or GitHub response body. There is no configurable
 GitHub origin or production HTTP transport override.
 
+## Acceptance status for #281
+
+This table records what the source on `main` supports. It is not a live result and
+does not close the issue.
+
+| Criterion                                | Met offline                                                                                                                                                                                                                                                                             | Still open                                                                                                                                                                    |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Each action is idempotent by delivery ID | Created, deleted, suspend and unsuspend observations commit once per delivery UUID. An equal replay returns the stored receipt. A different observation for the same delivery conflicts. Proven in `packages/db/test/installation-lifecycle.test.ts` and `packages/installations/test`. | Automatic delivery from the webhook producer, durable retries and the authenticated bootstrap claim of an unknown `created` installation.                                     |
+| Suspended tenants run no reviews         | Ingress, snapshot admission, config and capture reads, shared context, workflow handoff and execution start all require `suspended_at IS NULL`. `packages/db/test/installation-suspension-gates.test.ts` fails if a new reader of `installations` skips that decision.                  | Cancelling reviews already running when suspension commits. Revocation only stops later admissions and execution starts. Live GitHub and deployment evidence is also missing. |
+
+The inventory test needs no database. The behavioural proofs it names run in the
+PostgreSQL suites, which need the GitHub workflows or an owned local cluster.
+
 ## Provisioning and remaining acceptance
 
 Migration 0034 introduces the administrator-owned control grant and receipt
