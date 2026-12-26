@@ -410,6 +410,7 @@ describe('registry capability probe and health receipt', () => {
       expect(h.createAdapter).not.toHaveBeenCalled();
       expect(h.respond).not.toHaveBeenCalled();
       expect(h.recordHealth).not.toHaveBeenCalled();
+      expect(h.recordProbe).not.toHaveBeenCalled();
     },
   );
 
