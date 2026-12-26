@@ -493,3 +493,10 @@ export {
   RaceWatchFindingSchema,
   buildRaceWatchPrompt,
 } from './race-watch-review.js';
+
+export {
+  MODEL_GUARD_MAX_EVIDENCE,
+  ModelGuardFindingSchema,
+  buildModelGuardPrompt,
+  type ModelGuardFinding,
+} from './model-guard.js';
