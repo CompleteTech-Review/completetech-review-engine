@@ -596,6 +596,17 @@ describe('actual planner processor with protocol doubles', () => {
       decision: 'denied',
       plannerWrites: false,
     });
+    // The issue author is actor 42 too; authorship cannot grant approval.
+    expect(h.decisions).toHaveLength(1);
+    expect(h.decisions[0]).toMatchObject({
+      command: 'approve_dry_run',
+      liveActorId: 42,
+      permission,
+      permissionSource: 'github_live',
+      expectedVersion: 1,
+      expectedHash: preview.hash,
+    });
+    expect(h.events.indexOf('permission')).toBeLessThan(h.events.indexOf('decision'));
     expect(h.receipt()!.body).toContain('No authorization was recorded');
     await h.processor.close();
   });

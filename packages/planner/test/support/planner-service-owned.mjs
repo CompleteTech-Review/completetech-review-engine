@@ -1000,6 +1000,36 @@ try {
   const deniedResult = await denied.processor.process(denied.input);
   assert.equal(deniedResult.ackable, true);
   assert.equal(deniedResult.decision, 'denied');
+  const deniedAudit = await fixture.database.transaction(denied.binding.tenantId, (q) =>
+    q.query(
+      `SELECT actor_id::integer, command, requested_version, requested_hash,
+              permission, permission_source, permission_checked_at, outcome
+       FROM planner_attempts WHERE reference_id = $1`,
+      [denied.delivery.referenceId],
+    ),
+  );
+  assert.equal(deniedAudit.rows.length, 1);
+  assert.deepEqual(
+    { ...deniedAudit.rows[0], permission_checked_at: undefined },
+    {
+      actor_id: 123,
+      command: 'approve_dry_run',
+      requested_version: denied.draft.version,
+      requested_hash: denied.draft.hash,
+      permission: 'read',
+      permission_source: 'github_live',
+      permission_checked_at: undefined,
+      outcome: 'denied',
+    },
+  );
+  assert.ok(deniedAudit.rows[0].permission_checked_at instanceof Date);
+  const deniedApprovals = await fixture.database.transaction(denied.binding.tenantId, (q) =>
+    q.query(
+      'SELECT count(*)::int AS count FROM planner_dry_run_authorizations WHERE session_id=$1',
+      [denied.draft.sessionId],
+    ),
+  );
+  assert.equal(deniedApprovals.rows[0].count, 0);
   passed.push('current_permission_denial');
 
   const stale = await scenario();
