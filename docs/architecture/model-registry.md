@@ -590,3 +590,28 @@ boundary and recheck changes to availability, and the owner must establish the
 missing mapping and approval policy described above. Registry invocation gates,
 including current provider reviews, remain independently required. Original spec
 sections 9, 10 and 26 remain unavailable for comparison.
+
+### Independence of candidate pools (Refs #647)
+
+The existing independent-vote validator checks one resolved selection. The offline
+`validateIndependentPools` also checks all possible combinations of the supplied
+voting-tier candidates, including fallbacks: canonical model identities cannot
+appear in different voting tiers, and provider fingerprints cannot overlap across
+an explicitly required vendor-independent pair. It rejects missing tiers, empty
+pools and malformed candidates. Multiple revisions within one tier are allowed.
+The caller must supply the complete voting tiers, all selectable candidates, canonical
+identities and provider fingerprints from trusted tenant-bound registry data, and the
+applicable vendor-pair policy. An empty pair list asserts no vendor requirements.
+This calculation neither establishes those facts nor authorizes or saves an edit.
+
+The existing immutable registry and pool stores, tier readback and single-selection
+validator met parts of the groundwork before this change; neither issue criterion was
+met for dashboard administration. The dashboard has no authorized registry or mapping
+edit path that applies this validator. Its implementer must validate the complete
+resulting configuration against current trusted data in the same serialized boundary
+as the change, including concurrent edits and revocations. The implementer must also
+atomically record actor, tenant and change in durable audit history, and test denial,
+audit failure and concurrency against the real store. The owner must decide scope,
+inheritance, approval and admin permission policy. Until that work is complete, neither
+independence validation of edits nor auditing of changes is established. The original
+section 19 and its figures are unavailable for comparison.
