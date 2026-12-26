@@ -4,9 +4,8 @@
 
 Every app and package is versioned independently with
 [Changesets](https://github.com/changesets/changesets). A change that alters a
-package's behaviour includes a changeset. A release manager applies pending changesets
-and opens a version pull request with the version bumps and changelogs for the
-affected packages.
+package's behaviour includes a changeset. The Changesets workflow opens a version
+pull request with the version bumps and changelogs for the affected packages.
 
 ## Pull requests
 
@@ -20,19 +19,30 @@ need a changeset.
 
 ## Version pull request
 
-After a changeset merges to `main`, a release manager runs `pnpm version-packages` on
-a branch. The command consumes the pending changesets, bumps each changed package's
-`version`, writes a `CHANGELOG.md` entry per package, and removes the consumed
-changeset files. Commit those changes and open a **chore: version packages** pull
-request. Review the bumps and notes like any other pull request. After merge, tag the
-versions with `pnpm release`. The packages are private, so nothing is published to
-the public npm registry.
+After a changeset merges to `main`, the **Changesets** workflow uses a dedicated
+bot identity to open or update a **chore: version packages** pull request. It runs
+`pnpm version-packages`, which consumes the pending changesets, bumps package
+versions and updates their changelogs. Review and merge the pull request under the
+normal protection rules. Once no changesets remain on `main`, the workflow runs
+`pnpm release` and pushes the resulting package tags. If another changeset arrives
+before the version PR merges, tagging waits until the pending changesets are consumed.
+The packages are private and are not published to npm.
 
-The **Release notes** workflow (manual `workflow_dispatch`) runs the same version
-step in a read-only job, writes the changelogs to the job summary, and uploads
-`release-notes.md`. It cannot open the version pull request itself, because a pull
-request created with `GITHUB_TOKEN` does not trigger the required checks; automating
-that step needs a dedicated bot identity (follow-up).
+A repository owner must provision a dedicated bot fine-grained PAT or GitHub App
+installation token with repository contents:write and pull-requests:write, and store
+it as the Actions secret `RELEASE_BOT_TOKEN`. A GitHub App installation token expires,
+so the owner must arrange its renewal in the secret if using that option. The bot
+must be allowed to create and update pull requests and push the Changesets branch and
+tags under the repository rules. Never commit the token. A missing or expired secret
+makes the workflow fail; restore it and rerun the main-branch workflow. The bot token
+is used for the PR so its pull_request event can start the required CI, CodeQL,
+Workflow lint and Database migrations checks. The owner must verify those checks and
+the resulting tags in GitHub after provisioning the identity.
+
+The **Release notes** workflow remains a manual, read-only preview: it runs the
+version step, writes changelogs to the job summary and uploads `release-notes.md`.
+If automation is unavailable, a release manager can run `pnpm version-packages` on a
+branch, open a version PR, and run `pnpm release` and push the tags after merge.
 
 `pnpm release` was verified on a throwaway version bump: it created the five
 `@ctr/*@0.1.0` git tags and did not publish the private packages to npm.

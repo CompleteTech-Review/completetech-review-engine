@@ -184,5 +184,5 @@ succeeds before running `pnpm seed`.
 6. Address review findings; do not bypass checks or weaken tests.
 
 Versioning and release notes follow [docs/releases.md](docs/releases.md): add a
-changeset for behaviour-changing work and let the release manager generate the
-version pull request.
+changeset for behaviour-changing work; the Changesets workflow generates the
+version pull request when the release bot is configured.
