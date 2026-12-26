@@ -171,3 +171,4 @@ export {
   PerfLensResponseSchema,
   buildPerfLensPrompt,
 } from './perf-lens.js';
+export { assessTrustKeeperCi } from './trust-keeper-ci.js';
