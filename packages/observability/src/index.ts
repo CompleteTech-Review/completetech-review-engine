@@ -33,3 +33,10 @@ export {
   type RecoverySweepSummary,
 } from './recovery-sweeps.js';
 export { createSweepReporter, type SweepReport } from './sweep-reporter.js';
+export {
+  projectTenantDiagnostics,
+  type DiagnosticKind,
+  type DiagnosticLink,
+  type TenantDiagnostic,
+  type TenantDiagnosticFilter,
+} from './tenant-diagnostics.js';
