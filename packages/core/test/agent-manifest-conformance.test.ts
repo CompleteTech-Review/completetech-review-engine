@@ -90,15 +90,20 @@ describe('illustrative V1 manifest inventory', () => {
     withInventory((dir) => {
       put(dir, 'agent-a.v1.json', example);
       const inspected: Array<[string, unknown]> = [];
-      expect(
-        validateInventory(dir, ['agent-a.v1.json'], validators, (name, value) => {
-          inspected.push([name, value]);
-        }),
-      ).toEqual(['agent-a.v1.json']);
+      const inspect = (name: string, value: unknown) => inspected.push([name, value]);
+      expect(validateInventory(dir, ['agent-a.v1.json'], validators, inspect)).toEqual([
+        'agent-a.v1.json',
+      ]);
       expect(inspected).toEqual([['agent-a.v1.json', example]]);
       expect(() => validateInventory(dir, ['agent-b.v1.json'], validators)).toThrow(
         'agent inventory mismatch',
       );
+      put(dir, 'agent-extra.v1.json', example);
+      inspected.length = 0;
+      expect(() => validateInventory(dir, ['agent-a.v1.json'], validators, inspect)).toThrow(
+        'agent inventory mismatch: missing []; unexpected [agent-extra.v1.json]',
+      );
+      expect(inspected).toEqual([]);
     });
   });
   it('inspects each valid expected manifest after validating the inventory', () => {
