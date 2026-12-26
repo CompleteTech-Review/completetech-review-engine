@@ -111,6 +111,20 @@ describe('illustrative V1 manifest inventory', () => {
       );
     });
   });
+  it('inspects validated examples only after checking exact inventory membership', () => {
+    withInventory((dir) => {
+      const inspected: unknown[] = [];
+      const inspect = (name: string, value: unknown) => inspected.push([name, value]);
+      put(dir, 'agent-dedicated.v1.json', example);
+      expect(() => validateInventory(dir, exampleNames, validators, inspect)).toThrow(
+        'missing [agent-fusible.v1.json]',
+      );
+      expect(inspected).toEqual([]);
+      put(dir, 'agent-fusible.v1.json', example);
+      validateInventory(dir, exampleNames, validators, inspect);
+      expect(inspected).toEqual(exampleNames.map((name) => [name, example]));
+    });
+  });
   it('rejects a missing expected example and an unlisted agent manifest', () => {
     withInventory((dir) => {
       put(dir, 'agent-dedicated.v1.json', example);
