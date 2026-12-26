@@ -541,6 +541,12 @@ export {
 } from './race-watch-review.js';
 
 export {
+  RELEASE_GUARD_MAX_EVIDENCE,
+  ReleaseGuardFindingSchema,
+  buildReleaseGuardPrompt,
+} from './release-guard-review.js';
+
+export {
   DATA_STEWARD_MAX_EVIDENCE,
   DataStewardFindingSchema,
   buildDataStewardPrompt,

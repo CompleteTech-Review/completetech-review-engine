@@ -1,5 +1,11 @@
 import { expect, expectTypeOf, it } from 'vitest';
 import {
+  RELEASE_GUARD_MAX_EVIDENCE,
+  ReleaseGuardFindingSchema,
+  buildReleaseGuardPrompt,
+  DATA_STEWARD_MAX_EVIDENCE,
+  DataStewardFindingSchema,
+  buildDataStewardPrompt,
   ACCESS_FIRST_MAX_EVIDENCE,
   SUPPLY_SHIELD_MAX_EVIDENCE,
   POLICY_AUDIT_MAX_EVIDENCE,
@@ -136,4 +142,14 @@ it('exports compatible shared message types for SupplyShield and both watch prom
   type SharedMessage = ReturnType<typeof supplyShieldPrompt>[1];
   expectTypeOf<ReturnType<typeof buildRaceWatchPrompt>[0]>().toEqualTypeOf<SharedMessage>();
   expectTypeOf<ReturnType<typeof buildSignalWatchPrompt>[0]>().toEqualTypeOf<SharedMessage>();
+});
+
+it('exports ReleaseGuard and DataSteward contracts together', () => {
+  const context = 'ctr-shared-pr-context-v1\nexample';
+  expect(RELEASE_GUARD_MAX_EVIDENCE['breaking-change']).toBe('runtime_verified');
+  expect(DATA_STEWARD_MAX_EVIDENCE).toBeDefined();
+  expect(ReleaseGuardFindingSchema.safeParse({}).success).toBe(false);
+  expect(DataStewardFindingSchema.safeParse({}).success).toBe(false);
+  expect(buildReleaseGuardPrompt(context)[0].content).toBe(context);
+  expect(buildDataStewardPrompt(context)[0].content).toBe(context);
 });
