@@ -125,6 +125,25 @@ const botProposal = {
 const botFloor = ['handbook-editor', 'release-guard', 'style-guide-reviewer', 'supply-shield'];
 
 it.each([
+  { additionalAgents: ['heading-editor'], justification: 'Check headings.' },
+  { depth: 4, justification: 'Review more deeply.' },
+])('keeps each restricted bot limit independently', (proposal) => {
+  expect(
+    evaluateAdditiveRouter({
+      ...input,
+      floor: { ...input.floor, dependencyBot: { author, scope } },
+      proposal,
+    }),
+  ).toEqual({
+    tableVersion: ROUTING_FLOOR_TABLE_VERSION,
+    mandatoryAgents: botFloor,
+    selectedAgents: botFloor,
+    depth: 2,
+    justification: proposal.justification,
+  });
+});
+
+it.each([
   { label: 'without a full request', request: undefined },
   {
     label: 'with a request for a different head',
