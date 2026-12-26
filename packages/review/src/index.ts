@@ -225,3 +225,5 @@ export {
   PlatformScoutResponseSchema,
   buildPlatformScoutPrompt,
 } from './platform-scout.js';
+
+export { planMergeGroupReview, type MergeGroupReviewInput } from './merge-group-plan.js';
