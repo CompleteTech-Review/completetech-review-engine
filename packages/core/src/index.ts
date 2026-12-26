@@ -435,3 +435,5 @@ export type {
   DashboardReview,
   DashboardReviewsResponse,
 } from './dashboard-api.js';
+
+export { SELECTION_MODES, authorizeSelection, type SelectionMode } from './selection-mode.js';
