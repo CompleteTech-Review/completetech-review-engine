@@ -20,3 +20,10 @@ COMMENT reviews cannot be dismissed using the verdict dismissal operation; visib
 supersession for them remains publisher work. Live reviewKey upsert, event wiring,
 GitHub permission and API verification remain blocked on the live publisher. No
 APPROVE capability is enabled by this work; ADR 0003 governs that decision.
+
+The CI unit test `packages/review/test/stale-review-plan.test.ts` exercises a
+change of supplied head, exclusion of another author's review and a comment,
+and an already dismissed verdict. It demonstrates selection, not a push event
+or a GitHub dismissal. The publisher team must implement and test those paths,
+including visible COMMENT supersession and concurrent or failed writes, before
+the new-push acceptance criterion can be established end to end.
