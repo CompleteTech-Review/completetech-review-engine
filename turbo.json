@@ -70,7 +70,11 @@
     },
     "@ctr/review#test": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/fixtures/mock-pr.json"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/fixtures/mock-pr.json",
+        "$TURBO_ROOT$/docs/architecture/offline-finding-arbitration.md"
+      ]
     },
     "@ctr/queue#test": {
       "dependsOn": ["^build"],
