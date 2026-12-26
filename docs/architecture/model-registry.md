@@ -65,6 +65,27 @@ Both selections have no activation review. This scenario checks version
 selection and isolation of the listed fields. Comparison with the original
 section 9 remains open under #328 and #236.
 
+### Bounded field evidence
+
+The following maps the reconstructed model-record categories to existing storage
+and readback. It is evidence for the replacement contract, not a comparison with
+the missing original text.
+
+| Category              | Persisted fields in migration `0040`                                                                                                                                             | Readback in `@ctr/db`                                                                 |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Identity              | Model `tenant_id`, `id`, `version`, `connection_id`, `connection_version`, `model_alias`; connection `provider_id`, `endpoint_origin`, `vault_reference`, `provider_fingerprint` | `RegistryModelRecord` and `RegistryConnectionRecord`; tenant is the transaction scope |
+| Capabilities          | Model `streaming`, `structured_output`                                                                                                                                           | `capabilities.streaming`, `capabilities.structuredOutput`                             |
+| Constraints           | Model `context_window`, `max_output_tokens`                                                                                                                                      | `contextWindow`, `maxOutputTokens`                                                    |
+| Health and enablement | Model state `enabled`, `health_status`, `checked_at`, `valid_until`; connection state `enabled`, `revoked`                                                                       | `enabled`, `health`; connection `enabled`, `revoked`                                  |
+| Prompt compatibility  | Model `prompt_compatibility`                                                                                                                                                     | `promptCompatibility`                                                                 |
+| Versioning            | Tenant, ID and positive version keys; exact connection-version foreign key; immutable definition triggers                                                                        | Exact-version `getSelection`; state is separate and mutable per version               |
+
+The service-free serialization test checks model readback; the restricted-role
+PostgreSQL test checks persistence and independent selection of two versions.
+Neither proves that every field in the original §9 is present. The owner must
+recover or authorize the original specification under #236 and compare it with
+this mapping before that acceptance criterion can be established.
+
 New connections and models are disabled. Model health starts as `unknown` with no
 timestamps. Enabling a record does not establish health. Revocation is distinct
 from a reversible disable; use a new connection version after revocation.
