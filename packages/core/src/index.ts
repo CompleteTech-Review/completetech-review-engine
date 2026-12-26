@@ -445,3 +445,5 @@ export type {
   DashboardReview,
   DashboardReviewsResponse,
 } from './dashboard-api.js';
+
+export { calculateSnapshotReviewUnitsV1, type ReviewQuoteDiffFile } from './review-quote.js';
