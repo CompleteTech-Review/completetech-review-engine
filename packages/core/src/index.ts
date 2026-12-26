@@ -428,3 +428,9 @@ export {
   recordRoutingDecision,
   type PassiveRoutingRecord,
 } from './passive-routing-record.js';
+
+export {
+  replayWorkflowGraph,
+  type WorkflowCompletionLedger,
+  type WorkflowGraphReplay,
+} from './workflow-graph.js';
