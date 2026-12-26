@@ -435,3 +435,5 @@ export type {
   DashboardReview,
   DashboardReviewsResponse,
 } from './dashboard-api.js';
+
+export { ThreatSentinelOutputSchema, type ThreatSentinelOutput } from './threat-sentinel.js';
