@@ -32,6 +32,11 @@ export default async function DashboardPreview({
         </ul>
       </nav>
       <p>{selected ? `Selected: ${selected.name}` : 'Select an example tenant.'}</p>
+      {selected && (
+        <p>
+          <Link href="/dashboard-preview/review">View fictional review details</Link>
+        </p>
+      )}
       <RepositoryPolicyPreview />
       <Link href="/">Return home</Link>
     </main>
