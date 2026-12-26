@@ -56,6 +56,17 @@ describe('issue form setup', () => {
     expect(git(root, ['--check'], result.out).status).not.toBe(0);
   });
 
+  it('keeps successful and rejected in-process call outputs separate', async () => {
+    const [first, rejected, second] = await Promise.all([
+      runCli(['setup', 'issue-form']),
+      runCli(['setup', 'issue-form', '--output', 'other']),
+      runCli(['setup', 'issue-form']),
+    ]);
+    expect(first).toEqual({ out: issueFormPatch(), err: '', code: undefined });
+    expect(second).toEqual(first);
+    expect(rejected).toEqual({ out: '', err: 'Planner operation unavailable\n', code: 1 });
+  });
+
   it('does not replace an existing file or follow a symlinked directory', async () => {
     const root = await rootDir();
     await mkdir(join(root, '.github/ISSUE_TEMPLATE'), { recursive: true });
@@ -93,6 +104,12 @@ describe('issue form setup', () => {
   });
 
   it('documents checking, applying and reviewing the patch', async () => {
+    const guide = await readFile(
+      resolve(import.meta.dirname, '../../../docs/operations/planner-form-setup.md'),
+      'utf8',
+    );
+    expect(guide).toContain('separate output for successful and rejected in-process calls');
+    expect(guide).not.toContain('independent output from concurrent invocations');
     const result = await runCli(['--help']);
     const example = '/absolute/issue-form.patch';
     expect(result.out).toContain(`ctr-planner setup issue-form > ${example}`);
