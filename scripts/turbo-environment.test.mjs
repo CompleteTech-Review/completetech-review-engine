@@ -671,6 +671,7 @@ test('editing each manifest example invalidates the cached core test result', ()
     const checkedExamples = [
       'docs/architecture/frontendforge-manifest-example.md',
       'docs/architecture/journeywise-manifest-example.md',
+      'docs/architecture/resilienceguard-manifest-example.md',
     ];
     const examples = [
       'docs/examples/cleancode-manifest-v1.json',
