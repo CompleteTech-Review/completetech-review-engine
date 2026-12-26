@@ -171,3 +171,9 @@ export {
   PerfLensResponseSchema,
   buildPerfLensPrompt,
 } from './perf-lens.js';
+
+export {
+  JOURNEY_WISE_FINDING_TYPES,
+  JourneyWiseResponseSchema,
+  buildJourneyWisePrompt,
+} from './journey-wise.js';
