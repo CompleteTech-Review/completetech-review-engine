@@ -168,6 +168,7 @@ export {
 } from './stale-review-plan.js';
 export { createSnapshotRetrieval } from './snapshot-retrieval.js';
 
+export { evaluateDocSmithCi, type DocSmithCiInput } from './docsmith-ci.js';
 export { projectVisualGuardEvidence, type VisualGuardEvidence } from './visualguard-evidence.js';
 export {
   evaluatePipelineGuardEvidence,
