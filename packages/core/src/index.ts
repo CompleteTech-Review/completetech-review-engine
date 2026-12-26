@@ -474,6 +474,13 @@ export {
 } from './policy-audit.js';
 
 export {
+  CLEAN_CODE_MAX_EVIDENCE,
+  CleanCodeFindingSchema,
+  buildCleanCodePrompt,
+  type CleanCodeFinding,
+} from './clean-code-review.js';
+
+export {
   TEST_PILOT_MAX_EVIDENCE,
   TestPilotFindingSchema,
   testPilotPrompt,
