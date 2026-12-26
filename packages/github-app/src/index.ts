@@ -64,6 +64,7 @@ export type {
   CheckRunBinding,
   CheckRunClient,
   CheckRunAnnotations,
+  CheckRunAnnotation,
   CheckRunCreate,
   CheckRunMetadata,
   CheckRunOutput,
