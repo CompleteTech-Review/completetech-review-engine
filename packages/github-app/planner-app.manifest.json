@@ -1,0 +1,10 @@
+{
+  "default_permissions": {
+    "metadata": "read",
+    "issues": "write"
+  },
+  "default_events": [],
+  "hook_attributes": {
+    "active": false
+  }
+}

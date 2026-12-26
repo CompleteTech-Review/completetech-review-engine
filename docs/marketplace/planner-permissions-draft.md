@@ -38,3 +38,27 @@ reviewed planner manifest and registration evidence. The manifest and
 production registration are tracked in
 [#757](https://github.com/CompleteTech-Review/completetech-review-engine/issues/757)
 and [#858](https://github.com/CompleteTech-Review/completetech-review-engine/issues/858).
+
+## Development registration and future scope
+
+The separate development planner App was registered on 26 December 2026 with
+Metadata read and Issues write. Its recorded configuration is
+[`planner-app.manifest.json`](../../packages/github-app/planner-app.manifest.json):
+no Contents write, pull request review or Checks permission, no subscribed events,
+and its webhook is inactive because there is no public address. The file captures
+these security-relevant manifest fields; it is not a complete App creation payload
+and does not contain registration identifiers or credentials. The local test pins
+its whole contents, so a permission addition or widening requires an explicit test
+and security review change.
+
+For later planning, Issues write supports issue, label and milestone work and
+Organization Projects write is proposed for Project items and fields, as described
+above. Metadata read supports repository identification. The issue calls for the
+`issues` and `issue_comment` events for planning activity and commands;
+`installation`, `installation_repositories`, `installation_target`, `repository`
+and `github_app_authorization` are planned for installation, repository and authorization
+lifecycle handling. These events are not enabled now. Enabling them requires a public
+webhook endpoint and review of its handling and required grants. The repository does
+not contain the original §4 planner permission table, so its exact intended scope
+cannot be verified here. The App owner and security reviewers must establish and
+approve the production permission and event set before changing the registration.
