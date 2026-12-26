@@ -1,4 +1,9 @@
-export { AnthropicProviderAdapter, type AnthropicProviderOptions } from './anthropic.js';
+export {
+  AnthropicProviderAdapter,
+  VertexAnthropicProviderAdapter,
+  type AnthropicProviderOptions,
+  type VertexAnthropicProviderOptions,
+} from './anthropic.js';
 export { probeProviderCapabilities, type ProviderCapabilityProbe } from './probe.js';
 export { trackProviderCleanup } from './transport.js';
 export { getAnthropicTextModelProfile, type AnthropicTextModelProfile } from './model-profile.js';
