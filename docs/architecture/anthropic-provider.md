@@ -171,7 +171,8 @@ does not expose that destination override. Shared supported-port cases also run
 against `MockProviderAdapter`. Those checks are protocol and offline contract
 evidence, not vendor account/retention approval or a live capability record. No
 tool-call conformance is claimed; the port lacks that representation. Actual
-provider conformance and registry result persistence remain #320 acceptance work.
+provider conformance remains open. The registry stores
+[probe receipts](model-probe-receipts.md#anthropic-acceptance-evidence).
 
 Focused package checks are `pnpm --filter @ctr/provider-runtime test`,
 `typecheck`, `lint` and `build`. To exercise emitted imports independently of
