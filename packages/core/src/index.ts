@@ -474,6 +474,13 @@ export {
 } from './policy-audit.js';
 
 export {
+  TEST_PILOT_MAX_EVIDENCE,
+  TestPilotFindingSchema,
+  testPilotPrompt,
+  type TestPilotFinding,
+} from './test-pilot-review.js';
+
+export {
   API_SHIELD_MAX_EVIDENCE,
   ApiShieldFindingSchema,
   buildApiShieldPrompt,
