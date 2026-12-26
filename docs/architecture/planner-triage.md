@@ -1,0 +1,9 @@
+# Proposed plan triage and critical path
+
+`calculatePlanTriage` in `packages/planner/src/plan-triage.ts` is a pure, offline calculation for caller-supplied proposed items. Every item needs a unique nonblank key, priority P0–P3, readiness Ready, Needs input or Blocked, and proposed size XS–XL. Non-Ready items need a nonblank readiness note. The caller supplies these values; the calculation does not infer readiness, priority, size or dates.
+
+`blockedBy` names prerequisites by item key, following the manifest's `blocked_by` direction. Every blocker must be present; duplicate references, self-dependencies and cycles are rejected. This independent input is not the program manifest, generated plan storage or GitHub fields. Include every node whose duration contributes to the intended graph, including milestones. Durations are explicit nonnegative safe integers in one caller-chosen common unit; zero is allowed. Size does not imply duration. Missing durations produce `incomplete` with sorted missing keys and no path or total, even for a disconnected item. Invalid graphs are rejected first.
+
+For a complete graph, the result is the longest directed path from a root to a sink, summing node durations. Equal totals choose the lexicographically smallest key sequence using code-unit ordering, independent of input order. An empty graph has an empty path and zero duration. The calculation rejects sums outside the safe integer range. It returns copies of the proposals sorted by key and does not mutate input.
+
+This module does not connect to plan generation, approval, persistent drafts or publication. A caller must integrate it into the proposed-plan flow, choose units, supply all required items and durations, and present the result before approval. It provides no authorization or evidence of approval or live write access; those remain subject to [ADR 0005](../adr/0005-tech-writer-delivery.md).
