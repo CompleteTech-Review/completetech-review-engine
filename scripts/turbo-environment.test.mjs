@@ -691,6 +691,54 @@ test('model registry guidance edits invalidate the warm test cache', () => {
   }
 });
 
+test('feedback documentation edits invalidate the cached GitHub App test result', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-feedback-doc-'));
+  try {
+    const target = join(workspace, 'packages/github-app');
+    const doc = 'docs/architecture/feedback-signals.md';
+    mkdirSync(target, { recursive: true });
+    mkdirSync(dirname(join(workspace, doc)), { recursive: true });
+    const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({ name: 'feedback-doc-cache-regression', private: true, packageManager }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', doc]) {
+      copyFileSync(join(root, file), join(workspace, file));
+    }
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/github-app', scripts: { test: 'node --version' } }),
+    );
+    for (const args of [
+      ['init', '--quiet'],
+      ['add', '.'],
+    ]) {
+      const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
+      assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
+    }
+    function expectCacheStatus(expected) {
+      const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/github-app');
+      assert.equal(result.status, 0, childMessage('GitHub App test task must complete', result));
+      assert.match(result.stdout, expected, childMessage('GitHub App cache status', result));
+    }
+    expectCacheStatus(/cache miss/);
+    expectCacheStatus(/cache hit/);
+    writeFileSync(join(workspace, doc), readFileSync(join(workspace, doc), 'utf8') + '\nedit\n');
+    expectCacheStatus(/cache miss/);
+    expectCacheStatus(/cache hit/);
+    writeFileSync(
+      join(target, 'package.json'),
+      readFileSync(join(target, 'package.json'), 'utf8') + '\n',
+    );
+    expectCacheStatus(/cache miss/);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
 test('API test recreates an external diagnostic artifact on identical Turbo runs', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-artifact-'));
   try {
