@@ -435,3 +435,9 @@ export type {
   DashboardReview,
   DashboardReviewsResponse,
 } from './dashboard-api.js';
+
+export {
+  ARCH_GUARD_FINDING_MAX_EVIDENCE,
+  ArchGuardFindingSchema,
+  type ArchGuardFinding,
+} from './arch-guard-review.js';
