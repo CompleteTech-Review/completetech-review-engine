@@ -1,0 +1,39 @@
+.review {
+  max-width: 72rem;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+
+.panel {
+  border: 1px solid #a8b3c2;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin-block: 1rem;
+}
+
+.stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  padding-left: 1.5rem;
+}
+
+.stage {
+  border: 1px solid #718096;
+  border-radius: 0.4rem;
+  padding: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.stage h3 {
+  margin-top: 0;
+}
+
+.id {
+  font-size: 0.85em;
+  font-weight: normal;
+}
