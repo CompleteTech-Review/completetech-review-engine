@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { checkProviderRequest } from '@ctr/core';
+import { buildPolicyAuditPrompt, checkProviderRequest } from '@ctr/core';
 import type { ModelRegistryStore, RegistrySelection, ValidatedAgentManifestRecord } from '@ctr/db';
 import { MockProviderAdapter } from '@ctr/review';
 import { RegistryRuntime } from '../src/runtime.js';
@@ -208,6 +208,9 @@ describe('opt-in specialist stage', () => {
     const first = h.invoke.mock.calls[0]![2] as { messages: { role: string; content: string }[] };
     const second = h.invoke.mock.calls[1]![2] as { messages: { role: string; content: string }[] };
     expect(first.messages.slice(0, 2)).toEqual(second.messages.slice(0, 2));
+    expect(first.messages.slice(0, 2)).toEqual(
+      buildPolicyAuditPrompt(first.messages[1]!.content).slice(0, 2),
+    );
     expect(first.messages[1]!.role).toBe('user');
     expect(first.messages[2]!.content).toContain('test-agent');
     expect(second.messages[2]!.content).toContain('other-agent');

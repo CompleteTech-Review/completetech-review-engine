@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateSnapshotReviewUnitsV1 } from '../src/review-quote.js';
+import { calculateSnapshotReviewUnitsV1 } from '../src/index.js';
 
 describe('snapshot review unit calculation', () => {
   it('sums the admission snapshot file counts and applies the published formula', () => {
