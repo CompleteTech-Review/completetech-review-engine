@@ -9,6 +9,9 @@ import {
   SPEC_TRACE_MAX_EVIDENCE,
   SpecTraceFindingSchema,
   buildSpecTracePrompt,
+  RESILIENCE_GUARD_MAX_EVIDENCE,
+  ResilienceGuardFindingSchema,
+  buildResilienceGuardPrompt,
   SIGNAL_WATCH_MAX_EVIDENCE,
   SignalWatchFindingSchema,
   buildSignalWatchPrompt,
@@ -24,12 +27,15 @@ import {
   type DashboardSnapshotResponse,
 } from '../src/index.js';
 
-it('exports both watch contracts and workflow replay together', () => {
-  const context = 'ctr-shared-pr-context-v1\ncontext';
+it('exports resilience, signal, and race review contracts alongside workflow replay', () => {
+  const context = 'ctr-shared-pr-context-v1\nexample';
+  expect(RESILIENCE_GUARD_MAX_EVIDENCE['missing-timeout']).toBe('model_inferred');
   expect(SIGNAL_WATCH_MAX_EVIDENCE['missing-telemetry']).toBe('runtime_verified');
-  expect(RACE_WATCH_MAX_EVIDENCE).toBeDefined();
+  expect(RACE_WATCH_MAX_EVIDENCE['race-condition']).toBe('model_inferred');
+  expect(ResilienceGuardFindingSchema.safeParse({}).success).toBe(false);
   expect(SignalWatchFindingSchema.safeParse({}).success).toBe(false);
   expect(RaceWatchFindingSchema.safeParse({}).success).toBe(false);
+  expect(buildResilienceGuardPrompt(context)[0].content).toBe(context);
   expect(buildSignalWatchPrompt(context)[0].content).toBe(context);
   expect(buildRaceWatchPrompt(context)[0].content).toBe(context);
   expect(replayWorkflowGraph).toBeTypeOf('function');
