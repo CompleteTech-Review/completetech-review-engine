@@ -138,6 +138,35 @@ describe('shared installation token cache', () => {
     expect(cachedToken(partition, scope({ installationId: 43 }))).toBe('c');
   });
 
+  it('keeps other app and signing identities when evicting the same installation ID', () => {
+    const partition = {};
+    const expires = Date.now() + 3600_000;
+    const planner = scope({ app: 'planner' });
+    const rotated = scope({ keyPath: '/rotated.pem' });
+    storeToken(partition, scope(), { value: 'review', expires });
+    storeToken(partition, planner, { value: 'planner', expires });
+    storeToken(partition, rotated, { value: 'rotated', expires });
+
+    evictInstallation(partition, scope());
+
+    expect(cachedToken(partition, scope())).toBeUndefined();
+    expect(cachedToken(partition, planner)).toBe('planner');
+    expect(cachedToken(partition, rotated)).toBe('rotated');
+  });
+
+  it('does not invalidate a different permission scope with the same rejected value', () => {
+    const partition = {};
+    const expires = Date.now() + 3600_000;
+    const otherScope = scope({ permissions: { contents: 'read' } });
+    storeToken(partition, scope(), { value: 'same-token', expires });
+    storeToken(partition, otherScope, { value: 'same-token', expires });
+
+    invalidateToken(partition, scope(), 'same-token');
+
+    expect(cachedToken(partition, scope())).toBeUndefined();
+    expect(cachedToken(partition, otherScope)).toBe('same-token');
+  });
+
   it('bounds the number of cached scopes', () => {
     const partition = {};
     const expires = Date.now() + 3600_000;
