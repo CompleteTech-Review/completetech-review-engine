@@ -435,3 +435,10 @@ export type {
   DashboardReview,
   DashboardReviewsResponse,
 } from './dashboard-api.js';
+export {
+  SUPPLY_SHIELD_MAX_EVIDENCE,
+  SUPPLY_SHIELD_INSTRUCTIONS,
+  SupplyShieldFindingSchema,
+  supplyShieldPrompt,
+  type SupplyShieldFinding,
+} from './supply-shield-review.js';
