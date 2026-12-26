@@ -1,3 +1,5 @@
+import { previewRepositoryPolicyChange, type PolicyLayer } from '@ctr/core';
+
 const settings = [
   {
     name: 'Agents',
@@ -37,6 +39,23 @@ const settings = [
   },
 ] as const;
 
+const inherited: PolicyLayer[] = [
+  { scope: 'organization', version: 'example', values: { mandatoryAgents: ['security'] } },
+];
+const current = { schemaVersion: 1, agents: ['security', 'reliability'] };
+const exampleChange = previewRepositoryPolicyChange(
+  current,
+  { schemaVersion: 1, agents: ['security', 'performance'] },
+  'example',
+  inherited,
+);
+const blockedChange = previewRepositoryPolicyChange(
+  current,
+  { schemaVersion: 1, agents: ['performance'] },
+  'example',
+  inherited,
+);
+
 export default function RepositoryPolicyPreview() {
   return (
     <section aria-labelledby="example-policy-heading">
@@ -65,6 +84,15 @@ export default function RepositoryPolicyPreview() {
           ))}
         </tbody>
       </table>
+      <h3>Example policy change</h3>
+      <p>Replace reliability with performance while retaining the mandatory security agent.</p>
+      {exampleChange.allowed && (
+        <div>
+          <p>{`Added agents: ${exampleChange.addedAgents.join(', ') || 'None'}`}</p>
+          <p>{`Removed agents: ${exampleChange.removedAgents.join(', ') || 'None'}`}</p>
+        </div>
+      )}
+      {!blockedChange.allowed && <p>{`Blocked: ${blockedChange.field}`}</p>}
     </section>
   );
 }

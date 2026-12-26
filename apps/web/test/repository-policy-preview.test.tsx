@@ -15,5 +15,9 @@ describe('repository policy example', () => {
     expect(html).toContain('Inherited constraint');
     expect(html).toContain('Security agent is mandatory');
     expect(html).toContain('At most 20 review units');
+    expect(html).toContain('Example policy change');
+    expect(html).toContain('Added agents: performance');
+    expect(html).toContain('Removed agents: reliability');
+    expect(html).toContain('Blocked: mandatoryAgents');
   });
 });
