@@ -6,6 +6,13 @@ import type { InstallationBinding } from './installation-client.js';
 export type CheckRunBinding = Readonly<InstallationBinding & { appId: number }>;
 export type CheckRunStatus = 'queued' | 'in_progress' | 'completed';
 export type CheckRunOutput = Readonly<{ title: string; summary: string; text: string }>;
+export type CheckRunAnnotation = Readonly<{
+  path: string;
+  start_line: number;
+  end_line: number;
+  annotation_level: 'notice' | 'warning' | 'failure';
+  message: string;
+}>;
 export type CheckRunCreate = Readonly<{
   name: string;
   head_sha: string;
@@ -36,6 +43,12 @@ export type CheckRunClient = Readonly<{
   get(id: number, signal?: AbortSignal): Promise<CheckRunMetadata>;
   readAnnotations(id: number, headSha: string, signal?: AbortSignal): Promise<CheckRunAnnotations>;
   update(id: number, request: CheckRunUpdate, signal?: AbortSignal): Promise<CheckRunMetadata>;
+  appendAnnotations(
+    id: number,
+    output: CheckRunOutput,
+    annotations: readonly CheckRunAnnotation[],
+    signal?: AbortSignal,
+  ): Promise<void>;
   close(): void;
 }>;
 export type CheckRunAnnotations = Readonly<{
@@ -55,7 +68,8 @@ export type CheckRunReason =
   | 'http'
   | 'response'
   | 'closed'
-  | 'busy';
+  | 'busy'
+  | 'uncertain';
 
 export class CheckRunError extends Error {
   constructor(
@@ -260,6 +274,8 @@ export function createCheckRunClientInternal(
   const scopeFor = (permission: CheckPermission) => (permission === 'read' ? readScope : scope);
   const installationId = String(binding.installationId);
   let closed = false;
+  const appending = new Set<number>();
+  const uncertain = new Set<number>();
   const lifetime = new AbortController();
 
   async function exchange(
@@ -523,12 +539,90 @@ export function createCheckRunClientInternal(
         annotations: Object.freeze(annotations),
       });
     },
+    async appendAnnotations(id, output, annotations, signal): Promise<void> {
+      if (closed) return fail('closed');
+      if (uncertain.has(id)) return fail('uncertain');
+      if (appending.has(id)) return fail('busy');
+      if (
+        !positive(id) ||
+        !output ||
+        !text(output.title, 1, 255) ||
+        !text(output.summary, 1, MAX_OUTPUT) ||
+        !text(output.text, 0, MAX_OUTPUT) ||
+        !Array.isArray(annotations) ||
+        annotations.length > 2000
+      )
+        return fail('request');
+      const items: CheckRunAnnotation[] = [];
+      for (const a of annotations) {
+        if (
+          !a ||
+          !text(a.path, 1, 1024) ||
+          !positive(a.start_line) ||
+          !positive(a.end_line) ||
+          a.end_line < a.start_line ||
+          !['notice', 'warning', 'failure'].includes(a.annotation_level) ||
+          !text(a.message, 1, MAX_OUTPUT)
+        )
+          return fail('request');
+        items.push({
+          path: a.path,
+          start_line: a.start_line,
+          end_line: a.end_line,
+          annotation_level: a.annotation_level,
+          message: a.message,
+        });
+      }
+      const snapshot = { title: output.title, summary: output.summary, text: output.text };
+      if (items.length === 0) return;
+      appending.add(id);
+      try {
+        const initial = metadata(
+          await exchange('GET', `${base}/${id}`, await credential(signal), undefined, 200, signal),
+          undefined,
+          id,
+        );
+        if (initial.status !== 'in_progress') return fail('request');
+        for (let offset = 0; offset < items.length; offset += 50) {
+          try {
+            const record = metadata(
+              await write(
+                'PATCH',
+                `${base}/${id}`,
+                {
+                  output: { ...snapshot, annotations: items.slice(offset, offset + 50) },
+                },
+                200,
+                signal,
+              ),
+              initial.headSha,
+              id,
+            );
+            if (
+              record.name !== initial.name ||
+              record.externalId !== initial.externalId ||
+              record.status !== initial.status ||
+              record.conclusion !== initial.conclusion ||
+              record.detailsUrl !== initial.detailsUrl
+            )
+              return fail('response');
+          } catch (error) {
+            uncertain.add(id);
+            throw error;
+          }
+        }
+      } finally {
+        appending.delete(id);
+      }
+    },
     async update(
       id: number,
       request: CheckRunUpdate,
       signal?: AbortSignal,
     ): Promise<CheckRunMetadata> {
       if (closed) return fail('closed');
+      if (appending.has(id)) return fail('busy');
+      if (uncertain.has(id)) return fail('uncertain');
       validateUpdate(id, request);
       const body =
         request.status === 'in_progress'

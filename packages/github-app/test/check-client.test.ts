@@ -528,3 +528,116 @@ describe('reading check annotations from other apps', () => {
     }
   });
 });
+
+describe('publishing check annotations', () => {
+  const annotations = Array.from({ length: 101 }, (_, i) => ({
+    path: 'src/example.ts',
+    start_line: i + 1,
+    end_line: i + 1,
+    annotation_level: 'warning' as const,
+    message: `finding ${i}`,
+  }));
+
+  it('appends ordered batches of at most 50 to the same check', async () => {
+    const { client, requests } = await loopback();
+    await client.create(create);
+    await client.update(5001, inProgress);
+    await client.appendAnnotations(5001, completed.output, annotations);
+    const patches = requests.filter((r) => r.method === 'PATCH').slice(1);
+    const outputs = patches.map((r) => (r.body as { output: { annotations: unknown[] } }).output);
+    expect(outputs.map((output) => output.annotations.length)).toEqual([50, 50, 1]);
+    expect(outputs.flatMap((output) => output.annotations)).toEqual(annotations);
+    expect(patches.every((r) => r.path.endsWith('/5001'))).toBe(true);
+  });
+
+  it('rejects the whole invalid batch before any network request', async () => {
+    const { client, requests } = await loopback();
+    await expect(
+      client.appendAnnotations(5001, completed.output, [
+        ...annotations,
+        { ...annotations[0]!, start_line: 0 },
+      ]),
+    ).rejects.toMatchObject({ reason: 'request' });
+    expect(requests).toHaveLength(0);
+  });
+
+  it('refuses a credential without checks write and makes no check request', async () => {
+    const { client, requests } = await loopback((seen, response) => {
+      if (seen.path.endsWith('/access_tokens')) {
+        response.writeHead(201).end(JSON.stringify(token({ checks: 'read' })));
+        return true;
+      }
+    });
+    await expect(
+      client.appendAnnotations(5001, completed.output, annotations),
+    ).rejects.toMatchObject({ reason: 'response' });
+    expect(requests.map((r) => r.path)).toEqual(['/app/installations/42/access_tokens']);
+  });
+
+  it('does nothing for an empty set of annotations', async () => {
+    const { client, requests } = await loopback();
+    await client.appendAnnotations(5001, completed.output, []);
+    expect(requests).toHaveLength(0);
+  });
+
+  it('refuses a non-running check and sends no annotation patch', async () => {
+    const { client, requests } = await loopback();
+    await client.create(create);
+    await expect(
+      client.appendAnnotations(5001, completed.output, annotations),
+    ).rejects.toMatchObject({ reason: 'request' });
+    expect(requests.filter((r) => r.method === 'PATCH')).toHaveLength(0);
+  });
+
+  it('rejects concurrent appends and updates while a batch is in flight', async () => {
+    let release!: () => void;
+    let entered!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { client, requests } = await loopback((seen, response, state) => {
+      if (seen.method === 'PATCH' && (seen.body as { output?: unknown }).output) {
+        entered();
+        void gate.then(() =>
+          response.writeHead(200).end(JSON.stringify({ ...state, app: { id: 900 } })),
+        );
+        return true;
+      }
+    });
+    await client.create(create);
+    await client.update(5001, inProgress);
+    const pending = client.appendAnnotations(5001, completed.output, annotations.slice(0, 1));
+    await waiting;
+    const count = requests.length;
+    await expect(
+      client.appendAnnotations(5001, completed.output, annotations),
+    ).rejects.toMatchObject({ reason: 'busy' });
+    await expect(client.update(5001, completed)).rejects.toMatchObject({ reason: 'busy' });
+    expect(requests).toHaveLength(count);
+    release();
+    await pending;
+  });
+
+  it('stops after an uncertain write and refuses another append', async () => {
+    let patches = 0;
+    const { client, requests } = await loopback((seen, response) => {
+      if (seen.method === 'PATCH' && ++patches === 3) {
+        response.writeHead(500).end('{}');
+        return true;
+      }
+    });
+    await client.create(create);
+    await client.update(5001, inProgress);
+    await expect(
+      client.appendAnnotations(5001, completed.output, annotations),
+    ).rejects.toMatchObject({ reason: 'http' });
+    const count = requests.length;
+    await expect(
+      client.appendAnnotations(5001, completed.output, annotations),
+    ).rejects.toMatchObject({ reason: 'uncertain' });
+    expect(requests).toHaveLength(count);
+  });
+});

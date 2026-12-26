@@ -79,7 +79,7 @@ must account for other clients and respond to actual rate-limit/retry headers; t
 exported 100-request concurrency value is documentation, not a global semaphore.
 While writes are waiting, its timer keeps the process
 alive so they are not dropped on exit; a timer that only waits for buckets to refill does
-not. Writes still queued when a process is killed are lost and were never sent. Retry-After handling and annotation batching are
+not. Writes still queued when a process is killed are lost and were never sent. Durable restart reconciliation and cross-process coordination are
 separate work.
 
 ## Aggregate check runs
@@ -87,3 +87,9 @@ separate work.
 `createCheckRunClient(binding)` requires a trusted App identity, installation and repository binding. The publisher requests `checks: write` for a single repository. For other apps’ annotations, `readAnnotations` requests `checks: read` for that repository and rejects broader credentials. Only identical signing identity, App ID, installation, repository and permission scopes share cached credentials. It does not authorize tenant claims. Every token-mint POST and check POST/PATCH uses one process-shared installation write queue. Writes for an installation serialize and respect spacing and validated integer Retry-After seconds; installations retain independent budgets. GET requests remain unqueued. Credentials are checked at dispatch, and expiry triggers a separately queued mint before the check write. Cancellation or close removes waiting work. A 401 invalidates only the rejected exact-scope credential. HTTP failures and uncertain responses are never automatically retried. Responses are bounded to 1 MiB, redirects are refused, and each dispatched request has a ten-second deadline.
 
 `createAggregateCheckLifecycle` in `@ctr/review` provides queued → in_progress → completed sequencing with the stable literal name `CompleteTech Review` and an HTTPS `/dashboard/runs/<runId>` details URL. This preserves the current publisher contract; issue #392's earlier Multi-Agent Code Review wording is superseded. Identity and prior status are verified before updates. Failed or invalid write responses block further writes until the caller reconciles state. Durable send intent, leases, restart reconciliation, application wiring and authorized dashboard serving remain separate integration work. Loopback HTTP and fake-clock tests use synthetic credentials and do not establish live GitHub acceptance.
+
+### Appending annotations
+
+`appendAnnotations` takes a trusted check ID, the check output and up to 2,000 annotations. It validates and snapshots the whole input before making requests, reads the app-owned check, and requires it to be in progress. It sends ordered batches of at most 50 as output on PATCH requests through the installation queue. The output must already be bounded; the review lifecycle already truncates summary and text at 65,535 Unicode code points with a visible notice. The caller must sanitize output and annotations before publication.
+
+An instance refuses overlapping appends and updates for the same check while an append is in flight. If a batch write or its response fails, it refuses further appends and updates for that check on that client: a failed response may have followed a successful write. Earlier batches may already have been accepted. This guard is process-local and does not provide durable intent, cross-client locking, exactly-once delivery or retry reconciliation. Callers must coordinate all writers and reconcile uncertain outcomes before resuming, including after restart; repeating a successful append creates duplicates. Live GitHub acceptance and integration into the worker remain unverified.
