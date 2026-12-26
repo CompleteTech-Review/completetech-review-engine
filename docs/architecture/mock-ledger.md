@@ -56,3 +56,22 @@ Posting synthetic reservations and usage for other mock tenants remains open in
 #462 (CTR-E14-F01-T01). The developer fixture demonstrates the use of a fixed,
 zero-cost attempt unit. The published review-unit formula (CTR-E14-F02-T01) and
 priced reservations at admission (CTR-E14-F03-T01) both build on the ledger skeleton.
+
+## Inspecting developer usage
+
+For a local developer fixture database, run:
+
+```bash
+pnpm --silent --filter @ctr/db inspect:mock-ledger <run-uuid>
+```
+
+Set `DATABASE_URL` to the local fixture database first. The command refuses production
+mode and nonlocal database targets, uses existing database permissions and tenant RLS,
+sets the fixed developer fixture tenant, and reads usage events for the supplied run in
+a read-only snapshot. It prints a JSON array ordered by event time and ID; an empty array
+can mean no event or no visible event under the database role. Numeric amounts remain
+strings to preserve precision. No HTTP endpoint or customer interface is added. Treat the
+output and database credentials as operational data. A local tunnel can point at a remote
+database, so operators must use only an intended local fixture database. The command does
+not create privileges or bypass RLS, and does not inspect other mock tenants, reservations,
+settlements or credit entries. A successful read does not prove a run was billed or settled.

@@ -241,12 +241,18 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
     devDependencies:
+      '@types/cross-spawn':
+        specifier: ^6.0.6
+        version: 6.0.6
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
       '@types/pg':
         specifier: ^8.15.5
         version: 8.23.1
+      cross-spawn:
+        specifier: ^7.1.2
+        version: 7.1.2
       tsx:
         specifier: ^4.23.16
         version: 4.23.16
@@ -1804,6 +1810,9 @@ packages:
 
   '@types/commonmark@0.27.10':
     resolution: {integrity: sha512-iEZobUnvlM+UX5fXWCmC4eQXwCs01Z8Xa1W0VjiWUF/XsNy4BHtskqJ9MyLZVMHbA0ezhyonCDqz3hMvsCm6Hg==}
+
+  '@types/cross-spawn@6.0.6':
+    resolution: {integrity: sha512-fXRhhUkG4H3TQk5dBhQ7m/JDdSNHKwR2BBia62lhwEIq9xGiQKLxd6LymNhn47SjXhsUEPmxi+PKw2OkW4LLjA==}
 
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
@@ -4558,6 +4567,10 @@ snapshots:
       assertion-error: 2.0.1
 
   '@types/commonmark@0.27.10': {}
+
+  '@types/cross-spawn@6.0.6':
+    dependencies:
+      '@types/node': 24.19.5
 
   '@types/deep-eql@4.0.2': {}
 
