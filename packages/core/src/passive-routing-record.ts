@@ -59,6 +59,31 @@ export const PassiveRoutingRecordSchema = z
     });
   });
 export type PassiveRoutingRecord = z.infer<typeof PassiveRoutingRecordSchema>;
+
+/** Complete facts for a finalized decision, supplied by the trusted routing caller. */
+export const CompleteRoutingRecordSchema = z
+  .intersection(
+    PassiveRoutingRecordSchema,
+    z.object({
+      risk: RiskLevelSchema,
+      tiers: z.record(
+        key,
+        z.string().refine((value) => value.trim().length > 0),
+      ),
+      fusionGroups: z.array(z.array(key)),
+      justification: z.string().trim().min(1),
+    }),
+  )
+  .superRefine((record, ctx) => {
+    if (record.selectedAgents.some((agent) => !Object.hasOwn(record.tiers, agent))) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['tiers'],
+        message: 'Every selected agent requires a tier',
+      });
+    }
+  });
+export type CompleteRoutingRecord = z.infer<typeof CompleteRoutingRecordSchema>;
 type Metadata = Pick<PassiveRoutingRecord, 'risk' | 'policy' | 'tiers' | 'fusionGroups'>;
 
 export function recordRoutingDecision(

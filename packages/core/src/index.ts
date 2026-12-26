@@ -425,8 +425,10 @@ export { evaluateAdditiveRouter, type AdditiveRouterInput } from './additive-rou
 
 export {
   PassiveRoutingRecordSchema,
+  CompleteRoutingRecordSchema,
   recordRoutingDecision,
   type PassiveRoutingRecord,
+  type CompleteRoutingRecord,
 } from './passive-routing-record.js';
 export {
   SPEC_TRACE_MAX_EVIDENCE,
