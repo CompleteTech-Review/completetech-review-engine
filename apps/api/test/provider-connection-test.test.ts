@@ -44,6 +44,30 @@ describe('provider connection test endpoint', () => {
     ).toBe(404);
     await app.close();
   });
+  it('keeps workflow validation separately guarded when provider tests are enabled', async () => {
+    const { app, audit, request, probe } = setup();
+    try {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/workflow-versions/validate',
+        headers: { 'x-tenant-id': tenant },
+        payload: {},
+      });
+      expect(response.statusCode).toBe(403);
+      expect(audit.writeTenant).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'workflow_validate', outcome: 'deny' }),
+        expect.any(AbortSignal),
+      );
+      expect(probe).not.toHaveBeenCalled();
+      expect((await request()).statusCode).toBe(200);
+      expect(audit.writeTenant).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'provider_connection_test', outcome: 'allow' }),
+        expect.any(AbortSignal),
+      );
+    } finally {
+      await app.close();
+    }
+  });
   it('returns only a fixed result after both permission checks and the probe', async () => {
     const h = setup();
     const response = await h.request();
