@@ -509,3 +509,9 @@ export {
   RaceWatchFindingSchema,
   buildRaceWatchPrompt,
 } from './race-watch-review.js';
+
+export {
+  RECOVERY_GUARD_MAX_EVIDENCE,
+  RecoveryGuardFindingSchema,
+  buildRecoveryGuardPrompt,
+} from './recovery-guard-review.js';
