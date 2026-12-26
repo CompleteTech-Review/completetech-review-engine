@@ -1,0 +1,158 @@
+// @vitest-environment jsdom
+// @vitest-environment-options {"url":"https://example.test/"}
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { act, type ReactElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
+import axe from 'axe-core';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import DashboardPreview from '../app/dashboard-preview/page';
+import DashboardPage from '../app/dashboard/[tenantId]/page';
+import AgentsPage from '../app/docs/agents/page';
+import ConfigurationPage from '../app/docs/configuration/page';
+import InstallPage from '../app/docs/install/page';
+import DocsLayout from '../app/docs/layout';
+import DocsIndexPage from '../app/docs/page';
+import TechWriterPage from '../app/docs/tech-writer/page';
+import RootLayout from '../app/layout';
+import HomePage from '../app/page';
+
+vi.mock('next/server', () => ({ connection: async () => undefined }));
+vi.mock('server-only', () => ({}));
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const tenant = '11111111-1111-1111-1111-111111111111';
+const repo = '22222222-2222-2222-2222-222222222222';
+let root: Root | undefined;
+
+beforeEach(() => {
+  vi.stubEnv('BILLING_MODE', 'disabled');
+});
+afterEach(async () => {
+  if (root) await act(async () => root?.unmount());
+  root = undefined;
+  localStorage.clear();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  document.body.innerHTML = '';
+});
+
+async function setup(page: ReactElement) {
+  const html = renderToStaticMarkup(await RootLayout({ children: page }));
+  document.documentElement.innerHTML = html.replace(/^<html[^>]*>|<\/html>$/g, '');
+  document.documentElement.lang = 'en';
+  document.title = 'CompleteTech Review';
+}
+
+async function audit() {
+  // jsdom has no layout or canvas; contrast requires a real browser.
+  const results = await axe.run(document, { rules: { 'color-contrast': { enabled: false } } });
+  expect(results.violations).toEqual([]);
+}
+
+const docs = [DocsIndexPage, InstallPage, ConfigurationPage, AgentsPage, TechWriterPage];
+const paths = [
+  '/',
+  '/docs',
+  '/docs/install',
+  '/docs/configuration',
+  '/docs/agents',
+  '/docs/tech-writer',
+  '/dashboard-preview',
+  '/dashboard/[tenantId]',
+];
+
+it('lists every web page so new routes need an axe fixture', () => {
+  function pages(dir: string, path = ''): string[] {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      if (entry.isDirectory()) return pages(join(dir, entry.name), `${path}/${entry.name}`);
+      return entry.name === 'page.tsx' ? [path || '/'] : [];
+    });
+  }
+  expect(pages(join(process.cwd(), 'app')).sort()).toEqual([...paths].sort());
+});
+
+it('detects a known accessibility violation', async () => {
+  await setup(
+    <main>
+      <h1>Fixture</h1>
+      <button />
+    </main>,
+  );
+  const result = await axe.run(document, { rules: { 'color-contrast': { enabled: false } } });
+  expect(result.violations.map((v) => v.id)).toContain('button-name');
+});
+
+it('audits the home page', async () => {
+  await setup(<HomePage />);
+  await audit();
+});
+
+it.each(docs)('audits a documentation page', async (Page) => {
+  await setup(
+    <DocsLayout>
+      <Page />
+    </DocsLayout>,
+  );
+  await audit();
+});
+
+it.each([undefined, 'north', 'south'])('audits the dashboard preview: %s', async (selected) => {
+  await setup(
+    await DashboardPreview({
+      searchParams: Promise.resolve(selected === undefined ? {} : { tenant: selected }),
+    }),
+  );
+  await audit();
+});
+
+it.each(['signed-out', 'ready'] as const)('audits the tenant dashboard: %s', async (state) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (state === 'signed-out') return new Response(null, { status: 401 });
+      if (url.endsWith('/session'))
+        return Response.json({
+          tenantId: tenant,
+          user: { id: '1', login: 'user' },
+          csrf: 'a'.repeat(43),
+        });
+      if (url.endsWith('/auth/repositories'))
+        return Response.json({
+          state: 'ready',
+          servedAtMs: Date.now(),
+          observedAtMs: Date.now(),
+          expiresAtMs: Date.now() + 120000,
+          repositories: [{ repositoryId: repo, fullName: 'org/repo' }],
+        });
+      return Response.json({ reviews: [] });
+    }),
+  );
+  await setup(
+    <main>
+      <h1>Loading</h1>
+    </main>,
+  );
+  document.body.innerHTML = '<div id="mount"></div>';
+  root = createRoot(document.getElementById('mount')!);
+  const page = await DashboardPage({ params: Promise.resolve({ tenantId: tenant }) });
+  await act(async () => {
+    root?.render(page);
+  });
+  expect(document.body.textContent).toContain(
+    state === 'ready' ? 'Your repositories' : 'Sign in to continue',
+  );
+  await audit();
+  if (state === 'ready') {
+    const button = [...document.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Show reviews'),
+    )!;
+    await act(async () => {
+      button.click();
+    });
+    expect(document.body.textContent).toContain('No reviews available.');
+    await audit();
+  }
+});
