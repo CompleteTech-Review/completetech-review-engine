@@ -290,6 +290,16 @@ describe.skipIf(!enabled)('pool and tier metadata in PostgreSQL', () => {
     const firstRow = { ...first, modelId, modelVersion: 1 };
     expect(await history()).toEqual([firstRow]);
     await store.registerTierMapping(a, second);
+    expect(await store.getTierMapping(a, { id: mapping, version: 1 })).toEqual({
+      ...first,
+      members: [{ modelId, modelVersion: 1 }],
+    });
+    expect(await store.getTierMapping(a, { id: mapping, version: 2 })).toEqual({
+      ...second,
+      members: [{ modelId: secondModelId, modelVersion: 1 }],
+    });
+    expect(await store.getTierMapping(b, { id: mapping, version: 1 })).toBeNull();
+    expect(await store.getTierMapping(a, { id: mapping, version: 3 })).toBeNull();
     expect(await history()).toEqual([
       firstRow,
       { ...second, modelId: secondModelId, modelVersion: 1 },

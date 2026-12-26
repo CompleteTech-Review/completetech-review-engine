@@ -498,6 +498,23 @@ membership order is provenance and must not be used to infer fallback order. Thi
 validator does not select or invoke a model. Scheduled probes and actual selection
 remain open under #329.
 
+### Tier mapping readback and remaining scope (Refs #335)
+
+`getTierMapping` reads one explicit mapping version and its ordered exact pool
+members under the checked tenant transaction. It returns null for an absent
+version. The five requested labels can be stored as opaque keys; existing
+immutable mappings and pool members retain their version history. This readback
+is metadata, not an approval, model selection, or invocation authorization.
+
+Issue #335 remains incomplete: the schema does not identify organization,
+repository or agent scope, establish the five effective assignments, or record
+an actor and audited change for a mapping. A pool member need not be enabled or
+approved. The owner must establish the applicable scope, inheritance and approval
+policy and actual approved assignments; engineering must integrate those decisions
+with authorized, atomic audit recording and validation. No live approval or
+production assignment is asserted. The original sections 9, 10 and 26 remain
+unrecovered; comparison requires the owner to provide or authorize the source.
+
 ## Adapter response validation
 
 The registry snapshots the adapter's response fields and token counts before checking
