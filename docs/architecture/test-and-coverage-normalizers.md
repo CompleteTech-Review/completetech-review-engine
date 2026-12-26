@@ -176,3 +176,21 @@ All failures throw `NormalizationError` with a typed `reason`: `invalid_input`
 (bad UTF-8 or malformed XML), `size_limit`, `depth_limit`, `invalid_provenance`,
 `unsupported_format` (wrong root element or unknown coverage format),
 `invalid_junit`, `invalid_coverage` or `invalid_changed_lines`.
+
+## Tier 1 integration boundary
+
+For #898, main already has the JUnit, LCOV, Cobertura and Vitest JSON
+normalizers and the engine ingestion path above. The offline runtime tests cover
+Tier 1 JUnit and LCOV reports, including a failed test and an uncovered changed
+line, and reject malformed reports before metadata reservation, key generation
+or object access. This demonstrates normalization before this engine's encrypted
+object storage, not normalization before a companion Action upload. The caller
+supplies the tier and is responsible for verifying execution and authorization.
+
+The customer-CI runner and its data-declared adapter registry are a separate
+prerequisite (#609); this repository's pure parsers do not run customer tools.
+Build and type-check execution adapters and their result contracts are not present.
+The companion Action upload integration is separate work; its supported runner,
+identity, immutable-head binding and failure behavior still need end-to-end
+verification. The original §6A table remains unavailable, so the owner must recover
+or identify the authoritative tool list before complete coverage can be assessed.
