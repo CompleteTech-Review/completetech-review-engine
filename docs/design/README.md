@@ -54,3 +54,27 @@ establish approval or verify the unavailable original §19 sources.
   original specification, figures, and Brand Standard v2. The replacement
   contract above records the bounded recovery search. Neither approves these
   illustrations as original product designs.
+
+## Design token and contrast baseline
+
+Issue #835 calls for colors, type and spacing from `ct-std-v1` and for light
+and dark themes with sufficient contrast. The source register lists Brand
+Standard v2 as unavailable; `ct-std-v1` is not present either. Their relationship
+and values cannot be established from the issue or the checked-in assets. The
+existing colors, system fonts and spacing are implementation choices, not
+verified brand tokens. The design owner must provide the applicable standards,
+clarify which version governs, and review the resulting token mapping.
+
+Main already provides light and dark system-preference colors for the public
+shell in `apps/web/app/globals.css`. The focused test
+`apps/web/test/theme-contrast.test.ts` checks its ink, muted and accent text
+against paper in both themes using the WCAG relative luminance formula and the
+4.5:1 normal-text threshold. This proves only those six solid-color pairs, not
+all rendered text, blended surfaces, controls or focus indicators. The tenant
+dashboard has a separate light-only palette in its CSS module; it does not yet
+provide a dark theme. The existing styles do not establish either acceptance
+criterion for the dashboard. Once the design owner supplies the standard,
+engineering must implement and verify both dashboard themes against its actual
+uses, including text and non-text contrast, and complete browser and manual
+accessibility review. No owner approval or full WCAG conformance is implied by
+the baseline test.
