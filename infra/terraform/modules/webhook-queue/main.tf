@@ -49,7 +49,7 @@ resource "aws_sqs_queue_redrive_policy" "source" {
 
 resource "aws_cloudwatch_metric_alarm" "dlq_visible" {
   alarm_name          = "${var.environment}-${var.queue_name}-dlq-visible"
-  alarm_description   = "Visible messages in the webhook dead-letter queue"
+  alarm_description   = "Visible messages in the webhook dead-letter queue. Runbook: https://github.com/CompleteTech-Review/completetech-review-engine/blob/main/docs/operations/webhook-queue.md#alarm-and-response"
   namespace           = "AWS/SQS"
   metric_name         = "ApproximateNumberOfMessagesVisible"
   dimensions          = { QueueName = aws_sqs_queue.dlq.name }
