@@ -11,7 +11,7 @@ several agents (for example, a verifier citing the same completion as the primar
 The vote's `review_run_agent_id` and `agent_manifest_id` remain the authoritative
 exact-call identity, so the invocation link does not widen the run boundary.
 
-The database tests pin this decision:
+The regression cases in `packages/db/test/migrations.test.ts` pin this decision:
 
 - a vote linked to an invocation from another review run is rejected;
 - a vote linked to an invocation whose `review_run_id` is null is rejected;
@@ -19,6 +19,18 @@ The database tests pin this decision:
   accepted;
 - an invocation linked to a retained vote cannot be deleted or moved to another or a
   null review run while that vote remains.
+
+The same migration test identifies the owning-manifest mismatch explicitly and rejects
+the finding when its claimed manifest does not own its run agent.
+
+## Pipeline status
+
+The observed mock path persists findings and evidence through the normalized finding
+store. `apps/worker/test/support/observed-mock-owned.mjs` checks those rows and asserts
+that the path creates zero votes; it also exercises retry and rollback. The mock role
+has no vote write grant. This is partial pipeline coverage, not an M1 model vote writer.
+The M1 runtime must produce and persist actual votes before the full pipeline criterion
+is met.
 
 ## Decision input correspondence
 
@@ -65,4 +77,10 @@ change the canonical finding or the vote summaries.
 Findings, evidence, votes, resolution events and consensus decisions use
 `ON DELETE RESTRICT` so history survives. A tenant with retained history cannot be hard
 deleted until a retention/purge path exists; the tenant-deletion test asserts the finding
-to tenant RESTRICT edge directly, separately from the ledger append-only guard.
+to tenant RESTRICT edge directly, separately from the ledger append-only guard. That
+case also deletes an empty control tenant in `packages/db/test/migrations.test.ts`.
+
+[ADR 0013](../adr/0013-history-table-retention-and-purge.md) defines the engineering
+retention and archive-before-purge contract. Its purge implementation, restricted role,
+archive and hold mechanisms remain separate work under #986; owner and legal
+confirmation of applicable retention floors is required before production activation.
