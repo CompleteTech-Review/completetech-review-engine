@@ -231,6 +231,8 @@ export {
   buildPlatformScoutPrompt,
 } from './platform-scout.js';
 
+export { planMergeGroupReview, type MergeGroupReviewInput } from './merge-group-plan.js';
+
 export {
   LOCALE_GUARD_FINDING_TYPES,
   LocaleGuardFindingSchema,
