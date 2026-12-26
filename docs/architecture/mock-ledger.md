@@ -33,6 +33,26 @@ This applies to new receipts for the reserved developer fixture only. Historical
 receipts are not backfilled, since an old receipt does not establish this posting
 contract. Other mock tenants lack a provisioned reservation contract and continue
 without these events. Reconciliation, reservation settlement, refunds, production
-quota and cost accounting, and complete #462 acceptance across all mock runs remain
-separate work. The migration rollback removes the trigger and function but retains
-existing immutable events; stopping admission first avoids mixed-version posting.
+quota and cost accounting remain separate work. The migration rollback removes the
+trigger and function but retains existing immutable events. Stopping admission first
+avoids mixed-version posting.
+
+## Acceptance evidence for #462
+
+| Criterion                             | State on main                                                             | Evidence                                                                                                                                                          |
+| ------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entries are append-only               | Met. Updates, deletes and truncation are rejected by triggers.            | `ledger-schema.pg.test.ts` (PostgreSQL behavior); `ledger-append-only-contract.test.ts` (offline source shapes).                                                  |
+| Mock runs post reservations and usage | Met for the reserved developer fixture only. Open for other mock tenants. | `snapshot-admission.integration.test.ts` (fixture admission, reservation and usage); `mock-ledger.test.mjs` (worker posting and replay); both require PostgreSQL. |
+
+The offline test inspects active migration source for the expected guard and
+posting trigger definitions, function bindings, fixture tenant, run-bound
+reservation lookup, and the usage INSERT's column-to-value mapping. It scans
+later forward migrations for common changes to these triggers and functions,
+including literal SQL passed to EXECUTE or EXECUTE format. Quoted documentation
+is ignored. The PostgreSQL suites verify trigger execution and transaction
+behavior, including SQL assembled at runtime.
+
+Posting synthetic reservations and usage for other mock tenants remains open in
+#462 (CTR-E14-F01-T01). The developer fixture demonstrates the use of a fixed,
+zero-cost attempt unit. The published review-unit formula (CTR-E14-F02-T01) and
+priced reservations at admission (CTR-E14-F03-T01) both build on the ledger skeleton.
