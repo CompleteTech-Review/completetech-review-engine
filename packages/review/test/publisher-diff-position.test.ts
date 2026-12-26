@@ -93,6 +93,7 @@ describe('supported dry-run composition with snapshot positions', () => {
     expect(rendered.check).toEqual(payload.check);
     expect(rendered.noiseBudget).toEqual(payload.noiseBudget);
   });
+
   it('routes explicit old-side multi-line coordinates through the supported composer', async () => {
     const base = await result();
     const ctx = context();
