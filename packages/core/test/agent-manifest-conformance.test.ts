@@ -66,6 +66,21 @@ describe('illustrative V1 manifest inventory', () => {
       ).toEqual(['agent-a.v1.json', 'agent-new.v1.json', 'agent-z.v1.json']);
     });
   });
+  it('inspects each validated inventory member while enforcing exact membership', () => {
+    withInventory((dir) => {
+      put(dir, 'agent-a.v1.json', example);
+      const inspected: Array<[string, unknown]> = [];
+      expect(
+        validateInventory(dir, ['agent-a.v1.json'], validators, (name, value) => {
+          inspected.push([name, value]);
+        }),
+      ).toEqual(['agent-a.v1.json']);
+      expect(inspected).toEqual([['agent-a.v1.json', example]]);
+      expect(() => validateInventory(dir, ['agent-b.v1.json'], validators)).toThrow(
+        'agent inventory mismatch',
+      );
+    });
+  });
   it('inspects each valid expected manifest after validating the inventory', () => {
     withInventory((dir) => {
       put(dir, 'agent-b.v1.json', example);
