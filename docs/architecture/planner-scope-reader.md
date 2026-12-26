@@ -1,0 +1,5 @@
+# Reading a sealed planner scope
+
+`readPlannerScope` accepts a tenant database and an already authorized tenant, repository, session and exact draft version. The caller must verify access before invoking it; this operation does not enforce HTTP permissions or resolve identity. It returns the retained draft ID, session ID, version, content hash and structured projection, or null when that exact scope is missing, unsealed, in another repository or inaccessible to the tenant. Database failures propagate. No current-version lookup is used, so earlier sealed versions remain readable.
+
+The single tenant-scoped query joins the session, draft, scope and seal. Migration 0059 binds the seal to the immutable preview bytes and complete structured projection, and prevents subsequent child changes. The reader returns those sealed JSON bytes as a parsed projection; a manual preview without a structured scope and seal is unavailable. A seal is not evidence of publication, approval, verifier success or permission to write. Interview history, session authorization, and Markdown rendering are outside this operation.
