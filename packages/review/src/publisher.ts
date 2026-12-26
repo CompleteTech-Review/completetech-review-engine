@@ -75,6 +75,8 @@ export interface InlineComment extends DiffPosition {
   readonly body: string;
 }
 
+type Suggestion = { readonly expected: string; readonly replacement: string };
+
 export interface DiffPositionContext {
   readonly snapshot: DiffPositionSnapshot;
   /**
@@ -84,10 +86,7 @@ export interface DiffPositionContext {
    * escapes, including parentheses, brackets and braces. A rejected candidate
    * leaves the ordinary finding comment intact when its position is valid.
    */
-  readonly suggestions?: ReadonlyMap<
-    number,
-    { readonly expected: string; readonly replacement: string }
-  >;
+  readonly suggestions?: ReadonlyMap<number, Suggestion>;
   /** Finding occurrence indexes avoid ambiguous routing when IDs are duplicated. */
   readonly ranges?: readonly {
     readonly findingIndex: number;
@@ -234,6 +233,102 @@ function renderSuggestion(
   return '\n\n```suggestion\n' + (replacement === '' ? '' : replacement + '\n') + '```';
 }
 
+function snapshotFindings(findings: readonly Finding[]): Finding[] {
+  return findings.map((finding) => ({
+    id: finding.id,
+    fingerprint: finding.fingerprint,
+    agentId: finding.agentId,
+    title: finding.title,
+    body: finding.body,
+    severity: finding.severity,
+    evidenceLevel: finding.evidenceLevel,
+    confidence: finding.confidence,
+    file: finding.file,
+    line: finding.line,
+    status: finding.status,
+    headSha: finding.headSha,
+  }));
+}
+
+function snapshotPolicy({ values, provenance, layers }: ResolvedPolicy): ResolvedPolicy {
+  const { allowedProviders } = values;
+  const capturedValues: ResolvedPolicy['values'] = {
+    minimumEvidenceLevel: values.minimumEvidenceLevel,
+    minimumSeverity: values.minimumSeverity,
+    minimumConfidence: values.minimumConfidence,
+    maxInlineComments: values.maxInlineComments,
+    requireVerifier: values.requireVerifier,
+    requireDataIsolation: values.requireDataIsolation,
+    mandatoryAgents: [...values.mandatoryAgents],
+    allowedProviders: allowedProviders === null ? null : [...allowedProviders],
+    maxReviewUnits: values.maxReviewUnits,
+  };
+  const fields = Object.keys(capturedValues) as (keyof typeof capturedValues)[];
+  return {
+    values: capturedValues,
+    provenance: Object.fromEntries(
+      fields.map((field) => [field, provenance[field]]),
+    ) as ResolvedPolicy['provenance'],
+    layers: layers.map(({ scope, version }) => ({ scope, version })),
+  };
+}
+
+type NoiseBudgetInput = Pick<
+  MockReviewResult,
+  'repository' | 'pullRequestNumber' | 'headSha' | 'policy' | 'instructionAssessment'
+>;
+
+type ReviewSnapshot = ReturnType<typeof snapshotReviewResult>;
+
+function snapshotReviewResult(result: MockReviewResult) {
+  const { tenantId, repository, pullRequestNumber, headSha, runId } = result;
+  const { fingerprintIdentity } = result;
+  const capturedIdentity = fingerprintIdentity
+    ? { algorithm: fingerprintIdentity.algorithm, anchorCodec: fingerprintIdentity.anchorCodec }
+    : null;
+  const { instructionAssessment } = result;
+  const { state, requiresHuman, specialistResults } = result.workflowState;
+  const specialists = specialistResults.map(({ agentId, required, status }) => ({
+    agentId,
+    required,
+    status,
+  }));
+  const { blocking, outcome, evaluations, mandatoryTools } = result.decision;
+  const { key, version } = result.execution.agent;
+  return {
+    tenantId,
+    repository,
+    pullRequestNumber,
+    headSha,
+    runId,
+    fingerprintIdentity: capturedIdentity,
+    ...(instructionAssessment === undefined
+      ? {}
+      : {
+          instructionAssessment: {
+            sourceKind: instructionAssessment.sourceKind,
+            file: instructionAssessment.file,
+            headSha: instructionAssessment.headSha,
+            producer: instructionAssessment.producer,
+            version: instructionAssessment.version,
+            findingIds: [...instructionAssessment.findingIds],
+          },
+        }),
+    findings: snapshotFindings(result.findings),
+    policy: snapshotPolicy(result.policy),
+    agent: { key, version },
+    decision: { blocking, outcome },
+    blockingFindingPresent: evaluations.some((evaluation) => evaluation.blocking),
+    requiredWorkAffected:
+      specialists.some((specialist) => specialist.required && specialist.status !== 'completed') ||
+      mandatoryTools.some((tool) => tool.required && tool.status !== 'passed'),
+    lifecycleEvents: planLifecycleEvents(result.lifecycles),
+    workflowState: { state, requiresHuman, specialistResults: specialists },
+    reviewEventPolicy: result.reviewEventPolicy,
+    failureMode: result.failureMode,
+  };
+}
+
 /**
  * Apply the resolved policy thresholds and the inline-comment budget. Findings below
  * the evidence/severity/confidence floor, and findings beyond `maxInlineComments`,
@@ -250,31 +345,44 @@ export function applyNoiseBudget(
   result: MockReviewResult,
   context?: DiffPositionContext,
 ): BudgetedFindings {
+  return selectNoiseBudget(result, snapshotFindings(result.findings), context).budgeted;
+}
+
+function indexDiffRanges(ranges: DiffPositionContext['ranges'], findingCount: number) {
+  const byIndex = new Map<number, { side: DiffSide; startLine: number | undefined } | null>();
+  if (ranges === undefined) return byIndex;
+  if (!Array.isArray(ranges)) return null;
+  const count = ranges.length;
+  if (count > findingCount) return null;
+  for (let index = 0; index < count; index++) {
+    const range = ranges[index];
+    if (!range || typeof range !== 'object') return null;
+    const { findingIndex, side, startLine } = range;
+    if (
+      !Number.isSafeInteger(findingIndex) ||
+      findingIndex < 0 ||
+      findingIndex >= findingCount ||
+      (side !== 'LEFT' && side !== 'RIGHT') ||
+      (startLine !== undefined && (!Number.isSafeInteger(startLine) || startLine <= 0))
+    )
+      return null;
+    byIndex.set(findingIndex, byIndex.has(findingIndex) ? null : { side, startLine });
+  }
+  return byIndex;
+}
+
+function selectNoiseBudget(
+  result: NoiseBudgetInput,
+  findings: readonly Finding[],
+  context?: DiffPositionContext,
+  history?: ReadonlySet<string>,
+): { budgeted: BudgetedFindings; fingerprints: readonly string[] } {
   const { values } = result.policy;
-  const ranges = context?.ranges === undefined ? [] : context.ranges;
-  const validRanges =
-    Array.isArray(ranges) &&
-    ranges.length <= result.findings.length &&
-    ranges.every(
-      (range) =>
-        range &&
-        typeof range === 'object' &&
-        Number.isSafeInteger(range.findingIndex) &&
-        range.findingIndex >= 0 &&
-        range.findingIndex < result.findings.length &&
-        (range.side === 'LEFT' || range.side === 'RIGHT') &&
-        (range.startLine === undefined ||
-          (Number.isSafeInteger(range.startLine) && range.startLine > 0)),
-    );
-  const resolve = createDiffPositionResolver(validRanges ? context?.snapshot : undefined, result);
-  const byIndex = new Map<number, NonNullable<DiffPositionContext['ranges']>[number] | null>();
-  if (validRanges)
-    for (const range of ranges) {
-      byIndex.set(range.findingIndex, byIndex.has(range.findingIndex) ? null : range);
-    }
+  const { maxInlineComments } = values;
+  const byIndex = indexDiffRanges(context?.ranges, findings.length);
+  const resolve = createDiffPositionResolver(byIndex ? context?.snapshot : undefined, result);
   const positionFor = (finding: Finding, index: number) => {
-    if (!validRanges) return null;
-    const range = byIndex.get(index);
+    const range = byIndex?.get(index);
     if (range === null) return null;
     return resolve({
       file: finding.file,
@@ -288,8 +396,12 @@ export function applyNoiseBudget(
         : {}),
     });
   };
-  const ranked = result.findings
-    .map((finding, index) => ({ finding, index, position: positionFor(finding, index) }))
+  const positioned = findings.map((finding, index) => ({
+    finding,
+    index,
+    position: positionFor(finding, index),
+  }));
+  const ranked = positioned
     .filter(
       ({ finding, position }) =>
         position !== null &&
@@ -311,33 +423,46 @@ export function applyNoiseBudget(
       return id !== 0 ? id : left.index - right.index;
     });
 
-  const selected = ranked.slice(0, values.maxInlineComments);
+  const seen = new Set(history);
+  const selected = (
+    history
+      ? ranked.filter(({ finding: { fingerprint } }) => {
+          if (seen.has(fingerprint)) return false;
+          seen.add(fingerprint);
+          return true;
+        })
+      : ranked
+  ).slice(0, maxInlineComments);
   const selectedIndexes = new Set(selected.map(({ index }) => index));
+  const fingerprints = selected.map(({ finding }) => finding.fingerprint);
   const inline = selected.map(({ finding, index, position }) => {
     const title = sanitizePublishedText(finding.title, { maxLength: 500 });
     const text = sanitizePublishedText(finding.body);
-    const suggestion = renderSuggestion(context, index, position!, resolve.contentFor);
+    const suffix = renderSuggestion(context, index, position!, resolve.contentFor);
     return {
       finding,
       comment: {
         ...position!,
-        body: `**${finding.severity.toUpperCase()} · ${finding.evidenceLevel}**\n\n${title}\n\n${text}${suggestion}`,
+        body: `**${finding.severity.toUpperCase()} · ${finding.evidenceLevel}**\n\n${title}\n\n${text}${suffix}`,
       },
     };
   });
 
   // Partition by occurrence, not by ID set: duplicate IDs must leave exactly the
   // unselected occurrences in the summary, even when their eligibility differs.
-  const summary = result.findings.filter((_, index) => !selectedIndexes.has(index));
+  const summary = findings.filter((_, index) => !selectedIndexes.has(index));
 
   return {
-    inline,
-    summary,
-    budget: {
-      maxInlineComments: values.maxInlineComments,
-      evaluated: result.findings.length,
-      inlineFindingIds: selected.map(({ finding }) => finding.id),
-      summaryFindingIds: summary.map((finding) => finding.id),
+    fingerprints,
+    budgeted: {
+      inline,
+      summary,
+      budget: {
+        maxInlineComments,
+        evaluated: findings.length,
+        inlineFindingIds: selected.map(({ finding }) => finding.id),
+        summaryFindingIds: summary.map((finding) => finding.id),
+      },
     },
   };
 }
@@ -365,9 +490,8 @@ function completionFor(state: WorkflowState): ReviewCompletion {
   }
 }
 
-function decisionLabel(result: MockReviewResult): string {
-  const blockingFinding = result.decision.evaluations.some((evaluation) => evaluation.blocking);
-  const blockerSuffix = blockingFinding ? '; blocking findings present' : '';
+function decisionLabel(result: ReviewSnapshot): string {
+  const blockerSuffix = result.blockingFindingPresent ? '; blocking findings present' : '';
   if (result.workflowState.state === 'incomplete') {
     return `incomplete — required work is missing, skipped, or inconsistent${blockerSuffix}`;
   }
@@ -385,15 +509,15 @@ function decisionLabel(result: MockReviewResult): string {
     : 'non-blocking';
 }
 
-function renderReviewBody(result: MockReviewResult, budgeted: BudgetedFindings): string {
+function renderReviewBody(result: ReviewSnapshot, budgeted: BudgetedFindings): string {
   const repository = sanitizePublishedText(result.repository, {
     maxLength: 200,
     singleLine: true,
   });
-  const agent = sanitizePublishedText(
-    `${result.execution.agent.key}@${result.execution.agent.version}`,
-    { maxLength: 200, singleLine: true },
-  );
+  const agent = sanitizePublishedText(`${result.agent.key}@${result.agent.version}`, {
+    maxLength: 200,
+    singleLine: true,
+  });
   const policy =
     result.policy.layers
       .map(
@@ -468,6 +592,23 @@ function plannedPublicationOccurredAt(lifecycle: FindingLifecycle, nowMs: number
   return new Date(plannedMs).toISOString();
 }
 
+function planLifecycleEvents(lifecycles: readonly FindingLifecycle[]): ResolutionEvent[] {
+  const plannedAtMs = new Date().getTime();
+  return lifecycles.flatMap((lifecycle) => {
+    if (lifecycle.state !== 'confirmed') {
+      return [];
+    }
+    const published = applyPublicationSignal(lifecycle, {
+      published: true,
+      actorType: 'github_app',
+      actorId: 'ctr-app',
+      reason: 'Review payload prepared for publication.',
+      occurredAt: plannedPublicationOccurredAt(lifecycle, plannedAtMs),
+    });
+    return published.events.slice(lifecycle.events.length);
+  });
+}
+
 /**
  * Render the exact review and check payload a publisher would send, without sending
  * it. `writes` is deliberately empty and typed as `never[]` so a dry run cannot claim
@@ -486,6 +627,19 @@ export function renderDryRunPayload(
   context?: DiffPositionContext,
   options?: Readonly<{ previewPerAgentChecks?: boolean }>,
 ): DryRunPayload {
+  return renderSelectedPayload(
+    snapshotReviewResult(result),
+    context,
+    options?.previewPerAgentChecks === true,
+  ).payload;
+}
+
+function renderSelectedPayload(
+  result: ReviewSnapshot,
+  context?: DiffPositionContext,
+  previewPerAgentChecks = false,
+  history?: ReadonlySet<string>,
+): { payload: DryRunPayload; postedOnSuccess: readonly string[] } {
   assertPublicationIdentity({ runId: result.runId, headSha: result.headSha });
   if (!Number.isSafeInteger(result.pullRequestNumber) || result.pullRequestNumber <= 0) {
     throw new Error('invalid pull request number');
@@ -499,13 +653,9 @@ export function renderDryRunPayload(
       throw new Error('invalid finding line');
     }
   }
-  const budgeted = applyNoiseBudget(result, context);
+  const { budgeted, fingerprints } = selectNoiseBudget(result, result.findings, context, history);
   const body = renderReviewBody(result, budgeted);
   assertReviewBodyWithinLimit(body);
-  const requiredWorkAffected =
-    result.workflowState.specialistResults.some(
-      (specialist) => specialist.required && specialist.status !== 'completed',
-    ) || result.decision.mandatoryTools.some((tool) => tool.required && tool.status !== 'passed');
   // The core workflow guard forces `incomplete` when the aggregate decision is non-approved
   // and no specific signal explains it. Optional work never changes the aggregate, so it
   // cannot explain that state: an optional entry must not lift the conservative fallback.
@@ -513,10 +663,8 @@ export function renderDryRunPayload(
   const unexplainedNonApproved =
     result.workflowState.state === 'incomplete' &&
     (result.decision.blocking || result.decision.outcome !== 'non_blocking');
-  const mandatoryAgentAffected = requiredWorkAffected || unexplainedNonApproved;
-  const blockingFindingPresent = result.decision.evaluations.some(
-    (evaluation) => evaluation.blocking,
-  );
+  const mandatoryAgentAffected = result.requiredWorkAffected || unexplainedNonApproved;
+  const { blockingFindingPresent } = result;
   const mapping = mapWorkflowStateToCheck({
     state: result.workflowState.state,
     failureMode: result.failureMode,
@@ -536,7 +684,7 @@ export function renderDryRunPayload(
           : result.workflowState.state === 'disputed'
             ? `Disputed; human decision required${blockerSuffix}`
             : result.decision.blocking
-              ? `${result.findings.length} finding(s); blocking decision`
+              ? `${budgeted.budget.evaluated} finding(s); blocking decision`
               : 'No blocking findings';
   const incompleteOrFailed = completion === 'incomplete' || completion === 'failed';
   const failOpenOverride =
@@ -562,7 +710,7 @@ export function renderDryRunPayload(
     blocking: mapping.blocking,
     requiresHuman: result.workflowState.requiresHuman,
     findings: {
-      total: result.findings.length,
+      total: budgeted.budget.evaluated,
       inline: budgeted.inline.length,
       summaryOnly: budgeted.summary.length,
     },
@@ -572,21 +720,6 @@ export function renderDryRunPayload(
     failureMode: mapping.requestedFailureMode,
     effectiveFailureMode: mapping.effectiveFailureMode,
   };
-  const plannedAtMs = new Date().getTime();
-  const lifecycleEvents = result.lifecycles.flatMap((lifecycle) => {
-    if (lifecycle.state !== 'confirmed') {
-      return [];
-    }
-    const published = applyPublicationSignal(lifecycle, {
-      published: true,
-      actorType: 'github_app',
-      actorId: 'ctr-app',
-      reason: 'Review payload prepared for publication.',
-      occurredAt: plannedPublicationOccurredAt(lifecycle, plannedAtMs),
-    });
-    return published.events.slice(lifecycle.events.length);
-  });
-
   const payload: DryRunPayload = {
     dryRun: true,
     fingerprintIdentity: result.fingerprintIdentity ?? null,
@@ -603,7 +736,7 @@ export function renderDryRunPayload(
     failureMode: mapping.requestedFailureMode,
     effectiveFailureMode: mapping.effectiveFailureMode,
     summary,
-    lifecycleEvents,
+    lifecycleEvents: result.lifecycleEvents,
     review: {
       event: reviewEvent,
       commit_id: result.headSha,
@@ -621,7 +754,7 @@ export function renderDryRunPayload(
         text: body,
       },
     },
-    ...(options?.previewPerAgentChecks === true
+    ...(previewPerAgentChecks
       ? {
           perAgentCheckPreviews: result.workflowState.specialistResults
             .filter((specialist) => specialist.status === 'completed')
@@ -635,7 +768,68 @@ export function renderDryRunPayload(
     writes: [],
   };
   parsePublicationOutputs(payload);
-  return payload;
+  return { payload, postedOnSuccess: fingerprints };
+}
+
+/** Caller-asserted history for an offline preview, scoped to one pull request and codec. */
+export interface PostedFingerprintHistory {
+  readonly tenantId: string;
+  readonly repository: string;
+  readonly pullRequestNumber: number;
+  readonly fingerprintIdentity: { readonly algorithm: string; readonly anchorCodec: string };
+  readonly fingerprints: readonly string[];
+}
+
+function assertPostedFingerprintScope(snapshot: ReviewSnapshot, history: PostedFingerprintHistory) {
+  const { algorithm, anchorCodec } = snapshot.fingerprintIdentity ?? {};
+  const { tenantId, repository, pullRequestNumber, fingerprintIdentity } = history;
+  if (
+    typeof algorithm !== 'string' ||
+    !algorithm ||
+    typeof anchorCodec !== 'string' ||
+    !anchorCodec ||
+    typeof tenantId !== 'string' ||
+    !tenantId ||
+    tenantId !== snapshot.tenantId ||
+    typeof repository !== 'string' ||
+    repository.toLowerCase() !== snapshot.repository.toLowerCase() ||
+    pullRequestNumber !== snapshot.pullRequestNumber ||
+    fingerprintIdentity?.algorithm !== algorithm ||
+    fingerprintIdentity.anchorCodec !== anchorCodec
+  )
+    throw new Error('invalid posted fingerprint history');
+}
+
+function materializePostedFingerprints(
+  snapshot: ReviewSnapshot,
+  history: PostedFingerprintHistory,
+) {
+  assertPostedFingerprintScope(snapshot, history);
+  const historyFingerprints = history.fingerprints;
+  const fingerprints = Array.isArray(historyFingerprints) ? Array.from(historyFingerprints) : null;
+  if (
+    fingerprints === null ||
+    fingerprints.some((fingerprint) => typeof fingerprint !== 'string' || !fingerprint) ||
+    snapshot.findings.some(({ fingerprint }) => typeof fingerprint !== 'string' || !fingerprint)
+  )
+    throw new Error('invalid posted fingerprint history');
+  return new Set(fingerprints);
+}
+
+/** Plan only: postedOnSuccess is not a receipt and must not be recorded on failure. */
+export function planReviewWithPostedFingerprints(
+  result: MockReviewResult,
+  context: DiffPositionContext | undefined,
+  history: PostedFingerprintHistory,
+): { readonly payload: DryRunPayload; readonly postedOnSuccess: readonly string[] } {
+  const copied = structuredClone({ result, context, history });
+  const snapshot = snapshotReviewResult(copied.result);
+  return renderSelectedPayload(
+    { ...snapshot, reviewEventPolicy: 'comment_only' },
+    copied.context,
+    false,
+    materializePostedFingerprints(snapshot, copied.history),
+  );
 }
 
 /** Compose the v1 COMMENT-only artifact; state-driven events are preview-only. */
