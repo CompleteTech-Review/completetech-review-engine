@@ -91,8 +91,8 @@ ties. It starts each shard with a file, then gives the next file to the shard
 with less estimated work. The first shard carries an extra 22 worker-seconds
 for about 11 seconds of serial verification and smoke steps at two workers.
 Both jobs compute the same partition from the discovered files. The timing
-table supplies weights only. The owned PostgreSQL suite keeps the default
-Vitest partition and separate verification phases.
+table supplies weights only. The owned PostgreSQL suite uses its own duration
+table and separate verification phases, described below.
 
 The service suites preserve `DATABASE_URL` and `DB_TESTS_REQUIRED=1`, with
 `CTR_FIXTURE_TESTS` absent. File completeness does not imply that optional assertion
@@ -165,6 +165,26 @@ fallback for six newer tests.
 These command totals were observed using the previous weights. The new
 weights change the partition from 56 files per shard to 57 on the first and
 55 on the second. Host speed, scheduling and serial checks can still differ.
+
+### Issue #1481 verification status
+
+The duration-weighted service and owned partitions, timing tables, and offline
+dispatch proof were already present on main. The direct and finite-send durable
+ingress jobs are separate integration paths, not the owned database shard pair.
+The reweighting added no jobs or workers; this does not by itself prove that
+hosted billed minutes stayed unchanged.
+
+The issue's hosted observations include [the reweighting PR run](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/51711287776),
+where owned jobs took 149 and 155 seconds, and [its main run](https://github.com/CompleteTech-Review/completetech-review-engine/actions/runs/51711820254),
+where they took 182 and 140 seconds. These are individual job durations, not a
+controlled estimate of merge-wait savings. The issue also records that Phase 7
+on `b88b4e48` using the original audit and one PR sample returned
+`baseline-unavailable`. Later observed PR runs had other jobs on the critical
+path; they do not establish the proposed 40–60 second saving per merge.
+
+The CI maintainers still need a usable, comparable hosted baseline and Phase 7
+verification on a rebalancing PR, including overall PR wall time and billed
+runner minutes. An offline selection proof cannot supply those measurements.
 
 Successful sharded `verify:owned` commands print one
 `CTR_OWNED_FILE_MS_V1` line after cleanup. Each pair contains a file ID
