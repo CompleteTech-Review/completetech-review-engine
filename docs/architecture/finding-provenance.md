@@ -47,6 +47,30 @@ The PostgreSQL integration test exercises a persisted vote through
 produce votes. The M1 gateway/agent runtime's persisted mandatory-tool results and vote
 producer remain open work; the caller must supply mandatory-tool status separately.
 
+## Runtime handoff still needed
+
+The existing decision-path test is
+[`normalized-findings.pg.test.ts`](../../packages/db/test/normalized-findings.pg.test.ts):
+it inserts a vote, reads it with the bound reader and checks the decision's
+per-finding summary. It also checks mismatched bindings and an empty authorized
+vote set. This establishes the row mapping and bounded integration, not a live
+runtime handoff.
+
+Migration 0054 defines `tool_executions`, scoped to a tenant, run and head, but
+its terminal statuses are `completed` and `failed`. It does not record whether a
+tool is mandatory or whether a completed execution passed the policy's check.
+There is no runtime reader or producer for these rows in the current tree. The
+decision contract instead needs a required-tool roster and `passed`, `failed`,
+`missing` or `skipped` for each tool. Treating `completed` as `passed`, or an
+empty result set as proof that no tools were required, would invent facts.
+
+The M1 runtime owners must supply the producer and an authorized, run-bound
+handoff of actual tool outcomes and votes to the decision caller, including how
+required tools and absent results are determined. Database operators must
+provision the restricted vote-reader role for production. An integration test
+of that real path remains necessary once those pieces exist; the fixture test
+above does not prove execution or production grants.
+
 ## Duplicate findings
 
 Findings that share a fingerprint are the same review item seen by more than one model
