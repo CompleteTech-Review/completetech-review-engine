@@ -92,6 +92,31 @@ describe('unregistered catalog seam with synthetic trusted ports', () => {
     ]);
     expect(JSON.stringify(vi.mocked(a.ports.audit).mock.calls)).not.toContain('secret');
   });
+  it('requires an exact model version and tenant before auditing any catalog result', async () => {
+    const permitted = fixture();
+    permitted.permitted = [{ modelId: 'model-a', modelVersion: 2 }];
+    permitted.metadata = [
+      { tenantId: 'tenant', modelId: 'model-a', modelVersion: 2, capabilities: [] },
+    ];
+    const allowed = setup(permitted);
+    await expect(allowed.catalog.list()).resolves.toEqual([
+      { modelId: 'model-a', modelVersion: 2, capabilities: [] },
+    ]);
+    expect(allowed.ports.audit).toHaveBeenCalledOnce();
+
+    const wrongVersion = fixture();
+    wrongVersion.metadata[0]!.modelVersion = 2;
+    const foreignTenant = fixture();
+    foreignTenant.metadata[0]!.tenantId = 'another-tenant';
+    const duplicateGrant = fixture();
+    duplicateGrant.permitted.push({ ...duplicateGrant.permitted[0]! });
+    duplicateGrant.metadata.push({ ...duplicateGrant.metadata[0]! });
+    for (const value of [wrongVersion, foreignTenant, duplicateGrant]) {
+      const denied = setup(value);
+      await expect(denied.catalog.list()).rejects.toThrow(/^Catalog unavailable$/);
+      expect(denied.ports.audit).not.toHaveBeenCalled();
+    }
+  });
   it('fails closed for mismatched identity, cross-tenant or non-subset metadata and malformed bounds', async () => {
     const cases = [fixture(), fixture(), fixture(), fixture(), fixture(), fixture()];
     cases[0]!.principal.verified = false as true;
