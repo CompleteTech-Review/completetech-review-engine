@@ -263,3 +263,5 @@ export type {
   PerAgentCheckOptions,
   CreatedAgentCheck,
 } from './per-agent-check.js';
+
+export { assessPerfLensCi } from './perf-lens-ci.js';
