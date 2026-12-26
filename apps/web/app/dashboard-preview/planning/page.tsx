@@ -1,0 +1,20 @@
+import Link from 'next/link';
+import { DraftHistory } from './draft-history';
+
+export default async function PlanningPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ session?: string | string[]; version?: string | string[] }>;
+}) {
+  const { session, version } = await searchParams;
+  return (
+    <main className="shell">
+      <h1>Planning session preview</h1>
+      <p>Example data only. This preview does not connect to GitHub or represent your access.</p>
+      <DraftHistory sessionId={session} version={version} />
+      <p>
+        <Link href="/dashboard-preview">Return to dashboard preview</Link>
+      </p>
+    </main>
+  );
+}
