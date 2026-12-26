@@ -428,6 +428,11 @@ export {
   recordRoutingDecision,
   type PassiveRoutingRecord,
 } from './passive-routing-record.js';
+export {
+  SPEC_TRACE_MAX_EVIDENCE,
+  SpecTraceFindingSchema,
+  buildSpecTracePrompt,
+} from './spec-trace-review.js';
 
 export type {
   DashboardSessionResponse,
