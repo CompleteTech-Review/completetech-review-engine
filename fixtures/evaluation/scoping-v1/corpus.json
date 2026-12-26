@@ -1,0 +1,164 @@
+{
+  "version": "scoping-v1",
+  "cases": [
+    {
+      "id": "browser-portal",
+      "project": "A fictional volunteer scheduling portal with an interactive browser interface.",
+      "answers": [
+        {
+          "id": "a1",
+          "question": "How should the interface manage shared state?",
+          "answer": "Use a shared state library for the schedule.",
+          "rubric": "frontend-forge-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a2",
+          "question": "How should the interface manage shared state?",
+          "answer": "Keep the schedule state local to the page instead.",
+          "rubric": "frontend-forge-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a3",
+          "question": "Which state choice is final?",
+          "answer": "Use a shared state library because several screens edit the schedule.",
+          "rubric": "frontend-forge-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a4",
+          "question": "How should pages render for the main user journeys?",
+          "answer": "Render the signed-in application in the browser.",
+          "rubric": "frontend-forge-interview-rubric@0.1.0"
+        }
+      ],
+      "requirements": [
+        {
+          "id": "r1",
+          "text": "Use a shared state library for schedule state across screens.",
+          "status": "decided",
+          "answerIds": ["a3"]
+        },
+        {
+          "id": "r2",
+          "text": "Render the signed-in application in the browser.",
+          "status": "decided",
+          "answerIds": ["a4"]
+        }
+      ],
+      "contradictions": [
+        {
+          "id": "c1",
+          "description": "The answers choose incompatible state ownership for the schedule.",
+          "answerIds": ["a1", "a2"],
+          "resolution": "The later answer chooses a shared state library.",
+          "resolutionAnswerId": "a3"
+        }
+      ]
+    },
+    {
+      "id": "partner-api",
+      "project": "A fictional inventory service exposing an API to partner applications.",
+      "answers": [
+        {
+          "id": "a1",
+          "question": "How should retryable requests that create or change data handle duplicates?",
+          "answer": "Allow retries to create a new action each time.",
+          "rubric": "api-shield-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a2",
+          "question": "How should retryable requests that create or change data handle duplicates?",
+          "answer": "Use idempotency keys for retryable operations.",
+          "rubric": "api-shield-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a3",
+          "question": "Which retry policy is final?",
+          "answer": "Use idempotency keys for retryable inventory changes.",
+          "rubric": "api-shield-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a4",
+          "question": "How should the team define and evolve API contracts?",
+          "answer": "Publish schemas and version breaking changes.",
+          "rubric": "api-shield-interview-rubric@0.1.0"
+        }
+      ],
+      "requirements": [
+        {
+          "id": "r1",
+          "text": "Use idempotency keys for retryable inventory changes.",
+          "status": "decided",
+          "answerIds": ["a3"]
+        },
+        {
+          "id": "r2",
+          "text": "Publish API schemas and version breaking changes.",
+          "status": "decided",
+          "answerIds": ["a4"]
+        }
+      ],
+      "contradictions": [
+        {
+          "id": "c1",
+          "description": "The retry answers conflict on duplicate actions.",
+          "answerIds": ["a1", "a2"],
+          "resolution": "The later answer chooses idempotency keys.",
+          "resolutionAnswerId": "a3"
+        }
+      ]
+    },
+    {
+      "id": "records-service",
+      "project": "A fictional customer records service storing account data and operational logs.",
+      "answers": [
+        {
+          "id": "a1",
+          "question": "What retention period applies to each data category?",
+          "answer": "Keep account data indefinitely after closure.",
+          "rubric": "data-steward-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a2",
+          "question": "What retention period applies to each data category?",
+          "answer": "Keep account data for 90 days after closure.",
+          "rubric": "data-steward-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a3",
+          "question": "Which account retention period is final?",
+          "answer": "The data owner chooses 90 days after closure for account data.",
+          "rubric": "data-steward-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a4",
+          "question": "How should deletion obligations be handled?",
+          "answer": "Map deletion requests to each data store and track completion.",
+          "rubric": "data-steward-interview-rubric@0.1.0"
+        }
+      ],
+      "requirements": [
+        {
+          "id": "r1",
+          "text": "Retain account data for 90 days after closure.",
+          "status": "decided",
+          "answerIds": ["a3"]
+        },
+        {
+          "id": "r2",
+          "text": "Map deletion requests to each data store and track completion.",
+          "status": "decided",
+          "answerIds": ["a4"]
+        }
+      ],
+      "contradictions": [
+        {
+          "id": "c1",
+          "description": "Account retention is both indefinite and limited to 90 days.",
+          "answerIds": ["a1", "a2"],
+          "resolution": "The data owner chooses 90 days after closure.",
+          "resolutionAnswerId": "a3"
+        }
+      ]
+    }
+  ]
+}
