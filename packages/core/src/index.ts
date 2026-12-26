@@ -548,6 +548,13 @@ export {
 } from './race-watch-review.js';
 
 export {
+  DOC_SMITH_MAX_EVIDENCE,
+  DocSmithFindingSchema,
+  buildDocSmithPrompt,
+  type DocSmithFinding,
+} from './doc-smith-review.js';
+
+export {
   RELEASE_GUARD_MAX_EVIDENCE,
   ReleaseGuardFindingSchema,
   buildReleaseGuardPrompt,

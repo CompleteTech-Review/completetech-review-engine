@@ -3,9 +3,9 @@ import {
   RELEASE_GUARD_MAX_EVIDENCE,
   ReleaseGuardFindingSchema,
   buildReleaseGuardPrompt,
-  DATA_STEWARD_MAX_EVIDENCE,
-  DataStewardFindingSchema,
-  buildDataStewardPrompt,
+  MODEL_GUARD_MAX_EVIDENCE,
+  ModelGuardFindingSchema,
+  buildModelGuardPrompt,
   ACCESS_FIRST_MAX_EVIDENCE,
   SUPPLY_SHIELD_MAX_EVIDENCE,
   POLICY_AUDIT_MAX_EVIDENCE,
@@ -30,6 +30,13 @@ import {
   RACE_WATCH_MAX_EVIDENCE,
   RaceWatchFindingSchema,
   buildRaceWatchPrompt,
+  DOC_SMITH_MAX_EVIDENCE,
+  DocSmithFindingSchema,
+  buildDocSmithPrompt,
+  DATA_STEWARD_MAX_EVIDENCE,
+  DataStewardFindingSchema,
+  buildDataStewardPrompt,
+  type DocSmithFinding,
   type WorkflowCompletionLedger,
   type WorkflowGraphReplay,
   type LearnedSuppression,
@@ -38,6 +45,17 @@ import {
   type DashboardSessionResponse,
   type DashboardSnapshotResponse,
 } from '../src/index.js';
+
+it('exports DocSmith and DataSteward contracts together', () => {
+  const context = 'ctr-shared-pr-context-v1\nexample';
+  expect(DOC_SMITH_MAX_EVIDENCE['missing-documentation']).toBe('model_inferred');
+  expect(DATA_STEWARD_MAX_EVIDENCE['data-quality-defect']).toBe('model_inferred');
+  expect(DocSmithFindingSchema.safeParse({}).success).toBe(false);
+  expect(DataStewardFindingSchema.safeParse({}).success).toBe(false);
+  expect(buildDocSmithPrompt(context)[0].content).toBe(context);
+  expect(buildDataStewardPrompt(context)[0].content).toBe(context);
+  expectTypeOf<DocSmithFinding['agentId']>().toEqualTypeOf<'doc-smith'>();
+});
 
 it('exports resilience, signal, and race review contracts alongside workflow replay', () => {
   const context = 'ctr-shared-pr-context-v1\nexample';
@@ -152,4 +170,16 @@ it('exports ReleaseGuard and DataSteward contracts together', () => {
   expect(DataStewardFindingSchema.safeParse({}).success).toBe(false);
   expect(buildReleaseGuardPrompt(context)[0].content).toBe(context);
   expect(buildDataStewardPrompt(context)[0].content).toBe(context);
+});
+
+it('exports DocSmith, ReleaseGuard and ModelGuard contracts together', () => {
+  const context = 'ctr-shared-pr-context-v1\nexample';
+  expect(DOC_SMITH_MAX_EVIDENCE['broken-example']).toBe('model_inferred');
+  expect(RELEASE_GUARD_MAX_EVIDENCE['breaking-change']).toBe('runtime_verified');
+  expect(Object.keys(MODEL_GUARD_MAX_EVIDENCE).length).toBeGreaterThan(0);
+  for (const schema of [DocSmithFindingSchema, ReleaseGuardFindingSchema, ModelGuardFindingSchema])
+    expect(schema.safeParse({}).success).toBe(false);
+  expect(buildDocSmithPrompt(context)[0].content).toBe(context);
+  expect(buildReleaseGuardPrompt(context)[0].content).toBe(context);
+  expect(buildModelGuardPrompt(context).map((message) => message.content)).toContain(context);
 });
