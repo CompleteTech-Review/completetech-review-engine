@@ -1,0 +1,24 @@
+# Merge-group aggregate checks
+
+`createMergeGroupCheckReporter` in `@ctr/review` copies a completed PR aggregate check's conclusion and output to the `checks_requested` merge-group head through the existing check lifecycle. It makes no model calls. The caller supplies the verified delivery and a trusted association between that exact merge-group head and a completed PR result, including full Git tree IDs for the PR head and group head. Reuse requires equal full trees, matching installation and repository IDs, matching group head and a completed check on the PR head. It also requires matching base commit IDs, effective policy digests and review-input digests. A difference, missing evidence or invalid input is rejected before any writer call. Full-tree and base-commit equality are conservative: even unrelated changes prevent reuse.
+
+The caller must authenticate the delivery and current installation/repository binding, establish the PR membership and the provenance and currency of both tree IDs and the completed result, and bind the writer to that same authorized repository. The reviewed inputs must come from the snapshot and effective policy recorded with that exact completed run; the group inputs must be independently established for the current group and its trusted base. Compute the 64-character lowercase SHA-256 digests using the same unambiguous canonical encoding on both sides. The effective policy digest must cover the entire resolved policy, including inherited and mandatory requirements. The review-input digest must cover every other input affecting review, including the captured diff, context, routing metadata, and pinned workflow, specialist and model revisions. Omit only the head commit identity from that digest when the independently verified full head trees match. If any input or equivalence cannot be established, do not call the reporter. Matching digests and input shapes do not establish provenance or completeness; this component does not compute or verify them. The caller must also hold a durable exclusive lease for the group, record write intent, reconcile uncertain GitHub writes and recheck the current group before any retry. The reporter prevents repeated attempts within one instance, including after a failure, but this is not durable coordination. A failed publication may have succeeded remotely; never blindly retry. The dashboard URL refers to the original PR run. No model or re-review interface is present.
+
+## Reporter lifetime
+
+Each reporter accepts 10,000 distinct installation, repository and group head combinations. It reserves a slot before the first write, even if the write later fails. Invalid inputs and duplicate attempts consume no extra slots. A full reporter rejects new groups before writing.
+
+For each authorized repository, keep a current reporter. After acquiring the group's durable lease, reconciling prior writes and recording intent, check capacity and dispatch without an intervening await.
+
+```ts
+if (report.isFull()) {
+  report = createMergeGroupCheckReporter(writer, dashboardOrigin);
+}
+return await report(delivery, source, signal);
+```
+
+Keep the lease through publication and recording the outcome. Let calls on the retired instance finish under their own leases. The replacement has no memory of earlier attempts. Keep the same durable records across rotations and restarts. If a write was uncertain, block that group until reconciliation establishes whether GitHub accepted it. Never rotate to retry a failed call. Other cleared groups can proceed on the replacement.
+
+## Integration limits
+
+Offline tests use a synthetic writer. Webhook dispatch, trustworthy PR association and tree retrieval, persisted result lookup, canonical input capture and verification, durable idempotency, restart recovery and live GitHub verification are not wired. An absent, ambiguous, stale, changed-tree or unverified-input result cannot currently produce a check with this component, so the overall merge-queue criterion is not yet established. Scoped re-review for changed dependencies belongs to the follow-on issue.
