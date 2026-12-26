@@ -428,3 +428,9 @@ export {
   recordRoutingDecision,
   type PassiveRoutingRecord,
 } from './passive-routing-record.js';
+
+export {
+  createLearnedSuppression,
+  matchLearnedSuppression,
+  type LearnedSuppression,
+} from './learned-suppression.js';
