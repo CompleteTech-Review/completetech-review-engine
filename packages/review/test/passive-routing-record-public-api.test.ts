@@ -42,3 +42,29 @@ it('rejects invalid fusion metadata through the built public API', () => {
     PassiveRoutingRecordSchema.safeParse({ ...record, selectedAgents: ['clean-code'] }).success,
   ).toBe(false);
 });
+
+it('records the restricted dependency bot floor without proposed additions or depth', () => {
+  const scope = { repositoryId: '123', pullNumber: 12, headSha: 'a'.repeat(40) };
+  const decision = evaluateAdditiveRouter({
+    floor: {
+      classification: classifyChangedAreas(['docs/handbook.md']),
+      context: { risk: 'low' },
+      conditions: {},
+      policy: { mandatoryAgents: [] },
+      dependencyBot: {
+        author: { host: 'github.com', id: '49699333', login: 'dependabot[bot]', type: 'Bot' },
+        scope,
+      },
+    },
+    floorDepth: 1,
+    eligibleAgentKeys: ['clean-code'],
+    proposal: { additionalAgents: ['clean-code'], depth: 4, justification: 'Extra review' },
+  });
+  const record = recordRoutingDecision(decision, { risk: 'low' });
+  expect(record.selectedAgents).toEqual(record.mandatoryAgents);
+  expect(record.selectedAgents).toContain('supply-shield');
+  expect(record.selectedAgents).not.toContain('clean-code');
+  expect(record.depth).toBe(1);
+  expect(record.justification).toBe('Extra review');
+  expect(PassiveRoutingRecordSchema.parse(JSON.parse(JSON.stringify(record)))).toEqual(record);
+});
