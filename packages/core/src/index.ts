@@ -428,3 +428,9 @@ export {
   recordRoutingDecision,
   type PassiveRoutingRecord,
 } from './passive-routing-record.js';
+
+export {
+  ACCESS_FIRST_MAX_EVIDENCE,
+  AccessFirstFindingSchema,
+  accessFirstPrompt,
+} from './access-first.js';
