@@ -509,3 +509,9 @@ export {
   RaceWatchFindingSchema,
   buildRaceWatchPrompt,
 } from './race-watch-review.js';
+
+export {
+  DATA_STEWARD_MAX_EVIDENCE,
+  DataStewardFindingSchema,
+  buildDataStewardPrompt,
+} from './data-steward-review.js';
