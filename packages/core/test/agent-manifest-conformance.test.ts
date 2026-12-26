@@ -51,6 +51,27 @@ describe('illustrative V1 manifest inventory', () => {
       ).toEqual(['agent-a.v1.json', 'agent-new.v1.json', 'agent-z.v1.json']);
     });
   });
+  it('inspects each valid expected manifest after validating the inventory', () => {
+    withInventory((dir) => {
+      put(dir, 'agent-b.v1.json', example);
+      put(dir, 'agent-a.v1.json', example);
+      const inspected: Array<[string, unknown]> = [];
+      validateInventory(dir, ['agent-b.v1.json', 'agent-a.v1.json'], validators, (name, value) => {
+        inspected.push([name, value]);
+      });
+      expect(inspected).toEqual([
+        ['agent-a.v1.json', example],
+        ['agent-b.v1.json', example],
+      ]);
+      inspected.length = 0;
+      expect(() =>
+        validateInventory(dir, ['agent-a.v1.json'], validators, (name, value) => {
+          inspected.push([name, value]);
+        }),
+      ).toThrow('agent inventory mismatch');
+      expect(inspected).toEqual([]);
+    });
+  });
   it('rejects empty inventories and unexpected agent-like names', () => {
     withInventory((dir) => {
       expect(() => validateInventory(dir, ['agent-required.v1.json'], validators)).toThrow(
