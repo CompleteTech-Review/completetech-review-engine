@@ -61,33 +61,43 @@ writer's guide is [`.changeset/README.md`](../.changeset/README.md).
 ## Companion GitHub Action
 
 The [companion Action](https://github.com/CompleteTech-Review/completetech-review-action)
-has its own release history. The engine's package-version commands cover the packages
-in this repository. The owner decides licensing and publication at the first tagged
-Action release. The companion repository remains private until that decision.
+has its own release history. Engine package commands do not publish it. The owner
+must decide licensing and publication and provide repository access and authorized
+signer identity and verification material. Publishing and promotion are the
+owner's responsibility. A reviewed release script is still missing and needs a
+follow-up; this document does not provide a publishing procedure.
 
-Base each Action release on the exact commit merged through the companion
-repository's review and branch protection. Confirm that the checks for that commit
-passed and the checked-in `dist/` matches the reviewed source. Compare changes to
-the current `v1` contract before promoting a release. For the first release, use
-the [accepted Action manifest](https://github.com/CompleteTech-Review/completetech-review-action/blob/022450e355b1c3f33ba0f56c5d283c0cc0f5b7a6/action.yml)
-as the baseline. Its defaults are `dry-run: 'true'`, `tools: 'none'`, and
-`evidence-tiers: '0'`. Check input names and defaults, output names and meanings,
-and workflow permissions when evaluating compatibility.
+Before a release, the owner must verify that the exact commit was merged through
+review and branch protection, its checks passed, and its checked-in `dist/` matches
+the reviewed source. Compare the Action contract with the applicable verified
+stable release: input names and defaults, output names and meanings, and workflow
+permissions. For the initial release, the [accepted Action manifest](https://github.com/CompleteTech-Review/completetech-review-action/blob/022450e355b1c3f33ba0f56c5d283c0cc0f5b7a6/action.yml)
+is the baseline; its defaults are `dry-run: 'true'`, `tools: 'none'`, and
+`evidence-tiers: '0'`. Select a valid exact `v<semver>` version: patch for
+compatible fixes, minor for compatible additions, and a new major for breaking
+changes. Exact version tags must remain immutable.
 
-- Give every release an exact semantic version tag, such as `v1.2.3`. Use a patch
-  for compatible fixes, a minor version for compatible additions, and a new major
-  version for breaking changes. Keep exact version tags immutable.
-- Require a signed annotated exact version tag from an authorized release signer.
-  Verify the signature and confirm the tag resolves to the reviewed commit. Tie
-  the release to that exact version tag.
-- Advance `v1` to the latest compatible stable `1.x` release after verifying the
-  signed exact tag and the release's compatibility.
-  Prereleases and breaking releases leave `v1` at its current target. Workflows
-  that require reproducible runs can pin the full commit SHA from the verified release.
+The exact tag must be annotated and signed by an authorized release signer. After
+publication, verify its signature against independently trusted signer material,
+its authorization and its target commit, and verify the published release refers
+to that exact tag with the correct stable or prerelease status. Check the intended
+Latest release against the verified release history. Stop and investigate if any
+required evidence or state is missing, ambiguous, or inconsistent.
 
-Record the release URL, exact tag, signer verification and commit SHA in
-[the release tracking issue](https://github.com/CompleteTech-Review/completetech-review-engine/issues/608).
-For a `v1` promotion, record the old and new targets, then verify that the
-published `v1` and the signed exact version tag resolve to the same commit.
-The issue remains open until the signed release and compatible `v1` movement
-are demonstrated.
+Only the latest compatible stable `1.x` release may advance `v1`. Before promotion,
+verify the current `v1` target and its release, compare the candidate contract with
+that target, and establish that the candidate has higher semantic version
+precedence. For initial promotion, use the applicable verified stable release
+history or the accepted manifest when there is no prior stable release. Prereleases,
+breaking changes and older releases must not move `v1`. After promotion, verify
+that `v1` and the signed exact tag resolve to the reviewed commit. Workflows that
+need reproducible runs can pin the verified full commit SHA.
+
+Record the release URL, exact tag, status, signer verification and commit SHA in
+the [release tracking issue](https://github.com/CompleteTech-Review/completetech-review-engine/issues/608).
+For promotion, record the verified current target and, when independently
+confirmed, the prior target and compatibility evidence. Initial creation is not a
+movement between releases. Keep the issue open until evidence demonstrates a
+signed release and a compatible `v1` movement between distinct verified stable
+`1.x` release commits. No live release or promotion is demonstrated here; these
+steps require the owner's decisions, repository access and an authorized signer.
