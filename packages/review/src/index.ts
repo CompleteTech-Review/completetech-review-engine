@@ -208,3 +208,10 @@ export {
   PlatformScoutResponseSchema,
   buildPlatformScoutPrompt,
 } from './platform-scout.js';
+
+export {
+  LOCALE_GUARD_FINDING_TYPES,
+  LocaleGuardFindingSchema,
+  LocaleGuardResponseSchema,
+  buildLocaleGuardPrompt,
+} from './locale-guard.js';
