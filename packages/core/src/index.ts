@@ -489,6 +489,12 @@ export { ThreatSentinelOutputSchema, type ThreatSentinelOutput } from './threat-
 export { calculateSnapshotReviewUnitsV1, type ReviewQuoteDiffFile } from './review-quote.js';
 
 export {
+  SIGNAL_WATCH_MAX_EVIDENCE,
+  SignalWatchFindingSchema,
+  buildSignalWatchPrompt,
+} from './signal-watch-review.js';
+
+export {
   RACE_WATCH_MAX_EVIDENCE,
   RaceWatchFindingSchema,
   buildRaceWatchPrompt,
