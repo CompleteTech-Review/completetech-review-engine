@@ -700,7 +700,7 @@ function historyText(value) {
   return output.join('\n');
 }
 
-async function completed(client, handedOff) {
+async function completed(client, handedOff, expectedTenantId) {
   const handle = client.workflow.getHandle(handedOff.workflowId, handedOff.temporalRunId);
   const deadline = Date.now() + 45000;
   let evidence;
@@ -741,6 +741,7 @@ async function completed(client, handedOff) {
       'agentTaskQueue',
     ].sort(),
   );
+  assert.equal(input.tenantId, expectedTenantId);
   assert.equal(input.persistedRunId, handedOff.runId);
   assert.equal(input.agentTaskQueue, topology.agentQueue);
   const text = historyText(history);
@@ -1003,7 +1004,7 @@ try {
     assert.equal(first.kind, 'handed_off');
     assert.equal(first.replayed, false);
     assert.equal((await store.find(firstReference.id)).state, 'started');
-    const firstEvidence = await completed(client, first);
+    const firstEvidence = await completed(client, first, firstBinding.tenantId);
     assert.ok(acquisitionRequests >= 8);
     const oneReview = { deliveries: 2, outbox: 2, runs: 1, handoffs: 1, evidence: 1 };
     assert.deepEqual(await reviewCounts(), oneReview);
@@ -1030,7 +1031,10 @@ try {
     assert.equal(replay.temporalRunId, first.temporalRunId);
     assert.equal(replay.replayed, true);
     assert.equal(acquisitionRequests, readsBeforeReplay);
-    assert.equal((await completed(client, replay)).evidence_digest, firstEvidence.evidence_digest);
+    assert.equal(
+      (await completed(client, replay, firstBinding.tenantId)).evidence_digest,
+      firstEvidence.evidence_digest,
+    );
     assert.equal(replay.runId, first.runId);
     assert.equal(replay.workflowId, first.workflowId);
     assert.deepEqual(await reviewCounts(), oneReview);
@@ -1119,7 +1123,7 @@ try {
     assert.equal(retried.kind, 'handed_off');
     assert.equal(retried.runId, checkpoint.runId);
     assert.ok(performance.now() - startedAt >= 120_000);
-    await completed(client, retried);
+    await completed(client, retried, firstBinding.tenantId);
   } else {
     const additional = await Promise.all([
       produceReference(firstBinding, apiAddress, webhookSecret),
@@ -1157,7 +1161,7 @@ try {
     await delay(5100, undefined, { signal: stop.signal });
     const confirmed = await consumer.pollOnce(stop.signal);
     assert.equal(confirmed.kind, 'handed_off');
-    await completed(client, confirmed);
+    await completed(client, confirmed, firstBinding.tenantId);
     const secondBinding = await fixture.seedBinding({ tenantId: firstBinding.tenantId });
     const secondReference = await seedReference(secondBinding);
     let acceptedButLost = 0;
@@ -1183,7 +1187,7 @@ try {
     const recovered = await recover.pollOnce(stop.signal);
     assert.equal(recovered.kind, 'handed_off');
     assert.equal(acceptedButLost, 1);
-    await completed(client, recovered);
+    await completed(client, recovered, firstBinding.tenantId);
     const crashBinding = await fixture.seedBinding({ tenantId: firstBinding.tenantId });
     const crashReference = await produceReference(crashBinding, apiAddress, webhookSecret);
     const accepted = await crashAtCheckpoint(crashConfiguration, 'after-acceptance');
@@ -1194,7 +1198,7 @@ try {
     assert.equal(adopted.kind, 'handed_off');
     assert.equal(adopted.runId, accepted.runId);
     assert.equal(adopted.temporalRunId, accepted.temporalRunId);
-    await completed(client, adopted);
+    await completed(client, adopted, firstBinding.tenantId);
     const cancelBinding = await fixture.seedBinding({ tenantId: firstBinding.tenantId });
     const cancelReference = await produceReference(cancelBinding, apiAddress, webhookSecret);
     const authority = await store.resolve(cancelReference.id);
@@ -1293,7 +1297,7 @@ try {
     });
     // The earlier successful workflow also survives a process restart.
     assert.equal((await store.find(firstReference.id)).temporalRunId, first.temporalRunId);
-    await completed(client, first);
+    await completed(client, first, firstBinding.tenantId);
   }
   assert.equal(protocolFailure, undefined);
   check();
