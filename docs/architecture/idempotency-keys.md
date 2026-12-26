@@ -54,6 +54,25 @@ row completed after the effect succeeds. A duplicate key means:
 An outbox or equivalent reconciliation job should close abandoned `pending` rows.
 `github_publications.state` already models pending/published/updated/failed.
 
+## Publication retry coverage and remaining integration
+
+The schema's unique key prevents duplicate local publication rows, not duplicate
+GitHub reviews. The mock review publisher overwrites a single local record on a
+sequential retry; it is not a concurrent receipt store or a GitHub writer. The
+check-run client pauses its in-process installation queue on a numeric Retry-After
+and returns the error without replaying the request. Its queue test exercises an
+explicit retry after a rejected create for HTTP 403 and 429, with the same body,
+and verifies that the second dispatch waits for the deadline. This does not prove
+that an ambiguous request was rejected or that a GitHub review is unique.
+
+The integrated review publisher still needs durable per-write intent, concurrency
+control and authoritative reconciliation of uncertain outcomes before retrying,
+including rechecking the head and authorization. A process-local queue cannot
+coordinate rate limits across processes or preserve a pause after restart. The
+integrated service must exercise the timeout scenario in the review specification;
+live GitHub behavior and service-backed database checks remain to be verified in
+their respective environments.
+
 This pending → completed pattern applies to tables with mutable state. Append-only
 tables such as `finding_votes` and `usage_events` cannot transition from pending to
 completed; write an outbox or reconciliation row and insert the immutable event once.
