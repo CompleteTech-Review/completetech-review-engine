@@ -301,3 +301,9 @@ export {
 } from './decision-votes.js';
 
 export { openReviewTransportStore, type ReviewTransportStatus } from './review-transport-store.js';
+
+export {
+  configureSpendCaps,
+  type SpendCapConfiguration,
+  type SpendCapAdministrator,
+} from './spend-cap-configuration.js';

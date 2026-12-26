@@ -135,6 +135,26 @@ No worker paid-call dispatch currently consumes these helpers. The default worke
 returns `review_execution_not_configured`; the configured execution path uses the
 mock pipeline. Missing runtime claim/dispatch integration, durable
 budget-state propagation into actual publication, and real owned PostgreSQL
-execution remain separate acceptance requirements. Cap configuration and audit
-(`CTR-E14-F05-T02`) and optional-turn stopping (`CTR-E13-F05-T01`) remain outside
-this slice. No live provider, production deployment or paid-call test is claimed.
+execution remain separate acceptance requirements. Optional-turn stopping (`CTR-E13-F05-T01`) remains outside this slice. No live provider, production deployment or paid-call test is claimed.
+
+## Configuration boundary
+
+`configureSpendCaps` is a server-side database operation. Its caller supplies a
+trusted authorizer that authenticates a user and checks current administrator rights
+for the requested tenant. An absent or mismatched decision is denied before a
+database transaction. Client assertions are not authorization. The account is
+selected under tenant RLS and locked before comparing or updating all three caps.
+The same transaction inserts an append-only `configuration.spend_caps_updated`
+event with the actor, account and old and new values as decimal strings or null.
+A failed audit insert rolls back the update; unchanged values produce no event.
+The account lock also serializes cap changes with admission. Amounts supplied to
+the operation must be nonnegative safe integers or null, in account-currency micros.
+
+The operation is not exposed as an API or dashboard and has no production
+authorizer or provisioned database grants. Authorization happens before the
+transaction; the integrating service must address concurrent revocation. Direct
+database writes by other privileged callers bypass this operation and its audit, so
+operators must restrict such privileges. The unit tests use a transaction double;
+PostgreSQL rollback, RLS, and concurrent changes require an owned database test.
+The owner must define administrator grants and approve deployment; integration
+must connect trusted current identity, authorization and the configuration surface.
