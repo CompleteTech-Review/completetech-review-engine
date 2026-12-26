@@ -307,6 +307,49 @@ for (const { label, packageName, relativeDirectory, inputs } of [
   });
 }
 
+test('planner guide changes invalidate the warm test cache', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-planner-guide-'));
+  try {
+    const target = join(workspace, 'packages/planner');
+    const guide = 'docs/operations/planner-form-setup.md';
+    mkdirSync(target, { recursive: true });
+    mkdirSync(dirname(join(workspace, guide)), { recursive: true });
+    const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({ private: true, packageManager }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', guide]) {
+      copyFileSync(join(root, file), join(workspace, file));
+    }
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/planner', scripts: { test: 'node --version' } }),
+    );
+    for (const args of [
+      ['init', '--quiet'],
+      ['add', '.'],
+    ]) {
+      const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
+      assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
+    }
+    function expectCache(expected) {
+      const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/planner');
+      assert.equal(result.status, 0, childMessage('planner test must complete', result));
+      assert.match(result.stdout, expected, childMessage('planner cache status', result));
+    }
+    expectCache(/cache miss/);
+    expectCache(/cache hit/);
+    writeFileSync(join(workspace, guide), 'changed acceptance evidence\n');
+    expectCache(/cache miss/);
+    expectCache(/cache hit/);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
 test('evaluation fixture changes invalidate the warm test cache', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-evaluation-'));
   try {
