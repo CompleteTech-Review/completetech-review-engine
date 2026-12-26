@@ -220,6 +220,8 @@ export {
   buildJourneyWisePrompt,
 } from './journey-wise.js';
 
+export { assessInfraSentryCi } from './infra-sentry-ci.js';
+
 export {
   PLATFORM_SCOUT_FINDING_TYPES,
   PlatformScoutResponseSchema,
