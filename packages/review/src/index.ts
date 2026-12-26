@@ -187,6 +187,12 @@ export {
   PerfLensResponseSchema,
   buildPerfLensPrompt,
 } from './perf-lens.js';
+
+export {
+  TRUST_KEEPER_FINDING_TYPES,
+  TrustKeeperResponseSchema,
+  buildTrustKeeperPrompt,
+} from './trust-keeper.js';
 export { assessTrustKeeperCi } from './trust-keeper-ci.js';
 
 export {
