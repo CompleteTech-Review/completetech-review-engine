@@ -24,6 +24,7 @@ import {
   type RegistryProviderCallContext,
 } from '../src/runtime.js';
 import { createAnthropicRegistryRuntime } from '../src/anthropic-runtime.js';
+import { runRegistryOperator } from '../src/operator-command.js';
 
 const TENANT = '10000000-0000-4000-8000-000000000001';
 const CONNECTION = '20000000-0000-4000-8000-000000000001';
@@ -149,6 +150,49 @@ afterEach(() => {
 });
 
 describe('registry-backed invocation admission', () => {
+  it('routes a connection disable through the operator and denies later invocations', async () => {
+    const h = harness();
+    await h.runtime.invoke(TENANT, REFERENCE, PLAIN);
+    expect(h.invoke).toHaveBeenCalledTimes(1);
+    const disable = vi
+      .spyOn(h.store, 'setConnectionEnabled')
+      .mockImplementation(async (tenant, state) => {
+        expect(tenant).toBe(TENANT);
+        expect(state).toEqual({ id: CONNECTION, version: 2, enabled: false });
+        const current = selection();
+        h.setSelection({ ...current, connection: { ...current.connection, enabled: false } });
+      });
+    await expect(
+      runRegistryOperator(h.store, 'enable-connection', TENANT, {
+        id: CONNECTION,
+        version: 2,
+        enabled: false,
+      }),
+    ).resolves.toEqual({ updated: true });
+    expect(disable).toHaveBeenCalledTimes(1);
+    h.resolveCredential.mockClear();
+    h.createAdapter.mockClear();
+    await expect(h.runtime.invoke(TENANT, REFERENCE, PLAIN)).rejects.toMatchObject({
+      reason: 'disabled',
+    });
+    expect(h.resolveCredential).not.toHaveBeenCalled();
+    expect(h.createAdapter).not.toHaveBeenCalled();
+    expect(h.invoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not report a successful disable when the store rejects it', async () => {
+    const h = harness();
+    vi.spyOn(h.store, 'setConnectionEnabled').mockRejectedValue(new Error('store unavailable'));
+    await expect(
+      runRegistryOperator(h.store, 'enable-connection', TENANT, {
+        id: CONNECTION,
+        version: 2,
+        enabled: false,
+      }),
+    ).rejects.toThrow('store unavailable');
+    await h.runtime.invoke(TENANT, REFERENCE, PLAIN);
+    expect(h.invoke).toHaveBeenCalledTimes(1);
+  });
   it.each([null, Number.NaN, Number.POSITIVE_INFINITY, 99, 30_001, 100.5])(
     'rejects malformed or unbounded constructor deadline %s',
     (timeoutMs) => {
