@@ -215,7 +215,7 @@ jobs:
 
   workflow-lint:
     name: Workflow lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -249,7 +249,7 @@ jobs:
   # the ruleset export. This job guards the export and the scripts that apply it.
   ruleset-guard:
     name: Ruleset guard
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -280,6 +280,7 @@ jobs:
 
   policy-examples:
     name: OPA policy examples
+    # The locked Terraform provider is downloaded during validation.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

@@ -1,3 +1,12 @@
+# Custom labels of the org's self-hosted runners (runner group "dot").
+# The route job can select ctr-db for PostgreSQL and LocalStack fixtures and
+# ctr-cpu for other eligible jobs on protected main runs.
+self-hosted-runner:
+  labels:
+    - dot
+    - ctr-db
+    - ctr-cpu
+
 paths:
   .github/workflows/changesets.yml:
     ignore:

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ci_route import HOSTED
 from database_shards import OWNED_ENV, PG16_INSTALL_GUARD, WORKFLOW_ENV, _exact
 
 VERIFY_CONTEXT = "Lint, typecheck, test, build"
@@ -16,7 +17,7 @@ VERIFY_AGGREGATE = {
     "name": VERIFY_CONTEXT,
     "needs": ["verify-core", "durable-ingress", "durable-ingress-latency", "policy-examples"],
     "if": "${{ always() }}",
-    "runs-on": "ubuntu-24.04",
+    "runs-on": HOSTED,
     "timeout-minutes": 10,
     "steps": [
         {
@@ -80,7 +81,7 @@ TURBO_CACHE_STEP = {
 
 VERIFY_CORE_JOB = {
     "name": "Core lint, typecheck, test, build",
-    "runs-on": "ubuntu-24.04",
+    "runs-on": HOSTED,
     "timeout-minutes": 20,
     "env": OWNED_ENV,
     "steps": [
@@ -134,7 +135,7 @@ INGRESS_FAILURE_ARCHIVE = {
 
 DURABLE_INGRESS_JOB = {
     "name": "Durable ingress integration",
-    "runs-on": "ubuntu-24.04",
+    "runs-on": HOSTED,
     "timeout-minutes": 20,
     "env": {**OWNED_ENV, "INGRESS_PROFILE": "direct"},
     "steps": [
@@ -210,7 +211,7 @@ DURABLE_INGRESS_JOB = {
 
 POLICY_EXAMPLES_JOB = {
     "name": "OPA policy examples",
-    "runs-on": "ubuntu-24.04",
+    "runs-on": HOSTED,
     "timeout-minutes": 15,
     "steps": [
         COMMON_SETUP[0],
@@ -271,7 +272,7 @@ def verify_aggregate_problems(
             continue
         if any(
             key in dependency
-            for key in ("if", "continue-on-error", "strategy", "uses", "needs", "defaults", "container")
+            for key in ("if", "continue-on-error", "strategy", "uses", "defaults", "container")
         ):
             problems.append(f"verify prerequisite {need!r} has unsupported job controls")
         if need == "verify-core" and "services" in dependency:

@@ -21,6 +21,7 @@ concurrency:
 jobs:
   offline:
     name: Environment substrate offline validation
+    # The locked Terraform provider is downloaded during validation.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

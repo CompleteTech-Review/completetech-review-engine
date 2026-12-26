@@ -9,18 +9,58 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ingress-diagnostic-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
-
 env:
   NEXT_TELEMETRY_DISABLED: '1'
   TURBO_TELEMETRY_DISABLED: '1'
 
 jobs:
+  # Only protected main runs can request the self-hosted pools.
+  route:
+    name: Route runners
+    if: >-
+      ${{ github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name == 'push' || github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch') &&
+      (vars.CT_CI_POOL == 'self' || vars.CT_CI_POOL == 'auto') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      ctr-db: ${{ (job.status == 'success' && steps.route.outputs.ctr-db) || '' }}
+      ctr-cpu: ${{ (job.status == 'success' && steps.route.outputs.ctr-cpu) || '' }}
+    steps:
+      - name: Checkout router
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: refs/heads/main
+          sparse-checkout: scripts/ci_route.py
+          sparse-checkout-cone-mode: false
+
+      - name: Choose runners
+        id: route
+        env:
+          CT_CI_POOL: ${{ vars.CT_CI_POOL }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/ci_route.py
+
   ingress-diagnostic:
     name: Instrumented ingress diagnostics (non-gating)
-    runs-on: ubuntu-24.04
+    needs: route
+    if: ${{ !cancelled() }}
+    # Let the router run first and give the hosted fallback its own slot.
+    concurrency:
+      group: >-
+        ingress-diagnostic-${{ github.ref }}-${{ (needs.route.result == 'success' &&
+        needs.route.outputs.ctr-db) || '"ubuntu-24.04"' }}
+      cancel-in-progress: false
+    runs-on: >-
+      ${{ fromJSON((needs.route.result == 'success' &&
+      needs.route.outputs.ctr-db) || '"ubuntu-24.04"') }}
     timeout-minutes: 20
     env:
       NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
@@ -30,7 +70,8 @@ jobs:
         env:
           SERVICES: sqs
         ports:
-          - 4566:4566
+          # Allocate a separate loopback port for each service container.
+          - 127.0.0.1::4566
     steps:
       - name: Checkout candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,9 +94,11 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Wait for LocalStack
+        env:
+          CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:${{ job.services.localstack.ports['4566'] }}
         run: |
           for attempt in {1..60}; do
-            if curl --fail --silent http://127.0.0.1:4566/_localstack/health | grep -Eq '"sqs"[[:space:]]*:[[:space:]]*"(available|running)"'; then
+            if curl --fail --silent "${CTR_SQS_TEST_ENDPOINT}/_localstack/health" | grep -Eq '"sqs"[[:space:]]*:[[:space:]]*"(available|running)"'; then
               exit 0
             fi
             echo "Waiting for LocalStack ($attempt/60)"
@@ -83,7 +126,7 @@ jobs:
         run: pnpm --filter @ctr/api test:integration
         env:
           CTR_INGRESS_INTEGRATION: '1'
-          CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:4566
+          CTR_SQS_TEST_ENDPOINT: http://127.0.0.1:${{ job.services.localstack.ports['4566'] }}
           CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
 
       - name: Validate direct sanitized checkpoint

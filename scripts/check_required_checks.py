@@ -11,7 +11,8 @@ reads files only and never calls the GitHub API.
 Only required contexts are judged. A required context passes only when exactly one
 job produces it, that job runs for pull requests into main (branch and activity
 filters and no path filter), and every job in its `needs:` chain exists, is
-unconditional and is not part of a cycle. Explicitly recognized fail-closed
+unconditional and is not part of a cycle. The producer and every prerequisite
+must use a GitHub-hosted Ubuntu 24.04 runner. Explicitly recognized fail-closed
 aggregates (`Lint, typecheck, test, build` on `ci.yml:verify` and
 `Database migrations` on `ci.yml:database`) may use `always()` to report failed
 prerequisite results. Duplicate YAML mapping keys are rejected before comparison.
@@ -35,6 +36,7 @@ try:
 except ImportError:  # PyYAML built without LibYAML
     from yaml import SafeLoader
 
+from ci_route import HOSTED
 from database_shards import OWNED_DATABASE_FAILURE_ARCHIVES, database_shard_problems
 from verify_gate import VERIFY_CONTEXT, verify_aggregate_problems
 
@@ -313,7 +315,7 @@ DATABASE_AGGREGATE = {
         "database-owned-2",
     ],
     "if": "${{ always() }}",
-    "runs-on": "ubuntu-24.04",
+    "runs-on": HOSTED,
     "timeout-minutes": 10,
     "steps": [{
         "name": "Require all database and planner success",
@@ -348,8 +350,10 @@ def database_aggregate_problems(path: Path, job_id: str, job: dict, jobs: dict, 
         if not isinstance(dependency, dict):
             problems.append(f"aggregate prerequisite {need!r} is missing or invalid")
             continue
-        if any(key in dependency for key in ("if", "continue-on-error", "strategy", "uses", "needs")):
+        if any(key in dependency for key in ("if", "continue-on-error", "strategy", "uses")):
             problems.append(f"aggregate prerequisite {need!r} has unsupported job controls")
+        if "needs" in dependency:
+            problems.append(f"aggregate prerequisite {need!r} must run independently")
         steps = dependency.get("steps")
         if not isinstance(steps, list) or not steps:
             problems.append(f"aggregate prerequisite {need!r} has no steps")
@@ -366,10 +370,12 @@ def database_aggregate_problems(path: Path, job_id: str, job: dict, jobs: dict, 
     return problems
 
 
-def needs_problems(job_id: str, jobs: dict, stack: frozenset[str]) -> list[str]:
-    """Return problems in the transitive `needs:` chain of one job."""
+def job_chain_problems(job_id: str, jobs: dict, stack: frozenset[str]) -> list[str]:
+    """Check the runner of one job and the transitive `needs:` chain."""
     problems: list[str] = []
     job = jobs[job_id] if isinstance(jobs[job_id], dict) else {}
+    if job.get("runs-on") != HOSTED:
+        problems.append(f"job {job_id!r} must run on GitHub-hosted {HOSTED}")
     for need in _as_list(job.get("needs"), f"job {job_id!r} needs"):
         if need not in jobs:
             problems.append(f"job {job_id!r} needs missing job {need!r}")
@@ -380,7 +386,7 @@ def needs_problems(job_id: str, jobs: dict, stack: frozenset[str]) -> list[str]:
         dependency = jobs[need] if isinstance(jobs[need], dict) else {}
         if "if" in dependency:
             problems.append(f"job {job_id!r} needs {need!r}, which has an `if:` condition")
-        problems += needs_problems(need, jobs, stack | {need})
+        problems += job_chain_problems(need, jobs, stack | {need})
     return problems
 
 
@@ -432,7 +438,7 @@ def pull_request_producers(workflows_dir: Path) -> tuple[dict[str, list[Producer
                         problems += verify_aggregate_problems(path, job_id, job, jobs, doc)
                     elif "if" in job:
                         problems.append(f"job {job_id!r} has an `if:` condition")
-                problems += needs_problems(job_id, jobs, frozenset({job_id}))
+                problems += job_chain_problems(job_id, jobs, frozenset({job_id}))
             except (CheckError, TypeError, AttributeError, KeyError) as exc:
                 unresolved.append(f"{path.name}: job {job_id!r}: {exc}")
                 continue
