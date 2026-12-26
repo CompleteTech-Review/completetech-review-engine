@@ -428,3 +428,10 @@ export {
   recordRoutingDecision,
   type PassiveRoutingRecord,
 } from './passive-routing-record.js';
+
+export type {
+  DashboardSessionResponse,
+  DashboardSnapshotResponse,
+  DashboardReview,
+  DashboardReviewsResponse,
+} from './dashboard-api.js';
