@@ -6,6 +6,13 @@ import type { InstallationBinding } from './installation-client.js';
 export type CheckRunBinding = Readonly<InstallationBinding & { appId: number }>;
 export type CheckRunStatus = 'queued' | 'in_progress' | 'completed';
 export type CheckRunOutput = Readonly<{ title: string; summary: string; text: string }>;
+export type CheckRunAnnotation = Readonly<{
+  path: string;
+  start_line: number;
+  end_line: number;
+  annotation_level: 'notice' | 'warning' | 'failure';
+  message: string;
+}>;
 export type CheckRunCreate = Readonly<{
   name: string;
   head_sha: string;
@@ -36,6 +43,12 @@ export type CheckRunClient = Readonly<{
   get(id: number, signal?: AbortSignal): Promise<CheckRunMetadata>;
   readAnnotations(id: number, headSha: string, signal?: AbortSignal): Promise<CheckRunAnnotations>;
   update(id: number, request: CheckRunUpdate, signal?: AbortSignal): Promise<CheckRunMetadata>;
+  appendAnnotations(
+    id: number,
+    output: CheckRunOutput,
+    annotations: readonly CheckRunAnnotation[],
+    signal?: AbortSignal,
+  ): Promise<void>;
   close(): void;
 }>;
 export type CheckRunAnnotations = Readonly<{
@@ -55,7 +68,8 @@ export type CheckRunReason =
   | 'http'
   | 'response'
   | 'closed'
-  | 'busy';
+  | 'busy'
+  | 'uncertain';
 
 export class CheckRunError extends Error {
   constructor(
@@ -80,6 +94,8 @@ const TIMESTAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/;
 const CONCLUSIONS = new Set(['success', 'failure', 'neutral', 'action_required']);
 const MAX_BODY = 1024 * 1024;
 const MAX_OUTPUT = 65535;
+// These responses reject the write before applying it. Other failures can hide a write.
+const ANNOTATION_REJECTION_STATUSES = new Set([400, 401, 403, 404, 422, 429]);
 // Every production client shares this budget, even with distinct transport wrappers.
 const processWriteQueue = createWriteQueue();
 
@@ -132,7 +148,15 @@ function validateUpdate(id: number, request: CheckRunUpdate): void {
   } else fail('request');
 }
 
+function annotationCount(value: unknown): number {
+  const count = (value as { output?: { annotations_count?: unknown } })?.output?.annotations_count;
+  if (count !== 0 && !positive(count)) return fail('response');
+  return count;
+}
+
 type CheckPermission = 'read' | 'write';
+type AnnotationBatchWrite = { mayHaveApplied: boolean };
+
 function tokenResponse(
   value: unknown,
   repositoryId: number,
@@ -260,6 +284,9 @@ export function createCheckRunClientInternal(
   const scopeFor = (permission: CheckPermission) => (permission === 'read' ? readScope : scope);
   const installationId = String(binding.installationId);
   let closed = false;
+  const appending = new Set<number>();
+  const pendingUpdates = new Map<number, number>();
+  const uncertain = new Set<number>();
   const lifetime = new AbortController();
 
   async function exchange(
@@ -270,6 +297,7 @@ export function createCheckRunClientInternal(
     expected: number,
     signal: AbortSignal | undefined,
     permission: CheckPermission = 'write',
+    batch?: AnnotationBatchWrite,
   ): Promise<unknown> {
     if (closed) return fail('closed');
     if (signal?.aborted) return fail('cancelled');
@@ -283,7 +311,7 @@ export function createCheckRunClientInternal(
       controller.abort();
     }, 10000);
     try {
-      const response = await transport(new URL(path, 'https://api.github.com'), {
+      const request: RequestInit = {
         method,
         redirect: 'manual',
         signal: controller.signal,
@@ -295,7 +323,11 @@ export function createCheckRunClientInternal(
           'X-GitHub-Api-Version': '2026-03-10',
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
+      };
+      if (batch) batch.mayHaveApplied = true;
+      const response = await transport(new URL(path, 'https://api.github.com'), request);
+      if (batch && ANNOTATION_REJECTION_STATUSES.has(response.status)) batch.mayHaveApplied = false;
+      if (response.status === 401) invalidateToken(transport, scopeFor(permission), credential);
       if (controller.signal.aborted) {
         await response.body?.cancel().catch(() => {});
         return fail('cancelled');
@@ -304,8 +336,7 @@ export function createCheckRunClientInternal(
       if (method !== 'GET' && retry !== undefined) queue.pause(installationId, retry * 1000);
       if (response.status !== expected) {
         await response.body?.cancel().catch(() => {});
-        if (response.status === 401) invalidateToken(transport, scopeFor(permission), credential);
-        return fail('http', response.status, retryAfter(response.headers));
+        return fail('http', response.status, retry);
       }
       return await readJson(response, controller.signal);
     } catch (error) {
@@ -382,6 +413,7 @@ export function createCheckRunClientInternal(
     body: object,
     expected: number,
     signal?: AbortSignal,
+    batch?: AnnotationBatchWrite,
   ): Promise<unknown> {
     for (;;) {
       const result = await scheduled(
@@ -397,7 +429,16 @@ export function createCheckRunClientInternal(
           }
           return {
             minted: false as const,
-            value: await exchange(method, path, current, body, expected, dispatchSignal),
+            value: await exchange(
+              method,
+              path,
+              current,
+              body,
+              expected,
+              dispatchSignal,
+              'write',
+              batch,
+            ),
           };
         },
         signal,
@@ -483,20 +524,17 @@ export function createCheckRunClientInternal(
         if (!value || typeof value !== 'object' || Array.isArray(value)) return fail('response');
         const record = value as Record<string, unknown>;
         const app = record.app as Record<string, unknown> | null;
-        const output = record.output as Record<string, unknown> | null;
+        const count = annotationCount(record);
         if (
           record.id !== id ||
           record.head_sha !== headSha ||
           record.status !== 'completed' ||
           !app ||
           !positive(app.id) ||
-          !output ||
-          !Number.isSafeInteger(output.annotations_count) ||
-          (output.annotations_count as number) < 0 ||
-          (output.annotations_count as number) > 2000
+          count > 2000
         )
           return fail('response');
-        return { appId: app.id, count: output.annotations_count as number };
+        return { appId: app.id, count };
       };
       const first = await readMetadata();
       const annotations: unknown[] = [];
@@ -523,44 +561,140 @@ export function createCheckRunClientInternal(
         annotations: Object.freeze(annotations),
       });
     },
+    async appendAnnotations(id, output, annotations, signal): Promise<void> {
+      if (closed) return fail('closed');
+      if (uncertain.has(id)) return fail('uncertain');
+      if (appending.has(id) || pendingUpdates.has(id)) return fail('busy');
+      if (!positive(id) || !output || !Array.isArray(annotations)) return fail('request');
+      appending.add(id);
+      try {
+        const length = annotations.length;
+        if (length !== 0 && (!positive(length) || length > 2000)) return fail('request');
+        const snapshot = { title: output.title, summary: output.summary, text: output.text };
+        if (
+          !text(snapshot.title, 1, 255) ||
+          !text(snapshot.summary, 1, MAX_OUTPUT) ||
+          !text(snapshot.text, 0, MAX_OUTPUT)
+        )
+          return fail('request');
+        const items: CheckRunAnnotation[] = [];
+        for (let index = 0; index < length; index++) {
+          const annotation: CheckRunAnnotation | undefined = annotations[index];
+          if (!annotation) return fail('request');
+          const item = {
+            path: annotation.path,
+            start_line: annotation.start_line,
+            end_line: annotation.end_line,
+            annotation_level: annotation.annotation_level,
+            message: annotation.message,
+          };
+          if (
+            !text(item.path, 1, 1024) ||
+            /[\p{Cc}\\\uD800-\uDFFF]/u.test(item.path) ||
+            item.path.split('/').some((part) => part === '' || part === '.' || part === '..') ||
+            Buffer.byteLength(item.path, 'utf8') > 4096 ||
+            !positive(item.start_line) ||
+            !positive(item.end_line) ||
+            item.end_line < item.start_line ||
+            !['notice', 'warning', 'failure'].includes(item.annotation_level) ||
+            !text(item.message, 1, MAX_OUTPUT) ||
+            Buffer.byteLength(item.message, 'utf8') > MAX_OUTPUT
+          )
+            return fail('request');
+          items.push(item);
+        }
+        if (items.length === 0) return;
+        const initialResponse = await exchange(
+          'GET',
+          `${base}/${id}`,
+          await credential(signal),
+          undefined,
+          200,
+          signal,
+        );
+        const initial = metadata(initialResponse, undefined, id);
+        if (initial.status !== 'in_progress') return fail('request');
+        let expectedCount = annotationCount(initialResponse);
+        if (!Number.isSafeInteger(expectedCount + items.length)) return fail('response');
+        for (let offset = 0; offset < items.length; offset += 50) {
+          const batchItems = items.slice(offset, offset + 50);
+          expectedCount += batchItems.length;
+          const batch: AnnotationBatchWrite = { mayHaveApplied: false };
+          try {
+            const response = await write(
+              'PATCH',
+              `${base}/${id}`,
+              { output: { ...snapshot, annotations: batchItems } },
+              200,
+              signal,
+              batch,
+            );
+            const record = metadata(response, initial.headSha, id);
+            if (
+              record.name !== initial.name ||
+              record.externalId !== initial.externalId ||
+              record.status !== initial.status ||
+              record.conclusion !== initial.conclusion ||
+              record.detailsUrl !== initial.detailsUrl ||
+              annotationCount(response) !== expectedCount
+            )
+              return fail('response');
+          } catch (error) {
+            if (offset > 0 || batch.mayHaveApplied) uncertain.add(id);
+            throw error;
+          }
+        }
+      } finally {
+        appending.delete(id);
+      }
+    },
     async update(
       id: number,
       request: CheckRunUpdate,
       signal?: AbortSignal,
     ): Promise<CheckRunMetadata> {
       if (closed) return fail('closed');
-      validateUpdate(id, request);
-      const body =
-        request.status === 'in_progress'
-          ? {
-              status: request.status,
-              started_at: request.started_at,
-              details_url: request.details_url,
-            }
-          : {
-              status: request.status,
-              conclusion: request.conclusion,
-              completed_at: request.completed_at,
-              details_url: request.details_url,
-              output: {
-                title: request.output.title,
-                summary: request.output.summary,
-                text: request.output.text,
-              },
-            };
-      // The lifecycle checks the identity against its run before and after PATCH.
-      const record = metadata(
-        await write('PATCH', `${base}/${id}`, body, 200, signal),
-        undefined,
-        id,
-      );
-      if (
-        record.status !== request.status ||
-        record.detailsUrl !== request.details_url ||
-        record.conclusion !== (request.status === 'completed' ? request.conclusion : null)
-      )
-        return fail('response');
-      return record;
+      if (appending.has(id)) return fail('busy');
+      if (uncertain.has(id)) return fail('uncertain');
+      pendingUpdates.set(id, (pendingUpdates.get(id) ?? 0) + 1);
+      try {
+        validateUpdate(id, request);
+        const body =
+          request.status === 'in_progress'
+            ? {
+                status: request.status,
+                started_at: request.started_at,
+                details_url: request.details_url,
+              }
+            : {
+                status: request.status,
+                conclusion: request.conclusion,
+                completed_at: request.completed_at,
+                details_url: request.details_url,
+                output: {
+                  title: request.output.title,
+                  summary: request.output.summary,
+                  text: request.output.text,
+                },
+              };
+        // The lifecycle checks the identity against its run before and after PATCH.
+        const record = metadata(
+          await write('PATCH', `${base}/${id}`, body, 200, signal),
+          undefined,
+          id,
+        );
+        if (
+          record.status !== request.status ||
+          record.detailsUrl !== request.details_url ||
+          record.conclusion !== (request.status === 'completed' ? request.conclusion : null)
+        )
+          return fail('response');
+        return record;
+      } finally {
+        const remaining = pendingUpdates.get(id)! - 1;
+        if (remaining === 0) pendingUpdates.delete(id);
+        else pendingUpdates.set(id, remaining);
+      }
     },
     close(): void {
       closed = true;
