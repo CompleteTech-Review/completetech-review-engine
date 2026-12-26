@@ -1,3 +1,4 @@
+export { assessLocaleGuardEvidence } from './locale-guard-evidence.js';
 export { assessPlatformScoutEvidence } from './platform-scout-evidence.js';
 export { assessPolicyAuditEvidence } from './policy-audit-evidence.js';
 export { assessSignalWatchEvidence } from './signal-watch-evidence.js';
