@@ -94,3 +94,8 @@ export {
   type RaceWatchObservation,
 } from './race-watch.js';
 export { importCleanCodeCi, type CleanCodeCiReport } from './clean-code-ci.js';
+export {
+  selectToolConfigSource,
+  type ToolConfigSelectionInput,
+  type ToolConfigSelection,
+} from './tool-config-source.js';
