@@ -1,6 +1,12 @@
 # Optional dashboard routing details
 
-In the tenant dashboard, choose **Show reviews** under a repository to see up to 50 recent reviews identified by head SHA. Expanding a repository makes one review request and checks the current session before and after it. The dashboard clears its contents if the session changes or the permission snapshot expires. The detail view shows the persisted routing decision and any optional metadata supplied at recording time. It cannot run agents or change routing.
+In the tenant dashboard, choose **Show reviews** under a repository to see up to 50 recent reviews identified by head SHA. Expanded repositories share a refresh cycle. Each cycle starts at least 15 seconds after the last one finishes. It checks the session, loads up to three repositories in turn and checks the session again before showing results. Newly expanded repositories get their first request before repeat reads. Closing a panel cancels its request. Leaving the dashboard stops polling.
+
+Visible windows for the same tenant take turns using Web Locks and local storage. They share only deadlines, failure counts and temporary window IDs. More windows or repositories mean longer waits between updates. Without Web Locks, storage alone provides best-effort coordination. If storage is unavailable, each window manages its own cooldown.
+
+A 401 or 403 from a session or review request stops polling immediately and clears the dashboard. A temporary refresh failure clears previous results and retries. Each polling request has 10 seconds to finish, including reading the response body. A timeout aborts the request and stops the cycle, as does a 429, 503 or network failure. The wait starts at 15 seconds and doubles on successive failures up to five minutes. A longer Retry-After extends the wait up to one hour. A repository that interrupted a batch moves behind untried repositories and retries separately so other results can pass the final session check. The API does not report when GitHub's rate limit resets, so the wait is an estimate.
+
+The dashboard clears its contents if the session changes or the permission snapshot expires. The detail view shows the persisted routing decision and any optional metadata supplied at recording time. It cannot run agents or change routing. The API returns only the 50 most recent reviews for each repository, without PR numbers; it cannot establish a complete organization overview or link each review to a PR view. Blocked PRs without a review and older reviews are not represented.
 
 ## Deployment
 
