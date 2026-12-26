@@ -31,3 +31,49 @@ export async function runReservationReference(
   );
   return { constraints: constraints.rows, reservationIds: rows.rows.map((row) => row.id) };
 }
+
+/** Read-only schema-level aid for a disposable rehearsal, not a row inventory or purge authorization. */
+export async function inventoryReferences(client: PoolClient, schema: string, table: string) {
+  const root = await client.query<{ oid: string }>(
+    `SELECT c.oid::text AS oid FROM pg_catalog.pg_class c
+     JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+     WHERE n.nspname=$1 AND c.relname=$2 AND c.relkind IN ('r','p')`,
+    [schema, table],
+  );
+  if (root.rows.length !== 1) throw new Error('root table not found');
+  const result = await client.query<{
+    constraint_name: string;
+    parent_schema: string;
+    parent_table: string;
+    child_schema: string;
+    child_table: string;
+    parent_columns: string[];
+    child_columns: string[];
+    delete_action: string;
+    validated: boolean;
+  }>(
+    `WITH RECURSIVE reachable(oid) AS (
+       SELECT $1::oid
+       UNION
+       SELECT c.conrelid FROM pg_catalog.pg_constraint c
+       JOIN reachable r ON r.oid=c.confrelid WHERE c.contype='f'
+     )
+     SELECT c.conname::text AS constraint_name,
+       pn.nspname::text AS parent_schema, p.relname::text AS parent_table,
+       cn.nspname::text AS child_schema, child.relname::text AS child_table,
+       ARRAY(SELECT a.attname::text FROM unnest(c.confkey) WITH ORDINALITY k(n, ord)
+         JOIN pg_catalog.pg_attribute a ON a.attrelid=c.confrelid AND a.attnum=k.n ORDER BY k.ord) AS parent_columns,
+       ARRAY(SELECT a.attname::text FROM unnest(c.conkey) WITH ORDINALITY k(n, ord)
+         JOIN pg_catalog.pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=k.n ORDER BY k.ord) AS child_columns,
+       c.confdeltype::text AS delete_action, c.convalidated AS validated
+     FROM pg_catalog.pg_constraint c JOIN reachable r ON r.oid=c.confrelid
+     JOIN pg_catalog.pg_class p ON p.oid=c.confrelid
+     JOIN pg_catalog.pg_namespace pn ON pn.oid=p.relnamespace
+     JOIN pg_catalog.pg_class child ON child.oid=c.conrelid
+     JOIN pg_catalog.pg_namespace cn ON cn.oid=child.relnamespace
+     WHERE c.contype='f'
+     ORDER BY pn.nspname,p.relname,cn.nspname,child.relname,c.conname`,
+    [root.rows[0]!.oid],
+  );
+  return result.rows;
+}
