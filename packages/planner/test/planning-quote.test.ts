@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  calculatePlanningQuote,
-  renderPlanningSessionStartComment,
-} from '../src/planning-quote.js';
+import { calculatePlanningQuote, renderPlanningSessionStartComment } from '../src/index.js';
 
 describe('planning session quote', () => {
   it.each([

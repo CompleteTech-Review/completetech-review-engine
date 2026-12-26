@@ -21,4 +21,12 @@ export {
   type Question,
   type SpecialistEngagement,
 } from './planning-interview.js';
+export {
+  planObjectDiff,
+  type ApprovedObject,
+  type DiffEntry,
+  type InventoryObject,
+  type InventorySnapshot,
+  type ObjectKey,
+} from './plan-object-diff.js';
 export { calculatePlanningQuote, renderPlanningSessionStartComment } from './planning-quote.js';
