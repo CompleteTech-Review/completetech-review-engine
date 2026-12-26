@@ -155,6 +155,26 @@ describe('stop-before-overspend gate', () => {
 describe('budget exhaustion never produces an approval', () => {
   const exhausted = { exhausted: true, reasons: ['daily_cap' as const] };
 
+  it.each(['settled', 'released', 'expired'] as const)(
+    'carries a %s reservation refusal to a non-approval',
+    (status) => {
+      const gate = evaluateSpendGate(headroom({ status }), 0);
+      const decision = computeAgentDecision({ findings: [], budget: budgetStateFromGate(gate) });
+      const workflow = deriveWorkflowState({ decision });
+      expect(workflow.state).toBe('incomplete');
+      expect(workflow.reasons).toContain('budget exhausted: reservation_closed');
+      for (const failureMode of ['fail_closed', 'fail_open'] as const) {
+        expect(
+          mapWorkflowStateToCheck({
+            state: workflow.state,
+            failureMode,
+            mandatoryAgentAffected: false,
+          }).reviewEvent,
+        ).not.toBe('APPROVE');
+      }
+    },
+  );
+
   it.each([
     ['reservationRemainingMicros', 'reservation_exhausted'],
     ['runRemainingMicros', 'run_cap'],
