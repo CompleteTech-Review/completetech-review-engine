@@ -170,6 +170,11 @@ export { createSnapshotRetrieval } from './snapshot-retrieval.js';
 
 export { projectVisualGuardEvidence, type VisualGuardEvidence } from './visualguard-evidence.js';
 export {
+  evaluatePipelineGuardEvidence,
+  pipelineGuardCiEvidenceText,
+} from './pipeline-guard-evidence.js';
+
+export {
   PERF_LENS_FINDING_TYPES,
   PerfLensResponseSchema,
   buildPerfLensPrompt,
