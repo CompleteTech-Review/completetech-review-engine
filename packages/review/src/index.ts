@@ -165,3 +165,8 @@ export {
   type StaleReviewObservation,
   type StaleReviewPlanInput,
 } from './stale-review-plan.js';
+
+export {
+  evaluatePipelineGuardEvidence,
+  pipelineGuardCiEvidenceText,
+} from './pipeline-guard-evidence.js';
