@@ -59,3 +59,9 @@ export {
   type CheckAnnotationSnapshot,
   type ReconciledCheckAnnotations,
 } from './check-annotation-ingestion.js';
+export {
+  evaluateSpecTraceCi,
+  type SpecTraceCiScope,
+  type SpecTraceCiFinding,
+  type SpecTraceCiReport,
+} from './spectrace-ci.js';
