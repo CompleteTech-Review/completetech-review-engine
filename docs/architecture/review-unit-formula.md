@@ -36,3 +36,20 @@ records intact. The quote table does not currently store the diff counts or dept
 factor, and no production path here binds a calculation to every completed run.
 This criterion therefore remains open until the integration is implemented and
 verified, including a completed-run test across a formula or mapping change.
+
+## Quote endpoint integration status
+
+The offline `calculateSnapshotReviewUnitsV1` helper totals the additions and
+deletions on captured snapshot files and applies the v1 formula. It validates
+each count and rejects unsafe totals. Its inputs are not authenticated and it
+does not calculate a monetary cost, reserve funds, or start a run. The tests use
+synthetic file counts and factors.
+
+`POST /review-runs/quote` is not yet available. The owner must approve preset
+depth factors and the commercial pricing basis. The quote and admission
+integration owners must provide authorized access to a trusted pre-run snapshot,
+use the same immutable snapshot and formula inputs at admission, calculate the
+expected cost from an approved price, and handle changed heads and failed
+acquisition without quoting stale or untrusted data. The existing admission path
+persists captured files but does not yet consume this calculation. A live
+customer quote and its agreement with admission remain unverified.
