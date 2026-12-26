@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { isOperationalArchiveCandidate, type HistoryRetentionRow } from '@ctr/core';
-import { runReservationReference } from './support/retention-rehearsal.js';
+import { inventoryReferences, runReservationReference } from './support/retention-rehearsal.js';
 import { discoverMigrations } from '../src/migrations.js';
 import { withMigrationFixture } from './support/migration-fixture.js';
 
@@ -110,6 +110,74 @@ describe.runIf(enabled)('billing ledger schema on PostgreSQL', () => {
         } finally {
           client.release();
         }
+      }
+    });
+  }, 120_000);
+
+  it('inventories transitive references and cycles without changing the catalog', async () => {
+    await withMigrationFixture(directory, async (f) => {
+      await f.up();
+      const t = (name: string) => `"${f.schema}"."${name}"`;
+      await f.admin.query(
+        `CREATE TABLE ${t('retention_parent')} (a integer, b integer, PRIMARY KEY (a,b))`,
+      );
+      await f.admin.query(
+        `CREATE TABLE ${t('retention_child')} (a integer, b integer, id integer PRIMARY KEY, FOREIGN KEY (a,b) REFERENCES ${t('retention_parent')}(a,b) ON DELETE CASCADE)`,
+      );
+      await f.admin.query(
+        `CREATE TABLE ${t('retention_leaf')} (id integer PRIMARY KEY, child integer REFERENCES ${t('retention_child')}(id) ON DELETE SET NULL)`,
+      );
+      await f.admin.query(
+        `ALTER TABLE ${t('retention_parent')} ADD COLUMN leaf integer REFERENCES ${t('retention_leaf')}(id) ON DELETE RESTRICT`,
+      );
+      const client = await f.admin.connect();
+      try {
+        await client.query('BEGIN READ ONLY');
+        const edges = await inventoryReferences(client, f.schema, 'retention_parent');
+        expect(edges).toHaveLength(3);
+        expect(edges).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              parent_table: 'retention_parent',
+              child_table: 'retention_child',
+              parent_columns: ['a', 'b'],
+              child_columns: ['a', 'b'],
+              delete_action: 'c',
+            }),
+            expect.objectContaining({
+              parent_table: 'retention_child',
+              child_table: 'retention_leaf',
+              delete_action: 'n',
+            }),
+            expect.objectContaining({
+              parent_table: 'retention_leaf',
+              child_table: 'retention_parent',
+              delete_action: 'r',
+            }),
+          ]),
+        );
+        const ledger = await inventoryReferences(client, f.schema, 'review_runs');
+        expect(ledger).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              parent_table: 'review_runs',
+              child_table: 'usage_reservations',
+              parent_columns: ['id', 'tenant_id'],
+              child_columns: ['review_run_id', 'tenant_id'],
+              delete_action: 'c',
+            }),
+            expect.objectContaining({
+              parent_table: 'usage_reservations',
+              child_table: 'usage_settlements',
+            }),
+          ]),
+        );
+        await expect(inventoryReferences(client, f.schema, 'missing_table')).rejects.toThrow(
+          'root table not found',
+        );
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
       }
     });
   }, 120_000);
