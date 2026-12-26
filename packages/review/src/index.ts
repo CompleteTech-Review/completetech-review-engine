@@ -165,3 +165,4 @@ export {
   type StaleReviewObservation,
   type StaleReviewPlanInput,
 } from './stale-review-plan.js';
+export { createSnapshotRetrieval } from './snapshot-retrieval.js';
