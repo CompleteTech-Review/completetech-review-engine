@@ -168,6 +168,24 @@ describe('opt-in specialist stage', () => {
       });
     },
   );
+  it.each(['id', 'fingerprint'] as const)(
+    'rejects an empty %s even when the registry envelope accepts a string',
+    async (field) => {
+      const h = harness();
+      h.invoke.mockResolvedValueOnce({
+        provider: 'mock',
+        model: 'mock',
+        text: '',
+        output: { findings: [finding, { ...finding, id: '2', [field]: '' }] },
+        finishReason: 'stop',
+        usage: { inputTokens: 75, outputTokens: 20 },
+      });
+      expect(await executeSpecialistStage(binding, request, h.deps)).toEqual({
+        status: 'failed',
+        decision: 'incomplete',
+      });
+    },
+  );
   it('rejects wrong binding and excessive trusted preflight before invocation', async () => {
     const h = harness();
     expect(
