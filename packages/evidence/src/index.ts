@@ -43,6 +43,11 @@ export {
   type NormalizedToolJson,
   type NormalizedJsonResult,
 } from './json-normalizer.js';
+
+export {
+  projectWorkflowArtifactMetadata,
+  type WorkflowArtifactMetadata,
+} from './workflow-artifact-metadata.js';
 export { normalizeCheckAnnotations, type CheckRunProvenance } from './check-annotations.js';
 export {
   reconcileCheckAnnotations,
