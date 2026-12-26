@@ -61,6 +61,12 @@ const reports = {
     ],
   },
   'identity.json': {
+    'apps/api/test/authorization.test.ts': [
+      'does not authorize from caller-supplied identity or permission claims',
+      'commits a tenant allow before invoking its handler',
+      'audits permission denial without side effects',
+      'audits cross-tenant request without side effects',
+    ],
     'apps/api/test/identity-service.test.ts':
       'denies a cross-tenant target and audits in the verified tenant',
     'apps/api/test/identity-integration.test.ts':

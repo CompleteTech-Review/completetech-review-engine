@@ -113,9 +113,9 @@ describe('authorization boundary', () => {
   });
 
   it.each([
-    { ...principal, actions: [] },
-    { ...principal, tenantId: randomUUID() },
-  ])('audits denied permissions and cross-tenant requests without side effects', async (denied) => {
+    ['permission denial', { ...principal, actions: [] }],
+    ['cross-tenant request', { ...principal, tenantId: randomUUID() }],
+  ] as const)('audits %s without side effects', async (_label, denied) => {
     const { app, audit, effect } = setup(async () => denied);
     try {
       expect((await app.inject({ method: 'POST', url: '/sensitive' })).statusCode).toBe(403);
