@@ -36,6 +36,11 @@ import {
   DATA_STEWARD_MAX_EVIDENCE,
   DataStewardFindingSchema,
   buildDataStewardPrompt,
+  RECOVERY_GUARD_MAX_EVIDENCE,
+  RecoveryGuardFindingSchema,
+  buildRecoveryGuardPrompt,
+  buildSharedSpecialistPrefix,
+  prepareRepositoryPolicyEdit,
   type DocSmithFinding,
   type WorkflowCompletionLedger,
   type WorkflowGraphReplay,
@@ -162,6 +167,18 @@ it('exports compatible shared message types for SupplyShield and both watch prom
   expectTypeOf<ReturnType<typeof buildSignalWatchPrompt>[0]>().toEqualTypeOf<SharedMessage>();
 });
 
+it('exports DataSteward and RecoveryGuard review contracts together at the package root', () => {
+  const context = 'ctr-shared-pr-context-v1\nexample';
+  expect(DATA_STEWARD_MAX_EVIDENCE['incomplete-deletion']).toBe('model_inferred');
+  expect(RECOVERY_GUARD_MAX_EVIDENCE['unrecoverable-backup']).toBe('runtime_verified');
+  expect(DataStewardFindingSchema.safeParse({}).success).toBe(false);
+  expect(RecoveryGuardFindingSchema.safeParse({}).success).toBe(false);
+  expect(buildDataStewardPrompt(context)[0]).toEqual({ role: 'user', content: context });
+  const messages = buildRecoveryGuardPrompt(context);
+  expect(messages.slice(0, 2)).toEqual(buildSharedSpecialistPrefix(context));
+  expect(messages[2].content).toContain('unrecoverable-backup');
+});
+
 it('exports ReleaseGuard and DataSteward contracts together', () => {
   const context = 'ctr-shared-pr-context-v1\nexample';
   expect(RELEASE_GUARD_MAX_EVIDENCE['breaking-change']).toBe('runtime_verified');
@@ -182,4 +199,33 @@ it('exports DocSmith, ReleaseGuard and ModelGuard contracts together', () => {
   expect(buildDocSmithPrompt(context)[0].content).toBe(context);
   expect(buildReleaseGuardPrompt(context)[0].content).toBe(context);
   expect(buildModelGuardPrompt(context).map((message) => message.content)).toContain(context);
+});
+
+it('exports ModelGuard and RecoveryGuard with the same shared prompt prefix', () => {
+  const context = 'ctr-shared-pr-context-v1\nexample';
+  const model = buildModelGuardPrompt(context);
+  const recovery = buildRecoveryGuardPrompt(context);
+  expect(model.slice(0, 2)).toEqual(recovery.slice(0, 2));
+  expect(model[2].content).toContain('ModelGuard');
+  expect(recovery[2].content).toContain('RecoveryGuard');
+});
+
+it('exports prepareRepositoryPolicyEdit alongside DocSmith and RecoveryGuard contracts', () => {
+  const context = 'ctr-shared-pr-context-v1\nexample';
+  const prepared = prepareRepositoryPolicyEdit(
+    'pull-request',
+    ['pull-request'],
+    { schemaVersion: 1 },
+    'base-1',
+    [],
+  );
+  expect(prepared.choice).toBe('pull-request');
+  expect(DOC_SMITH_MAX_EVIDENCE['missing-documentation']).toBe('model_inferred');
+  expect(RECOVERY_GUARD_MAX_EVIDENCE['unrecoverable-backup']).toBe('runtime_verified');
+  expect(DocSmithFindingSchema.safeParse({}).success).toBe(false);
+  expect(RecoveryGuardFindingSchema.safeParse({}).success).toBe(false);
+  expect(buildDocSmithPrompt(context)[0].content).toBe(context);
+  const recovery = buildRecoveryGuardPrompt(context);
+  expect(recovery.slice(0, 2)).toEqual(buildSharedSpecialistPrefix(context));
+  expect(recovery[2].content).toContain('RecoveryGuard');
 });
