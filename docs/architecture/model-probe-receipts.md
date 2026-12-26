@@ -80,3 +80,31 @@ conforming successful run, two potentially billable requests are expected. A fau
 adapter may send all four operations to the vendor, so authorize and budget for all
 four adapter operations. A stored receipt still says
 `unattested`, so keep separate evidence that the real API was reached.
+
+## OpenAI-compatible probe gap (CTR-E06-F09-T02)
+
+The existing registry profile already records a structured invocation and a
+completed stream for admitted mock, Anthropic and OpenAI adapters. Its registry
+admission rejects missing declared structured output or streaming, and an output
+budget below 64, before credential resolution or receipt writes. The
+[registry probe tests](../../packages/model-registry/test/probe.test.ts) cover those
+boundaries. These are partial existing capabilities, not completion of #334.
+
+The [compatible codec](openai-compatible-provider.md) has no transport or
+`ProviderAdapter` implementation. The existing probe rejects the
+`openai-compatible` provider before an adapter operation, as demonstrated by the
+[provider probe test](../../packages/provider-runtime/test/adapter.test.ts). A codec
+structured-output declaration and a synthetic decoding test do not prove endpoint
+support. The registry's context window is a declaration; the 64-token probe
+output budget is not a context-limit measurement. Tool calls cannot be represented
+by the current provider port and are explicitly unsupported by the receipt profile.
+The current validation does not accept or enforce required tool-call or measured
+context capabilities.
+
+Completing #334 needs the #333 adapter and registry integration, a tool-call port,
+a bounded context-limit probe and a versioned receipt and configuration contract
+that can record and require those measured results. The responsible provider and
+registry maintainers must implement and test these pieces; an authorized operator
+must then run the probe against each approved endpoint and retain independent
+transport evidence. Terms and activation decisions remain with the authorized
+owner. No compatible endpoint or live provider was tested here.

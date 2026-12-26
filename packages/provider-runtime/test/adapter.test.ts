@@ -1167,6 +1167,27 @@ describe('recordable provider capability probe', () => {
     },
   );
 
+  it('rejects an OpenAI-compatible declaration before any adapter operation', async () => {
+    const source = mock();
+    const invoke = vi.fn();
+    const stream = vi.fn(source.stream.bind(source));
+    const compatible: ProviderAdapter = {
+      provider: 'openai-compatible',
+      capabilities: { streaming: true, structuredOutput: true },
+      invoke<T>(request: ProviderRequest<T>, options?: ProviderCallOptions) {
+        invoke();
+        return source.invoke(request, options);
+      },
+      stream,
+    };
+    await expect(probeProviderCapabilities(compatible, MODEL)).rejects.toMatchObject({
+      provider: 'provider-probe',
+      kind: 'invalid_request',
+    });
+    expect(invoke).not.toHaveBeenCalled();
+    expect(stream).not.toHaveBeenCalled();
+  });
+
   it('uses the existing mock through the same probe without inventing live evidence', async () => {
     const source = mock();
     const report = await probeProviderCapabilities(source, MODEL);
