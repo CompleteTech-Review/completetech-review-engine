@@ -59,6 +59,11 @@ export {
   type CheckAnnotationSnapshot,
   type ReconciledCheckAnnotations,
 } from './check-annotation-ingestion.js';
+export {
+  assessArchUnitEvidence,
+  type ArchUnitSnapshot,
+  type ArchUnitAssessment,
+} from './archunit.js';
 export { evaluateFrontendCi } from './frontend-forge-ci.js';
 export {
   assessRaceWatchEvidence,
