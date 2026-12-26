@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createLearnedSuppression, matchLearnedSuppression } from '../src/learned-suppression.js';
+import {
+  createLearnedSuppression,
+  matchLearnedSuppression,
+  type LearnedSuppression,
+} from '../src/index.js';
 
 const feedback = {
   findingId: 'finding-1',
@@ -32,7 +36,7 @@ const candidate = {
 
 describe('learned suppression decisions', () => {
   it('matches only the exact scope within the half-open interval and returns the audit reference', () => {
-    const record = createLearnedSuppression(input);
+    const record: LearnedSuppression = createLearnedSuppression(input);
     expect(matchLearnedSuppression(record, candidate, '2026-01-01T00:59:59.999Z')).toBeNull();
     expect(matchLearnedSuppression(record, candidate, input.startsAt)).toBe('audit-1');
     expect(matchLearnedSuppression(record, candidate, '2026-01-02T00:59:59.999Z')).toBe('audit-1');

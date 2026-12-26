@@ -445,6 +445,14 @@ export {
   matchLearnedSuppression,
   type LearnedSuppression,
 } from './learned-suppression.js';
+export {
+  createLedgerPosting,
+  compareLedgerReplay,
+  reconcileLedgerPostings,
+  type LedgerMovement,
+  type LedgerLeg,
+} from './ledger-postings.js';
+
 export type {
   DashboardSessionResponse,
   DashboardSnapshotResponse,
