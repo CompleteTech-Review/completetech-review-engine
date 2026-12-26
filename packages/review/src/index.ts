@@ -177,6 +177,7 @@ export {
 } from './result-history.js';
 export { createSnapshotRetrieval } from './snapshot-retrieval.js';
 
+export { buildPipelineGuardPrompt } from './pipeline-guard-prompt.js';
 export { createMergeGroupCheckReporter } from './merge-group-check.js';
 
 export { evaluateDocSmithCi, type DocSmithCiInput } from './docsmith-ci.js';
