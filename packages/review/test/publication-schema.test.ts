@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WorkflowStateSchema } from '@ctr/core';
@@ -106,6 +106,41 @@ it('keeps state-driven previews in memory while v1 artifacts use COMMENT', async
         expect(readdirSync(directory)).toEqual([]);
       }
     }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it('allows only comment-only COMMENT artifacts at both writer boundaries', async () => {
+  const result = await runMockReview({
+    tenantId: 'fixture',
+    repository: 'example/project',
+    pullRequestNumber: 7,
+    headSha: 'a'.repeat(40),
+    files: [],
+  });
+  const payload = composeConsolidatedReview(result);
+  const directory = mkdtempSync(join(tmpdir(), 'publication-policy-'));
+  const sentinel = join(directory, 'existing.txt');
+  try {
+    writeFileSync(sentinel, 'unchanged');
+    for (const policy of ['comment_only', 'state_driven'] as const) {
+      for (const event of ['COMMENT', 'APPROVE', 'REQUEST_CHANGES'] as const) {
+        const candidate = {
+          ...payload,
+          reviewEventPolicy: policy,
+          review: { ...payload.review, event },
+          summary: { ...payload.summary, reviewEventPolicy: policy, reviewEvent: event },
+        };
+        if (policy === 'comment_only' && event === 'COMMENT') continue;
+        expect(() => storeDryRunPayload(candidate, directory)).toThrow();
+        expect(() => new MockReviewPublisher(directory).publish(candidate)).toThrow();
+        expect(readdirSync(directory)).toEqual(['existing.txt']);
+        expect(readFileSync(sentinel, 'utf8')).toBe('unchanged');
+      }
+    }
+    expect(() => storeDryRunPayload(payload, directory)).not.toThrow();
+    expect(() => new MockReviewPublisher(directory).publish(payload)).not.toThrow();
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
