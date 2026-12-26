@@ -218,6 +218,25 @@ describe('Actions evidence uploads', () => {
     expect(f.authorizeAndConsume).not.toHaveBeenCalled();
     await f.app.close();
   });
+  it.each(['junit', 'coverage', 'json'])(
+    'rejects a %s report upload before admission',
+    async (format) => {
+      const f = fixture();
+      try {
+        const response = await post(f.app, `Bearer ${await token()}`, {
+          reviewRunId,
+          artifactId,
+          report: { kind: format, bytes: Buffer.from('report').toString('base64') },
+        });
+        expect(response.statusCode).toBe(400);
+        expect(f.authorizeAndConsume).not.toHaveBeenCalled();
+        expect(f.rows.size).toBe(0);
+        expect(f.objects.size).toBe(0);
+      } finally {
+        await f.app.close();
+      }
+    },
+  );
   it('authenticates before invoking a body parser and releases slots after parser errors', async () => {
     const f = fixture();
     const parser = vi.fn((_request, _payload, done) => done(new Error('invalid')));
