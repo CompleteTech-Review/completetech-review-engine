@@ -42,6 +42,10 @@ const reports = {
     'packages/github-app/test/installation-client.test.ts':
       'caches only until the exact 60-second margin and isolates bindings',
   },
+  'tool-cache.json': {
+    'packages/evidence/test/tool-result-cache.test.ts':
+      'keeps concurrent tenant results separate through hits and failed executions',
+  },
   'queue.json': {
     'apps/worker/test/task-routing.test.ts':
       'routes producer and worker together, separate from other tenants and unconfigured workers',
