@@ -49,6 +49,10 @@ run "wiring" {
     error_message = "Redrive must target the DLQ with the configured receive count."
   }
   assert {
+    condition     = can(regex("https://github.com/CompleteTech-Review/completetech-review-engine/blob/main/docs/operations/webhook-queue.md#alarm-and-response", aws_cloudwatch_metric_alarm.dlq_visible.alarm_description))
+    error_message = "Alarm description must link to the DLQ response runbook."
+  }
+  assert {
     condition     = aws_cloudwatch_metric_alarm.dlq_visible.metric_name == "ApproximateNumberOfMessagesVisible" && aws_cloudwatch_metric_alarm.dlq_visible.namespace == "AWS/SQS" && aws_cloudwatch_metric_alarm.dlq_visible.dimensions.QueueName == "test-webhook-dlq" && aws_cloudwatch_metric_alarm.dlq_visible.threshold == 1 && aws_cloudwatch_metric_alarm.dlq_visible.statistic == "Maximum" && tolist(aws_cloudwatch_metric_alarm.dlq_visible.alarm_actions)[0] == var.alarm_action_arn
     error_message = "Alarm must observe the DLQ visible count and route to the supplied topic."
   }
