@@ -231,6 +231,11 @@ export {
   buildPlatformScoutPrompt,
 } from './platform-scout.js';
 
+export {
+  evaluateRecoveryGuardEvidence,
+  recoveryGuardCiEvidenceText,
+} from './recovery-guard-evidence.js';
+
 export { planMergeGroupReview, type MergeGroupReviewInput } from './merge-group-plan.js';
 
 export {
