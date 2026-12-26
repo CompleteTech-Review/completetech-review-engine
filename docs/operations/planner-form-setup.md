@@ -60,3 +60,15 @@ or post a comment. See the
 [planner comment runtime](../architecture/planner-comment-runtime.md) for
 the separate dry-run workflow. Hosted App setup, customer deployment and
 security sign-off remain open.
+
+## Acceptance evidence
+
+The form already asks the three required scope questions. The local form check
+in `scripts/tests/test_scope_issue_form.py` verifies their labels, required
+answers and example-only placeholders. `packages/planner/test/setup-form.test.ts`
+checks that the setup command emits the documented form as a new-file patch,
+rejects unsupported arguments and preserves existing or symlinked targets.
+It also checks independent output from concurrent invocations. These checks
+cover the offline CLI setup path; they do not establish installation through a
+hosted planner App. The planner team must deliver that flow and obtain the
+security review before the remaining installation criterion can be accepted.

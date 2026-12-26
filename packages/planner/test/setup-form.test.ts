@@ -56,6 +56,17 @@ describe('issue form setup', () => {
     expect(git(root, ['--check'], result.out).status).not.toBe(0);
   });
 
+  it('keeps concurrent setup and rejected command outputs separate', async () => {
+    const [first, rejected, second] = await Promise.all([
+      runCli(['setup', 'issue-form']),
+      runCli(['setup', 'issue-form', '--output', 'other']),
+      runCli(['setup', 'issue-form']),
+    ]);
+    expect(first).toEqual({ out: issueFormPatch(), err: '', code: undefined });
+    expect(second).toEqual(first);
+    expect(rejected).toEqual({ out: '', err: 'Planner operation unavailable\n', code: 1 });
+  });
+
   it('does not replace an existing file or follow a symlinked directory', async () => {
     const root = await rootDir();
     await mkdir(join(root, '.github/ISSUE_TEMPLATE'), { recursive: true });
