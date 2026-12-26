@@ -11,6 +11,7 @@ import {
   type Snapshot,
 } from './data';
 import styles from './tenant-dashboard.module.css';
+import WorkflowEditor from './workflow-editor';
 
 type View =
   | { state: 'loading' | 'signed-out' | 'unavailable' | 'insecure' }
@@ -261,6 +262,7 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
                 </button>
               </div>
             </div>
+            <WorkflowEditor tenantId={tenantId} identity={view} />
             {view.snapshot.repositories.length === 0 ? (
               <p className={styles.empty}>
                 No repositories are currently available to your account.
