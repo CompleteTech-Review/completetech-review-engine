@@ -63,6 +63,7 @@ const READ_ROLES = new Set([
   'admin',
   'member',
 ]);
+const VALIDATION_ROLES = new Set(['org_owner_admin', 'owner', 'admin']);
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 const nonce = () => randomBytes(32).toString('base64url');
 const equal = (left: string, right: string) =>
@@ -450,7 +451,15 @@ export function createIdentityService(options: IdentityServiceOptions) {
     const principal: VerifiedPrincipal = {
       tenantId: cookie.tenantId,
       actor: { type: 'user', id: `github:${user.id}` },
-      actions: canChangeState ? ['session', ...(canRead ? ['review_read' as const] : [])] : [],
+      actions: canChangeState
+        ? [
+            'session',
+            ...(canRead ? ['review_read' as const] : []),
+            ...(membership.roleKeys.some((role) => VALIDATION_ROLES.has(role))
+              ? ['workflow_validate' as const]
+              : []),
+          ]
+        : [],
     };
     return principal;
   };

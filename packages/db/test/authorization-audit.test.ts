@@ -48,6 +48,28 @@ describe('authorization adapter input validation', () => {
       ).rejects.toThrow('Invalid tenant authorization event');
     expect(transaction).not.toHaveBeenCalled();
   });
+  it('writes workflow validation decisions through the tenant audit adapter', async () => {
+    const query = vi.fn(async (sql: string) => ({
+      rows: sql.startsWith('SELECT tenant_id') ? [{ matches: true }] : [],
+    }));
+    const transaction = vi.fn(async (_tenant: string, run: (queries: unknown) => Promise<void>) =>
+      run({ query }),
+    );
+    const database = { transaction, close: vi.fn() } as unknown as TenantDatabase;
+    await writeTenantAuthorization(database, {
+      id: randomUUID(),
+      tenantId: randomUUID(),
+      actor: { type: 'user', id: 'verified:42' },
+      action: 'workflow_validate',
+      scope: 'tenant',
+      outcome: 'allow',
+      reason: 'permitted',
+    });
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO audit_events'),
+      expect.arrayContaining(['authorization.workflow_validate.allow']),
+    );
+  });
   it('rejects legacy combined/invalid configuration without a migration credential fallback', () => {
     for (const options of [
       'postgresql://migration:PRIVATE@localhost/postgres',
@@ -79,6 +101,13 @@ describe.skipIf(!enabled)('authorization adapter with checked real PostgreSQL ro
     await Promise.all(Array.from({ length: 4 }, () => store.writeTenant(event)));
     const security = unresolved();
     await store.writeSecurity(security);
+    await store.writeSecurity({
+      ...unresolved(),
+      action: 'workflow_validate',
+      scope: 'tenant',
+      reason: 'unauthenticated',
+    });
+    await store.writeTenant({ ...fixture.event(), action: 'workflow_validate', scope: 'tenant' });
     await expect(
       store.writeTenant({ ...event, reason: 'access_denied', outcome: 'deny' }),
     ).rejects.toThrow('Authorization audit unavailable');

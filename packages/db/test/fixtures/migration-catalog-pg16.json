@@ -305,6 +305,11 @@
       "version": "0071",
       "name": "0071_review_draft_cancellations.sql",
       "checksum": "0da6da549b0091aead22622a87b1eb014f8ba3672d8d220b041578456a07f55b"
+    },
+    {
+      "version": "0072",
+      "name": "0072_workflow_validation_audit.sql",
+      "checksum": "4af779f36ef92983ae1554d7938da2bed520b7b3a6148cbedab5eebb0f9e2a76"
     }
   ],
   "catalog": [
@@ -34686,7 +34691,7 @@
       "kind": "constraint",
       "name": "security_audit_events.security_audit_events_action_check",
       "definition": [
-        "CHECK (action = ANY (ARRAY['unknown'::text, 'review'::text, 'tech_writer'::text, 'review_read'::text, 'session'::text]))",
+        "CHECK (action = ANY (ARRAY['unknown'::text, 'review'::text, 'tech_writer'::text, 'review_read'::text, 'workflow_validate'::text, 'session'::text]))",
         false,
         false,
         true,

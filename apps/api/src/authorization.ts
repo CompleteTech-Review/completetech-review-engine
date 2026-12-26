@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { AuthorizationAuditStore } from '@ctr/db';
 
-export type ProtectedAction = 'review' | 'tech_writer' | 'review_read' | 'session';
+export type ProtectedAction =
+  'review' | 'tech_writer' | 'review_read' | 'workflow_validate' | 'session';
 export interface AuthorizationTarget {
   readonly tenantId: string;
   readonly scope: 'tenant' | 'repository';
@@ -80,7 +81,9 @@ export function registerAuthorization(app: FastifyInstance, options?: Authorizat
         if (
           !uuid.test(target.tenantId) ||
           !['tenant', 'repository'].includes(target.scope) ||
-          !['review', 'tech_writer', 'review_read', 'session'].includes(route.action) ||
+          !['review', 'tech_writer', 'review_read', 'workflow_validate', 'session'].includes(
+            route.action,
+          ) ||
           (target.headSha !== undefined && !/^[0-9a-f]{40}$/.test(target.headSha))
         )
           throw new Error('Invalid authorization target');
@@ -108,7 +111,10 @@ export function registerAuthorization(app: FastifyInstance, options?: Authorizat
           !/^[A-Za-z0-9_.:@-]{1,128}$/.test(principal.actor.id) ||
           !Array.isArray(principal.actions) ||
           principal.actions.some(
-            (action) => !['review', 'tech_writer', 'review_read', 'session'].includes(action),
+            (action) =>
+              !['review', 'tech_writer', 'review_read', 'workflow_validate', 'session'].includes(
+                action,
+              ),
           )
         )
           throw new Error('Invalid verified principal');
