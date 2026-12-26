@@ -487,6 +487,8 @@ export {
 } from './api-shield-review.js';
 export { ThreatSentinelOutputSchema, type ThreatSentinelOutput } from './threat-sentinel.js';
 export { calculateSnapshotReviewUnitsV1, type ReviewQuoteDiffFile } from './review-quote.js';
+export { presentReviewQuote } from './review-quote-presentation.js';
+export type { ReviewUnitCalculationV1 } from './review-unit-formula.js';
 
 export {
   SIGNAL_WATCH_MAX_EVIDENCE,
