@@ -25,3 +25,9 @@ export {
   type RouterStageDependencies,
   type RouterStageResult,
 } from './router-stage.js';
+
+export {
+  createProbeSchedule,
+  type ProbeScheduleOptions,
+  type ProbeTarget,
+} from './probe-schedule.js';

@@ -434,7 +434,7 @@ turn the mock examples into a live-provider acceptance record.
 The registry schema, runtime, managed composition source and offline mock path do
 not close the three parent tasks. Remaining work includes the unrecovered section 9 comparison,
 production pool/tier policy and authorization, caller-filtered catalog APIs, delegated model
-selection authorization, scheduled provider probes, ordered validated fallbacks,
+selection authorization, deployed scheduled provider probes and integrated fallback selection,
 additional provider implementations, actual terms records, deployed vault
 integration and real provider conformance. A trusted operator health assertion is not a capability probe unless
 the actual adapter was exercised and its evidence was recorded.
@@ -495,5 +495,21 @@ copy in caller order. An empty list is valid. The caller is responsible for supp
 an accurate tenant-bound snapshot; this pure function does not query the registry or
 establish current existence, permissions, health, activation or suitability. Pool
 membership order is provenance and must not be used to infer fallback order. This
-validator does not select or invoke a model. Scheduled probes and actual selection
-remain open under #329.
+validator does not select or invoke a model. Actual fallback selection remains open.
+
+## Process-local probe schedule (Refs #329)
+
+`createProbeSchedule` runs an explicit, trusted list of tenant and exact model-version
+targets immediately and then after a configured interval following each completed
+cycle. It runs targets serially, isolates failures, prevents overlapping cycles, and
+accepts at most 128 distinct targets. Stop aborts the active probe, awaits it, and
+prevents further calls. The probe must honor cancellation and enforce admission; bind
+it to `RegistryRuntime.probe` so its existing activation, credential, and health
+recording checks apply. Failed probes do not create synthetic health evidence.
+
+This is an opt-in process-local seam, not a deployed or durable schedule. The trusted
+deployment must select tenant-bound targets and cadence, ensure one scheduler across
+replicas, monitor failures, and wire lifecycle and the real runtime. A stalled probe
+that ignores cancellation stalls the cycle and stop. Restarts lose the schedule, and
+no provider has been contacted by these tests. Production activation and live probe
+evidence remain subject to ADR-0012.
