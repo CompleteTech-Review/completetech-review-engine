@@ -1,3 +1,4 @@
+export { assessPlatformScoutEvidence } from './platform-scout-evidence.js';
 export { assessScaleArchitectEvidence } from './scale-architect-evidence.js';
 export { assessDataGuardEvidence } from './data-guard-evidence.js';
 export { FingerprintAnchorError } from './fingerprint-anchor.js';
