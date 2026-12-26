@@ -26,16 +26,19 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "verify:owned": "tsx test/run-database-verification.ts",
-    "audit:idempotency": "vitest run test/idempotency-audit.test.ts"
+    "audit:idempotency": "vitest run test/idempotency-audit.test.ts",
+    "inspect:mock-ledger": "tsx src/inspect-mock-ledger-cli.ts"
   },
   "dependencies": {
-    "pg": "^8.23.1",
+    "@ctr/core": "workspace:*",
     "@ctr/queue": "workspace:*",
-    "@ctr/core": "workspace:*"
+    "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@types/cross-spawn": "^6.0.6",
     "@types/node": "^24.19.5",
     "@types/pg": "^8.15.5",
+    "cross-spawn": "^7.1.2",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
