@@ -173,3 +173,9 @@ export {
   PerfLensResponseSchema,
   buildPerfLensPrompt,
 } from './perf-lens.js';
+
+export {
+  SCALE_ARCHITECT_FINDING_TYPES,
+  ScaleArchitectResponseSchema,
+  buildScaleArchitectPrompt,
+} from './scale-architect.js';
