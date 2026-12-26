@@ -19,6 +19,19 @@ describe('selectLargePrReviewMode', () => {
     },
   );
 
+  it.each([undefined, null, 1, 'true', {}, []])(
+    'does not treat a non-boolean trigger as authorization for a full oversized review (%s)',
+    (trigger) => {
+      expect(
+        selectLargePrReviewMode({
+          changedLines: 11,
+          maxChangedLinesAuto: 10,
+          explicitFullReview: trigger as boolean,
+        }),
+      ).toBe('summary-only');
+    },
+  );
+
   it.each([-1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])(
     'rejects an invalid count or limit (%s), even with an explicit full-review trigger',
     (invalid) => {
