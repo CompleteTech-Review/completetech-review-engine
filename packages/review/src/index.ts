@@ -171,3 +171,5 @@ export {
   PerfLensResponseSchema,
   buildPerfLensPrompt,
 } from './perf-lens.js';
+
+export { evaluateJourneyWiseCi } from './journey-wise-ci.js';
