@@ -1,3 +1,6 @@
+export { selectFairDispatch } from './fair-dispatch.js';
+export type { FairDispatchJob, FairDispatchCapacity, FairDispatchResult } from './fair-dispatch.js';
+
 export { workflowHandoffInput, workflowHandoffDigest } from './workflow-handoff.js';
 export type {
   WorkflowAdmissionReceipt,
