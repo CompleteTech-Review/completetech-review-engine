@@ -140,6 +140,10 @@ describe('post-signature acceptance adapter (unit protocol evidence)', () => {
   it.each([
     { event: 'ping', body: payload },
     { event: 'installation', body: { ...payload, action: 'created' } },
+    {
+      event: 'github_app_authorization',
+      body: { ...payload, action: 'revoked', sender: { id: 1001 } },
+    },
   ])(
     'leaves $event control/bootstrap unavailable even for a known installation',
     async ({ event, body }) => {
