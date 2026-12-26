@@ -18,18 +18,13 @@ not need a changeset.
 
 ## Release flow
 
-1. A pull request with a changeset merges to `main`.
-2. A release manager runs `pnpm version-packages` on a branch. It consumes the
-   pending changesets, bumps the changed packages and writes their `CHANGELOG.md`.
-3. Commit the bumps and changelogs, open a **chore: version packages** pull request,
-   and merge it after review.
-4. Tag the merged versions with `pnpm release`. Private packages are tagged but
-   never published.
+After a changeset merges to `main`, the **Changesets** workflow uses the release
+bot to open or update a **chore: version packages** pull request with the version
+bumps and changelogs. Review and merge that pull request. The workflow tags the
+merged package versions.
 
-The `Release notes` workflow (manual `workflow_dispatch`) runs the same version step
-in a read-only job and uploads the generated changelogs as an artifact. It does not
-create the version pull request; automating that needs a bot identity because a
-`GITHUB_TOKEN`-created pull request does not trigger required checks.
+Use the **Release notes** workflow for a manual, read-only preview. See the release
+guide for [manual fallback and tag recovery](../docs/releases.md#manual-fallback-and-tag-recovery).
 
 ## Commands
 
@@ -37,7 +32,7 @@ create the version pull request; automating that needs a bot identity because a
 pnpm changeset           # create a changeset interactively
 pnpm changeset status    # list pending changesets and the versions they imply
 pnpm version-packages    # apply pending changesets and write changelogs
-pnpm release             # tag the released versions
+python3 scripts/reconcile_release_tags.py  # push missing version tags from main
 ```
 
 The configuration lives in [`.changeset/config.json`](config.json). Private packages

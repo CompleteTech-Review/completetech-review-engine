@@ -1,0 +1,73 @@
+name: Changesets
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: changesets-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  release:
+    name: Version packages and tag releases
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Recover missing version tags
+        id: recover-tags
+        env:
+          RELEASE_BOT_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          # GitHub expression comparisons ignore case.
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            exit 0
+          fi
+          auth="$(printf 'x-access-token:%s' "$RELEASE_BOT_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          python3 scripts/reconcile_release_tags.py
+          # Reruns retain the original event SHA, even after main advances.
+          main_sha="$(git ls-remote --exit-code --refs origin refs/heads/main | awk '$2 == "refs/heads/main" {print $1}')"
+          printf 'main-sha=%s\n' "$main_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update version PR
+        if: steps.recover-tags.outputs.main-sha == github.sha
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          github-token: ${{ secrets.RELEASE_BOT_TOKEN }}
+          version-script: pnpm version-packages
+          pr-title: 'chore: version packages'
+          commit-message: 'chore: version packages'
+          push-git-tags: false
+          create-github-releases: false

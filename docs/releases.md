@@ -4,9 +4,8 @@
 
 Every app and package is versioned independently with
 [Changesets](https://github.com/changesets/changesets). A change that alters a
-package's behaviour includes a changeset. A release manager applies pending changesets
-and opens a version pull request with the version bumps and changelogs for the
-affected packages.
+package's behaviour includes a changeset. The Changesets workflow opens a version
+pull request with the version bumps and changelogs for the affected packages.
 
 ## Pull requests
 
@@ -20,22 +19,54 @@ need a changeset.
 
 ## Version pull request
 
-After a changeset merges to `main`, a release manager runs `pnpm version-packages` on
-a branch. The command consumes the pending changesets, bumps each changed package's
-`version`, writes a `CHANGELOG.md` entry per package, and removes the consumed
-changeset files. Commit those changes and open a **chore: version packages** pull
-request. Review the bumps and notes like any other pull request. After merge, tag the
-versions with `pnpm release`. The packages are private, so nothing is published to
-the public npm registry.
+After a changeset merges to `main`, the **Changesets** workflow uses a dedicated
+bot identity to open or update a **chore: version packages** pull request. It runs
+`pnpm version-packages`, which consumes the pending changesets, bumps package
+versions and updates their changelogs. Review and merge the pull request under the
+normal protection rules. On every main push the workflow reconciles missing package
+version tags, including when changesets are pending. It walks first-parent main
+history and tags each new package name and version pair at its first valid commit
+after the release automation baseline. Recovery remembers every pair it has seen
+since the baseline, including across directory moves and removals. It requires
+valid JSON manifests with SemVer versions and warns about invalid historical
+manifests before skipping them. An invalid manifest on current `main` stops
+recovery. Only the recovery script creates and pushes tags, even when no
+changesets remain. It leaves existing tags in place and skips versions present
+at the baseline, including after a rollback.
+The packages are private and are not published to npm.
 
-The **Release notes** workflow (manual `workflow_dispatch`) runs the same version
-step in a read-only job, writes the changelogs to the job summary, and uploads
-`release-notes.md`. It cannot open the version pull request itself, because a pull
-request created with `GITHUB_TOKEN` does not trigger the required checks; automating
-that step needs a dedicated bot identity (follow-up).
+A repository owner must provision a dedicated bot fine-grained PAT or GitHub App
+installation token with repository contents:write and pull-requests:write, and store
+it as the Actions secret `RELEASE_BOT_TOKEN`. A GitHub App installation token expires,
+so the owner must arrange its renewal in the secret if using that option. The bot
+must be allowed to create and update pull requests and push the Changesets branch and
+tags under the repository rules. Never commit the token. A missing or expired secret
+makes the workflow fail. After restoring it, manually run **Changesets** with `main`
+selected. The workflow retains pending runs in its queue and checks each run's
+commit against current `main` before updating the version pull request.
+The bot token is used for the PR so its pull_request event can start the required
+CI, CodeQL, Workflow lint and Database migrations checks. The owner must verify
+those checks and the resulting tags in GitHub after provisioning the identity.
 
-`pnpm release` was verified on a throwaway version bump: it created the five
-`@ctr/*@0.1.0` git tags and did not publish the private packages to npm.
+The **Release notes** workflow remains a manual, read-only preview: it runs the
+version step, writes changelogs to the job summary and uploads `release-notes.md`.
+
+### Manual fallback and tag recovery
+
+Use the existing version pull request if the bot has already opened one. If
+automation is unavailable and there is no open version pull request, a release
+manager can prepare the `changeset-release/main` branch in this repository from current
+`main`, run `pnpm version-packages`, and commit and push the generated changes to
+that branch. Open the pull request from `changeset-release/main` into `main` for
+normal review. If changesets are still pending when automation resumes, the bot
+regenerates the version changes from current `main` and updates that branch and
+the same pull request.
+
+To recover missing tags after a version pull request merges, run
+`python3 scripts/reconcile_release_tags.py` with permission to push tags. The
+script fetches `origin/main` and recovers versions from its first-parent history
+regardless of the checked-out branch. Avoid `pnpm release` for recovery because
+it can tag a restored baseline version at the rollback commit.
 
 ## Versioning rules
 
@@ -52,7 +83,7 @@ that step needs a dedicated bot identity (follow-up).
 pnpm changeset           # create a changeset
 pnpm changeset status    # show pending changesets and implied versions
 pnpm version-packages    # apply pending changesets and write changelogs
-pnpm release             # tag the merged package versions
+python3 scripts/reconcile_release_tags.py  # push missing version tags from main
 ```
 
 The configuration is [`.changeset/config.json`](../.changeset/config.json); the
