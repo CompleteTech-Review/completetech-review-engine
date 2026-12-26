@@ -44,6 +44,8 @@ export {
   applyNoiseBudget,
   assertReviewBodyWithinLimit,
   composeConsolidatedReview,
+  planReviewWithPostedFingerprints,
+  type PostedFingerprintHistory,
   renderDryRunPayload,
   storeDryRunPayload,
   type ConsolidatedReviewSummary,

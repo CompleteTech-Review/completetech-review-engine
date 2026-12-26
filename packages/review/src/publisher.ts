@@ -249,6 +249,7 @@ function renderSuggestion(
 export function applyNoiseBudget(
   result: MockReviewResult,
   context?: DiffPositionContext,
+  postedFingerprints?: ReadonlySet<string>,
 ): BudgetedFindings {
   const { values } = result.policy;
   const ranges = context?.ranges === undefined ? [] : context.ranges;
@@ -293,6 +294,7 @@ export function applyNoiseBudget(
     .filter(
       ({ finding, position }) =>
         position !== null &&
+        !postedFingerprints?.has(finding.fingerprint) &&
         !result.instructionAssessment?.findingIds.includes(finding.id) &&
         EVIDENCE_RANK[finding.evidenceLevel] >= EVIDENCE_RANK[values.minimumEvidenceLevel] &&
         SEVERITY_RANK[finding.severity] >= SEVERITY_RANK[values.minimumSeverity] &&
@@ -311,7 +313,16 @@ export function applyNoiseBudget(
       return id !== 0 ? id : left.index - right.index;
     });
 
-  const selected = ranked.slice(0, values.maxInlineComments);
+  const seen = new Set(postedFingerprints);
+  const selected = postedFingerprints
+    ? ranked
+        .filter(({ finding }) => {
+          if (seen.has(finding.fingerprint)) return false;
+          seen.add(finding.fingerprint);
+          return true;
+        })
+        .slice(0, values.maxInlineComments)
+    : ranked.slice(0, values.maxInlineComments);
   const selectedIndexes = new Set(selected.map(({ index }) => index));
   const inline = selected.map(({ finding, index, position }) => {
     const title = sanitizePublishedText(finding.title, { maxLength: 500 });
@@ -484,7 +495,7 @@ function plannedPublicationOccurredAt(lifecycle: FindingLifecycle, nowMs: number
 export function renderDryRunPayload(
   result: MockReviewResult,
   context?: DiffPositionContext,
-  options?: Readonly<{ previewPerAgentChecks?: boolean }>,
+  options?: Readonly<{ previewPerAgentChecks?: boolean; postedFingerprints?: ReadonlySet<string> }>,
 ): DryRunPayload {
   assertPublicationIdentity({ runId: result.runId, headSha: result.headSha });
   if (!Number.isSafeInteger(result.pullRequestNumber) || result.pullRequestNumber <= 0) {
@@ -499,7 +510,7 @@ export function renderDryRunPayload(
       throw new Error('invalid finding line');
     }
   }
-  const budgeted = applyNoiseBudget(result, context);
+  const budgeted = applyNoiseBudget(result, context, options?.postedFingerprints);
   const body = renderReviewBody(result, budgeted);
   assertReviewBodyWithinLimit(body);
   const requiredWorkAffected =
@@ -636,6 +647,46 @@ export function renderDryRunPayload(
   };
   parsePublicationOutputs(payload);
   return payload;
+}
+
+/** Caller-asserted history for an offline preview, scoped to one pull request and codec. */
+export interface PostedFingerprintHistory {
+  readonly tenantId: string;
+  readonly repository: string;
+  readonly pullRequestNumber: number;
+  readonly fingerprintIdentity: { readonly algorithm: string; readonly anchorCodec: string };
+  readonly fingerprints: readonly string[];
+}
+
+/** Plan only: postedOnSuccess is not a receipt and must not be recorded on failure. */
+export function planReviewWithPostedFingerprints(
+  result: MockReviewResult,
+  context: DiffPositionContext | undefined,
+  history: PostedFingerprintHistory,
+): { readonly payload: DryRunPayload; readonly postedOnSuccess: readonly string[] } {
+  const identity = result.fingerprintIdentity;
+  if (
+    !identity ||
+    !identity.algorithm ||
+    !identity.anchorCodec ||
+    history.tenantId !== result.tenantId ||
+    history.repository.toLowerCase() !== result.repository.toLowerCase() ||
+    history.pullRequestNumber !== result.pullRequestNumber ||
+    history.fingerprintIdentity.algorithm !== identity.algorithm ||
+    history.fingerprintIdentity.anchorCodec !== identity.anchorCodec ||
+    !Array.isArray(history.fingerprints) ||
+    history.fingerprints.some((fingerprint) => typeof fingerprint !== 'string' || !fingerprint) ||
+    result.findings.some(
+      (finding) => typeof finding.fingerprint !== 'string' || !finding.fingerprint,
+    )
+  )
+    throw new Error('invalid posted fingerprint history');
+  const posted = new Set(history.fingerprints);
+  const selected = applyNoiseBudget(result, context, posted);
+  const payload = renderDryRunPayload({ ...result, reviewEventPolicy: 'comment_only' }, context, {
+    postedFingerprints: posted,
+  });
+  return { payload, postedOnSuccess: selected.inline.map(({ finding }) => finding.fingerprint) };
 }
 
 /** Compose the v1 COMMENT-only artifact; state-driven events are preview-only. */

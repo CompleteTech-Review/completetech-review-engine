@@ -11,3 +11,16 @@ Input is bounded to 100 files, 1 MiB per file, 8 MiB total and 10,000 findings. 
 Existing persisted v1 values and suppressions are unchanged and are not silently aliased to v2. Switching producers changes hashes; rollback or mixed-version comparison does not automatically preserve suppression matching. Cross-commit lifecycle matching (#780) and persisted no-repost behavior (#397) are separate work.
 
 Literal source text normalizes CRLF and lone CR to LF while preserving escape spelling. Previously generated v2 identities containing those literal line endings can change; supported LF identities remain unchanged. Body-less signatures do not create scopes. Constructors, private methods and identifier-named class-field arrows have named scopes; computed and anonymous members remain fail closed.
+
+`planReviewWithPostedFingerprints` offers an opt-in offline preview using caller-asserted
+posted fingerprints scoped to tenant, repository, pull request and exact fingerprint
+algorithm and codec. Previously posted and repeated fingerprints are collapsed into the
+summary before the inline budget is spent; only selected inline fingerprints are returned
+as `postedOnSuccess`. The returned list is a proposed update, not proof of publication:
+failures and ambiguous outcomes must not be treated as confirmed posts; block further
+publication after an ambiguous outcome until it is reconciled. The caller must
+provide complete trusted history and serialize publication and history updates. This
+preview does not authenticate history, write to GitHub, persist receipts, reconcile
+ambiguous outcomes, resolve GitHub threads, or coordinate concurrent publishers. The
+existing default dry-run path remains stateless. Live never-repost behavior requires a
+durable, scoped publication protocol and GitHub verification before activation.
