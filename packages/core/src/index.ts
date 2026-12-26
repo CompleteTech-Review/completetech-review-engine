@@ -435,3 +435,10 @@ export type {
   DashboardReview,
   DashboardReviewsResponse,
 } from './dashboard-api.js';
+
+export {
+  TEST_PILOT_MAX_EVIDENCE,
+  TestPilotFindingSchema,
+  testPilotPrompt,
+  type TestPilotFinding,
+} from './test-pilot-review.js';
