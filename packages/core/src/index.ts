@@ -445,3 +445,10 @@ export type {
   DashboardReview,
   DashboardReviewsResponse,
 } from './dashboard-api.js';
+
+export {
+  FRONTEND_FORGE_MAX_EVIDENCE,
+  FrontendForgeFindingSchema,
+  FrontendForgeResponseSchema,
+  buildFrontendForgePrompt,
+} from './frontend-forge-review.js';
