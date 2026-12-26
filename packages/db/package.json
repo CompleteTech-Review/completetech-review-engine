@@ -26,7 +26,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "verify:owned": "tsx test/run-database-verification.ts",
-    "audit:idempotency": "vitest run test/idempotency-audit.test.ts"
+    "audit:idempotency": "vitest run test/idempotency-audit.test.ts",
+    "inspect:mock-ledger": "tsx src/inspect-mock-ledger-cli.ts"
   },
   "dependencies": {
     "pg": "^8.23.1",
