@@ -128,6 +128,17 @@ fails closed. The session stores the current permission observation for at most
 five minutes. Webhook-driven revocation of all sessions and the dashboard tenant
 switcher remain separate acceptance work.
 
+GitHub App authorization revocation is not implemented. The mapped-installation
+inbox rejects `github_app_authorization` with 503, even if a payload includes an
+installation, so queue acceptance cannot be mistaken for ending sessions. A future
+app-scoped control path must durably process the event and find every affected
+tenant without trusting a payload tenant identifier. It must delete the matching
+App/user session rows and their encrypted tokens, handle retries and delayed or
+replayed events, and coordinate with in-flight login and session creation. Its
+integration test must prove isolation, failure recovery and these race conditions.
+Until then, existing sessions rely on the normal identity and expiry checks; a
+revocation delivery itself does not remove stored tokens or end all sessions.
+
 ## Limits and verification
 
 The service bounds login operations, resolver admission, callback lifetime,

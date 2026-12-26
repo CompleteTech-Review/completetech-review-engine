@@ -155,7 +155,11 @@ function parseRecord(
   if (!object(payload)) return undefined;
   // Control/bootstrap events require their own app-scoped durable inbox. A known
   // installation must not turn bootstrap into an accepted tenant delivery.
-  if (event === 'ping' || (event === 'installation' && payload.action === 'created'))
+  if (
+    event === 'ping' ||
+    event === 'github_app_authorization' ||
+    (event === 'installation' && payload.action === 'created')
+  )
     return 'tenantless';
   if (payload.installation === undefined) return 'tenantless';
   if (!object(payload.installation)) return undefined;
