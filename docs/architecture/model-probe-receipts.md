@@ -46,3 +46,30 @@ writers stopped. A failed inverse must roll back the temporary RLS changes.
 This is partial work for #320 and #323. The port still has no tool-call contract,
 and a live authorized conformance run and independent evidence are still needed.
 It does not settle launch-provider selection or provider terms.
+
+## Anthropic acceptance evidence
+
+`CTR-E06-F03-T02`, refs #323. Anthropic is the first managed vendor under
+[ADR-0002](../adr/0002-managed-inference-providers.md). All evidence below uses a
+synthetic vendor, key and activation review. It is not a live conformance run.
+
+| Criterion                | Offline evidence                                                                                                                                                                                                                                                                                                                                                                                                                             | Still open                                                                       |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Conformance suite green  | [Adapter tests](../../packages/provider-runtime/test/adapter.test.ts) run the shared port cases and the probe over owned HTTP; [composition tests](../../packages/model-registry/test/anthropic-conformance.test.ts) run the probe through `createAnthropicRegistryRuntime`                                                                                                                                                                  | A probe against the real Anthropic API                                           |
+| Capability record stored | The composition tests check the record handed to the store, and that a refused or cancelled probe hands over none. The [operator test](../../packages/model-registry/test/operator-integration.test.ts) reads a passed managed receipt back from PostgreSQL; the [store tests](../../packages/db/test/model-registry.test.ts) cover retention and tenant isolation. Both need PostgreSQL; CI runs the operator test with its own opt-in flag | A receipt from the real API in a deployed registry, with transport evidence kept |
+
+Run the offline composition tests after building dependencies:
+
+```bash
+pnpm exec turbo run build --filter=@ctr/model-registry... --concurrency=2
+pnpm --filter @ctr/model-registry exec vitest run test/anthropic-conformance.test.ts
+```
+
+A live run needs, in order: a completed
+[Anthropic terms review](../governance/provider-terms/anthropic-api.pending.md);
+an owner-provisioned activation review for the exact connection version; a
+commercial API key in a mounted file; and the `probe` operator command with
+`REGISTRY_PROVIDER_MODE=anthropic`, as described in the
+[registry contract](model-registry.md#managed-anthropic-composition). The probe
+sends two potentially billable requests. A stored receipt still says
+`unattested`, so keep separate evidence that the real API was reached.
