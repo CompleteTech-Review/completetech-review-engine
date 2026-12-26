@@ -664,95 +664,111 @@ for (const input of ${JSON.stringify(inputs)}) {
   }
 });
 
-test('editing specialist manifest documentation invalidates the cached core test result', () => {
+test('editing specialist manifest documentation invalidates the cached core test result', async (t) => {
   const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-manifest-docs-'));
-  try {
-    const target = join(workspace, 'packages/core');
-    const checkedExamples = [
-      'docs/architecture/frontendforge-manifest-example.md',
-      'docs/architecture/journeywise-manifest-example.md',
-      'docs/architecture/pipelineguard-manifest-example.md',
-      'docs/architecture/resilienceguard-manifest-example.md',
-      'docs/architecture/signalwatch-manifest-example.md',
-    ];
-    const evidenceGuide = 'docs/architecture/pipeline-guard-ci-evidence.md';
-    const documents = [
-      evidenceGuide,
-      'docs/examples/cleancode-manifest-v1.json',
-      'docs/architecture/accessfirst-manifest-example.md',
-      'docs/architecture/datasteward-manifest-example.md',
-      'docs/architecture/docsmith-manifest-example.md',
-      'docs/architecture/trustkeeper-manifest-example.md',
-      'docs/operations/register-specialists.md',
-      ...checkedExamples,
-    ];
-    mkdirSync(target, { recursive: true });
-    const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-    writeFileSync(
-      join(workspace, 'package.json'),
-      JSON.stringify({ name: 'core-examples-cache-regression', private: true, packageManager }),
-    );
-    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
-    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
-    for (const file of ['pnpm-lock.yaml', 'turbo.json', ...documents]) {
-      const destination = join(workspace, file);
-      mkdirSync(dirname(destination), { recursive: true });
-      copyFileSync(join(root, file), destination);
-    }
-    writeFileSync(
-      join(target, 'package.json'),
-      JSON.stringify({ name: '@ctr/core', scripts: { test: 'node probe.mjs' } }),
-    );
-    writeFileSync(
-      join(target, 'probe.mjs'),
-      `import { readFileSync } from 'node:fs';
-readFileSync(new URL('../../' + ${JSON.stringify(evidenceGuide)}, import.meta.url));
+  t.after(() => rmSync(workspace, { recursive: true, force: true }));
+  const target = join(workspace, 'packages/core');
+  const requiredGuides = [
+    'docs/architecture/agent-manifest-conformance.md',
+    'docs/architecture/pipeline-guard-ci-evidence.md',
+  ];
+  const checkedExamples = [
+    'docs/architecture/frontendforge-manifest-example.md',
+    'docs/architecture/journeywise-manifest-example.md',
+    'docs/architecture/perflens-manifest-example.md',
+    'docs/architecture/pipelineguard-manifest-example.md',
+    'docs/architecture/resilienceguard-manifest-example.md',
+    'docs/architecture/signalwatch-manifest-example.md',
+  ];
+  const documents = [
+    ...requiredGuides,
+    'docs/examples/cleancode-manifest-v1.json',
+    'docs/architecture/accessfirst-manifest-example.md',
+    'docs/architecture/datasteward-manifest-example.md',
+    'docs/architecture/docsmith-manifest-example.md',
+    'docs/architecture/trustkeeper-manifest-example.md',
+    'docs/operations/register-specialists.md',
+    ...checkedExamples,
+  ];
+  mkdirSync(target, { recursive: true });
+  const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  writeFileSync(
+    join(workspace, 'package.json'),
+    JSON.stringify({ name: 'core-examples-cache-regression', private: true, packageManager }),
+  );
+  writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+  writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+  for (const file of ['pnpm-lock.yaml', 'turbo.json', ...documents]) {
+    const path = join(workspace, file);
+    mkdirSync(dirname(path), { recursive: true });
+    copyFileSync(join(root, file), path);
+  }
+  writeFileSync(
+    join(target, 'package.json'),
+    JSON.stringify({ name: '@ctr/core', scripts: { test: 'node probe.mjs' } }),
+  );
+  writeFileSync(
+    join(target, 'probe.mjs'),
+    `import { readFileSync } from 'node:fs';
+for (const path of ${JSON.stringify(requiredGuides)}) {
+  readFileSync(new URL('../../' + path, import.meta.url));
+}
 for (const path of ${JSON.stringify(checkedExamples)}) {
   const document = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
   if (!document.includes('"schemaVersion": 1')) process.exit(1);
 }
 `,
-    );
-    for (const args of [
-      ['init', '--quiet'],
-      ['add', '.'],
-    ]) {
-      const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
-      assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
-    }
+  );
+  for (const args of [
+    ['init', '--quiet'],
+    ['add', '.'],
+  ]) {
+    const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
+    assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
+  }
 
-    function expectCacheStatus(expected, context, status = 0) {
-      const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/core');
-      assert.equal(result.status, status, childMessage(context, result));
-      assert.match(result.stdout, expected, childMessage(context, result));
-    }
-    expectCacheStatus(/cache miss/, 'initial core test run');
-    expectCacheStatus(/cache hit/, 'unchanged documentation');
+  function expectCacheStatus(expected, step, status = 0) {
+    const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/core');
+    assert.equal(result.status, status, childMessage(step, result));
+    assert.match(result.stdout, expected, childMessage(step, result));
+  }
 
-    for (const file of [evidenceGuide, ...checkedExamples]) {
-      unlinkSync(join(workspace, file));
-      expectCacheStatus(/cache miss/, `removing ${file} must rerun and fail`, 1);
-      copyFileSync(join(root, file), join(workspace, file));
-      expectCacheStatus(/cache hit/, `restoring ${file} reuses the passing result`);
-    }
+  expectCacheStatus(/cache miss/, 'initial core test run');
+  expectCacheStatus(/cache hit/, 'unchanged documentation');
 
-    for (const file of documents) {
+  for (const file of [...requiredGuides, ...checkedExamples]) {
+    await t.test(`missing ${file}`, (step) => {
       const path = join(workspace, file);
-      writeFileSync(path, `${readFileSync(path, 'utf8')}\n`);
-      expectCacheStatus(/cache miss/, `editing ${file} must invalidate the cached result`);
-      expectCacheStatus(/cache hit/, `leaving ${file} unchanged must reuse the cached result`);
-    }
+      step.after(() => copyFileSync(join(root, file), path));
+      unlinkSync(path);
+      expectCacheStatus(/cache miss/, `removing ${file} must rerun and fail`, 1);
+      copyFileSync(join(root, file), path);
+      expectCacheStatus(/cache hit/, `restoring ${file} reuses the passing result`);
+    });
+  }
 
-    for (const example of checkedExamples) {
+  for (const document of documents) {
+    await t.test(document, (step) => {
+      const path = join(workspace, document);
+      const original = readFileSync(path, 'utf8');
+      step.after(() => writeFileSync(path, original));
+      writeFileSync(path, `${original}\n`);
+      expectCacheStatus(/cache miss/, `editing ${document} must invalidate the cached result`);
+      expectCacheStatus(/cache hit/, `leaving ${document} unchanged must reuse the cached result`);
+    });
+  }
+
+  expectCacheStatus(/cache hit/, 'restored documents are cached');
+  for (const example of checkedExamples) {
+    await t.test(`invalid ${example}`, (step) => {
       const path = join(workspace, example);
       const document = readFileSync(path, 'utf8');
+      step.after(() => writeFileSync(path, document));
       writeFileSync(path, document.replace('"schemaVersion": 1', '"schemaVersion": 2'));
       expectCacheStatus(/cache miss/, `invalid ${example} must rerun and fail`, 1);
       writeFileSync(path, document);
       expectCacheStatus(/cache hit/, `restored ${example}`);
-    }
-  } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    });
   }
 });
 
