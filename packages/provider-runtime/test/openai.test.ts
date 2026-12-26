@@ -271,6 +271,28 @@ describe('OpenAI owned loopback contract (no commercial provider calls)', () => 
     expect(authorize).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });
+  it.each([{}, { name: undefined }, { name: '' }, { name: 42 }, { name: null }])(
+    'rejects a missing or invalid structured name before schema, admission and transport %#',
+    async (fields) => {
+      const authorize = vi.fn(async () => {});
+      const schema = vi.fn(() => z.object({ value: z.string() }));
+      const structuredOutput = {
+        ...fields,
+        get schema() {
+          return schema();
+        },
+      };
+      await expect(
+        adapter({ authorize }).invoke({
+          ...REQUEST,
+          structuredOutput,
+        } as unknown as ProviderRequest),
+      ).rejects.toMatchObject({ provider: 'openai', kind: 'invalid_request' });
+      expect(schema).not.toHaveBeenCalled();
+      expect(authorize).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
   it('snapshots each getter/index once and ignores a hostile array iterator', async () => {
     const server = await fixture();
     const content = vi.fn(() => 'owned');

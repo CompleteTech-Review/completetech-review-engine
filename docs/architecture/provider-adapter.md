@@ -299,11 +299,10 @@ and it does not close #320.
   `completed` event on success and none on failure. The fixture-driven review bridge,
   `FixtureReviewGateway`, is exercised with synthetic output that claims only model
   judgement. That output keeps `model_inferred` evidence and stays open.
-- **What this does not prove.** Every case is offline mock evidence. It shows nothing about
-  a live vendor, about whether a vendor adapter conforms to the port, or about a
-  persisted registry. The separate [Anthropic source profile](anthropic-provider.md)
-  now implements a bounded native transport and owned HTTP/SSE protocol tests;
-  those do not turn these offline cases into live evidence. The port has no tool-call
+- **What this does not prove.** These cases are offline mock evidence. Separate
+  owned HTTP/SSE tests exercise the native Anthropic and OpenAI adapters, but do not
+  establish live vendor conformance. The registry stores the narrower probe receipts
+  described below, not results for the entire suite. The port has no tool-call
   representation, so tool-call behaviour is not tested, and no test claims otherwise. The
   console and test-run output is not a registry record.
 - **How each source shows a rejection.** In `respond` mode a responder count of zero shows
@@ -327,14 +326,16 @@ and it does not close #320.
 
 ## Current source inventory and remaining outcomes
 
-- `@ctr/provider-runtime` supplies the bounded first-party Anthropic source profile.
+- `@ctr/provider-runtime` supplies bounded first-party Anthropic and OpenAI adapters.
   [ADR 0012](../adr/0012-provider-source-activation-boundary.md) permits source and
   owned protocol testing; [ADR 0002](../adr/0002-managed-inference-providers.md)
-  remains Proposed for launch and provider terms review (#856) is open. The actual
-  registry/terms composition must be integrated before production activation.
+  remains Proposed for launch and provider terms review (#856) is open. Registry
+  admission and current terms evidence remain necessary for production activation.
 - No switch of the default heuristic gateway to fixtures. The bridge is explicit.
-- Owned supported-port cases now run against both the mock and actual Anthropic
-  HTTP codec. `probeProviderCapabilities` performs explicit adapter invocations
+- Owned supported-port cases run against the mock and actual Anthropic HTTP codec.
+  The same `probeProviderCapabilities` profile also runs against the mock and both
+  native adapters using synthetic, owned transports; OpenAI name rejection is checked
+  before schema access, admission and transport. The probe performs explicit adapter invocations
   and reports the exact tested profile, unsupported tool calls and unexercised
   live error/cache/terms/retention conditions. The registry runtime stores
   [bounded probe receipts](model-probe-receipts.md) with the model version and
