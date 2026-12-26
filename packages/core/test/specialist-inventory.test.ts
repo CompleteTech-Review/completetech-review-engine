@@ -61,6 +61,18 @@ function withInventory(run: (dir: string) => void) {
 const check = (dir: string) => validateSpecialistInventory(dir, catalog, 2, validators);
 
 describe('versioned specialist inventory', () => {
+  it('documents the conformance coverage and limits for the AccessFirst example', () => {
+    const doc = readFileSync(
+      new URL('../../../docs/architecture/accessfirst-manifest-example.md', import.meta.url),
+      'utf8',
+    ).replace(/\s+/g, ' ');
+    expect(doc).toContain('(agent-manifest-conformance.md)');
+    expect(doc).toContain('core CI checks all 30 canonical specialist declarations');
+    expect(doc).toContain('including AccessFirst');
+    expect(doc).toContain('original-source import and comparison remain open under #236');
+    expect(doc).toContain('No remaining #790 acceptance criterion blocks this passive example');
+    expect(doc).not.toContain('The open #790 dependency remains a hold');
+  });
   it('validates exactly the 30 canonical catalog declarations', () => {
     expect(
       validateSpecialistInventory(specialistsPath, AGENT_CATALOG, AGENT_COUNT, validators),
