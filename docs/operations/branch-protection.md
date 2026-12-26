@@ -138,6 +138,65 @@ can run `check-ruleset.sh` when a token with write access to the ruleset is avai
 Read-only access is not enough for the bypass comparison (see the token note under
 "Apply and verify").
 
+## Self-hosted CI eligibility
+
+Pull request jobs run on GitHub-hosted runners in every `CT_CI_POOL` mode. In `self`
+or `auto` mode, a push, schedule, or manual dispatch on protected
+`refs/heads/main` runs the router. It reads its script from `refs/heads/main` and
+can select the `ctr-db` or `ctr-cpu` labels in the `dot` runner group. A skipped or
+failed router leaves the workload on GitHub-hosted runners. The workload's
+result determines the workflow's success or failure. CI, including all required
+checks and their prerequisites, stays hosted. Planning, Queue reference, and
+Changesets also stay hosted to preserve workflow-level concurrency. Image policy
+stays hosted for its GitHub CLI requirement. Both Terraform validators, Evaluation
+smoke, Readiness sync, Images, and both Planner sandbox permissions jobs also
+run on GitHub-hosted runners independently of routing.
+
+For the four routed workflows, the workload job takes a concurrency slot for
+its ref and selected runner target after the router has run. A job waiting for a
+self-hosted runner leaves the router and the hosted slot available to later runs.
+
+The organization owner must set the `dot` runner group's **Workflow access** to
+**Selected workflows** in GitHub before granting this repository access to the
+fleet. Allow only the following paths in this repository, each with the
+`@refs/heads/main` suffix:
+
+- `.github/workflows/evidence-operator.yml`
+- `.github/workflows/ingress-diagnostic.yml`
+- `.github/workflows/release.yml`
+- `.github/workflows/tenant-isolation.yml`
+
+Use the full GitHub workflow identifier, for example
+`CompleteTech-Review/completetech-review-engine/.github/workflows/evidence-operator.yml@refs/heads/main`.
+Verify in GitHub that pull request and unprotected workflow refs are ineligible
+and that the fleet is inaccessible through any unrestricted runner group. An
+untrusted revision can change its workflow YAML, so the GitHub runner group
+restriction enforces eligibility. Keep `CT_CI_POOL=hosted` while the owner applies
+and verifies the policy. Any future enablement for pull requests requires disposable
+workers isolated per job, with eligibility for those workers enforced in GitHub.
+
+Evidence operator and ingress diagnostics each publish their own LocalStack
+container on a Docker-assigned IPv4 loopback port. Before enabling the fleet,
+verify that the runner's Docker version and network keep published loopback ports
+unreachable from other machines. Where agents share a host, verify concurrent
+jobs get distinct ports and require mutually trusted jobs or separate network
+namespaces for the agents and their fixtures.
+
+For eligible runs, `self` selects the `dot` pools and `auto` spills a pool to
+GitHub-hosted runners when a sampled job has been queued for over four minutes or
+the estimated queue exceeds 12 jobs. The router samples up to three eligible main
+runs across the queued and in-progress lists. It excludes pull requests and
+other ineligible runs before sampling or estimating the queue. A truncated
+listing, an eligible unsampled run older than four minutes, or an API lookup
+failure sends both pools to GitHub-hosted runners. The mode is case-insensitive
+and must have no surrounding whitespace. In `hosted` mode or when the value is
+missing or invalid, the workload runs on GitHub-hosted runners without a router
+checkout.
+
+To roll back runner routing, set `CT_CI_POOL=hosted`, cancel runs already stalled
+on a self-hosted pool, and start fresh runs. The job assignment in a started run
+persists when the variable changes.
+
 ## Rollback
 
 The export change in #914 mirrors live values, so it changes nothing in GitHub by

@@ -8,14 +8,54 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: tenant-isolation-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
+  # Only protected main runs can request the self-hosted pools.
+  route:
+    name: Route runners
+    if: >-
+      ${{ github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name == 'push' || github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch') &&
+      (vars.CT_CI_POOL == 'self' || vars.CT_CI_POOL == 'auto') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      ctr-db: ${{ (job.status == 'success' && steps.route.outputs.ctr-db) || '' }}
+      ctr-cpu: ${{ (job.status == 'success' && steps.route.outputs.ctr-cpu) || '' }}
+    steps:
+      - name: Checkout router
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: refs/heads/main
+          sparse-checkout: scripts/ci_route.py
+          sparse-checkout-cone-mode: false
+
+      - name: Choose runners
+        id: route
+        env:
+          CT_CI_POOL: ${{ vars.CT_CI_POOL }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/ci_route.py
+
   focused:
     name: Focused tenant isolation checks
-    runs-on: ubuntu-24.04
+    needs: route
+    if: ${{ !cancelled() }}
+    # Let the router run first and give the hosted fallback its own slot.
+    concurrency:
+      group: >-
+        tenant-isolation-${{ github.ref }}-${{ (needs.route.result == 'success' &&
+        needs.route.outputs.ctr-db) || '"ubuntu-24.04"' }}
+      cancel-in-progress: false
+    runs-on: >-
+      ${{ fromJSON((needs.route.result == 'success' &&
+      needs.route.outputs.ctr-db) || '"ubuntu-24.04"') }}
     timeout-minutes: 20
     env:
       TURBO_TELEMETRY_DISABLED: '1'
