@@ -178,6 +178,38 @@ describe('check client installation queue integration (synthetic clock and trans
     expect(f.calls.filter((c) => c.method !== 'GET').map((c) => c.at)).toEqual([0, 1000, 6000]);
   });
 
+  it.each([403, 429])(
+    'paces an explicit retry of a rejected create after HTTP %i',
+    async (status) => {
+      let attempts = 0;
+      let created = 0;
+      const f = fixture((call) => {
+        if (call.path.endsWith('/check-runs') && call.method === 'POST') {
+          attempts++;
+          if (attempts === 1) return Response.json({}, { status, headers: { 'Retry-After': '5' } });
+          created++;
+        }
+        return undefined;
+      });
+      const client = f.client();
+      const first = client.create(create).catch((error: unknown) => error);
+      await tick(1000);
+      expect(await first).toMatchObject({ reason: 'http', status, retryAfterSeconds: 5 });
+      expect(created).toBe(0);
+      const retry = client.create(create);
+      await tick(4999);
+      expect(attempts).toBe(1);
+      await tick(1);
+      await retry;
+      expect(attempts).toBe(2);
+      expect(created).toBe(1);
+      expect(
+        f.calls.filter((call) => call.path.endsWith('/check-runs')).map((call) => call.body),
+      ).toEqual([create, create]);
+      client.close();
+    },
+  );
+
   it.each(['-1', 'NaN', '1.5', '9999999'])('ignores invalid Retry-After %s', async (header) => {
     let patches = 0;
     const f = fixture((call) =>
