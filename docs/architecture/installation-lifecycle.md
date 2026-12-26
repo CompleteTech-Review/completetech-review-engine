@@ -170,3 +170,20 @@ already started. Those requirements remain open under #282.
 
 This command requires a provisioned control binding and a trusted operator.
 Automatic delivery, bootstrap provisioning and durable retries remain under #281.
+
+## Repository scope acceptance evidence
+
+The existing signed operator accepts additions and removals and records the
+authenticated membership observation with the binding update. The receipt is
+an audit of that observation, not a complete history of GitHub changes. The
+scope trigger unit tests cover stale deltas, a nonempty current membership,
+rejected identities and acquisition failure. The restricted PostgreSQL operator
+roundtrip covers binding changes, receipt history, replay and delivery conflicts;
+it requires its external test services.
+
+Neither #282 criterion is fully established. Immediate prevention requires a
+deployed automatic delivery path, enforcement across review admission and
+publication, and handling of work already in flight. Complete auditing requires
+delivery and retry guarantees and evidence for changes between observations.
+The service owners must implement and verify those paths, including live GitHub
+and deployment behavior; an operator-triggered snapshot cannot prove them.
