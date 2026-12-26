@@ -430,22 +430,25 @@ test('a task configuration change misses its warm cache and preserves unrelated 
   }
 });
 
-test('editing the CleanCode example invalidates the cached core test result', () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-cleancode-'));
+test('editing either manifest example invalidates the cached core test result', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-core-examples-'));
   try {
     const target = join(workspace, 'packages/core');
-    const example = 'docs/examples/cleancode-manifest-v1.json';
-    const examplePath = join(workspace, example);
+    const cleanCode = 'docs/examples/cleancode-manifest-v1.json';
+    const trustKeeper = 'docs/architecture/trustkeeper-manifest-example.md';
+    const cleanCodePath = join(workspace, cleanCode);
+    const trustKeeperPath = join(workspace, trustKeeper);
     mkdirSync(target, { recursive: true });
-    mkdirSync(dirname(examplePath), { recursive: true });
+    mkdirSync(dirname(cleanCodePath), { recursive: true });
+    mkdirSync(dirname(trustKeeperPath), { recursive: true });
     const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
     writeFileSync(
       join(workspace, 'package.json'),
-      JSON.stringify({ name: 'cleancode-cache-regression', private: true, packageManager }),
+      JSON.stringify({ name: 'core-examples-cache-regression', private: true, packageManager }),
     );
     writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
     writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
-    for (const file of ['pnpm-lock.yaml', 'turbo.json', example]) {
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', cleanCode, trustKeeper]) {
       copyFileSync(join(root, file), join(workspace, file));
     }
     writeFileSync(
@@ -460,18 +463,22 @@ test('editing the CleanCode example invalidates the cached core test result', ()
       assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
     }
 
-    function expectCacheStatus(expected) {
+    function expectCacheStatus(expected, step) {
       const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/core');
       assert.equal(result.status, 0, childMessage('the core test task must complete', result));
-      assert.match(result.stdout, expected, childMessage('core test cache status', result));
+      assert.match(result.stdout, expected, childMessage(step, result));
     }
-    expectCacheStatus(/cache miss/);
-    expectCacheStatus(/cache hit/);
+    expectCacheStatus(/cache miss/, 'initial core test run');
+    expectCacheStatus(/cache hit/, 'unchanged examples');
 
-    const manifest = JSON.parse(readFileSync(examplePath, 'utf8'));
+    const manifest = JSON.parse(readFileSync(cleanCodePath, 'utf8'));
     manifest.evidenceByTier['0'].push('extra-example-tool');
-    writeFileSync(examplePath, JSON.stringify(manifest));
-    expectCacheStatus(/cache miss/);
+    writeFileSync(cleanCodePath, JSON.stringify(manifest));
+    expectCacheStatus(/cache miss/, 'edited CleanCode example');
+    expectCacheStatus(/cache hit/, 'unchanged CleanCode edit');
+
+    writeFileSync(trustKeeperPath, readFileSync(trustKeeperPath, 'utf8') + '\nExample edit.\n');
+    expectCacheStatus(/cache miss/, 'edited TrustKeeper example');
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }

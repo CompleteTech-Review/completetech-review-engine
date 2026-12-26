@@ -256,12 +256,19 @@ describe('illustrative V1 manifest inventory', () => {
       ).toThrow('invalid manifest');
     });
   });
-  it('inspects validated entries only after checking the complete inventory', () => {
+  it.each([
+    { expectedNames: ['agent-missing.v1.json'], mismatch: 'one missing and one unexpected name' },
+    { expectedNames: exampleNames, mismatch: 'two missing and one unexpected name' },
+    {
+      expectedNames: ['agent-example.v1.json', 'agent-missing.v1.json'],
+      mismatch: 'one missing name',
+    },
+  ])('does not inspect an inventory with $mismatch', ({ expectedNames }) => {
     withInventory((dir) => {
       put(dir, 'agent-example.v1.json', example);
-      const inspected: unknown[] = [];
+      const inspected: Array<[string, unknown]> = [];
       const inspect = (name: string, value: unknown) => inspected.push([name, value]);
-      expect(() => validateInventory(dir, ['agent-missing.v1.json'], validators, inspect)).toThrow(
+      expect(() => validateInventory(dir, expectedNames, validators, inspect)).toThrow(
         'agent inventory mismatch',
       );
       expect(inspected).toEqual([]);
@@ -269,6 +276,18 @@ describe('illustrative V1 manifest inventory', () => {
         'agent-example.v1.json',
       ]);
       expect(inspected).toEqual([['agent-example.v1.json', example]]);
+    });
+  });
+  it('reports missing inventory members before parsing a present manifest', () => {
+    withInventory((dir) => {
+      const present = 'agent-dedicated.v1.json';
+      writeFileSync(join(dir, present), '{');
+      expect(() => validateInventory(dir, exampleNames, validators)).toThrow(
+        'agent inventory mismatch: missing [agent-fusible.v1.json]; unexpected []',
+      );
+      expect(() => validateInventory(dir, [present], validators)).toThrow(
+        `${present}: invalid JSON or unreadable file`,
+      );
     });
   });
   it('rejects agent-named directories and symlinks', () => {
