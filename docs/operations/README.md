@@ -19,7 +19,7 @@
 
 - [Queue-to-Temporal local reference](queue-temporal-reference.md): local consumer and verified workflow handoff.
 
-- [Incident-response tabletop](incident-response-tabletop.md) covers synthetic containment evidence and timing.
+- [Incident-response tabletop](incident-response-tabletop.md) covers synthetic containment evidence and timing; the [offline drill record](incident-drill-offline-718.md) records an unverified rehearsal and lessons.
 
 - [History retention rehearsal](history-retention-rehearsal.md): synthetic local FK and hold decision exercise.
 
