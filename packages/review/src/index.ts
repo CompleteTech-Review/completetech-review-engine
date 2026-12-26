@@ -225,3 +225,5 @@ export {
   PlatformScoutResponseSchema,
   buildPlatformScoutPrompt,
 } from './platform-scout.js';
+
+export { evaluateCostWiseCi } from './cost-wise-ci.js';
