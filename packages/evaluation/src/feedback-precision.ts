@@ -63,7 +63,7 @@ function compareInstants(a: Instant, b: Instant): number {
 }
 
 function canonical(at: Instant): string {
-  const whole = new Date(at.seconds).toISOString().slice(0, 19);
+  const whole = new Date(at.seconds).toISOString().replace(/\.\d{3}Z$/, '');
   return `${whole}${at.fraction ? `.${at.fraction}` : ''}Z`;
 }
 
@@ -180,4 +180,186 @@ export function scoreFeedbackPrecision(
             : null,
       }),
     );
+}
+
+/** Trusted run dimensions; absent fields are represented by null in the series. */
+export interface FeedbackRunMetadata {
+  readonly reviewRunId: string;
+  readonly preset?: string | null;
+}
+
+/** Trusted model provenance for an individual finding, associated with its run. */
+export interface FeedbackFindingProvenance {
+  readonly reviewRunId: string;
+  readonly provider?: string | null;
+  readonly model?: string | null;
+  readonly modelRevision?: string | null;
+}
+
+export interface FeedbackSeriesFinding extends FeedbackFinding {
+  readonly modelProvenance?: FeedbackFindingProvenance | null;
+}
+
+export interface FeedbackPrecisionSeriesPoint extends AgentFeedbackPrecision {
+  readonly asOf: string;
+  readonly preset: string | null;
+  readonly provider: string | null;
+  readonly model: string | null;
+  readonly modelRevision: string | null;
+}
+
+function invalidDimension(value: unknown): boolean {
+  return (
+    value !== null &&
+    value !== undefined &&
+    (typeof value !== 'string' || value.length === 0 || value.length > 128)
+  );
+}
+
+/** Snapshots over the supplied finding cohort, inclusive of each observation instant. */
+export function scoreFeedbackPrecisionSeries(
+  findings: readonly FeedbackSeriesFinding[],
+  signalInputs: readonly unknown[],
+  runInputs: readonly FeedbackRunMetadata[],
+  boundaries: readonly string[],
+): FeedbackPrecisionSeriesPoint[] {
+  if (
+    findings.length > LIMIT ||
+    signalInputs.length > LIMIT ||
+    runInputs.length > LIMIT ||
+    boundaries.length > LIMIT ||
+    (findings.length + signalInputs.length) * boundaries.length > 1_000_000
+  ) {
+    throw new FeedbackPrecisionError('too_many');
+  }
+  // Snapshot validated fields before processing signals, including later observations.
+  const cleanFindings = findings.map((finding) => {
+    const parsed = FeedbackFindingSchema.safeParse(finding);
+    if (!parsed.success) throw new FeedbackPrecisionError('finding');
+    const provenance = finding.modelProvenance;
+    if (provenance !== null && provenance !== undefined) {
+      if (
+        typeof provenance !== 'object' ||
+        provenance.reviewRunId !== parsed.data.reviewRunId ||
+        [provenance.provider, provenance.model, provenance.modelRevision].some(invalidDimension)
+      ) {
+        throw new FeedbackPrecisionError('provenance');
+      }
+    }
+    return {
+      ...parsed.data,
+      modelProvenance:
+        provenance === null || provenance === undefined
+          ? null
+          : {
+              provider: provenance.provider ?? null,
+              model: provenance.model ?? null,
+              modelRevision: provenance.modelRevision ?? null,
+            },
+    };
+  });
+  const cleanSignals = signalInputs.map((input) => {
+    const parsed = CapturedFeedbackSignalSchema.safeParse(input);
+    if (!parsed.success) throw new FeedbackPrecisionError('signal');
+    return parsed.data;
+  });
+  scoreFeedbackPrecision(cleanFindings, cleanSignals);
+  const knownRuns = new Set(cleanFindings.map((finding) => finding.reviewRunId));
+  const runs = new Map<string, Omit<FeedbackRunMetadata, 'reviewRunId'>>();
+  for (const input of runInputs) {
+    if (
+      input === null ||
+      typeof input !== 'object' ||
+      !CapturedFeedbackSignalSchema.shape.reviewRunId.safeParse(input.reviewRunId).success
+    ) {
+      throw new FeedbackPrecisionError('run');
+    }
+    if (!knownRuns.has(input.reviewRunId)) throw new FeedbackPrecisionError('unknown_run');
+    if (runs.has(input.reviewRunId)) throw new FeedbackPrecisionError('duplicate_run');
+    const { preset } = input;
+    if (invalidDimension(preset)) throw new FeedbackPrecisionError('run');
+    runs.set(input.reviewRunId, { preset: preset ?? null });
+  }
+  const observations = boundaries
+    .map((boundary) => {
+      if (!CapturedFeedbackSignalSchema.shape.occurredAt.safeParse(boundary).success) {
+        throw new FeedbackPrecisionError('boundary');
+      }
+      const at = instant(boundary);
+      return { at, asOf: canonical(at) };
+    })
+    .sort((a, b) => compareInstants(a.at, b.at));
+  for (let i = 1; i < observations.length; i++) {
+    if (compareInstants(observations[i - 1]!.at, observations[i]!.at) === 0) {
+      throw new FeedbackPrecisionError('duplicate_boundary');
+    }
+  }
+  const groups = new Map<
+    string,
+    {
+      dimensions: {
+        agentId: string;
+        preset: string | null;
+        provider: string | null;
+        model: string | null;
+        modelRevision: string | null;
+      };
+      findings: FeedbackFinding[];
+      signals: TimedSignal[];
+    }
+  >();
+  const byFinding = new Map<string, NonNullable<ReturnType<typeof groups.get>>>();
+  for (const finding of cleanFindings) {
+    const run = runs.get(finding.reviewRunId);
+    const provenance = finding.modelProvenance;
+    const dimensions = {
+      agentId: finding.agentId,
+      preset: run?.preset ?? null,
+      provider: provenance?.provider ?? null,
+      model: provenance?.model ?? null,
+      modelRevision: provenance?.modelRevision ?? null,
+    };
+    const key = JSON.stringify([
+      dimensions.agentId,
+      dimensions.preset,
+      dimensions.provider,
+      dimensions.model,
+      dimensions.modelRevision,
+    ]);
+    let group = groups.get(key);
+    if (group === undefined) {
+      group = { dimensions, findings: [], signals: [] };
+      groups.set(key, group);
+    }
+    group.findings.push(finding);
+    byFinding.set(finding.findingId, group);
+  }
+  for (const signal of cleanSignals) {
+    byFinding.get(signal.findingId)!.signals.push({ signal, at: instant(signal.occurredAt) });
+  }
+  const ordered = [...groups.values()].sort((a, b) => {
+    const x = a.dimensions;
+    const y = b.dimensions;
+    for (const key of ['agentId', 'preset', 'provider', 'model', 'modelRevision'] as const) {
+      const left = x[key];
+      const right = y[key];
+      if (left === right) continue;
+      if (left === null) return -1;
+      if (right === null) return 1;
+      return compareText(left, right);
+    }
+    return 0;
+  });
+  return ordered.flatMap(({ dimensions, findings: groupFindings, signals }) =>
+    observations.map(({ at, asOf }) =>
+      Object.freeze({
+        ...scoreFeedbackPrecision(
+          groupFindings,
+          signals.filter((item) => compareInstants(item.at, at) <= 0).map((item) => item.signal),
+        )[0]!,
+        ...dimensions,
+        asOf,
+      }),
+    ),
+  );
 }
