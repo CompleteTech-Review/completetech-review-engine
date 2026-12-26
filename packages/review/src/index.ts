@@ -225,3 +225,5 @@ export {
   PlatformScoutResponseSchema,
   buildPlatformScoutPrompt,
 } from './platform-scout.js';
+
+export { assessShipReadyEvidence } from './ship-ready-evidence.js';
