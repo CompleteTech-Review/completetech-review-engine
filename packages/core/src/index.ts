@@ -435,3 +435,10 @@ export type {
   DashboardReview,
   DashboardReviewsResponse,
 } from './dashboard-api.js';
+export {
+  INFRA_SENTRY_EVIDENCE_CEILINGS,
+  INFRA_SENTRY_PROMPT,
+  InfraSentryFindingTypeSchema,
+  InfraSentryFindingSchema,
+  type InfraSentryFinding,
+} from './infra-sentry-review.js';
