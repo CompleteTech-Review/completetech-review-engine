@@ -55,3 +55,15 @@ agent keys are harmless redundant data, not deduplicated by this parser.
 Validation: targeted `repository-policy.test.ts`, generated-schema drift check,
 and inherited-policy rejection tests. Revert the schema/export/artifacts together
 to roll back. No runtime route or repository-fetch behavior changes here.
+
+## Dashboard preview
+
+The dashboard preview includes an explicitly fictional policy table with values,
+file or server sources, and inherited constraints for agents, models, presets,
+risk, budgets and thresholds. It is a presentation example, not an authorized
+repository policy view or evidence of a live configuration. The resolver already
+tracks the scope of policy fields, but scope alone does not establish whether a
+setting came from a file or server, and the current repository schema does not
+cover models or risk. A production view needs an authorized repository-scoped
+read API and trusted effective values, source information and inherited constraints
+for all displayed settings. No policy editing or preview of changes is provided.
