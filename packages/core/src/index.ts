@@ -472,6 +472,14 @@ export type {
   DashboardReviewsResponse,
 } from './dashboard-api.js';
 export {
+  INFRA_SENTRY_EVIDENCE_CEILINGS,
+  INFRA_SENTRY_PROMPT,
+  InfraSentryFindingTypeSchema,
+  InfraSentryFindingSchema,
+  type InfraSentryFinding,
+} from './infra-sentry-review.js';
+
+export {
   POLICY_AUDIT_MAX_EVIDENCE,
   PolicyAuditFindingSchema,
   buildPolicyAuditPrompt,
