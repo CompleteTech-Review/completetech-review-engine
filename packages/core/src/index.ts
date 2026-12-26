@@ -461,3 +461,9 @@ export type {
 } from './dashboard-api.js';
 
 export { calculateSnapshotReviewUnitsV1, type ReviewQuoteDiffFile } from './review-quote.js';
+
+export {
+  RESILIENCE_GUARD_MAX_EVIDENCE,
+  ResilienceGuardFindingSchema,
+  buildResilienceGuardPrompt,
+} from './resilience-guard-review.js';
