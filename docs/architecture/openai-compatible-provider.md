@@ -70,6 +70,8 @@ an endpoint. Token-field and structured-output differences remain explicit.
 
 The tests use hand-authored synthetic JSON for all five labels and supported
 mode variants. They demonstrate only local codec validation and mutation/error
-boundaries. Full #333 acceptance still requires the admitted adapter integration,
+boundaries. Concurrent requests with different declared token fields, output
+modes and response aliases are also checked for isolation, including rejection
+of a response presented to the wrong decoder. Full #333 acceptance still requires the admitted adapter integration,
 actual endpoint/version qualification, applicable #320 conformance and separately
 authorized live evidence. No terms, retention or production eligibility is implied.
