@@ -15,6 +15,19 @@ function queries(rows: unknown[]) {
 }
 
 describe('spend headroom row decoding', () => {
+  it('refuses malformed tenant or reservation identifiers before querying', async () => {
+    const db = queries([row]);
+    for (const [tenant, reservation] of [
+      ['invalid', randomUUID()],
+      [randomUUID(), 'invalid'],
+    ]) {
+      await expect(readSpendHeadroom(db, tenant!, reservation!)).rejects.toThrow(
+        'Invalid spend headroom request',
+      );
+    }
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
   it('preserves safe integer boundaries, zero and unconfigured caps', async () => {
     const db = queries([row]);
     const tenant = randomUUID();
