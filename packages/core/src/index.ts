@@ -551,3 +551,10 @@ export {
   DataStewardFindingSchema,
   buildDataStewardPrompt,
 } from './data-steward-review.js';
+
+export {
+  MODEL_GUARD_MAX_EVIDENCE,
+  ModelGuardFindingSchema,
+  buildModelGuardPrompt,
+  type ModelGuardFinding,
+} from './model-guard.js';
