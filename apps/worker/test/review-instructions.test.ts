@@ -240,6 +240,28 @@ describe('review instructions', () => {
     await expect(loader().load(key)).rejects.toThrow('Review instructions unavailable');
     expect(ports.bind).not.toHaveBeenCalled();
   });
+  it('does not accept a head edit that removes an agent from unsupported base policy', async () => {
+    const basePolicy = 'schemaVersion: 1\nagents: [security]\n';
+    const headPolicy = 'schemaVersion: 1\nagents: []\n';
+    supplyHeadChange(
+      {
+        filename: source.path,
+        status: 'modified',
+        sha: blob(headPolicy),
+        additions: 1,
+        deletions: 1,
+        changes: 2,
+        content: headPolicy,
+      },
+      `diff --git a/${source.path} b/${source.path}\n--- a/${source.path}\n+++ b/${source.path}\n@@ -1,2 +1,2 @@\n schemaVersion: 1\n-agents: [security]\n+agents: []\n`,
+    );
+    client.read.mockResolvedValue({ ...source, content: basePolicy, blobSha: blob(basePolicy) });
+
+    await expect(loader().load(key)).rejects.toThrow('Review instructions unavailable');
+    expect(client.read).toHaveBeenCalledOnce();
+    expect(client.read).toHaveBeenCalledWith({ baseBranch: 'main', baseSha: sha('b') }, undefined);
+    expect(ports.bind).not.toHaveBeenCalled();
+  });
   it('rejects changed capture scope and invalid bound digests', async () => {
     ports.inspect.mockResolvedValue({ ...scope, snapshotId: id(99), bound });
     await expect(loader().load(key)).rejects.toThrow('Review instructions unavailable');
