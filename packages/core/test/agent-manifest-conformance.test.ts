@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
+import MarkdownIt from 'markdown-it';
 import { describe, expect, it } from 'vitest';
 import { AgentManifestV1Schema } from '../src/agent.js';
 import { validateInventory, type Validators } from './support/agent-manifest-conformance.js';
@@ -31,6 +32,23 @@ function withInventory(run: (directory: string) => void): void {
 function put(directory: string, name: string, value: unknown): void {
   writeFileSync(join(directory, name), JSON.stringify(value));
 }
+
+it('validates the documented FrontendForge illustration with the published schema and parser', () => {
+  const docPath = new URL(
+    '../../../docs/architecture/frontendforge-manifest-example.md',
+    import.meta.url,
+  );
+  const markdown = readFileSync(docPath, 'utf8');
+  const manifestBlock = new MarkdownIt()
+    .parse(markdown, {})
+    .find((token) => token.type === 'fence' && token.info.trim() === 'json');
+  expect(manifestBlock, 'FrontendForge illustration needs a JSON code block').toBeDefined();
+
+  const manifest: unknown = JSON.parse(manifestBlock!.content);
+  expect(validate(manifest), JSON.stringify(validate.errors)).toBe(true);
+  expect(validators.runtime(manifest)).toEqual({ success: true, data: manifest });
+  expect(manifest).toMatchObject({ key: 'frontendforge' });
+});
 
 describe('illustrative V1 manifest inventory', () => {
   it('validates the documented DocSmith example with the schema and parser', () => {
