@@ -18,6 +18,7 @@ import {
 } from './corpus.js';
 import { aggregateEvaluationScores, scoreEvaluationCase } from './scoring.js';
 import { observeEvaluationRuntime } from './provenance.js';
+import { comparePrecision, type RegressionPolicy } from './regression-policy.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function safeText(value: string): boolean {
@@ -67,6 +68,7 @@ export interface EvaluationReport {
   readonly baseline: {
     readonly status: 'not_requested' | 'passed' | 'regressed' | 'not_comparable';
     readonly runId: string | null;
+    readonly policy?: RegressionPolicy;
   };
 }
 
@@ -314,19 +316,8 @@ export async function runEvaluation(
     );
     if (stopped && receipt.outcome.status === 'completed')
       throw new EvaluationRuntimeError(stopped);
-    const currentPrecision = receipt.outcome.metrics?.precision;
-    const baselinePrecision = original.outcome.metrics?.precision;
-    const status =
-      receipt.outcome.status !== 'completed' ||
-      currentPrecision === null ||
-      currentPrecision === undefined ||
-      baselinePrecision === null ||
-      baselinePrecision === undefined
-        ? 'not_comparable'
-        : currentPrecision < baselinePrecision
-          ? 'regressed'
-          : 'passed';
-    return { receipt, presetReport, baseline: { status, runId: original.runId } };
+    const comparison = comparePrecision(receipt, original);
+    return { receipt, presetReport, baseline: { ...comparison, runId: original.runId } };
   } catch (error) {
     if (error instanceof EvaluationRuntimeError) throw error;
     if (error instanceof EvaluationCorpusError)
