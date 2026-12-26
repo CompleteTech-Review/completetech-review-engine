@@ -313,3 +313,26 @@ sensitive identity, planner and registry commands, identify other uncovered
 sensitive operations, and demonstrate trusted identity, permission and durable
 audit coverage. Operators must provision and verify deployed credentials and
 grants.
+
+## Grant matrix and role coverage (#289)
+
+The API test `authorization-grant-matrix.test.ts` checks each current protected
+middleware action (`review`, `tech_writer`, `review_read`, `session`) against
+no grant and each single explicit grant. It checks the decision record, handler
+ordering, denial without handler effects and audit-store failure. The API's
+normal Vitest test command includes this file, and CI invokes `pnpm test`.
+These synthetic routes and principals exercise the hook, not a deployed identity
+or every real action. Existing boundary tests also cover cross-tenant requests,
+unknown actions, concurrency and delayed or failed audits.
+
+This is not the role-by-sensitive-action matrix requested in #289. The role
+catalog describes seven roles, but the middleware has no general role-to-action
+policy and the trusted resolver supplies explicit grants, not roles. In
+particular, model endpoint administration and fail-closed overrides are not
+represented in this middleware's action vocabulary. The source inventory above
+identifies paths outside the boundary and their audit gaps. The owner must decide
+any unresolved role permissions; the authorization middleware and action owners
+must implement the missing policy and integrate sensitive actions before tests
+can establish every role/action allow and deny, including audit and side effects.
+CI can run the existing grant checks, but complete role-matrix coverage remains
+open and cannot be inferred from those checks.
