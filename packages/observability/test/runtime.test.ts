@@ -60,6 +60,78 @@ describe('actual runtime SDK', () => {
     expect(metrics.getMeterProvider()).toBe(meter);
   });
 
+  it('exports webhook counts and the inclusive eight-second histogram bucket', async () => {
+    const local = await collector();
+    const runtime = await startRuntimeTelemetry({
+      mode: 'local_reference',
+      service: 'api',
+      collectorUrl: local.url,
+    });
+    try {
+      runtime.measurements.beginHttp('webhook_review', 'POST').finish(202);
+      runtime.measurements.beginHttp('webhook_review', 'POST').finish(500);
+      runtime.measurements.beginHttp('webhook_review', 'POST').finish(undefined, 'aborted');
+      expect(await runtime.flush()).toBe(true);
+      const payload = JSON.parse(
+        local.requests.find((request) => request.path === '/v1/metrics')!.body,
+      ) as {
+        resourceMetrics: {
+          scopeMetrics: {
+            metrics: {
+              name: string;
+              sum?: {
+                dataPoints: {
+                  attributes: { key: string; value: { stringValue: string } }[];
+                  asInt?: string;
+                  asDouble?: number;
+                }[];
+              };
+              histogram?: {
+                dataPoints: {
+                  attributes: { key: string; value: { stringValue: string } }[];
+                  count: string;
+                  explicitBounds: number[];
+                  bucketCounts: string[];
+                }[];
+              };
+            }[];
+          }[];
+        }[];
+      };
+      const exported = payload.resourceMetrics.flatMap((resource) =>
+        resource.scopeMetrics.flatMap((scope) => scope.metrics),
+      );
+      const requests = exported.find((metric) => metric.name === 'ctr.runtime.http.requests')!;
+      const durations = exported.find((metric) => metric.name === 'ctr.runtime.http.duration')!;
+      const status = (attributes: { key: string; value: { stringValue: string } }[]) =>
+        attributes.find((attribute) => attribute.key === 'status_class')?.value.stringValue;
+      expect(
+        requests
+          .sum!.dataPoints.map((point) => [
+            status(point.attributes),
+            Number(point.asInt ?? point.asDouble),
+          ])
+          .sort(),
+      ).toEqual([
+        ['2xx', 1],
+        ['5xx', 1],
+        ['none', 1],
+      ]);
+      const accepted = durations.histogram!.dataPoints.find(
+        (point) => status(point.attributes) === '2xx',
+      )!;
+      const boundary = accepted.explicitBounds.indexOf(8);
+      expect(boundary).toBeGreaterThanOrEqual(0);
+      expect(Number(accepted.count)).toBe(1);
+      expect(
+        accepted.bucketCounts.slice(0, boundary + 1).reduce((sum, count) => sum + Number(count), 0),
+      ).toBe(1);
+    } finally {
+      await runtime.shutdown();
+      await local.close();
+    }
+  });
+
   it('exports real OTLP with fixed metadata and removes private bytes', async () => {
     const local = await collector();
     const runtime = await startRuntimeTelemetry({
