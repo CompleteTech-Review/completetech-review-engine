@@ -34,13 +34,38 @@ customer content in any input.
   delivery maps to one transition; if it fans out, derive a stable namespaced ID such as
   `<deliveryId>:transition:<name>`.
 - **Publisher** — key review, check-run and status rows separately. Reuse the same
-  `deliveryId` on retries so a retry updates the existing row for that kind; do not reuse
+  `deliveryId` on retries to recover the existing write for that kind; do not reuse
   one provider delivery ID across kinds, because `github_publications` enforces
   `UNIQUE (tenant_id, idempotency_key)` across all kinds.
 - **Ledger** — key reservations, settlements and refunds. A refund is a new logical write
   with its own `deliveryId`; a retry of the same settlement reuses its key. Tables that do
   not have an idempotency-key column (for example `usage_settlements`) need an explicit
   key column before they can adopt this library.
+
+## Consolidated review publication
+
+The consolidated summary already contains `reviewKey`, derived as `run:<runId>`;
+the publication schema verifies that it matches the run. The local
+[`MockReviewPublisher` test](../../packages/review/test/mock-review-publisher.test.ts)
+publishes twice and verifies one updated local record. This single-writer mock is not
+a GitHub publisher or a concurrency-safe production receipt store. The
+[review worker](review-worker.md) does not publish GitHub reviews.
+
+The live publisher runtime (#403) must implement the GitHub writer and consume and
+persist the summary's `reviewKey` and the corresponding GitHub review ID. Coordinate
+that run-level identity with the distinct per-write `ctr:1` keys in #402. An exact
+retry reuses its write key: reconcile a pending or uncertain outcome with GitHub, and
+once completed re-read and return its existing receipt without another GitHub write.
+If absence is established, the same logical write may be retried subject to the head
+and authorization checks. A deliberate body update is a new logical write with its own
+stable write key, targeting the same GitHub review ID; retries of that update reuse its
+key. An unresolved outcome must not trigger a blind write.
+
+Live publisher regression tests must separately establish that an exact replay causes
+no additional GitHub write and that a deliberate body update leaves one updated review.
+They must also cover concurrent attempts and failure after GitHub accepts a write. The
+mock's changed-body second publish only demonstrates a local upsert; it does not model
+per-write receipts, reconciliation, or the live acceptance criteria.
 
 ## Pending and completed writes
 
