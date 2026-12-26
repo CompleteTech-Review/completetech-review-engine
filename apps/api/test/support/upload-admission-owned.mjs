@@ -225,6 +225,11 @@ try {
     403,
   );
   assert.equal(rows.size, 1);
+  assert.equal(objects.size, 1);
+  const afterDenials = await fixture.postgres.admin.query(
+    `SELECT count(*)::int AS n FROM ${table('evidence_upload_receipts')}`,
+  );
+  assert.equal(afterDenials.rows[0].n, 1);
   // Shared per-installation quota includes the first successful admission. Keep the
   // burst below the route's local concurrency cap while alternating independent stores.
   const signedBurst = await Promise.all(Array.from({ length: 60 }, () => token()));

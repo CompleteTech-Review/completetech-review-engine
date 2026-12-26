@@ -203,9 +203,18 @@ describe('Actions evidence uploads', () => {
     ['run', { run_id: '8' }],
   ])('rejects mismatched %s', async (_name, changes) => {
     const f = fixture();
-    expect((await post(f.app, `Bearer ${await token(changes)}`)).statusCode).toBe(403);
-    expect(f.objects.size).toBe(0);
-    await f.app.close();
+    const ingest = vi.spyOn(f.runtime, 'ingest');
+    try {
+      expect((await post(f.app, `Bearer ${await token(changes)}`)).statusCode).toBe(403);
+      expect(ingest).not.toHaveBeenCalled();
+      expect(f.rows.size).toBe(0);
+      expect(f.objects.size).toBe(0);
+      // The rejected token's ID must remain usable by an otherwise valid token.
+      expect((await post(f.app, `Bearer ${await token()}`)).statusCode).toBe(201);
+      expect(f.rows.get(artifactId)).toMatchObject({ tenantId, reviewRunId, headSha });
+    } finally {
+      await f.app.close();
+    }
   });
   it('rejects malformed, oversized and extra fields', async () => {
     const f = fixture();
