@@ -51,6 +51,33 @@ it('validates the documented FrontendForge illustration with the published schem
 });
 
 describe('illustrative V1 manifest inventory', () => {
+  it('validates the documented ResilienceGuard illustration with both validators', () => {
+    const document = readFileSync(
+      fileURLToPath(
+        new URL('../../../docs/architecture/resilienceguard-manifest-example.md', import.meta.url),
+      ),
+      'utf8',
+    );
+    const blocks = [...document.matchAll(/```json\n([\s\S]*?)\n```/g)];
+    expect(blocks).toHaveLength(1);
+    const value: unknown = JSON.parse(blocks[0]![1]!);
+    expect(validators.schema(value)).toBe(true);
+    expect(validators.runtime(value)).toEqual({ success: true, data: value });
+  });
+  it('inspects validated entries and does not inspect invalid manifests', () => {
+    withInventory((dir) => {
+      const name = 'agent-example.v1.json';
+      put(dir, name, example);
+      const seen: unknown[] = [];
+      validateInventory(dir, [name], validators, (filename, value) => seen.push([filename, value]));
+      expect(seen).toEqual([[name, example]]);
+      put(dir, name, { ...example, unknownField: true });
+      expect(() => validateInventory(dir, [name], validators, () => seen.push('invalid'))).toThrow(
+        'invalid manifest',
+      );
+      expect(seen).toHaveLength(1);
+    });
+  });
   it('validates the documented DocSmith example with the schema and parser', () => {
     const docPath = fileURLToPath(
       new URL('../../../docs/architecture/docsmith-manifest-example.md', import.meta.url),
