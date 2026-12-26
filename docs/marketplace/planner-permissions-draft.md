@@ -38,3 +38,32 @@ reviewed planner manifest and registration evidence. The manifest and
 production registration are tracked in
 [#757](https://github.com/CompleteTech-Review/completetech-review-engine/issues/757)
 and [#858](https://github.com/CompleteTech-Review/completetech-review-engine/issues/858).
+
+## Development registration and future scope
+
+The supplied brief describes a separate development planner App with Metadata read
+and Issues write. The App owner still needs to confirm the live settings. The
+configuration recorded from the brief in
+[`planner-app.manifest.json`](../../packages/github-app/planner-app.manifest.json)
+has no Contents write, pull request review or Checks permission, no subscribed events,
+and an inactive webhook because there is no public address. The file captures
+these security-relevant manifest fields; it is not a complete App creation payload
+and does not contain registration identifiers or credentials. The local test pins
+its whole contents, so a permission addition or widening requires an explicit test
+and security review change.
+
+For later planning, Issues write supports issue, label and milestone work and
+Organization Projects write is proposed for Project items and fields, as described
+above. Metadata read supports repository identification. The issue calls for the
+`issues` and `issue_comment` subscriptions for planning activity and commands;
+`installation_target` and `repository` subscriptions are planned for lifecycle
+handling. The recorded inactive webhook prevents delivery. GitHub sends
+`installation`, `installation_repositories` and `github_app_authorization`
+automatically with an active webhook, even when the subscription list is empty.
+Activating the webhook requires a public endpoint and a review of its handling of
+both automatic deliveries and configurable subscriptions, as well as required grants.
+See [GitHub's webhook events reference](https://docs.github.com/en/webhooks/webhook-events-and-payloads#installation).
+The repository does not contain the original §4 planner permission table, so its
+exact intended scope cannot be verified here. The App owner and security reviewers
+must establish and approve the production permission and event set before changing
+the registration.

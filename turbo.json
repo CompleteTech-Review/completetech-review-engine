@@ -30,7 +30,11 @@
     },
     "@ctr/github-app#test": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/architecture/feedback-signals.md"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/architecture/feedback-signals.md",
+        "$TURBO_ROOT$/docs/marketplace/planner-permissions-draft.md"
+      ]
     },
     "@ctr/evaluation#test": {
       "dependsOn": ["^build"],
