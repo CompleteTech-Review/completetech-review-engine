@@ -428,3 +428,11 @@ export {
   recordRoutingDecision,
   type PassiveRoutingRecord,
 } from './passive-routing-record.js';
+
+export {
+  createLedgerPosting,
+  compareLedgerReplay,
+  reconcileLedgerPostings,
+  type LedgerMovement,
+  type LedgerLeg,
+} from './ledger-postings.js';
