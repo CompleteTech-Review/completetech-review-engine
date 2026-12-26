@@ -175,6 +175,50 @@ describe('signed installation repository scope trigger', () => {
     },
   );
 
+  it('passes the acquired membership, not the signed delta, to the atomic apply capability', async () => {
+    const p = setup();
+    const current = {
+      ...observation,
+      state: 'active' as const,
+      suspendedAt: null,
+      repositories: [
+        {
+          id: '53',
+          ownerId: '42',
+          fullName: 'example/current',
+          defaultBranch: 'main',
+          archived: false,
+        },
+      ],
+    };
+    p.acquire.mockResolvedValueOnce(current);
+    await reconcileSignedInstallationWebhook(
+      p.control,
+      p.acquire,
+      { app: 'review' },
+      scope({ action: 'removed', repositories_removed: [{ id: 53 }] }),
+    );
+    expect(p.apply).toHaveBeenCalledOnce();
+    expect(p.apply).toHaveBeenCalledWith(
+      { deliveryId, expectedRevision: '3', expectedBinding: binding, observation: current },
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('does not apply a scope change when the authoritative acquisition fails', async () => {
+    const p = setup();
+    p.acquire.mockRejectedValueOnce(new Error('acquisition failed'));
+    await expect(
+      reconcileSignedInstallationWebhook(
+        p.control,
+        p.acquire,
+        { app: 'review' },
+        scope({ action: 'removed', repositories_removed: [{ id: 53 }] }),
+      ),
+    ).rejects.toMatchObject({ reason: 'unavailable' });
+    expect(p.apply).not.toHaveBeenCalled();
+  });
+
   it('rejects mismatched events, malformed scope and altered bytes before lookup', async () => {
     for (const invalid of [
       { ...scope(), event: 'installation' },
