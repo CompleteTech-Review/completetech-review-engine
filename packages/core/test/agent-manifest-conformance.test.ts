@@ -38,6 +38,21 @@ describe('illustrative V1 manifest inventory', () => {
     expect(names).toContain('agent-dedicated.v1.json');
     expect(names).toContain('agent-fusible.v1.json');
   });
+  it('inspects each validated example with its filename and unchanged value', () => {
+    withInventory((dir) => {
+      put(dir, 'agent-example.v1.json', example);
+      const inspected: unknown[] = [];
+      validateInventory(dir, ['agent-example.v1.json'], validators, (name, value) => {
+        inspected.push([name, value]);
+      });
+      expect(inspected).toEqual([['agent-example.v1.json', example]]);
+      expect(() =>
+        validateInventory(dir, ['agent-example.v1.json'], validators, () => {
+          throw new Error('inspection rejected');
+        }),
+      ).toThrow('inspection rejected');
+    });
+  });
   it('discovers a newly added third file in deterministic order', () => {
     withInventory((dir) => {
       for (const name of ['agent-z.v1.json', 'agent-a.v1.json', 'agent-new.v1.json'])
