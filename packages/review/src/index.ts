@@ -165,3 +165,9 @@ export {
   type StaleReviewObservation,
   type StaleReviewPlanInput,
 } from './stale-review-plan.js';
+
+export {
+  PERF_LENS_FINDING_TYPES,
+  PerfLensResponseSchema,
+  buildPerfLensPrompt,
+} from './perf-lens.js';
