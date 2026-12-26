@@ -466,6 +466,13 @@ export type {
   DashboardReviewsResponse,
 } from './dashboard-api.js';
 export {
+  SUPPLY_SHIELD_MAX_EVIDENCE,
+  SUPPLY_SHIELD_INSTRUCTIONS,
+  SupplyShieldFindingSchema,
+  supplyShieldPrompt,
+  type SupplyShieldFinding,
+} from './supply-shield-review.js';
+export {
   POLICY_AUDIT_MAX_EVIDENCE,
   PolicyAuditFindingSchema,
   buildPolicyAuditPrompt,

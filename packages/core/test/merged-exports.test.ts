@@ -1,6 +1,13 @@
 import { expect, expectTypeOf, it } from 'vitest';
 import {
   ACCESS_FIRST_MAX_EVIDENCE,
+  SUPPLY_SHIELD_MAX_EVIDENCE,
+  POLICY_AUDIT_MAX_EVIDENCE,
+  SupplyShieldFindingSchema,
+  PolicyAuditFindingSchema,
+  supplyShieldPrompt,
+  buildPolicyAuditPrompt,
+  buildRaceWatchPrompt,
   AccessFirstFindingSchema,
   accessFirstPrompt,
   createLearnedSuppression,
@@ -48,6 +55,16 @@ it('keeps learned suppression available alongside AccessFirst at the package roo
   expect(createLearnedSuppression).toBeTypeOf('function');
   expect(matchLearnedSuppression).toBeTypeOf('function');
   expectTypeOf(createLearnedSuppression).returns.toEqualTypeOf<LearnedSuppression>();
+});
+
+it('exports SupplyShield and PolicyAudit contracts together', () => {
+  const context = 'ctr-shared-pr-context-v1\nexample';
+  expect(SUPPLY_SHIELD_MAX_EVIDENCE['vulnerable-dependency']).toBe('static_tool');
+  expect(POLICY_AUDIT_MAX_EVIDENCE['policy-violation']).toBe('static_tool');
+  expect(SupplyShieldFindingSchema.safeParse({}).success).toBe(false);
+  expect(PolicyAuditFindingSchema.safeParse({}).success).toBe(false);
+  expect(supplyShieldPrompt(context)[1].content).toBe(context);
+  expect(buildPolicyAuditPrompt(context)[1].content).toBe(context);
 });
 
 it('exposes workflow replay and dashboard contracts together', () => {
@@ -102,4 +119,10 @@ it('exports workflow replay alongside AccessFirst with the public ledger and res
   expect(accessFirstPrompt).toBeTypeOf('function');
   expectTypeOf(replayWorkflowGraph).parameter(2).toEqualTypeOf<WorkflowCompletionLedger>();
   expectTypeOf(replayWorkflowGraph).returns.toEqualTypeOf<WorkflowGraphReplay>();
+});
+
+it('exports SupplyShield and RaceWatch prompts that preserve the same shared context', () => {
+  const context = 'ctr-shared-pr-context-v1\nexample';
+  expect(supplyShieldPrompt(context)[1]).toEqual(buildRaceWatchPrompt(context)[0]);
+  expect(buildRaceWatchPrompt(context)[0].content).toBe(context);
 });
