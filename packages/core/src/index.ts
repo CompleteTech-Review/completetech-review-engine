@@ -509,3 +509,9 @@ export {
   RaceWatchFindingSchema,
   buildRaceWatchPrompt,
 } from './race-watch-review.js';
+
+export {
+  COST_WISE_MAX_EVIDENCE,
+  CostWiseFindingSchema,
+  buildCostWisePrompt,
+} from './cost-wise-review.js';
