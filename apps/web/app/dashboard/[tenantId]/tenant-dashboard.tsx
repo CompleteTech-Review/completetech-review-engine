@@ -11,11 +11,21 @@ import {
   type Snapshot,
 } from './data';
 import styles from './tenant-dashboard.module.css';
+import {
+  createReviewRefresher,
+  parseRetryAfter,
+  RefreshBackoff,
+  type ReviewRefresher,
+} from './review-polling';
+
+// All expanded panels share one session check, so they share one "session unavailable" flag.
+const SESSION_ERROR = 'session';
 
 type View =
   | { state: 'loading' | 'signed-out' | 'unavailable' | 'insecure' }
   | {
       state: 'ready';
+      generation: number;
       login: string;
       userId: string;
       csrf: string;
@@ -25,14 +35,24 @@ type View =
 export default function TenantDashboard({ tenantId }: { tenantId: string }) {
   const [view, setView] = useState<View>({ state: 'loading' });
   const generation = useRef(0);
+  const blocked = useRef(new Set<string>());
+  const [recovering, setRecovering] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const changes = useRef<BroadcastChannel | null>(null);
   const validTenant = uuid.test(tenantId);
   const base = `/tenants/${tenantId}/auth`;
   const clear = useCallback((state: 'loading' | 'signed-out' | 'unavailable' | 'insecure') => {
     generation.current++;
+    blocked.current.clear();
+    setRecovering(false);
     if (panel.current) panel.current.style.visibility = 'hidden';
     setView({ state });
+  }, []);
+  const setSessionError = useCallback((repositoryId: string, failed: boolean) => {
+    if (failed) blocked.current.add(repositoryId);
+    else blocked.current.delete(repositoryId);
+    if (panel.current) panel.current.style.visibility = blocked.current.size ? 'hidden' : 'visible';
+    setRecovering(blocked.current.size > 0);
   }, []);
   const load = useCallback(
     async (refresh = false, csrf?: string) => {
@@ -89,6 +109,7 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
           throw new Error('session or snapshot changed');
         setView({
           state: 'ready',
+          generation: current,
           login: confirmed.user.login,
           userId: confirmed.user.id,
           csrf: confirmed.csrf,
@@ -138,7 +159,7 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
   }, [clear, load, validTenant]);
   useEffect(() => {
     if (view.state !== 'ready') return;
-    const current = generation.current;
+    const current = view.generation;
     let timer: number;
     const check = () => {
       window.clearTimeout(timer);
@@ -148,7 +169,8 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
         clear('unavailable');
         return;
       }
-      if (panel.current) panel.current.style.visibility = 'visible';
+      if (panel.current)
+        panel.current.style.visibility = blocked.current.size ? 'hidden' : 'visible';
       // Waking a visible device need not trigger a page lifecycle event.
       timer = window.setTimeout(check, Math.min(remaining, 1000));
     };
@@ -238,8 +260,21 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
             </div>
           </>
         )}
+        {view.state === 'ready' && recovering && (
+          <>
+            <p>Access is unavailable. Retrying automatically.</p>
+            <div className={styles.actions}>
+              <button type="button" onClick={() => void load(true, view.csrf)}>
+                Refresh access
+              </button>
+              <button className={styles.secondary} type="button" onClick={() => void logout()}>
+                Sign out
+              </button>
+            </div>
+          </>
+        )}
         {view.state === 'ready' && (
-          <div ref={panel} style={{ visibility: 'hidden' }}>
+          <div aria-hidden={recovering} ref={panel} style={{ visibility: 'hidden' }}>
             <div className={styles.cardHeader}>
               <div>
                 <p className={styles.eyebrow}>SIGNED IN AS {view.login}</p>
@@ -266,20 +301,15 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
                 No repositories are currently available to your account.
               </p>
             ) : (
-              <ul className={styles.repos}>
-                {view.snapshot.repositories.map((repo) => (
-                  <li key={repo.repositoryId}>
-                    <span aria-hidden="true">◇</span> {repo.fullName}
-                    <RepositoryReviews
-                      tenantId={tenantId}
-                      repositoryId={repo.repositoryId}
-                      repositoryName={repo.fullName}
-                      identity={view}
-                      onInvalid={clear}
-                    />
-                  </li>
-                ))}
-              </ul>
+              <RepositoryList
+                key={view.generation}
+                generation={generation}
+                tenantId={tenantId}
+                repositories={view.snapshot.repositories}
+                identity={view}
+                onInvalid={clear}
+                onSessionError={setSessionError}
+              />
             )}
           </div>
         )}
@@ -288,43 +318,57 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
   );
 }
 
-function RepositoryReviews({
+type Identity = Extract<View, { state: 'ready' }>;
+type Access = { refresher: ReviewRefresher; invalidate: () => void };
+
+function RepositoryList({
+  generation,
   tenantId,
-  repositoryId,
-  repositoryName,
+  repositories,
   identity,
   onInvalid,
+  onSessionError,
 }: {
   tenantId: string;
-  repositoryId: string;
-  repositoryName: string;
+  repositories: Snapshot['repositories'];
+  generation: { readonly current: number };
+  identity: Identity;
   onInvalid: (state: 'unavailable') => void;
-  identity: { userId: string; login: string; csrf: string; snapshot: Snapshot };
+  onSessionError: (repositoryId: string, failed: boolean) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const [result, setResult] = useState<Review[] | 'loading' | 'unavailable'>('loading');
+  const [access, setAccess] = useState<Access | null>(null);
   useEffect(() => {
-    if (!expanded) return;
-    const controller = new AbortController();
     let active = true;
     const valid = () =>
       active &&
-      !controller.signal.aborted &&
+      identity.generation === generation.current &&
       document.visibilityState === 'visible' &&
       remainingLifetime(identity.snapshot) > 0;
-    const options = {
-      cache: 'no-store' as const,
-      credentials: 'same-origin' as const,
-      redirect: 'error' as const,
-      signal: controller.signal,
+    const invalidate = () => {
+      if (!valid()) return;
+      // React may defer cleanup until after the next request or recovery callback.
+      refresher.stop();
+      onInvalid('unavailable');
     };
-    const session = async () => {
-      const response = await fetch(`/tenants/${tenantId}/auth/session`, options);
-      if (!response.ok) {
-        if (valid()) onInvalid('unavailable');
-        throw new Error('session unavailable');
+    const checkSession = async (signal: AbortSignal) => {
+      const unavailable = (retryAfter?: number) => {
+        if (!signal.aborted && valid()) onSessionError(SESSION_ERROR, true);
+        return new RefreshBackoff(retryAfter);
+      };
+      let response: Response;
+      let body: unknown;
+      try {
+        ({ response, body } = await fetchRefreshJson(`/tenants/${tenantId}/auth/session`, signal));
+      } catch (error) {
+        if (signal.aborted) throw error;
+        throw unavailable();
       }
-      const parsed = parseSession(await response.json(), tenantId);
+      if (response.status === 401 || response.status === 403) {
+        invalidate();
+        throw new Error('session denied');
+      }
+      if (!response.ok) throw unavailable(parseRetryAfter(response.headers.get('retry-after')));
+      const parsed = parseSession(body, tenantId);
       if (
         !parsed ||
         parsed.user.id !== identity.userId ||
@@ -332,36 +376,133 @@ function RepositoryReviews({
         parsed.csrf !== identity.csrf ||
         !valid()
       ) {
-        if (valid()) onInvalid('unavailable');
+        invalidate();
         throw new Error('session changed');
       }
     };
-    void (async () => {
-      try {
-        await session();
-        if (!valid()) return;
-        const response = await fetch(
-          `/tenants/${tenantId}/repositories/${repositoryId}/reviews`,
-          options,
-        );
-        if (!response.ok) {
-          if ((response.status === 401 || response.status === 403) && valid())
-            onInvalid('unavailable');
-          throw new Error('reviews unavailable');
-        }
-        const reviews = parseReviews(await response.json());
-        if (!reviews || !valid()) throw new Error('invalid reviews');
-        await session();
-        if (valid()) setResult(reviews);
-      } catch {
-        if (valid()) setResult('unavailable');
-      }
-    })();
+    const refresher = createReviewRefresher({
+      tenantId,
+      checkSession,
+      valid,
+      recovered: () => {
+        if (valid()) onSessionError(SESSION_ERROR, false);
+      },
+      storage: browserStorage(),
+    });
+    setAccess({ refresher, invalidate });
     return () => {
       active = false;
-      controller.abort();
+      refresher.stop();
     };
-  }, [expanded, tenantId, repositoryId, identity, onInvalid]);
+  }, [tenantId, identity, generation, onInvalid, onSessionError]);
+  return (
+    <ul className={styles.repos}>
+      {repositories.map((repo) => (
+        <li key={repo.repositoryId}>
+          <span aria-hidden="true">◇</span> {repo.fullName}
+          <RepositoryReviews
+            tenantId={tenantId}
+            repositoryId={repo.repositoryId}
+            repositoryName={repo.fullName}
+            access={access}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Five sequential requests (two session checks and three reviews) fit in the 60s lease.
+const REFRESH_REQUEST_TIMEOUT_MS = 10_000;
+
+async function fetchRefreshJson(url: string, parent: AbortSignal) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const { signal } = controller;
+  // Release the Web Lock even if a pending body read ignores cancellation.
+  const cancelled = new Promise<never>((_, reject) => {
+    signal.addEventListener('abort', () => reject(new RefreshBackoff()), { once: true });
+  });
+  const read = async () => {
+    const response = await fetch(url, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      redirect: 'error',
+      signal,
+    });
+    const body: unknown = response.ok ? await response.json() : undefined;
+    return { response, body };
+  };
+  if (parent.aborted) throw new RefreshBackoff();
+  parent.addEventListener('abort', abort);
+  const timer = setTimeout(abort, REFRESH_REQUEST_TIMEOUT_MS);
+  try {
+    return await Promise.race([read(), cancelled]);
+  } finally {
+    clearTimeout(timer);
+    parent.removeEventListener('abort', abort);
+  }
+}
+
+function browserStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+function RepositoryReviews({
+  tenantId,
+  repositoryId,
+  repositoryName,
+  access,
+}: {
+  tenantId: string;
+  repositoryId: string;
+  repositoryName: string;
+  access: Access | null;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [result, setResult] = useState<Review[] | 'loading' | 'unavailable'>('loading');
+  useEffect(() => {
+    if (!expanded || !access) return;
+    let active = true;
+    const remove = access.refresher.add(repositoryId, {
+      async load(signal) {
+        let response: Response;
+        let body: unknown;
+        try {
+          ({ response, body } = await fetchRefreshJson(
+            `/tenants/${tenantId}/repositories/${repositoryId}/reviews`,
+            signal,
+          ));
+        } catch (error) {
+          if (signal.aborted) throw error;
+          if (error instanceof SyntaxError) throw new Error('invalid reviews', { cause: error });
+          throw new RefreshBackoff();
+        }
+        if (!response.ok) {
+          if (response.status === 401 || response.status === 403) access.invalidate();
+          if (response.status === 429 || response.status === 503)
+            throw new RefreshBackoff(parseRetryAfter(response.headers.get('retry-after')));
+          throw new Error('reviews unavailable');
+        }
+        const reviews = parseReviews(body);
+        if (!reviews) throw new Error('invalid reviews');
+        return () => {
+          if (active) setResult(reviews);
+        };
+      },
+      fail() {
+        if (active) setResult('unavailable');
+      },
+    });
+    return () => {
+      active = false;
+      remove();
+    };
+  }, [expanded, access, tenantId, repositoryId]);
   const toggle = () => {
     setResult('loading');
     setExpanded((previous) => !previous);
@@ -377,7 +518,7 @@ function RepositoryReviews({
           {result === 'loading' ? (
             <p>Loading reviews…</p>
           ) : result === 'unavailable' ? (
-            <p>Reviews are unavailable. Hide and show reviews to try again.</p>
+            <p>Reviews are unavailable. Retrying automatically.</p>
           ) : result.length === 0 ? (
             <p>No reviews available.</p>
           ) : (
