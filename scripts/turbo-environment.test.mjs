@@ -525,6 +525,55 @@ test('editing each manifest example invalidates the cached core test result', ()
   }
 });
 
+test('model registry guidance edits invalidate the warm test cache', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-registry-guidance-'));
+  try {
+    const target = join(workspace, 'packages/model-registry');
+    const guide = 'docs/architecture/model-probe-receipts.md';
+    mkdirSync(target, { recursive: true });
+    mkdirSync(dirname(join(workspace, guide)), { recursive: true });
+    const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({ name: 'cache-regression', private: true, packageManager }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', guide]) {
+      copyFileSync(join(root, file), join(workspace, file));
+    }
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/model-registry', scripts: { test: 'node --version' } }),
+    );
+    writeFileSync(join(target, 'example.txt'), 'original');
+    for (const args of [
+      ['init', '--quiet'],
+      ['add', '.'],
+    ]) {
+      const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
+      assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
+    }
+    function run(expected) {
+      const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/model-registry');
+      assert.equal(result.status, 0, childMessage('registry test task must complete', result));
+      assert.match(result.stdout, expected, childMessage('registry test cache status', result));
+    }
+    run(/cache miss/);
+    run(/cache hit/);
+    writeFileSync(
+      join(workspace, guide),
+      readFileSync(join(workspace, guide), 'utf8') + '\nEdited guidance.\n',
+    );
+    run(/cache miss/);
+    run(/cache hit/);
+    writeFileSync(join(target, 'example.txt'), 'changed');
+    run(/cache miss/);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
 test('API test recreates an external diagnostic artifact on identical Turbo runs', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-artifact-'));
   try {
