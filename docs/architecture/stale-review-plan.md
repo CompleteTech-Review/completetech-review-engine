@@ -21,6 +21,23 @@ supersession for them remains publisher work. Live reviewKey upsert, event wirin
 GitHub permission and API verification remain blocked on the live publisher. No
 APPROVE capability is enabled by this work; ADR 0003 governs that decision.
 
+## Opt-in and dismissal readiness
+
+The organization opt-in and path allowlist requested by #784 are not implemented.
+ADR 0003 prohibits enabling APPROVE in v1 and requires a new ADR and security
+review before a later capability. The local publication boundary accepts only
+COMMENT under the comment-only policy; state-driven verdicts are in-memory
+previews, not permission to publish either APPROVE or REQUEST_CHANGES.
+
+Automatic dismissal on push and its full audit trail are also not implemented.
+The selector above is only an offline plan, and a dismissal feedback signal is
+not a record of the decision, attempted write, outcome and reconciliation. The
+publisher owners must implement and verify the trusted event, receipt, identity,
+current-head and concurrency boundaries described above, including durable audit
+and recovery of ambiguous outcomes. Live GitHub permissions, dismissal behavior
+and audit evidence require verification in an authorized sandbox. The owner must
+decide any change to the accepted approval policy; this document does not make it.
+
 The CI unit test `packages/review/test/stale-review-plan.test.ts` exercises a
 change of supplied head, exclusion of another author's review and a comment,
 and an already dismissed verdict. It demonstrates selection, not a push event
