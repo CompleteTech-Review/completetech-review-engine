@@ -460,4 +460,9 @@ export type {
   DashboardReviewsResponse,
 } from './dashboard-api.js';
 
+export {
+  API_SHIELD_MAX_EVIDENCE,
+  ApiShieldFindingSchema,
+  buildApiShieldPrompt,
+} from './api-shield-review.js';
 export { calculateSnapshotReviewUnitsV1, type ReviewQuoteDiffFile } from './review-quote.js';
