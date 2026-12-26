@@ -28,6 +28,10 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "@ctr/evaluation#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/fixtures/evaluation/**"]
+    },
     "@ctr/core#test": {
       "dependsOn": ["^build"],
       "inputs": [

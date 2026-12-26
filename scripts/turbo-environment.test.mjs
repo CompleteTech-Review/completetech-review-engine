@@ -307,6 +307,68 @@ for (const { label, packageName, relativeDirectory, inputs } of [
   });
 }
 
+test('evaluation fixture changes invalidate the warm test cache', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-evaluation-'));
+  try {
+    const workspace = join(directory, 'workspace');
+    const target = join(workspace, 'packages/evaluation');
+    const fixtures = join(workspace, 'fixtures/evaluation/markdown-v1');
+    mkdirSync(target, { recursive: true });
+    mkdirSync(join(fixtures, 'cases'), { recursive: true });
+    const packageManager = JSON.parse(
+      readFileSync(join(root, 'package.json'), 'utf8'),
+    ).packageManager;
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({ name: 'fixture-regression', private: true, packageManager }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+    copyFileSync(join(root, 'pnpm-lock.yaml'), join(workspace, 'pnpm-lock.yaml'));
+    copyFileSync(join(root, 'turbo.json'), join(workspace, 'turbo.json'));
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/evaluation', scripts: { test: 'node probe.mjs' } }),
+    );
+    writeFileSync(
+      join(target, 'probe.mjs'),
+      `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(join(directory, 'runs.log'))}, 'run\\n');\n`,
+    );
+    for (const file of ['base.ts', 'head.ts', 'manifest.json', 'change.diff', 'cases/case.json']) {
+      writeFileSync(join(fixtures, file), 'original');
+    }
+    for (const args of [
+      ['init', '--quiet'],
+      ['add', '.'],
+    ]) {
+      const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
+      assert.equal(result.status, 0, childMessage('fixture git setup must succeed', result));
+    }
+    const config = JSON.parse(readFileSync(join(workspace, 'turbo.json'), 'utf8'));
+    assert.deepEqual(config.tasks['@ctr/evaluation#test']?.dependsOn, ['^build']);
+    function run(expected) {
+      const result = runTurbo(workspace, {}, [], '@ctr/evaluation');
+      assert.equal(result.status, 0, childMessage('evaluation test must complete', result));
+      assert.match(result.stdout, expected, childMessage('evaluation cache status', result));
+    }
+    run(/cache miss/);
+    run(/cache hit/);
+    for (const file of ['base.ts', 'head.ts', 'manifest.json', 'change.diff', 'cases/case.json']) {
+      writeFileSync(join(fixtures, file), 'changed');
+      run(/cache miss/);
+      run(/cache hit/);
+    }
+    writeFileSync(
+      join(target, 'probe.mjs'),
+      readFileSync(join(target, 'probe.mjs'), 'utf8') + '// changed\n',
+    );
+    run(/cache miss/);
+    assert.equal(readFileSync(join(directory, 'runs.log'), 'utf8'), 'run\n'.repeat(7));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('a task configuration change misses its warm cache and preserves unrelated tasks', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-config-'));
   try {

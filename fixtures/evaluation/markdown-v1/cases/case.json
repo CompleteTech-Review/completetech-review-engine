@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "markdown-list-word-spacing",
+  "source": {
+    "repo": "synthetic/synthetic-review-example",
+    "pr": 0,
+    "captured_at": "2026-12-14",
+    "synthetic": true
+  },
+  "snapshot": {
+    "base": {
+      "path": "base.ts",
+      "repo_path": "src/indent.ts",
+      "sha256": "b5cae47477b0f2069676c8719190fd94982428697dac656b4bcb7ce10134cf03"
+    },
+    "head": {
+      "path": "head.ts",
+      "repo_path": "src/indent.ts",
+      "sha256": "169e02da5a008dd6a45b8dbdd922d33df3686f3204ff6346f69fad9255496263"
+    }
+  },
+  "diff_path": "change.diff",
+  "expected_findings": [
+    {
+      "path": "src/indent.ts",
+      "severity": "major",
+      "rationale": "Removing all spaces joins words; only leading indentation should be removed."
+    }
+  ],
+  "labels": ["synthetic", "behavioral-regression", "testpilot"]
+}
