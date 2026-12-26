@@ -193,7 +193,9 @@ describe('illustrative V1 manifest inventory', () => {
         'agent inventory mismatch',
       );
       expect(inspected).toEqual([]);
-      validateInventory(dir, ['agent-example.v1.json'], validators, inspect);
+      expect(validateInventory(dir, ['agent-example.v1.json'], validators, inspect)).toEqual([
+        'agent-example.v1.json',
+      ]);
       expect(inspected).toEqual([['agent-example.v1.json', example]]);
     });
   });
