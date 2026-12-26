@@ -171,7 +171,27 @@ describe('Actions evidence uploads', () => {
     const good = await token();
     expect((await post(f.app, `Bearer ${good.slice(0, -8)}xxxxxxxx`)).statusCode).toBe(401);
     expect(f.authorizeAndConsume).not.toHaveBeenCalled();
+    expect(f.rows.size).toBe(0);
+    expect(f.objects.size).toBe(0);
     await f.app.close();
+  });
+  it.each([
+    ['denied', 403],
+    ['replay', 403],
+    ['rate_limited', 429],
+  ] as const)('does not ingest evidence when admission returns %s', async (status, code) => {
+    const f = fixture();
+    const ingest = vi.spyOn(f.runtime, 'ingest');
+    f.authorizeAndConsume.mockResolvedValueOnce({ status });
+    try {
+      expect((await post(f.app, `Bearer ${await token()}`)).statusCode).toBe(code);
+      expect(f.authorizeAndConsume).toHaveBeenCalledOnce();
+      expect(ingest).not.toHaveBeenCalled();
+      expect(f.rows.size).toBe(0);
+      expect(f.objects.size).toBe(0);
+    } finally {
+      await f.app.close();
+    }
   });
   it.each([
     ['repository', { repository: 'other/repo' }],
