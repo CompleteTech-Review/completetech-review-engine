@@ -189,6 +189,7 @@ export {
   buildVisualGuardPrompt,
 } from './visual-guard.js';
 
+export { evaluateJourneyWiseCi } from './journey-wise-ci.js';
 export {
   JOURNEY_WISE_FINDING_TYPES,
   JourneyWiseResponseSchema,
