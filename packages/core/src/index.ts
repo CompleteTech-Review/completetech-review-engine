@@ -435,6 +435,12 @@ export {
 } from './spec-trace-review.js';
 
 export {
+  replayWorkflowGraph,
+  type WorkflowCompletionLedger,
+  type WorkflowGraphReplay,
+} from './workflow-graph.js';
+
+export {
   ACCESS_FIRST_MAX_EVIDENCE,
   AccessFirstFindingSchema,
   accessFirstPrompt,

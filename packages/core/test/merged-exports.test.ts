@@ -5,6 +5,12 @@ import {
   accessFirstPrompt,
   createLearnedSuppression,
   matchLearnedSuppression,
+  replayWorkflowGraph,
+  SPEC_TRACE_MAX_EVIDENCE,
+  SpecTraceFindingSchema,
+  buildSpecTracePrompt,
+  type WorkflowCompletionLedger,
+  type WorkflowGraphReplay,
   type LearnedSuppression,
   type DashboardReview,
   type DashboardReviewsResponse,
@@ -25,4 +31,58 @@ it('keeps learned suppression available alongside AccessFirst at the package roo
   expect(createLearnedSuppression).toBeTypeOf('function');
   expect(matchLearnedSuppression).toBeTypeOf('function');
   expectTypeOf(createLearnedSuppression).returns.toEqualTypeOf<LearnedSuppression>();
+});
+
+it('exposes workflow replay and dashboard contracts together', () => {
+  const session: DashboardSessionResponse = {
+    tenantId: 'tenant',
+    user: { id: 'user', login: 'reviewer' },
+    csrf: 'token',
+  };
+  const snapshot: DashboardSnapshotResponse = { state: 'unavailable', repositories: [] };
+  const review: DashboardReview = {
+    id: 'review',
+    headSha: 'abc',
+    status: 'pending',
+    decision: null,
+  };
+  const reviews: DashboardReviewsResponse = { reviews: [review] };
+  const ledger: WorkflowCompletionLedger = {
+    key: 'review',
+    version: 1,
+    contentDigest: 'a'.repeat(64),
+    records: [],
+  };
+  const result: WorkflowGraphReplay = replayWorkflowGraph(
+    {
+      schemaVersion: 1,
+      key: 'review',
+      version: 1,
+      nodes: [
+        { id: 'start', type: 'trigger', dependsOn: [], config: { event: 'pull_request' } },
+        { id: 'end', type: 'finish', dependsOn: ['start'], config: {} },
+      ],
+    },
+    ledger.contentDigest,
+    ledger,
+  );
+  expect([session.tenantId, snapshot.state, reviews.reviews[0]?.id, result.ready[0]]).toEqual([
+    'tenant',
+    'unavailable',
+    'review',
+    'start',
+  ]);
+  const create: (input: unknown) => LearnedSuppression = createLearnedSuppression;
+  expect(create).toBeTypeOf('function');
+  expect(matchLearnedSuppression).toBeTypeOf('function');
+  expect(SpecTraceFindingSchema.safeParse({}).success).toBe(false);
+  expect(SPEC_TRACE_MAX_EVIDENCE['broken-workflow']).toBe('model_inferred');
+  expect(buildSpecTracePrompt('ctr-shared-pr-context-v1\ncontext')[0].content).toContain('context');
+});
+
+it('exports workflow replay alongside AccessFirst with the public ledger and result types', () => {
+  expect(replayWorkflowGraph).toBeTypeOf('function');
+  expect(accessFirstPrompt).toBeTypeOf('function');
+  expectTypeOf(replayWorkflowGraph).parameter(2).toEqualTypeOf<WorkflowCompletionLedger>();
+  expectTypeOf(replayWorkflowGraph).returns.toEqualTypeOf<WorkflowGraphReplay>();
 });
