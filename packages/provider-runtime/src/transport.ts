@@ -6,6 +6,26 @@ export const MAX_RESPONSE_BYTES = 2_097_152;
 const MAX_ERROR_BYTES = 8192;
 const MAX_EVENT_BYTES = 262_144;
 
+// Nested operations share cleanup ownership without changing ordinary deadlines.
+const cleanup = new WeakMap<AbortSignal, Set<Promise<unknown>>>();
+export function trackProviderCleanup(signal: AbortSignal): () => Promise<void> {
+  const pending = new Set<Promise<unknown>>();
+  cleanup.set(signal, pending);
+  return async () => {
+    while (pending.size) await Promise.allSettled([...pending]);
+    cleanup.delete(signal);
+  };
+}
+export function trackOperationCleanup(signal: AbortSignal, work: Promise<unknown>): void {
+  const pending = cleanup.get(signal);
+  if (!pending) return;
+  pending.add(work);
+  void work.then(
+    () => pending.delete(work),
+    () => pending.delete(work),
+  );
+}
+
 export function failure(kind: 'invalid_request' | 'output_invalid'): ProviderError {
   return new ProviderError({ provider: 'anthropic', kind });
 }
@@ -24,6 +44,8 @@ export class Operation {
     timeoutMs: number,
     private readonly provider = 'anthropic',
   ) {
+    const pending = caller && cleanup.get(caller);
+    if (pending) cleanup.set(this.signal, pending);
     caller?.addEventListener('abort', this.onAbort, { once: true });
     if (caller?.aborted) this.onAbort();
     this.timer = setTimeout(() => {
@@ -46,6 +68,7 @@ export class Operation {
       let pending: Promise<T>;
       try {
         pending = start();
+        trackOperationCleanup(this.signal, pending);
       } catch (error) {
         this.signal.removeEventListener('abort', abort);
         reject(error);
@@ -111,7 +134,11 @@ export async function post(
   }
   const expected = stream ? 'text/event-stream' : 'application/json';
   if (response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== expected) {
-    void response.body?.cancel().catch(() => {});
+    const closing = response.body?.cancel();
+    if (closing) {
+      trackOperationCleanup(operation.signal, closing);
+      void closing.catch(() => {});
+    }
     throw failure('output_invalid');
   }
   return response;
@@ -137,7 +164,9 @@ export async function readBody(
     operation.active();
     return Buffer.concat(chunks, bytes);
   } finally {
-    void reader.cancel().catch(() => {});
+    const closing = reader.cancel();
+    trackOperationCleanup(operation.signal, closing);
+    void closing.catch(() => {});
     reader.releaseLock();
   }
 }
@@ -216,7 +245,9 @@ export async function* events(
       }
     }
   } finally {
-    void reader.cancel().catch(() => {});
+    const closing = reader.cancel();
+    trackOperationCleanup(operation.signal, closing);
+    void closing.catch(() => {});
     reader.releaseLock();
   }
 }

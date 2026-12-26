@@ -11,7 +11,13 @@ import {
   type ProviderStreamRequest,
 } from '@ctr/core';
 import { z } from 'zod';
-import { events, MAX_REQUEST_BYTES, Operation, readBody } from './transport.js';
+import {
+  events,
+  MAX_REQUEST_BYTES,
+  Operation,
+  readBody,
+  trackOperationCleanup,
+} from './transport.js';
 import { fail, record, response, streamState } from './openai-protocol.js';
 
 function fields(value: object, allowed: readonly string[]): void {
@@ -164,7 +170,11 @@ export class OpenAIProviderAdapter implements ProviderAdapter {
     }
     const expected = stream ? 'text/event-stream' : 'application/json';
     if (http.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== expected) {
-      void http.body?.cancel().catch(() => {});
+      const closing = http.body?.cancel();
+      if (closing) {
+        trackOperationCleanup(operation.signal, closing);
+        void closing.catch(() => {});
+      }
       fail();
     }
     return http;

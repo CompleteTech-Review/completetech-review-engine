@@ -22,6 +22,25 @@ const unresolved = () => ({
 });
 
 describe('authorization adapter input validation', () => {
+  it('writes a dedicated provider connection decision through the tenant transaction', async () => {
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({ rows: [{ matches: true }] });
+    const transaction = vi.fn(async (_tenant, callback) => callback({ query }));
+    const event: TenantAuthorizationEvent = {
+      id: randomUUID(),
+      tenantId: randomUUID(),
+      actor: { type: 'user', id: 'user' },
+      action: 'provider_connection_test',
+      scope: 'tenant',
+      outcome: 'deny',
+      reason: 'access_denied',
+    };
+    await writeTenantAuthorization({ transaction } as unknown as TenantDatabase, event);
+    expect(query.mock.calls[1]![1][4]).toBe('authorization.provider_connection_test.deny');
+  });
   it('rejects invalid events before opening a transaction', async () => {
     const transaction = vi.fn();
     const database = { transaction, close: vi.fn() } as TenantDatabase;

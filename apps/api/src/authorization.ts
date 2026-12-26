@@ -39,6 +39,12 @@ declare module 'fastify' {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DEADLINE_MS = 5000;
 const MAX_CONCURRENT = 128;
+const verified = new WeakMap<FastifyRequest, VerifiedPrincipal>();
+
+/** Only populated after the shared session decision is committed. */
+export function verifiedPrincipal(request: FastifyRequest): VerifiedPrincipal | undefined {
+  return verified.get(request);
+}
 
 /** Register before all routes. Unknown registered routes deny before reading their bodies. */
 export function registerAuthorization(app: FastifyInstance, options?: AuthorizationOptions): void {
@@ -84,7 +90,12 @@ export function registerAuthorization(app: FastifyInstance, options?: Authorizat
           (target.headSha !== undefined && !/^[0-9a-f]{40}$/.test(target.headSha))
         )
           throw new Error('Invalid authorization target');
-        const principal = (await options.resolve?.(request, controller.signal)) ?? null;
+        const resolved = (await options.resolve?.(request, controller.signal)) ?? null;
+        const principal = resolved && {
+          tenantId: resolved.tenantId,
+          actor: resolved.actor && { type: resolved.actor.type, id: resolved.actor.id },
+          actions: Array.isArray(resolved.actions) ? [...resolved.actions] : resolved.actions,
+        };
         if (controller.signal.aborted) throw new Error('Authorization expired');
         if (!principal) {
           await options.audit.writeSecurity(
@@ -112,6 +123,9 @@ export function registerAuthorization(app: FastifyInstance, options?: Authorizat
           )
         )
           throw new Error('Invalid verified principal');
+        Object.freeze(principal.actor);
+        Object.freeze(principal.actions);
+        Object.freeze(principal);
         const sameTenant = principal.tenantId === target.tenantId;
         const allowed = sameTenant && principal.actions.includes(route.action);
         await options.audit.writeTenant(
@@ -127,6 +141,7 @@ export function registerAuthorization(app: FastifyInstance, options?: Authorizat
           },
           controller.signal,
         );
+        if (allowed && !controller.signal.aborted) verified.set(request, principal);
         return allowed;
       };
       const decision = decide().finally(() => {
