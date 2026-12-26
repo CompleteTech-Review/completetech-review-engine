@@ -101,6 +101,19 @@ describe('trusted shared context consumer', () => {
     expect(body.auxiliary.evidence.status).toBe('unknown');
     expect(body.auxiliary.requirements).not.toHaveProperty('items');
   });
+
+  it('does not read or replace a committed artifact when capture access is revoked', async () => {
+    const reader = { read: vi.fn(async () => ({ binding, capture: admittedCapture })) };
+    const repo = { getOrCreate: vi.fn(repository().getOrCreate) };
+    const first = await consumeSharedPrContext(reader, repo, request);
+    const denied = new Error('capture access denied');
+    reader.read.mockRejectedValueOnce(denied);
+
+    await expect(consumeSharedPrContext(reader, repo, request)).rejects.toBe(denied);
+    expect(repo.getOrCreate).toHaveBeenCalledTimes(1);
+    await expect(consumeSharedPrContext(reader, repo, request)).resolves.toEqual(first);
+    expect(repo.getOrCreate).toHaveBeenCalledTimes(2);
+  });
   it('derives bounded symbol observations from an admitted TypeScript head file', async () => {
     // The built worker is used here because the observer starts an owned Node worker.
     const { consumeSharedPrContext: consumeBuilt } =
