@@ -30,6 +30,7 @@ FILES = {
         ],
     },
     'identity.json': {
+        'apps/api/test/authorization.test.ts': ['does not authorize from caller-supplied identity or permission claims', 'commits a tenant allow before invoking its handler', 'audits permission denial without side effects', 'audits cross-tenant request without side effects'],
         'apps/api/test/identity-service.test.ts': 'denies a cross-tenant target and audits in the verified tenant',
         'apps/api/test/identity-integration.test.ts': 'joins actual protocol, restricted stores and API lifecycle without trusting tenant claims',
     },
@@ -92,6 +93,16 @@ class ReportGuardTest(unittest.TestCase):
                     self.write(name, report)
                     self.assertNotEqual(self.check().returncode, 0)
                     self.write(name, original)
+
+    def test_rejects_missing_authorization_boundary_even_if_counts_match(self):
+        original = self.read('identity.json')
+        for index, case in enumerate(original['testResults'][0]['assertionResults']):
+            with self.subTest(missing=case['title']):
+                report = self.read('identity.json')
+                report['testResults'][0]['assertionResults'][index]['title'] = 'unrelated'
+                self.write('identity.json', report)
+                self.assertNotEqual(self.check().returncode, 0)
+                self.write('identity.json', original)
 
     def test_rejects_partial_or_duplicate_matrix_even_when_totals_agree(self):
         report = self.read('sql.json')
