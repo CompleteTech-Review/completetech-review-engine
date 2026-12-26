@@ -201,6 +201,25 @@ describe('review instructions', () => {
     expect(client.read).not.toHaveBeenCalled();
     expect(ports.bind).not.toHaveBeenCalled();
   });
+  it('fails closed if the admitted base changes while the configuration is fetched', async () => {
+    client.read.mockImplementation(async () => {
+      ports.bind.mockRejectedValue(new Error('Review configuration base changed'));
+      return source;
+    });
+    await expect(loader().load(key)).rejects.toThrow(/^Review instructions unavailable$/);
+    expect(client.read).toHaveBeenCalledWith({ baseBranch: 'main', baseSha: sha('b') }, undefined);
+    expect(ports.bind).toHaveBeenCalledOnce();
+    expect(ports.bind).toHaveBeenCalledWith(
+      key,
+      { ...scope, blobSha: source.blobSha, configuration: config },
+      undefined,
+    );
+  });
+  it('rejects a conflicting configuration returned by a concurrent binding', async () => {
+    ports.bind.mockResolvedValue({ ...scope, bound: { ...bound, blobSha: sha('d') } });
+    await expect(loader().load(key)).rejects.toThrow(/^Review instructions unavailable$/);
+    expect(ports.bind).toHaveBeenCalledOnce();
+  });
   it.each([
     ['installation', { installationId: 99 }],
     ['repository', { repositoryId: 99 }],
