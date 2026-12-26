@@ -16,19 +16,33 @@ resolver remains responsible for supplying a commercial API secret.
 
 ## Cloud route status
 
-The registry currently recognizes `anthropic` as the first-party connection and
-binds it to the Anthropic Messages adapter. Amazon Bedrock, Google Vertex and
-Microsoft Foundry are not registry provider identities or Anthropic cloud
-adapters in this implementation. The registry connection record has no Region
-field, so it cannot express or verify Region pinning for those routes.
+`VertexAnthropicProviderAdapter` implements the same provider port using Google
+Vertex AI's Anthropic raw prediction methods. Its provider identity is
+`vertex-anthropic`, distinct from the direct adapter's `anthropic` identity.
+Probe reports use that identity; the caller still records the project and region.
+Its trusted constructor requires a
+Google project ID, a regional location, an access token and the same admission
+callback as the direct adapter. It constructs both the HTTPS hostname and the
+location path from the captured region, rejects `global` and malformed regions,
+and follows no redirects. Requests cannot supply an endpoint or change the region.
+The model remains subject to the direct adapter's closed text profile, response
+identity check and operation bounds. Vertex uses version `vertex-2023-10-16`, a
+bearer token and the regional `rawPredict` or `streamRawPredict` method. The token is not refreshed by the adapter; a trusted
+caller must supply a current token and re-admit each operation.
 
-[Issue #769](https://github.com/CompleteTech-Review/completetech-review-engine/issues/769)
-tracks an adapter-contract cloud route and Region pinning. Its downstream
-[conformance issue #770](https://github.com/CompleteTech-Review/completetech-review-engine/issues/770)
-remains separate. The typed provider port and synthetic adapter tests do not
-establish that a cloud route is configured, available or conforms. The
+This pins the requested regional endpoint, not a contractual guarantee of data
+residency or a claim that every profile model is available in that region. Owned
+synthetic tests do not establish live Vertex availability, response compatibility,
+terms eligibility or conformance. [Issue #770](https://github.com/CompleteTech-Review/completetech-review-engine/issues/770)
+tracks cloud conformance separately.
+
+The registry recognizes `anthropic` only as the first-party connection. It has no
+cloud identity or Region field, so this source adapter is not registered or enabled
+for production. A cloud registry integration must bind admission to the exact
+provider, project and region and resolve credentials only after admission. The
+owner must approve applicable terms and a deployment before activation. The
 [reconstructed product specification](../spec/product-spec-v1.2-reconstructed.md)
-is a working reference, with the accepted [ADR-0012](../adr/0012-provider-source-activation-boundary.md)
+is a working reference, with [ADR-0012](../adr/0012-provider-source-activation-boundary.md)
 defining the provider source and activation boundary.
 
 ## Admission and caller
@@ -183,7 +197,12 @@ and run
 The script redirects only its own process's fixed-origin requests to an exclusively
 owned loopback server and labels its result `liveVendor: false`.
 
-Primary protocol references checked 2026-11-13:
+Protocol references:
+
+- [Claude on Vertex AI](https://cloud.google.com/vertex-ai/generative-ai/docs/partner-models/use-claude)
+  (regional raw prediction route; availability and behavior require live verification).
+
+Direct Anthropic protocol references checked 2026-11-13:
 
 - [Messages API](https://platform.claude.com/docs/en/api/messages/create)
 - [Versioning](https://platform.claude.com/docs/en/api/versioning)
