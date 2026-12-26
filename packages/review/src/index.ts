@@ -233,6 +233,8 @@ export {
   buildPlatformScoutPrompt,
 } from './platform-scout.js';
 
+export { assessShipReadyEvidence } from './ship-ready-evidence.js';
+
 export { assessModelGuardCi } from './model-guard-ci.js';
 export { evaluateSupplyShieldCi } from './supply-shield-ci.js';
 
