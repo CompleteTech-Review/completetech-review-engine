@@ -51,6 +51,44 @@ async function prior(): Promise<ReconciliationPrior> {
   return { ...(await cachedPrior) };
 }
 describe('offline finding reconciliation', () => {
+  it('keeps concurrent observations and caller-asserted states independent', async () => {
+    const h = await prior();
+    const moved = input('\n\n' + oldContent);
+    const absent = input('function f(x: string) { return x; }');
+    const unavailable = { ...input(''), files: [] };
+    const [open, regressed, resolved, unknown] = await Promise.all([
+      runMockReviewWithReconciliation(moved, h),
+      runMockReviewWithReconciliation(moved, { ...h, state: 'resolved' }),
+      runMockReviewWithReconciliation(absent, h),
+      runMockReviewWithReconciliation(unavailable, h),
+    ]);
+    expect(open.reconciliation).toMatchObject({
+      classification: 'unchanged',
+      reason: 'matched',
+      currentLine: 3,
+      fingerprint: h.fingerprint,
+    });
+    expect(regressed.reconciliation).toMatchObject({
+      classification: 'regressed',
+      reason: 'matched',
+      currentLine: 3,
+      fingerprint: h.fingerprint,
+    });
+    expect(resolved.reconciliation).toMatchObject({
+      classification: 'resolved_in_observed_scope',
+      reason: 'absent',
+    });
+    expect(unknown.reconciliation).toMatchObject({
+      classification: 'unknown',
+      reason: 'current_unavailable',
+    });
+    expect(open.findings).toEqual(regressed.findings);
+    expect(open.decision).toEqual(regressed.decision);
+    const openPayload = renderDryRunPayload(open);
+    const regressedPayload = renderDryRunPayload(regressed);
+    expect(openPayload.review).toEqual(regressedPayload.review);
+    expect(openPayload.check).toEqual(regressedPayload.check);
+  }, 30000);
   it('tracks shifted target behind a distinct first eval without adding policy findings', async () => {
     const h = await prior();
     const current = input('function g() { eval(1); }\n\n' + oldContent);
