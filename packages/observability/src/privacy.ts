@@ -191,6 +191,11 @@ const descriptors: Readonly<
     description: 'Rejected runtime measurements',
     kind: 'counter',
   },
+  'ctr.recovery.sweep.missed_pull_requests': {
+    unit: '{pull_request}',
+    description: 'Observed missed pull requests per completed recovery sweep',
+    kind: 'histogram',
+  },
 };
 
 function scalar(value: number): boolean {

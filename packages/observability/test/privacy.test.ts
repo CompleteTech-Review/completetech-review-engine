@@ -296,6 +296,51 @@ describe('telemetry export privacy projection', () => {
     expect(projectMetrics(review, privateResource).scopeMetrics[0]?.metrics).toHaveLength(2);
   });
 
+  it('projects the recovery sweep histogram with fixed descriptor and no private metadata', () => {
+    const recovery: HistogramMetricData = {
+      descriptor: {
+        name: 'ctr.recovery.sweep.missed_pull_requests',
+        description: canary,
+        unit: canary,
+        valueType: ValueType.DOUBLE,
+      },
+      aggregationTemporality: AggregationTemporality.CUMULATIVE,
+      dataPointType: DataPointType.HISTOGRAM,
+      dataPoints: [
+        {
+          startTime: [100, 0],
+          endTime: [101, 0],
+          attributes: { 'ctr.tenant_id': canary },
+          value: {
+            buckets: { boundaries: [0, 1, 2], counts: [1, 0, 1, 0] },
+            count: 2,
+            sum: 2,
+            min: 0,
+            max: 2,
+          },
+        },
+      ],
+    };
+    const output = projectMetrics(metrics([recovery]), privateResource);
+    expect(JSON.stringify(output)).not.toContain(canary);
+    const projected = output.scopeMetrics[0]?.metrics[0];
+    expect(projected?.descriptor).toEqual({
+      name: 'ctr.recovery.sweep.missed_pull_requests',
+      description: 'Observed missed pull requests per completed recovery sweep',
+      unit: '{pull_request}',
+      valueType: ValueType.DOUBLE,
+    });
+    expect(projected?.dataPointType).toBe(DataPointType.HISTOGRAM);
+    expect(projected?.dataPoints[0]?.attributes).toEqual({});
+    expect(projected?.dataPoints[0]?.value).toEqual({
+      buckets: { boundaries: [0, 1, 2], counts: [1, 0, 1, 0] },
+      count: 2,
+      sum: 2,
+      min: 0,
+      max: 2,
+    });
+  });
+
   it('rejects nonfinite/negative scalars and malformed histogram values', () => {
     for (const value of [Number.NaN, Infinity, -1, Number.MAX_SAFE_INTEGER + 1]) {
       const input = counter();

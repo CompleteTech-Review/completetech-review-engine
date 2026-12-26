@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { metrics, trace } from '@opentelemetry/api';
 import { describe, expect, it } from 'vitest';
 import { startRuntimeTelemetry } from '../src/runtime.js';
+import { createSweepReporter } from '../src/sweep-reporter.js';
 
 async function collector(
   status = 200,
@@ -48,6 +49,112 @@ async function collector(
 }
 
 describe('actual runtime SDK', () => {
+  it('accepts runtime measurements in the sweep reporter in disabled mode without exporting', async () => {
+    const runtime = await startRuntimeTelemetry({ mode: 'disabled', service: 'api' });
+    try {
+      const alerts: number[] = [];
+      const report = createSweepReporter(runtime.measurements, (event) => {
+        alerts.push(event.missedPullRequests);
+      });
+      await report({ admitted: 2, reused: 0, failed: 0 });
+      await report({ admitted: 1, reused: 0, failed: 0 });
+      expect(alerts).toEqual([1]);
+      expect(await runtime.flush()).toBe(true);
+      expect(runtime.health()).toEqual({
+        invalidMeasurements: 0,
+        traceExportFailures: 0,
+        metricExportFailures: 0,
+      });
+    } finally {
+      await runtime.shutdown();
+    }
+  });
+
+  it('exports complete recovery sweep counts through the runtime collector and omits incomplete sweeps', async () => {
+    const local = await collector();
+    const runtime = await startRuntimeTelemetry({
+      mode: 'local_reference',
+      service: 'worker',
+      collectorUrl: local.url,
+    });
+    const collectRecoveryMetrics = () =>
+      local.requests
+        .filter((request) => request.path === '/v1/metrics')
+        .flatMap((request) =>
+          (
+            JSON.parse(request.body) as {
+              resourceMetrics: {
+                scopeMetrics: {
+                  scope: { name: string };
+                  metrics: {
+                    name: string;
+                    unit?: string;
+                    description?: string;
+                    histogram?: {
+                      dataPoints: {
+                        attributes?: { key: string; value: { stringValue?: string } }[];
+                        count: string;
+                        sum?: number;
+                        explicitBounds: number[];
+                        bucketCounts: string[];
+                      }[];
+                    };
+                  }[];
+                }[];
+              }[];
+            }
+          ).resourceMetrics.flatMap((resource) =>
+            resource.scopeMetrics.flatMap((scope) =>
+              scope.metrics
+                .filter((metric) => metric.name === 'ctr.recovery.sweep.missed_pull_requests')
+                .map((metric) => ({ scope: scope.scope.name, metric })),
+            ),
+          ),
+        );
+    try {
+      const alerts: number[] = [];
+      const report = createSweepReporter(runtime.measurements, (event) => {
+        alerts.push(event.missedPullRequests);
+      });
+
+      // Incomplete sweeps must not export a count.
+      await report({ admitted: 4, reused: 1, failed: 1 });
+      expect(await runtime.flush()).toBe(true);
+      expect(collectRecoveryMetrics()).toEqual([]);
+      expect(alerts).toEqual([]);
+
+      // Complete sweeps export counts (including zero); incomplete sweeps are omitted and break continuity.
+      await report({ admitted: 0, reused: 2, failed: 0 });
+      await report({ admitted: 2, reused: 1, failed: 0 });
+      await report({ admitted: 1, reused: 0, failed: 0 });
+      await report({ admitted: 7, reused: 0, failed: 1 });
+      await report({ admitted: 2, reused: 0, failed: 0 });
+      expect(alerts).toEqual([1]);
+      expect(await runtime.flush()).toBe(true);
+      expect(runtime.health()).toEqual({
+        invalidMeasurements: 0,
+        traceExportFailures: 0,
+        metricExportFailures: 0,
+      });
+
+      const exported = collectRecoveryMetrics();
+      expect(exported.length).toBeGreaterThanOrEqual(1);
+      const latest = exported.at(-1)!;
+      expect(latest.scope).toBe('ctr-runtime');
+      expect(latest.metric.unit).toBe('{pull_request}');
+      expect(latest.metric.histogram?.dataPoints).toHaveLength(1);
+      const point = latest.metric.histogram!.dataPoints[0]!;
+      expect(point.attributes ?? []).toEqual([]);
+      expect(Number(point.count)).toBe(4);
+      expect(point.sum).toBe(5);
+      expect(point.explicitBounds).toEqual([0, 1, 2, 5, 10, 25, 50, 100, 250, 1000]);
+      expect(point.bucketCounts.map(Number)).toEqual([1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0]);
+    } finally {
+      await runtime.shutdown();
+      await local.close();
+    }
+  });
+
   it('does not register global providers in disabled mode', async () => {
     const tracer = trace.getTracerProvider(),
       meter = metrics.getMeterProvider();

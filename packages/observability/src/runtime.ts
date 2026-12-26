@@ -30,7 +30,7 @@ import {
 import {
   createRuntimeMeasurements,
   DISABLED_MEASUREMENTS,
-  type RuntimeMeasurements,
+  type RecoveryRuntimeMeasurements,
 } from './measurements.js';
 
 export interface RuntimeTelemetryHealth {
@@ -40,7 +40,7 @@ export interface RuntimeTelemetryHealth {
 }
 export interface RuntimeTelemetry {
   readonly enabled: boolean;
-  readonly measurements: RuntimeMeasurements;
+  readonly measurements: RecoveryRuntimeMeasurements;
   health(): RuntimeTelemetryHealth;
   /** False means export failed; it never turns a business operation into a telemetry error. */
   flush(): Promise<boolean>;
@@ -55,6 +55,7 @@ export class ObservabilityStartupError extends Error {
 let active = false;
 const HTTP_BUCKETS = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 8, 9, 10, 15, 30];
 const REVIEW_BUCKETS = [1, 5, 10, 30, 60, 120, 300, 600, 1800, 3600, 21600, 86400, 2592000];
+const RECOVERY_SWEEP_BUCKETS = [0, 1, 2, 5, 10, 25, 50, 100, 250, 1000];
 
 /**
  * Register real trace/metric SDK providers explicitly. There are no automatic HTTP,
@@ -165,6 +166,7 @@ export async function startRuntimeTelemetry(
     const histogramBuckets: Readonly<Record<string, readonly number[]>> = {
       'ctr.runtime.http.duration': HTTP_BUCKETS,
       'ctr.runtime.execution.duration': REVIEW_BUCKETS,
+      'ctr.recovery.sweep.missed_pull_requests': RECOVERY_SWEEP_BUCKETS,
       'ctr.model.tokens': [1, 100, 1000, 10000, 100000, 1000000],
     };
     const instrumentNames = [
@@ -173,21 +175,29 @@ export async function startRuntimeTelemetry(
       'ctr.runtime.execution.total',
       'ctr.runtime.execution.duration',
       'ctr.runtime.measurement.invalid',
+      'ctr.recovery.sweep.missed_pull_requests',
       'ctr.review.runs',
       'ctr.model.calls',
       'ctr.model.tokens',
     ];
+    const unattributedInstruments = new Set([
+      'ctr.runtime.measurement.invalid',
+      'ctr.recovery.sweep.missed_pull_requests',
+    ]);
     const meter = new MeterProvider({
       resource,
       readers: [reader],
       views: [
         ...instrumentNames.map((name) => ({
           instrumentName: name,
-          meterName: name.startsWith('ctr.runtime.') ? 'ctr-runtime' : 'ctr-review',
+          meterName:
+            name.startsWith('ctr.runtime.') || name === 'ctr.recovery.sweep.missed_pull_requests'
+              ? 'ctr-runtime'
+              : 'ctr-review',
           aggregationCardinalityLimit: 128,
           attributesProcessors: [
             {
-              process: name === 'ctr.runtime.measurement.invalid' ? () => ({}) : projectAttributes,
+              process: unattributedInstruments.has(name) ? () => ({}) : projectAttributes,
             },
           ],
           ...(histogramBuckets[name] === undefined

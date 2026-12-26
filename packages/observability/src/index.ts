@@ -32,3 +32,4 @@ export {
   type RecoverySweep,
   type RecoverySweepSummary,
 } from './recovery-sweeps.js';
+export { createSweepReporter, type SweepReport } from './sweep-reporter.js';
