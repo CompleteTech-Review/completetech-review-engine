@@ -150,6 +150,34 @@ describe('opt-in specialist stage', () => {
     expect(input.messages[1]!.content.startsWith('ctr-shared-pr-context-v1\n')).toBe(true);
     expect(JSON.parse(input.messages[1]!.content.split('\n')[1]!).binding).toEqual(contextBinding);
   });
+  it('uses the same untrusted context prefix for different agents in a run', async () => {
+    const h = harness();
+    expect(await executeSpecialistStage(binding, request, h.deps)).toMatchObject({
+      status: 'completed',
+    });
+    const other = {
+      ...manifest,
+      key: 'other-agent',
+      document: { ...manifestDocument, key: 'other-agent', scope: 'Other scope' },
+    };
+    h.invoke.mockResolvedValueOnce({
+      provider: 'mock',
+      model: 'mock',
+      text: '',
+      output: { findings: [] },
+      finishReason: 'stop',
+      usage: { inputTokens: 75, outputTokens: 20 },
+    });
+    expect(
+      await executeSpecialistStage({ ...binding, manifest: other }, request, h.deps),
+    ).toMatchObject({ status: 'completed' });
+    const first = h.invoke.mock.calls[0]![2] as { messages: { role: string; content: string }[] };
+    const second = h.invoke.mock.calls[1]![2] as { messages: { role: string; content: string }[] };
+    expect(first.messages.slice(0, 2)).toEqual(second.messages.slice(0, 2));
+    expect(first.messages[1]!.role).toBe('user');
+    expect(first.messages[2]!.content).toContain('test-agent');
+    expect(second.messages[2]!.content).toContain('other-agent');
+  });
   it.each(['headSha', 'agentId', 'evidenceLevel', 'status'] as const)(
     'rejects forged %s',
     async (field) => {
