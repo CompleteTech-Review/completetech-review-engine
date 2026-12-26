@@ -670,6 +670,7 @@ test('editing each manifest example invalidates the cached core test result', ()
     const target = join(workspace, 'packages/core');
     const examples = [
       'docs/examples/cleancode-manifest-v1.json',
+      'docs/architecture/datasteward-manifest-example.md',
       'docs/architecture/docsmith-manifest-example.md',
       'docs/architecture/frontendforge-manifest-example.md',
       'docs/architecture/trustkeeper-manifest-example.md',
