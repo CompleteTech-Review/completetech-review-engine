@@ -165,3 +165,9 @@ export {
   type StaleReviewObservation,
   type StaleReviewPlanInput,
 } from './stale-review-plan.js';
+export {
+  projectResultHistory,
+  type HistoricalResult,
+  type ResultHistoryInput,
+  type ResultOutcome,
+} from './result-history.js';
