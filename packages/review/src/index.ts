@@ -189,6 +189,12 @@ export {
 } from './perf-lens.js';
 
 export {
+  SCALE_ARCHITECT_FINDING_TYPES,
+  ScaleArchitectResponseSchema,
+  buildScaleArchitectPrompt,
+} from './scale-architect.js';
+
+export {
   TRUST_KEEPER_FINDING_TYPES,
   TrustKeeperResponseSchema,
   buildTrustKeeperPrompt,
