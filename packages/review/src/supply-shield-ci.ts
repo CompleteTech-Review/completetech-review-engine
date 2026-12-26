@@ -1,0 +1,66 @@
+import { z } from 'zod';
+
+const scopeFields = {
+  installationId: z.number().int().positive().safe(),
+  repositoryId: z.number().int().positive().safe(),
+  headSha: z.string().regex(/^[0-9a-f]{40}$/),
+};
+const scopeSchema = z.strictObject(scopeFields);
+const levels = ['model_inferred', 'static_tool', 'test_reproduced', 'runtime_verified'] as const;
+const findingSchema = z.strictObject({
+  id: z.string().min(1).max(200),
+  headSha: scopeFields.headSha,
+  evidenceLevel: z.enum(levels),
+});
+const evidenceSchema = z.strictObject({
+  ...scopeFields,
+  findingId: z.string().min(1).max(200),
+  tier: z.union([z.literal(1), z.literal(2)]),
+  kind: z.enum(['cosign-verification', 'built-image-scan']),
+  source: z.enum(['test', 'runtime']),
+  outcome: z.enum(['reproduced', 'not_reproduced']),
+});
+const snapshotSchema = z.strictObject({
+  scope: scopeSchema,
+  complete: z.boolean(),
+  evidence: z.array(evidenceSchema).max(10000),
+});
+
+/**
+ * Offline projection of independently authorized and verified CI observations.
+ * The caller must establish current scope, completeness, tool provenance, outcome,
+ * and the finding correlation. Uploaded fields alone do not establish these facts.
+ */
+export function evaluateSupplyShieldCi(
+  scopeInput: unknown,
+  findingInput: unknown,
+  snapshotInput: unknown,
+) {
+  const scope = scopeSchema.parse(scopeInput);
+  const finding = findingSchema.parse(findingInput);
+  const snapshot = snapshotSchema.parse(snapshotInput);
+  const sameScope = (other: z.infer<typeof scopeSchema>) =>
+    other.installationId === scope.installationId &&
+    other.repositoryId === scope.repositoryId &&
+    other.headSha === scope.headSha;
+  if (
+    finding.headSha !== scope.headSha ||
+    !sameScope(snapshot.scope) ||
+    snapshot.evidence.some((item) => !sameScope(item))
+  )
+    throw new Error('CI evidence scope mismatch');
+
+  let rank = levels.indexOf(finding.evidenceLevel);
+  if (snapshot.complete) {
+    for (const item of snapshot.evidence) {
+      if (item.findingId === finding.id && item.outcome === 'reproduced')
+        rank = Math.max(rank, item.source === 'runtime' ? 3 : 2);
+    }
+  }
+  const message = !snapshot.complete
+    ? 'SupplyShield CI evidence availability is unknown.'
+    : snapshot.evidence.length === 0
+      ? 'No SupplyShield CI evidence is available.'
+      : 'SupplyShield CI evidence is available.';
+  return { evidenceLevel: levels[rank]!, card: message, summary: message };
+}

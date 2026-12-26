@@ -225,3 +225,4 @@ export {
   PlatformScoutResponseSchema,
   buildPlatformScoutPrompt,
 } from './platform-scout.js';
+export { evaluateSupplyShieldCi } from './supply-shield-ci.js';
