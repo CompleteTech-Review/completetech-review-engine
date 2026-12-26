@@ -364,6 +364,41 @@ describe('durable queue-to-Temporal orchestration ordering', () => {
     expect(h.queue.delete.mock.calls[1]?.[0]).toBe('retry-receipt');
   });
 
+  it.each(['rejects', 'resolves'] as const)(
+    'retains acknowledgement ambiguity when deletion %s after cancellation and reconciles a redelivery',
+    async (settlement) => {
+      const controller = new AbortController();
+      const h = fixture();
+      h.queue.delete.mockImplementationOnce(async () => {
+        controller.abort();
+        if (settlement === 'rejects') throw new Error('Delete outcome is unknown');
+      });
+      const consumer = createQueueOrchestrator(h.options);
+      expect(await consumer.process(h.message, controller.signal)).toEqual({
+        kind: 'unavailable',
+        reason: 'acknowledgement_unknown',
+      });
+      expect(h.store.confirmStarted).toHaveBeenCalledOnce();
+
+      expect(
+        await consumer.process({ ...h.message, receipt: 'redelivered-receipt' }),
+      ).toMatchObject({
+        kind: 'handed_off',
+        runId,
+        workflowId,
+        temporalRunId,
+        replayed: true,
+      });
+      expect(h.admission.admit).toHaveBeenCalledOnce();
+      expect(h.store.prepare).toHaveBeenCalledOnce();
+      expect(h.temporal.ensureStarted.mock.calls[1]?.[0]).toMatchObject({
+        state: 'started',
+        temporalRunId,
+      });
+      expect(h.queue.delete.mock.calls[1]?.[0]).toBe('redelivered-receipt');
+    },
+  );
+
   it('recovers a durably starting handoff without recapturing immutable inputs', async () => {
     const h = fixture();
     h.seed({ ...h.prepared, state: 'starting', attemptedAt: '2026-11-13T12:00:00.000Z' });
@@ -961,6 +996,38 @@ describe('cancellation and bounded queue work', () => {
       expect(await pending).toEqual({ kind: 'unavailable', reason: 'acknowledgement_unknown' });
       expect(h.queue.delete).toHaveBeenCalledOnce();
       expect(h.admission.admit).not.toHaveBeenCalled();
+      expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['draft', 'resolve'],
+    ['draft', 'reject'],
+    ['converted_to_draft', 'resolve'],
+    ['converted_to_draft', 'reject'],
+    ['draft_held', 'resolve'],
+    ['draft_held', 'reject'],
+  ] as const)(
+    'preserves acknowledgement ambiguity when cancellation interrupts %s deletion and it %ss',
+    async (branch, settlement) => {
+      const h = fixture();
+      const controller = new AbortController();
+      if (branch === 'draft_held') {
+        h.store.markAttempted.mockResolvedValueOnce(h.prepared);
+      } else {
+        h.store.resolve.mockResolvedValueOnce({ kind: branch, delivery: h.delivery });
+      }
+      h.queue.delete.mockImplementationOnce(async () => {
+        controller.abort();
+        if (settlement === 'reject') throw new Error('Delete outcome is unknown');
+      });
+      expect(
+        await createQueueOrchestrator(h.options).process(h.message, controller.signal),
+      ).toEqual({
+        kind: 'unavailable',
+        reason: 'acknowledgement_unknown',
+      });
+      expect(h.queue.delete).toHaveBeenCalledOnce();
       expect(h.temporal.ensureStarted).not.toHaveBeenCalled();
     },
   );
