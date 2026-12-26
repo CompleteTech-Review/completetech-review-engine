@@ -750,6 +750,43 @@ describe('identity session service', () => {
     );
   });
 
+  it('does not use a tenant snapshot to read or refresh another tenant', async () => {
+    const fixture = setup();
+    const ports = snapshotPorts(fixture);
+    const { sessionCookie } = await login(fixture);
+    const info = await fixture.app.inject({ url: sessionUrl, headers: { cookie: sessionCookie } });
+    const headers = {
+      cookie: sessionCookie,
+      origin: ORIGIN,
+      'x-ctr-csrf': info.json().csrf as string,
+    };
+    const ownUrl = `/tenants/${IDENTITY_TENANT}/auth/repositories`;
+    const otherUrl = `/tenants/${IDENTITY_OTHER_TENANT}/auth/repositories`;
+    expect((await fixture.app.inject({ url: ownUrl, headers })).json().state).toBe('ready');
+    ports.begin.mockClear();
+    ports.complete.mockClear();
+    ports.read.mockClear();
+    ports.list.mockClear();
+
+    for (const request of [
+      { method: 'GET' as const, url: otherUrl },
+      { method: 'POST' as const, url: `${otherUrl}/refresh` },
+    ]) {
+      const response = await fixture.app.inject({ ...request, headers });
+      expect(response.statusCode).toBe(403);
+      expect(response.body).not.toContain('trusted/repository');
+      expect(fixture.audit.writeTenant).toHaveBeenLastCalledWith(
+        expect.objectContaining({ tenantId: IDENTITY_TENANT, reason: 'tenant_mismatch' }),
+        expect.any(AbortSignal),
+      );
+    }
+    expect(ports.begin).not.toHaveBeenCalled();
+    expect(ports.complete).not.toHaveBeenCalled();
+    expect(ports.read).not.toHaveBeenCalled();
+    expect(ports.list).not.toHaveBeenCalled();
+    expect((await fixture.app.inject({ url: ownUrl, headers })).json().state).toBe('ready');
+  });
+
   it.each(['billing_admin', 'plan_approver', 'unrecognized_role'])(
     'does not authorize review reads for %s alone',
     async (role) => {
