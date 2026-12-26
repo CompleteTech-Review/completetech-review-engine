@@ -60,6 +60,13 @@ export {
   type ReconciledCheckAnnotations,
 } from './check-annotation-ingestion.js';
 export {
+  evaluateSpecTraceCi,
+  type SpecTraceCiScope,
+  type SpecTraceCiFinding,
+  type SpecTraceCiResultFinding,
+  type SpecTraceCiReport,
+} from './spectrace-ci.js';
+export {
   assessArchUnitEvidence,
   type ArchUnitSnapshot,
   type ArchUnitAssessment,
