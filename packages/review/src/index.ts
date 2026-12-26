@@ -171,3 +171,5 @@ export {
   PerfLensResponseSchema,
   buildPerfLensPrompt,
 } from './perf-lens.js';
+
+export { evaluateApiShieldCi } from './api-shield-ci.js';
