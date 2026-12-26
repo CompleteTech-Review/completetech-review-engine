@@ -17,6 +17,8 @@ const binding: TrustedRouterStageBinding = {
   runId: id,
   snapshotId: id,
   headSha,
+  repositoryId: '1',
+  pullNumber: 1,
   floor: {
     classification: classifyChangedAreas(['docs/readme.md']),
     context: { risk: 'low' },
@@ -146,6 +148,126 @@ describe('opt-in router stage', () => {
       status: 'completed',
       decision: { depth: 4, selectedAgents: expect.arrayContaining(['extra-agent']) },
     });
+  });
+  it.each([{ repositoryId: '2' }, { pullNumber: 2 }])(
+    'keeps routing restricted for a same-head full command from another review: %o',
+    async (other) => {
+      const h = harness();
+      const scope = { repositoryId: '1', pullNumber: 1, headSha };
+      const dependencyBot = {
+        author: { host: 'github.com', id: '49699333', login: 'dependabot[bot]', type: 'Bot' },
+        scope,
+        request: {
+          command: '/review full',
+          actorId: '1',
+          permission: 'write' as const,
+          scope: { ...scope, ...other },
+        },
+      };
+      const floor = { ...binding.floor, reviewScope: scope, dependencyBot };
+      const result = await executeRouterStage({ ...binding, floor }, h.deps);
+      expect(h.read).toHaveBeenCalledOnce();
+      expect(h.invoke).toHaveBeenCalledOnce();
+      expect(result).toMatchObject({
+        status: 'completed',
+        decision: {
+          depth: binding.floorDepth,
+          selectedAgents: expect.arrayContaining(['release-guard', 'supply-shield']),
+        },
+      });
+      if (result.status === 'completed')
+        expect(result.decision.selectedAgents).not.toContain('extra-agent');
+    },
+  );
+  it('rejects an old linked-issue scope before reading or writing receipts', async () => {
+    const h = harness();
+    const staleScope = { repositoryId: '1', pullNumber: 1, headSha: 'b'.repeat(40) };
+    const stale = {
+      ...binding,
+      floor: {
+        ...binding.floor,
+        reviewScope: staleScope,
+        linkedIssueObservation: {
+          scope: staleScope,
+          issues: [{ issueNumber: 1, specialistIds: ['old-specialist'] }],
+        },
+      },
+    };
+    expect(await executeRouterStage(stale, h.deps)).toEqual({
+      status: 'failed',
+      decision: 'incomplete',
+    });
+    expect(h.read).not.toHaveBeenCalled();
+    expect(h.record).not.toHaveBeenCalled();
+    expect(h.deps.preflightInputTokens).not.toHaveBeenCalled();
+    expect(h.invoke).not.toHaveBeenCalled();
+  });
+  it.each([
+    { repositoryId: '2', pullNumber: 1, headSha },
+    { repositoryId: '1', pullNumber: 2, headSha },
+  ])('rejects a different admitted review scope before receipt access: %o', async (scope) => {
+    for (const withLinkedIssue of [false, true]) {
+      const h = harness();
+      const dependencyBot = {
+        author: { host: 'github.com', id: '49699333', login: 'dependabot[bot]', type: 'Bot' },
+        scope,
+      };
+      const floor = withLinkedIssue
+        ? {
+            ...binding.floor,
+            reviewScope: scope,
+            linkedIssueObservation: {
+              scope,
+              issues: [{ issueNumber: 1, specialistIds: ['other-specialist'] }],
+            },
+          }
+        : { ...binding.floor, dependencyBot };
+      expect(await executeRouterStage({ ...binding, floor }, h.deps)).toEqual({
+        status: 'failed',
+        decision: 'incomplete',
+      });
+      expect(h.read).not.toHaveBeenCalled();
+      expect(h.record).not.toHaveBeenCalled();
+      expect(h.deps.preflightInputTokens).not.toHaveBeenCalled();
+      expect(h.invoke).not.toHaveBeenCalled();
+    }
+  });
+  it('accepts linked specialists for the admitted review', async () => {
+    const scope = { repositoryId: '1', pullNumber: 1, headSha };
+    const result = await executeRouterStage(
+      {
+        ...binding,
+        floor: {
+          ...binding.floor,
+          reviewScope: scope,
+          linkedIssueObservation: {
+            scope,
+            issues: [{ issueNumber: 1, specialistIds: ['linked-specialist'] }],
+          },
+        },
+      },
+      harness().deps,
+    );
+    expect(result).toMatchObject({
+      status: 'completed',
+      decision: { selectedAgents: expect.arrayContaining(['linked-specialist']) },
+    });
+  });
+  it('rejects missing or invalid admitted review identifiers before receipt access', async () => {
+    for (const identifiers of [
+      { repositoryId: '', pullNumber: 1 },
+      { repositoryId: '1', pullNumber: 0 },
+      { repositoryId: undefined, pullNumber: 1 },
+    ]) {
+      const h = harness();
+      expect(
+        await executeRouterStage(
+          { ...binding, ...identifiers } as TrustedRouterStageBinding,
+          h.deps,
+        ),
+      ).toEqual({ status: 'failed', decision: 'incomplete' });
+      expect(h.read).not.toHaveBeenCalled();
+    }
   });
   it('cancels stalled work without dispatch', async () => {
     const h = harness();

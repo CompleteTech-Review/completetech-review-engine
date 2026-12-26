@@ -152,6 +152,8 @@ try {
     tenantId: a.tenantId,
     runId: run.runId,
     snapshotId: run.snapshotId,
+    repositoryId: String(a.githubRepositoryId),
+    pullNumber: 11,
     headSha,
     floor: {
       classification,

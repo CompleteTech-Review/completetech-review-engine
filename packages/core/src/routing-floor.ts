@@ -35,16 +35,58 @@ const DependencyBotContextSchema = z.strictObject({
     .optional(),
 });
 
-const RoutingFloorInputSchema = z.strictObject({
-  classification: ChangedAreaClassificationSchema,
-  context: RoutingContextSchema.omit({ changedPaths: true }),
-  conditions: z.record(AgentKeySchema, MandatoryWhenSchema),
-  policy: z.strictObject({
-    mandatoryAgents: z.array(AgentKeySchema),
-    securityReviewerAgent: AgentKeySchema.default(DEFAULT_SECURITY_REVIEWER_AGENT),
-  }),
-  dependencyBot: DependencyBotContextSchema.optional(),
-});
+const RoutingFloorInputSchema = z
+  .strictObject({
+    classification: ChangedAreaClassificationSchema,
+    context: RoutingContextSchema.omit({ changedPaths: true }),
+    conditions: z.record(AgentKeySchema, MandatoryWhenSchema),
+    policy: z.strictObject({
+      mandatoryAgents: z.array(AgentKeySchema),
+      securityReviewerAgent: AgentKeySchema.default(DEFAULT_SECURITY_REVIEWER_AGENT),
+    }),
+    dependencyBot: DependencyBotContextSchema.optional(),
+    reviewScope: ReviewScopeSchema.optional(),
+    linkedIssueObservation: z
+      .strictObject({
+        scope: ReviewScopeSchema,
+        issues: z.array(
+          z.strictObject({
+            issueNumber: z.int().positive(),
+            specialistIds: z.array(AgentKeySchema),
+          }),
+        ),
+      })
+      .optional(),
+  })
+  .superRefine(({ reviewScope, linkedIssueObservation, dependencyBot }, ctx) => {
+    if (
+      reviewScope !== undefined &&
+      dependencyBot !== undefined &&
+      (dependencyBot.scope.repositoryId !== reviewScope.repositoryId ||
+        dependencyBot.scope.pullNumber !== reviewScope.pullNumber ||
+        dependencyBot.scope.headSha !== reviewScope.headSha)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dependencyBot', 'scope'],
+        message: 'Dependency bot scope must match the review scope',
+      });
+    }
+    if (linkedIssueObservation === undefined) return;
+    const observed = linkedIssueObservation.scope;
+    if (
+      reviewScope === undefined ||
+      observed.repositoryId !== reviewScope.repositoryId ||
+      observed.pullNumber !== reviewScope.pullNumber ||
+      observed.headSha !== reviewScope.headSha
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['linkedIssueObservation', 'scope'],
+        message: 'Linked issue observation must match the review scope',
+      });
+    }
+  });
 
 export type RoutingFloorInput = z.input<typeof RoutingFloorInputSchema>;
 
@@ -67,7 +109,7 @@ function useDependencyBotFloor(context: z.infer<typeof DependencyBotContextSchem
 
 /** Compute the floor and whether the dependency-bot restriction is in force. */
 export function evaluateRoutingFloorWithMode(input: RoutingFloorInput) {
-  const { classification, context, conditions, policy, dependencyBot } =
+  const { classification, context, conditions, policy, dependencyBot, linkedIssueObservation } =
     RoutingFloorInputSchema.parse(input);
   const restrictedBot = dependencyBot !== undefined && useDependencyBotFloor(dependencyBot);
   const tableAgents = restrictedBot
@@ -83,7 +125,12 @@ export function evaluateRoutingFloorWithMode(input: RoutingFloorInput) {
     restrictedBot,
     tableVersion: ROUTING_FLOOR_TABLE_V1.version,
     mandatoryAgents: [
-      ...new Set([...tableAgents, ...conditionDecision.mandatoryAgents, ...policy.mandatoryAgents]),
+      ...new Set([
+        ...tableAgents,
+        ...conditionDecision.mandatoryAgents,
+        ...policy.mandatoryAgents,
+        ...(linkedIssueObservation?.issues.flatMap(({ specialistIds }) => specialistIds) ?? []),
+      ]),
     ].sort(),
   };
 }

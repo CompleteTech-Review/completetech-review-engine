@@ -28,6 +28,9 @@ export interface TrustedRouterStageBinding {
   readonly tenantId: string;
   readonly runId: string;
   readonly snapshotId: string;
+  /** GitHub repository ID and pull number from the admitted run or snapshot. */
+  readonly repositoryId: string;
+  readonly pullNumber: number;
   readonly headSha: string;
   readonly floor: AdditiveRouterInput['floor'];
   readonly floorDepth: number;
@@ -77,6 +80,9 @@ export async function executeRouterStage(
       !uuid.test(b.tenantId) ||
       !uuid.test(b.runId) ||
       !uuid.test(b.snapshotId) ||
+      typeof b.repositoryId !== 'string' ||
+      !/^[1-9][0-9]*$/.test(b.repositoryId) ||
+      !positive(b.pullNumber, Number.MAX_SAFE_INTEGER) ||
       !/^[0-9a-f]{40}$/.test(b.headSha) ||
       !uuid.test(b.reference.modelId) ||
       !positive(b.reference.modelVersion, 2_147_483_647) ||
@@ -92,8 +98,14 @@ export async function executeRouterStage(
       b.eligibleAgentKeys.length > 256 ||
       new Set(b.eligibleAgentKeys).size !== b.eligibleAgentKeys.length ||
       b.eligibleAgentKeys.some((k) => !key.test(k)) ||
+      (b.floor.reviewScope &&
+        (b.floor.reviewScope.repositoryId !== b.repositoryId ||
+          b.floor.reviewScope.pullNumber !== b.pullNumber ||
+          b.floor.reviewScope.headSha !== b.headSha)) ||
       (b.floor.dependencyBot &&
-        (b.floor.dependencyBot.scope.headSha !== b.headSha ||
+        (b.floor.dependencyBot.scope.repositoryId !== b.repositoryId ||
+          b.floor.dependencyBot.scope.pullNumber !== b.pullNumber ||
+          b.floor.dependencyBot.scope.headSha !== b.headSha ||
           (b.floor.dependencyBot.request &&
             b.floor.dependencyBot.request.scope.headSha !== b.headSha))) ||
       Buffer.byteLength(canonical(b)) > 900_000
