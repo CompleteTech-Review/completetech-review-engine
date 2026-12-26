@@ -151,6 +151,69 @@ test('build cache exclusions stay outside compiler inputs and preserve shared fi
   }
 });
 
+test('web test cache tracks the database billing fixture', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ctr-web-fixture-'));
+  try {
+    const web = JSON.parse(readFileSync(join(root, 'apps/web/package.json'), 'utf8'));
+    const db = JSON.parse(readFileSync(join(root, 'packages/db/package.json'), 'utf8'));
+    assert.equal(web.devDependencies['@ctr/db'], 'workspace:*');
+    assert.equal(db.exports['./billing-fixtures'].default, './dist/fixtures/billing-scenarios.js');
+    const packageManager = JSON.parse(
+      readFileSync(join(root, 'package.json'), 'utf8'),
+    ).packageManager;
+    writeFileSync(
+      join(directory, 'package.json'),
+      JSON.stringify({ private: true, packageManager }),
+    );
+    writeFileSync(
+      join(directory, 'pnpm-workspace.yaml'),
+      "packages:\n  - 'apps/*'\n  - 'packages/*'\n",
+    );
+    copyFileSync(join(root, 'pnpm-lock.yaml'), join(directory, 'pnpm-lock.yaml'));
+    copyFileSync(join(root, 'turbo.json'), join(directory, 'turbo.json'));
+    mkdirSync(join(directory, 'apps/web'), { recursive: true });
+    mkdirSync(join(directory, 'packages/db/src/fixtures'), { recursive: true });
+    writeFileSync(
+      join(directory, 'apps/web/package.json'),
+      JSON.stringify({
+        name: web.name,
+        devDependencies: { '@ctr/db': web.devDependencies['@ctr/db'] },
+        scripts: { test: 'echo test' },
+      }),
+    );
+    writeFileSync(
+      join(directory, 'packages/db/package.json'),
+      JSON.stringify({ name: db.name, scripts: { build: 'echo build' } }),
+    );
+    const fixture = join(directory, 'packages/db/src/fixtures/billing-scenarios.ts');
+    writeFileSync(fixture, 'export const start = 1;\n');
+    const gitInit = spawnSync('git', ['init', '--quiet'], { cwd: directory, encoding: 'utf8' });
+    assert.equal(gitInit.status, 0, childMessage('git init', gitInit));
+    const gitAdd = spawnSync('git', ['add', '.'], { cwd: directory, encoding: 'utf8' });
+    assert.equal(gitAdd.status, 0, childMessage('git add', gitAdd));
+    function hash() {
+      const result = spawnSync(
+        process.execPath,
+        [turbo, 'run', 'test', '--filter=@ctr/web', '--dry=json', '--concurrency=1'],
+        {
+          cwd: directory,
+          encoding: 'utf8',
+          env: { ...process.env, TURBO_TELEMETRY_DISABLED: '1' },
+        },
+      );
+      assert.equal(result.status, 0, childMessage('Turbo dry-run', result));
+      const task = JSON.parse(result.stdout).tasks.find((item) => item.taskId === '@ctr/web#test');
+      assert.ok(task?.hash);
+      return task.hash;
+    }
+    const before = hash();
+    writeFileSync(fixture, 'export const start = 2;\n');
+    assert.notEqual(hash(), before);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('child failure diagnostics retain causes while bounding and redacting output', () => {
   const previous = process.env.CTR_DIAGNOSTIC_SECRET;
   process.env.CTR_DIAGNOSTIC_SECRET = 'synthetic-private-value';

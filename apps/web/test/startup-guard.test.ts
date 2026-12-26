@@ -647,7 +647,13 @@ function assembleAppFixture(track: string[]): string {
   mkdirSync(artifacts, { recursive: true });
   const dir = mkdtempSync(path.join(artifacts, 'web-startup-'));
   track.push(dir);
-  for (const file of ['package.json', 'next.config.ts', 'tsconfig.json', 'next-env.d.ts']) {
+  for (const file of [
+    'package.json',
+    'next.config.ts',
+    'tsconfig.json',
+    'tsconfig.build.json',
+    'next-env.d.ts',
+  ]) {
     copyFileSync(path.join(WEB_DIR, file), path.join(dir, file));
   }
   cpSync(path.join(WEB_DIR, 'app'), path.join(dir, 'app'), { recursive: true });
@@ -693,7 +699,13 @@ function assembleStartSlot(baseFixture: string, track: string[]): string {
   mkdirSync(artifacts, { recursive: true });
   const dir = mkdtempSync(path.join(artifacts, 'web-startup-'));
   track.push(dir);
-  for (const file of ['package.json', 'next.config.ts', 'tsconfig.json', 'next-env.d.ts']) {
+  for (const file of [
+    'package.json',
+    'next.config.ts',
+    'tsconfig.json',
+    'tsconfig.build.json',
+    'next-env.d.ts',
+  ]) {
     copyFileSync(path.join(baseFixture, file), path.join(dir, file));
   }
   mkdirSync(path.join(dir, 'scripts'), { recursive: true });

@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   output: 'standalone',
   outputFileTracingRoot: monorepoRoot,
+  typescript: { tsconfigPath: 'tsconfig.build.json' },
   transpilePackages: ['@ctr/core'],
 };
 

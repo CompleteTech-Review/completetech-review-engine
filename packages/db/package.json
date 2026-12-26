@@ -9,6 +9,10 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
+    "./billing-fixtures": {
+      "types": "./dist/fixtures/billing-scenarios.d.ts",
+      "default": "./dist/fixtures/billing-scenarios.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"

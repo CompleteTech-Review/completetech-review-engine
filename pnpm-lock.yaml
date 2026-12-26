@@ -111,6 +111,9 @@ importers:
         specifier: ^0.0.1
         version: 0.0.1
     devDependencies:
+      '@ctr/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
