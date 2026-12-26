@@ -86,6 +86,11 @@ OWNED_SETUP = COMMON_BOOTSTRAP + [
         "run": "pnpm --filter @ctr/db^... -r build",
     },
 ]
+INSTALLATION_SUSPENSION_PROOFS = {
+    "name": "Require installation suspension proofs to pass",
+    "env": {"CTR_TEST_PG_BINDIR": "/usr/lib/postgresql/16/bin"},
+    "run": "pnpm --filter @ctr/db exec tsx test/support/run-installation-proofs.ts",
+}
 SMOKE_TAIL = [
     {
         "name": "Check committed migration catalog",
@@ -211,8 +216,8 @@ def database_shard_problems(jobs: dict, workflow: dict) -> list[str]:
                         f'--archive-dir "$RUNNER_TEMP/owned-db-verification" --shard {index}/2\n'
                     ),
                 },
-                OWNED_DATABASE_FAILURE_ARCHIVES[job_id],
-            ],
+            ] + ([INSTALLATION_SUSPENSION_PROOFS] if index == 1 else [])
+            + [OWNED_DATABASE_FAILURE_ARCHIVES[job_id]],
         }
         problems.extend(_check_job_exact(jobs, job_id, expected, "owned database shard"))
     return problems

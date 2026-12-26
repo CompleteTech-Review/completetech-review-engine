@@ -39,8 +39,8 @@ The runtime stops before a later apply after cancellation or timeout. Cancellati
 or connection loss during apply is an uncertain outcome: the command reports
 unavailable, and the operator must reuse the same delivery UUID to reconcile the
 receipt. It does not claim that cancellation can undo a commit that already won.
-Current admissions and executions must recheck active App/binding authority;
-revocation is not proof that already-running remote work was forcibly cancelled.
+New review admissions and execution starts for verified captures recheck active
+App/binding authority. Already-running remote work may continue after revocation.
 
 ## Supported operator caller
 
@@ -73,6 +73,25 @@ the existing checked App signing implementation. Diagnostics and stdout contain
 fixed error categories or the receipt status/revision/state, never the database
 URL, App token, raw observation or GitHub response body. There is no configurable
 GitHub origin or production HTTP transport override.
+
+## Acceptance status for #281
+
+This table records what the source on `main` supports. It is not a live result and
+does not close the issue.
+
+| Criterion                                | Met offline                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Still open                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Each action is idempotent by delivery ID | Created, deleted, suspend and unsuspend observations commit once per delivery UUID. An equal replay returns the stored receipt. A different observation for the same delivery conflicts. Proven in `packages/db/test/installation-lifecycle.test.ts` and `packages/installations/test`.                                                                                                                                                                                                                                                                                                    | Automatic delivery from the webhook producer, durable retries and the authenticated bootstrap claim of an unknown `created` installation.                                                                                                                                                                                                                                                                                                                              |
+| Suspended tenants run no reviews         | Ingress, snapshot admission, config and capture reads, and execution starts for verified captures require `suspended_at IS NULL`. PostgreSQL checks installation authority when authorizing a workflow handoff attempt. First shared-context persistence checks installation authority before sealing the artifact. The worker checks capture authority before loading shared context. Direct reads of retained artifacts rely on the trusted caller to do so. Named PostgreSQL behaviour tests exercise these checks; they do not establish that every authority-reading path is covered. | An attempt authorized before suspension can still start a Temporal workflow after suspension commits. A first shared-context write that passes the authority check can commit after suspension. The operator command `execute:mock` can start an admitted run with a legacy full-text snapshot without checking installation suspension. Cancelling reviews already running when suspension commits remains open. Live GitHub and deployment evidence is also missing. |
+
+There is no automatic inventory of installation authority queries yet; building one is
+a follow-up. Review new and changed authority-reading paths manually. The named
+behaviour tests run in PostgreSQL suites on GitHub or an owned local cluster. The
+configuration proof checks both inspection and binding with a suspended Review
+installation and an active Planner installation in the same tenant.
+The snapshot admission proofs cover suspension before the binding lookup and
+suspension committed after the lookup hint but before the installation lock,
+while the repository binding still exists.
 
 ## Provisioning and remaining acceptance
 

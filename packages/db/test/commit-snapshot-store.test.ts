@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import type { QueryResultRow } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   openCommitSnapshotStore,
@@ -762,6 +763,53 @@ describe.runIf(enabled)('real checked-role snapshot admission', () => {
       expect(acquire).not.toHaveBeenCalled();
     },
   );
+
+  it('rejects suspension after reading the snapshot binding hint and before locking the installation', async () => {
+    const { row, request, trusted } = await seeded();
+    const acquire = vi.fn(async () => capture(trusted));
+    let hintRead = false;
+    let suspensionCommitted = false;
+    const database: TenantDatabase = {
+      transaction: (tenant, operation, signal) =>
+        fixture.database.transaction(
+          tenant,
+          (queries) =>
+            operation({
+              async query<R extends QueryResultRow>(sql: string, values?: unknown[]) {
+                if (
+                  hintRead &&
+                  !suspensionCommitted &&
+                  values?.[1] === row.installationId &&
+                  /\bFOR SHARE\b/i.test(sql)
+                ) {
+                  // The admin statement commits on its own connection before the tenant locks.
+                  const updated = await fixture.postgres.admin.query(
+                    `UPDATE ${fixture.table('installations')} SET suspended_at=now() WHERE id=$1`,
+                    [row.installationId],
+                  );
+                  suspensionCommitted = updated.rowCount === 1;
+                }
+                const result = await queries.query<R>(sql, values);
+                if (result.rows[0]?.['installation_id'] === row.installationId) hintRead = true;
+                return result;
+              },
+            }),
+          signal,
+        ),
+      close: async () => {},
+    };
+    await expect(openCommitSnapshotStore(database).admit(request, acquire)).rejects.toMatchObject({
+      reason: 'missing_binding',
+    });
+    expect(suspensionCommitted).toBe(true);
+    expect(acquire).not.toHaveBeenCalled();
+    const retained = await fixture.postgres.admin.query(
+      `SELECT installation_id FROM ${fixture.table('repository_installation_bindings')}
+       WHERE tenant_id=$1 AND repository_id=$2`,
+      [row.tenantId, row.repositoryId],
+    );
+    expect(retained.rows).toEqual([{ installation_id: row.installationId }]);
+  });
 
   it('keeps first capture immutable and rejects same-head different-base provenance', async () => {
     const { request, trusted, store } = await seeded();
