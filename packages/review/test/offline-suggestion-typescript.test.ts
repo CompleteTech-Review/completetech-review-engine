@@ -42,6 +42,56 @@ describe('offline TypeScript type annotation syntax', () => {
     });
   });
 
+  it('checks the whole prospective file, including unchanged lines', () => {
+    const brokenLine = 'export const broken = ;';
+    const fullContent = `${expected}\n${brokenLine}\n`;
+    const fullSnapshot: DiffPositionContext['snapshot'] = {
+      ...snapshot,
+      files: [
+        {
+          ...snapshot.files[0]!,
+          content: fullContent,
+          sha: createHash('sha1')
+            .update(`blob ${Buffer.byteLength(fullContent)}\0`)
+            .update(fullContent)
+            .digest('hex'),
+          additions: 2,
+          changes: 2,
+        },
+      ],
+      diff: `diff --git a/${path} b/${path}\n--- /dev/null\n+++ b/${path}\n@@ -0,0 +1,2 @@\n+${expected}\n+${brokenLine}\n`,
+    };
+    const result: MockReviewResult = {
+      ...structuredClone(baseline),
+      findings: [
+        {
+          id: 'greeting',
+          fingerprint: 'greeting',
+          agentId: 'mock-reviewer',
+          title: 'Update greeting',
+          body: 'Use a different greeting.',
+          severity: 'high',
+          evidenceLevel: 'static_tool',
+          confidence: 1,
+          status: 'open',
+          file: path,
+          line: 1,
+          headSha,
+        },
+      ],
+    };
+    const ordinary = composeConsolidatedReview(result, { snapshot: fullSnapshot });
+    const payload = composeConsolidatedReview(result, {
+      snapshot: fullSnapshot,
+      suggestions: new Map([
+        [0, { expected, replacement: 'export const greeting: string = "Welcome";' }],
+      ]),
+    });
+    expect(ordinary.review.comments).toHaveLength(1);
+    expect(payload.review.comments).toEqual(ordinary.review.comments);
+    expect(payload.writes).toEqual([]);
+  });
+
   it.each([
     { replacement: 'export const greeting: string = "Welcome";', valid: true },
     { replacement: 'export const greeting: = "Welcome";', valid: false },
