@@ -92,3 +92,35 @@ The core module is a pure operation over supplied data. Runtime wiring, policy p
 and every-run decision presentation and persistence (#352) remain separate work.
 The [additive routing operation](additive-router.md) applies proposals to this same
 floor while preserving dependency-bot restrictions.
+
+## Linked-issue specialists
+
+The trusted admission caller may supply `reviewScope` (repository ID, pull number
+and head SHA) and a `linkedIssueObservation` with its own scope and `issues` array.
+Each issue has a positive `issueNumber` and `specialistIds`, containing eligible
+canonical specialist keys already resolved by inventory. The caller is responsible
+for establishing the PR's linked issues and resolving their Project fields; this
+module does not read GitHub, interpret issue text, resolve identifiers or determine
+eligibility. Both scopes must match exactly or evaluation rejects the input. The
+caller must obtain these facts from trusted sources and refresh them for a new head.
+
+The opt-in router stage requires the admitted GitHub `repositoryId` and
+`pullNumber` in its trusted binding even without linked issues. Admission must
+obtain them from the run or snapshot and establish that the binding belongs to
+the run. Before reading receipts, the stage checks both identifiers and the run
+head against `reviewScope` and `dependencyBot.scope` whenever supplied.
+
+For the command scope (`dependencyBot.request.scope`), the stage checks only
+the head against the run before passing the request to the floor. A different
+head stops routing before receipt access. For a recognized bot, a `/review full`
+command from another repository or pull request at the same head cannot enable
+full mode. The stage can still read receipts and invoke the model under
+restricted routing.
+
+The floor unions all supplied specialist IDs with the existing selections, sorted
+and deduplicated. Duplicate entries and specialists shared by issues appear once.
+Omitting the observation or supplying no specialists preserves the existing floor;
+removing a linked specialist never removes an area, condition or policy requirement.
+The dependency-bot authorization and mode decision are unchanged, and linked
+specialists are additive even in restricted mode. This is an offline routing boundary;
+production admission integration and live Project field reads remain future work.
