@@ -198,6 +198,16 @@ describe('illustrative V1 manifest inventory', () => {
       );
     });
   });
+  it('inspects each validated inventory entry with its original name and value', () => {
+    withInventory((dir) => {
+      put(dir, 'agent-example.v1.json', example);
+      const inspected: Array<[string, unknown]> = [];
+      validateInventory(dir, ['agent-example.v1.json'], validators, (name, value) => {
+        inspected.push([name, value]);
+      });
+      expect(inspected).toEqual([['agent-example.v1.json', example]]);
+    });
+  });
   it('rejects schema/parser disagreement and a changed runtime result', () => {
     withInventory((dir) => {
       put(dir, 'agent-example.v1.json', example);
