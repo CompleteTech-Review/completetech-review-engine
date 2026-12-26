@@ -42,6 +42,24 @@ customer content in any input.
   not have an idempotency-key column (for example `usage_settlements`) need an explicit
   key column before they can adopt this library.
 
+## Consolidated review publication
+
+The consolidated summary already contains `reviewKey`, derived as `run:<runId>`;
+the publication schema verifies that it matches the run. The local
+[`MockReviewPublisher` test](../../packages/review/test/mock-review-publisher.test.ts)
+publishes twice and verifies one updated local record. This single-writer mock is not
+a GitHub publisher or a concurrency-safe production receipt store. The
+[review worker](review-worker.md) does not publish GitHub reviews.
+
+The live publisher runtime (#403) and its writer (#967) must consume and persist the
+summary's `reviewKey` for the review upsert, so a retry updates the same review. The
+implementation must coordinate that identity with the per-write keys in #402; the
+run-level `reviewKey` and the `ctr:1` key format above are distinct. It must also
+reconcile uncertain outcomes before retrying as described below. A regression test
+against the live publisher must establish that two publishes for one run leave one
+updated review. The mock test does not establish that acceptance criterion, including
+concurrent attempts or a failure after GitHub accepts a write.
+
 ## Pending and completed writes
 
 Persist the key **with a pending state** before performing the side effect, then mark the
