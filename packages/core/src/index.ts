@@ -445,3 +445,10 @@ export type {
   DashboardReview,
   DashboardReviewsResponse,
 } from './dashboard-api.js';
+
+export {
+  evaluateAccessFirstCi,
+  type AccessFirstCiScope,
+  type AccessFirstCiFinding,
+  type AccessFirstCiEvidence,
+} from './access-first-ci.js';
