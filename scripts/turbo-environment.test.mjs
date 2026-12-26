@@ -475,6 +475,60 @@ test('evaluation fixture changes invalidate the warm test cache', () => {
   }
 });
 
+test('offline arbitration and JourneyWise evidence files each change the review test cache key', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-review-inputs-'));
+  try {
+    const workspace = join(directory, 'workspace');
+    const target = join(workspace, 'packages/review');
+    mkdirSync(target, { recursive: true });
+    const packageManager = JSON.parse(
+      readFileSync(join(root, 'package.json'), 'utf8'),
+    ).packageManager;
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({ name: 'review-inputs', private: true, packageManager }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    copyFileSync(join(root, 'pnpm-lock.yaml'), join(workspace, 'pnpm-lock.yaml'));
+    copyFileSync(join(root, 'turbo.json'), join(workspace, 'turbo.json'));
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/review', scripts: { test: 'node -e ""' } }),
+    );
+    const paths = [
+      'docs/architecture/offline-finding-arbitration.md',
+      'docs/evaluation/journey-wise-offline.md',
+      'schemas/specialists/agent-journey-wise.v1.json',
+    ];
+    for (const path of paths) {
+      mkdirSync(dirname(join(workspace, path)), { recursive: true });
+      copyFileSync(join(root, path), join(workspace, path));
+    }
+    const init = spawnSync('git', ['init', '--quiet'], { cwd: workspace, encoding: 'utf8' });
+    assert.equal(init.status, 0, childMessage('fixture git initialization must succeed', init));
+    const add = spawnSync('git', ['add', '.'], { cwd: workspace, encoding: 'utf8' });
+    assert.equal(add.status, 0, childMessage('fixture files must be tracked', add));
+    function taskHash() {
+      const result = runTurbo(workspace, {}, ['--dry=json'], '@ctr/review');
+      assert.equal(result.status, 0, childMessage('Turbo dry-run must complete', result));
+      const task = JSON.parse(result.stdout).tasks.find(
+        (entry) => entry.taskId === '@ctr/review#test',
+      );
+      assert.ok(task?.hash);
+      return task.hash;
+    }
+    const baseline = taskHash();
+    for (const path of paths) {
+      writeFileSync(join(workspace, path), 'changed');
+      assert.notEqual(taskHash(), baseline, `${path} must change the review test cache key`);
+      copyFileSync(join(root, path), join(workspace, path));
+      assert.equal(taskHash(), baseline);
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('a task configuration change misses its warm cache and preserves unrelated tasks', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-config-'));
   try {

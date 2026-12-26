@@ -75,7 +75,9 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/fixtures/mock-pr.json",
-        "$TURBO_ROOT$/docs/architecture/offline-finding-arbitration.md"
+        "$TURBO_ROOT$/docs/architecture/offline-finding-arbitration.md",
+        "$TURBO_ROOT$/docs/evaluation/journey-wise-offline.md",
+        "$TURBO_ROOT$/schemas/specialists/agent-journey-wise.v1.json"
       ]
     },
     "@ctr/queue#test": {
