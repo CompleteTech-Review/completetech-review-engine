@@ -161,6 +161,29 @@ describe('illustrative V1 manifest inventory', () => {
       ).toThrow('invalid expected inventory');
     });
   });
+  it('inspects validated entries while still enforcing the expected inventory', () => {
+    withInventory((dir) => {
+      put(dir, 'agent-example.v1.json', example);
+      const inspected: unknown[] = [];
+      expect(
+        validateInventory(dir, ['agent-example.v1.json'], validators, (name, value) => {
+          inspected.push([name, value]);
+        }),
+      ).toEqual(['agent-example.v1.json']);
+      expect(inspected).toEqual([['agent-example.v1.json', example]]);
+      expect(() =>
+        validateInventory(dir, ['agent-other.v1.json'], validators, () => {
+          throw new Error('unexpected inspection');
+        }),
+      ).toThrow('agent inventory mismatch');
+      put(dir, 'agent-example.v1.json', { ...example, key: undefined });
+      expect(() =>
+        validateInventory(dir, ['agent-example.v1.json'], validators, () => {
+          throw new Error('unexpected inspection');
+        }),
+      ).toThrow('invalid manifest');
+    });
+  });
   it('inspects validated entries only after checking the complete inventory', () => {
     withInventory((dir) => {
       put(dir, 'agent-example.v1.json', example);
