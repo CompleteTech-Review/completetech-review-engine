@@ -159,6 +159,7 @@ export {
   type SharedPrContextRunBinding,
 } from './shared-pr-context-artifact.js';
 
+export { planIncrementalReview, type IncrementalReviewInput } from './incremental-plan.js';
 export {
   planStaleReviewDismissals,
   type StaleReviewObservation,
