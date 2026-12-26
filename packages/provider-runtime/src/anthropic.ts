@@ -37,16 +37,30 @@ export interface AnthropicProviderOptions {
   readonly cacheSystemPrefix?: boolean;
 }
 
-/** Fixed first-party origin. No registry/request endpoint or consumer OAuth fallback. */
-export class AnthropicProviderAdapter implements ProviderAdapter {
+export interface VertexAnthropicProviderOptions {
+  /** Google Cloud project ID and a single regional Vertex endpoint. */
+  readonly project: string;
+  readonly region: string;
+  /** Short-lived access token from a trusted resolver. */
+  readonly accessToken: string;
+  readonly authorize: (signal: AbortSignal) => Promise<void>;
+  readonly timeoutMs?: number;
+  readonly cacheSystemPrefix?: boolean;
+}
+
+type VertexRoute = { readonly project: string; readonly region: string };
+
+class AnthropicAdapter implements ProviderAdapter {
   readonly provider = 'anthropic';
   readonly capabilities = Object.freeze({ streaming: true, structuredOutput: true });
   readonly #apiKey: string;
   private readonly authorize: AnthropicProviderOptions['authorize'];
   private readonly timeoutMs: number;
   private readonly cacheSystemPrefix: boolean;
+  readonly #vertex: VertexRoute | undefined;
 
-  constructor(options: AnthropicProviderOptions) {
+  constructor(options: AnthropicProviderOptions, vertex?: VertexRoute) {
+    this.#vertex = vertex;
     if (
       !options ||
       typeof options.apiKey !== 'string' ||
@@ -74,7 +88,13 @@ export class AnthropicProviderAdapter implements ProviderAdapter {
       const { wire, checked } = this.prepare(request, false);
       const body = this.body(wire, false);
       await this.admit(operation);
-      const response = await post(operation, anthropicProtocol.headers(this.#apiKey), body, false);
+      const response = await post(
+        operation,
+        this.headers(),
+        body,
+        false,
+        this.destination(wire.model, false),
+      );
       const bytes = await readBody(operation, response);
       let raw: unknown;
       try {
@@ -110,7 +130,13 @@ export class AnthropicProviderAdapter implements ProviderAdapter {
       const { wire } = this.prepare(request, true);
       const body = this.body(wire, true);
       await this.admit(operation);
-      const response = await post(operation, anthropicProtocol.headers(this.#apiKey), body, true);
+      const response = await post(
+        operation,
+        this.headers(),
+        body,
+        true,
+        this.destination(wire.model, true),
+      );
       const state = anthropicProtocol.stream(wire.model);
       let result: WireResult | undefined;
       for await (const event of events(operation, response)) {
@@ -221,8 +247,25 @@ export class AnthropicProviderAdapter implements ProviderAdapter {
     return { wire, checked };
   }
 
+  private headers(): Record<string, string> {
+    return this.#vertex
+      ? { authorization: `Bearer ${this.#apiKey}` }
+      : anthropicProtocol.headers(this.#apiKey);
+  }
+
+  private destination(model: string, stream: boolean): string | undefined {
+    if (!this.#vertex) return undefined;
+    const { project, region } = this.#vertex;
+    return `https://${region}-aiplatform.googleapis.com/v1/projects/${project}/locations/${region}/publishers/anthropic/models/${model}:${stream ? 'streamRawPredict' : 'rawPredict'}`;
+  }
+
   private body(request: WireRequest, stream: boolean): string {
-    const body = JSON.stringify(anthropicProtocol.body(request, stream));
+    const payload = anthropicProtocol.body(request, stream);
+    if (this.#vertex) {
+      delete payload['model'];
+      payload['anthropic_version'] = 'vertex-2023-10-16';
+    }
+    const body = JSON.stringify(payload);
     if (Buffer.byteLength(body) > MAX_REQUEST_BYTES) throw failure('invalid_request');
     return body;
   }
@@ -236,5 +279,36 @@ export class AnthropicProviderAdapter implements ProviderAdapter {
       result.usage.outputTokens > maxOutputTokens
     )
       throw failure('output_invalid');
+  }
+}
+
+/** Fixed first-party origin, with no endpoint or consumer OAuth fallback. */
+export class AnthropicProviderAdapter extends AnthropicAdapter {
+  constructor(options: AnthropicProviderOptions) {
+    super(options);
+  }
+}
+
+/** Regional Vertex source profile; production registry activation is separate. */
+export class VertexAnthropicProviderAdapter extends AnthropicAdapter {
+  constructor(options: VertexAnthropicProviderOptions) {
+    if (!options) throw failure('invalid_request');
+    const { project, region, accessToken, authorize, timeoutMs, cacheSystemPrefix } = options;
+    if (
+      typeof project !== 'string' ||
+      !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/u.test(project) ||
+      typeof region !== 'string' ||
+      !/^[a-z]+(?:-[a-z0-9]+)+[0-9]$/u.test(region)
+    )
+      throw failure('invalid_request');
+    super(
+      {
+        apiKey: accessToken,
+        authorize,
+        ...(timeoutMs === undefined ? {} : { timeoutMs }),
+        ...(cacheSystemPrefix === undefined ? {} : { cacheSystemPrefix }),
+      },
+      Object.freeze({ project, region }),
+    );
   }
 }

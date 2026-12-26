@@ -79,9 +79,10 @@ export async function post(
   headers: Record<string, string>,
   body: string,
   stream: boolean,
+  destination = 'https://api.anthropic.com/v1/messages',
 ): Promise<Response> {
   const response = await operation.wait(() =>
-    fetch('https://api.anthropic.com/v1/messages', {
+    fetch(destination, {
       method: 'POST',
       headers: {
         ...headers,
