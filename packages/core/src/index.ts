@@ -513,6 +513,11 @@ export {
 } from './data-guard-review.js';
 
 export { SELECTION_MODES, authorizeSelection, type SelectionMode } from './selection-mode.js';
+export {
+  createShipReadySummary,
+  ShipReadySummarySchema,
+  type ShipReadySummary,
+} from './ship-ready-summary.js';
 export { ThreatSentinelOutputSchema, type ThreatSentinelOutput } from './threat-sentinel.js';
 export { calculateSnapshotReviewUnitsV1, type ReviewQuoteDiffFile } from './review-quote.js';
 export { presentReviewQuote } from './review-quote-presentation.js';
