@@ -672,6 +672,7 @@ test('editing each manifest example invalidates the cached core test result', ()
       'docs/architecture/frontendforge-manifest-example.md',
       'docs/architecture/journeywise-manifest-example.md',
       'docs/architecture/resilienceguard-manifest-example.md',
+      'docs/architecture/signalwatch-manifest-example.md',
     ];
     const examples = [
       'docs/examples/cleancode-manifest-v1.json',
@@ -722,14 +723,14 @@ for (const path of ${JSON.stringify(checkedExamples)}) {
       assert.match(result.stdout, expected, childMessage(context, result));
     }
     expectCacheStatus(/cache miss/, 'the initial core test cache is empty');
+    expectCacheStatus(/cache hit/, 'the core test cache is warm before editing');
     for (const example of examples) {
-      expectCacheStatus(/cache hit/, `the core test cache is warm before editing ${example}`);
       const examplePath = join(workspace, example);
       writeFileSync(examplePath, readFileSync(examplePath, 'utf8') + '\n');
       expectCacheStatus(/cache miss/, `editing ${example} invalidates the core test cache`);
+      expectCacheStatus(/cache hit/, `the core test cache is warm after editing ${example}`);
     }
 
-    expectCacheStatus(/cache hit/, 'the edited examples pass and are cached');
     for (const example of checkedExamples) {
       const path = join(workspace, example);
       const document = readFileSync(path, 'utf8');
