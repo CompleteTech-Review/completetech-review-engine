@@ -668,12 +668,16 @@ test('editing each manifest example invalidates the cached core test result', ()
   const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-core-examples-'));
   try {
     const target = join(workspace, 'packages/core');
+    const checkedExamples = [
+      'docs/architecture/frontendforge-manifest-example.md',
+      'docs/architecture/journeywise-manifest-example.md',
+    ];
     const examples = [
       'docs/examples/cleancode-manifest-v1.json',
       'docs/architecture/datasteward-manifest-example.md',
       'docs/architecture/docsmith-manifest-example.md',
-      'docs/architecture/frontendforge-manifest-example.md',
       'docs/architecture/trustkeeper-manifest-example.md',
+      ...checkedExamples,
     ];
     mkdirSync(target, { recursive: true });
     for (const example of examples) {
@@ -691,7 +695,16 @@ test('editing each manifest example invalidates the cached core test result', ()
     }
     writeFileSync(
       join(target, 'package.json'),
-      JSON.stringify({ name: '@ctr/core', scripts: { test: 'node --version' } }),
+      JSON.stringify({ name: '@ctr/core', scripts: { test: 'node probe.mjs' } }),
+    );
+    writeFileSync(
+      join(target, 'probe.mjs'),
+      `import { readFileSync } from 'node:fs';
+for (const path of ${JSON.stringify(checkedExamples)}) {
+  const document = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+  if (!document.includes('"schemaVersion": 1')) process.exit(1);
+}
+`,
     );
     for (const args of [
       ['init', '--quiet'],
@@ -701,9 +714,9 @@ test('editing each manifest example invalidates the cached core test result', ()
       assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
     }
 
-    function expectCacheStatus(expected, context) {
+    function expectCacheStatus(expected, context, status = 0) {
       const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/core');
-      assert.equal(result.status, 0, childMessage('the core test task must complete', result));
+      assert.equal(result.status, status, childMessage(context, result));
       assert.match(result.stdout, expected, childMessage(context, result));
     }
     expectCacheStatus(/cache miss/, 'the initial core test cache is empty');
@@ -712,6 +725,16 @@ test('editing each manifest example invalidates the cached core test result', ()
       const examplePath = join(workspace, example);
       writeFileSync(examplePath, readFileSync(examplePath, 'utf8') + '\n');
       expectCacheStatus(/cache miss/, `editing ${example} invalidates the core test cache`);
+    }
+
+    expectCacheStatus(/cache hit/, 'the edited examples pass and are cached');
+    for (const example of checkedExamples) {
+      const path = join(workspace, example);
+      const document = readFileSync(path, 'utf8');
+      writeFileSync(path, document.replace('"schemaVersion": 1', '"schemaVersion": 2'));
+      expectCacheStatus(/cache miss/, `invalid ${example} must rerun and fail`, 1);
+      writeFileSync(path, document);
+      expectCacheStatus(/cache hit/, `restored ${example}`);
     }
   } finally {
     rmSync(workspace, { recursive: true, force: true });

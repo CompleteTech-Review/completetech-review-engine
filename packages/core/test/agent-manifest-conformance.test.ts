@@ -87,6 +87,19 @@ describe('illustrative V1 manifest inventory', () => {
     expect(names).toContain('agent-dedicated.v1.json');
     expect(names).toContain('agent-fusible.v1.json');
   });
+  it('validates and preserves the documented JourneyWise example', () => {
+    const document = readFileSync(
+      new URL('../../../docs/architecture/journeywise-manifest-example.md', import.meta.url),
+      'utf8',
+    );
+    const blocks = [...document.matchAll(/```json\s*([\s\S]*?)\s*```/g)];
+    expect(blocks).toHaveLength(1);
+    const value: unknown = JSON.parse(blocks[0]![1]!);
+    expect(validators.schema(value)).toBe(true);
+    const result = validators.runtime(value);
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data).toEqual(value);
+  });
   it('inspects each validated example with its filename and unchanged value', () => {
     withInventory((dir) => {
       put(dir, 'agent-example.v1.json', example);
@@ -349,12 +362,16 @@ describe('illustrative V1 manifest inventory', () => {
     ['nested unknown', { ...example, budget: { ...example.budget, extra: true } }],
     ['budget', { ...example, budget: { ...example.budget, maxTurns: 101 } }],
     ['fusion', { ...example, fusion: { ...example.fusion, attribution: 'shared' } }],
-  ])('rejects invalid %s fields', (_name, value) => {
+  ])('rejects invalid %s fields before inspection', (_name, value) => {
     withInventory((dir) => {
       put(dir, 'agent-invalid.v1.json', value);
-      expect(() => validateInventory(dir, ['agent-invalid.v1.json'], validators)).toThrow(
-        'agent-invalid.v1.json: invalid manifest',
-      );
+      const inspected: Array<[string, unknown]> = [];
+      expect(() =>
+        validateInventory(dir, ['agent-invalid.v1.json'], validators, (name, manifest) => {
+          inspected.push([name, manifest]);
+        }),
+      ).toThrow('agent-invalid.v1.json: invalid manifest');
+      expect(inspected).toEqual([]);
     });
   });
   it('inspects validated entries in order and does not inspect invalid manifests', () => {
