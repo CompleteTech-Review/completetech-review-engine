@@ -309,3 +309,9 @@ export {
   type PlannerScopeReadInput,
   type RetainedPlannerScope,
 } from './planner-scope-reader.js';
+
+export {
+  configureSpendCaps,
+  type SpendCapConfiguration,
+  type SpendCapAdministrator,
+} from './spend-cap-configuration.js';
