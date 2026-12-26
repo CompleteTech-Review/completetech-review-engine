@@ -12,6 +12,7 @@ FILES = {
         'packages/github-app/test/token-cache.test.ts': 'isolates a different installation scope',
         'packages/github-app/test/installation-client.test.ts': 'caches only until the exact 60-second margin and isolates bindings',
     },
+    'tool-cache.json': {'packages/evidence/test/tool-result-cache.test.ts': 'keeps concurrent tenant results separate through hits and failed executions'},
     'queue.json': {
         'apps/worker/test/task-routing.test.ts': 'routes producer and worker together, separate from other tenants and unconfigured workers',
         'apps/worker/test/queue-orchestrator.test.ts': [
@@ -81,6 +82,12 @@ class ReportGuardTest(unittest.TestCase):
 
     def test_passes_complete_reports(self):
         self.assertEqual(self.check().returncode, 0)
+
+    def test_rejects_missing_tool_cache_boundary(self):
+        report = self.read('tool-cache.json')
+        report['testResults'][0]['assertionResults'][0]['title'] = 'unrelated'
+        self.write('tool-cache.json', report)
+        self.assertNotEqual(self.check().returncode, 0)
 
     def test_rejects_missing_queue_or_snapshot_boundary_even_if_counts_match(self):
         for name, file_index in [('queue.json', 1), ('snapshot.json', 0)]:

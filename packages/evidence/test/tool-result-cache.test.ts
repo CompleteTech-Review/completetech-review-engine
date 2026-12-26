@@ -30,6 +30,45 @@ describe('tool result cache', () => {
     expect(store.metrics('other')).toEqual({ hits: 0, misses: 1, evictions: 0 });
   });
 
+  it('keeps concurrent tenant results separate through hits and failed executions', async () => {
+    const store = new MemoryToolResultStore(32);
+    const other = { ...key, tenantId: 'tenant-b' };
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const runA = vi.fn(async () => {
+      await gate;
+      return { status: 'succeeded' as const, output: bytes('a') };
+    });
+    const runB = vi.fn(async () => {
+      await gate;
+      return { status: 'succeeded' as const, output: bytes('b') };
+    });
+    const pendingA = getOrExecuteToolResult(store, key, runA);
+    const pendingB = getOrExecuteToolResult(store, other, runB);
+    release();
+    expect(await pendingA).toEqual({ status: 'succeeded', output: bytes('a') });
+    expect(await pendingB).toEqual({ status: 'succeeded', output: bytes('b') });
+    expect(await getOrExecuteToolResult(store, key, runA)).toEqual({
+      status: 'succeeded',
+      output: bytes('a'),
+    });
+    expect(await getOrExecuteToolResult(store, other, runB)).toEqual({
+      status: 'succeeded',
+      output: bytes('b'),
+    });
+    expect(runA).toHaveBeenCalledTimes(1);
+    expect(runB).toHaveBeenCalledTimes(1);
+    const third = { ...key, tenantId: 'tenant-c' };
+    expect(await getOrExecuteToolResult(store, third, async () => ({ status: 'failed' }))).toEqual({
+      status: 'failed',
+    });
+    expect(store.get(third)).toBeUndefined();
+    expect(store.get(key)).toEqual(bytes('a'));
+    expect(store.get(other)).toEqual(bytes('b'));
+  });
+
   it('enforces byte capacity and evicts least recently used deterministically', () => {
     const store = new MemoryToolResultStore(4);
     const b = { ...key, blobDigest: 'c'.repeat(64) };
