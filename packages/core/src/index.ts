@@ -509,3 +509,9 @@ export {
   RaceWatchFindingSchema,
   buildRaceWatchPrompt,
 } from './race-watch-review.js';
+
+export {
+  RELEASE_GUARD_MAX_EVIDENCE,
+  ReleaseGuardFindingSchema,
+  buildReleaseGuardPrompt,
+} from './release-guard-review.js';
