@@ -26,8 +26,11 @@ export function trackOperationCleanup(signal: AbortSignal, work: Promise<unknown
   );
 }
 
-export function failure(kind: 'invalid_request' | 'output_invalid'): ProviderError {
-  return new ProviderError({ provider: 'anthropic', kind });
+export function failure(
+  kind: 'invalid_request' | 'output_invalid',
+  provider = 'anthropic',
+): ProviderError {
+  return new ProviderError({ provider, kind });
 }
 
 /** One deadline covers policy admission, headers, body and stream consumption. */
@@ -102,9 +105,10 @@ export async function post(
   headers: Record<string, string>,
   body: string,
   stream: boolean,
+  destination = 'https://api.anthropic.com/v1/messages',
 ): Promise<Response> {
   const response = await operation.wait(() =>
-    fetch('https://api.anthropic.com/v1/messages', {
+    fetch(destination, {
       method: 'POST',
       headers: {
         ...headers,
