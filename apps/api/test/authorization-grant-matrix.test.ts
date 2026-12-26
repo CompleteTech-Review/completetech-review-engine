@@ -10,6 +10,7 @@ const actions: Record<ProtectedAction, true> = {
   review: true,
   tech_writer: true,
   review_read: true,
+  workflow_validate: true,
   session: true,
 };
 const actionList = Object.keys(actions) as ProtectedAction[];

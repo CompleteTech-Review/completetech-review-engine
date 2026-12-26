@@ -1624,3 +1624,60 @@ describe('identity session service', () => {
     );
   });
 });
+
+describe('workflow validation authorization', () => {
+  it('uses live tenant admin membership, CSRF and tenant matching without granting repository reads', async () => {
+    const fixture = setup();
+    fixture.memory.membership.value = {
+      ...fixture.memory.membership.value!,
+      roleKeys: ['org_owner_admin'],
+    };
+    const { sessionCookie } = await login(fixture);
+    const info = await fixture.app.inject({ url: sessionUrl, headers: { cookie: sessionCookie } });
+    const headers = {
+      cookie: sessionCookie,
+      origin: ORIGIN,
+      'x-ctr-csrf': info.json().csrf as string,
+      'x-tenant-id': IDENTITY_TENANT,
+    };
+    const document = {
+      schemaVersion: 1,
+      key: 'example',
+      version: 1,
+      nodes: [
+        { id: 'start', type: 'trigger', dependsOn: [], config: { event: 'pull_request' } },
+        { id: 'end', type: 'finish', dependsOn: ['start'], config: {} },
+      ],
+    };
+    const send = (requestHeaders: typeof headers) =>
+      fixture.app.inject({
+        method: 'POST',
+        url: '/workflow-versions/validate',
+        headers: requestHeaders,
+        payload: document,
+      });
+    const allowed = await send(headers);
+    expect(allowed.statusCode).toBe(200);
+    expect(allowed.json()).toMatchObject({ graphValid: true, complete: false });
+    expect(fixture.audit.writeTenant).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'workflow_validate', outcome: 'allow' }),
+      expect.any(AbortSignal),
+    );
+    expect((await send({ ...headers, 'x-tenant-id': IDENTITY_OTHER_TENANT })).statusCode).toBe(403);
+    expect((await send({ ...headers, 'x-ctr-csrf': 'invalid' })).statusCode).toBe(403);
+    fixture.memory.membership.value = {
+      ...fixture.memory.membership.value!,
+      roleKeys: ['read_only_observer'],
+    };
+    expect((await send(headers)).statusCode).toBe(403);
+    fixture.memory.membership.value = {
+      ...fixture.memory.membership.value!,
+      roleKeys: ['org_owner_admin'],
+    };
+    fixture.memory.membership.repositoryAvailable = false;
+    expect(
+      (await fixture.app.inject({ url: reviewsUrl(), headers: { cookie: sessionCookie } }))
+        .statusCode,
+    ).toBe(403);
+  });
+});

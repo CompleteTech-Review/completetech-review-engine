@@ -83,7 +83,7 @@ export type SecurityDenial = {
   actor:
     | { status: 'unresolved' }
     | { status: 'verified'; type: 'user' | 'github_app' | 'system'; id: string };
-  action: 'unknown' | 'review' | 'tech_writer' | 'review_read' | 'session';
+  action: 'unknown' | 'review' | 'tech_writer' | 'review_read' | 'workflow_validate' | 'session';
   scope: 'unknown' | 'tenant' | 'repository';
   reason: 'unauthenticated' | 'tenant_unresolved' | 'unknown_action' | 'access_denied';
   correlationId?: string;
@@ -104,7 +104,9 @@ export async function writeUnknownTenantDenial(pool: Pool, event: SecurityDenial
     !uuid.test(event.id) ||
     !event.actor ||
     typeof event.actor !== 'object' ||
-    !['unknown', 'review', 'tech_writer', 'review_read', 'session'].includes(event.action) ||
+    !['unknown', 'review', 'tech_writer', 'review_read', 'workflow_validate', 'session'].includes(
+      event.action,
+    ) ||
     !['unknown', 'tenant', 'repository'].includes(event.scope) ||
     !['unauthenticated', 'tenant_unresolved', 'unknown_action', 'access_denied'].includes(
       event.reason,

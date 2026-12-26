@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { fork } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Pool } from 'pg';
 import { writeUnknownTenantDenial, type SecurityDenial } from '../src/security-audit.js';
 import { withMigrationFixture } from './support/migration-fixture.js';
@@ -856,4 +856,25 @@ it('sanitizes a synchronous connection failure', async () => {
   expect((caught as Error).message).toBe('Security audit unavailable');
   expect(Object.keys(caught as Error)).toEqual([]);
   expect((caught as Error).cause).toBeUndefined();
+});
+
+it('accepts workflow validation denials in the security audit adapter', async () => {
+  const query = vi.fn(async (sql: string) => {
+    if (sql.includes('ctr_security_role')) return { rows: [{ safe: true }] };
+    if (sql.includes('AS matches')) return { rows: [{ matches: true }] };
+    return { rows: [] };
+  });
+  const fake = {
+    options: { connectionTimeoutMillis: 2000 },
+    connect: async () => ({ ...fakeEvents, query, release: () => {} }),
+  } as unknown as Pool;
+  await writeUnknownTenantDenial(fake, {
+    ...event(),
+    action: 'workflow_validate',
+    scope: 'tenant',
+  });
+  expect(query).toHaveBeenCalledWith(
+    expect.stringContaining('INSERT INTO security_audit_events'),
+    expect.arrayContaining(['workflow_validate']),
+  );
 });
