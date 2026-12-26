@@ -1,3 +1,4 @@
+export { assessSignalWatchEvidence } from './signal-watch-evidence.js';
 export { assessDataGuardEvidence } from './data-guard-evidence.js';
 export { FingerprintAnchorError } from './fingerprint-anchor.js';
 export { MOCK_AGENT } from './mock-agent.js';
