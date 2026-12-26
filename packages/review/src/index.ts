@@ -193,3 +193,5 @@ export {
   JourneyWiseResponseSchema,
   buildJourneyWisePrompt,
 } from './journey-wise.js';
+
+export { assessInfraSentryCi } from './infra-sentry-ci.js';
