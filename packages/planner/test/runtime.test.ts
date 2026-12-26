@@ -97,6 +97,7 @@ function harness(command = `/approve-plan 1 ${preview.hash}`) {
   const flags = {
     permission: 'write' as 'admin' | 'maintain' | 'write' | 'read' | 'none',
     permissionUnavailable: false,
+    permissionActorMismatch: false,
     bindingAllowed: true,
     claimBusy: false,
     sendIntentAllowed: true,
@@ -240,7 +241,11 @@ function harness(command = `/approve-plan 1 ${preview.hash}`) {
     async getPermission(_login, actorId) {
       events.push('permission');
       if (flags.permissionUnavailable) throw new Error('Synthetic permission outage');
-      return { actorId, permission: flags.permission, checkedAt: new Date().toISOString() };
+      return {
+        actorId: flags.permissionActorMismatch ? actorId + 1 : actorId,
+        permission: flags.permission,
+        checkedAt: new Date().toISOString(),
+      };
     },
     async listComments() {
       events.push('inventory');
@@ -592,6 +597,18 @@ describe('actual planner processor with protocol doubles', () => {
       plannerWrites: false,
     });
     expect(h.receipt()!.body).toContain('No authorization was recorded');
+    await h.processor.close();
+  });
+
+  it('does not authorize a permission response for another actor', async () => {
+    const h = harness();
+    h.flags.permissionActorMismatch = true;
+    expect(await h.processor.process(input)).toMatchObject({
+      decision: 'permission_unavailable',
+      plannerWrites: false,
+    });
+    expect(h.decisions[0]).toMatchObject({ permissionSource: 'unresolved', permission: 'none' });
+    expect(h.receipt()!.body).not.toContain('authorization recorded');
     await h.processor.close();
   });
 

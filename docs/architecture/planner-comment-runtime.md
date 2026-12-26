@@ -238,3 +238,5 @@ Migration rollback requires the actual table-owning migration login, locks all n
 planner tables, disables FORCE RLS within the transaction, sets `row_security=off`
 and refuses any retained row across tenants. These controls and owner visibility
 require actual PostgreSQL validation; production retention and erasure remain separate.
+
+The processor also checks that a permission response identifies the live comment actor before treating it as a GitHub observation. A mismatch is recorded as unavailable, never as an allow. The GitHub client independently checks the returned user ID. This is defense in depth at the client interface; it does not add a shared authorization audit or a review command handler.
