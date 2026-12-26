@@ -1,3 +1,4 @@
+export { assessSignalWatchEvidence } from './signal-watch-evidence.js';
 export { assessPlatformScoutEvidence } from './platform-scout-evidence.js';
 export { assessScaleArchitectEvidence } from './scale-architect-evidence.js';
 export { assessDataGuardEvidence } from './data-guard-evidence.js';
