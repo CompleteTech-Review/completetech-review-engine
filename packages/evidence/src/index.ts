@@ -60,6 +60,15 @@ export {
   type ReconciledCheckAnnotations,
 } from './check-annotation-ingestion.js';
 export {
+  runToolPackReport,
+  ToolPackRunnerError,
+  type ValidatedToolPack,
+  type AdmittedToolSnapshot,
+  type ToolPackRequest,
+  type ToolPackExecution,
+  type ToolPackPorts,
+} from './tool-pack-runner.js';
+export {
   evaluateReleaseGuardCi,
   type ReleaseGuardScope,
   type ReleaseGuardTestIdentity,
