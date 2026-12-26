@@ -1,0 +1,5 @@
+--- a/src/indent.ts
++++ b/src/indent.ts
+@@ -1 +1 @@
+-export const trimIndent = (line: string) => line.replace(/^ +/, '');
++export const trimIndent = (line: string) => line.replace(/ +/g, '');

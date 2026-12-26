@@ -24,3 +24,16 @@ finding must count as a false negative; do not treat successful admission as a
 successful review. Add further cases only after verifying public provenance,
 license at the relevant revision, expected behavior, and independent labels.
 Exclude security exploits, secrets, private data, and code with uncertain rights.
+
+## Markdown list spacing
+
+The separate `markdown-v1` fixture is independently authored and illustrates
+word spaces lost while removing list indentation. It is inspired by public
+[Prettier #7178](https://github.com/prettier/prettier/pull/7178), merge
+`1e6545696026bbeaf1cc4719315432d380102100`, and its explicit
+[revert #7847](https://github.com/prettier/prettier/pull/7847), merge
+`58ac3b0c15250e9f861f1e3a8bf5c993f4a9abf2`. The
+[revert revision's MIT license](https://github.com/prettier/prettier/blob/58ac3b0c15250e9f861f1e3a8bf5c993f4a9abf2/LICENSE)
+was verified. No upstream source is copied. This intentionally small example
+is not the original PR snapshot. The expected finding is that removing all
+spaces joins words; only leading indentation should be removed.
