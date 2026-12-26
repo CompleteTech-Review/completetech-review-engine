@@ -691,27 +691,33 @@ test('model registry guidance edits invalidate the warm test cache', () => {
   }
 });
 
-test('feedback documentation edits invalidate the cached GitHub App test result', () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-feedback-doc-'));
+test('both GitHub App documents and package files invalidate the warm test cache', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-github-app-'));
   try {
-    const target = join(workspace, 'packages/github-app');
-    const doc = 'docs/architecture/feedback-signals.md';
-    mkdirSync(target, { recursive: true });
-    mkdirSync(dirname(join(workspace, doc)), { recursive: true });
+    const packageDirectory = 'packages/github-app';
+    const documents = [
+      'docs/architecture/feedback-signals.md',
+      'docs/marketplace/planner-permissions-draft.md',
+    ];
+    mkdirSync(join(workspace, packageDirectory), { recursive: true });
+    const { tasks } = JSON.parse(readFileSync(join(root, 'turbo.json'), 'utf8'));
+    assert.deepEqual(tasks['@ctr/github-app#test'].dependsOn, ['^build']);
     const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
     writeFileSync(
       join(workspace, 'package.json'),
-      JSON.stringify({ name: 'feedback-doc-cache-regression', private: true, packageManager }),
+      JSON.stringify({ name: 'github-app-cache-regression', private: true, packageManager }),
     );
     writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
     writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
-    for (const file of ['pnpm-lock.yaml', 'turbo.json', doc]) {
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', ...documents]) {
+      mkdirSync(dirname(join(workspace, file)), { recursive: true });
       copyFileSync(join(root, file), join(workspace, file));
     }
     writeFileSync(
-      join(target, 'package.json'),
+      join(workspace, packageDirectory, 'package.json'),
       JSON.stringify({ name: '@ctr/github-app', scripts: { test: 'node --version' } }),
     );
+    writeFileSync(join(workspace, packageDirectory, 'source.txt'), 'original\n');
     for (const args of [
       ['init', '--quiet'],
       ['add', '.'],
@@ -719,21 +725,22 @@ test('feedback documentation edits invalidate the cached GitHub App test result'
       const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
       assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
     }
-    function expectCacheStatus(expected) {
+    function expectCacheStatus(expected, message) {
       const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/github-app');
       assert.equal(result.status, 0, childMessage('GitHub App test task must complete', result));
-      assert.match(result.stdout, expected, childMessage('GitHub App cache status', result));
+      assert.match(result.stdout, expected, childMessage(message, result));
     }
-    expectCacheStatus(/cache miss/);
-    expectCacheStatus(/cache hit/);
-    writeFileSync(join(workspace, doc), readFileSync(join(workspace, doc), 'utf8') + '\nedit\n');
-    expectCacheStatus(/cache miss/);
-    expectCacheStatus(/cache hit/);
-    writeFileSync(
-      join(target, 'package.json'),
-      readFileSync(join(target, 'package.json'), 'utf8') + '\n',
-    );
-    expectCacheStatus(/cache miss/);
+    expectCacheStatus(/cache miss/, 'the initial GitHub App test run has an empty cache');
+    for (const input of [
+      ...documents,
+      `${packageDirectory}/source.txt`,
+      `${packageDirectory}/package.json`,
+    ]) {
+      expectCacheStatus(/cache hit/, `the cache is warm before editing ${input}`);
+      const file = join(workspace, input);
+      writeFileSync(file, readFileSync(file, 'utf8') + '\n');
+      expectCacheStatus(/cache miss/, `editing ${input} invalidates the cache`);
+    }
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }
