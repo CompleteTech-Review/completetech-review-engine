@@ -492,6 +492,13 @@ export {
   ApiShieldFindingSchema,
   buildApiShieldPrompt,
 } from './api-shield-review.js';
+
+export {
+  DATA_GUARD_MAX_EVIDENCE,
+  DataGuardFindingSchema,
+  buildDataGuardPrompt,
+} from './data-guard-review.js';
+
 export { SELECTION_MODES, authorizeSelection, type SelectionMode } from './selection-mode.js';
 export { ThreatSentinelOutputSchema, type ThreatSentinelOutput } from './threat-sentinel.js';
 export { calculateSnapshotReviewUnitsV1, type ReviewQuoteDiffFile } from './review-quote.js';
