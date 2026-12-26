@@ -10,6 +10,21 @@ The `@ctr/core` package exposes three checks for the parts of a routing decision
 | `evaluateRoutingFloor`                          | The versioned union of area selections, matching conditions, and effective policy requirements      |
 | `validateFusionIsolation`                       | Whether a proposed group complies with member and isolation rules given the complete mandatory list |
 
+`CompleteRoutingRecordSchema` checks a finalized record supplied by a trusted
+caller. It requires risk, a nonblank justification, a nonblank tier for every
+selected agent, and an explicit fusion group list (empty when there is no fusion).
+It also enforces the passive record's mandatory selection and fusion isolation
+rules. It does not select tiers or groups, establish provenance, authorize a
+caller, or persist a record. Existing passive records may omit this metadata and
+continue to use `PassiveRoutingRecordSchema`; they are not necessarily complete.
+
+The production worker does not yet execute this router or require this contract.
+The model stage is opt-in and may record only the passive shape. Integrating a
+trusted source of actual risk, tier assignments and fusion groups into every run,
+and enforcing durable recording before review execution, remains open. The owner
+must supply or approve the production routing and execution integration; deployed
+PR-view authorization and end-to-end evidence also remain open.
+
 ## Run the handbook fixture
 
 From the repository root with dependencies installed, build Core and run the
