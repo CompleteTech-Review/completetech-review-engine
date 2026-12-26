@@ -302,3 +302,10 @@ export {
 } from './decision-votes.js';
 
 export { openReviewTransportStore, type ReviewTransportStatus } from './review-transport-store.js';
+
+export {
+  readPlannerScope,
+  type PlannerScopeProjection,
+  type PlannerScopeReadInput,
+  type RetainedPlannerScope,
+} from './planner-scope-reader.js';
