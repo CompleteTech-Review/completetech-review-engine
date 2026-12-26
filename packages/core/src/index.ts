@@ -435,3 +435,9 @@ export type {
   DashboardReview,
   DashboardReviewsResponse,
 } from './dashboard-api.js';
+
+export {
+  PIPELINE_GUARD_EVIDENCE_CEILINGS,
+  PipelineGuardFindingSchema,
+  type PipelineGuardFinding,
+} from './pipeline-guard.js';

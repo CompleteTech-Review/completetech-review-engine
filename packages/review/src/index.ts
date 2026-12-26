@@ -165,3 +165,5 @@ export {
   type StaleReviewObservation,
   type StaleReviewPlanInput,
 } from './stale-review-plan.js';
+
+export { buildPipelineGuardPrompt } from './pipeline-guard-prompt.js';
