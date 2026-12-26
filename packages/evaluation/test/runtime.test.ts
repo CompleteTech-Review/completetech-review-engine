@@ -255,7 +255,11 @@ describe('actual bounded evaluation pipeline with controlled storage boundary', 
       expect(report.presetReport.metrics?.precision).toBeNull();
       expect(report.presetReport.timeToFirstReview).toBeNull();
       expect(report.presetReport.costPerPr).toBeNull();
-      expect(report.baseline).toEqual({ status: 'not_comparable', runId: baselineRunId });
+      expect(report.baseline).toEqual({
+        status: 'not_comparable',
+        runId: baselineRunId,
+        policy: { version: 1, maxPrecisionDecline: 0 },
+      });
       expectMatchingDigests(first);
       expect(state.finish).not.toHaveBeenCalled();
     }, 20000);
