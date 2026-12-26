@@ -1,0 +1,191 @@
+import { indexChangedLines, type ChangedFile } from './changed-lines.js';
+import { COVERAGE_MAX_BYTES } from './coverage.js';
+import { TOOL_JSON_MAX_BYTES } from './json-normalizer.js';
+import { JUNIT_MAX_BYTES } from './junit.js';
+import { SARIF_MAX_BYTES } from './sarif.js';
+import type { EvidenceRuntime } from './runtime.js';
+
+type Format = 'sarif' | 'junit' | 'lcov' | 'cobertura-xml' | 'eslint-json' | 'vitest-json';
+type IngestInput = Parameters<EvidenceRuntime['ingest']>[0];
+type Binding = IngestInput['binding'];
+
+/** A pack already validated against schemas/tool-pack.v1.schema.json. */
+export interface ValidatedToolPack {
+  readonly schemaVersion: 1;
+  readonly tools: Readonly<
+    Record<string, { readonly version: string; readonly normalizer: Format }>
+  >;
+}
+export interface AdmittedToolSnapshot {
+  readonly tenantId: string;
+  readonly reviewRunId: string;
+  readonly headSha: string;
+  readonly snapshotId: string;
+  readonly contentHash: string;
+}
+export interface ToolPackRequest {
+  readonly pack: ValidatedToolPack;
+  readonly toolId: string;
+  readonly version: string;
+  /** Trusted opaque configuration identifier, resolved only by the executor. */
+  readonly configurationRef: string;
+  readonly snapshot: AdmittedToolSnapshot;
+  readonly binding: Binding;
+  readonly expiresAt: string;
+  readonly changedFiles: readonly ChangedFile[];
+}
+export interface ToolPackExecution {
+  readonly toolId: string;
+  readonly version: string;
+  readonly configurationRef: string;
+  readonly snapshot: AdmittedToolSnapshot;
+  readonly maxReportBytes: number;
+}
+export interface ToolPackPorts {
+  /** A trusted executor binds its output to this invocation and enforces the byte limit. */
+  execute(
+    input: ToolPackExecution,
+    signal?: AbortSignal,
+  ): Promise<
+    { readonly status: 'succeeded'; readonly report: Uint8Array } | { readonly status: 'failed' }
+  >;
+  ingest: EvidenceRuntime['ingest'];
+}
+export class ToolPackRunnerError extends Error {
+  constructor(readonly reason: 'invalid' | 'cancelled' | 'execution_failed' | 'invalid_report') {
+    super(`Tool pack ${reason}`);
+    this.name = 'ToolPackRunnerError';
+  }
+}
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/u;
+const sha = /^[a-f0-9]{40}$/u;
+const hash = /^[a-f0-9]{64}$/u;
+const id = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+const version = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/u;
+const limits: Record<Format, number> = {
+  sarif: SARIF_MAX_BYTES,
+  junit: JUNIT_MAX_BYTES,
+  lcov: COVERAGE_MAX_BYTES,
+  'cobertura-xml': COVERAGE_MAX_BYTES,
+  'eslint-json': TOOL_JSON_MAX_BYTES,
+  'vitest-json': TOOL_JSON_MAX_BYTES,
+};
+
+/** Caller supplies admitted bindings, validated pack, trusted configuration and execution authority. */
+export async function runToolPackReport(
+  request: ToolPackRequest,
+  ports: ToolPackPorts,
+  signal?: AbortSignal,
+) {
+  const check = () => {
+    if (signal?.aborted) throw new ToolPackRunnerError('cancelled');
+  };
+  check();
+  const { pack, toolId, configurationRef, binding, snapshot } = request;
+  const declaration =
+    pack?.tools && Object.hasOwn(pack.tools, toolId) ? pack.tools[toolId] : undefined;
+  if (
+    pack?.schemaVersion !== 1 ||
+    typeof toolId !== 'string' ||
+    toolId.length > 64 ||
+    !id.test(toolId) ||
+    !declaration ||
+    typeof request.version !== 'string' ||
+    request.version.length > 64 ||
+    !version.test(request.version) ||
+    declaration.version !== request.version ||
+    !Object.hasOwn(limits, declaration.normalizer) ||
+    (declaration.normalizer === 'eslint-json' && toolId !== 'eslint') ||
+    (declaration.normalizer === 'vitest-json' && toolId !== 'vitest') ||
+    typeof configurationRef !== 'string' ||
+    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u.test(configurationRef) ||
+    !binding ||
+    !snapshot ||
+    !uuid.test(binding.tenantId) ||
+    !uuid.test(binding.reviewRunId) ||
+    !uuid.test(binding.artifactId) ||
+    !sha.test(binding.headSha) ||
+    snapshot.tenantId !== binding.tenantId ||
+    snapshot.reviewRunId !== binding.reviewRunId ||
+    snapshot.headSha !== binding.headSha ||
+    !uuid.test(snapshot.snapshotId) ||
+    !hash.test(snapshot.contentHash)
+  )
+    throw new ToolPackRunnerError('invalid');
+  const format = declaration.normalizer;
+  const maxReportBytes = limits[format];
+  // Snapshot all mutable inputs before yielding to the executor.
+  const admitted = Object.freeze({
+    tenantId: snapshot.tenantId,
+    reviewRunId: snapshot.reviewRunId,
+    headSha: snapshot.headSha,
+    snapshotId: snapshot.snapshotId,
+    contentHash: snapshot.contentHash,
+  });
+  const artifact = {
+    tenantId: binding.tenantId,
+    reviewRunId: binding.reviewRunId,
+    artifactId: binding.artifactId,
+    headSha: binding.headSha,
+  };
+  const changedFiles = [...indexChangedLines(request.changedFiles)].map(([path, lines]) => ({
+    path,
+    lines: lines.map(({ start, end }) => ({ start, end })),
+  }));
+  const expiresAt = request.expiresAt;
+  const selectedVersion = request.version;
+  const receipt = Object.freeze({
+    toolId,
+    version: selectedVersion,
+    normalizer: format,
+    configurationRef,
+    snapshot: admitted,
+  });
+  let result: Awaited<ReturnType<ToolPackPorts['execute']>>;
+  try {
+    result = await ports.execute(
+      Object.freeze({
+        toolId,
+        version: selectedVersion,
+        configurationRef,
+        snapshot: admitted,
+        maxReportBytes,
+      }),
+      signal,
+    );
+  } catch {
+    check();
+    throw new ToolPackRunnerError('execution_failed');
+  }
+  check();
+  if (!result || result.status !== 'succeeded') throw new ToolPackRunnerError('execution_failed');
+  if (
+    !(result.report instanceof Uint8Array) ||
+    result.report.byteLength === 0 ||
+    result.report.byteLength > maxReportBytes
+  )
+    throw new ToolPackRunnerError('invalid_report');
+  const bytes = Uint8Array.from(result.report);
+  const provenance = { toolName: toolId, toolVersion: selectedVersion, tier: 0 as const };
+  const common = { binding: artifact, expiresAt, provenance };
+  const input: IngestInput =
+    format === 'sarif'
+      ? { ...common, sarif: bytes }
+      : format === 'junit'
+        ? { ...common, report: { kind: 'junit', bytes, changedFiles } }
+        : format === 'lcov' || format === 'cobertura-xml'
+          ? { ...common, report: { kind: 'coverage', bytes, changedFiles, options: { format } } }
+          : {
+              ...common,
+              report: {
+                kind: 'tool-json',
+                bytes,
+                changedFiles,
+                options: { format, origin: 'executed' },
+              },
+            };
+  check();
+  const evidence = await ports.ingest(input, signal);
+  check();
+  return { receipt, evidence };
+}
