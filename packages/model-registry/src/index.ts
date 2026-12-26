@@ -25,3 +25,6 @@ export {
   type RouterStageDependencies,
   type RouterStageResult,
 } from './router-stage.js';
+
+export { validateIndependentVotes } from './independence.js';
+export type { IndependentVoteSelection, IndependentVendorPair } from './independence.js';
