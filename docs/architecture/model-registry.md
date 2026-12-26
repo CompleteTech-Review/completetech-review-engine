@@ -497,3 +497,12 @@ establish current existence, permissions, health, activation or suitability. Poo
 membership order is provenance and must not be used to infer fallback order. This
 validator does not select or invoke a model. Scheduled probes and actual selection
 remain open under #329.
+
+## Adapter response validation
+
+The registry snapshots the adapter's response fields and token counts before checking
+them. For a structured request it parses and validates that same text against the
+admitted schema, ignoring any adapter-supplied parsed value. Invalid output is rejected
+without a repair request. This protects structured registry invocations from an adapter
+changing its response after validation; it does not give plain-text or streaming modes
+an application semantic schema. Universal model-output schema coverage remains open.
