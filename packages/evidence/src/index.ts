@@ -59,3 +59,4 @@ export {
   type CheckAnnotationSnapshot,
   type ReconciledCheckAnnotations,
 } from './check-annotation-ingestion.js';
+export { evaluateFrontendCi } from './frontend-forge-ci.js';
