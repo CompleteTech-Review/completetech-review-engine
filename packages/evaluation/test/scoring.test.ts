@@ -254,6 +254,29 @@ describe('exact expected-finding agreement', () => {
 });
 
 describe('completed-only aggregate metrics', () => {
+  it('counts blocking and nonblocking clean workflow outcomes in the same denominator', () => {
+    const blocked = scoreEvaluationCase(
+      { ...positive, expected: [] },
+      positiveResult,
+      composeConsolidatedReview(positiveResult),
+      1,
+    );
+    const unblocked = scoreEvaluationCase(
+      clean,
+      cleanResult,
+      composeConsolidatedReview(cleanResult),
+      1,
+    );
+    expect(aggregateEvaluationScores([blocked, unblocked])).toMatchObject({
+      cleanCases: 2,
+      falseBlocks: 1,
+      falseBlockRate: 0.5,
+    });
+    expect(() => aggregateEvaluationScores([blocked, { ...unblocked, status: 'not_run' }])).toThrow(
+      EvaluationScoreError,
+    );
+  });
+
   it('reports literal observed counts, null undefined ratios and unmeasured cost', () => {
     const score = scoreEvaluationCase(
       clean,

@@ -85,6 +85,25 @@ configuration to verify the label. Reporting across agents, presets, and models
 (#410) depends on trusted identities for additional configurations in #409. The
 M1 baseline is tracked in #411.
 
+## Clean-case false-block measurement
+
+Issue #408 records that independently reviewed clean cases for all five M1
+disciplines exist in the private companion corpus. This repository does not
+contain or independently verify those cases. The mock scorer counts completed
+clean cases and their blocking workflow decisions, and reports the numerator,
+denominator and null for an empty denominator. Its synthetic result is not a
+specialist false-block rate.
+
+The supported-agent criterion remains open: the fixed executor and scorer admit
+only the mock reviewer, and the persisted case results do not retain discipline
+labels. Recorded-reference storage is not proof of execution. A supported path
+must execute the accepted cases with each intended M1 agent and configuration,
+preserve per-discipline outcomes and denominators with source, model and workflow
+provenance, and integrate validated rates into measurement and the applicable
+gate. The evaluation owners must obtain the private corpus and approved provider
+access, verify the persisted evidence and run the live measurements. The owner
+must establish any quality thresholds; this mock calculation sets none.
+
 ## Persistence and recovery
 
 Provisional migration 0041 adds FORCE-RLS corpus/run/result metadata, composite tenant keys,
