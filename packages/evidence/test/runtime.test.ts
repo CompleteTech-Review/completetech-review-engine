@@ -267,6 +267,22 @@ describe('encrypted evidence runtime with unit-only storage ports', () => {
         report: {
           kind: 'junit' as const,
           bytes: Buffer.from(
+            '<testsuites><testsuite name="preview" tests="2" failures="1"><testcase name="journey"/><testcase name="checkout"><failure message="failed"/></testcase></testsuite></testsuites>',
+          ),
+          changedFiles: [],
+        },
+        provenance: { toolName: 'playwright', toolVersion: 'synthetic', tier: 2 as const },
+        expected: {
+          format: 'junit-xml',
+          tier: 2,
+          tool: { name: 'playwright', version: 'synthetic' },
+          summary: { tests: 2, passed: 1, failed: 1 },
+        },
+      },
+      {
+        report: {
+          kind: 'junit' as const,
+          bytes: Buffer.from(
             '<testsuite><testcase name="addition" file="src/example.ts" line="7"><failure message="mismatch"/></testcase></testsuite>',
           ),
           changedFiles,
