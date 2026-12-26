@@ -59,4 +59,9 @@ export {
   type CheckAnnotationSnapshot,
   type ReconciledCheckAnnotations,
 } from './check-annotation-ingestion.js';
+export {
+  assessRaceWatchEvidence,
+  type RaceWatchLevel,
+  type RaceWatchObservation,
+} from './race-watch.js';
 export { importCleanCodeCi, type CleanCodeCiReport } from './clean-code-ci.js';
