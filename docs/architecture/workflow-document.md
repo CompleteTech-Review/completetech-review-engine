@@ -125,3 +125,26 @@ adopts the bounded component criteria above and supersedes #441's unverifiable
 original wording after independent review, protected integration and green main.
 Source reconciliation remains open under #236 and may amend this replacement
 without pretending the original was recovered.
+
+## Validation endpoint
+
+`POST /workflow-versions/validate` accepts a JSON document (up to 256 KiB) and
+requires an `x-tenant-id` UUID and an authenticated, audited `review_read` grant
+for that tenant. The header selects a target; it does not establish identity or
+permission. A missing authorization service or failed audit denies the request.
+The response provides `graphValid` for the existing document and graph parser,
+with actionable `invalid_document` errors containing paths and messages. A false
+`graphValid` also covers invalid document shape. The endpoint does not accept
+YAML; callers must parse it according to the restrictions above.
+
+This is an incomplete diagnostic: `complete` and `valid` are always false. The
+response lists unavailable tier mapping/model availability, independence,
+permissions, mandatory gates and budget policy checks. Positive per-node budget
+bounds are checked by the schema, but tenant budgets and execution semantics are
+not established by those bounds. The tier mapping store currently reads pinned
+mapping records, but the document has no mapping references and no trusted
+organization/repository/agent assignment and policy resolver is wired here.
+Connectivity is structural graph connectivity, not a live provider connection.
+The result must not authorize persistence, activation, execution or publication;
+those paths need their own trusted, current admission checks. No workflow can be
+certified valid by this endpoint until those integrations and policies exist.

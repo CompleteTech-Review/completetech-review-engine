@@ -8,6 +8,7 @@ import { registerAuthorization, type AuthorizationOptions } from './authorizatio
 import { registerStripeWebhook, type StripeEventSink } from './stripe-webhook.js';
 import { registerEvidenceUploads, type EvidenceUploadOptions } from './evidence-upload.js';
 import { registerSqliteDevelopment } from './sqlite-drafts.js';
+import { registerWorkflowValidation } from './workflow-validation.js';
 import { LOCAL_REFERENCE_INGRESS_LIMITS, type DurableIngressRuntime } from './durable-ingress.js';
 
 const SERVICE_NAME = 'completetech-review-api';
@@ -157,6 +158,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     registerAuthorization(app, options.authorization ?? (audit ? { audit } : undefined));
     if (audit) app.addHook('onClose', () => audit.close());
     if (options.evidenceUploads) registerEvidenceUploads(app, options.evidenceUploads);
+    registerWorkflowValidation(app);
   }
 
   const publicRoute = { config: { authorization: { kind: 'public' as const } } };
