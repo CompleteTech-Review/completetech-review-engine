@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateIndependentVotes } from '../src/independence.js';
+import { validateIndependentVotes } from '../src/index.js';
 
 const fingerprintA = `sha256:${'a'.repeat(64)}`;
 const fingerprintB = `sha256:${'b'.repeat(64)}`;
