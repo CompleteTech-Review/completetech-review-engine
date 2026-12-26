@@ -171,3 +171,10 @@ export {
   PerfLensResponseSchema,
   buildPerfLensPrompt,
 } from './perf-lens.js';
+
+export {
+  VISUAL_GUARD_FINDING_TYPES,
+  VisualGuardFindingSchema,
+  VisualGuardResponseSchema,
+  buildVisualGuardPrompt,
+} from './visual-guard.js';
