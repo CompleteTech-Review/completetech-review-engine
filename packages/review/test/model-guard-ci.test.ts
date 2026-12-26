@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { assessModelGuardCi } from '../src/model-guard-ci.js';
+
+const scope = { installationId: 1, repositoryId: 2, headSha: 'a'.repeat(40) };
+const finding = { id: 'finding', headSha: scope.headSha, evidenceLevel: 'model_inferred' as const };
+const observation = {
+  ...scope,
+  findingId: finding.id,
+  tool: 'promptfoo' as const,
+  tier: 1 as const,
+  source: 'test' as const,
+  outcome: 'reproduced' as const,
+  evidenceRef: 'report-1',
+};
+const input = () => ({ scope, finding, complete: true, evidence: [observation] });
+
+describe('ModelGuard CI assessment', () => {
+  it('promotes only independently matched reproductions, retaining references', () => {
+    for (const tool of ['promptfoo', 'deepeval', 'garak'] as const) {
+      for (const tier of [1, 2] as const) {
+        expect(
+          assessModelGuardCi({ ...input(), evidence: [{ ...observation, tool, tier }] }),
+        ).toMatchObject({ evidenceLevel: 'test_reproduced', evidenceRefs: ['report-1'] });
+      }
+    }
+    for (const change of [
+      { findingId: 'other' },
+      { outcome: 'passed' },
+      { outcome: 'inconclusive' },
+    ]) {
+      expect(
+        assessModelGuardCi({ ...input(), evidence: [{ ...observation, ...change }] }).evidenceLevel,
+      ).toBe('model_inferred');
+    }
+  });
+  it('uses verified runtime evidence and does not downgrade prior evidence', () => {
+    expect(
+      assessModelGuardCi({ ...input(), evidence: [{ ...observation, source: 'runtime' }] })
+        .evidenceLevel,
+    ).toBe('runtime_verified');
+    expect(
+      assessModelGuardCi({ ...input(), finding: { ...finding, evidenceLevel: 'runtime_verified' } })
+        .evidenceLevel,
+    ).toBe('runtime_verified');
+  });
+  it('rejects mismatched scope and invalid evidence before returning a result', () => {
+    for (const change of [
+      { installationId: 3 },
+      { repositoryId: 3 },
+      { headSha: 'b'.repeat(40) },
+      { tier: 0 },
+      { source: 'static' },
+      { tool: 'unknown' },
+      { evidenceRef: ' ' },
+    ]) {
+      expect(() =>
+        assessModelGuardCi({ ...input(), evidence: [{ ...observation, ...change }] }),
+      ).toThrow();
+    }
+    expect(() =>
+      assessModelGuardCi({ ...input(), finding: { ...finding, headSha: 'b'.repeat(40) } }),
+    ).toThrow();
+  });
+  it('distinguishes absent, unmatched and incomplete evidence in both outputs', () => {
+    for (const [complete, evidence, expected] of [
+      [true, [], 'No CI evidence is available'],
+      [false, [], 'CI evidence availability is unknown'],
+      [true, [{ ...observation, findingId: 'other' }], 'none reproduces this finding'],
+      [false, [observation], 'snapshot is incomplete'],
+    ] as const) {
+      const result = assessModelGuardCi({ ...input(), complete, evidence });
+      expect(result.card).toContain(expected);
+      expect(result.summary).toContain(expected);
+    }
+  });
+});
