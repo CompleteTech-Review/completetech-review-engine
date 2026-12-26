@@ -9,6 +9,12 @@ import {
   SPEC_TRACE_MAX_EVIDENCE,
   SpecTraceFindingSchema,
   buildSpecTracePrompt,
+  SIGNAL_WATCH_MAX_EVIDENCE,
+  SignalWatchFindingSchema,
+  buildSignalWatchPrompt,
+  RACE_WATCH_MAX_EVIDENCE,
+  RaceWatchFindingSchema,
+  buildRaceWatchPrompt,
   type WorkflowCompletionLedger,
   type WorkflowGraphReplay,
   type LearnedSuppression,
@@ -17,6 +23,17 @@ import {
   type DashboardSessionResponse,
   type DashboardSnapshotResponse,
 } from '../src/index.js';
+
+it('exports both watch contracts and workflow replay together', () => {
+  const context = 'ctr-shared-pr-context-v1\ncontext';
+  expect(SIGNAL_WATCH_MAX_EVIDENCE['missing-telemetry']).toBe('runtime_verified');
+  expect(RACE_WATCH_MAX_EVIDENCE).toBeDefined();
+  expect(SignalWatchFindingSchema.safeParse({}).success).toBe(false);
+  expect(RaceWatchFindingSchema.safeParse({}).success).toBe(false);
+  expect(buildSignalWatchPrompt(context)[0].content).toBe(context);
+  expect(buildRaceWatchPrompt(context)[0].content).toBe(context);
+  expect(replayWorkflowGraph).toBeTypeOf('function');
+});
 
 it('preserves the AccessFirst and dashboard contracts at the package root', () => {
   expect(ACCESS_FIRST_MAX_EVIDENCE.keyboard).toBe('test_reproduced');
