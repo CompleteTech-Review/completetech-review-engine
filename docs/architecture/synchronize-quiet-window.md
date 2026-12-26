@@ -25,3 +25,23 @@ lose a run. Revalidate authority and current head at the actual execution bounda
 the decision cannot account for a push not yet observed. The clock must be consistent
 across recovery, and configuration changes apply only to new observations. Integration
 with durable ingress and the workflow interpreter remains future work.
+
+## Replay evidence for #468
+
+The CI unit test `apps/worker/test/synchronize-window.test.ts` exercises duplicate
+and older observations and stale timers before and after release. It observes one
+release for the newest input, and rejects a conflicting same-order input. Existing
+`apps/api/test/webhook-redelivery.test.ts` covers signed delivery replays, conflicts,
+and dispatch recovery; `packages/core/test/ledger-postings.test.ts` covers comparison
+and reconciliation of reference ledger pairs. These are separate tests of separate
+components, not a joined webhook-to-review-to-debit test.
+
+The issue's end-to-end replay criterion remains open. The ingress and worker owners
+must integrate a trusted ordering source and durable, authorized run intent; the
+ledger owner must provide transactional balanced posting and reconciliation; and
+the publisher owner must provide durable review publication and uncertain-outcome
+recovery. Once those dependencies exist, the integration owners must exercise
+duplicate and out-of-order webhooks and provider callbacks, concurrent retries,
+conflicts and failures, and verify one actual review and one debit in CI. The
+synthetic mock usage event is not a debit, and the reference ledger functions do
+not persist entries. No live provider or GitHub behavior is established here.

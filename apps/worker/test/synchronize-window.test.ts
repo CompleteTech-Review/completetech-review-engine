@@ -9,6 +9,28 @@ const key = { tenant: 'tenant', repository: 'repo', pullRequest: 1 };
 const observation = (order: number, head: string, scope = key) => ({ ...scope, order, head });
 
 describe('synchronize quiet window', () => {
+  it('releases only the newest observation when older events and timers are replayed out of order', () => {
+    const older = observeSynchronize(undefined, observation(1, 'a'), 0, 10);
+    let state = observeSynchronize(older, observation(2, 'b'), 1, 10);
+    const newestTimer = state;
+    const runs = [];
+
+    for (const event of [observation(2, 'b'), observation(1, 'a'), observation(2, 'b')]) {
+      state = observeSynchronize(state, event, 5, 10);
+    }
+    expect(state).toBe(newestTimer);
+    expect(() => observeSynchronize(state, observation(2, 'conflict'), 5, 10)).toThrow();
+    for (const timer of [older, newestTimer, older, newestTimer]) {
+      const result = releaseSynchronize(state, timer, 11);
+      state = result.state;
+      if (result.run) runs.push(result.run);
+    }
+    state = observeSynchronize(state, observation(1, 'a'), 12, 10);
+    state = observeSynchronize(state, observation(2, 'b'), 12, 10);
+    expect(releaseSynchronize(state, newestTimer, 12).run).toBeUndefined();
+    expect(runs).toEqual([observation(2, 'b')]);
+  });
+
   it('moves a burst deadline and only releases the newest observation at the deadline', () => {
     const first = observeSynchronize(undefined, observation(1, 'a'), 1000);
     const second = observeSynchronize(first, observation(2, 'b'), 2000);
