@@ -435,3 +435,10 @@ export type {
   DashboardReview,
   DashboardReviewsResponse,
 } from './dashboard-api.js';
+
+export {
+  CLEAN_CODE_MAX_EVIDENCE,
+  CleanCodeFindingSchema,
+  buildCleanCodePrompt,
+  type CleanCodeFinding,
+} from './clean-code-review.js';
