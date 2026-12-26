@@ -8,7 +8,7 @@ import {
   type ProviderUsage,
 } from '@ctr/core';
 import { z } from 'zod';
-import { Operation } from './transport.js';
+import { Operation, trackOperationCleanup } from './transport.js';
 
 const SCHEMA = z.object({ verdict: z.literal('ok') });
 const MAX_OUTPUT_TOKENS = 64;
@@ -148,7 +148,11 @@ export async function probeProviderCapabilities(
       }
     } finally {
       // Close the adapter-owned request on failed contract/cancellation as well.
-      void stream.return?.().catch(() => {});
+      const closing = stream.return?.();
+      if (closing) {
+        trackOperationCleanup(operation.signal, closing);
+        void closing.catch(() => {});
+      }
     }
     if (!completed || !streamBytes || !streamedUsage) throw invalid();
     const inputTokens = invokedUsage.inputTokens + streamedUsage.inputTokens;

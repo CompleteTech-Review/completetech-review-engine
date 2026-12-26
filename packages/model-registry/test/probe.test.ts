@@ -558,6 +558,37 @@ describe('registry capability probe and health receipt', () => {
     expect(h.recordHealth).not.toHaveBeenCalled();
   });
 
+  it('keeps connection-test work pending after registry timeout until cleanup settles', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness(selection(), 100);
+      const entered = deferred<void>();
+      const blocked = deferred<void>();
+      h.setBeforeRequest(async () => {
+        entered.resolve();
+        await blocked.promise;
+      });
+      let settled = false;
+      const work = h.runtime.probeForConnectionTest(TENANT, REFERENCE);
+      void work.then(
+        () => {
+          settled = true;
+        },
+        () => {
+          settled = true;
+        },
+      );
+      await entered.promise;
+      await vi.advanceTimersByTimeAsync(100);
+      expect(settled).toBe(false);
+      blocked.resolve();
+      await expect(work).rejects.toMatchObject({ reason: 'timeout' });
+      expect(h.transport).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('rechecks a managed revocation between profile requests and never sends the second request', async () => {
     const s = selection('anthropic');
     const h = harness(s);

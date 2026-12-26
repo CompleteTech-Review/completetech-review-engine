@@ -1,5 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { events, Operation } from '../src/transport.js';
+import { events, Operation, trackProviderCleanup } from '../src/transport.js';
+
+it('tracks nested operations after their deadline has returned', async () => {
+  const controller = new AbortController();
+  const drain = trackProviderCleanup(controller.signal);
+  const parent = new Operation(controller.signal, 5000);
+  const child = new Operation(parent.signal, 5000);
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const result = child.wait(() => pending);
+  const rejected = expect(result).rejects.toBeDefined();
+  controller.abort();
+  await rejected;
+  let drained = false;
+  const done = drain().then(() => {
+    drained = true;
+  });
+  await Promise.resolve();
+  expect(drained).toBe(false);
+  finish();
+  await done;
+  expect(drained).toBe(true);
+  child.close();
+  parent.close();
+});
 
 async function framed(chunks: readonly Uint8Array[]) {
   const operation = new Operation(undefined, 5000);

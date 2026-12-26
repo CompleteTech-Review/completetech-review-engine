@@ -397,9 +397,10 @@ function openTenantDatabaseForCapability(
           throw new TenantDatabaseError('unavailable');
         }
       };
+      const pendingWork = work();
       try {
         const result = await Promise.race([
-          work(),
+          pendingWork,
           new Promise<never>((_, reject) => {
             rejectStopped = reject;
             timer = setTimeout(stop, deadlineMs);
@@ -415,6 +416,9 @@ function openTenantDatabaseForCapability(
         );
         return result;
       } catch (error) {
+        // A cancelled checkout remains queued in pg until it resolves or times out.
+        // Keep the caller's ownership until the late client has been released.
+        if (stopped && !client) await pendingWork.catch(() => {});
         reportCheckout?.('unavailable');
         observeIngressDatabase(
           options.onIngressDatabaseEvent,
