@@ -610,7 +610,13 @@ class RequiredChecksTests(unittest.TestCase):
             ),
             (
                 "    name: Core lint, typecheck, test, build\n",
-                "    name: Core lint, typecheck, test, build\n    needs: [workflow-lint]\n",
+                "    name: Core lint, typecheck, test, build\n    needs: workflow-lint\n",
+            ),
+            (
+                "    # Ubuntu 24.04 provides PostgreSQL 16 packages used by the ingress fixture.\n"
+                "    runs-on: ubuntu-24.04\n",
+                "    # Ubuntu 24.04 provides PostgreSQL 16 packages used by the ingress fixture.\n"
+                "    runs-on: ${{ fromJSON(needs.route.outputs.ctr-cpu) }}\n",
             ),
             (
                 "    name: Core lint, typecheck, test, build\n",
@@ -634,7 +640,7 @@ class RequiredChecksTests(unittest.TestCase):
             ),
             (
                 "    name: Durable ingress integration\n",
-                "    name: Durable ingress integration\n    needs: [verify-core]\n",
+                "    name: Durable ingress integration\n    needs: verify-core\n",
             ),
             ("      - name: Unit tests\n", "      - name: Unit tests\n        if: false\n"),
             ("      - name: Unit tests\n", "      - name: Unit tests\n        continue-on-error: true\n"),
@@ -700,6 +706,18 @@ class RequiredChecksTests(unittest.TestCase):
                     job["continue-on-error"] = True
                 else:
                     steps.pop()
+                self.assert_verify_workflow_rejected(workflow)
+
+    def test_verify_prerequisites_reject_routing_or_added_dependencies(self) -> None:
+        original = yaml.safe_load((self.workflows / "ci.yml").read_text())
+        for job_id in original["jobs"]["verify"]["needs"]:
+            with self.subTest(job=job_id, mutation="route dependency"):
+                workflow = copy.deepcopy(original)
+                workflow["jobs"][job_id]["needs"] = "route"
+                self.assert_verify_workflow_rejected(workflow)
+            with self.subTest(job=job_id, mutation="routed runner"):
+                workflow = copy.deepcopy(original)
+                workflow["jobs"][job_id]["runs-on"] = "${{ fromJSON(needs.route.outputs.ctr-cpu) }}"
                 self.assert_verify_workflow_rejected(workflow)
 
     def test_core_requires_review_app_permission_probe_tests(self) -> None:
@@ -1146,11 +1164,12 @@ class RequiredChecksTests(unittest.TestCase):
             ("    name: Database operator integrations\n", "    name: Database operator integrations\n    continue-on-error: true\n"),
             ("    name: Database operator integrations\n", "    name: Database operator integrations\n    strategy: {matrix: {x: [1]}}\n"),
             ("    name: Database operator integrations\n", "    name: Database operator integrations\n    uses: ./reusable.yml\n"),
-            ("    name: Database operator integrations\n", "    name: Database operator integrations\n    needs: [database-work]\n"),
+            ("    name: Database operator integrations\n", "    name: Database operator integrations\n    needs: database-work\n"),
             ("      - name: API authorization, identity and signed evidence admission\n", "      - name: API authorization, identity and signed evidence admission\n        if: false\n"),
             ("      - name: API authorization, identity and signed evidence admission\n", "      - name: API authorization, identity and signed evidence admission\n        continue-on-error: true\n"),
             ("    name: Database migrations\n", "    name: Database migrations\n    continue-on-error: true\n"),
             ("    name: Database migration execution\n", "    name: Database migration execution\n    continue-on-error: true\n"),
+            ("    name: Planner operator integration\n", "    name: Planner operator integration\n    needs: database-work\n"),
             ("    name: Planner operator integration\n", "    name: Planner operator integration\n    if: false\n"),
             ("      - name: Planner comment HTTP and owned database contract\n", "      - name: Planner comment HTTP and owned database contract\n        continue-on-error: true\n"),
             ("      - name: Run migration tests\n", "      - name: Run migration tests\n        if: false\n"),
@@ -1160,14 +1179,14 @@ class RequiredChecksTests(unittest.TestCase):
             ("    name: Owned database verification\n", "    name: Owned database verification\n    continue-on-error: true\n"),
             ("    name: Owned database verification\n", "    name: Owned database verification\n    strategy: {matrix: {x: [1]}}\n"),
             ("    name: Owned database verification\n", "    name: Owned database verification\n    uses: ./reusable.yml\n"),
-            ("    name: Owned database verification\n", "    name: Owned database verification\n    needs: [database-work]\n"),
+            ("    name: Owned database verification\n", "    name: Owned database verification\n    needs: database-work\n"),
             ("      - name: Run all seven owned PostgreSQL verification phases (shard 1/2)\n", "      - name: Run all seven owned PostgreSQL verification phases (shard 1/2)\n        if: false\n"),
             ("      - name: Run all seven owned PostgreSQL verification phases (shard 1/2)\n", "      - name: Run all seven owned PostgreSQL verification phases (shard 1/2)\n        continue-on-error: true\n"),
             ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    if: false\n"),
             ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    continue-on-error: true\n"),
             ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    strategy: {matrix: {x: [1]}}\n"),
             ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    uses: ./reusable.yml\n"),
-            ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    needs: [database-owned]\n"),
+            ("    name: Owned database verification (shard 2/2)\n", "    name: Owned database verification (shard 2/2)\n    needs: database-owned\n"),
             ("      - name: Run owned PostgreSQL verification suite (shard 2/2)\n", "      - name: Run owned PostgreSQL verification suite (shard 2/2)\n        if: false\n"),
             ("      - name: Run owned PostgreSQL verification suite (shard 2/2)\n", "      - name: Run owned PostgreSQL verification suite (shard 2/2)\n        continue-on-error: true\n"),
         ]
@@ -1185,6 +1204,18 @@ class RequiredChecksTests(unittest.TestCase):
         code, _, err = self.run_check()
         self.assertEqual(code, 1, err)
         self.assertIn("Database migrations", err)
+
+    def test_database_prerequisites_reject_routing_or_added_dependencies(self) -> None:
+        original = yaml.safe_load((self.workflows / "ci.yml").read_text())
+        for job_id in original["jobs"]["database"]["needs"]:
+            with self.subTest(job=job_id, mutation="route dependency"):
+                workflow = copy.deepcopy(original)
+                workflow["jobs"][job_id]["needs"] = "route"
+                self.assert_workflow_rejected(workflow)
+            with self.subTest(job=job_id, mutation="routed runner"):
+                workflow = copy.deepcopy(original)
+                workflow["jobs"][job_id]["runs-on"] = "${{ fromJSON(needs.route.outputs.ctr-db) }}"
+                self.assert_workflow_rejected(workflow)
 
     def test_database_shards_reject_command_and_setup_mutations(self) -> None:
         original = yaml.safe_load((self.workflows / "ci.yml").read_text())
@@ -1418,6 +1449,37 @@ class RequiredChecksTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("'Workflow lint' from ci.yml:workflow-lint: job 'workflow-lint' has an `if:` condition", err)
 
+    def test_required_producers_must_run_on_github_hosted(self) -> None:
+        for filename, job_id in (("ci.yml", "workflow-lint"), ("codeql.yml", "analyze")):
+            path = self.workflows / filename
+            original = path.read_text(encoding="utf-8")
+            for runner in (["self-hosted", "linux"], "${{ fromJSON(needs.route.outputs.ctr-cpu) }}"):
+                with self.subTest(job=job_id, runner=runner):
+                    workflow = yaml.safe_load(original)
+                    workflow["jobs"][job_id]["runs-on"] = runner
+                    path.write_text(dump_workflow(workflow), encoding="utf-8")
+                    code, _, err = self.run_check()
+                    self.assertEqual(code, 1, err)
+                    self.assertIn(f"job {job_id!r} must run on GitHub-hosted ubuntu-24.04", err)
+            path.write_text(original, encoding="utf-8")
+
+    def test_required_producers_cannot_depend_transitively_on_self_hosted(self) -> None:
+        self.edit_workflow(
+            "ci.yml",
+            self.ci_workflow_lint_name(),
+            self.ci_workflow_lint_name() + "    needs: hosted-gate\n",
+        )
+        path = self.workflows / "ci.yml"
+        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        workflow["jobs"]["hosted-gate"] = {
+            "runs-on": "ubuntu-24.04", "needs": "self-gate", "steps": [{"run": "true"}],
+        }
+        workflow["jobs"]["self-gate"] = {"runs-on": "self-hosted", "steps": [{"run": "true"}]}
+        path.write_text(dump_workflow(workflow), encoding="utf-8")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 1, err)
+        self.assertIn("'Workflow lint' from ci.yml:workflow-lint: job 'self-gate' must run on GitHub-hosted ubuntu-24.04", err)
+
     def test_push_only_workflow_does_not_satisfy_a_required_check(self) -> None:
         (self.workflows / "ci.yml").write_text(
             textwrap.dedent(
@@ -1485,7 +1547,7 @@ class RequiredChecksTests(unittest.TestCase):
         self.edit_workflow("ci.yml", self.ci_workflow_lint_name(), self.ci_workflow_lint_name() + "    needs: gate\n")
         (self.workflows / "ci.yml").write_text(
             (self.workflows / "ci.yml").read_text(encoding="utf-8")
-            + "  gate:\n    runs-on: ubuntu-latest\n    if: github.event_name == 'push'\n    steps: [{run: 'true'}]\n",
+            + "  gate:\n    runs-on: ubuntu-24.04\n    if: github.event_name == 'push'\n    steps: [{run: 'true'}]\n",
             encoding="utf-8",
         )
         code, _, err = self.run_check()
@@ -1500,7 +1562,8 @@ class RequiredChecksTests(unittest.TestCase):
 
     def test_needs_cycle_through_a_required_job_fails_for_cycle_reason(self) -> None:
         self.edit_workflow("ci.yml", self.ci_workflow_lint_name(), self.ci_workflow_lint_name() + "    needs: policy-examples\n")
-        self.edit_workflow("ci.yml", "  policy-examples:\n    name: OPA policy examples\n", "  policy-examples:\n    name: OPA policy examples\n    needs: workflow-lint\n")
+        name = "  policy-examples:\n    name: OPA policy examples\n"
+        self.edit_workflow("ci.yml", name, name + "    needs: workflow-lint\n")
         code, _, err = self.run_check()
         self.assertEqual(code, 1)
         self.assertIn("is in a needs cycle", err)
