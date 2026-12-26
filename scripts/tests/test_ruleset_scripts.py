@@ -702,6 +702,28 @@ class RequiredChecksTests(unittest.TestCase):
                     steps.pop()
                 self.assert_verify_workflow_rejected(workflow)
 
+    def test_planner_probe_step_is_required_and_exact(self) -> None:
+        original = yaml.safe_load((self.workflows / "ci.yml").read_text())
+        steps = original["jobs"]["verify-core"]["steps"]
+        index = next(i for i, step in enumerate(steps) if step["name"] == "Planner permission probe tests")
+        self.assertEqual(steps[index - 1]["name"], "Unit tests")
+        self.assertEqual(steps[index + 1]["name"], "Build")
+        code, _, err = self.run_check()
+        self.assertEqual(code, 0, err)
+        for mutation in ("remove", "command", "skip", "move"):
+            with self.subTest(mutation=mutation):
+                workflow = copy.deepcopy(original)
+                candidate = workflow["jobs"]["verify-core"]["steps"]
+                if mutation == "remove":
+                    candidate.pop(index)
+                elif mutation == "command":
+                    candidate[index]["run"] = "true"
+                elif mutation == "skip":
+                    candidate[index]["if"] = "${{ false }}"
+                else:
+                    candidate[index], candidate[index + 1] = candidate[index + 1], candidate[index]
+                self.assert_verify_workflow_rejected(workflow)
+
     def test_core_cache_rejects_broader_keys_and_restore_prefixes(self) -> None:
         original = yaml.safe_load((self.workflows / "ci.yml").read_text())
         steps = original["jobs"]["verify-core"]["steps"]
