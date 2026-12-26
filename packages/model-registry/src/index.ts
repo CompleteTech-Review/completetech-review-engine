@@ -33,3 +33,4 @@ export {
 
 export { validateIndependentVotes } from './independence.js';
 export type { IndependentVoteSelection, IndependentVendorPair } from './independence.js';
+export { validateIndependentPools, type IndependentTierPool } from './independence.js';

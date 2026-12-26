@@ -54,3 +54,66 @@ export function validateIndependentVotes(
     if (!first || !second || first.providerFingerprint === second.providerFingerprint) fail();
   }
 }
+
+/** Complete trusted candidates for one voting tier, including every selectable fallback. */
+export interface IndependentTierPool {
+  readonly tier: string;
+  readonly members: readonly Omit<IndependentVoteSelection, 'tier'>[];
+}
+
+/** Checks every possible cross-tier selection, without resolving or authorizing candidates. */
+export function validateIndependentPools(
+  pools: readonly IndependentTierPool[],
+  vendorPairs: readonly IndependentVendorPair[],
+): void {
+  const fail = (): never => {
+    throw new TypeError('Invalid independent tier pools');
+  };
+  if (
+    !Array.isArray(pools) ||
+    pools.length < 1 ||
+    pools.length > 128 ||
+    !Array.isArray(vendorPairs) ||
+    vendorPairs.length > 128
+  )
+    fail();
+  const tiers = new Map<string, Set<string>>();
+  const identities = new Map<string, string>();
+  for (const pool of pools) {
+    if (
+      !pool ||
+      !valid(pool.tier) ||
+      tiers.has(pool.tier) ||
+      !Array.isArray(pool.members) ||
+      pool.members.length < 1 ||
+      pool.members.length > 128
+    )
+      fail();
+    const providers = new Set<string>();
+    for (const member of pool.members) {
+      if (!member) fail();
+      validateIndependentVotes(
+        [
+          {
+            tier: pool.tier,
+            modelIdentity: member.modelIdentity,
+            providerFingerprint: member.providerFingerprint,
+          },
+        ],
+        [],
+      );
+      const existing = identities.get(member.modelIdentity);
+      if (existing !== undefined && existing !== pool.tier) fail();
+      identities.set(member.modelIdentity, pool.tier);
+      providers.add(member.providerFingerprint);
+    }
+    tiers.set(pool.tier, providers);
+  }
+  for (const pair of vendorPairs) {
+    if (!pair || !valid(pair.first) || !valid(pair.second) || pair.first === pair.second) fail();
+    const first = tiers.get(pair.first);
+    const second = tiers.get(pair.second);
+    if (!first || !second) fail();
+    for (const provider of first!) if (second!.has(provider)) fail();
+  }
+}
