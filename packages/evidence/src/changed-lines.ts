@@ -24,7 +24,8 @@ export type ChangeMatch = 'changed_line' | 'changed_file' | 'unchanged_file' | '
 
 export type ChangedLineIndex = ReadonlyMap<string, readonly LineRange[]>;
 
-type Reason = 'invalid_junit' | 'invalid_coverage' | 'invalid_json' | 'invalid_changed_lines';
+type Reason =
+  'invalid_junit' | 'invalid_coverage' | 'invalid_json' | 'invalid_changed_lines' | 'invalid_input';
 
 /**
  * Validates a repository-relative path. A trusted checkout root, when supplied, is
