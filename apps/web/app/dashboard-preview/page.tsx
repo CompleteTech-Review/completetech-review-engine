@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import RepositoryPolicyPreview from './repository-policy';
+import ProviderConnectionsPreview from './provider-connections';
 
 const tenants = [
   { id: 'north', name: 'North (example)' },
@@ -33,6 +34,7 @@ export default async function DashboardPreview({
       </nav>
       <p>{selected ? `Selected: ${selected.name}` : 'Select an example tenant.'}</p>
       <RepositoryPolicyPreview />
+      <ProviderConnectionsPreview />
       <Link href="/">Return home</Link>
     </main>
   );

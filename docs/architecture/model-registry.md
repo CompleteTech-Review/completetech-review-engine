@@ -615,3 +615,18 @@ audit failure and concurrency against the real store. The owner must decide scop
 inheritance, approval and admin permission policy. Until that work is complete, neither
 independence validation of edits nor auditing of changes is established. The original
 section 19 and its figures are unavailable for comparison.
+
+## Provider connection dashboard preview (Refs #648)
+
+The dashboard preview contains a simulated connection test with fixed result text
+and no credential input or display. It does not read, create, edit, delete or test
+real connections. The existing optional test route already emits only fixed results
+and rejects extra request fields; it is not wired to the dashboard or production.
+The preview does not establish either acceptance criterion for real connections.
+
+The owner must establish connection-management permissions. Engineering must build
+and authorize tenant-bound management and test integration, keep credentials in the
+trusted gateway, ensure all displayed data and failures are sanitized, and verify
+allow and deny paths, revocation and failure handling. Deployment must provide the
+trusted authorization, audit and registry wiring described above. Live provider and
+vault behavior require separate integration evidence and approved activation.
