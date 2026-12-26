@@ -138,6 +138,43 @@ describe('partial offline OpenAI-compatible codec', () => {
     });
   });
 
+  it('keeps concurrent endpoint declarations and response identities independent', async () => {
+    const first = encodeOpenAICompatibleRequest(
+      profile({ family: 'vllm', responseModel: 'first-alias', structuredOutput: 'json_object' }),
+      { ...request(), structuredOutput: { name: 'answer', schema: z.string() } },
+    );
+    const second = encodeOpenAICompatibleRequest(
+      profile({
+        family: 'ollama',
+        responseModel: 'second-alias',
+        outputTokenField: 'max_completion_tokens',
+      }),
+      request(),
+    );
+    expect(JSON.parse(first.body)).toMatchObject({
+      max_tokens: 16,
+      response_format: { type: 'json_object' },
+    });
+    expect(JSON.parse(second.body)).toHaveProperty('max_completion_tokens', 16);
+    expect(JSON.parse(second.body)).not.toHaveProperty('response_format');
+    const firstResponse = response();
+    firstResponse.model = 'first-alias';
+    firstResponse.choices[0]!.message.content = '"first"';
+    const secondResponse = response();
+    secondResponse.model = 'second-alias';
+    secondResponse.choices[0]!.message.content = '"second"';
+    const [acceptedFirst, acceptedSecond, deniedFirst, deniedSecond] = await Promise.allSettled([
+      first.decode(JSON.stringify(firstResponse)),
+      second.decode(JSON.stringify(secondResponse)),
+      first.decode(JSON.stringify({ ...firstResponse, model: secondResponse.model })),
+      second.decode(JSON.stringify({ ...secondResponse, model: firstResponse.model })),
+    ]);
+    expect(acceptedFirst).toMatchObject({ status: 'fulfilled', value: { output: 'first' } });
+    expect(acceptedSecond).toMatchObject({ status: 'fulfilled', value: { text: '"second"' } });
+    expect(deniedFirst).toMatchObject({ status: 'rejected', reason: { kind: 'output_invalid' } });
+    expect(deniedSecond).toMatchObject({ status: 'rejected', reason: { kind: 'output_invalid' } });
+  });
+
   it.each([
     { family: 'openai' },
     { outputTokenField: undefined },
