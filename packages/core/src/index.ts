@@ -512,13 +512,18 @@ export {
   ApiShieldFindingSchema,
   buildApiShieldPrompt,
 } from './api-shield-review.js';
+export {
+  FRONTEND_FORGE_MAX_EVIDENCE,
+  FrontendForgeFindingSchema,
+  FrontendForgeResponseSchema,
+  buildFrontendForgePrompt,
+} from './frontend-forge-review.js';
 
 export {
   DATA_GUARD_MAX_EVIDENCE,
   DataGuardFindingSchema,
   buildDataGuardPrompt,
 } from './data-guard-review.js';
-
 export { SELECTION_MODES, authorizeSelection, type SelectionMode } from './selection-mode.js';
 export {
   createShipReadySummary,
