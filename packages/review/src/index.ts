@@ -205,6 +205,7 @@ export {
 } from './trust-keeper.js';
 export { assessTrustKeeperCi } from './trust-keeper-ci.js';
 
+export { evaluateApiShieldCi } from './api-shield-ci.js';
 export {
   VISUAL_GUARD_FINDING_TYPES,
   VisualGuardFindingSchema,
