@@ -170,3 +170,31 @@ already started. Those requirements remain open under #282.
 
 This command requires a provisioned control binding and a trusted operator.
 Automatic delivery, bootstrap provisioning and durable retries remain under #281.
+
+## Repository identity deliveries (#283)
+
+The same operator profile accepts a signed `repository` delivery with action
+`renamed`, `transferred`, or `deleted`, an installation ID and a repository ID.
+The signed body triggers a fresh capture for the scoped installation; it does
+not authorize changes using the event's repository name, owner or action. The
+installation ID must match the provisioned control binding. Capture checks the
+configured App and account, and apply checks the revision and binding again.
+The event header and delivery ID are not covered by GitHub's body signature.
+
+On an authoritative capture, existing reconciliation updates selected repository
+names by numeric ID and removes this installation's bindings for repositories
+no longer in its scope. Historical repository rows remain. This behavior was
+already present before this change. Each affected installation must be
+reconciled separately, including any other App binding in the old tenant.
+A transferred repository remains accessible through an old binding until that
+binding is reconciled; work already started is not cancelled. A new tenant needs
+its own provisioned binding and successful capture. A missing installation in a
+delivery cannot be routed by this operator command.
+
+This is not complete identity lifecycle coverage: `installation_target` rename
+deliveries are not handled and the stored organization login is not refreshed.
+Automatic routing, retries, and timely processing are not implemented. Live
+GitHub subscription and delivery behavior and deployment provisioning remain
+unverified. Operators must reconcile affected installations; engineering must
+implement the missing account identity and delivery paths before claiming the
+issue's acceptance criteria in full.

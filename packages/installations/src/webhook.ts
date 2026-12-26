@@ -33,7 +33,7 @@ export async function reconcileSignedInstallationWebhook(
     input.secret.length > 4096 ||
     typeof input.signature !== 'string' ||
     !/^sha256=[0-9a-f]{64}$/.test(input.signature) ||
-    (input.event !== 'installation' && input.event !== 'installation_repositories')
+    !['installation', 'installation_repositories', 'repository'].includes(input.event)
   )
     throw invalid();
   const expected = createHmac('sha256', input.secret).update(input.body).digest();
@@ -51,13 +51,29 @@ export async function reconcileSignedInstallationWebhook(
     typeof value === 'number' && Number.isSafeInteger(value) && value > 0
       ? String(value)
       : undefined;
-  if (
-    !object(payload) ||
-    typeof payload.action !== 'string' ||
-    !object(payload.installation) ||
-    !object(payload.installation.account)
-  )
+  if (!object(payload) || typeof payload.action !== 'string' || !object(payload.installation))
     throw invalid();
+  const installationId = id(payload.installation.id);
+  if (!installationId) throw invalid();
+  if (input.event === 'repository') {
+    if (
+      !['renamed', 'transferred', 'deleted'].includes(payload.action) ||
+      !object(payload.repository) ||
+      !id(payload.repository.id)
+    )
+      throw invalid();
+    return reconcileInstallation(
+      control,
+      async (binding, acquireSignal) => {
+        if (binding.githubInstallationId !== installationId) throw invalid();
+        return acquire(binding, acquireSignal);
+      },
+      configuration,
+      { deliveryId: input.deliveryId },
+      signal,
+    );
+  }
+  if (!object(payload.installation.account)) throw invalid();
   if (input.event === 'installation') {
     if (!['created', 'deleted', 'suspend', 'unsuspend'].includes(payload.action)) throw invalid();
   } else {
@@ -73,7 +89,6 @@ export async function reconcileSignedInstallationWebhook(
     )
       throw invalid();
   }
-  const installationId = id(payload.installation.id);
   const accountId = id(payload.installation.account.id);
   const appId = id(payload.installation.app_id);
   if (!installationId || !accountId || !appId) throw invalid();

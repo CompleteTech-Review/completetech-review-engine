@@ -217,3 +217,80 @@ describe('signed installation repository scope trigger', () => {
     expect(p.apply).not.toHaveBeenCalled();
   });
 });
+
+describe('signed repository identity triggers', () => {
+  function delivery(action: string, installationId = 43, repositoryId: unknown = 51) {
+    const value = Buffer.from(
+      JSON.stringify({
+        action,
+        installation: { id: installationId },
+        repository: { id: repositoryId },
+      }),
+    );
+    return { ...input(value), event: 'repository' };
+  }
+
+  it.each(['renamed', 'transferred', 'deleted'])(
+    'reconciles current scope for %s',
+    async (action) => {
+      const p = setup();
+      await expect(
+        reconcileSignedInstallationWebhook(
+          p.control,
+          p.acquire,
+          { app: 'review' },
+          delivery(action),
+        ),
+      ).resolves.toEqual(result);
+      expect(p.acquire).toHaveBeenCalledOnce();
+      expect(p.apply).toHaveBeenCalledWith(
+        { deliveryId, expectedRevision: '3', expectedBinding: binding, observation },
+        expect.any(AbortSignal),
+      );
+    },
+  );
+
+  it('rejects unrelated, malformed and tampered deliveries before lookup', async () => {
+    for (const bad of [
+      delivery('created'),
+      delivery('deleted', 43, 0),
+      delivery('deleted', 43, '51'),
+      { ...delivery('deleted'), signature: 'sha256=' + '0'.repeat(64) },
+    ]) {
+      const p = setup();
+      await expect(
+        reconcileSignedInstallationWebhook(p.control, p.acquire, { app: 'review' }, bad),
+      ).rejects.toThrow();
+      expect(p.read).not.toHaveBeenCalled();
+      expect(p.apply).not.toHaveBeenCalled();
+    }
+  });
+
+  it('refuses a different installation before acquisition', async () => {
+    const p = setup();
+    await expect(
+      reconcileSignedInstallationWebhook(
+        p.control,
+        p.acquire,
+        { app: 'review' },
+        delivery('transferred', 99),
+      ),
+    ).rejects.toThrow();
+    expect(p.acquire).not.toHaveBeenCalled();
+    expect(p.apply).not.toHaveBeenCalled();
+  });
+
+  it('does not apply if current acquisition fails', async () => {
+    const p = setup();
+    p.acquire.mockRejectedValue(new Error('unavailable'));
+    await expect(
+      reconcileSignedInstallationWebhook(
+        p.control,
+        p.acquire,
+        { app: 'review' },
+        delivery('deleted'),
+      ),
+    ).rejects.toThrow();
+    expect(p.apply).not.toHaveBeenCalled();
+  });
+});
