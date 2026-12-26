@@ -590,6 +590,80 @@ test('a task configuration change misses its warm cache and preserves unrelated 
   }
 });
 
+test('review test cache invalidates when a guide or the JourneyWise schema changes', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-review-cache-'));
+  try {
+    const workspace = join(directory, 'workspace');
+    const target = join(workspace, 'packages/review');
+    const inputs = [
+      'docs/architecture/additive-router.md',
+      'docs/architecture/idempotency-keys.md',
+      'docs/architecture/offline-finding-arbitration.md',
+      'docs/evaluation/journey-wise-offline.md',
+      'schemas/specialists/agent-journey-wise.v1.json',
+    ];
+    const example = 'example result\n';
+    mkdirSync(target, { recursive: true });
+    const packageManager = JSON.parse(
+      readFileSync(join(root, 'package.json'), 'utf8'),
+    ).packageManager;
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({ name: 'review-cache-regression', private: true, packageManager }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+    copyFileSync(join(root, 'pnpm-lock.yaml'), join(workspace, 'pnpm-lock.yaml'));
+    copyFileSync(join(root, 'turbo.json'), join(workspace, 'turbo.json'));
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/review', scripts: { test: 'node probe.mjs' } }),
+    );
+    writeFileSync(
+      join(target, 'probe.mjs'),
+      `import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+for (const input of ${JSON.stringify(inputs)}) {
+  assert.equal(readFileSync('../../' + input, 'utf8'), ${JSON.stringify(example)}, input);
+}
+`,
+    );
+    for (const input of inputs) {
+      const path = join(workspace, input);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, example);
+    }
+    const init = spawnSync('git', ['init', '--quiet'], { cwd: workspace, encoding: 'utf8' });
+    assert.equal(init.status, 0, childMessage('fixture git initialization must succeed', init));
+    const add = spawnSync('git', ['add', '.'], { cwd: workspace, encoding: 'utf8' });
+    assert.equal(add.status, 0, childMessage('fixture files must be tracked', add));
+    const args = ['--cache=local:rw'];
+    const first = runTurbo(workspace, {}, args, '@ctr/review');
+    assert.equal(first.status, 0, childMessage('first review test must pass', first));
+    const warm = runTurbo(workspace, {}, args, '@ctr/review');
+    assert.equal(warm.status, 0, childMessage('unchanged review test must pass', warm));
+    assert.match(
+      warm.stdout,
+      /cache hit/,
+      childMessage('unchanged review test must use cache', warm),
+    );
+    for (const input of inputs) {
+      const path = join(workspace, input);
+      writeFileSync(path, 'edited example result\n');
+      const changed = runTurbo(workspace, {}, args, '@ctr/review');
+      assert.match(changed.stdout, /cache miss/, childMessage(`${input} must miss cache`, changed));
+      assert.equal(changed.status, 1, childMessage(`edited ${input} must fail`, changed));
+      assert.ok(
+        changed.stdout.includes(`AssertionError [ERR_ASSERTION]: ${input}`),
+        childMessage(`probe must read ${input}`, changed),
+      );
+      writeFileSync(path, example);
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('editing each manifest example invalidates the cached core test result', () => {
   const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-core-examples-'));
   try {

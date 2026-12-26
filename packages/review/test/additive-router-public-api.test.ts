@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { classifyChangedAreas, ROUTING_FLOOR_TABLE_VERSION } from '@ctr/core';
 import { evaluateAdditiveRouter, type AdditiveRouterInput } from '@ctr/core/additive-router';
 import { expect, it } from 'vitest';
@@ -184,4 +185,27 @@ it.each([
     depth: 4,
     justification: 'Check headings.',
   });
+});
+
+// Keep the handbook's runnable proposal and expected decision in sync with the public API.
+it.each([
+  { lineEnding: 'LF', newline: '\n' },
+  { lineEnding: 'CRLF', newline: '\r\n' },
+])('matches the documented synthetic example with $lineEnding line endings', ({ newline }) => {
+  const doc = readFileSync(
+    new URL('../../../docs/architecture/additive-router.md', import.meta.url),
+    'utf8',
+  ).replace(/\r?\n/g, newline);
+
+  const normalizedDoc = doc.replace(/\r\n/g, '\n');
+  const example = (name: string) => {
+    const match = normalizedDoc.match(
+      new RegExp('```json router-example-' + name + '\\n([\\s\\S]*?)\\n```'),
+    );
+    expect(match).not.toBeNull();
+    return JSON.parse(match![1]!);
+  };
+  expect(evaluateAdditiveRouter({ ...input, proposal: example('proposal') })).toEqual(
+    example('result'),
+  );
 });
