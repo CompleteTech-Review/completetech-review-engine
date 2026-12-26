@@ -1,5 +1,22 @@
 # Actions evidence upload boundary
 
+## Companion Action integration status (#612)
+
+The companion Action is maintained in a separate repository and is not present
+in this checkout. The customer-CI runner and adapter registry are also a separate
+prerequisite. This engine cannot demonstrate an Action upload on a supported
+runner or confirm that upload failures appear in its log. The Action maintainers
+need to implement and test those behaviors in the companion repository once the
+runner and upload contract are available.
+
+The existing endpoint accepts raw SARIF only, not normalized records or JUnit,
+coverage, or JSON reports. Engine normalizers for those other formats do not make
+them uploadable through this endpoint. The API tests exercise a locally signed
+SARIF upload and rejection of non-SARIF report envelopes before admission; they
+do not establish a live GitHub Actions flow. Extending the authenticated upload
+contract requires trusted format selection, head-bound changed lines where
+needed, and trusted provenance, as well as the activation controls below.
+
 The optional `registerEvidenceUploads` composition provides `POST /evidence/uploads`.
 The normal API composition leaves it unregistered unless supplied an admission
 authority and evidence runtime; direct registration without those dependencies
