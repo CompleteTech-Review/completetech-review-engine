@@ -208,3 +208,5 @@ export {
   PlatformScoutResponseSchema,
   buildPlatformScoutPrompt,
 } from './platform-scout.js';
+
+export { assessModelGuardCi } from './model-guard-ci.js';
