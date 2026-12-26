@@ -217,6 +217,7 @@ export {
   type PoolMember,
   type PoolDefinition,
   type TierMapping,
+  type TierMappingWithMembers,
 } from './model-pool-store.js';
 
 export {

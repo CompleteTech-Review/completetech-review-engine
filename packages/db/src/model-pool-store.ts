@@ -17,6 +17,9 @@ export interface TierMapping {
   readonly poolId: string;
   readonly poolVersion: number;
 }
+export interface TierMappingWithMembers extends TierMapping {
+  readonly members: readonly PoolMember[];
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const validVersion = (v: unknown): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= 2147483647;
@@ -31,7 +34,7 @@ function invalid(): never {
   throw new RegistryStoreError('invalid_input');
 }
 
-/** Trusted server metadata only. Neither method enables or selects a model. */
+/** Trusted server metadata only. These methods neither enable nor select a model. */
 export function createModelPoolStore(db: TenantDatabase) {
   async function tx<T>(
     tenant: string,
@@ -62,6 +65,52 @@ export function createModelPoolStore(db: TenantDatabase) {
     }
   }
   return Object.freeze({
+    async getTierMapping(
+      tenant: string,
+      reference: { readonly id: string; readonly version: number },
+      signal?: AbortSignal,
+    ): Promise<TierMappingWithMembers | null> {
+      if (
+        !shape(reference, ['id', 'version']) ||
+        !validId(reference.id) ||
+        !validVersion(reference.version)
+      )
+        invalid();
+      const { id, version } = reference;
+      return tx(
+        tenant,
+        async (q) => {
+          const result = await q.query<{
+            tier_key: string;
+            pool_id: string;
+            pool_version: number;
+            model_id: string;
+            model_version: number;
+          }>(
+            `SELECT t.tier_key, t.pool_id, t.pool_version, m.model_id, m.model_version
+             FROM tier_mapping_versions t
+             JOIN allowed_model_pool_members m ON m.tenant_id=t.tenant_id
+               AND m.pool_id=t.pool_id AND m.pool_version=t.pool_version
+            WHERE t.tenant_id=$1 AND t.id=$2 AND t.version=$3 ORDER BY m.ordinal`,
+            [tenant, id, version],
+          );
+          const first = result.rows[0];
+          if (!first) return null;
+          return {
+            id,
+            version,
+            tierKey: first.tier_key,
+            poolId: first.pool_id,
+            poolVersion: first.pool_version,
+            members: result.rows.map((row) => ({
+              modelId: row.model_id,
+              modelVersion: row.model_version,
+            })),
+          };
+        },
+        signal,
+      );
+    },
     async registerPool(
       tenant: string,
       value: PoolDefinition,
