@@ -165,3 +165,5 @@ export {
   type StaleReviewObservation,
   type StaleReviewPlanInput,
 } from './stale-review-plan.js';
+
+export { evaluateDocSmithCi, type DocSmithCiInput } from './docsmith-ci.js';
