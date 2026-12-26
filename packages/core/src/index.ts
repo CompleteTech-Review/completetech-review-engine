@@ -459,6 +459,13 @@ export type {
   DashboardReview,
   DashboardReviewsResponse,
 } from './dashboard-api.js';
+export {
+  POLICY_AUDIT_MAX_EVIDENCE,
+  PolicyAuditFindingSchema,
+  buildPolicyAuditPrompt,
+  buildSharedSpecialistPrefix,
+  type PolicyAuditFinding,
+} from './policy-audit.js';
 
 export {
   API_SHIELD_MAX_EVIDENCE,
