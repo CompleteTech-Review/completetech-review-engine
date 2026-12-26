@@ -2517,6 +2517,17 @@ describe.skipIf(!hasDatabase)('tenancy migrations', () => {
     await expect(
       pool.query(
         `INSERT INTO "${schema}".suppressions
+           (tenant_id, fingerprint, scope, reason, created_by, audit_event_id, expires_at,
+            created_at)
+         VALUES ($1, 'negative-infinite-created', 'fingerprint', 'Infinite created', 'moderator', $2,
+                 now() + interval '7 days', '-infinity'::timestamptz)`,
+        [tenantId, auditEventId],
+      ),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'suppressions_created_at_check' });
+
+    await expect(
+      pool.query(
+        `INSERT INTO "${schema}".suppressions
            (tenant_id, fingerprint, scope, reason, created_by, audit_event_id, expires_at)
          VALUES ($1, 'infinite', 'fingerprint', 'Infinite', 'moderator', $2,
                  'infinity'::timestamptz)`,
