@@ -36,3 +36,23 @@ without these events. Reconciliation, reservation settlement, refunds, productio
 quota and cost accounting, and complete #462 acceptance across all mock runs remain
 separate work. The migration rollback removes the trigger and function but retains
 existing immutable events; stopping admission first avoids mixed-version posting.
+
+## Acceptance evidence for #462
+
+| Criterion                             | State on main                                                             | Proof                                                                                                                                                               |
+| ------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entries are append-only               | Met. Updates, deletes and truncation are rejected by triggers.            | `ledger-append-only-contract.test.ts` (offline source contract); `ledger-schema.pg.test.ts` and `mock-ledger.test.mjs` (real PostgreSQL, owned fixture or CI only). |
+| Mock runs post reservations and usage | Met for the reserved developer fixture only. Open for other mock tenants. | `mock-ledger.test.mjs` (real PostgreSQL); the source contract test checks the fixture-only trigger shape offline.                                                   |
+
+The offline test reads the migration SQL, so it runs without PostgreSQL. It
+checks that `usage_events`, `usage_settlements`, `review_unit_quotes` and
+`credit_ledger_entries` keep row and truncate guards, and that no later migration
+drops or disables them. It checks that the posting trigger fires only from a
+committed receipt, returns untouched for any other tenant, requires an open
+reservation for the same run and uses a per-run idempotency key. It does not run
+the SQL; the PostgreSQL suites do.
+
+Posting for other mock tenants needs a provisioned reservation contract. That
+comes from reservation at admission (CTR-E14-F03-T01) and the review-unit formula
+(CTR-E14-F02-T01), not from this task. Who may receive reservations and what a
+unit costs are owner decisions and are not made here.
