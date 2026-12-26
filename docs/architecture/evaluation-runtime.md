@@ -147,3 +147,29 @@ require the same tenant, completed run, corpus, digest and stored configuration;
 a caller-supplied digest alone is not proof of configuration equality. Downgrading
 migration 0051 refuses retained reference records; disable the recording path while
 preserving evidence instead.
+
+## Local precision regression comparison
+
+The internal `comparePrecision` comparator accepts two trusted, tenant-scoped
+receipts and an optional policy `{ version: 1, maxPrecisionDecline: number }`.
+The tolerance is an absolute precision ratio difference in the range 0–1; a
+larger decline regresses, while equality at the threshold passes. With no policy,
+version 1 uses zero tolerance, preserving the runtime's existing behavior. The
+result includes the applied version and tolerance, including for incomparable
+receipts. The runtime reports this default policy with a requested baseline.
+
+Comparison requires matching corpus and configuration digests, configurations
+bound to those digests, and matching runner versions. Both runs must be completed
+and have consistent precision ratios derived from nonnegative safe-integer finding counts. Different executable digests are allowed: the
+comparison can assess a changed implementation. These checks do not authenticate
+receipts, establish tenant identity or prove execution; callers must obtain both
+receipts from their trusted tenant-scoped store. The store's existing baseline pin
+also requires a completed matching run and rejects an invalid pin. A null metric or
+incompatible receipt presented to the comparator yields `not_comparable`.
+
+The CLI flags are unchanged. When `--baseline-run-id` is supplied, JSON stdout
+includes `baseline.policy` with the applied version and tolerance, including when
+the result is `not_comparable`. This local comparison chooses no production policy
+and does not change CI checks, nightly execution or merge rules. Evaluation owners must select and version any
+production tolerance and integrate the comparator with authorized execution and
+required checks before it can block merges.
