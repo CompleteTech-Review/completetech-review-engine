@@ -485,6 +485,7 @@ export {
   ApiShieldFindingSchema,
   buildApiShieldPrompt,
 } from './api-shield-review.js';
+export { SELECTION_MODES, authorizeSelection, type SelectionMode } from './selection-mode.js';
 export { ThreatSentinelOutputSchema, type ThreatSentinelOutput } from './threat-sentinel.js';
 export { calculateSnapshotReviewUnitsV1, type ReviewQuoteDiffFile } from './review-quote.js';
 export { presentReviewQuote } from './review-quote-presentation.js';

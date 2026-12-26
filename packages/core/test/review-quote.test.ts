@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { calculateSnapshotReviewUnitsV1 } from '../src/index.js';
+import { calculateSnapshotReviewUnitsV1, type ReviewQuoteDiffFile } from '../src/index.js';
 
 describe('snapshot review unit calculation', () => {
   it('sums the admission snapshot file counts and applies the published formula', () => {
     const files = [
       { additions: 7, deletions: 1 },
       { additions: 0, deletions: 2 },
-    ];
+    ] satisfies ReviewQuoteDiffFile[];
     const quote = calculateSnapshotReviewUnitsV1(files, 2);
     expect(quote).toEqual({
       additions: 7,
