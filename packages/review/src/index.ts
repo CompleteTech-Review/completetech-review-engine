@@ -166,6 +166,7 @@ export {
   type StaleReviewPlanInput,
 } from './stale-review-plan.js';
 
+export { projectVisualGuardEvidence, type VisualGuardEvidence } from './visualguard-evidence.js';
 export {
   PERF_LENS_FINDING_TYPES,
   PerfLensResponseSchema,
