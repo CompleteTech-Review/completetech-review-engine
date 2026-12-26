@@ -461,3 +461,9 @@ export type {
 } from './dashboard-api.js';
 
 export { calculateSnapshotReviewUnitsV1, type ReviewQuoteDiffFile } from './review-quote.js';
+
+export {
+  RACE_WATCH_MAX_EVIDENCE,
+  RaceWatchFindingSchema,
+  buildRaceWatchPrompt,
+} from './race-watch-review.js';
