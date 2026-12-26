@@ -47,4 +47,22 @@ describe('stale review dismissal plan', () => {
     ])
       expect(() => planStaleReviewDismissals(input)).toThrow();
   });
+
+  it('replans against each observed head and excludes dismissed verdicts on retry', () => {
+    const later = 'c'.repeat(40);
+    const snapshot = {
+      appBotId: 10,
+      publishedReviewIds: [1, 2],
+      reviews: [review(1, 10, old, 'APPROVED'), review(2, 10, head, 'CHANGES_REQUESTED')],
+    };
+    expect(planStaleReviewDismissals({ ...snapshot, headSha: head.toUpperCase() })).toEqual([1]);
+    expect(planStaleReviewDismissals({ ...snapshot, headSha: later })).toEqual([1, 2]);
+    expect(
+      planStaleReviewDismissals({
+        ...snapshot,
+        headSha: later,
+        reviews: [review(1, 10, old, 'DISMISSED'), snapshot.reviews[1]!],
+      }),
+    ).toEqual([2]);
+  });
 });
