@@ -254,3 +254,4 @@ export {
   LocaleGuardResponseSchema,
   buildLocaleGuardPrompt,
 } from './locale-guard.js';
+export { executeOfflineLargePrReview, type OfflineLargePrSnapshot } from './large-pr-offline.js';
