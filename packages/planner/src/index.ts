@@ -11,3 +11,13 @@ export {
   PLANNER_HELP,
   PlannerInputError,
 } from './contract.js';
+export {
+  createPlanningInterviewModel,
+  type Answer,
+  type InterviewRound,
+  type PlanningInterviewModel,
+  type PlanningInterviewScope,
+  type PlanningSession,
+  type Question,
+  type SpecialistEngagement,
+} from './planning-interview.js';
