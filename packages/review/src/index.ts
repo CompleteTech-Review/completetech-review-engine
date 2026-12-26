@@ -165,3 +165,5 @@ export {
   type StaleReviewObservation,
   type StaleReviewPlanInput,
 } from './stale-review-plan.js';
+
+export { projectVisualGuardEvidence, type VisualGuardEvidence } from './visualguard-evidence.js';
