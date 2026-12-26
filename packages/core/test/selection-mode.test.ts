@@ -2,6 +2,32 @@ import { describe, expect, it } from 'vitest';
 import { authorizeSelection, SELECTION_MODES, type SelectionMode } from '../src/index.js';
 
 describe('selection mode authorization', () => {
+  const actions = [
+    'choose_preset',
+    'choose_model',
+    'customize_agent',
+    'build_workflow',
+    'advanced_configuration',
+  ] as const;
+
+  it.each(SELECTION_MODES)('isolates every action and grant in %s', (mode) => {
+    for (const action of actions) {
+      for (const grantMode of SELECTION_MODES) {
+        const grants = Object.freeze({ [grantMode]: Object.freeze([action]) });
+        expect(authorizeSelection({ mode, action, grants })).toBe(
+          mode !== 'locked' && mode === grantMode,
+        );
+        expect(grants).toEqual({ [grantMode]: [action] });
+      }
+      for (const otherAction of actions.filter((candidate) => candidate !== action)) {
+        const grants = Object.freeze({ [mode]: Object.freeze([otherAction]) });
+        expect(authorizeSelection({ mode, action, grants })).toBe(false);
+        expect(grants).toEqual({ [mode]: [otherAction] });
+      }
+      expect(authorizeSelection({ mode, action, grants: {} })).toBe(false);
+    }
+  });
+
   it.each(SELECTION_MODES)('requires an explicit grant in %s', (mode) => {
     expect(authorizeSelection({ mode, action: 'choose_model', grants: {} })).toBe(false);
     expect(
