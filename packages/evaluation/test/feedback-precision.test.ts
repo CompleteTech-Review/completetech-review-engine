@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { FeedbackPrecisionError, scoreFeedbackPrecision } from '../src/index.js';
+import {
+  FeedbackPrecisionError,
+  scoreFeedbackPrecision,
+  scoreFeedbackPrecisionSeries,
+} from '../src/index.js';
 
 const findings = [
   { findingId: 'f1', reviewRunId: 'run-1', agentId: 'dataguard' },
@@ -245,5 +249,102 @@ describe('per-agent precision from feedback signals', () => {
     fail([first, { ...first, kind: 'dismiss' }], 'idempotency_conflict');
     fail([], 'duplicate_finding', [findings[0]!, findings[0]!]);
     fail([], 'finding', [{ findingId: 'f9', reviewRunId: 'run-1', agentId: '' }]);
+  });
+});
+
+describe('feedback precision series', () => {
+  const inputs = [
+    { findingId: 'f1', reviewRunId: 'run-1', agentId: 'dataguard' },
+    { findingId: 'f2', reviewRunId: 'run-2', agentId: 'dataguard' },
+    { findingId: 'f3', reviewRunId: 'run-3', agentId: 'dataguard' },
+    { findingId: 'f4', reviewRunId: 'run-4', agentId: 'dataguard' },
+  ];
+  const runs = [
+    {
+      reviewRunId: 'run-1',
+      preset: 'fast',
+      provider: 'vendor',
+      model: 'model',
+      modelRevision: 'v1',
+    },
+    {
+      reviewRunId: 'run-2',
+      preset: 'deep',
+      provider: 'vendor',
+      model: 'model',
+      modelRevision: 'v1',
+    },
+    {
+      reviewRunId: 'run-3',
+      preset: 'fast',
+      provider: 'vendor',
+      model: 'model',
+      modelRevision: 'v2',
+    },
+  ];
+  const boundaries = ['2026-11-03T12:02:00Z', '2026-11-03T12:04:00Z'];
+  it('groups snapshots by trusted run identity, preserving reopens and missing dimensions', () => {
+    const signals = [
+      signal('f1', 'resolve', 1),
+      signal('f1', 'reopen', 3),
+      signal('f2', 'thumbs_down', 1, { reviewRunId: 'run-2' }),
+      signal('f3', 'thumbs_up', 1, { reviewRunId: 'run-3' }),
+    ];
+    const result = scoreFeedbackPrecisionSeries(inputs, signals, runs, boundaries);
+    expect(result).toHaveLength(8);
+    expect(result.filter((row) => row.preset === 'fast' && row.modelRevision === 'v1')).toEqual([
+      expect.objectContaining({ asOf: boundaries[0], accepted: 1, undetermined: 0, precision: 1 }),
+      expect.objectContaining({
+        asOf: boundaries[1],
+        accepted: 0,
+        undetermined: 1,
+        precision: null,
+      }),
+    ]);
+    expect(result.filter((row) => row.preset === null)).toHaveLength(2);
+    expect(result.filter((row) => row.preset === 'deep')[0]).toMatchObject({
+      rejected: 1,
+      precision: 0,
+    });
+    expect(result.filter((row) => row.modelRevision === 'v2')[0]).toMatchObject({ accepted: 1 });
+    expect(
+      scoreFeedbackPrecisionSeries(
+        [...inputs].reverse(),
+        [...signals].reverse(),
+        [...runs].reverse(),
+        [...boundaries].reverse(),
+      ),
+    ).toEqual(result);
+  });
+
+  it('rejects inconsistent metadata, signals, and boundaries', () => {
+    expect(() => scoreFeedbackPrecisionSeries(inputs, [], [...runs, runs[0]!], boundaries)).toThrow(
+      'duplicate_run',
+    );
+    expect(() =>
+      scoreFeedbackPrecisionSeries(
+        inputs,
+        [],
+        [{ ...runs[0]!, reviewRunId: 'unknown' }],
+        boundaries,
+      ),
+    ).toThrow('unknown_run');
+    expect(() =>
+      scoreFeedbackPrecisionSeries(
+        inputs,
+        [signal('f1', 'resolve', 1, { reviewRunId: 'run-2' })],
+        runs,
+        boundaries,
+      ),
+    ).toThrow('review_run_mismatch');
+    expect(() => scoreFeedbackPrecisionSeries(inputs, [], runs, ['bad'])).toThrow(
+      FeedbackPrecisionError,
+    );
+    expect(() =>
+      scoreFeedbackPrecisionSeries(inputs, [], [{ ...runs[0]!, modelRevision: '' }], boundaries),
+    ).toThrow('run');
+    expect(() =>
+      scoreFeedbackPrecisionSeries(inputs, [], runs, [boundaries[0]!, '2026-11-03T14:02:00+02:00']),
+    ).toThrow('duplicate_boundary');
   });
 });
