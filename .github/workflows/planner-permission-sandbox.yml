@@ -1,0 +1,70 @@
+name: Planner sandbox permissions
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-ref:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      allowed: ${{ steps.policy.outputs.allowed }}
+    steps:
+      - name: Check exact protected main ref
+        id: policy
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SOURCE_REF: ${{ github.ref }}
+          REF_PROTECTED: ${{ github.ref_protected }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = workflow_dispatch ] &&
+             [ "$SOURCE_REF" = refs/heads/main ] &&
+             [ "$REF_PROTECTED" = true ]; then
+            echo 'allowed=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'allowed=false' >> "$GITHUB_OUTPUT"
+            echo '::error::Planner sandbox probes require a manual dispatch on protected main.' >&2
+            exit 1
+          fi
+
+  planner-permissions:
+    needs: validate-ref
+    if: needs.validate-ref.outputs.allowed == 'true'
+    runs-on: ubuntu-24.04
+    environment: planner-permission-sandbox
+    timeout-minutes: 5
+    steps:
+      - name: Checkout trusted main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Probe sandbox permissions
+        env:
+          PLANNER_PRIVATE_KEY: ${{ secrets.PLANNER_PRIVATE_KEY }}
+          SANDBOX_READ_TOKEN: ${{ secrets.SANDBOX_READ_TOKEN }}
+          PLANNER_APP_ID: ${{ vars.PLANNER_APP_ID }}
+          REVIEW_APP_ID: ${{ vars.REVIEW_APP_ID }}
+          PLANNER_CLIENT_ID: ${{ vars.PLANNER_CLIENT_ID }}
+          PLANNER_INSTALLATION_ID: ${{ vars.PLANNER_INSTALLATION_ID }}
+          SANDBOX_REPOSITORY_ID: ${{ vars.SANDBOX_REPOSITORY_ID }}
+          SANDBOX_OWNER: ${{ vars.SANDBOX_OWNER }}
+          SANDBOX_REPOSITORY: ${{ vars.SANDBOX_REPOSITORY }}
+          SANDBOX_PR: ${{ vars.SANDBOX_PR }}
+        run: |
+          set -eu
+          key_file="$(mktemp "$RUNNER_TEMP/planner-key.XXXXXXXX")"
+          trap 'rm -f "$key_file"' EXIT
+          chmod 600 "$key_file"
+          printf '%s' "$PLANNER_PRIVATE_KEY" > "$key_file"
+          unset PLANNER_PRIVATE_KEY
+          PLANNER_KEY_PATH="$key_file" node scripts/planner-permission-test/live.mjs

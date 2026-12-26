@@ -94,6 +94,10 @@ VERIFY_CORE_JOB = {
         {"name": "Lint", "run": "pnpm lint"},
         {"name": "Typecheck", "run": "pnpm typecheck"},
         {"name": "Unit tests", "run": "pnpm test", "env": {"CTR_DB_CORE_PARTITION": "1"}},
+        {
+            "name": "Planner permission probe tests",
+            "run": "node --test --test-concurrency=1 scripts/planner-permission-test/probe.test.mjs scripts/planner-permission-test/workflow.test.mjs",
+        },
         {"name": "Build", "run": "pnpm build"},
         {"name": "Enforce package boundaries", "run": "pnpm boundaries"},
     ],
