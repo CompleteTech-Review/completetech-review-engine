@@ -59,3 +59,10 @@ export {
   type CheckAnnotationSnapshot,
   type ReconciledCheckAnnotations,
 } from './check-annotation-ingestion.js';
+export {
+  evaluateReleaseGuardCi,
+  type ReleaseGuardScope,
+  type ReleaseGuardTestIdentity,
+  type ReleaseGuardFinding,
+  type ReleaseGuardCiReport,
+} from './releaseguard-ci.js';
