@@ -466,6 +466,13 @@ export type {
   DashboardReviewsResponse,
 } from './dashboard-api.js';
 export {
+  INFRA_SENTRY_EVIDENCE_CEILINGS,
+  INFRA_SENTRY_PROMPT,
+  InfraSentryFindingTypeSchema,
+  InfraSentryFindingSchema,
+  type InfraSentryFinding,
+} from './infra-sentry-review.js';
+export {
   SUPPLY_SHIELD_MAX_EVIDENCE,
   SUPPLY_SHIELD_INSTRUCTIONS,
   SupplyShieldFindingSchema,
