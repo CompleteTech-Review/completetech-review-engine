@@ -445,3 +445,9 @@ export type {
   DashboardReview,
   DashboardReviewsResponse,
 } from './dashboard-api.js';
+
+export {
+  API_SHIELD_MAX_EVIDENCE,
+  ApiShieldFindingSchema,
+  buildApiShieldPrompt,
+} from './api-shield-review.js';
