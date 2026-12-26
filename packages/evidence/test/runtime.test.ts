@@ -429,6 +429,48 @@ describe('encrypted evidence runtime with unit-only storage ports', () => {
     }
   });
 
+  it('normalizes Tier 1 test and coverage reports before storage and rejects malformed reports without effects', async () => {
+    const cases = [
+      {
+        args: ['junit', 'changes.json'],
+        bytes: Buffer.from('<testsuite><testcase name="a"><failure/></testcase></testsuite>'),
+        expected: { format: 'junit-xml', tier: 1, summary: { tests: 1, failed: 1 } },
+      },
+      {
+        args: ['lcov', 'changes.json'],
+        bytes: Buffer.from('SF:src/example.ts\nDA:7,0\nend_of_record\n'),
+        expected: { format: 'lcov', tier: 1, summary: { changedLinesUncovered: 1 } },
+      },
+    ];
+    for (const { args, bytes, expected } of cases) {
+      const selection = selectIngest(args);
+      if (selection.kind === 'sarif') throw new Error('wrong selection');
+      const changedFiles = [{ path: 'src/example.ts', lines: [{ start: 7, end: 7 }] }];
+      const tool = { ...provenance, tier: 1 as const };
+      const state = harness();
+      const report = selectedReport(selection, bytes, changedFiles);
+      await state.runtime.ingest({ binding, expiresAt, provenance: tool, report });
+      const url = await state.runtime.issueDownload(binding);
+      const plaintext = await state.runtime.download(url, binding);
+      expect(JSON.parse(Buffer.from(plaintext).toString())).toMatchObject({
+        schemaVersion: 1,
+        sourceDigest: digest(bytes),
+        ...expected,
+      });
+      plaintext.fill(0);
+
+      const refused = harness();
+      const invalid = selectedReport(selection, Buffer.from('invalid report'), changedFiles);
+      await expect(
+        refused.runtime.ingest({ binding, expiresAt, provenance: tool, report: invalid }),
+      ).rejects.toMatchObject({ reason: 'invalid' });
+      expect(refused.metadata.reserve).not.toHaveBeenCalled();
+      expect(refused.keyService.generate).not.toHaveBeenCalled();
+      expect(refused.objectStore.read).not.toHaveBeenCalled();
+      expect(refused.objectStore.putIfAbsent).not.toHaveBeenCalled();
+    }
+  });
+
   it('rejects a report selected with the wrong parser before reserving storage', async () => {
     const state = harness();
     await expect(
