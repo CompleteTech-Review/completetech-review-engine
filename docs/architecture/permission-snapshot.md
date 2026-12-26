@@ -72,7 +72,15 @@ HTTPS origin. Both responses carry `Cache-Control: no-store`.
 
 Repository review reads retain their independent live GitHub check. A ready
 snapshot for one tenant cannot establish eligibility for another tenant.
-The dashboard tenant switcher remains tracked under #632.
+The dashboard tenant switcher remains tracked under #632. The current value
+contains repository bindings for exactly one tenant; it is not a list of tenant
+memberships and cannot authorize a switch. The identity cookie and database
+session are also bound to that tenant. The identity service test exercises a
+ready snapshot against another tenant's read and refresh routes: both are denied
+and the attempted refresh leaves the original snapshot intact. This is boundary
+evidence, not a tenant switcher. A switcher still needs a separately authorized
+cross-tenant eligibility source and a server-side transition that checks the
+target's current membership and permissions without weakening tenant isolation.
 
 ## Rollout and rollback
 
