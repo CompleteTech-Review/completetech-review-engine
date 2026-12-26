@@ -225,3 +225,8 @@ export {
   PlatformScoutResponseSchema,
   buildPlatformScoutPrompt,
 } from './platform-scout.js';
+
+export {
+  evaluateRecoveryGuardEvidence,
+  recoveryGuardCiEvidenceText,
+} from './recovery-guard-evidence.js';
