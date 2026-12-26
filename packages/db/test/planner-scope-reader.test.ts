@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { readPlannerScope } from '../src/planner-scope-reader.js';
+import { readPlannerScope } from '../src/index.js';
 import type { TenantDatabase, TenantQueries } from '../src/tenant-database.js';
 import { plannerHash, startPlannerFixture } from './support/planner-fixture.js';
 
