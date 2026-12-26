@@ -25,3 +25,8 @@ export {
   type RouterStageDependencies,
   type RouterStageResult,
 } from './router-stage.js';
+export {
+  validateModelAliases,
+  type ModelAliasRequirement,
+  type AvailableAliasModel,
+} from './alias-validation.js';

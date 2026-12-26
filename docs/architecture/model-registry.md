@@ -523,3 +523,24 @@ admitted schema, ignoring any adapter-supplied parsed value. Invalid output is r
 without a repair request. This protects structured registry invocations from an adapter
 changing its response after validation; it does not give plain-text or streaming modes
 an application semantic schema. Universal model-output schema coverage remains open.
+
+### Explicit alias and capability validation (Refs #337)
+
+`validateModelAliases` checks a caller-supplied list of alias requirements against
+an explicit snapshot of available aliases and their model capability profiles.
+It rejects missing aliases, missing named capabilities, duplicate aliases, and
+malformed or ambiguous input. Its immutable result contains only alias and model
+names. An empty requirement list is valid; the caller must derive the complete
+requirements for the workflow. The function does not select from pools or infer
+fallback order. It has no side effects and does not authorize model use.
+
+The snapshot must be obtained by trusted code for the authenticated tenant and
+actual workflow, and kept current through activation. Existing tier mapping
+readback is metadata, not such a snapshot or an authorization decision. There is
+no workflow activation integration or effective organization/repository/agent
+mapping policy in this repository, so this function alone does not block real
+activation. Engineering must integrate it into an authorized, atomic activation
+boundary and recheck changes to availability, and the owner must establish the
+missing mapping and approval policy described above. Registry invocation gates,
+including current provider reviews, remain independently required. Original spec
+sections 9, 10 and 26 remain unavailable for comparison.
