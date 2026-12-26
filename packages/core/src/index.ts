@@ -581,3 +581,9 @@ export {
 } from './model-guard.js';
 
 export { prepareRepositoryPolicyEdit } from './repository-policy-edit.js';
+
+export {
+  RECOVERY_GUARD_MAX_EVIDENCE,
+  RecoveryGuardFindingSchema,
+  buildRecoveryGuardPrompt,
+} from './recovery-guard-review.js';
