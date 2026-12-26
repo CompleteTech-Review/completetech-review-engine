@@ -445,3 +445,9 @@ export type {
   DashboardReview,
   DashboardReviewsResponse,
 } from './dashboard-api.js';
+
+export {
+  DATA_GUARD_MAX_EVIDENCE,
+  DataGuardFindingSchema,
+  buildDataGuardPrompt,
+} from './data-guard-review.js';
