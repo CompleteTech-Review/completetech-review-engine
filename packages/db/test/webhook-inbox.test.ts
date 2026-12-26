@@ -2019,6 +2019,39 @@ describe.skipIf(!enabled)('durable webhook inbox with restricted PostgreSQL role
     ).toBe(0);
   });
 
+  it('rejects suspension in the tenant transaction after resolving a webhook route', async () => {
+    const binding = bindings[0]!;
+    const value = record(binding);
+    const route = await metadata.resolve(value.app, value.appId, value.installationId);
+    expect(route).toEqual({ tenantId: binding.tenantId, installationId: binding.installationId });
+    // Reuse the route read before suspension so accept reaches the tenant transaction.
+    const inboxWithResolvedRoute = createWebhookInbox(database, {
+      ...metadata,
+      resolve: async () => route,
+    });
+    const outboxCountSql = `SELECT count(*)::int FROM "${schema}".webhook_outbox WHERE installation_id=$1`;
+    const before = await fixture.admin.query(outboxCountSql, [binding.installationId]);
+    await fixture.admin.query(
+      `UPDATE "${schema}".installations SET suspended_at=now() WHERE id=$1`,
+      [binding.installationId],
+    );
+    try {
+      expect(await inboxWithResolvedRoute.accept(value)).toEqual({ kind: 'unmapped' });
+      const deliveries = await fixture.admin.query(
+        `SELECT id FROM "${schema}".webhook_deliveries WHERE app_slug=$1 AND delivery_guid=$2::uuid`,
+        [value.app, value.deliveryId],
+      );
+      const after = await fixture.admin.query(outboxCountSql, [binding.installationId]);
+      expect(deliveries.rowCount).toBe(0);
+      expect(after.rows).toEqual(before.rows);
+    } finally {
+      await fixture.admin.query(
+        `UPDATE "${schema}".installations SET suspended_at=NULL WHERE id=$1`,
+        [binding.installationId],
+      );
+    }
+  });
+
   it('prevents broad-DML runtime credentials from creating or changing trusted routing identity', async () => {
     const binding = bindings[0]!;
     const unboundRepository = randomUUID();

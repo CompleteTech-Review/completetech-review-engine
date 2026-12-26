@@ -766,7 +766,7 @@ describe.skipIf(!enabled)('identity store with real restricted PostgreSQL roles'
     }
   }, 30_000);
 
-  it('reads bounded review metadata only after current role/org/app/session and remote identity checks', async () => {
+  it('denies review metadata on suspension with a current permission snapshot and checks identity', async () => {
     const store = fixture.store(),
       input = await makeSession();
     await store.createSession(input);
@@ -797,6 +797,20 @@ describe.skipIf(!enabled)('identity store with real restricted PostgreSQL roles'
       allowed: true,
       reviews: [{ id: seeded.runId, headSha: seeded.headSha, status: 'admitted', decision: null }],
     });
+    // Keep the permission snapshot current; only installation suspension changes.
+    await fixture.admin.query(
+      `UPDATE "${fixture.schema}".installations SET suspended_at=statement_timestamp() WHERE id=$1`,
+      [fixture.installationA],
+    );
+    try {
+      expect(await store.reviews(request)).toEqual({ allowed: false, reviews: [] });
+    } finally {
+      await fixture.admin.query(
+        `UPDATE "${fixture.schema}".installations SET suspended_at=NULL WHERE id=$1`,
+        [fixture.installationA],
+      );
+    }
+    expect((await store.reviews(request)).allowed).toBe(true);
     // An earlier authorization cannot survive a failed subsequent refresh.
     const nextRefresh = await store.beginPermissionRefresh!(scope);
     expect(await store.reviews(request)).toEqual({ allowed: false, reviews: [] });

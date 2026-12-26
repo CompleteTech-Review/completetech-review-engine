@@ -5,7 +5,7 @@ import { startSnapshotAdmissionFixture } from './support/snapshot-admission-fixt
 
 const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
 describe.runIf(enabled)('evidence upload admission', () => {
-  it('checks authority, consumes replay atomically and shares quota across replicas', async () => {
+  it('denies a valid upload on suspension, consumes replay and shares quota', async () => {
     const f = await startSnapshotAdmissionFixture();
     const password = randomUUID();
     let stores: ReturnType<typeof openEvidenceUploadAdmissionStore>[] = [];
@@ -87,6 +87,20 @@ describe.runIf(enabled)('evidence upload admission', () => {
         reviewRunId: run,
         artifactId: randomUUID(),
       };
+      // An otherwise valid upload is denied solely while its installation is suspended.
+      await f.postgres.admin.query(
+        `UPDATE ${table('installations')} SET suspended_at=now() WHERE id=$1`,
+        [b.installationId],
+      );
+      expect((await stores[0]!.authorizeAndConsume(input)).status).toBe('denied');
+      await f.postgres.admin.query(
+        `UPDATE ${table('installations')} SET suspended_at=NULL WHERE id=$1`,
+        [b.installationId],
+      );
+      expect((await stores[0]!.authorizeAndConsume(input)).status).toBe('accepted');
+      await ownerQuery(`DELETE FROM ${table('evidence_upload_receipts')} WHERE tenant_id=$1`, [
+        b.tenantId,
+      ]);
       const cancelled = new AbortController();
       cancelled.abort();
       await expect(stores[0]!.authorizeAndConsume(input, cancelled.signal)).rejects.toThrow();

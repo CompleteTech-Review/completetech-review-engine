@@ -120,7 +120,13 @@ class DatabasePartitionTests(unittest.TestCase):
     def test_owned_gate_is_an_unconditional_prerequisite(self):
         parsed = yaml.safe_load(TEXT)['jobs']
         first_owned, second_owned = parsed['database-owned'], parsed['database-owned-2']
-        self.assertEqual(first_owned['steps'][:-2], second_owned['steps'][:-2])
+        first_steps, second_steps = first_owned['steps'], second_owned['steps']
+        self.assertEqual(first_steps[:-3], second_steps[:-2])
+        self.assertEqual(first_steps[-2], {
+            'name': 'Require installation suspension proofs to pass',
+            'env': {'CTR_TEST_PG_BINDIR': '/usr/lib/postgresql/16/bin'},
+            'run': 'pnpm --filter @ctr/db exec tsx test/support/run-installation-proofs.ts',
+        })
         self.assertEqual(first_owned['env'], {'NODE_COMPILE_CACHE': '/tmp/ctr-node-compile-cache'})
         self.assertEqual(second_owned['env'], {'NODE_COMPILE_CACHE': '/tmp/ctr-node-compile-cache'})
         expected_artifacts = {
@@ -140,9 +146,10 @@ class DatabasePartitionTests(unittest.TestCase):
                 self.assertIn('sudo apt-get install -y postgresql-16 postgresql-contrib util-linux', owned)
                 self.assertIn('CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin', owned)
                 self.assertIn('pnpm --filter @ctr/db^... -r build', owned)
+                verify_step = parsed[job_id]['steps'][-3 if index == 1 else -2]
                 self.assertIn(
                     f'pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification" --shard {index}/2',
-                    owned,
+                    verify_step['run'],
                 )
                 self.assertNotIn('continue-on-error:', owned)
                 # Failure evidence is auxiliary. Every preceding setup/verification step

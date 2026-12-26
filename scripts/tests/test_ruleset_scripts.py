@@ -1300,7 +1300,7 @@ class RequiredChecksTests(unittest.TestCase):
             ):
                 with self.subTest(job=job_id, key=key, value=value):
                     change(lambda job: job.update({key: value}))
-            verify_step = -2  # The failure archive follows the owned verification suite.
+            verify_step = -3 if job_id == "database-owned" else -2
             for command in (
                 'install -d -m 700 "$RUNNER_TEMP/owned-db-verification"\n'
                 'pnpm --filter @ctr/db verify:owned --temp-root /tmp --archive-dir "$RUNNER_TEMP/owned-db-verification"\n',
@@ -1332,6 +1332,19 @@ class RequiredChecksTests(unittest.TestCase):
                 for mutation, edit in enumerate(edits):
                     with self.subTest(job=job_id, step=step["name"], mutation=mutation):
                         change(edit)
+
+    def test_owned_database_requires_suspension_proofs_after_shard_one_verification(self) -> None:
+        workflow = yaml.safe_load((self.workflows / "ci.yml").read_text())
+        code, _, err = self.run_check()
+        self.assertEqual(code, 0, err)
+        first = workflow["jobs"]["database-owned"]["steps"]
+        second = workflow["jobs"]["database-owned-2"]["steps"]
+        proof = first.pop(-2)
+        second.insert(-1, proof)
+        self.assert_workflow_rejected(workflow)
+        second.pop(-2)
+        first.insert(-2, proof)
+        self.assert_workflow_rejected(workflow)
 
     def test_owned_database_failure_archive_is_exact(self) -> None:
         path = self.workflows / "ci.yml"

@@ -3,6 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it, vi } from 'vitest';
 import { openCommitSnapshotStore } from '../src/commit-snapshot-store.js';
 import {
+  openReviewExecutionStore,
+  ReviewExecutionStoreError,
+} from '../src/review-execution-store.js';
+import {
   createSharedContextArtifactRepository,
   type SharedContextEnvelope,
 } from '../src/shared-context-artifact-store.js';
@@ -13,9 +17,12 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 const head = 'a'.repeat(40);
 
 describe.runIf(enabled)('encrypted shared context repository', () => {
-  it('serializes concurrent creators, retains ciphertext and retries after failure', async () => {
+  it('denies execution and first shared context creation after suspension and retries safely', async () => {
     const f = await startSnapshotAdmissionFixture();
     try {
+      await f.postgres.admin.query(
+        `GRANT SELECT ON ${f.table('review_execution_evidence')} TO snapshot_admission_service`,
+      );
       for (const table of ['context_snapshots', 'shared_context_artifacts'])
         await f.postgres.admin.query(
           `GRANT SELECT, INSERT ON ${f.table(table)} TO snapshot_admission_service`,
@@ -106,6 +113,66 @@ describe.runIf(enabled)('encrypted shared context repository', () => {
         '2099-01-01T00:00:00.000Z',
       );
       const runKey = { tenantId: b.tenantId, runId: admitted.runId };
+      // The same admitted capture must be rechecked by both stores after revocation.
+      await f.postgres.admin.query(
+        `UPDATE ${f.table('installations')} SET suspended_at=now() WHERE id=$1`,
+        [b.installationId],
+      );
+      const createAfterSuspension = vi.fn(async () => artifact);
+      await expect(repo.getOrCreate(runKey, createAfterSuspension)).rejects.toThrow(
+        'Shared context store unavailable',
+      );
+      expect(createAfterSuspension).toHaveBeenCalledTimes(1);
+      for (const table of ['context_snapshots', 'shared_context_artifacts']) {
+        const rows = await f.postgres.admin.query(
+          `SELECT 1 FROM ${f.table(table)} WHERE review_run_id=$1`,
+          [admitted.runId],
+        );
+        expect(rows.rowCount).toBe(0);
+      }
+      let executionReason: string | undefined;
+      const execution = openReviewExecutionStore({
+        ...f.database,
+        transaction(tenantId, operation, signal) {
+          return f.database.transaction(
+            tenantId,
+            async (q) => {
+              try {
+                return await operation(q);
+              } catch (error) {
+                if (error instanceof ReviewExecutionStoreError) executionReason = error.reason;
+                throw error;
+              }
+            },
+            signal,
+          );
+        },
+      });
+      const execute = vi.fn(async () => {
+        throw new Error('execution reached');
+      });
+      const executionRequest = {
+        tenantId: b.tenantId,
+        runId: admitted.runId,
+        expectedHeadSha: head,
+        expectedRepository: `${b.owner}/${b.repo}`,
+        expectedPullRequestNumber: 7,
+        configuration: {
+          mode: 'mock' as const,
+          model: 'ctr-mock/heuristic-v1',
+          configurationVersion: 'mock-v1',
+          timeoutMs: 1000,
+        } as const,
+      };
+      await expect(execution.run(executionRequest, execute)).rejects.toThrow();
+      expect(executionReason).toBe('conflict');
+      expect(execute).not.toHaveBeenCalled();
+      await f.postgres.admin.query(
+        `UPDATE ${f.table('installations')} SET suspended_at=NULL WHERE id=$1`,
+        [b.installationId],
+      );
+      await expect(execution.run(executionRequest, execute)).rejects.toThrow();
+      expect(execute).toHaveBeenCalledTimes(1);
       const failure = new Error('source unavailable');
       await expect(
         repo.getOrCreate(runKey, async () => {

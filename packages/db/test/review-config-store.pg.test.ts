@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { openCommitSnapshotStore } from '../src/commit-snapshot-store.js';
 import { openReviewConfigStore } from '../src/review-config-store.js';
+import { TenantDatabaseError } from '../src/tenant-database.js';
 import { startSnapshotAdmissionFixture } from './support/snapshot-admission-fixture.js';
 
 const enabled = Boolean(process.env['DB_TESTS_REQUIRED'] || process.env['CTR_FIXTURE_TESTS']);
@@ -10,10 +11,11 @@ const head = 'a'.repeat(40),
   blobSha = 'd'.repeat(40);
 
 describe.runIf(enabled)('review configuration store on PostgreSQL 16', () => {
-  it('binds an admitted capture once, isolates tenants, and safely retries', async () => {
+  it('binds an admitted capture once and rejects suspension even with an active Planner installation', async () => {
     const f = await startSnapshotAdmissionFixture();
     try {
       const a = await f.seedBinding();
+      const planner = await f.seedBinding({ tenantId: a.tenantId, app: 'planner' });
       for (const table of ['repository_config_snapshots', 'review_execution_evidence'])
         await f.postgres.admin.query(
           `GRANT SELECT, INSERT ON ${f.table(table)} TO snapshot_admission_service`,
@@ -67,15 +69,27 @@ describe.runIf(enabled)('review configuration store on PostgreSQL 16', () => {
         snapshotId: receipt.snapshotId,
         bound: null,
       });
+      const value = {
+        ...inspected,
+        blobSha,
+        configuration: { schemaVersion: 1 as const, agents: ['reviewer'] },
+      };
       await expect(store.inspect({ ...key, tenantId: randomUUID() })).rejects.toThrow();
       // A suspension can land while the worker fetches the pinned blob.
       await f.postgres.admin.query(
         `UPDATE ${f.table('installations')} SET suspended_at=now() WHERE id=$1`,
         [a.installationId],
       );
-      await expect(
-        store.bind(key, { ...inspected, blobSha, configuration: { schemaVersion: 1 } }),
-      ).rejects.toThrow();
+      const activePlanner = await f.postgres.admin.query(
+        `SELECT id FROM ${f.table('installations')} WHERE tenant_id=$1 AND id=$2 AND app_namespace='planner' AND suspended_at IS NULL`,
+        [a.tenantId, planner.installationId],
+      );
+      expect(activePlanner.rowCount).toBe(1);
+      for (const operation of [() => store.inspect(key), () => store.bind(key, value)]) {
+        const result = operation();
+        await expect(result).rejects.toBeInstanceOf(TenantDatabaseError);
+        await expect(result).rejects.toHaveProperty('reason', 'unavailable');
+      }
       await f.postgres.admin.query(
         `UPDATE ${f.table('installations')} SET suspended_at=NULL WHERE id=$1`,
         [a.installationId],
@@ -100,11 +114,6 @@ describe.runIf(enabled)('review configuration store on PostgreSQL 16', () => {
         `UPDATE ${f.table('review_runs')} SET status='admitted' WHERE tenant_id=$1 AND id=$2`,
         [a.tenantId, receipt.runId],
       );
-      const value = {
-        ...inspected,
-        blobSha,
-        configuration: { schemaVersion: 1 as const, agents: ['reviewer'] },
-      };
       const [first, second] = await Promise.all([store.bind(key, value), store.bind(key, value)]);
       expect(first).toEqual(second);
       expect(first.bound.configId).toMatch(/^[0-9a-f-]{36}$/);
