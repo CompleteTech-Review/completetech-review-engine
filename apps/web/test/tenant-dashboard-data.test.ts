@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type {
+  DashboardSessionResponse,
+  DashboardSnapshotResponse,
+  DashboardReviewsResponse,
+} from '@ctr/core';
 import {
   parseReviews,
   parseSession,
@@ -19,7 +24,7 @@ const ready = {
       fullName: 'owner/repo',
     },
   ],
-};
+} satisfies DashboardSnapshotResponse;
 
 describe('tenant dashboard response validation', () => {
   it('accepts a current snapshot including a verified empty list', () => {
@@ -141,4 +146,25 @@ it('validates review routing without inventing missing metadata', () => {
     ).toBeNull();
   }
   expect(parseReviews({ reviews: [review, review] })).toBeNull();
+});
+
+it('accepts responses shaped by the shared dashboard contract', () => {
+  const session = {
+    tenantId: tenant,
+    user: { id: '123', login: 'person' },
+    csrf: 'a'.repeat(43),
+  } satisfies DashboardSessionResponse;
+  const reviews = {
+    reviews: [
+      {
+        id: '30000000-0000-4000-8000-000000000001',
+        headSha: 'a'.repeat(40),
+        status: 'completed',
+        decision: null,
+      },
+    ],
+  } satisfies DashboardReviewsResponse;
+  expect(parseSession(session, tenant)).toEqual(session);
+  expect(parseSnapshot(ready, now)?.repositories).toEqual(ready.repositories);
+  expect(parseReviews(reviews)).toEqual(reviews.reviews);
 });

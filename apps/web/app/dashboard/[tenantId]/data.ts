@@ -1,17 +1,18 @@
-import type { PassiveRoutingRecord } from '@ctr/core';
+import type {
+  DashboardSessionResponse,
+  DashboardSnapshotResponse,
+  DashboardReview,
+  PassiveRoutingRecord,
+} from '@ctr/core';
 
 export const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
-type Session = {
-  tenantId: string;
-  user: { id: string; login: string };
-  csrf: string;
-};
+type Session = DashboardSessionResponse;
 export type Snapshot = {
   deadline: number;
   wallDeadline: number;
   expiresAtMs: number;
-  repositories: { repositoryId: string; fullName: string }[];
+  repositories: Extract<DashboardSnapshotResponse, { state: 'ready' }>['repositories'][number][];
 };
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -102,13 +103,7 @@ export function parseSnapshot(
   };
 }
 
-export type Review = {
-  id: string;
-  headSha: string;
-  status: string;
-  decision: string | null;
-  routing?: PassiveRoutingRecord | null;
-};
+export type Review = DashboardReview;
 const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const keys = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every(text) && new Set(v).size === v.length;
