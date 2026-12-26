@@ -33,6 +33,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/schemas/**",
+        "$TURBO_ROOT$/docs/examples/cleancode-manifest-v1.json",
         "$TURBO_ROOT$/docs/examples/workflow-document-v1.json",
         "$TURBO_ROOT$/docs/schemas/workflow-document-v1.schema.json",
         "$TURBO_ROOT$/planning/manifest.json",

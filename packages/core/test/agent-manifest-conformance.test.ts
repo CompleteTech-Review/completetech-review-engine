@@ -33,6 +33,26 @@ function put(directory: string, name: string, value: unknown): void {
 }
 
 describe('illustrative V1 manifest inventory', () => {
+  it('keeps the passive CleanCode example valid and aligned with canonical evidence tiers', () => {
+    const illustrative = JSON.parse(
+      readFileSync(
+        new URL('../../../docs/examples/cleancode-manifest-v1.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    const canonical = JSON.parse(
+      readFileSync(
+        new URL('../../../schemas/specialists/agent-clean-code.v1.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    expect(validators.schema(illustrative)).toBe(true);
+    expect(AgentManifestV1Schema.safeParse(illustrative).success).toBe(true);
+    expect(illustrative.evidenceByTier).toEqual(canonical.evidenceByTier);
+    expect(illustrative.scope).toContain('schemas/specialists/agent-clean-code.v1.json');
+    expect(illustrative.scope).toContain('platform-controlled ESLint configuration');
+    expect(illustrative.scope).toContain('Sonar results imported from customer CI');
+  });
   it('discovers and validates every direct illustrative example with the published schema and parser', () => {
     const names = validateInventory(examplesPath, exampleNames, validators);
     expect(names).toContain('agent-dedicated.v1.json');
@@ -278,6 +298,26 @@ describe('illustrative V1 manifest inventory', () => {
       expect(() => validateInventory(dir, ['agent-invalid.v1.json'], validators)).toThrow(
         'agent-invalid.v1.json: invalid manifest',
       );
+    });
+  });
+  it('inspects validated entries in order and does not inspect invalid manifests', () => {
+    withInventory((dir) => {
+      put(dir, 'agent-b.v1.json', example);
+      put(dir, 'agent-a.v1.json', example);
+      const seen: Array<[string, unknown]> = [];
+      validateInventory(dir, ['agent-b.v1.json', 'agent-a.v1.json'], validators, (name, value) => {
+        seen.push([name, value]);
+      });
+      expect(seen).toEqual([
+        ['agent-a.v1.json', example],
+        ['agent-b.v1.json', example],
+      ]);
+      put(dir, 'agent-a.v1.json', {});
+      expect(() =>
+        validateInventory(dir, ['agent-a.v1.json', 'agent-b.v1.json'], validators, () => {
+          throw new Error('inspected invalid manifest');
+        }),
+      ).toThrow('agent-a.v1.json: invalid manifest');
     });
   });
   it('inspects each validated inventory entry with its original name and value', () => {
