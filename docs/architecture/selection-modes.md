@@ -25,3 +25,10 @@ must integrate and test enforcement at actual entry points once policy, tier map
 and approved catalog authority are available. Until then this function does not
 establish that any deployed mode enforces admin controls or that all sensitive
 operations are denied by default.
+
+The core selection-mode test exercises every mode and action against matching,
+missing, other-mode and other-action grants, including locked mode, and checks
+that the decision leaves grants unchanged. The existing CI unit-test job runs it
+through `pnpm test` and the core package's Vitest test discovery. These tests prove
+only the local decision contract; they do not demonstrate enforcement at a user
+entry point or a live CI run.
