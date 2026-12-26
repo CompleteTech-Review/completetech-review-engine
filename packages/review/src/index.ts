@@ -177,6 +177,8 @@ export {
 } from './result-history.js';
 export { createSnapshotRetrieval } from './snapshot-retrieval.js';
 
+export { createMergeGroupCheckReporter } from './merge-group-check.js';
+
 export { evaluateDocSmithCi, type DocSmithCiInput } from './docsmith-ci.js';
 export { projectVisualGuardEvidence, type VisualGuardEvidence } from './visualguard-evidence.js';
 export {

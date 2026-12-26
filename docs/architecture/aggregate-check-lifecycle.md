@@ -22,4 +22,6 @@ The aggregate check is one app-owned check run named `CompleteTech Review` (`AGG
 - The name. The issue text says `Multi-Agent Code Review`; the code and the publisher contract use `CompleteTech Review`. The `@ctr/github-app` README records that as superseded. Only the owner can confirm that.
 - Live GitHub. All tests use synthetic keys and an in-memory or loopback transport. None shows that a real installation accepts these writes.
 - Durable send intent, leases, restart reconciliation, wiring into a worker or the pipeline, and serving the dashboard page behind authorization are separate work.
-- Merge-group reporting and per-agent checks belong to other issues. Annotation batches are available separately through the GitHub client; they are not yet wired into this lifecycle.
+- The offline [merge-group reporter](merge-group-check.md) reuses completed PR results. Runtime integration remains open.
+- The GitHub client supports annotation batches. This lifecycle does not send them.
+- Per-agent checks are separate work.
