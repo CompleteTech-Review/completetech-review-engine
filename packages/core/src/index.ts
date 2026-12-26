@@ -435,6 +435,12 @@ export {
 } from './spec-trace-review.js';
 
 export {
+  ACCESS_FIRST_MAX_EVIDENCE,
+  AccessFirstFindingSchema,
+  accessFirstPrompt,
+} from './access-first.js';
+
+export {
   createLearnedSuppression,
   matchLearnedSuppression,
   type LearnedSuppression,
