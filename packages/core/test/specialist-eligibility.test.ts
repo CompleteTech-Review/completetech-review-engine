@@ -17,6 +17,27 @@ const pair = [
 ];
 
 describe('specialist fusion eligibility', () => {
+  it('documents the existing DataSteward fusion gate and its runtime inputs', () => {
+    const doc = readFileSync(
+      fileURLToPath(
+        new URL('../../../docs/architecture/datasteward-manifest-example.md', import.meta.url),
+      ),
+      'utf8',
+    ).replace(/\s+/g, ' ');
+    expect(doc).toContain('[specialist eligibility](specialist-eligibility.md)');
+    expect(doc).toContain('`evaluateSpecialistFusion`');
+    expect(doc).toMatch(/trusted risk class/);
+    expect(doc).toMatch(/complete mandatory.{0,20}list/);
+    expect(doc).toMatch(/use the result/);
+    expect(doc).not.toMatch(/future implementation must define and apply/);
+
+    const candidates = projections.filter(({ key }) => ['data-steward', 'doc-smith'].includes(key));
+    expect(candidates).toHaveLength(2);
+    expect(evaluateSpecialistFusion(candidates, [], 'low').allowed).toBe(true);
+    expect(evaluateSpecialistFusion(candidates, [], 'high').allowed).toBe(false);
+    expect(evaluateSpecialistFusion(candidates, ['data-steward'], 'low').allowed).toBe(false);
+  });
+
   it('checks every real manifest across risk and mandatory conditions', () => {
     expect(projections).toHaveLength(30);
     for (const agent of projections) {
