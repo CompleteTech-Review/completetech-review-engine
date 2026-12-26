@@ -66,8 +66,9 @@ publication and latency unknown. These numbers cannot be joined into one trace.
 
 ## Outstanding adoption
 
-The inventory proving every alert links to a runbook and a defined on-call
-rotation remain open for [#712](https://github.com/CompleteTech-Review/completetech-review-engine/issues/712).
+The [source alert inventory and proposed rotation](alerting-on-call.md) document
+the checked-in alarm and an unadopted response model. Live alert inventory, routing
+and an adopted on-call rotation remain open for [#712](https://github.com/CompleteTech-Review/completetech-review-engine/issues/712).
 Production collector coverage, probes and first-review receipt evidence remain
 unverified. [#711](https://github.com/CompleteTech-Review/completetech-review-engine/issues/711)
 tracks the upstream SLO work. Confirm ownership and alert mappings with the
