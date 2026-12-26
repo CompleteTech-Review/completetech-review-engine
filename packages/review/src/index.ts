@@ -164,3 +164,5 @@ export {
   type StaleReviewObservation,
   type StaleReviewPlanInput,
 } from './stale-review-plan.js';
+
+export { createMergeGroupCheckReporter } from './merge-group-check.js';
