@@ -254,3 +254,11 @@ export {
   LocaleGuardResponseSchema,
   buildLocaleGuardPrompt,
 } from './locale-guard.js';
+
+export { createPerAgentChecks } from './per-agent-check.js';
+export type {
+  PerAgentCheckCreateRequest,
+  PerAgentCheckWriter,
+  PerAgentCheckOptions,
+  CreatedAgentCheck,
+} from './per-agent-check.js';

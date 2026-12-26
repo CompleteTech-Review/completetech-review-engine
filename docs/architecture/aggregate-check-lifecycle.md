@@ -24,4 +24,10 @@ The aggregate check is one app-owned check run named `CompleteTech Review` (`AGG
 - Durable send intent, leases, restart reconciliation, wiring into a worker or the pipeline, and serving the dashboard page behind authorization are separate work.
 - The offline [merge-group reporter](merge-group-check.md) reuses completed PR results. Runtime integration remains open.
 - The GitHub client supports annotation batches. This lifecycle does not send them.
-- Per-agent checks are separate work.
+- Per-agent creation is described below; subsequent lifecycle updates are separate work.
+
+## Per-agent check creation
+
+`createPerAgentChecks` creates queued checks through the same check-run client only when `enabled` is explicitly true. It uses completed specialist results, matching the existing offline preview; skipped, missing and failed results produce no checks. Each check has the run's head and dashboard URL and a distinct agent name and external ID. The checks have no conclusion at creation. The caller supplies trusted results and a repository-bound writer.
+
+The creation object rejects duplicate or malformed identities before writing and permits one attempt. It records confirmed creates and exposes the agent whose create has an uncertain outcome; reconcile that outcome before a new attempt. This is an offline building block: durable intent, cross-process coordination, lifecycle updates and worker integration remain for maintainers, and live GitHub behavior remains untested. The aggregate check remains the merge gate.
