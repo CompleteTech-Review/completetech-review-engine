@@ -25,8 +25,10 @@ bot modes through the public API in the normal review package test suite.
 This pure helper requires a trusted caller to provide prevalidated and size-limited input,
 including the proposal, eligibility list and floor facts. It does not impose resource
 ceilings or establish the provenance of those facts. The current worker executes a fixed
-mock reviewer and does not consume this operation. Trusted admission, live provider
-invocation, per-run durable recording and review presentation remain open;
+mock reviewer and does not consume this operation. An [opt-in router stage](router-stage.md) can persist a receipt for trusted
+synthetic callers, and the [tenant dashboard](dashboard-routing.md) can display
+a recorded decision. Live provider invocation and recording for every review
+remain open;
 [#352](https://github.com/CompleteTech-Review/completetech-review-engine/issues/352)
 tracks the full record. The original source import remains open under
 [#236](https://github.com/CompleteTech-Review/completetech-review-engine/issues/236).
@@ -41,3 +43,49 @@ the computed decision. Schema parsing and the typed helper enforce the same inva
 
 This snapshot requires trusted, bounded inputs and complete mandatory policy facts. It
 leaves authorization, durable storage, presentation and model invocation to the caller.
+
+## Synthetic example
+
+The public API fixture classifies `docs/formatting.md`, matches a `docs/**`
+condition for `handbook-editor`, and requires `style-guide-reviewer` through
+policy. With floor depth `2`, the eligible keys are `doc-smith`,
+`heading-editor`, and `word-wrap-editor`. This proposal repeats an eligible
+editor and includes an ineligible editor:
+
+```json router-example-proposal
+{
+  "additionalAgents": [
+    "word-wrap-editor",
+    "example-editor",
+    "heading-editor",
+    "doc-smith",
+    "heading-editor"
+  ],
+  "depth": 4,
+  "justification": "  Check headings and line wrapping.  "
+}
+```
+
+The result retains all floor agents, adds only eligible agents, and trims the
+justification:
+
+```json router-example-result
+{
+  "tableVersion": "ctr-routing-floor-v1",
+  "mandatoryAgents": ["doc-smith", "handbook-editor", "style-guide-reviewer"],
+  "selectedAgents": [
+    "doc-smith",
+    "handbook-editor",
+    "heading-editor",
+    "style-guide-reviewer",
+    "word-wrap-editor"
+  ],
+  "depth": 4,
+  "justification": "Check headings and line wrapping."
+}
+```
+
+A depth `0` proposal without additions retains the floor and depth `2`; a
+valid justification is still recorded. These examples and invalid proposals
+are covered by the [public API fixture](../../packages/review/test/additive-router-public-api.test.ts),
+and the seeded suite exercises floor preservation.
