@@ -134,6 +134,34 @@ describe('illustrative V1 manifest inventory', () => {
       );
     });
   });
+  it('inspects validated examples while enforcing the expected inventory', () => {
+    withInventory((dir) => {
+      put(dir, 'agent-a.v1.json', example);
+      const inspected: Array<[string, unknown]> = [];
+      const inspect = (name: string, value: unknown) => inspected.push([name, value]);
+      expect(() =>
+        validateInventory(dir, ['agent-a.v1.json', 'agent-b.v1.json'], validators, inspect),
+      ).toThrow('missing [agent-b.v1.json]');
+      expect(inspected).toEqual([]);
+      expect(validateInventory(dir, ['agent-a.v1.json'], validators, inspect)).toEqual([
+        'agent-a.v1.json',
+      ]);
+      expect(inspected).toEqual([['agent-a.v1.json', example]]);
+    });
+  });
+  it('does not inspect an unexpected replacement for a missing expected manifest', () => {
+    withInventory((dir) => {
+      put(dir, 'agent-a.v1.json', example);
+      put(dir, 'agent-extra.v1.json', example);
+      const inspected: string[] = [];
+      expect(() =>
+        validateInventory(dir, ['agent-a.v1.json', 'agent-b.v1.json'], validators, (name) => {
+          inspected.push(name);
+        }),
+      ).toThrow('missing [agent-b.v1.json]; unexpected [agent-extra.v1.json]');
+      expect(inspected).toEqual([]);
+    });
+  });
   it('inspects validated expected manifests and propagates inspection failures', () => {
     withInventory((dir) => {
       const name = 'agent-example.v1.json';
