@@ -1,0 +1,105 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { assessScaleArchitectEvidence } from '../src/scale-architect-evidence.js';
+
+const scope = { installationId: 1, repositoryId: 2, headSha: 'a'.repeat(40) };
+const finding = { id: 'finding-1', headSha: scope.headSha, evidenceLevel: 'static_tool' as const };
+const item = {
+  ...scope,
+  findingId: finding.id,
+  tool: 'k6-stress',
+  tier: 1,
+  outcome: 'reproduced',
+  source: 'test',
+  evidenceLevel: 'test_reproduced',
+  evidenceRef: 'report-1',
+};
+const assess = (evidence: unknown[], complete = true) =>
+  assessScaleArchitectEvidence({ scope, finding, evidence, complete });
+
+describe('ScaleArchitect CI evidence', () => {
+  it('accepts declared tools and only elevates matching reproduced results', () => {
+    const manifest = JSON.parse(
+      readFileSync(
+        new URL('../../../schemas/specialists/agent-scale-architect.v1.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { evidenceByTier: Record<string, string[]> };
+    for (const tool of ['k6-stress', 'toxiproxy', 'broker-diagnostics']) {
+      expect(manifest.evidenceByTier['1']).toContain(tool);
+      expect(assess([{ ...item, tool }])).toMatchObject({
+        evidenceLevel: 'test_reproduced',
+        evidenceRefs: ['report-1'],
+      });
+      expect(
+        assess([{ ...item, tool, tier: 2, source: 'runtime', evidenceLevel: 'runtime_verified' }])
+          .evidenceLevel,
+      ).toBe('runtime_verified');
+    }
+    for (const change of [
+      { findingId: 'another' },
+      { outcome: 'passed' },
+      { outcome: 'inconclusive' },
+    ]) {
+      expect(assess([{ ...item, ...change }])).toMatchObject({
+        evidenceLevel: 'static_tool',
+        evidenceRefs: [],
+      });
+    }
+  });
+  it('uses the strongest matching level and deduplicates references', () => {
+    const runtime = {
+      ...item,
+      source: 'runtime',
+      evidenceLevel: 'runtime_verified',
+      evidenceRef: 'report-2',
+    };
+    expect(assess([runtime, item, item])).toMatchObject({
+      evidenceLevel: 'runtime_verified',
+      evidenceRefs: ['report-1', 'report-2'],
+    });
+  });
+  it('rejects mismatched scope and invalid or untrusted levels', () => {
+    for (const change of [
+      { installationId: 3 },
+      { repositoryId: 3 },
+      { headSha: 'b'.repeat(40) },
+      { tier: 0 },
+      { tool: 'other' },
+      { source: 'test', evidenceLevel: 'runtime_verified' },
+      { source: 'static_tool', evidenceLevel: 'test_reproduced' },
+      { evidenceRef: '' },
+    ]) {
+      expect(() => assess([{ ...item, ...change }])).toThrow();
+    }
+    expect(() =>
+      assessScaleArchitectEvidence({
+        scope,
+        finding: { ...finding, headSha: 'b'.repeat(40) },
+        evidence: [],
+        complete: true,
+      }),
+    ).toThrow();
+    expect(() =>
+      assessScaleArchitectEvidence({
+        scope,
+        finding: { ...finding, evidenceLevel: 'runtime_verified' },
+        evidence: [],
+        complete: true,
+      }),
+    ).toThrow();
+  });
+  it('distinguishes no evidence, incomplete snapshots, and unrelated evidence in both outputs', () => {
+    for (const [items, complete, text] of [
+      [[], true, 'No CI evidence'],
+      [[], false, 'unknown'],
+      [[{ ...item, findingId: 'other' }], true, 'none reproduces'],
+      [[item], true, 'Matching CI evidence'],
+    ] as const) {
+      const result = assess([...items], complete);
+      expect(result.card).toContain(text);
+      expect(result.summary).toContain(text);
+      if (!complete) expect(result.card).toContain('incomplete');
+    }
+  });
+});
