@@ -9,6 +9,40 @@ authorization and parameters. Issue #895 requires separate evidence of
 persistence, poison-message transfer and an alert reaching people. Issue #292
 also remains open, including persistence before acknowledgement and load evidence.
 
+## Acceptance evidence for issue #895
+
+The queue selection is already made in ADR 0008. The repository contains the
+`@ctr/queue` adapter, the source and DLQ module, and the alarm wiring described
+below. The local contract in `packages/queue/test/contract.test.ts` exercises
+client recreation, visibility, deletion, poison-message transfer and redrive
+against a local SQS service. Client recreation is not a service restart, and a
+local emulator does not establish AWS durability or delivery of an alert.
+
+The issue's recorded LocalStack 4.2.0 host-mode investigation reported a passing
+contract test but did not demonstrate persistence across a service restart: the
+synthetic queue was absent after restart with persistence requested. This was an
+earlier investigation, not a result reproduced by this document. Both issue
+acceptance criteria remain open pending deployed evidence.
+
+For acceptance, the deployment owner must identify the account, region, isolated
+environment and approved alert destination; the platform maintainer must deploy
+and review the queue, redrive policy, alarm, access and notification configuration.
+In an authorized environment, the operator should record sanitized evidence that:
+
+1. A synthetic reference accepted by the source queue remains available after a
+   consumer restart and can be processed and acknowledged; distinguish consumer
+   restart from any service-level durability evidence and document the scope.
+2. A controlled poison reference reaches the DLQ after the configured receive
+   limit, the alarm enters ALARM, and the approved recipient actually receives
+   the notification. Record the configured evaluation and missing-data policy.
+3. An authorized operator recovers or removes the synthetic reference using the
+   approved procedure, verifies the outcome and monitors alarm recovery. Record
+   duplicates and processing results without exposing message contents.
+
+The owner and operator must decide the authorized test window and retention and
+recovery procedure before this exercise. These checks do not substitute for the
+ingress persistence, acknowledgement and load acceptance owned by issue #292.
+
 ## Deployment inputs and boundaries
 
 A future deployment root must supply an isolated environment identifier and queue
