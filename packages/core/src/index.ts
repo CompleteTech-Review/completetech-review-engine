@@ -505,6 +505,11 @@ export {
 } from './signal-watch-review.js';
 
 export {
+  RESILIENCE_GUARD_MAX_EVIDENCE,
+  ResilienceGuardFindingSchema,
+  buildResilienceGuardPrompt,
+} from './resilience-guard-review.js';
+export {
   RACE_WATCH_MAX_EVIDENCE,
   RaceWatchFindingSchema,
   buildRaceWatchPrompt,
