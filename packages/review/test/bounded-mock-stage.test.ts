@@ -153,6 +153,29 @@ describe('bounded shared mock stage', () => {
     expect(observed.workers.every((worker) => worker.threadId === -1)).toBe(true);
   });
 
+  it('keeps a timed-out execution from affecting another concurrent execution', async () => {
+    const [timed, completed] = await Promise.all([
+      executeMockStage(input(), 1),
+      executeMockStage({ ...input(), headSha: 'b'.repeat(40) }, 10000),
+    ]);
+    expect(timed).toMatchObject({
+      executionStatus: 'timed_out',
+      decision: 'incomplete',
+      headSha: 'a'.repeat(40),
+      evidence: { reason: 'deadline_exceeded' },
+    });
+    expect(timed.evidence.result).toBeUndefined();
+    expect(timed.evidence.publication).toBeUndefined();
+    expect(completed).toMatchObject({
+      executionStatus: 'completed',
+      decision: 'non_blocking',
+      headSha: 'b'.repeat(40),
+      evidence: { publication: { dryRun: true, writes: [] } },
+    });
+    expect(observed.workers).toHaveLength(2);
+    expect(observed.workers.every((worker) => worker.threadId === -1)).toBe(true);
+  }, 15000);
+
   it('rejects already cancelled or invalid-budget work without starting native workers', async () => {
     const controller = new AbortController();
     controller.abort();
