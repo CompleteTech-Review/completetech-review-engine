@@ -497,3 +497,25 @@ establish current existence, permissions, health, activation or suitability. Poo
 membership order is provenance and must not be used to infer fallback order. This
 validator does not select or invoke a model. Scheduled probes and actual selection
 remain open under #329.
+
+## Optional connection-test HTTP boundary
+
+`POST /provider-connections/test` is registered only when trusted server
+composition supplies `providerConnectionTest`. It takes `x-tenant-id` and an
+exact `{ "modelId": "<uuid>", "modelVersion": 1 }` body. The existing session
+and audit gate runs first. The deployment's dedicated authorization port must
+verify current identity, CSRF protection and the caller's explicit permission
+for that tenant and model; a session alone is insufficient. Its probe port must
+call the tenant-scoped `RegistryRuntime.probe`, preserving the registry, endpoint,
+credential and terms gates above. Neither port may be chosen by the request.
+The route limits concurrency and duration and returns only `status: passed` or a
+fixed error, never provider receipts or diagnostics. Passing means the selected
+adapter's bounded profile passed, not that legal terms or live vendor conformance
+are established. A timed-out request can still have an in-flight remote operation;
+ports must honor cancellation.
+
+No production composition or connection-management grant is provided here.
+An owner must establish the permission policy and deployment must implement the
+authorization and registry wiring before enabling this route. Customer vault
+integration remains separate work. Existing mock and synthetic tests do not
+establish live provider behavior.

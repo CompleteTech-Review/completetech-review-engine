@@ -1,5 +1,9 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { RuntimeMeasurements } from '@ctr/observability';
+import {
+  registerProviderConnectionTest,
+  type ProviderConnectionTestPorts,
+} from './provider-connection-test.js';
 import { registerApiTelemetry } from './telemetry.js';
 import type { RuntimeConfig } from '@ctr/config';
 import { registerWebhookIngress } from './webhook-ingress.js';
@@ -29,6 +33,7 @@ export interface BuildAppOptions {
   readonly sqliteDevelopment?: { readonly databasePath: string };
   readonly telemetry?: RuntimeMeasurements;
   readonly authorization?: AuthorizationOptions;
+  readonly providerConnectionTest?: ProviderConnectionTestPorts;
   /** Server-constructed durable runtime; absent means webhook acceptance stays unavailable. */
   readonly durableIngress?: Pick<DurableIngressRuntime, 'acceptance' | 'close'>;
   /**
@@ -61,6 +66,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       options.config.DATABASE_URL !== undefined ||
       options.telemetry ||
       options.authorization ||
+      options.providerConnectionTest ||
       options.durableIngress ||
       options.paymentEvents ||
       options.evidenceUploads)
@@ -157,6 +163,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     registerAuthorization(app, options.authorization ?? (audit ? { audit } : undefined));
     if (audit) app.addHook('onClose', () => audit.close());
     if (options.evidenceUploads) registerEvidenceUploads(app, options.evidenceUploads);
+    if (options.providerConnectionTest)
+      registerProviderConnectionTest(app, options.providerConnectionTest);
   }
 
   const publicRoute = { config: { authorization: { kind: 'public' as const } } };
