@@ -434,6 +434,11 @@ export {
   buildSpecTracePrompt,
 } from './spec-trace-review.js';
 
+export {
+  createLearnedSuppression,
+  matchLearnedSuppression,
+  type LearnedSuppression,
+} from './learned-suppression.js';
 export type {
   DashboardSessionResponse,
   DashboardSnapshotResponse,
