@@ -565,3 +565,5 @@ export {
   buildModelGuardPrompt,
   type ModelGuardFinding,
 } from './model-guard.js';
+
+export { prepareRepositoryPolicyEdit } from './repository-policy-edit.js';

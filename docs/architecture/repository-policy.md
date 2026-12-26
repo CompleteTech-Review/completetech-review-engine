@@ -67,3 +67,22 @@ setting came from a file or server, and the current repository schema does not
 cover models or risk. A production view needs an authorized repository-scoped
 read API and trusted effective values, source information and inherited constraints
 for all displayed settings. No policy editing or preview of changes is provided.
+
+## Edit preparation
+
+`prepareRepositoryPolicyEdit` is an offline preparation step for a proposed full
+configuration. It requires the user to choose `pull-request` or `server-override`
+and rejects a choice absent from the caller-supplied allowed modes. It validates
+against the existing schema and inherited tighten-only policy. It neither decides
+which modes are permitted nor authorizes the caller. The allowed modes, inherited
+layers and source version must come from trusted, repository-scoped server state;
+client-supplied values are not authority. The source version passed to this helper
+is provenance supplied by the caller, not proof of a current base branch.
+
+No dashboard edit, PR creation, override storage or edit audit is wired here.
+A production implementation needs the authorized policy view, a policy defining
+available edit modes, scoped write authorization, durable audit and write adapters,
+plus concurrency and failure handling that avoids unaudited changes. It must bind
+PR changes to the trusted base configuration and preserve CTR-REQ-023: a review
+never uses its own PR-head configuration. Override conflict semantics are tracked
+separately under `CTR-E17-F08-T02`. This preparation is not an applied or audited edit.
