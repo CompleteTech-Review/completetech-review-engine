@@ -23,3 +23,16 @@ formula needs an approved preset-to-factor mapping. Ledger integration needs to
 retain the formula version, inputs, and result together so completed runs retain
 their recorded units when the mapping or formula changes. The quote endpoint and
 its display are tracked by #465 and #878.
+
+## Acceptance evidence and remaining work
+
+| Criterion                                      | Evidence already on main                                                                                                                                                                     | Remaining boundary                                                                                                                                                                                                                                                              |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deterministic and published                    | The v1 function and examples above specify the arithmetic; its unit tests cover repeatability, invalid inputs and safe-integer boundaries.                                                   | The owner must approve the preset-to-factor mapping; customer-facing publication is tracked by #878.                                                                                                                                                                            |
+| Never changed retroactively for completed runs | The calculation returns an immutable, detached v1 snapshot. Migration 0052 makes stored quote units and formula versions append-only; `ledger-schema.pg.test.ts` checks the database guards. | A frozen in-memory object and an optional run reference do not establish durable historical pricing. The quote and admission integration owners must retain the original inputs, version and result for each run and read those records rather than recalculate completed runs. |
+
+Future formula changes must use a new version and leave v1 semantics and historical
+records intact. The quote table does not currently store the diff counts or depth
+factor, and no production path here binds a calculation to every completed run.
+This criterion therefore remains open until the integration is implemented and
+verified, including a completed-run test across a formula or mapping change.
