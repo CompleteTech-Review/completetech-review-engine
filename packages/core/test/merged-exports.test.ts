@@ -1,11 +1,20 @@
 import { expect, expectTypeOf, it } from 'vitest';
 import {
   ACCESS_FIRST_MAX_EVIDENCE,
+  ApiShieldFindingSchema,
+  PolicyAuditFindingSchema,
+  buildApiShieldPrompt,
+  buildPolicyAuditPrompt,
   AccessFirstFindingSchema,
   accessFirstPrompt,
   createLearnedSuppression,
+  evaluateAccessFirstCi,
+  calculateSnapshotReviewUnitsV1,
   matchLearnedSuppression,
   replayWorkflowGraph,
+  RACE_WATCH_MAX_EVIDENCE,
+  RaceWatchFindingSchema,
+  buildRaceWatchPrompt,
   SPEC_TRACE_MAX_EVIDENCE,
   SpecTraceFindingSchema,
   buildSpecTracePrompt,
@@ -48,6 +57,19 @@ it('keeps learned suppression available alongside AccessFirst at the package roo
   expect(createLearnedSuppression).toBeTypeOf('function');
   expect(matchLearnedSuppression).toBeTypeOf('function');
   expectTypeOf(createLearnedSuppression).returns.toEqualTypeOf<LearnedSuppression>();
+});
+
+it('exports both AccessFirst CI evaluation and snapshot review quotes', () => {
+  expect(evaluateAccessFirstCi).toBeTypeOf('function');
+  expect(calculateSnapshotReviewUnitsV1).toBeTypeOf('function');
+});
+
+it('exports APIShield and PolicyAudit alongside AccessFirst CI', () => {
+  expect(evaluateAccessFirstCi).toBeTypeOf('function');
+  expect(buildApiShieldPrompt).toBeTypeOf('function');
+  expect(buildPolicyAuditPrompt).toBeTypeOf('function');
+  expect(ApiShieldFindingSchema.safeParse({}).success).toBe(false);
+  expect(PolicyAuditFindingSchema.safeParse({}).success).toBe(false);
 });
 
 it('exposes workflow replay and dashboard contracts together', () => {
@@ -102,4 +124,12 @@ it('exports workflow replay alongside AccessFirst with the public ledger and res
   expect(accessFirstPrompt).toBeTypeOf('function');
   expectTypeOf(replayWorkflowGraph).parameter(2).toEqualTypeOf<WorkflowCompletionLedger>();
   expectTypeOf(replayWorkflowGraph).returns.toEqualTypeOf<WorkflowGraphReplay>();
+});
+
+it('exports AccessFirst CI alongside RaceWatch and workflow replay', () => {
+  expect(evaluateAccessFirstCi).toBeTypeOf('function');
+  expect(RACE_WATCH_MAX_EVIDENCE.deadlock).toBe('model_inferred');
+  expect(RaceWatchFindingSchema.safeParse({}).success).toBe(false);
+  expect(buildRaceWatchPrompt).toBeTypeOf('function');
+  expect(replayWorkflowGraph).toBeTypeOf('function');
 });

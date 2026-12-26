@@ -445,6 +445,12 @@ export {
   AccessFirstFindingSchema,
   accessFirstPrompt,
 } from './access-first.js';
+export {
+  evaluateAccessFirstCi,
+  type AccessFirstCiScope,
+  type AccessFirstCiFinding,
+  type AccessFirstCiEvidence,
+} from './access-first-ci.js';
 
 export {
   createLearnedSuppression,
