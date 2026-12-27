@@ -7,7 +7,7 @@ supply findings. The function validates the gate and findings, preserves complet
 findings in stage order, and does not mutate its inputs. Repeating it with the same
 snapshot and gate gives the same result.
 
-Findings from AccessFirst, APIShield, CleanCode, CostWise, DataGuard,
+Findings from AccessFirst, APIShield, ArchGuard, CleanCode, CostWise, DataGuard,
 DataSteward, DocSmith, FrontendForge, InfraSentry, ModelGuard, PipelineGuard,
 PolicyAudit, RaceWatch, RecoveryGuard, ReleaseGuard, ResilienceGuard,
 SignalWatch, SpecTrace, SupplyShield and TestPilot use their specialist schemas.

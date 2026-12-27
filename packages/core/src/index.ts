@@ -496,6 +496,12 @@ export {
 } from './policy-audit.js';
 
 export {
+  ARCH_GUARD_FINDING_MAX_EVIDENCE,
+  ArchGuardFindingSchema,
+  type ArchGuardFinding,
+} from './arch-guard-review.js';
+
+export {
   PIPELINE_GUARD_EVIDENCE_CEILINGS,
   PipelineGuardFindingSchema,
   type PipelineGuardFinding,

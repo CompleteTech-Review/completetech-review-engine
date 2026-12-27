@@ -3,6 +3,7 @@ import * as core from '@ctr/core';
 import {
   AccessFirstFindingSchema,
   ApiShieldFindingSchema,
+  ArchGuardFindingSchema,
   CleanCodeFindingSchema,
   CostWiseFindingSchema,
   DataGuardFindingSchema,
@@ -64,6 +65,17 @@ describe('workflow budget stop', () => {
       [
         ApiShieldFindingSchema,
         { agentId: 'api-shield', findingType: 'contract-defect', endpoint: 'GET /items' },
+      ],
+      [
+        ArchGuardFindingSchema,
+        {
+          agentId: 'arch-guard',
+          architecture: {
+            type: 'dependency-violation',
+            affectedComponents: ['packages/core', 'apps/worker'],
+            recommendation: 'Route calls through the public interface',
+          },
+        },
       ],
       [
         SignalWatchFindingSchema,
@@ -200,6 +212,82 @@ describe('workflow budget stop', () => {
     );
     for (const [agentId, invalidFields] of [
       ['api-shield', { endpoint: '' }],
+      ['arch-guard', { evidenceLevel: 'runtime_verified' }],
+      [
+        'arch-guard',
+        {
+          evidenceLevel: 'test_reproduced',
+          architecture: {
+            type: 'unnecessary-coupling',
+            affectedComponents: ['packages/core'],
+            recommendation: 'Decouple modules',
+          },
+        },
+      ],
+      [
+        'arch-guard',
+        {
+          evidenceLevel: 'static_tool',
+          architecture: {
+            type: 'refactoring-recommendation',
+            affectedComponents: ['packages/core'],
+            recommendation: 'Extract helper',
+          },
+        },
+      ],
+      [
+        'arch-guard',
+        {
+          architecture: {
+            type: 'boundary-violation',
+            affectedComponents: ['packages/core'],
+            recommendation: 'Fix boundary',
+          },
+        },
+      ],
+      [
+        'arch-guard',
+        {
+          architecture: {
+            type: 'dependency-violation',
+            affectedComponents: [],
+            recommendation: 'Fix boundary',
+          },
+        },
+      ],
+      [
+        'arch-guard',
+        {
+          architecture: {
+            type: 'dependency-violation',
+            affectedComponents: ['   '],
+            recommendation: 'Fix boundary',
+          },
+        },
+      ],
+      [
+        'arch-guard',
+        {
+          architecture: {
+            type: 'dependency-violation',
+            affectedComponents: ['packages/core'],
+            recommendation: '   ',
+          },
+        },
+      ],
+      [
+        'arch-guard',
+        {
+          architecture: {
+            type: 'dependency-violation',
+            affectedComponents: ['packages/core'],
+            recommendation: 'Fix boundary',
+            unexpected: true,
+          },
+        },
+      ],
+      ['arch-guard', { architecture: undefined }],
+      ['arch-guard', { verdict: 'approve' }],
       ['cost-wise', { resource: '   ' }],
       ['cost-wise', { resource: '' }],
       ['cost-wise', { findingType: 'unknown-cost' }],
