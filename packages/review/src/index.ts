@@ -268,3 +268,11 @@ export type {
 export { assessPerfLensCi } from './perf-lens-ci.js';
 export { assessResilienceGuardCi } from './resilience-ci.js';
 export { executeOfflineLargePrReview, type OfflineLargePrSnapshot } from './large-pr-offline.js';
+
+export {
+  executeWorkflowModelStep,
+  type SyntheticTurnExecutor,
+  type SyntheticTurnRequest,
+  type WorkflowModelStepInput,
+} from './workflow-model-step.js';
+export { transformWorkflowContext } from './workflow-transform.js';
