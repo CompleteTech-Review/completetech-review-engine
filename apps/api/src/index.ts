@@ -13,6 +13,7 @@ import { openPaymentEventStore } from '@ctr/db';
 import { buildApp } from './app.js';
 import { buildSqliteDevelopmentApp } from './dev-sqlite.js';
 import { createDurableIngress, durableIngressOptionsFromEnv } from './durable-ingress.js';
+import { resolveWebhookSecretReferences } from './webhook-secret-references.js';
 
 const sqliteDevelopment = process.env['CTR_API_SQLITE_DEVELOPMENT'] !== undefined;
 if (!sqliteDevelopment) loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
@@ -52,7 +53,7 @@ try {
     app = buildSqliteDevelopmentApp(join(sqliteDirectory, 'development.sqlite'));
     listen = { host: '127.0.0.1', port: 0 };
   } else {
-    const config = parseConfig();
+    const config = parseConfig(await resolveWebhookSecretReferences(process.env));
     listen = { host: config.HOST, port: config.PORT };
     telemetry = await startRuntimeTelemetry(parseObservabilityConfiguration('api'));
     const ingressOptions = durableIngressOptionsFromEnv(process.env);
