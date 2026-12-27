@@ -1,6 +1,7 @@
 export { assessLocaleGuardEvidence } from './locale-guard-evidence.js';
 export { assessPlatformScoutEvidence } from './platform-scout-evidence.js';
-export { assessPolicyAuditEvidence } from './policy-audit-evidence.js';
+export { assessPolicyAuditEvidence, assessPolicyAuditSnapshot } from './policy-audit-evidence.js';
+export { renderPolicyAuditDryRun, type PolicyAuditPublicationSnapshot } from './publisher.js';
 export { assessSignalWatchEvidence } from './signal-watch-evidence.js';
 export { assessDataStewardCi } from './data-steward-ci.js';
 export { assessScaleArchitectEvidence } from './scale-architect-evidence.js';

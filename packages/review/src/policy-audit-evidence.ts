@@ -38,6 +38,10 @@ const inputSchema = z.strictObject({
  */
 export function assessPolicyAuditEvidence(input: unknown) {
   const parsed = inputSchema.parse(input);
+  return assessParsedEvidence(parsed);
+}
+
+function assessParsedEvidence(parsed: z.infer<typeof inputSchema>) {
   const { scope, finding, evidence, complete, additionalCiEvidenceAvailable } = parsed;
   if (
     finding.headSha !== scope.headSha ||
@@ -71,5 +75,41 @@ export function assessPolicyAuditEvidence(input: unknown) {
     evidenceRefs: [...new Set(matched.map((item) => item.evidenceRef))].sort(),
     card: message,
     summary: message,
+  };
+}
+
+const snapshotSchema = inputSchema.omit({ finding: true }).extend({
+  findings: z.array(inputSchema.shape.finding).max(1000),
+});
+
+/**
+ * Assess one caller-verified, complete or explicitly incomplete review snapshot.
+ * This does not authenticate the caller or establish report provenance, associations,
+ * completeness, or the current head. No evidence is persisted or published here.
+ */
+export function assessPolicyAuditSnapshot(input: unknown) {
+  const parsed = snapshotSchema.parse(input);
+  const { scope, findings, evidence, complete, additionalCiEvidenceAvailable } = parsed;
+  if (new Set(findings.map((finding) => finding.id)).size !== findings.length)
+    throw new Error('Duplicate PolicyAudit finding');
+  // Validate the scope of every evidence record even when there are no findings.
+  const availability = assessParsedEvidence({
+    scope,
+    finding: { id: '\u0000', headSha: scope.headSha, evidenceLevel: 'model_inferred' },
+    evidence,
+    complete,
+    additionalCiEvidenceAvailable,
+  });
+  const assessed = findings.map((finding) => ({
+    id: finding.id,
+    ...assessParsedEvidence({ scope, finding, evidence, complete, additionalCiEvidenceAvailable }),
+  }));
+  return {
+    scope,
+    findings: assessed,
+    summary:
+      evidence.length > 0 || additionalCiEvidenceAvailable
+        ? `CI evidence is available for this review.${complete ? '' : ' The snapshot is incomplete.'}`
+        : availability.summary,
   };
 }
