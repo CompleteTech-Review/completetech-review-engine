@@ -587,3 +587,9 @@ export {
   RecoveryGuardFindingSchema,
   buildRecoveryGuardPrompt,
 } from './recovery-guard-review.js';
+
+export {
+  COST_WISE_MAX_EVIDENCE,
+  CostWiseFindingSchema,
+  buildCostWisePrompt,
+} from './cost-wise-review.js';

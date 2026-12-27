@@ -36,11 +36,15 @@ import {
   DATA_STEWARD_MAX_EVIDENCE,
   DataStewardFindingSchema,
   buildDataStewardPrompt,
+  COST_WISE_MAX_EVIDENCE,
+  CostWiseFindingSchema,
+  buildCostWisePrompt,
   RECOVERY_GUARD_MAX_EVIDENCE,
   RecoveryGuardFindingSchema,
   buildRecoveryGuardPrompt,
   buildSharedSpecialistPrefix,
   prepareRepositoryPolicyEdit,
+  type ModelGuardFinding,
   type DocSmithFinding,
   type WorkflowCompletionLedger,
   type WorkflowGraphReplay,
@@ -227,5 +231,44 @@ it('exports prepareRepositoryPolicyEdit alongside DocSmith and RecoveryGuard con
   expect(buildDocSmithPrompt(context)[0].content).toBe(context);
   const recovery = buildRecoveryGuardPrompt(context);
   expect(recovery.slice(0, 2)).toEqual(buildSharedSpecialistPrefix(context));
+  expect(recovery[2].content).toContain('RecoveryGuard');
+});
+
+it('exports DataSteward and CostWise review contracts together at the package root', () => {
+  const context = 'ctr-shared-pr-context-v1\nexample';
+  expect(DATA_STEWARD_MAX_EVIDENCE['data-quality-defect']).toBe('model_inferred');
+  expect(COST_WISE_MAX_EVIDENCE['cost-regression']).toBe('runtime_verified');
+  expect(DataStewardFindingSchema.safeParse({}).success).toBe(false);
+  expect(CostWiseFindingSchema.safeParse({}).success).toBe(false);
+  expect(buildDataStewardPrompt(context)[0]).toEqual({ role: 'user', content: context });
+  const messages = buildCostWisePrompt(context);
+  expect(messages.slice(0, 2)).toEqual(buildSharedSpecialistPrefix(context));
+  expect(messages[2].content).toContain('cost-regression');
+});
+
+it('exports ModelGuard and CostWise review contracts together at the package root', () => {
+  const context = 'ctr-shared-pr-context-v1\nexample';
+  expect(MODEL_GUARD_MAX_EVIDENCE['prompt-injection']).toBe('model_inferred');
+  expect(COST_WISE_MAX_EVIDENCE['cost-regression']).toBe('runtime_verified');
+  expect(ModelGuardFindingSchema.safeParse({}).success).toBe(false);
+  expect(CostWiseFindingSchema.safeParse({}).success).toBe(false);
+  expect(buildModelGuardPrompt(context)[1]).toEqual({ role: 'user', content: context });
+  const messages = buildCostWisePrompt(context);
+  expect(messages.slice(0, 2)).toEqual(buildSharedSpecialistPrefix(context));
+  expect(messages[2].content).toContain('cost-regression');
+  expectTypeOf<ModelGuardFinding['agentId']>().toEqualTypeOf<'model-guard'>();
+});
+
+it('exports CostWise and repository policy editing together', () => {
+  expect(buildCostWisePrompt).toBeTypeOf('function');
+  expect(prepareRepositoryPolicyEdit).toBeTypeOf('function');
+});
+
+it('exports CostWise and RecoveryGuard with a shared prefix and distinct instructions', () => {
+  const context = 'ctr-shared-pr-context-v1\nexample';
+  const cost = buildCostWisePrompt(context);
+  const recovery = buildRecoveryGuardPrompt(context);
+  expect(cost.slice(0, 2)).toEqual(recovery.slice(0, 2));
+  expect(cost[2].content).toContain('CostWise');
   expect(recovery[2].content).toContain('RecoveryGuard');
 });
