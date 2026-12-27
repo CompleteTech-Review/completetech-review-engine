@@ -11,13 +11,7 @@ import {
   type ProviderStreamRequest,
 } from '@ctr/core';
 import { z } from 'zod';
-import {
-  events,
-  MAX_REQUEST_BYTES,
-  Operation,
-  readBody,
-  trackOperationCleanup,
-} from './transport.js';
+import { events, fetchResponse, MAX_REQUEST_BYTES, Operation, readBody } from './transport.js';
 import { fail, record, response, streamState } from './openai-protocol.js';
 
 function fields(value: object, allowed: readonly string[]): void {
@@ -89,7 +83,12 @@ export class OpenAIProviderAdapter implements ProviderAdapter {
     request: ProviderRequest<T>,
     options?: ProviderCallOptions,
   ): Promise<ProviderResponse<T>> {
-    const operation = new Operation(options?.signal, this.timeoutMs, this.provider);
+    const operation = new Operation(
+      options?.signal,
+      this.timeoutMs,
+      this.provider,
+      options?.trackCompletion,
+    );
     try {
       operation.active();
       const { body, checked, limit } = this.prepare(request, false);
@@ -115,7 +114,12 @@ export class OpenAIProviderAdapter implements ProviderAdapter {
     request: ProviderStreamRequest,
     options?: ProviderCallOptions,
   ): AsyncGenerator<ProviderStreamEvent> {
-    const operation = new Operation(options?.signal, this.timeoutMs, this.provider);
+    const operation = new Operation(
+      options?.signal,
+      this.timeoutMs,
+      this.provider,
+      options?.trackCompletion,
+    );
     try {
       operation.active();
       const { body, limit } = this.prepare(request, true);
@@ -146,19 +150,16 @@ export class OpenAIProviderAdapter implements ProviderAdapter {
       operation.active();
       fail('authentication');
     }
-    const http = await operation.wait(() =>
-      fetch('https://api.openai.com/v1/responses', {
-        method: 'POST',
-        redirect: 'error',
-        signal: operation.signal,
-        body,
-        headers: {
-          authorization: `Bearer ${this.#apiKey}`,
-          'content-type': 'application/json',
-          accept: stream ? 'text/event-stream' : 'application/json',
-        },
-      }),
-    );
+    const http = await fetchResponse(operation, 'https://api.openai.com/v1/responses', {
+      method: 'POST',
+      redirect: 'error',
+      body,
+      headers: {
+        authorization: `Bearer ${this.#apiKey}`,
+        'content-type': 'application/json',
+        accept: stream ? 'text/event-stream' : 'application/json',
+      },
+    });
     if (http.status !== 200) {
       let code: unknown;
       try {
@@ -170,11 +171,7 @@ export class OpenAIProviderAdapter implements ProviderAdapter {
     }
     const expected = stream ? 'text/event-stream' : 'application/json';
     if (http.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== expected) {
-      const closing = http.body?.cancel();
-      if (closing) {
-        trackOperationCleanup(operation.signal, closing);
-        void closing.catch(() => {});
-      }
+      operation.cleanup(() => http.body?.cancel());
       fail();
     }
     return http;

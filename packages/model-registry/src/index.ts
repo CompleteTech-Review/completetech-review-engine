@@ -31,6 +31,11 @@ export {
   type AvailableAliasModel,
 } from './alias-validation.js';
 
+export {
+  createProbeSchedule,
+  type ProbeScheduleOptions,
+  type ProbeTarget,
+} from './probe-schedule.js';
 export { validateIndependentVotes } from './independence.js';
 export type { IndependentVoteSelection, IndependentVendorPair } from './independence.js';
 export { validateIndependentPools, type IndependentTierPool } from './independence.js';

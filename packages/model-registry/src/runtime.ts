@@ -13,6 +13,7 @@ import {
 import { checkConnectorTermsForEnablement } from '@ctr/review';
 import {
   probeProviderCapabilities,
+  probeProviderCapabilitiesWithCompletion,
   trackProviderCleanup,
   type ProviderCapabilityProbe,
 } from '@ctr/provider-runtime';
@@ -22,6 +23,7 @@ import type {
   RegistryModelReference,
   RegistryProviderId,
   RegistrySelection,
+  TrackTransactionCompletion,
 } from '@ctr/db';
 import { RegistryRuntimeError } from './runtime-error.js';
 
@@ -184,94 +186,143 @@ export class RegistryRuntime {
   }
 
   /** Explicit operator probe; two potential inference requests, never automatic activation. */
-  async probe(
+  probe(
     tenantId: string,
     reference: RegistryModelReference,
     signal?: AbortSignal,
   ): Promise<ProviderCapabilityProbe & { readonly receiptId: string }> {
-    return this.probeOperation(tenantId, reference, signal, false);
+    const { result, completion } = this.runProbe(tenantId, reference, signal, 'operator');
+    // Operator callers only receive the deadline-bound result.
+    void completion.catch(() => {});
+    return result;
   }
 
-  /** For concurrency owners: settles only after the underlying probe has unwound. */
+  /** The result is deadline-bound; completion also waits for underlying work to settle. */
+  probeWithCompletion(
+    tenantId: string,
+    reference: RegistryModelReference,
+    signal?: AbortSignal,
+  ): {
+    result: Promise<ProviderCapabilityProbe & { readonly receiptId: string }>;
+    completion: Promise<void>;
+  } {
+    return this.runProbe(tenantId, reference, signal, 'scheduled');
+  }
+
+  /** Hold the connection-test slot until both registry and provider work settle. */
   async probeForConnectionTest(
     tenantId: string,
     reference: RegistryModelReference,
     signal?: AbortSignal,
   ): Promise<ProviderCapabilityProbe & { readonly receiptId: string }> {
-    return this.probeOperation(tenantId, reference, signal, true);
+    const { result, completion } = this.runProbe(tenantId, reference, signal, 'connection');
+    try {
+      return await result;
+    } finally {
+      await completion;
+    }
   }
 
-  private async probeOperation(
+  private runProbe(
     tenantId: string,
     reference: RegistryModelReference,
     signal: AbortSignal | undefined,
-    waitForWork: boolean,
-  ): Promise<ProviderCapabilityProbe & { readonly receiptId: string }> {
-    return this.bounded(
-      signal,
-      async (operationSignal) => {
-        reference = Object.freeze({
-          modelId: reference.modelId,
-          modelVersion: reference.modelVersion,
-        });
-        const selection = await this.load(tenantId, reference, operationSignal, false);
-        const provider = this.binding(selection);
-        if (
-          !selection.model.capabilities.streaming ||
-          !selection.model.capabilities.structuredOutput ||
-          selection.model.maxOutputTokens < 64
-        )
-          throw new RegistryRuntimeError('unsupported');
-        const adapter = await this.approvedAdapter(
-          tenantId,
-          reference,
-          selection,
-          provider,
-          operationSignal,
-          false,
-        );
-        const receiptId = randomUUID();
-        let receipt: ProviderCapabilityProbe;
-        try {
-          receipt = await probeProviderCapabilities(
-            adapter,
-            selection.model.modelAlias,
-            operationSignal,
-          );
-        } catch (error) {
-          this.active(operationSignal);
-          const checkedAt = new Date();
-          await this.options.store.recordProbe(
-            tenantId,
-            {
-              ...reference,
-              id: receiptId,
-              outcome: 'failed',
-              checkedAt: checkedAt.toISOString(),
-              usage: null,
-            },
-            operationSignal,
-          );
-          throw this.providerError(provider.providerId, error);
+    mode: 'operator' | 'scheduled' | 'connection',
+  ) {
+    let drain: (() => Promise<void>) | undefined;
+    let cleanupFailed = false;
+    const registryWork: Promise<void>[] = [];
+    const trackCompletion: TrackTransactionCompletion = (work) => {
+      registryWork.push(
+        work.catch(() => {
+          cleanupFailed = true;
+        }),
+      );
+    };
+    const { result, completion } = this.boundedOperation(signal, async (operationSignal) => {
+      // Connection tests retain the configured transport and its routing policy.
+      if (mode === 'connection') drain = trackProviderCleanup(operationSignal);
+      reference = Object.freeze({
+        modelId: reference.modelId,
+        modelVersion: reference.modelVersion,
+      });
+      const selection = await this.load(
+        tenantId,
+        reference,
+        operationSignal,
+        false,
+        trackCompletion,
+      );
+      const provider = this.binding(selection);
+      if (
+        !selection.model.capabilities.streaming ||
+        !selection.model.capabilities.structuredOutput ||
+        selection.model.maxOutputTokens < 64
+      )
+        throw new RegistryRuntimeError('unsupported');
+      const adapter = await this.approvedAdapter(
+        tenantId,
+        reference,
+        selection,
+        provider,
+        operationSignal,
+        false,
+        trackCompletion,
+      );
+      const receiptId = randomUUID();
+      let receipt: ProviderCapabilityProbe;
+      try {
+        const alias = selection.model.modelAlias;
+        if (mode === 'scheduled') {
+          const probe = probeProviderCapabilitiesWithCompletion(adapter, alias, operationSignal);
+          trackCompletion(probe.completion);
+          receipt = await probe.result;
+        } else {
+          receipt = await probeProviderCapabilities(adapter, alias, operationSignal);
         }
+      } catch (error) {
         this.active(operationSignal);
-        const checkedAt = new Date(receipt.checkedAt);
+        const checkedAt = new Date();
         await this.options.store.recordProbe(
           tenantId,
           {
             ...reference,
             id: receiptId,
-            outcome: 'passed',
+            outcome: 'failed',
             checkedAt: checkedAt.toISOString(),
-            usage: receipt.usage,
+            usage: null,
           },
           operationSignal,
+          trackCompletion,
         );
-        this.active(operationSignal);
-        return { ...receipt, receiptId };
-      },
-      waitForWork,
-    );
+        throw this.providerError(provider.providerId, error);
+      }
+      this.active(operationSignal);
+      const checkedAt = new Date(receipt.checkedAt);
+      await this.options.store.recordProbe(
+        tenantId,
+        {
+          ...reference,
+          id: receiptId,
+          outcome: 'passed',
+          checkedAt: checkedAt.toISOString(),
+          usage: receipt.usage,
+        },
+        operationSignal,
+        trackCompletion,
+      );
+      this.active(operationSignal);
+      return { ...receipt, receiptId };
+    });
+    return {
+      result,
+      completion: completion.then(async () => {
+        await drain?.();
+        // Dispatch admission can register database work during an adapter call.
+        while (registryWork.length) await Promise.all(registryWork.splice(0));
+        if (cleanupFailed) throw new RegistryRuntimeError('unavailable');
+      }),
+    };
   }
 
   private async approvedAdapter(
@@ -281,6 +332,7 @@ export class RegistryRuntime {
     provider: ApprovedRegistryProvider,
     signal: AbortSignal,
     requireHealth: boolean,
+    ...tracking: [trackCompletion?: TrackTransactionCompletion]
   ): Promise<ProviderAdapter> {
     await this.authorize(tenantId, selection, provider, signal);
     this.active(signal);
@@ -288,7 +340,7 @@ export class RegistryRuntime {
     if (provider.requiresCredential) {
       // Re-read immediately before credential access; independent stores cannot make
       // this check atomic with the resolver. Later dispatch checks remain required.
-      const current = await this.load(tenantId, reference, signal, requireHealth);
+      const current = await this.load(tenantId, reference, signal, requireHealth, ...tracking);
       const currentProvider = this.binding(current);
       if (this.definition(current) !== this.definition(selection) || currentProvider !== provider)
         throw new RegistryRuntimeError('unavailable');
@@ -316,7 +368,13 @@ export class RegistryRuntime {
         reference: Object.freeze({ ...reference }),
         authorize: async (networkSignal: AbortSignal) => {
           const combined = AbortSignal.any([signal, networkSignal]);
-          const current = await this.load(tenantId, reference, combined, requireHealth);
+          const current = await this.load(
+            tenantId,
+            reference,
+            combined,
+            requireHealth,
+            ...tracking,
+          );
           await this.authorize(tenantId, current, this.binding(current), combined);
         },
       }),
@@ -329,7 +387,7 @@ export class RegistryRuntime {
     )
       throw new RegistryRuntimeError('identity_mismatch');
     // A resolver/factory may await remote services. Re-admit immediately before invocation.
-    const latest = await this.load(tenantId, reference, signal, requireHealth);
+    const latest = await this.load(tenantId, reference, signal, requireHealth, ...tracking);
     await this.authorize(tenantId, latest, this.binding(latest), signal);
     if (this.definition(latest) !== this.definition(selection))
       throw new RegistryRuntimeError('unavailable');
@@ -393,11 +451,12 @@ export class RegistryRuntime {
     reference: RegistryModelReference,
     signal: AbortSignal,
     requireHealth = true,
+    ...tracking: [trackCompletion?: TrackTransactionCompletion]
   ): Promise<RegistrySelection> {
     this.active(signal);
     let selection: RegistrySelection | undefined;
     try {
-      selection = await this.options.store.getSelection(tenantId, reference, signal);
+      selection = await this.options.store.getSelection(tenantId, reference, signal, ...tracking);
     } catch {
       this.active(signal);
       throw new RegistryRuntimeError('unavailable');
@@ -575,13 +634,18 @@ export class RegistryRuntime {
         : new RegistryRuntimeError('cancelled');
   }
 
-  private async bounded<T>(
+  private bounded<T>(
     signal: AbortSignal | undefined,
     operation: (signal: AbortSignal) => Promise<T>,
-    waitForWork = false,
   ): Promise<T> {
+    return this.boundedOperation(signal, operation).result;
+  }
+
+  private boundedOperation<T>(
+    signal: AbortSignal | undefined,
+    operation: (signal: AbortSignal) => Promise<T>,
+  ): { result: Promise<T>; completion: Promise<void> } {
     const controller = new AbortController();
-    const drain = waitForWork ? trackProviderCleanup(controller.signal) : undefined;
     let rejectAbort: (reason: RegistryRuntimeError) => void = () => {};
     const cancelled = new Promise<never>((_, reject) => {
       rejectAbort = reject;
@@ -594,26 +658,25 @@ export class RegistryRuntime {
     const abort = () => stop('cancelled');
     signal?.addEventListener('abort', abort, { once: true });
     const timer = setTimeout(() => stop('timeout'), this.timeoutMs);
-    try {
-      if (signal?.aborted) abort();
-      const work = operation(controller.signal);
-      if (waitForWork) {
-        // Observe cancellation immediately, but retain ownership until work settles.
-        void cancelled.catch(() => {});
-        const result = await work;
-        this.active(controller.signal);
-        return result;
+    if (signal?.aborted) abort();
+    const work = operation(controller.signal);
+    const result = (async () => {
+      try {
+        return await Promise.race([work, cancelled]);
+      } catch (error) {
+        if (error instanceof RegistryRuntimeError) throw error;
+        throw new RegistryRuntimeError('invocation_failed');
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', abort);
+        // Per-call authorization is never a reusable permit after this operation settles.
+        if (!controller.signal.aborted) controller.abort(new RegistryRuntimeError('cancelled'));
       }
-      return await Promise.race([work, cancelled]);
-    } catch (error) {
-      if (error instanceof RegistryRuntimeError) throw error;
-      throw new RegistryRuntimeError('invocation_failed');
-    } finally {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', abort);
-      // Per-call authorization is never a reusable permit after this operation settles.
-      if (!controller.signal.aborted) controller.abort(new RegistryRuntimeError('cancelled'));
-      await drain?.();
-    }
+    })();
+    const completion = work.then(
+      () => {},
+      () => {},
+    );
+    return { result, completion };
   }
 }

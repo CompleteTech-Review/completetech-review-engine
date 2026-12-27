@@ -95,6 +95,22 @@ describe('fallback substitution', () => {
       } as never),
     ).toThrow();
   });
+  it('snapshots each approved version once before matching it against blocked models', () => {
+    let reads = 0;
+    const approved = {
+      modelId: d.modelId,
+      get modelVersion() {
+        return ++reads;
+      },
+    };
+    expect(
+      decideFallbackSubstitution({ ...input, approved: [approved], blockedModels: [d] }),
+    ).toEqual({
+      outcome: 'no_candidate',
+      rejected: [{ reference: d, reason: 'model_blocked' }],
+    });
+    expect(reads).toBe(1);
+  });
   it('returns detached results and leaves inputs untouched', () => {
     const approved = [{ ...d }];
     const result = decideFallbackSubstitution({ ...input, approved });

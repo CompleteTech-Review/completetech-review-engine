@@ -8,15 +8,21 @@ import {
   type ProviderResponse,
   type ProviderStreamRequest,
 } from '@ctr/core';
-import type {
-  ModelRegistryStore,
-  RegistryConnectionRecord,
-  RegistryHealthInput,
-  RegistryModelReference,
-  RegistryProbeInput,
-  RegistrySelection,
+import {
+  createModelRegistryStore,
+  openTenantDatabase,
+  type ModelRegistryStore,
+  type RegistryConnectionRecord,
+  type RegistryHealthInput,
+  type RegistryModelReference,
+  type RegistryProbeInput,
+  type RegistrySelection,
+  type TrackTransactionCompletion,
 } from '@ctr/db';
+import { AnthropicProviderAdapter, OpenAIProviderAdapter } from '@ctr/provider-runtime';
 import { MockProviderAdapter } from '@ctr/review';
+import { simulateTenantPool } from '../../db/test/support/simulated-tenant-pool.mjs';
+import { createProbeSchedule } from '../src/probe-schedule.js';
 import {
   RegistryRuntime,
   RegistryRuntimeError,
@@ -44,14 +50,14 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function selection(provider: 'mock' | 'anthropic' = 'mock'): RegistrySelection {
+function selection(provider: RegistryConnectionRecord['providerId'] = 'mock'): RegistrySelection {
   const fingerprint = `sha256:${createHash('sha256').update(`ctr-independent-provider/v1:${provider}`).digest('hex')}`;
   return {
     connection: {
       id: CONNECTION,
       version: 2,
       providerId: provider,
-      endpointOrigin: provider === 'mock' ? 'mock://local' : 'https://api.anthropic.com',
+      endpointOrigin: provider === 'mock' ? 'mock://local' : `https://api.${provider}.com`,
       vaultReference: 'vault://synthetic/probe-key',
       providerFingerprint: fingerprint,
       enabled: true,
@@ -102,8 +108,12 @@ function harness(initial = selection(), timeoutMs = 5000) {
     throw new Error('Unexpected admin operation');
   };
   const getSelection = vi.fn(
-    async (_tenant: string, _reference: RegistryModelReference, _signal?: AbortSignal) =>
-      structuredClone(current),
+    async (
+      _tenant: string,
+      _reference: RegistryModelReference,
+      _signal?: AbortSignal,
+      _trackCompletion?: TrackTransactionCompletion,
+    ) => structuredClone(current),
   );
   const recordHealth = vi.fn(
     async (_tenant: string, input: RegistryHealthInput, _signal?: AbortSignal) => {
@@ -127,7 +137,12 @@ function harness(initial = selection(), timeoutMs = 5000) {
     },
   );
   const recordProbe = vi.fn(
-    async (tenant: string, input: RegistryProbeInput, signal?: AbortSignal) => {
+    async (
+      tenant: string,
+      input: RegistryProbeInput,
+      signal?: AbortSignal,
+      _trackCompletion?: TrackTransactionCompletion,
+    ) => {
       await recordHealth(
         tenant,
         {
@@ -250,9 +265,346 @@ function harness(initial = selection(), timeoutMs = 5000) {
   };
 }
 
+describe('scheduled runtime probes', () => {
+  function scheduleFor(runtime: RegistryRuntime, onFailure?: (error: unknown) => void) {
+    return createProbeSchedule({
+      targets: [{ tenantId: TENANT, reference: REFERENCE }],
+      intervalMs: 20,
+      probe: async (tenantId, reference, signal) => {
+        const { result, completion } = runtime.probeWithCompletion(tenantId, reference, signal);
+        try {
+          await result;
+        } catch (error) {
+          onFailure?.(error);
+          throw error;
+        } finally {
+          await completion;
+        }
+      },
+    });
+  }
+
+  it.each(['timeout', 'cancelled'])('drains a queued checkout after %s', async (reason) => {
+    vi.useFakeTimers();
+    const pool = simulateTenantPool();
+    const db = openTenantDatabase({
+      connectionString: 'postgresql:///probe_fixture',
+      maxConnections: 1,
+    });
+    const occupied = deferred<void>();
+    const release = deferred<void>();
+    const hold = db.transaction(TENANT, async () => {
+      occupied.resolve();
+      await release.promise;
+    });
+    const runtime = new RegistryRuntime({
+      store: createModelRegistryStore(db),
+      providers: [],
+      resolveCredential: vi.fn(),
+      timeoutMs: 100,
+    });
+    const failure = vi.fn();
+    const schedule = scheduleFor(runtime, failure);
+    try {
+      await occupied.promise;
+      const queriesBeforeProbe = pool.queryCount();
+      schedule.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(pool.waitingCount()).toBe(1);
+
+      const stopped = vi.fn();
+      const stopping = reason === 'cancelled' ? schedule.stop().then(stopped) : undefined;
+      await vi.advanceTimersByTimeAsync(reason === 'timeout' ? 120 : 0);
+      expect(failure).toHaveBeenCalledWith(expect.objectContaining({ reason }));
+      expect(pool.waitingCount()).toBe(1);
+      expect(pool.checkoutCount()).toBe(2);
+      expect(stopped).not.toHaveBeenCalled();
+
+      release.resolve();
+      await hold;
+      await vi.advanceTimersByTimeAsync(0);
+      expect(pool.waitingCount()).toBe(0);
+      // The holding transaction commits and resets. The canceled checkout runs no SQL.
+      expect(pool.queryCount()).toBe(queriesBeforeProbe + 2);
+      if (stopping) {
+        await stopping;
+        expect(stopped).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(20);
+        expect(pool.checkoutCount()).toBe(2);
+      } else {
+        await vi.advanceTimersByTimeAsync(19);
+        expect(pool.checkoutCount()).toBe(2);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(pool.checkoutCount()).toBe(3);
+      }
+    } finally {
+      release.resolve();
+      await hold;
+      await schedule.stop();
+      await db.close();
+    }
+  });
+
+  function setup() {
+    const h = harness(selection(), 100);
+    const cleanup = deferred<void>();
+    h.getSelection.mockImplementation(async (_tenant, _reference, signal) => {
+      await new Promise<void>((resolve) =>
+        signal!.addEventListener('abort', () => resolve(), { once: true }),
+      );
+      await cleanup.promise;
+      return undefined;
+    });
+    return { ...h, cleanup, schedule: scheduleFor(h.runtime) };
+  }
+
+  it('waits for runtime cleanup on stop', async () => {
+    vi.useFakeTimers();
+    const h = setup();
+    h.schedule.start();
+    await vi.advanceTimersByTimeAsync(0);
+    let stopped = false;
+    const stopping = h.schedule.stop().then(() => {
+      stopped = true;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stopped).toBe(false);
+    expect(h.getSelection).toHaveBeenCalledTimes(1);
+    h.cleanup.resolve();
+    await stopping;
+    expect(stopped).toBe(true);
+  });
+
+  it('waits for timed-out runtime cleanup before starting another cycle', async () => {
+    vi.useFakeTimers();
+    const h = setup();
+    h.schedule.start();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(h.getSelection).toHaveBeenCalledTimes(1);
+    h.cleanup.resolve();
+    await vi.advanceTimersByTimeAsync(19);
+    expect(h.getSelection).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(h.getSelection).toHaveBeenCalledTimes(2);
+    await h.schedule.stop();
+  });
+
+  it('observes early cleanup errors and sanitizes them after all store work settles', async () => {
+    const h = harness();
+    const slow = deferred<void>();
+    const selectionReady = deferred<void>();
+    h.getSelection.mockImplementationOnce(async (_tenant, _ref, _signal, track) => {
+      track!(Promise.reject(new Error(SECRET)));
+      track!(slow.promise);
+      await selectionReady.promise;
+      return selection();
+    });
+    const { result, completion } = h.runtime.probeWithCompletion(TENANT, REFERENCE);
+    const failure = vi.fn();
+    const observed = completion.catch(failure);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    selectionReady.resolve();
+    await result;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(failure).not.toHaveBeenCalled();
+    slow.resolve();
+    await observed;
+    expect(failure).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reason: 'unavailable',
+        message: 'Registry invocation unavailable',
+      }),
+    );
+  });
+
+  it('holds connection-test capacity through receipt cleanup without changing routing', async () => {
+    const h = harness();
+    const cleanup = deferred<void>();
+    const recorded = deferred<void>();
+    h.recordProbe.mockImplementationOnce(async (_tenant, _input, _signal, track) => {
+      track?.(cleanup.promise);
+      recorded.resolve();
+    });
+    const settled = vi.fn();
+    const result = h.runtime.probeForConnectionTest(TENANT, REFERENCE).finally(settled);
+    await recorded.promise;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(settled).not.toHaveBeenCalled();
+    cleanup.resolve();
+    await result;
+    expect(settled).toHaveBeenCalledOnce();
+    for (const [, options] of [...h.invoke.mock.calls, ...h.stream.mock.calls])
+      expect(options?.trackCompletion).toBeUndefined();
+  });
+
+  it('keeps operator dispatch untracked and handles rejected store cleanup', async () => {
+    const h = harness();
+    h.recordProbe.mockImplementationOnce(async (_tenant, _input, _signal, track) => {
+      track!(Promise.reject(new Error(SECRET)));
+    });
+    await h.runtime.probe(TENANT, REFERENCE);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    for (const [, options] of [...h.invoke.mock.calls, ...h.stream.mock.calls])
+      expect(options?.trackCompletion).toBeUndefined();
+  });
+
+  it('keeps ordinary probe results bounded while completion waits for cleanup', async () => {
+    vi.useFakeTimers();
+    const h = setup();
+    const { result, completion } = h.runtime.probeWithCompletion(TENANT, REFERENCE);
+    const outcome = expect(result).rejects.toMatchObject({ reason: 'timeout' });
+    let completed = false;
+    void completion.then(() => {
+      completed = true;
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    await outcome;
+    expect(completed).toBe(false);
+    h.cleanup.resolve();
+    await completion;
+    expect(completed).toBe(true);
+  });
+
+  it.each(['dispatch', 'passed receipt', 'failed receipt'])(
+    'drains store cleanup after cancellation during %s',
+    async (phase) => {
+      vi.useFakeTimers();
+      const h = harness(selection(), 100);
+      const cleanup = deferred<void>();
+      const entered = vi.fn();
+      const interrupt = async (
+        signal?: AbortSignal,
+        trackCompletion?: TrackTransactionCompletion,
+      ) => {
+        trackCompletion?.(cleanup.promise);
+        entered();
+        await new Promise<void>((resolve) =>
+          signal!.addEventListener('abort', () => resolve(), { once: true }),
+        );
+        throw new Error('store cancelled');
+      };
+      if (phase === 'dispatch') {
+        h.setBeforeRequest(() => {
+          h.getSelection.mockImplementationOnce((_tenant, _ref, ...options) =>
+            interrupt(...options),
+          );
+        });
+      } else {
+        if (phase === 'failed receipt')
+          h.setBeforeRequest(() => {
+            throw new Error('probe failed');
+          });
+        h.recordProbe.mockImplementationOnce((_tenant, _input, ...options) =>
+          interrupt(...options),
+        );
+      }
+
+      const { result, completion } = h.runtime.probeWithCompletion(TENANT, REFERENCE);
+      const rejection = expect(result).rejects.toMatchObject({ reason: 'timeout' });
+      const completed = vi.fn();
+      void completion.then(completed);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(entered).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(100);
+      await rejection;
+      expect(completed).not.toHaveBeenCalled();
+      cleanup.resolve();
+      await completion;
+      expect(completed).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(['next', 'return'] as const)(
+    'waits for a pending iterator %s before the next cycle',
+    async (last) => {
+      vi.useFakeTimers();
+      const h = harness(selection(), 100);
+      const cleanup = { next: deferred<void>(), return: deferred<void>() };
+      const done = { done: true, value: undefined } as const;
+      const close = vi.fn(async () => {
+        await cleanup.return.promise;
+        return done;
+      });
+      h.stream.mockImplementation((_request, options) => ({
+        [Symbol.asyncIterator]: () => ({
+          async next() {
+            await new Promise<void>((resolve) =>
+              options!.signal!.addEventListener('abort', () => resolve(), { once: true }),
+            );
+            await cleanup.next.promise;
+            return done;
+          },
+          return: close,
+        }),
+      }));
+      const schedule = scheduleFor(h.runtime);
+      schedule.start();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(close).toHaveBeenCalledTimes(1);
+      cleanup[last === 'next' ? 'return' : 'next'].resolve();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(h.stream).toHaveBeenCalledTimes(1);
+      cleanup[last].resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(19);
+      expect(h.stream).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(h.stream).toHaveBeenCalledTimes(2);
+      await schedule.stop();
+      expect(h.recordProbe).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['anthropic', 'openai'] as const)(
+    'waits for %s fetch and its late response body to close on stop',
+    async (provider) => {
+      vi.useFakeTimers();
+      const initial = selection(provider);
+      const model = provider === 'anthropic' ? 'claude-sonnet-4-6' : initial.model.modelAlias;
+      const h = harness({ ...initial, model: { ...initial.model, modelAlias: model } }, 100);
+      h.createAdapter.mockImplementation(async (_connection, _credential, _signal, context) => {
+        const options = { apiKey: SECRET, authorize: context.authorize };
+        return provider === 'anthropic'
+          ? new AnthropicProviderAdapter(options)
+          : new OpenAIProviderAdapter({ ...options, model });
+      });
+      const fetchCleanup = deferred<void>();
+      const bodyCleanup = deferred<void>();
+      const cancelBody = vi.fn(() => bodyCleanup.promise);
+      const aborted = vi.fn();
+      const fetchStub = vi.fn<typeof fetch>(async (_url, options) => {
+        options!.signal!.addEventListener('abort', aborted, { once: true });
+        await fetchCleanup.promise;
+        return new Response(new ReadableStream({ cancel: cancelBody }));
+      });
+      vi.stubGlobal('fetch', fetchStub);
+
+      const schedule = scheduleFor(h.runtime);
+      schedule.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchStub).toHaveBeenCalledTimes(1);
+      const stopped = vi.fn();
+      const stopping = schedule.stop().then(stopped);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(aborted).toHaveBeenCalledTimes(1);
+      expect(stopped).not.toHaveBeenCalled();
+
+      fetchCleanup.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(cancelBody).toHaveBeenCalledTimes(1);
+      expect(stopped).not.toHaveBeenCalled();
+      bodyCleanup.resolve();
+      await stopping;
+      expect(stopped).toHaveBeenCalledTimes(1);
+      expect(h.recordProbe).not.toHaveBeenCalled();
+    },
+  );
+});
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('registry capability probe and health receipt', () => {
@@ -310,6 +662,7 @@ describe('registry capability probe and health receipt', () => {
         usage: { inputTokens: 6, outputTokens: 4 },
       },
       expect.any(AbortSignal),
+      expect.any(Function),
     );
     expect(h.delegatedInvoke).toHaveBeenCalledTimes(3);
     expect(h.delegatedStream).toHaveBeenCalledTimes(1);
@@ -547,13 +900,16 @@ describe('registry capability probe and health receipt', () => {
       entered.resolve();
       await blocked.promise;
     });
-    const result = h.runtime.probe(TENANT, REFERENCE);
+    const { result, completion } = h.runtime.probeWithCompletion(TENANT, REFERENCE);
     const rejection = expect(result).rejects.toMatchObject({ reason: 'timeout' });
+    const completed = vi.fn();
+    void completion.then(completed);
     await entered.promise;
     await vi.advanceTimersByTimeAsync(100);
     await rejection;
+    expect(completed).not.toHaveBeenCalled();
     blocked.resolve();
-    await Promise.resolve();
+    await completion;
     expect(h.transport).toEqual([]);
     expect(h.recordHealth).not.toHaveBeenCalled();
   });

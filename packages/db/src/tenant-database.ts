@@ -1,5 +1,11 @@
+import dns from 'node:dns';
+import fs from 'node:fs';
+import { promisify } from 'node:util';
+import pgpass from 'pgpass/lib/helper.js';
+import { Socket, type LookupFunction, type SocketConnectOpts } from 'node:net';
 import { observeIngressDatabase, type IngressDatabaseObserver } from './ingress-observer.js';
-import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from 'pg';
+import * as pg from 'pg';
+import type { Client, ClientConfig, PoolClient, QueryResult, QueryResultRow } from 'pg';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SCHEMA = /^[a-z_][a-z0-9_]{0,62}$/;
@@ -31,12 +37,16 @@ export interface TenantQueries {
   ): Promise<QueryResult<R>>;
 }
 
+/** Registers completion before checkout. A thrown error prevents the transaction from starting. */
+export type TrackTransactionCompletion = (completion: Promise<void>) => void;
+
 export interface TenantDatabase {
   /** tenantId must come from verified server authorization, not a request claim. */
   transaction<T>(
     tenantId: string,
     operation: (queries: TenantQueries) => Promise<T>,
     signal?: AbortSignal,
+    trackCompletion?: TrackTransactionCompletion,
   ): Promise<T>;
   close(): Promise<void>;
 }
@@ -160,6 +170,143 @@ export function openDecisionVoteDatabaseInternal(options: TenantDatabaseOptions)
   return openTenantDatabaseForCapability(options, 'decision_votes');
 }
 
+// pg can destroy a connecting socket while its uncancellable DNS lookup is still running.
+class CheckoutSocket extends Socket {
+  lookupDone: Promise<void> | undefined;
+
+  override connect(
+    target: number | string | SocketConnectOpts,
+    host?: string | (() => void),
+    listener?: () => void,
+  ): this {
+    // pg uses connect(path) for Unix sockets and connect(port, host) for TCP.
+    const ready = typeof host === 'function' ? host : listener;
+    if (typeof target === 'string') return super.connect(target, ready);
+    if (typeof target === 'object') return super.connect(target, ready);
+    const lookup: LookupFunction = (name, options, callback) => {
+      let done!: () => void;
+      this.lookupDone = new Promise<void>((resolve) => {
+        done = resolve;
+      });
+      try {
+        dns.lookup(name, options, (error, address, family) => {
+          try {
+            callback(error, address, family);
+          } finally {
+            done();
+          }
+        });
+      } catch (error) {
+        done();
+        throw error;
+      }
+    };
+    try {
+      return super.connect(
+        { port: target, ...(typeof host === 'string' ? { host } : {}), lookup },
+        ready,
+      );
+    } catch (error) {
+      this.destroy();
+      throw error;
+    }
+  }
+}
+
+// pgpass destroys the stream on match, EOF or error, then reports the password
+// before the descriptor closes. Let authentication proceed while cleanup drains.
+async function authenticateFromFile(
+  client: Client & { connectionParameters: { password: string | null } },
+  callback: () => void | Promise<void>,
+): Promise<void> {
+  const file = pgpass.getFileName();
+  const stats = await promisify(fs.stat)(file).catch(() => undefined);
+  if (!stats || !pgpass.usePgPass(stats, file)) return callback();
+
+  const stream = fs.createReadStream(file);
+  const closed = new Promise<void>((resolve) => stream.once('close', resolve));
+  try {
+    const password = await new Promise<string | undefined>((resolve) => {
+      pgpass.getPassword(client, stream, resolve);
+    });
+    if (password !== undefined) client.connectionParameters.password = client.password = password;
+    await callback();
+  } finally {
+    stream.destroy();
+    await closed;
+  }
+}
+
+// pg 8 exposes no public authentication completion event on failed connections.
+// Wrap only this tracked client's handlers, before pg binds them during connect.
+function trackAuthentication(client: Client): Set<Promise<void>> {
+  const auth = client as Client & {
+    connectionParameters: { password: string | null };
+    _handleErrorWhileConnecting(error: Error): void;
+    _getPassword(callback: () => void | Promise<void>): void;
+    _handleAuthSASLContinue(message: unknown): Promise<void>;
+  };
+  const pending = new Set<Promise<void>>();
+  const track = (work: Promise<void>) => {
+    pending.add(work);
+    const settled = () => pending.delete(work);
+    void work.then(settled, settled);
+  };
+  // pg-pool drops failed clients and clears the timeout. Local authentication
+  // failures can leave the peer waiting for a reply on an otherwise healthy socket.
+  const connectionFailed = auth._handleErrorWhileConnecting.bind(client);
+  auth._handleErrorWhileConnecting = (error) => {
+    client.connection.stream.destroy();
+    connectionFailed(error);
+  };
+  const getPassword = auth._getPassword.bind(client);
+  auth._getPassword = (callback) => {
+    if (auth.password === null) {
+      track(authenticateFromFile(auth, callback));
+      return;
+    }
+    // The MD5 handler returns a promise even with an explicit password.
+    getPassword(() => {
+      const result = callback();
+      if (result) track(result);
+    });
+  };
+  const continueSASL = auth._handleAuthSASLContinue.bind(client);
+  auth._handleAuthSASLContinue = (message) => {
+    const work = continueSASL(message);
+    track(work);
+    return work;
+  };
+  return pending;
+}
+
+type PgNamespace = typeof pg & {
+  default?: { Pool?: unknown; Client?: unknown };
+};
+
+function isSubclassable(value: unknown): value is typeof pg.Client {
+  if (typeof value !== 'function') return false;
+  const proto: unknown = (value as { prototype?: unknown }).prototype;
+  return proto === null || (typeof proto === 'object' && proto !== null);
+}
+
+function resolvePgConstructors(): {
+  Pool: typeof pg.Pool;
+  Client: typeof pg.Client | undefined;
+} {
+  const mod = pg as PgNamespace;
+  const fallback =
+    'default' in mod && typeof mod.default === 'object' && mod.default !== null
+      ? mod.default
+      : undefined;
+  const rawPool = 'Pool' in mod ? (mod as { Pool?: unknown }).Pool : fallback?.Pool;
+  const PoolCtor = typeof rawPool === 'function' ? (rawPool as typeof pg.Pool) : undefined;
+  if (!PoolCtor) throw new TenantDatabaseError('unavailable');
+  const rawClient = 'Client' in mod ? (mod as { Client?: unknown }).Client : fallback?.Client;
+  const ClientCtor = isSubclassable(rawClient) ? rawClient : undefined;
+  return { Pool: PoolCtor, Client: ClientCtor };
+}
+
 function openTenantDatabaseForCapability(
   options: TenantDatabaseOptions,
   capability: TenantCapability,
@@ -187,20 +334,88 @@ function openTenantDatabaseForCapability(
     5_000,
     Math.max(2_000, Math.floor(deadlineMs * 0.6)),
   );
-  const pool = new Pool({
+  let closed = false;
+  // A rejected checkout exposes no client. Keep setup visible until pg accepts
+  // the session or the failed socket, DNS and authentication work have finished.
+  // pg constructs a client synchronously for a direct checkout. Later it serves
+  // queued checkouts in FIFO order, including when a different client fails.
+  // Keep ordinary checkouts in that order too, even though they need no socket tracking.
+  type Checkout = { work: Set<Promise<unknown>> | undefined };
+  const waiting = new Set<Checkout>();
+  let direct: Checkout | undefined;
+  // Pool-only transports can run ordinary transactions without a client constructor.
+  const { Pool: PoolCtor, Client: ClientCtor } = resolvePgConstructors();
+  const CheckoutClient = ClientCtor
+    ? class extends ClientCtor {
+        constructor(config?: ClientConfig) {
+          const checkout = direct ?? waiting.values().next().value;
+          direct = undefined;
+          if (checkout) waiting.delete(checkout);
+          const socket = checkout?.work ? new CheckoutSocket() : undefined;
+          super(socket ? { ...config, stream: () => socket } : config);
+          if (!socket) return;
+          const authentication = trackAuthentication(this);
+          const setup = new Promise<void>((resolve) => {
+            this.once('connect', () => {
+              // After a queue timeout pg releases the late client itself. During
+              // shutdown that release discards it, so wait for the socket to close.
+              if (!closed) void Promise.allSettled(authentication).then(() => resolve());
+            });
+            socket.once('close', () => {
+              void Promise.allSettled([socket.lookupDone, ...authentication]).then(() => resolve());
+            });
+          });
+          checkout?.work?.add(setup);
+        }
+      }
+    : undefined;
+  const pool = new PoolCtor({
+    ...(CheckoutClient ? { Client: CheckoutClient } : {}),
     connectionString: options.connectionString,
     max,
     connectionTimeoutMillis: checkoutTimeoutMs,
   });
+  function connect(work: Checkout['work']): Promise<PoolClient> {
+    if (!CheckoutClient) {
+      // Never promise setup completion when the transport cannot expose it.
+      if (work) throw new TenantDatabaseError('unavailable');
+      return pool.connect();
+    }
+    return new Promise((resolve, reject) => {
+      const checkout = { work };
+      waiting.add(checkout);
+      direct = checkout;
+      try {
+        pool.connect((error, client) => {
+          // Reuse and queue timeouts have no constructor. Remove the waiter
+          // synchronously before pg can assign another slot in the same turn.
+          waiting.delete(checkout);
+          if (error || !client) reject(new TenantDatabaseError('unavailable'));
+          else resolve(client);
+        });
+      } catch (error) {
+        waiting.delete(checkout);
+        reject(error);
+      } finally {
+        direct = undefined;
+      }
+    });
+  }
   // Checked-out clients have a separate guard; idle errors must not crash a service.
   pool.on('error', () => {});
-  let closed = false;
+  const removals = new WeakMap<PoolClient, () => void>();
+  pool.on('remove', (client: PoolClient) => {
+    const removed = removals.get(client);
+    removals.delete(client);
+    removed?.();
+  });
 
   return {
     async transaction<T>(
       tenantId: string,
       operation: (queries: TenantQueries) => Promise<T>,
       signal?: AbortSignal,
+      trackCompletion?: TrackTransactionCompletion,
     ): Promise<T> {
       if (!UUID.test(tenantId)) throw new TenantDatabaseError('invalid_tenant');
       if (closed || signal?.aborted) throw new TenantDatabaseError('unavailable');
@@ -226,10 +441,19 @@ function openTenantDatabaseForCapability(
       let committedOk = false;
       let onError: (() => void) | undefined;
       let cleanup: (() => void) | undefined;
+      let removal: Promise<void> | undefined;
+      const outstandingWork = trackCompletion ? new Set<Promise<unknown>>() : undefined;
       const release = (discard: boolean) => {
         if (client && !released) {
           released = true;
           const destroy = discard || broken;
+          if (trackCompletion && (destroy || closed)) {
+            const releasedClient = client;
+            // pg frees the pool slot before the driver's end callback fires.
+            removal = new Promise<void>((resolve) => {
+              removals.set(releasedClient, resolve);
+            });
+          }
           if (!destroy) cleanup?.();
           client.release(destroy);
         }
@@ -247,7 +471,8 @@ function openTenantDatabaseForCapability(
       };
       const work = async (): Promise<T> => {
         try {
-          client = await pool.connect();
+          // Keep setup tracked after checkout since the password file can still be closing.
+          client = await connect(outstandingWork);
           if (!stopped) reportCheckout?.('ok');
         } catch {
           throw new TenantDatabaseError('unavailable');
@@ -274,7 +499,13 @@ function openTenantDatabaseForCapability(
           ): Promise<QueryResult<R>> {
             if (stopped || released || broken || !client)
               throw new TenantDatabaseError('unavailable');
-            return client.query<R>(sql, values);
+            const pendingQuery = client.query<R>(sql, values);
+            if (outstandingWork) {
+              outstandingWork.add(pendingQuery);
+              const settled = () => outstandingWork.delete(pendingQuery);
+              void pendingQuery.then(settled, settled);
+            }
+            return pendingQuery;
           },
         };
         try {
@@ -366,13 +597,13 @@ function openTenantDatabaseForCapability(
           if (!broken && !released && client && !signal?.aborted) {
             let resetTimer: ReturnType<typeof setTimeout> | undefined;
             let onResetAbort: (() => void) | undefined;
-            const discardPromise = client.query('DISCARD ALL').then(
+            const postCommitReset = queries.query('DISCARD ALL').then(
               () => true,
               () => false,
             );
             try {
               resetOk = await Promise.race([
-                discardPromise,
+                postCommitReset,
                 new Promise<false>((resolve) => {
                   onResetAbort = () => resolve(false);
                   resetTimer = setTimeout(
@@ -397,17 +628,41 @@ function openTenantDatabaseForCapability(
           throw new TenantDatabaseError('unavailable');
         }
       };
-      const pendingWork = work();
+      let pending: Promise<T> | undefined;
+      let finishTracking: (() => void) | undefined;
       try {
-        const result = await Promise.race([
-          pendingWork,
-          new Promise<never>((_, reject) => {
-            rejectStopped = reject;
-            timer = setTimeout(stop, deadlineMs);
-            signal?.addEventListener('abort', stop, { once: true });
-            if (signal?.aborted) stop();
-          }),
-        ]);
+        if (trackCompletion) {
+          const completion = new Promise<void>((resolve) => {
+            finishTracking = resolve;
+          });
+          try {
+            void Promise.resolve(trackCompletion(completion)).catch(() => {});
+          } catch {
+            throw new TenantDatabaseError('unavailable');
+          }
+        }
+        const remaining = deadlineMs - (performance.now() - startedAt);
+        if (closed || signal?.aborted || remaining <= 0) {
+          throw new TenantDatabaseError('unavailable');
+        }
+        const stoppedResult = new Promise<never>((_, reject) => {
+          rejectStopped = reject;
+          timer = setTimeout(stop, remaining);
+          signal?.addEventListener('abort', stop, { once: true });
+        });
+        pending = work();
+        if (finishTracking) {
+          const finish = finishTracking;
+          finishTracking = undefined;
+          // Checkout, outstanding queries and discarded session teardown can
+          // continue after the deadline-bound result settles.
+          const drained = async () => {
+            await Promise.allSettled([...(outstandingWork ?? []), removal]);
+            finish();
+          };
+          void pending.then(drained, drained);
+        }
+        const result = await Promise.race([pending, stoppedResult]);
         observeIngressDatabase(
           options.onIngressDatabaseEvent,
           'tenant_transaction',
@@ -417,8 +672,8 @@ function openTenantDatabaseForCapability(
         return result;
       } catch (error) {
         // A cancelled checkout remains queued in pg until it resolves or times out.
-        // Keep the caller's ownership until the late client has been released.
-        if (stopped && !client) await pendingWork.catch(() => {});
+        // Without a separate completion promise the result owns the late release.
+        if (!trackCompletion && stopped && !client) await pending?.catch(() => {});
         reportCheckout?.('unavailable');
         observeIngressDatabase(
           options.onIngressDatabaseEvent,
@@ -428,6 +683,7 @@ function openTenantDatabaseForCapability(
         );
         throw error;
       } finally {
+        finishTracking?.();
         if (timer) clearTimeout(timer);
         signal?.removeEventListener('abort', stop);
       }
