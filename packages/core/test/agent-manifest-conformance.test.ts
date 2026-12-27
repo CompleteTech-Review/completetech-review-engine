@@ -55,6 +55,40 @@ it('validates the documented FrontendForge illustration with the published schem
 });
 
 describe('illustrative V1 manifest inventory', () => {
+  it('keeps the documented RaceWatch example distinct, valid, and linked to existing support', () => {
+    const docUrl = new URL(
+      '../../../docs/architecture/racewatch-manifest-example.md',
+      import.meta.url,
+    );
+    const doc = readFileSync(docUrl, 'utf8');
+    const block = /```json\s*([\s\S]*?)\s*```/.exec(doc);
+    expect(block).not.toBeNull();
+    const manifest: unknown = JSON.parse(block![1]!);
+    const canonical = JSON.parse(
+      readFileSync(
+        new URL('../../../schemas/specialists/agent-race-watch.v1.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    expect(validate(manifest)).toBe(true);
+    expect(AgentManifestV1Schema.safeParse(manifest).success).toBe(true);
+    expect(manifest).toHaveProperty('key', 'race-watch-example');
+    expect((manifest as { key: string }).key).not.toBe(canonical.key);
+    for (const path of [
+      '../../schemas/specialists/agent-race-watch.v1.json',
+      'specialist-inventory.md',
+      'agent-manifest-conformance.md',
+      '../operations/register-specialists.md',
+      'specialist-eligibility.md',
+    ]) {
+      expect(doc).toContain(`](${path})`);
+      expect(() => readFileSync(new URL(path, docUrl))).not.toThrow();
+    }
+    expect(doc).toContain('trusted inputs');
+    expect(doc).toContain('evidence provenance');
+    expect(doc).toContain('reference resolution');
+    expect(doc).toContain('runtime integration');
+  });
   it('validates the embedded PipelineGuard example with the published schema and parser', () => {
     const content = readFileSync(pipelineGuardDoc, 'utf8');
     const blocks = [...content.matchAll(/^```json\r?\n([\s\S]*?)^```\r?$/gm)];
@@ -380,6 +414,19 @@ describe('illustrative V1 manifest inventory', () => {
         'agent-example.v1.json',
       ]);
       expect(inspected).toEqual([['agent-example.v1.json', example]]);
+    });
+  });
+  it('does not inspect an invalid manifest even when the expected filename is present', () => {
+    withInventory((dir) => {
+      const name = 'agent-example.v1.json';
+      put(dir, name, { ...example, budget: { ...example.budget, maxTurns: 0 } });
+      const inspected: unknown[] = [];
+      expect(() =>
+        validateInventory(dir, [name], validators, (filename, value) => {
+          inspected.push([filename, value]);
+        }),
+      ).toThrow(`${name}: invalid manifest`);
+      expect(inspected).toEqual([]);
     });
   });
   it('reports missing inventory members before parsing a present manifest', () => {
