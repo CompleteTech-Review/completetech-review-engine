@@ -55,6 +55,7 @@
         "$TURBO_ROOT$/schemas/**",
         "$TURBO_ROOT$/docs/architecture/accessfirst-manifest-example.md",
         "$TURBO_ROOT$/docs/architecture/agent-manifest-conformance.md",
+        "$TURBO_ROOT$/docs/architecture/archguard-review-rubric.md",
         "$TURBO_ROOT$/docs/architecture/datasteward-manifest-example.md",
         "$TURBO_ROOT$/docs/architecture/docsmith-manifest-example.md",
         "$TURBO_ROOT$/docs/architecture/frontendforge-manifest-example.md",

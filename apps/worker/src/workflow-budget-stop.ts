@@ -1,6 +1,7 @@
 import {
   AccessFirstFindingSchema,
   ApiShieldFindingSchema,
+  ArchGuardFindingSchema,
   CleanCodeFindingSchema,
   CostWiseFindingSchema,
   DataGuardFindingSchema,
@@ -29,6 +30,7 @@ import {
 const specialistSchemas = new Map<string, { parse(value: unknown): Finding }>([
   ['access-first', AccessFirstFindingSchema],
   ['api-shield', ApiShieldFindingSchema],
+  ['arch-guard', ArchGuardFindingSchema],
   ['clean-code', CleanCodeFindingSchema],
   ['cost-wise', CostWiseFindingSchema],
   ['data-guard', DataGuardFindingSchema],

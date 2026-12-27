@@ -706,7 +706,15 @@ for (const input of ${JSON.stringify(inputs)}) {
   }
 });
 
-test('editing specialist manifest documentation invalidates the cached core test result', async (t) => {
+test('core tests track both the ArchGuard rubric and RaceWatch manifest', () => {
+  const { tasks } = JSON.parse(readFileSync(join(root, 'turbo.json'), 'utf8'));
+  const { inputs } = tasks['@ctr/core#test'];
+  for (const document of ['archguard-review-rubric.md', 'racewatch-manifest-example.md']) {
+    assert.ok(inputs.includes(`$TURBO_ROOT$/docs/architecture/${document}`), document);
+  }
+});
+
+test('editing specialist manifest and external core documentation invalidates the cached core test result', async (t) => {
   const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-manifest-docs-'));
   t.after(() => rmSync(workspace, { recursive: true, force: true }));
   const target = join(workspace, 'packages/core');
@@ -718,15 +726,26 @@ test('editing specialist manifest documentation invalidates the cached core test
     'docs/operations/register-specialists.md',
     'schemas/specialists/agent-race-watch.v1.json',
   ];
-  const checkedExamples = [
-    'docs/architecture/frontendforge-manifest-example.md',
-    'docs/architecture/journeywise-manifest-example.md',
-    'docs/architecture/localeguard-manifest-example.md',
-    'docs/architecture/perflens-manifest-example.md',
-    'docs/architecture/pipelineguard-manifest-example.md',
-    'docs/architecture/racewatch-manifest-example.md',
-    'docs/architecture/resilienceguard-manifest-example.md',
-    'docs/architecture/signalwatch-manifest-example.md',
+  const checkedDocuments = [
+    {
+      path: 'docs/architecture/archguard-review-rubric.md',
+      expected: '"dependency-violation"',
+      broken: '"BROKEN"',
+    },
+    ...[
+      'docs/architecture/frontendforge-manifest-example.md',
+      'docs/architecture/journeywise-manifest-example.md',
+      'docs/architecture/localeguard-manifest-example.md',
+      'docs/architecture/perflens-manifest-example.md',
+      'docs/architecture/pipelineguard-manifest-example.md',
+      'docs/architecture/racewatch-manifest-example.md',
+      'docs/architecture/resilienceguard-manifest-example.md',
+      'docs/architecture/signalwatch-manifest-example.md',
+    ].map((path) => ({
+      path,
+      expected: '"schemaVersion": 1',
+      broken: '"schemaVersion": 2',
+    })),
   ];
   const documents = [
     ...requiredGuides,
@@ -735,7 +754,7 @@ test('editing specialist manifest documentation invalidates the cached core test
     'docs/architecture/datasteward-manifest-example.md',
     'docs/architecture/docsmith-manifest-example.md',
     'docs/architecture/trustkeeper-manifest-example.md',
-    ...checkedExamples,
+    ...checkedDocuments.map(({ path }) => path),
   ];
   mkdirSync(target, { recursive: true });
   const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -760,9 +779,9 @@ test('editing specialist manifest documentation invalidates the cached core test
 for (const path of ${JSON.stringify(requiredGuides)}) {
   readFileSync(new URL('../../' + path, import.meta.url));
 }
-for (const path of ${JSON.stringify(checkedExamples)}) {
+for (const { path, expected } of ${JSON.stringify(checkedDocuments)}) {
   const document = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
-  if (!document.includes('"schemaVersion": 1')) process.exit(1);
+  if (!document.includes(expected)) process.exit(1);
 }
 `,
   );
@@ -783,7 +802,7 @@ for (const path of ${JSON.stringify(checkedExamples)}) {
   expectCacheStatus(/cache miss/, 'initial core test run');
   expectCacheStatus(/cache hit/, 'unchanged documentation');
 
-  for (const file of [...requiredGuides, ...checkedExamples]) {
+  for (const file of [...requiredGuides, ...checkedDocuments.map(({ path }) => path)]) {
     await t.test(`missing ${file}`, (step) => {
       const path = join(workspace, file);
       step.after(() => copyFileSync(join(root, file), path));
@@ -806,15 +825,15 @@ for (const path of ${JSON.stringify(checkedExamples)}) {
   }
 
   expectCacheStatus(/cache hit/, 'restored documents are cached');
-  for (const example of checkedExamples) {
-    await t.test(`invalid ${example}`, (step) => {
-      const path = join(workspace, example);
+  for (const { path: relativePath, expected, broken } of checkedDocuments) {
+    await t.test(`invalid ${relativePath}`, (step) => {
+      const path = join(workspace, relativePath);
       const document = readFileSync(path, 'utf8');
       step.after(() => writeFileSync(path, document));
-      writeFileSync(path, document.replace('"schemaVersion": 1', '"schemaVersion": 2'));
-      expectCacheStatus(/cache miss/, `invalid ${example} must rerun and fail`, 1);
+      writeFileSync(path, document.replaceAll(expected, broken));
+      expectCacheStatus(/cache miss/, `invalid ${relativePath} must rerun and fail`, 1);
       writeFileSync(path, document);
-      expectCacheStatus(/cache hit/, `restored ${example}`);
+      expectCacheStatus(/cache hit/, `restored ${relativePath}`);
     });
   }
 });
