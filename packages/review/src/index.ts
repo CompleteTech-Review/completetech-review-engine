@@ -266,4 +266,5 @@ export type {
 } from './per-agent-check.js';
 
 export { assessPerfLensCi } from './perf-lens-ci.js';
+export { assessResilienceGuardCi } from './resilience-ci.js';
 export { executeOfflineLargePrReview, type OfflineLargePrSnapshot } from './large-pr-offline.js';
