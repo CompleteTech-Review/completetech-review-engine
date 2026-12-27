@@ -129,6 +129,64 @@ describe('Marketplace entitlement projection', () => {
       projectMarketplaceEntitlementChange({ ...input, appliedDeliveryIds: ['delivery-1'] }),
     ).toEqual({ kind: 'replay', deliveryId: 'delivery-1', subscriptionId: input.subscriptionId });
   });
+  describe.each(['purchased', 'changed', 'cancelled', 'pending_change'] as const)(
+    '%s effective time',
+    (action) => {
+      const withTime = (effectiveAt: unknown, omit = false): ProjectionInput => {
+        const input = base();
+        const observation: Record<string, unknown> = { ...input.observation, action };
+        if (omit) delete observation.effectiveAt;
+        else observation.effectiveAt = effectiveAt;
+        return { ...input, observation: observation as ProjectionInput['observation'] };
+      };
+
+      it.each([
+        ['missing', undefined, true],
+        ['undefined', undefined, false],
+        ['fractional', 1.5, false],
+        ['unsafe positive', Number.MAX_SAFE_INTEGER + 1, false],
+        ['unsafe negative', Number.MIN_SAFE_INTEGER - 1, false],
+        ['NaN', NaN, false],
+        ['infinite', Infinity, false],
+      ])('rejects %s without changing the input', (_label, value, omit) => {
+        const input = withTime(value, omit);
+        const original = structuredClone(input);
+        expect(() => projectMarketplaceEntitlementChange(input)).toThrow('Invalid effective time');
+        expect(input).toEqual(original);
+      });
+
+      it('accepts safe integer boundary times subject to the pending interval', () => {
+        for (const time of [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER]) {
+          const input = withTime(time);
+          if (action === 'pending_change' && time === Number.MIN_SAFE_INTEGER) {
+            expect(() => projectMarketplaceEntitlementChange(input)).toThrow(
+              'Invalid pending change',
+            );
+            continue;
+          }
+          const adjusted = {
+            ...input,
+            current: { plan: 'premium', effectiveFrom: Number.MIN_SAFE_INTEGER },
+          };
+          const result = projectMarketplaceEntitlementChange(adjusted);
+          expect(result.kind).toBe('change');
+          if (result.kind === 'change')
+            expect(result.operation).toHaveProperty('effectiveAt', time);
+        }
+      });
+
+      it('returns a replay without an operation when the time is missing', () => {
+        const input = withTime(undefined, true);
+        expect(
+          projectMarketplaceEntitlementChange({ ...input, appliedDeliveryIds: ['delivery-1'] }),
+        ).toEqual({
+          kind: 'replay',
+          deliveryId: 'delivery-1',
+          subscriptionId: input.subscriptionId,
+        });
+      });
+    },
+  );
   it('rejects mismatched subscriptions, missing mappings, and invalid schedule data', () => {
     const input = base();
     expect(() =>
