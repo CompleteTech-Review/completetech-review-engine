@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "key": "fixture-fast",
+  "version": 1,
+  "nodes": [
+    { "id": "start", "type": "trigger", "dependsOn": [], "config": { "event": "pull_request" } },
+    {
+      "id": "route",
+      "type": "routing",
+      "dependsOn": ["start"],
+      "config": { "preset": "fixture-fast" }
+    },
+    {
+      "id": "targeted-review",
+      "type": "specialist_agent",
+      "dependsOn": ["route"],
+      "config": {
+        "agent": "fixture-specialist",
+        "manifestVersion": "1.0.0",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    { "id": "finish", "type": "finish", "dependsOn": ["targeted-review"], "config": {} }
+  ]
+}
