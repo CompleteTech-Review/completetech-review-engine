@@ -47,8 +47,10 @@ import {
   RecoveryGuardFindingSchema,
   buildRecoveryGuardPrompt,
   buildSharedSpecialistPrefix,
+  resolveRepositoryPolicyOverride,
   CompleteRoutingRecordSchema,
   selectLargePrReviewMode,
+  type RepositoryPolicyOverrideConflict,
   type DocSmithFinding,
   type CompleteRoutingRecord,
   type LargePrPolicyInput,
@@ -60,6 +62,59 @@ import {
   type DashboardSessionResponse,
   type DashboardSnapshotResponse,
 } from '../src/index.js';
+
+it('exports policy overrides and RecoveryGuard together', () => {
+  const result = resolveRepositoryPolicyOverride(
+    { schemaVersion: 1, thresholds: { minimumConfidence: 0.8 } },
+    'base',
+    [],
+    { thresholds: { minimumConfidence: 0.7 } },
+    'server',
+  );
+  const conflict: RepositoryPolicyOverrideConflict | undefined = result.conflicts[0];
+  expect(conflict?.field).toBe('minimumConfidence');
+  expect(result.values.minimumConfidence).toBe(0.8);
+  expect(RECOVERY_GUARD_MAX_EVIDENCE['unrecoverable-backup']).toBe('runtime_verified');
+  expect(RecoveryGuardFindingSchema.safeParse({}).success).toBe(false);
+  expect(buildRecoveryGuardPrompt('ctr-shared-pr-context-v1\nexample')[2].content).toContain(
+    'RecoveryGuard',
+  );
+});
+
+it('exports policy overrides alongside policy preview and CostWise contracts', () => {
+  const inherited = [
+    { scope: 'organization' as const, version: 'org-1', values: { mandatoryAgents: ['security'] } },
+  ];
+  const preview: RepositoryPolicyChangePreview = previewRepositoryPolicyChange(
+    { schemaVersion: 1, agents: ['security', 'reliability'] },
+    { schemaVersion: 1, agents: ['security', 'performance'] },
+    'base-1',
+    inherited,
+  );
+  const override = resolveRepositoryPolicyOverride(
+    { schemaVersion: 1, agents: ['security'], thresholds: { minimumConfidence: 0.85 } },
+    'base-1',
+    inherited,
+    { agents: ['performance'], thresholds: { minimumConfidence: 0.75 } },
+    'server-1',
+  );
+  const conflict: RepositoryPolicyOverrideConflict | undefined = override.conflicts[0];
+  expect(preview).toEqual({
+    allowed: true,
+    addedAgents: ['performance'],
+    removedAgents: ['reliability'],
+  });
+  expect(conflict).toEqual({
+    field: 'minimumConfidence',
+    baseValue: 0.85,
+    serverValue: 0.75,
+    effectiveValue: 0.85,
+  });
+  expect(override.values.mandatoryAgents).toEqual(['security', 'performance']);
+  expect(COST_WISE_MAX_EVIDENCE['cost-regression']).toBe('runtime_verified');
+  expect(CostWiseFindingSchema.safeParse({}).success).toBe(false);
+  expect(buildCostWisePrompt('ctr-shared-pr-context-v1\nexample')[2].content).toContain('CostWise');
+});
 
 it('exports the policy preview alongside the ModelGuard contract', () => {
   const result: RepositoryPolicyChangePreview = previewRepositoryPolicyChange(
@@ -388,6 +443,31 @@ it('exports RecoveryGuard, CostWise, policy preview, routing records and large P
   expect(buildCostWisePrompt(context)[2].content).toContain('CostWise');
   expect(preview).toEqual({ allowed: true, addedAgents: ['cost-wise'], removedAgents: [] });
   expect(record.risk).toBe('low');
+  expect(selectLargePrReviewMode(input)).toBe('summary-only');
+  expectTypeOf(selectLargePrReviewMode).parameter(0).toEqualTypeOf<LargePrPolicyInput>();
+});
+
+it('exports policy overrides alongside the large PR review mode selector', () => {
+  const input: LargePrPolicyInput = {
+    changedLines: 11,
+    maxChangedLinesAuto: 10,
+    explicitFullReview: false,
+  };
+  const override = resolveRepositoryPolicyOverride(
+    { schemaVersion: 1, agents: ['security'], thresholds: { minimumConfidence: 0.85 } },
+    'base-1',
+    [],
+    { agents: ['reliability'], thresholds: { minimumConfidence: 0.7 } },
+    'server-1',
+  );
+  const conflict: RepositoryPolicyOverrideConflict | undefined = override.conflicts[0];
+  expect(conflict).toEqual({
+    field: 'minimumConfidence',
+    baseValue: 0.85,
+    serverValue: 0.7,
+    effectiveValue: 0.85,
+  });
+  expect(override.values.mandatoryAgents).toEqual(['security', 'reliability']);
   expect(selectLargePrReviewMode(input)).toBe('summary-only');
   expectTypeOf(selectLargePrReviewMode).parameter(0).toEqualTypeOf<LargePrPolicyInput>();
 });
