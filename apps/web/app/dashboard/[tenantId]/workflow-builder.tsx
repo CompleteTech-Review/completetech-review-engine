@@ -1,0 +1,104 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import WorkflowEditor from './workflow-editor';
+import { moveNode, readNodes, type BuilderNode } from './workflow-builder-data';
+import type { Snapshot } from './data';
+
+/** Offline draft surface, intentionally not mounted pending release readiness. */
+export default function WorkflowBuilder({
+  tenantId,
+  identity,
+  source,
+  onSourceChange,
+  onInvalid,
+}: {
+  tenantId: string;
+  identity: { userId: string; login: string; csrf: string; snapshot: Snapshot };
+  source: string;
+  onSourceChange: (source: string) => void;
+  onInvalid: (state: 'unavailable') => void;
+}) {
+  const drag = useRef<{ index: number; source: string } | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const [revision, setRevision] = useState(0);
+  let nodes: BuilderNode[] | null = null;
+  try {
+    nodes = readNodes(source);
+  } catch {
+    /* The editor retains the draft for repair. */
+  }
+  const move = (from: number, to: number, original: string) => {
+    if (original !== source) return;
+    const updated = moveNode(source, from, to);
+    if (updated !== null) {
+      onSourceChange(updated);
+      setRevision((value) => value + 1);
+      setAnnouncement(`Moved ${nodes?.[from]?.id ?? 'node'} to position ${to + 1}.`);
+    }
+  };
+  return (
+    <section aria-label="Workflow builder">
+      <h2>Workflow builder draft</h2>
+      <p>
+        Reorder the display by dragging nodes or using the move buttons. Dependencies determine
+        execution; edit nodes and connections in JSON below. Model availability is not verified.
+      </p>
+      {nodes === null ? (
+        <p>Enter a JSON document with uniquely named nodes to use the builder.</p>
+      ) : (
+        <ol>
+          {nodes.map((node, index) => (
+            <li
+              key={node.id}
+              draggable
+              onDragStart={(event) => {
+                drag.current = { index, source };
+                event.dataTransfer.effectAllowed = 'move';
+              }}
+              onDragEnd={() => {
+                drag.current = null;
+              }}
+              onDragOver={(event) => {
+                if (drag.current) event.preventDefault();
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                const item = drag.current;
+                drag.current = null;
+                if (item) move(item.index, index, item.source);
+              }}
+            >
+              {node.id} ({node.type}){' '}
+              <button
+                type="button"
+                disabled={index === 0}
+                onClick={() => move(index, index - 1, source)}
+                aria-label={`Move ${node.id} up`}
+              >
+                Move up
+              </button>{' '}
+              <button
+                type="button"
+                disabled={index === nodes!.length - 1}
+                onClick={() => move(index, index + 1, source)}
+                aria-label={`Move ${node.id} down`}
+              >
+                Move down
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p aria-live="polite">{announcement}</p>
+      <WorkflowEditor
+        key={revision}
+        tenantId={tenantId}
+        identity={identity}
+        source={source}
+        onSourceChange={onSourceChange}
+        onInvalid={onInvalid}
+      />
+    </section>
+  );
+}
