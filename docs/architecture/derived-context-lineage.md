@@ -1,0 +1,7 @@
+# Derived context lineage
+
+The internal derived context writer records an existing parent and a caller-assigned stable snapshot ID for a run and commit head. It hashes the exact supplied bytes using SHA-256, rejects empty or over 4 MiB encodings, and retains only the digest and identity in the immutable snapshot row. The caller owns encoding, authorization, durable encrypted storage and lifecycle of the bytes; this writer does not invoke a provider or persist plaintext. It is not exported as a public package API.
+
+The writer uses a tenant transaction and checks the parent against the expected tenant, run, head, run identity and capture pull number. The existing insert triggers and foreign keys enforce capture identity and an already-existing parent. Concurrent retries use the same ID and compare all caller-specified and derived immutable identity fields and the content hash before reuse. A conflicting retry rolls back. The database supplies creation time, which is retained from the original insertion. Errors are generic and omit context bytes.
+
+The root snapshot and commit attribution already exist in the shared context store and lineage schema. This addition supports branches and deeper lineage; integration into turn execution, encrypted storage of derived bytes, independent authorization and live verification remain with the runtime owner. A hash alone cannot reconstruct or authenticate bytes, and the caller must retain the original encoding if needed.
