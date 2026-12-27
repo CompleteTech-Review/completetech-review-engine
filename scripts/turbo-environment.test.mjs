@@ -714,6 +714,9 @@ test('editing specialist manifest documentation invalidates the cached core test
     'docs/architecture/agent-manifest-conformance.md',
     'docs/architecture/pipeline-guard-ci-evidence.md',
     'docs/architecture/specialist-eligibility.md',
+    'docs/architecture/specialist-inventory.md',
+    'docs/operations/register-specialists.md',
+    'schemas/specialists/agent-race-watch.v1.json',
   ];
   const checkedExamples = [
     'docs/architecture/frontendforge-manifest-example.md',
@@ -721,6 +724,7 @@ test('editing specialist manifest documentation invalidates the cached core test
     'docs/architecture/localeguard-manifest-example.md',
     'docs/architecture/perflens-manifest-example.md',
     'docs/architecture/pipelineguard-manifest-example.md',
+    'docs/architecture/racewatch-manifest-example.md',
     'docs/architecture/resilienceguard-manifest-example.md',
     'docs/architecture/signalwatch-manifest-example.md',
   ];
@@ -731,7 +735,6 @@ test('editing specialist manifest documentation invalidates the cached core test
     'docs/architecture/datasteward-manifest-example.md',
     'docs/architecture/docsmith-manifest-example.md',
     'docs/architecture/trustkeeper-manifest-example.md',
-    'docs/operations/register-specialists.md',
     ...checkedExamples,
   ];
   mkdirSync(target, { recursive: true });
