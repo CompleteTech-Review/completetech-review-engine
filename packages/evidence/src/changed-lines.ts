@@ -76,39 +76,43 @@ export function checkedRepositoryRoot(
   return root;
 }
 
+// Keep traversal bounded by the same lengths we validate, even with accessor-backed entries.
+function boundedLength(input: readonly unknown[], limit: number): number {
+  if (!Array.isArray(input)) throw new NormalizationError('invalid_changed_lines');
+  const count = input.length;
+  if (!Number.isSafeInteger(count) || count < 0 || count > limit)
+    throw new NormalizationError('invalid_changed_lines');
+  return count;
+}
+
 /** Validates and indexes changed lines, merging overlapping or adjacent ranges. */
 export function indexChangedLines(files: readonly ChangedFile[]): ChangedLineIndex {
-  if (!Array.isArray(files) || files.length > CHANGED_MAX_FILES)
-    throw new NormalizationError('invalid_changed_lines');
+  const fileCount = boundedLength(files, CHANGED_MAX_FILES);
   const index = new Map<string, readonly LineRange[]>();
   let total = 0;
   let rawRangeCount = 0;
-  for (const [position, file] of files.entries()) {
+  for (let i = 0; i < fileCount; i++) {
+    if (!Object.hasOwn(files, i)) throw new NormalizationError('invalid_changed_lines');
+    const file = files[i];
+    if (!file) throw new NormalizationError('invalid_changed_lines');
+    const { path, lines } = file;
     if (
-      !Object.hasOwn(files, position) ||
-      !file ||
-      typeof file.path !== 'string' ||
-      !Array.isArray(file.lines)
+      typeof path !== 'string' ||
+      repositoryRelativePath(path, 'invalid_changed_lines') !== path ||
+      index.has(path)
     )
       throw new NormalizationError('invalid_changed_lines');
-    const path = repositoryRelativePath(file.path, 'invalid_changed_lines');
-    if (path !== file.path || index.has(path))
-      throw new NormalizationError('invalid_changed_lines');
-    const inputRanges = file.lines as readonly LineRange[];
-    rawRangeCount += inputRanges.length;
-    if (rawRangeCount > CHANGED_MAX_LINES) throw new NormalizationError('invalid_changed_lines');
+    const rangeCount = boundedLength(lines, CHANGED_MAX_LINES - rawRangeCount);
+    rawRangeCount += rangeCount;
     const ranges: LineRange[] = [];
-    for (const [position, range] of inputRanges.entries()) {
-      if (
-        !Object.hasOwn(inputRanges, position) ||
-        !range ||
-        !Number.isSafeInteger(range.start) ||
-        !Number.isSafeInteger(range.end) ||
-        range.start < 1 ||
-        range.end < range.start
-      )
+    for (let j = 0; j < rangeCount; j++) {
+      if (!Object.hasOwn(lines, j)) throw new NormalizationError('invalid_changed_lines');
+      const range = lines[j];
+      if (!range) throw new NormalizationError('invalid_changed_lines');
+      const { start, end } = range;
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 1 || end < start)
         throw new NormalizationError('invalid_changed_lines');
-      ranges.push({ start: range.start, end: range.end });
+      ranges.push({ start, end });
     }
     ranges.sort((left, right) => left.start - right.start);
     const merged: LineRange[] = [];
