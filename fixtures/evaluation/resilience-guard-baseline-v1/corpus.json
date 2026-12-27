@@ -1,0 +1,349 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "before",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev1",
+              "path": "src/retry.ts",
+              "line": 10
+            },
+            "maxAttempts": 3,
+            "backoff": {
+              "initialMs": 100,
+              "maxMs": 1000
+            },
+            "retryOn": ["TIMEOUT"]
+          }
+        ],
+        "classifications": [
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev1",
+              "path": "src/errors.ts",
+              "line": 5
+            },
+            "error": "TIMEOUT",
+            "kind": "retryable"
+          },
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev1",
+              "path": "src/errors.ts",
+              "line": 6
+            },
+            "error": "DENIED",
+            "kind": "terminal"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "new-terminal",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev2",
+              "path": "src/retry.ts",
+              "line": 10
+            },
+            "maxAttempts": 3,
+            "backoff": {
+              "initialMs": 100,
+              "maxMs": 1000
+            },
+            "retryOn": ["TIMEOUT"]
+          }
+        ],
+        "classifications": [
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev2",
+              "path": "src/errors.ts",
+              "line": 5
+            },
+            "error": "TIMEOUT",
+            "kind": "terminal"
+          },
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev2",
+              "path": "src/errors.ts",
+              "line": 6
+            },
+            "error": "DENIED",
+            "kind": "retryable"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "terminal-retry",
+          "sources": [
+            {
+              "repository": "sample",
+              "revision": "rev2",
+              "path": "src/retry.ts",
+              "line": 10
+            },
+            {
+              "repository": "sample",
+              "revision": "rev2",
+              "path": "src/errors.ts",
+              "line": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "corrected",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev3",
+              "path": "src/retry.ts",
+              "line": 10
+            },
+            "maxAttempts": 3,
+            "backoff": {
+              "initialMs": 100,
+              "maxMs": 1000
+            },
+            "retryOn": []
+          }
+        ],
+        "classifications": [
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev3",
+              "path": "src/errors.ts",
+              "line": 5
+            },
+            "error": "TIMEOUT",
+            "kind": "terminal"
+          },
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev3",
+              "path": "src/errors.ts",
+              "line": 6
+            },
+            "error": "DENIED",
+            "kind": "retryable"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "unrelated",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev4",
+              "path": "src/retry.ts",
+              "line": 10
+            },
+            "maxAttempts": 3,
+            "backoff": {
+              "initialMs": 100,
+              "maxMs": 1000
+            },
+            "retryOn": ["TIMEOUT"]
+          }
+        ],
+        "classifications": [
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev4",
+              "path": "src/errors.ts",
+              "line": 5
+            },
+            "error": "TIMEOUT",
+            "kind": "retryable"
+          },
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev4",
+              "path": "src/errors.ts",
+              "line": 6
+            },
+            "error": "DENIED",
+            "kind": "terminal"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "unknown",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev5",
+              "path": "src/retry.ts",
+              "line": 10
+            },
+            "maxAttempts": 3,
+            "backoff": {
+              "initialMs": 100,
+              "maxMs": 1000
+            },
+            "retryOn": ["TIMEOUT"]
+          }
+        ],
+        "classifications": [
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev5",
+              "path": "src/errors.ts",
+              "line": 5
+            },
+            "error": "TIMEOUT",
+            "kind": "unknown"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "unknown",
+          "sources": [
+            {
+              "repository": "sample",
+              "revision": "rev5",
+              "path": "src/errors.ts",
+              "line": 5
+            }
+          ]
+        },
+        {
+          "code": "unknown",
+          "sources": [
+            {
+              "repository": "sample",
+              "revision": "rev5",
+              "path": "src/retry.ts",
+              "line": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "multiple",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev6",
+              "path": "src/retry.ts",
+              "line": 10
+            },
+            "maxAttempts": 3,
+            "backoff": {
+              "initialMs": 100,
+              "maxMs": 1000
+            },
+            "retryOn": ["TIMEOUT"]
+          },
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev6",
+              "path": "src/retry.ts",
+              "line": 20
+            },
+            "maxAttempts": 3,
+            "backoff": {
+              "initialMs": 100,
+              "maxMs": 1000
+            },
+            "retryOn": ["DENIED"]
+          }
+        ],
+        "classifications": [
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev6",
+              "path": "src/errors.ts",
+              "line": 5
+            },
+            "error": "TIMEOUT",
+            "kind": "terminal"
+          },
+          {
+            "source": {
+              "repository": "sample",
+              "revision": "rev6",
+              "path": "src/errors.ts",
+              "line": 6
+            },
+            "error": "DENIED",
+            "kind": "terminal"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "terminal-retry",
+          "sources": [
+            {
+              "repository": "sample",
+              "revision": "rev6",
+              "path": "src/retry.ts",
+              "line": 10
+            },
+            {
+              "repository": "sample",
+              "revision": "rev6",
+              "path": "src/errors.ts",
+              "line": 5
+            }
+          ]
+        },
+        {
+          "code": "terminal-retry",
+          "sources": [
+            {
+              "repository": "sample",
+              "revision": "rev6",
+              "path": "src/retry.ts",
+              "line": 20
+            },
+            {
+              "repository": "sample",
+              "revision": "rev6",
+              "path": "src/errors.ts",
+              "line": 6
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
