@@ -66,7 +66,26 @@ tracks the scope of policy fields, but scope alone does not establish whether a
 setting came from a file or server, and the current repository schema does not
 cover models or risk. A production view needs an authorized repository-scoped
 read API and trusted effective values, source information and inherited constraints
-for all displayed settings. No policy editing or preview of changes is provided.
+for all displayed settings. No live policy editing or repository change preview is provided. The page illustrates a fictional change and a blocked mandatory-agent removal.
+
+## Offline change preview
+
+`previewRepositoryPolicyChange` compares current and proposed repository policy
+against supplied platform and organization layers. It reports sorted, deduplicated
+added and removed effective mandatory agents, or blocks a proposed relaxation with
+its policy field. Both configurations are validated through the existing resolver;
+invalid current data and invalid inputs fail rather than granting permission.
+Omitted fields inherit, so removing a repository-only agent is permitted while
+organization-mandatory agents remain required. This compares policy agents only,
+not routing decisions, presets or path selections.
+
+The preview is a pure calculation, not an authorization or write operation. An
+integrator must obtain complete trusted current policy and inherited layers, check
+repository admin authority, and revalidate atomically against current policy when
+applying a change. The authorized repository-scoped read and policy editor remain
+unavailable, so the dashboard does not yet show live change previews or enforce
+writes. A registry must validate agent identities and a selection consumer must
+preserve the mandatory routing floor.
 
 ## Edit preparation
 

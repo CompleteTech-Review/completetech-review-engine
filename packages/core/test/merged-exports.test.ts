@@ -1,11 +1,15 @@
 import { expect, expectTypeOf, it } from 'vitest';
 import {
-  RELEASE_GUARD_MAX_EVIDENCE,
-  ReleaseGuardFindingSchema,
-  buildReleaseGuardPrompt,
+  previewRepositoryPolicyChange,
+  prepareRepositoryPolicyEdit,
   MODEL_GUARD_MAX_EVIDENCE,
   ModelGuardFindingSchema,
   buildModelGuardPrompt,
+  type RepositoryPolicyChangePreview,
+  type ModelGuardFinding,
+  RELEASE_GUARD_MAX_EVIDENCE,
+  ReleaseGuardFindingSchema,
+  buildReleaseGuardPrompt,
   ACCESS_FIRST_MAX_EVIDENCE,
   SUPPLY_SHIELD_MAX_EVIDENCE,
   POLICY_AUDIT_MAX_EVIDENCE,
@@ -43,8 +47,6 @@ import {
   RecoveryGuardFindingSchema,
   buildRecoveryGuardPrompt,
   buildSharedSpecialistPrefix,
-  prepareRepositoryPolicyEdit,
-  type ModelGuardFinding,
   type DocSmithFinding,
   type WorkflowCompletionLedger,
   type WorkflowGraphReplay,
@@ -54,6 +56,51 @@ import {
   type DashboardSessionResponse,
   type DashboardSnapshotResponse,
 } from '../src/index.js';
+
+it('exports the policy preview alongside the ModelGuard contract', () => {
+  const result: RepositoryPolicyChangePreview = previewRepositoryPolicyChange(
+    { schemaVersion: 1, agents: ['old'] },
+    { schemaVersion: 1, agents: ['new'] },
+    '1',
+    [],
+  );
+  expect(result).toEqual({ allowed: true, addedAgents: ['new'], removedAgents: ['old'] });
+  expect(MODEL_GUARD_MAX_EVIDENCE).toBeDefined();
+  expect(ModelGuardFindingSchema.safeParse({}).success).toBe(false);
+  expect(buildModelGuardPrompt('ctr-shared-pr-context-v1\nexample')[1].content).toContain(
+    'example',
+  );
+  expectTypeOf<ModelGuardFinding>().toEqualTypeOf<
+    ReturnType<typeof ModelGuardFindingSchema.parse>
+  >();
+});
+
+it('exports the policy preview alongside policy edit preparation', () => {
+  const inherited = [
+    { scope: 'organization' as const, version: 'org-1', values: { mandatoryAgents: ['security'] } },
+  ];
+  const proposed = { schemaVersion: 1, agents: ['security', 'performance'] };
+  const preview: RepositoryPolicyChangePreview = previewRepositoryPolicyChange(
+    { schemaVersion: 1, agents: ['security', 'reliability'] },
+    proposed,
+    'base-1',
+    inherited,
+  );
+  const prepared = prepareRepositoryPolicyEdit(
+    'pull-request',
+    ['pull-request'],
+    proposed,
+    'base-1',
+    inherited,
+  );
+  expect(preview).toEqual({
+    allowed: true,
+    addedAgents: ['performance'],
+    removedAgents: ['reliability'],
+  });
+  expect(prepared.choice).toBe('pull-request');
+  expect(prepared.policy.values.mandatoryAgents).toEqual(['security', 'performance']);
+});
 
 it('exports DocSmith and DataSteward contracts together', () => {
   const context = 'ctr-shared-pr-context-v1\nexample';

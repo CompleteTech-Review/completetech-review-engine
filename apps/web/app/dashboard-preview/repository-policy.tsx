@@ -1,3 +1,9 @@
+import {
+  previewRepositoryPolicyChange,
+  type PolicyLayer,
+  type RepositoryPolicyChangePreview,
+} from '@ctr/core';
+
 const settings = [
   {
     name: 'Agents',
@@ -37,6 +43,44 @@ const settings = [
   },
 ] as const;
 
+interface ExamplePolicyChange {
+  readonly id: string;
+  readonly heading: string;
+  readonly description: string;
+  readonly preview: RepositoryPolicyChangePreview;
+}
+
+const inherited: PolicyLayer[] = [
+  { scope: 'organization', version: 'example', values: { mandatoryAgents: ['security'] } },
+];
+const current = { schemaVersion: 1, agents: ['security', 'reliability'] };
+const exampleChanges: readonly ExamplePolicyChange[] = [
+  {
+    id: 'example-allowed-policy-change',
+    heading: 'Example allowed policy change',
+    description:
+      'Replace reliability with performance while retaining the mandatory security agent.',
+    preview: previewRepositoryPolicyChange(
+      current,
+      { schemaVersion: 1, agents: ['security', 'performance'] },
+      'example',
+      inherited,
+    ),
+  },
+  {
+    id: 'example-blocked-policy-change',
+    heading: 'Example blocked policy change',
+    description:
+      'Replace agents with performance only, removing the mandatory security agent; inherited organization policy rejects removing security.',
+    preview: previewRepositoryPolicyChange(
+      current,
+      { schemaVersion: 1, agents: ['performance'] },
+      'example',
+      inherited,
+    ),
+  },
+];
+
 export default function RepositoryPolicyPreview() {
   return (
     <section aria-labelledby="example-policy-heading">
@@ -65,6 +109,21 @@ export default function RepositoryPolicyPreview() {
           ))}
         </tbody>
       </table>
+      {exampleChanges.map((change) => (
+        <section key={change.id} aria-labelledby={change.id}>
+          <h3 id={change.id}>{change.heading}</h3>
+          <p>{change.description}</p>
+          {change.preview.allowed ? (
+            <div>
+              <p>Allowed</p>
+              <p>{`Added agents: ${change.preview.addedAgents.join(', ') || 'None'}`}</p>
+              <p>{`Removed agents: ${change.preview.removedAgents.join(', ') || 'None'}`}</p>
+            </div>
+          ) : (
+            <p>{`Blocked: ${change.preview.field}`}</p>
+          )}
+        </section>
+      ))}
     </section>
   );
 }

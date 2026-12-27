@@ -573,6 +573,9 @@ export {
   buildDataStewardPrompt,
 } from './data-steward-review.js';
 
+export { previewRepositoryPolicyChange } from './repository-policy-change-preview.js';
+export type { RepositoryPolicyChangePreview } from './repository-policy-change-preview.js';
+
 export {
   MODEL_GUARD_MAX_EVIDENCE,
   ModelGuardFindingSchema,
