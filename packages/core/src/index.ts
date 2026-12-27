@@ -584,6 +584,10 @@ export {
 } from './model-guard.js';
 
 export { prepareRepositoryPolicyEdit } from './repository-policy-edit.js';
+export {
+  resolveRepositoryPolicyOverride,
+  type RepositoryPolicyOverrideConflict,
+} from './repository-policy-override.js';
 
 export {
   RECOVERY_GUARD_MAX_EVIDENCE,
