@@ -81,7 +81,11 @@
     },
     "@ctr/model-registry#test": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/architecture/model-probe-receipts.md"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/architecture/model-probe-receipts.md",
+        "$TURBO_ROOT$/docs/examples/workflow-independent-dual-v1.json"
+      ],
       "env": ["CTR_REGISTRY_DATABASE_TESTS", "CTR_TEST_PG_BINDIR"]
     },
     "@ctr/db#test": {
