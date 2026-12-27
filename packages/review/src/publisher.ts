@@ -29,6 +29,7 @@ import type {
 } from '@ctr/core';
 import { AGGREGATE_CHECK_NAME, type ComposedCheck } from './check-run.js';
 import type { MockReviewResult } from './types.js';
+import { assessPolicyAuditSnapshot } from './policy-audit-evidence.js';
 import {
   assertPublicationIdentity,
   parsePersistablePublicationOutputs,
@@ -830,6 +831,77 @@ export function planReviewWithPostedFingerprints(
     false,
     materializePostedFingerprints(snapshot, copied.history),
   );
+}
+
+/** Caller must independently authorize and verify this detached CI snapshot. */
+export interface PolicyAuditPublicationSnapshot {
+  readonly tenantId: string;
+  readonly repository: string;
+  readonly pullRequestNumber: number;
+  readonly scope: {
+    readonly installationId: number;
+    readonly repositoryId: number;
+    readonly headSha: string;
+  };
+  readonly evidence: readonly unknown[];
+  readonly complete: boolean;
+  readonly additionalCiEvidenceAvailable: boolean;
+}
+
+/** Offline preview only: projected evidence never changes the decision or finding level. */
+export function renderPolicyAuditDryRun(
+  result: MockReviewResult,
+  snapshot: PolicyAuditPublicationSnapshot,
+  context?: DiffPositionContext,
+): DryRunPayload {
+  if (
+    snapshot.tenantId !== result.tenantId ||
+    snapshot.repository !== result.repository ||
+    snapshot.pullRequestNumber !== result.pullRequestNumber ||
+    snapshot.scope.headSha !== result.headSha
+  )
+    throw new Error('PolicyAudit publication scope mismatch');
+  const policyFindings = result.findings.filter((finding) => finding.agentId === 'policy-audit');
+  if (new Set(result.findings.map((finding) => finding.id)).size !== result.findings.length)
+    throw new Error('Duplicate publication finding');
+  const assessment = assessPolicyAuditSnapshot({
+    scope: snapshot.scope,
+    findings: policyFindings.map(({ id, headSha, evidenceLevel }) => ({
+      id,
+      headSha,
+      evidenceLevel,
+    })),
+    evidence: snapshot.evidence,
+    complete: snapshot.complete,
+    additionalCiEvidenceAvailable: snapshot.additionalCiEvidenceAvailable,
+  });
+  const payload = composeConsolidatedReview(result, context);
+  const cards = new Map(assessment.findings.map((finding) => [finding.id, finding.card]));
+  const comments = payload.review.comments.map((comment, index) => {
+    const id = payload.noiseBudget.inlineFindingIds[index];
+    const card = id === undefined ? undefined : cards.get(id);
+    return card ? { ...comment, body: `${comment.body}\n\n${card}` } : comment;
+  });
+  const lines = assessment.findings.map(
+    ({ id, card }) =>
+      `- ${sanitizePublishedText(id, { maxLength: 200, singleLine: true })}: ${card}`,
+  );
+  const body = `${payload.review.body}\n### PolicyAudit CI evidence\n\n${assessment.summary}\n${lines.join('\n')}\n`;
+  assertReviewBodyWithinLimit(body);
+  const rendered: DryRunPayload = {
+    ...payload,
+    review: { ...payload.review, body, comments },
+    check: {
+      ...payload.check,
+      output: {
+        ...payload.check.output,
+        text: body,
+        summary: `${payload.check.output.summary}; ${assessment.summary}`,
+      },
+    },
+  };
+  parsePublicationOutputs(rendered);
+  return rendered;
 }
 
 /** Compose the v1 COMMENT-only artifact; state-driven events are preview-only. */
