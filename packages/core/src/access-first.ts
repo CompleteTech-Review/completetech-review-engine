@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { EVIDENCE_RANK } from './evidence.js';
-import { assignEvidenceLevel, FindingSchema } from './findings.js';
+import { assignEvidenceLevel, EvidenceLevelSchema, FindingSchema } from './findings.js';
 
 /** Upper bounds, not evidence assignments. Source and tier must be verified by the caller. */
 export const ACCESS_FIRST_MAX_EVIDENCE = Object.freeze({
@@ -11,22 +11,19 @@ export const ACCESS_FIRST_MAX_EVIDENCE = Object.freeze({
   contrast: 'test_reproduced',
 } as const);
 
-export const AccessFirstFindingSchema = FindingSchema.extend({
-  agentId: z.literal('access-first'),
+const accessFirstEvidenceShape = {
   findingType: z.enum(['semantics', 'aria', 'keyboard', 'focus', 'contrast']),
-  wcag: z
-    .array(z.string().regex(/^[1-4]\.[1-9][0-9]*\.[1-9][0-9]*$/))
-    .min(1)
-    .max(10),
-  remediation: z.string().trim().min(1).max(2000),
+  evidenceLevel: EvidenceLevelSchema,
   evidence: z
     .object({
       source: z.enum(['model', 'static_tool', 'test']),
       tier: z.union([z.literal(0), z.literal(1)]),
     })
     .strict(),
-})
-  .strict()
+};
+
+export const AccessFirstEvidenceSchema = z
+  .object(accessFirstEvidenceShape)
   .superRefine((value, ctx) => {
     if (
       assignEvidenceLevel(value.evidence.source) !== value.evidenceLevel ||
@@ -41,6 +38,23 @@ export const AccessFirstFindingSchema = FindingSchema.extend({
         path: ['evidence'],
         message: 'Evidence source, tier or level exceeds the finding contract',
       });
+    }
+  });
+
+export const AccessFirstFindingSchema = FindingSchema.extend({
+  agentId: z.literal('access-first'),
+  ...accessFirstEvidenceShape,
+  wcag: z
+    .array(z.string().regex(/^[1-4]\.[1-9][0-9]*\.[1-9][0-9]*$/))
+    .min(1)
+    .max(10),
+  remediation: z.string().trim().min(1).max(2000),
+})
+  .strict()
+  .superRefine((value, ctx) => {
+    const result = AccessFirstEvidenceSchema.safeParse(value);
+    if (!result.success) {
+      for (const issue of result.error.issues) ctx.addIssue({ ...issue });
     }
   });
 
