@@ -4,6 +4,9 @@ import { TOOL_JSON_MAX_BYTES } from './json-normalizer.js';
 import { JUNIT_MAX_BYTES } from './junit.js';
 import { SARIF_MAX_BYTES } from './sarif.js';
 import type { EvidenceRuntime } from './runtime.js';
+import type { AdmittedToolSnapshot } from './tool-pack-types.js';
+
+export type { AdmittedToolSnapshot } from './tool-pack-types.js';
 
 type Format = 'sarif' | 'junit' | 'lcov' | 'cobertura-xml' | 'eslint-json' | 'vitest-json';
 type IngestInput = Parameters<EvidenceRuntime['ingest']>[0];
@@ -15,13 +18,6 @@ export interface ValidatedToolPack {
   readonly tools: Readonly<
     Record<string, { readonly version: string; readonly normalizer: Format }>
   >;
-}
-export interface AdmittedToolSnapshot {
-  readonly tenantId: string;
-  readonly reviewRunId: string;
-  readonly headSha: string;
-  readonly snapshotId: string;
-  readonly contentHash: string;
 }
 export interface ToolPackRequest {
   readonly pack: ValidatedToolPack;
@@ -173,7 +169,7 @@ export async function runToolPackReport(
     throw new ToolPackRunnerError('invalid_report');
   const bytes = Uint8Array.from(result.report);
   const provenance = { toolName: toolId, toolVersion: selectedVersion, tier: 0 as const };
-  const common = { binding: artifact, expiresAt, provenance };
+  const common = { binding: artifact, expiresAt, provenance, toolPack: receipt };
   const { repositoryRoot } = result;
   const pathOptions = repositoryRoot === undefined ? {} : { repositoryRoot };
   const input: IngestInput =
