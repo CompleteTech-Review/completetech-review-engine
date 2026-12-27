@@ -10,13 +10,13 @@ import {
   type ModelVote,
 } from '@ctr/core';
 
-const VendorSchema = z.string().trim().min(1).toLowerCase();
+export const VendorSchema = z.string().trim().min(1).toLowerCase();
 const ArbitrationAgentIdSchema = ModelVoteSchema.shape.agentId.refine(
   (agentId) => agentId === agentId.trim(),
   'Agent ID must not have leading or trailing whitespace.',
 );
 
-const VerifierEvidenceSchema = z.strictObject({
+export const VerifierEvidenceSchema = z.strictObject({
   findingId: ModelVoteSchema.shape.findingId,
   headSha: FindingSchema.shape.headSha,
   agentId: ArbitrationAgentIdSchema,
