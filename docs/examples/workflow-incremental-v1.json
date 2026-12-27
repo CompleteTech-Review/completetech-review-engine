@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "key": "fixture-incremental",
+  "version": 1,
+  "nodes": [
+    { "id": "start", "type": "trigger", "dependsOn": [], "config": { "event": "pull_request" } },
+    {
+      "id": "previous-findings",
+      "type": "context_transform",
+      "dependsOn": ["start"],
+      "config": { "transform": "truncate", "maxCharacters": 100000 }
+    },
+    {
+      "id": "changed-code-verifier",
+      "type": "re_review",
+      "dependsOn": ["previous-findings"],
+      "config": {
+        "maxIterations": 1,
+        "scope": "changed_files",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    { "id": "finish", "type": "finish", "dependsOn": ["changed-code-verifier"], "config": {} }
+  ]
+}
