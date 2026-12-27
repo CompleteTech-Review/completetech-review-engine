@@ -29,6 +29,7 @@ import type {
 } from '@ctr/core';
 import { AGGREGATE_CHECK_NAME, type ComposedCheck } from './check-run.js';
 import type { MockReviewResult } from './types.js';
+import { assessPolicyAuditSnapshot } from './policy-audit-evidence.js';
 import {
   assertPublicationIdentity,
   parsePersistablePublicationOutputs,
@@ -467,11 +468,12 @@ function selectNoiseBudget(
   };
 }
 
-function findingRow(finding: Finding): string {
+function findingRow(finding: Finding, cards?: ReadonlyMap<string, string>): string {
   const location = finding.line === undefined ? finding.file : `${finding.file}:${finding.line}`;
   const safeLocation = sanitizePublishedText(location, { maxLength: 500, singleLine: true });
   const safeTitle = sanitizePublishedText(finding.title, { maxLength: 500, singleLine: true });
-  return `| ${finding.severity} | ${finding.evidenceLevel} | ${safeLocation} | ${safeTitle} |`;
+  const card = cards?.get(finding.id);
+  return `| ${finding.severity} | ${finding.evidenceLevel} | ${safeLocation} | ${safeTitle}${card ? `<br>${card}` : ''} |`;
 }
 
 function completionFor(state: WorkflowState): ReviewCompletion {
@@ -509,7 +511,11 @@ function decisionLabel(result: ReviewSnapshot): string {
     : 'non-blocking';
 }
 
-function renderReviewBody(result: ReviewSnapshot, budgeted: BudgetedFindings): string {
+function renderReviewBody(
+  result: ReviewSnapshot,
+  budgeted: BudgetedFindings,
+  cards?: ReadonlyMap<string, string>,
+): string {
   const repository = sanitizePublishedText(result.repository, {
     maxLength: 200,
     singleLine: true,
@@ -545,7 +551,7 @@ function renderReviewBody(result: ReviewSnapshot, budgeted: BudgetedFindings): s
       '| Severity | Evidence | File | Finding |',
       '| --- | --- | --- | --- |',
     );
-    lines.push(...budgeted.inline.map(({ finding }) => findingRow(finding)));
+    lines.push(...budgeted.inline.map(({ finding }) => findingRow(finding, cards)));
     lines.push('');
   }
 
@@ -558,7 +564,7 @@ function renderReviewBody(result: ReviewSnapshot, budgeted: BudgetedFindings): s
   if (budgeted.summary.length === 0) {
     lines.push('| — | — | — | No summary-only findings. |');
   } else {
-    lines.push(...budgeted.summary.map((finding) => findingRow(finding)));
+    lines.push(...budgeted.summary.map((finding) => findingRow(finding, cards)));
   }
 
   lines.push(
@@ -639,6 +645,7 @@ function renderSelectedPayload(
   context?: DiffPositionContext,
   previewPerAgentChecks = false,
   history?: ReadonlySet<string>,
+  cards?: ReadonlyMap<string, string>,
 ): { payload: DryRunPayload; postedOnSuccess: readonly string[] } {
   assertPublicationIdentity({ runId: result.runId, headSha: result.headSha });
   if (!Number.isSafeInteger(result.pullRequestNumber) || result.pullRequestNumber <= 0) {
@@ -654,7 +661,7 @@ function renderSelectedPayload(
     }
   }
   const { budgeted, fingerprints } = selectNoiseBudget(result, result.findings, context, history);
-  const body = renderReviewBody(result, budgeted);
+  const body = renderReviewBody(result, budgeted, cards);
   assertReviewBodyWithinLimit(body);
   // The core workflow guard forces `incomplete` when the aggregate decision is non-approved
   // and no specific signal explains it. Optional work never changes the aggregate, so it
@@ -830,6 +837,87 @@ export function planReviewWithPostedFingerprints(
     false,
     materializePostedFingerprints(snapshot, copied.history),
   );
+}
+
+/** Caller must independently authorize and verify this detached CI snapshot. */
+export interface PolicyAuditPublicationSnapshot {
+  readonly tenantId: string;
+  readonly repository: string;
+  readonly pullRequestNumber: number;
+  readonly scope: {
+    readonly installationId: number;
+    readonly repositoryId: number;
+    readonly headSha: string;
+  };
+  readonly evidence: readonly unknown[];
+  readonly complete: boolean;
+  readonly additionalCiEvidenceAvailable: boolean;
+}
+
+/** Offline preview only: projected evidence never changes the decision or finding level. */
+export function renderPolicyAuditDryRun(
+  result: MockReviewResult,
+  snapshot: PolicyAuditPublicationSnapshot,
+  context?: DiffPositionContext,
+): DryRunPayload {
+  const reviewed = snapshotReviewResult(result);
+  const {
+    tenantId,
+    repository,
+    pullRequestNumber,
+    scope: { installationId, repositoryId, headSha },
+    evidence,
+    complete,
+    additionalCiEvidenceAvailable,
+  } = snapshot;
+  if (
+    typeof tenantId !== 'string' ||
+    tenantId.trim().length === 0 ||
+    tenantId !== reviewed.tenantId ||
+    typeof repository !== 'string' ||
+    repository.trim().length === 0 ||
+    repository !== reviewed.repository ||
+    pullRequestNumber !== reviewed.pullRequestNumber ||
+    headSha !== reviewed.headSha
+  )
+    throw new Error('PolicyAudit publication scope mismatch');
+  const policyFindings = reviewed.findings.filter((finding) => finding.agentId === 'policy-audit');
+  if (new Set(reviewed.findings.map((finding) => finding.id)).size !== reviewed.findings.length)
+    throw new Error('Duplicate publication finding');
+  const assessment = assessPolicyAuditSnapshot({
+    scope: { installationId, repositoryId, headSha },
+    findings: policyFindings.map(({ id, headSha, evidenceLevel }) => ({
+      id,
+      headSha,
+      evidenceLevel,
+    })),
+    evidence,
+    complete,
+    additionalCiEvidenceAvailable,
+  });
+  const cards = new Map(assessment.findings.map((finding) => [finding.id, finding.card]));
+  const { payload } = renderSelectedPayload(reviewed, context, false, undefined, cards);
+  const comments = payload.review.comments.map((comment, index) => {
+    const id = payload.noiseBudget.inlineFindingIds[index];
+    const card = id === undefined ? undefined : cards.get(id);
+    return card ? { ...comment, body: `${comment.body}\n\n${card}` } : comment;
+  });
+  const body = `${payload.review.body}\n### PolicyAudit CI evidence\n\n${assessment.summary}\n`;
+  assertReviewBodyWithinLimit(body);
+  const rendered: DryRunPayload = {
+    ...payload,
+    review: { ...payload.review, body, comments },
+    check: {
+      ...payload.check,
+      output: {
+        ...payload.check.output,
+        text: body,
+        summary: `${payload.check.output.summary}; ${assessment.summary}`,
+      },
+    },
+  };
+  parsePublicationOutputs(rendered);
+  return rendered;
 }
 
 /** Compose the v1 COMMENT-only artifact; state-driven events are preview-only. */
