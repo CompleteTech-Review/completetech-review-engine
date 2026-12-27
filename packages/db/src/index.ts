@@ -318,3 +318,9 @@ export {
 } from './spend-cap-configuration.js';
 
 export { createModelFallbackStore } from './model-fallback-store.js';
+
+export {
+  settleSupersededReservations,
+  type SupersededSettlementRequest,
+  type SupersededReservationResult,
+} from './superseded-reservations.js';
