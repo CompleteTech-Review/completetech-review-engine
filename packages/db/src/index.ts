@@ -123,6 +123,11 @@ export {
 } from './commit-snapshot-store.js';
 
 export {
+  readPinnedWorkflow,
+  type PinnedWorkflowSelection,
+  type PinnedWorkflow,
+} from './pinned-workflow-reader.js';
+export {
   openWorkflowConsumerRouting,
   ConsumerRoutingError,
   type ConsumerRouting,
