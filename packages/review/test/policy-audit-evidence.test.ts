@@ -13,8 +13,8 @@ const item = {
   evidenceLevel: 'test_reproduced',
   evidenceRef: 'report-1',
 };
-const assess = (evidence: unknown[], complete = true) =>
-  assessPolicyAuditEvidence({ scope, finding, evidence, complete });
+const assess = (evidence: unknown[], complete = true, additionalCiEvidenceAvailable = false) =>
+  assessPolicyAuditEvidence({ scope, finding, evidence, complete, additionalCiEvidenceAvailable });
 
 describe('PolicyAudit CI evidence', () => {
   it('accepts both report kinds and promotes only matching reproduced results', () => {
@@ -63,6 +63,7 @@ describe('PolicyAudit CI evidence', () => {
         finding: { ...finding, headSha: 'b'.repeat(40) },
         evidence: [],
         complete: true,
+        additionalCiEvidenceAvailable: false,
       }),
     ).toThrow();
     expect(() =>
@@ -71,8 +72,28 @@ describe('PolicyAudit CI evidence', () => {
         finding: { ...finding, evidenceLevel: 'runtime_verified' },
         evidence: [],
         complete: true,
+        additionalCiEvidenceAvailable: false,
       }),
     ).toThrow();
+  });
+  it('reports trusted static or unassociated CI evidence without promoting a finding', () => {
+    for (const complete of [true, false]) {
+      // The caller independently observes a static report or an unassociated report.
+      const result = assess([], complete, true);
+      expect(result.evidenceLevel).toBe('model_inferred');
+      expect(result.evidenceRefs).toEqual([]);
+      expect(result.card).toContain('CI evidence is available, but none reproduces');
+      expect(result.summary).toBe(result.card);
+      if (!complete) expect(result.card).toContain('incomplete');
+    }
+  });
+  it('does not let review-wide availability promote passed or inconclusive evidence', () => {
+    for (const outcome of ['passed', 'inconclusive']) {
+      expect(assess([{ ...item, outcome }], true, true)).toMatchObject({
+        evidenceLevel: 'model_inferred',
+        evidenceRefs: [],
+      });
+    }
   });
   it('reports absence, uncertainty, and unrelated evidence in both outputs', () => {
     for (const [items, complete, text] of [
@@ -92,6 +113,7 @@ describe('PolicyAudit CI evidence', () => {
         finding: { ...finding, evidenceLevel: 'static_tool' },
         evidence: [],
         complete: true,
+        additionalCiEvidenceAvailable: false,
       }).evidenceLevel,
     ).toBe('static_tool');
   });
