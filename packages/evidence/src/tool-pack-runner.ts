@@ -173,7 +173,7 @@ export async function runToolPackReport(
     throw new ToolPackRunnerError('invalid_report');
   const bytes = Uint8Array.from(result.report);
   const provenance = { toolName: toolId, toolVersion: selectedVersion, tier: 0 as const };
-  const common = { binding: artifact, expiresAt, provenance };
+  const common = { binding: artifact, expiresAt, provenance, toolPack: receipt };
   const { repositoryRoot } = result;
   const pathOptions = repositoryRoot === undefined ? {} : { repositoryRoot };
   const input: IngestInput =

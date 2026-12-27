@@ -10,8 +10,8 @@ SARIF, JUnit, coverage or tool JSON ingestion shape. JSON execution origin is
 set by this trusted bridge, never by report contents. Changed lines are checked
 and copied before execution. A successful return includes a receipt with the
 selected tool, version, normalizer, configuration reference and snapshot
-binding, alongside the ingestion result. The caller must retain the receipt;
-the evidence runtime does not persist it in its encrypted artifact.
+binding, alongside the ingestion result. The same trusted selection is passed
+to the evidence runtime and stored in the encrypted artifact as `toolPack`.
 
 The server caller must validate the pack against the v1 schema, authorize the
 configuration reference, admit the snapshot and verify that the changed lines

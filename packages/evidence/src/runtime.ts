@@ -10,6 +10,7 @@ import { normalizeJunit, JUNIT_MAX_BYTES, type JunitOptions } from './junit.js';
 import { normalizeCoverage, COVERAGE_MAX_BYTES, type CoverageOptions } from './coverage.js';
 import { normalizeToolJson, TOOL_JSON_MAX_BYTES, type ToolJsonOptions } from './json-normalizer.js';
 import type { ChangedFile } from './changed-lines.js';
+import type { AdmittedToolSnapshot } from './tool-pack-runner.js';
 
 type EvidenceReport =
   | {
@@ -31,10 +32,19 @@ type EvidenceReport =
       options: ToolJsonOptions;
     };
 
+export interface ToolPackPins {
+  readonly toolId: string;
+  readonly version: string;
+  readonly normalizer: 'sarif' | 'junit' | 'lcov' | 'cobertura-xml' | 'eslint-json' | 'vitest-json';
+  readonly configurationRef: string;
+  readonly snapshot: AdmittedToolSnapshot;
+}
+
 type EvidenceInput = {
   binding: EvidenceArtifactBinding;
   expiresAt: string;
   provenance: TrustedToolProvenance;
+  toolPack?: ToolPackPins;
 } & ({ sarif: Uint8Array; report?: never } | { sarif?: never; report: EvidenceReport });
 
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -84,6 +94,63 @@ function binding(value: EvidenceArtifactBinding): EvidenceArtifactBinding {
     reviewRunId: value.reviewRunId,
     headSha: value.headSha,
     artifactId: value.artifactId,
+  };
+}
+
+function checkedPins(
+  input: EvidenceInput,
+  authorized: EvidenceArtifactBinding,
+): ToolPackPins | undefined {
+  const pins = input.toolPack;
+  if (pins === undefined) return undefined;
+  const snapshot = pins?.snapshot;
+  const format = !input.report
+    ? 'sarif'
+    : input.report.kind === 'junit'
+      ? 'junit'
+      : input.report.options?.format;
+  if (
+    !pins ||
+    typeof pins.toolId !== 'string' ||
+    pins.toolId.length > 64 ||
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pins.toolId) ||
+    typeof pins.version !== 'string' ||
+    pins.version.length > 64 ||
+    !/^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/.test(pins.version) ||
+    typeof pins.configurationRef !== 'string' ||
+    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(pins.configurationRef) ||
+    !['sarif', 'junit', 'lcov', 'cobertura-xml', 'eslint-json', 'vitest-json'].includes(
+      pins.normalizer,
+    ) ||
+    pins.normalizer !== format ||
+    (pins.normalizer === 'eslint-json' && pins.toolId !== 'eslint') ||
+    (pins.normalizer === 'vitest-json' && pins.toolId !== 'vitest') ||
+    (input.report?.kind === 'tool-json' && input.report.options.origin !== 'executed') ||
+    input.provenance?.tier !== 0 ||
+    pins.toolId !== input.provenance.toolName ||
+    pins.version !== input.provenance.toolVersion ||
+    !snapshot ||
+    snapshot.tenantId !== authorized.tenantId ||
+    snapshot.reviewRunId !== authorized.reviewRunId ||
+    snapshot.headSha !== authorized.headSha ||
+    typeof snapshot.snapshotId !== 'string' ||
+    !UUID.test(snapshot.snapshotId) ||
+    typeof snapshot.contentHash !== 'string' ||
+    !DIGEST.test(snapshot.contentHash)
+  )
+    throw new EvidenceRuntimeError('invalid');
+  return {
+    toolId: pins.toolId,
+    version: pins.version,
+    normalizer: pins.normalizer,
+    configurationRef: pins.configurationRef,
+    snapshot: {
+      tenantId: snapshot.tenantId,
+      reviewRunId: snapshot.reviewRunId,
+      headSha: snapshot.headSha,
+      snapshotId: snapshot.snapshotId,
+      contentHash: snapshot.contentHash,
+    },
   };
 }
 
@@ -191,6 +258,7 @@ export function createEvidenceRuntime(options: EvidenceRuntimeOptions) {
       const sourceBytes = bytes.byteLength;
       if (sourceBytes < 1 || sourceBytes > maxBytes) throw new EvidenceRuntimeError('invalid');
       const authorized = binding(input.binding);
+      const toolPack = checkedPins(input, authorized);
       const expiry = Date.parse(input.expiresAt);
       if (
         !Number.isFinite(expiry) ||
@@ -213,7 +281,12 @@ export function createEvidenceRuntime(options: EvidenceRuntimeOptions) {
                 ? normalizeCoverage(source, input.provenance, report.changedFiles, report.options)
                 : normalizeToolJson(source, input.provenance, report.changedFiles, report.options);
           plaintext = Buffer.from(
-            JSON.stringify({ schemaVersion: 1, sourceDigest: digest(source), ...normalized }),
+            JSON.stringify({
+              schemaVersion: 1,
+              sourceDigest: digest(source),
+              ...normalized,
+              ...(toolPack ? { toolPack } : {}),
+            }),
           );
         } finally {
           source.fill(0);
