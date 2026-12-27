@@ -1,0 +1,9 @@
+# Head check-run inventory
+
+The Checks client optionally exposes `listHeadCheckRuns(headSha, signal)` for a trusted installation and repository binding. It requests a repository-scoped `checks: read` token through the existing token cache and write scheduler, then reads the commit's check runs with `filter=all`. Like annotation reads, GET requests use the existing transport, timeout, cancellation and per-response size limit. The caller must authorize the binding and verify that the requested lowercase full SHA is still the relevant head.
+
+A successful result contains the scope and only each run's ID, source app ID, name, head, status and conclusion. Pending runs are retained. A zero-length result is a complete response under the API's reported count. Bad metadata, a stale head, duplicate IDs, inconsistent counts or short pages fail with `CheckRunError` reason `response`; counts above 1,000 fail with `truncated`. HTTP denial and cancellation remain errors. At most ten pages of 100 are requested; no partial inventory is returned. Identical duplicates are also rejected because they can hide omitted runs.
+
+This is not an atomic snapshot: changes during pagination that preserve counts and evade duplicate detection can go unnoticed. GitHub may impose its own visibility and listing limits, and a successful response only reflects what the installation can see. The caller must treat errors as unknown rather than missing checks, establish freshness and suitable visibility, and apply ruleset or required-check policy separately. No tokens, raw output or logs are returned. Live GitHub behavior has not been tested.
+
+Before this change the client could read annotations for a known run and mint repository-scoped read credentials, but could not discover head check runs. Changed-code-to-test mapping, ruleset retrieval, readiness blockers and runtime integration remain outside this operation.
