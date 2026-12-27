@@ -8,7 +8,7 @@ export type ReviewOutcomesData = {
   actualMicros: number | null;
 };
 
-/** Fictional data for a future review preview; no review or billing service is called. */
+/** Fictional data for the review preview; no review or billing service is called. */
 export const reviewOutcomesFixture: ReviewOutcomesData = {
   findings: [
     { id: 'example-1', title: 'Check an authorization boundary', severity: 'high', blocking: true },

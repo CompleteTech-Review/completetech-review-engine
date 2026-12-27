@@ -1,6 +1,6 @@
 # Agent card and model timeline
 
-`AgentStages` is a presentational component for a future PR review view. It accepts
+`AgentStages` is a presentational component for a future live PR review view. It accepts
 an agent name, one of the nine requested agent states, optional finding and
 unresolved totals, optional severity counts, and an ordered list of model steps.
 Each step needs a stable unique ID and model identity; context mode, finding count,
@@ -17,7 +17,8 @@ missing severity breakdown have explicit messages. Static markup tests do not pr
 screen-reader announcements or full WCAG conformance; browser and assistive
 technology testing remains necessary when the view is integrated.
 
-This component does not connect to live reviews or provide rerun controls. The
+`/dashboard-preview/review` mounts `AgentStages` with synthetic data; this
+component does not connect to live reviews or provide rerun controls. The
 existing wireframes are proposed illustrations, and the original specification and
 figures are unavailable; design review and reconciliation remain open as described
 in the [design index](README.md).

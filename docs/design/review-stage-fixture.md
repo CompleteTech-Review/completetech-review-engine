@@ -11,6 +11,11 @@ including unknown IDs. A missing status is shown as “No result”; it is not i
 from dependencies. This text is the dependency view and requires no pointer or
 color interpretation. An empty stage list has an explicit empty state.
 
+The dashboard preview links each selected example tenant to this same fictional review.
+The agent timelines and outcomes use the reviewed head shown above the graph; the
+running security stage has incomplete model data and the total actual cost is
+unavailable. Stage names and IDs connect the timelines to the graph.
+
 This preview makes no requests and grants no access. React Flow, real run data,
-authorized sessions, navigation and live review integration are future work. The
+authorized sessions and live review integration are future work. The
 fixture does not validate arbitrary workflow definitions or determine execution order.
