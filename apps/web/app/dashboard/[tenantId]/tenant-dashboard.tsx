@@ -1,5 +1,7 @@
 'use client';
 
+import { UnavailableOverviewPanels } from '../../dashboard-preview/overview-panels';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   parseReviews,
@@ -572,6 +574,7 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
                 </button>
               </div>
             </div>
+            <UnavailableOverviewPanels />
             <WorkflowEditor
               tenantId={tenantId}
               identity={view}

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ExampleOverviewPanels } from './overview-panels';
 import RepositoryPolicyPreview from './repository-policy';
 import ProviderConnectionsPreview from './provider-connections';
 
@@ -38,6 +39,7 @@ export default async function DashboardPreview({
           <Link href="/dashboard-preview/review">View fictional review details</Link>
         </p>
       )}
+      {selected && <ExampleOverviewPanels />}
       <RepositoryPolicyPreview />
       <ProviderConnectionsPreview />
       <Link href="/">Return home</Link>
