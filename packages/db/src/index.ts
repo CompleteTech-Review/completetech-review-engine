@@ -316,3 +316,5 @@ export {
   type SpendCapConfiguration,
   type SpendCapAdministrator,
 } from './spend-cap-configuration.js';
+
+export { createModelFallbackStore } from './model-fallback-store.js';

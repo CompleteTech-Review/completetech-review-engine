@@ -108,6 +108,8 @@ const immutable = new Map<string, string>([
     'model_probe_receipts',
     'allowed_model_pool_versions',
     'allowed_model_pool_members',
+    'model_fallback_list_versions',
+    'model_fallback_list_members',
     'tier_mapping_versions',
     'eval_corpora',
     'eval_results',

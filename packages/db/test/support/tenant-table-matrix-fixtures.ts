@@ -915,6 +915,18 @@ export function matrixSteps(tenant: string, ordinal: number): MatrixStep[] {
     },
     false,
   );
+  add('model_fallback_list_versions', { version: 1, member_count: 1 });
+  add(
+    'model_fallback_list_members',
+    {
+      list_id: id('model_fallback_list_versions'),
+      list_version: 1,
+      ordinal: 0,
+      model_id: id('model_registry_versions'),
+      model_version: 1,
+    },
+    false,
+  );
   add('tier_mapping_versions', {
     version: 1,
     tier_key: 'synthetic',

@@ -1252,6 +1252,8 @@ describe.skipIf(!enabled)('persisted registry using a real restricted tenant rol
       'model_registry_versions',
       'model_registry_states',
       'provider_activation_reviews',
+      'model_fallback_list_versions',
+      'model_fallback_list_members',
     ];
     // CASCADE must reach all dependents so a row guard, not missing privileges, rejects it.
     const truncateGrantTables = [

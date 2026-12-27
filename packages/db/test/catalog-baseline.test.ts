@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checkBaseline } from './support/catalog-baseline.js';
+import { checkBaseline, checkMigrationInventory } from './support/catalog-baseline.js';
 import { withMigrationFixture } from './support/migration-fixture.js';
 
 const fixtureTestsEnabled = Boolean(
@@ -24,6 +24,10 @@ function fixtureMajor(): number {
   if (!major) throw new Error('cannot determine fixture PostgreSQL major');
   return Number(major);
 }
+
+it('matches the committed inventory to all forward migrations without a database', () => {
+  checkMigrationInventory(source, committed);
+});
 
 it('rejects missing, altered and stale baseline files', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-baseline-check-'));

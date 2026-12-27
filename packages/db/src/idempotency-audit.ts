@@ -748,6 +748,18 @@ export const WRITE_PATH_AUDIT: readonly WritePathAuditEntry[] = Object.freeze([
     note: 'A sealed pool version has unique ordered exact model versions.',
   },
   {
+    table: 'model_fallback_list_versions',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'id', 'version'],
+    note: 'A retry must match the exact ordered members of the immutable fallback list version.',
+  },
+  {
+    table: 'model_fallback_list_members',
+    mechanism: 'natural_key',
+    keyColumns: ['tenant_id', 'list_id', 'list_version', 'ordinal'],
+    note: 'Each ordinal in a fallback list version holds one immutable model reference.',
+  },
+  {
     table: 'tier_mapping_versions',
     mechanism: 'natural_key',
     keyColumns: ['tenant_id', 'id', 'version'],
