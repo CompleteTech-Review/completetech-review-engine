@@ -1,4 +1,5 @@
 import type { RegistryModelReference } from '@ctr/db';
+import type { RegistryRuntime } from './runtime.js';
 import { snapshotModelReference } from './fallback-list.js';
 
 export interface ProbeTarget {
@@ -83,4 +84,25 @@ export function createProbeSchedule(options: ProbeScheduleOptions): {
       await active;
     },
   };
+}
+
+/** Bind scheduled probes to the runtime's admission and tracked cleanup path. */
+export function createRuntimeProbeSchedule(options: {
+  targets: readonly ProbeTarget[];
+  intervalMs: number;
+  runtime: Pick<RegistryRuntime, 'probeWithCompletion'>;
+}): ReturnType<typeof createProbeSchedule> {
+  const { runtime, targets, intervalMs } = options;
+  return createProbeSchedule({
+    targets,
+    intervalMs,
+    probe: async (tenantId, reference, signal) => {
+      const { result, completion } = runtime.probeWithCompletion(tenantId, reference, signal);
+      try {
+        await result;
+      } finally {
+        await completion;
+      }
+    },
+  });
 }

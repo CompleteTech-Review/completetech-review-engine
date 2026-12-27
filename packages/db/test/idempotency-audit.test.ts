@@ -47,6 +47,23 @@ function preventsMutation(definition: string): boolean {
   return /BEFORE (?:UPDATE OR )?DELETE/i.test(definition);
 }
 
+it('identifies fallback retries by list version and member position', () => {
+  expect(WRITE_PATH_AUDIT).toContainEqual(
+    expect.objectContaining({
+      table: 'model_fallback_list_versions',
+      mechanism: 'natural_key',
+      keyColumns: ['tenant_id', 'id', 'version'],
+    }),
+  );
+  expect(WRITE_PATH_AUDIT).toContainEqual(
+    expect.objectContaining({
+      table: 'model_fallback_list_members',
+      mechanism: 'natural_key',
+      keyColumns: ['tenant_id', 'list_id', 'list_version', 'ordinal'],
+    }),
+  );
+});
+
 describe.skipIf(!hasDatabase && !ownedDatabase)('idempotency audit', () => {
   beforeAll(async () => {
     if (ownedDatabase) {

@@ -154,3 +154,15 @@ export function decideFallbackSubstitution(
   }
   return { outcome: 'no_candidate', rejected };
 }
+
+/** One-based positions in an explicit list; this does not grant model use. */
+export function effectiveFallbackPriorities(
+  ordered: readonly RegistryModelReference[],
+  existing: readonly RegistryModelReference[],
+): readonly Readonly<{ reference: Readonly<RegistryModelReference>; priority: number }>[] {
+  return Object.freeze(
+    validateFallbackList(ordered, existing).map((reference, index) =>
+      Object.freeze({ reference, priority: index + 1 }),
+    ),
+  );
+}

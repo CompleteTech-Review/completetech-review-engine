@@ -684,3 +684,24 @@ trusted gateway, ensure all displayed data and failures are sanitized, and verif
 allow and deny paths, revocation and failure handling. Deployment must provide the
 trusted authorization, audit and registry wiring described above. Live provider and
 vault behavior require separate integration evidence and approved activation.
+
+### Persisted fallback order and runtime probe binding (Refs #329)
+
+`createModelFallbackStore` stores immutable, versioned explicit fallback lists
+separately from pool membership. Each list contains 1–128 distinct exact model
+versions from the same tenant, in explicit order. Registration is atomic and
+idempotent for identical definitions; a conflicting retry fails. Tenant-scoped
+foreign keys, forced row-level security and deferred completeness checks protect the
+stored definitions. Reading a definition or assigning a one-based position with
+`effectiveFallbackPriorities` grants no permission to invoke a model. The priority
+is only the position in this explicit list, not a policy for combining other priority
+sources. The pure validator still accepts an empty list; persistence requires at
+least one member.
+
+`createRuntimeProbeSchedule` binds the existing process-local schedule to
+`RegistryRuntime.probeWithCompletion`, including its admission checks and cleanup
+tracking. This binding is opt-in: it does not create durable jobs, elect a leader,
+select targets or start a service. Production still needs an authorized deployment,
+durable scheduling and provider configuration. Persisted lists are not yet connected
+to gateway selection or authorization. The PostgreSQL integration test requires the
+database CI fixture; no live provider was contacted.
