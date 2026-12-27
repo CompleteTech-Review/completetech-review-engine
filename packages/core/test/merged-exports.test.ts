@@ -47,7 +47,11 @@ import {
   RecoveryGuardFindingSchema,
   buildRecoveryGuardPrompt,
   buildSharedSpecialistPrefix,
+  CompleteRoutingRecordSchema,
+  selectLargePrReviewMode,
   type DocSmithFinding,
+  type CompleteRoutingRecord,
+  type LargePrPolicyInput,
   type WorkflowCompletionLedger,
   type WorkflowGraphReplay,
   type LearnedSuppression,
@@ -240,6 +244,21 @@ it('exports ReleaseGuard and DataSteward contracts together', () => {
   expect(buildDataStewardPrompt(context)[0].content).toBe(context);
 });
 
+it('exports ModelGuard contracts alongside the large PR review mode selector', () => {
+  const context = 'ctr-shared-pr-context-v1\nexample';
+  const input: LargePrPolicyInput = {
+    changedLines: 11,
+    maxChangedLinesAuto: 10,
+    explicitFullReview: false,
+  };
+  expect(MODEL_GUARD_MAX_EVIDENCE['prompt-injection']).toBe('model_inferred');
+  expect(ModelGuardFindingSchema.safeParse({}).success).toBe(false);
+  expect(buildModelGuardPrompt(context)[1].content).toBe(context);
+  expectTypeOf<ModelGuardFinding['agentId']>().toEqualTypeOf<'model-guard'>();
+  expect(selectLargePrReviewMode(input)).toBe('summary-only');
+  expectTypeOf(selectLargePrReviewMode).parameter(0).toEqualTypeOf<LargePrPolicyInput>();
+});
+
 it('exports DocSmith, ReleaseGuard and ModelGuard contracts together', () => {
   const context = 'ctr-shared-pr-context-v1\nexample';
   expect(DOC_SMITH_MAX_EVIDENCE['broken-example']).toBe('model_inferred');
@@ -250,6 +269,24 @@ it('exports DocSmith, ReleaseGuard and ModelGuard contracts together', () => {
   expect(buildDocSmithPrompt(context)[0].content).toBe(context);
   expect(buildReleaseGuardPrompt(context)[0].content).toBe(context);
   expect(buildModelGuardPrompt(context).map((message) => message.content)).toContain(context);
+});
+
+it('exports repository policy edit preparation alongside the large PR review mode selector', () => {
+  const prepared = prepareRepositoryPolicyEdit(
+    'pull-request',
+    ['pull-request'],
+    { schemaVersion: 1 },
+    'base-1',
+    [],
+  );
+  expect(prepared.choice).toBe('pull-request');
+  expect(
+    selectLargePrReviewMode({
+      changedLines: 11,
+      maxChangedLinesAuto: 10,
+      explicitFullReview: false,
+    }),
+  ).toBe('summary-only');
 });
 
 it('exports ModelGuard and RecoveryGuard with the same shared prompt prefix', () => {
@@ -318,4 +355,39 @@ it('exports CostWise and RecoveryGuard with a shared prefix and distinct instruc
   expect(cost.slice(0, 2)).toEqual(recovery.slice(0, 2));
   expect(cost[2].content).toContain('CostWise');
   expect(recovery[2].content).toContain('RecoveryGuard');
+});
+
+it('exports RecoveryGuard, CostWise, policy preview, routing records and large PR selector together', () => {
+  const context = 'ctr-shared-pr-context-v1\nexample';
+  const input: LargePrPolicyInput = {
+    changedLines: 11,
+    maxChangedLinesAuto: 10,
+    explicitFullReview: false,
+  };
+  const preview: RepositoryPolicyChangePreview = previewRepositoryPolicyChange(
+    { schemaVersion: 1, agents: ['security'] },
+    { schemaVersion: 1, agents: ['security', 'cost-wise'] },
+    'base-1',
+    [],
+  );
+  const record: CompleteRoutingRecord = CompleteRoutingRecordSchema.parse({
+    tableVersion: 'v1',
+    mandatoryAgents: ['security'],
+    selectedAgents: ['security'],
+    depth: 1,
+    justification: 'mandatory baseline',
+    risk: 'low',
+    tiers: { security: 't1' },
+    fusionGroups: [],
+  });
+  expect(RECOVERY_GUARD_MAX_EVIDENCE['unrecoverable-backup']).toBe('runtime_verified');
+  expect(COST_WISE_MAX_EVIDENCE['cost-regression']).toBe('runtime_verified');
+  expect(RecoveryGuardFindingSchema.safeParse({}).success).toBe(false);
+  expect(CostWiseFindingSchema.safeParse({}).success).toBe(false);
+  expect(buildRecoveryGuardPrompt(context)[2].content).toContain('RecoveryGuard');
+  expect(buildCostWisePrompt(context)[2].content).toContain('CostWise');
+  expect(preview).toEqual({ allowed: true, addedAgents: ['cost-wise'], removedAgents: [] });
+  expect(record.risk).toBe('low');
+  expect(selectLargePrReviewMode(input)).toBe('summary-only');
+  expectTypeOf(selectLargePrReviewMode).parameter(0).toEqualTypeOf<LargePrPolicyInput>();
 });

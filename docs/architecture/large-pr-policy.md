@@ -38,3 +38,22 @@ The [replacement engineering contract](../spec/replacement-contract-v1.md)
 requires the runtime to preserve mandatory review disciplines (CTR-REQ-003) and
 keep incomplete required work non-passing. Comparison against the original
 specification remains open in #236.
+
+## Offline execution experiment
+
+`executeOfflineLargePrReview` takes caller-supplied snapshot file counts and a
+caller-supplied limit. It checks the snapshot head against the mock review head,
+validates the counts, and applies the existing selector. Above the limit it
+returns a change-count summary explicitly marked `requiredReview: incomplete`;
+at or below the limit it runs the existing mock review using snapshot contents.
+Missing contents fail the mock review path. The summary is not a passing review
+or evidence that mandatory disciplines ran. This entrypoint does not load an
+admitted snapshot or base policy, authorize a trigger, audit a decision, publish
+or schedule a run. It accepts no trigger override.
+
+The snapshot and policy owners must connect immutable admitted data and a trusted
+base-branch threshold to the production executor and define the actual summary
+review. The command and authorization owners must implement the same-head,
+authorized and audited full-review trigger in #358 and #359. The product owner
+must confirm the treatment of oversized summaries as noted in the quote policy.
+Until then both customer-facing acceptance criteria remain open. Refs #774.
