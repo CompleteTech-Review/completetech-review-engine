@@ -99,3 +99,9 @@ export {
   type ToolConfigSelectionInput,
   type ToolConfigSelection,
 } from './tool-config-source.js';
+export {
+  buildTestpilotLineMap,
+  TestpilotBindingMismatchError,
+  type LineMapBinding,
+  type TestCoverageReport,
+} from './testpilot-line-map.js';
