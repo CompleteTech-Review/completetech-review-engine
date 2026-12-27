@@ -110,8 +110,14 @@ is the baseline; its defaults are `dry-run: 'true'`, `tools: 'none'`, and
 compatible fixes, minor for compatible additions, and a new major for breaking
 changes. Exact version tags must remain immutable.
 
-The exact tag must be annotated and signed by an authorized release signer. After
-publication, verify its signature against independently trusted signer material,
+Check that the exact tag is absent on the remote before preparing it. If the exact
+tag already exists, stop and investigate; never replace it. Create an annotated tag
+signed by an authorized release signer for the reviewed commit. Verify the signed
+tag before publication: check its signature against independently trusted signer
+material, the signer's authorization, and its target commit. Create the remote exact
+tag only if it is still absent, using an atomic create-only operation; if creation is
+rejected or the state is uncertain, stop and investigate without replacing the tag.
+After publication, verify its signature against independently trusted signer material,
 its authorization and its target commit, and verify the published release refers
 to that exact tag with the correct stable or prerelease status. Check the intended
 Latest release against the verified release history. Stop and investigate if any
@@ -122,7 +128,14 @@ verify the current `v1` target and its release, compare the candidate contract w
 that target, and establish that the candidate has higher semantic version
 precedence. For initial promotion, use the applicable verified stable release
 history or the accepted manifest when there is no prior stable release. Prereleases,
-breaking changes and older releases must not move `v1`. After promotion, verify
+breaking changes and older releases must not move `v1`. Retain the verified remote
+ref value (the tag object ID if annotated, otherwise the commit ID). Move `v1` only
+if its remote value is still the value verified before promotion, using an atomic
+conditional update with that verified value as the expected old value. If the remote
+value has changed or the update is rejected, stop and re-evaluate the release history,
+compatibility and candidate before trying again. For initial creation, create the ref
+only if `v1` is still absent using an atomic create-only operation; if it is present
+or creation is rejected, stop and re-evaluate. After promotion, verify
 that `v1` and the signed exact tag resolve to the reviewed commit. Workflows that
 need reproducible runs can pin the verified full commit SHA.
 
