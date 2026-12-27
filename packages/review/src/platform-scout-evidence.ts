@@ -9,7 +9,11 @@ const scopeSchema = z.strictObject({
 });
 const evidenceSchema = scopeSchema
   .extend({
-    findingId: z.string().min(1).max(512),
+    findingId: z
+      .string()
+      .min(1)
+      .max(512)
+      .refine((id) => id.trim().length > 0),
     tool: z.enum([
       'playwright-browser-projects',
       'actions-matrix-builds',
@@ -30,7 +34,11 @@ const evidenceSchema = scopeSchema
 const inputSchema = z.strictObject({
   scope: scopeSchema,
   finding: z.strictObject({
-    id: z.string().min(1).max(512),
+    id: z
+      .string()
+      .min(1)
+      .max(512)
+      .refine((id) => id.trim().length > 0),
     headSha: sha,
     evidenceLevel: EvidenceLevelSchema,
   }),

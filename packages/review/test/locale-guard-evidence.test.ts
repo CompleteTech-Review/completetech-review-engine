@@ -22,6 +22,46 @@ const assess = (evidence: unknown[], complete = true) =>
   assessLocaleGuardEvidence({ scope, finding, evidence, complete });
 
 describe('LocaleGuard CI evidence', () => {
+  it('rejects blank finding and report IDs without normalizing opaque IDs', () => {
+    for (const blank of ['', ' ', '\t\n', '\u00a0']) {
+      for (const [findingId, reportId] of [
+        [blank, blank],
+        [blank, 'valid'],
+        ['valid', blank],
+      ]) {
+        expect(() =>
+          assessLocaleGuardEvidence({
+            scope,
+            finding: { ...finding, id: findingId },
+            complete: true,
+            evidence: [{ ...item, findingId: reportId }],
+          }),
+        ).toThrow();
+      }
+    }
+    for (const [findingId, reportId] of [
+      [' id', 'id'],
+      ['id', 'id '],
+      [' id', 'id '],
+    ]) {
+      expect(
+        assessLocaleGuardEvidence({
+          scope,
+          finding: { ...finding, id: findingId },
+          complete: true,
+          evidence: [{ ...item, findingId: reportId }],
+        }),
+      ).toMatchObject({ evidenceLevel: 'model_inferred', evidenceRefs: [] });
+    }
+    expect(
+      assessLocaleGuardEvidence({
+        scope,
+        finding: { ...finding, id: ' id ' },
+        complete: true,
+        evidence: [{ ...item, findingId: ' id ' }],
+      }),
+    ).toMatchObject({ evidenceLevel: 'test_reproduced', evidenceRefs: ['report-1'] });
+  });
   it('accepts declared tools and only elevates matching reproduced results', () => {
     const manifest = JSON.parse(
       readFileSync(
