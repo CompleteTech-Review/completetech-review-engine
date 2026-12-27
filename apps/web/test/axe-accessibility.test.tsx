@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import DashboardPreview from '../app/dashboard-preview/page';
+import FindingPage from '../app/dashboard-preview/finding/page';
 import PlanningPage from '../app/dashboard-preview/planning/page';
 import ReviewPage from '../app/dashboard-preview/review/page';
 import DashboardPage from '../app/dashboard/[tenantId]/page';
@@ -65,6 +66,7 @@ const paths = [
   '/docs/tech-writer',
   '/dashboard-preview',
   '/dashboard-preview/planning',
+  '/dashboard-preview/finding',
   '/dashboard-preview/review',
   '/dashboard/[tenantId]',
 ];
@@ -133,6 +135,11 @@ it.each([undefined, 'north', 'south'])('audits the dashboard preview: %s', async
 
 it('audits the planning preview', async () => {
   await setup(await PlanningPage({ searchParams: Promise.resolve({}) }));
+  await audit();
+});
+
+it.each(['example-1', 'example-2', 'unknown'])('audits the finding preview: %s', async (id) => {
+  await setup(await FindingPage({ searchParams: Promise.resolve({ id }) }));
   await audit();
 });
 
