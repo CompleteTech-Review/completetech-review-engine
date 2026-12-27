@@ -907,11 +907,13 @@ if (!specialist || !Number.isInteger(specialist.config.timeoutMs) || specialist.
   }
 });
 
-test('model registry guidance edits invalidate the warm test cache', () => {
+test('model registry guidance and fixture edits invalidate the warm test cache', () => {
   const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-registry-guidance-'));
   try {
     const target = join(workspace, 'packages/model-registry');
     const guide = 'docs/architecture/model-probe-receipts.md';
+    const fixture = 'docs/examples/workflow-independent-dual-v1.json';
+    mkdirSync(dirname(join(workspace, fixture)), { recursive: true });
     mkdirSync(target, { recursive: true });
     mkdirSync(dirname(join(workspace, guide)), { recursive: true });
     const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -921,7 +923,7 @@ test('model registry guidance edits invalidate the warm test cache', () => {
     );
     writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
     writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
-    for (const file of ['pnpm-lock.yaml', 'turbo.json', guide]) {
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', guide, fixture]) {
       copyFileSync(join(root, file), join(workspace, file));
     }
     writeFileSync(
@@ -947,6 +949,11 @@ test('model registry guidance edits invalidate the warm test cache', () => {
       join(workspace, guide),
       readFileSync(join(workspace, guide), 'utf8') + '\nEdited guidance.\n',
     );
+    run(/cache miss/);
+    run(/cache hit/);
+    const graph = JSON.parse(readFileSync(join(workspace, fixture), 'utf8'));
+    graph.nodes.find((node) => node.id === 'verifier').dependsOn = ['deep'];
+    writeFileSync(join(workspace, fixture), JSON.stringify(graph));
     run(/cache miss/);
     run(/cache hit/);
     writeFileSync(join(target, 'example.txt'), 'changed');
