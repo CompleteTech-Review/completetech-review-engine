@@ -18,3 +18,25 @@ test('companion release guidance states requirements without executable publishi
   assert.match(companion, /No live release or promotion is demonstrated/);
   assert.doesNotMatch(companion, /```|\bgit\s+(?:push|tag|fetch)\b|\b(?:POST|PATCH)\s+\/repos\//);
 });
+
+const guidance = companion.replace(/\s+/g, ' ');
+
+test('exact tags are checked and verified before create-only publication', () => {
+  assert.match(guidance, /check that the exact tag is absent on the remote/i);
+  assert.match(
+    guidance,
+    /verify the signed tag before publication[\s\S]*signature[\s\S]*authorization[\s\S]*target commit/i,
+  );
+  assert.match(guidance, /create the remote exact tag only if it is still absent/i);
+  assert.match(guidance, /if the exact tag already exists[\s\S]*stop/i);
+});
+
+test('v1 promotion rejects stale remote state', () => {
+  assert.match(
+    guidance,
+    /move `v1` only if its remote value is still the value verified before promotion/i,
+  );
+  assert.match(guidance, /conditional update[\s\S]*expected[\s\S]*verified/i);
+  assert.match(guidance, /if the remote value has changed[\s\S]*stop and re-evaluate/i);
+  assert.match(guidance, /initial creation[\s\S]*only if `v1` is still absent/i);
+});
