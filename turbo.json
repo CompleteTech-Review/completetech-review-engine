@@ -61,6 +61,7 @@
         "$TURBO_ROOT$/docs/architecture/trustkeeper-manifest-example.md",
         "$TURBO_ROOT$/docs/examples/cleancode-manifest-v1.json",
         "$TURBO_ROOT$/docs/examples/workflow-document-v1.json",
+        "$TURBO_ROOT$/docs/examples/workflow-fast-v1.json",
         "$TURBO_ROOT$/docs/operations/register-specialists.md",
         "$TURBO_ROOT$/docs/schemas/workflow-document-v1.schema.json",
         "$TURBO_ROOT$/planning/manifest.json",
