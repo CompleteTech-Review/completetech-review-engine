@@ -1,0 +1,5 @@
+# Interview preview
+
+`/dashboard-preview/interview` is a read-only, fictional companion to the planning preview. The planning page links to the interview with its example session ID; the interview links back to that session and links illustrated answers to the corresponding retained draft version. The example IDs `history`, `unapproved` and `missing-verifier` match the draft-history fixtures. The default is `history`; unknown or repeated session parameters show an unavailable message. Question numbers are scoped to each example session, so the same number can have different answers in different sessions.
+
+Rounds, specialist engagement, question owners and answers are local presentation fixtures. A missing answer is shown as such, without a requirement link. The illustrated requirement text and version correspond to the planning fixtures, but the links do not establish real provenance or change draft selection or approval. This route has no sessions, API access, persistence or live actions. It does not demonstrate an actual interview, authorization, approval, publication or receipt. The planner owner must integrate and validate those capabilities separately.
