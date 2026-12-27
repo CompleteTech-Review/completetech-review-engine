@@ -614,3 +614,11 @@ export {
 } from './cost-wise-review.js';
 
 export { selectLargePrReviewMode, type LargePrPolicyInput } from './large-pr-policy.js';
+
+export { evaluateWorkflowConsensus } from './workflow-consensus.js';
+export type {
+  WorkflowConsensusInput,
+  WorkflowConsensusResult,
+  WorkflowConsensusRosterEntry,
+  WorkflowConsensusVote,
+} from './workflow-consensus.js';
