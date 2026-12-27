@@ -17,3 +17,19 @@ The optional flag `database.includeRouting` in the private identity bundle defau
 Deploy migration 0066 first. Give the identity login only the additional column-level SELECT grants on `review_run_routing` for `tenant_id`, `review_run_id`, `head_sha`, `snapshot_id`, `decision` and `floor_depth`. Coordinate the grant and configuration change for both the identity service and cleanup process. An enabled role missing the required grants and a disabled role retaining extra grants both fail the role check. A separate preconfigured login allows a coordinated cutover. Confirm access with an authorized repository and a denied repository.
 
 To roll back, restore the prior bundle and its matching login or revoke the six column grants while disabling the flag. Restart both processes and check ordinary review reads. Existing routing records remain intact.
+
+## Organization overview panels
+
+The dashboard identifies spend, provider health and model coverage as unavailable.
+It does not yet have an authorized organization-wide data source for these panels.
+The dashboard preview presents fictional values only. Its spend labels follow the
+definitions in [spend telemetry](spend-telemetry.md); the amounts overlap and are
+not a total to add together. Provider and model states in the preview are examples,
+not connection tests or evidence of availability.
+
+A production overview still requires tenant-scoped, authorized feeds for spend and
+provider health and coverage, including their reporting period, freshness and failure
+semantics. The existing spend snapshot is a calculation over caller-supplied ledger
+rows, not a dashboard endpoint. The review list is repository-scoped and cannot
+supply organization-wide totals. Until those integrations and their access boundaries
+are implemented and verified, the live panels do not display values.
