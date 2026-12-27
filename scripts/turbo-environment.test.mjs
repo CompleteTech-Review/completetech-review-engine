@@ -214,6 +214,48 @@ test('web test cache tracks the database billing fixture', () => {
   }
 });
 
+test('web test cache tracks the review preview design docs', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ctr-web-design-docs-'));
+  try {
+    const docs = ['docs/design/review-outcomes-fixture.md', 'docs/design/review-agent-stages.md'];
+    const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    writeFileSync(
+      join(directory, 'package.json'),
+      JSON.stringify({ private: true, packageManager }),
+    );
+    writeFileSync(join(directory, 'pnpm-workspace.yaml'), "packages:\n  - 'apps/*'\n");
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', ...docs]) {
+      mkdirSync(dirname(join(directory, file)), { recursive: true });
+      copyFileSync(join(root, file), join(directory, file));
+    }
+    mkdirSync(join(directory, 'apps/web'), { recursive: true });
+    writeFileSync(
+      join(directory, 'apps/web/package.json'),
+      JSON.stringify({ name: '@ctr/web', scripts: { test: 'echo test' } }),
+    );
+    const gitInit = spawnSync('git', ['init', '--quiet'], { cwd: directory, encoding: 'utf8' });
+    assert.equal(gitInit.status, 0, childMessage('git init', gitInit));
+    const gitAdd = spawnSync('git', ['add', '.'], { cwd: directory, encoding: 'utf8' });
+    assert.equal(gitAdd.status, 0, childMessage('git add', gitAdd));
+    function hash() {
+      const result = runTurbo(directory, {}, ['--dry=json'], '@ctr/web');
+      assert.equal(result.status, 0, childMessage('Turbo dry-run', result));
+      const task = JSON.parse(result.stdout).tasks.find((item) => item.taskId === '@ctr/web#test');
+      assert.ok(task?.hash);
+      return task.hash;
+    }
+    const baseline = hash();
+    for (const doc of docs) {
+      writeFileSync(join(directory, doc), 'changed\n');
+      assert.notEqual(hash(), baseline, `${doc} must change the web test cache key`);
+      copyFileSync(join(root, doc), join(directory, doc));
+      assert.equal(hash(), baseline);
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('child failure diagnostics retain causes while bounding and redacting output', () => {
   const previous = process.env.CTR_DIAGNOSTIC_SECRET;
   process.env.CTR_DIAGNOSTIC_SECRET = 'synthetic-private-value';
