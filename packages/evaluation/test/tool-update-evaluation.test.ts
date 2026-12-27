@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import { evaluationDocumentDigest, type EvaluationReceipt } from '@ctr/db';
+import {
+  evaluateToolUpdate,
+  type ToolInventory,
+  type ToolEvaluation,
+} from '../src/tool-update-evaluation.js';
+
+const configuration = {
+  mode: 'mock-default-v1',
+  agent: 'mock-reviewer',
+  agentVersion: '1.0.0',
+  model: 'ctr-mock/heuristic-v1',
+  preset: 'default',
+  perCaseTimeoutMs: 10000,
+  totalTimeoutMs: 60000,
+} as const;
+function receipt(id: string, precision: number): EvaluationReceipt {
+  return {
+    runId: id,
+    baselineRunId: null,
+    epoch: '1',
+    results: [],
+    evidenceDigest: 'd'.repeat(64),
+    replayed: false,
+    corpusDigest: 'a'.repeat(64),
+    configurationDigest: evaluationDocumentDigest(configuration),
+    configuration,
+    runtimeProvenance: {
+      runnerVersion: 'ctr-eval/mock-default-v1',
+      nodeVersion: 'v24',
+      executableDigest: 'b'.repeat(64),
+    },
+    outcome: {
+      status: 'completed',
+      metrics: { precision, truePositives: precision * 100, falsePositives: 100 - precision * 100 },
+    },
+  } as unknown as EvaluationReceipt;
+}
+const before: ToolInventory = {
+  schemaVersion: 1,
+  tools: {
+    alpha: { version: '1.0.0', normalizer: 'sarif' },
+    beta: { version: '1.0.0', normalizer: 'junit' },
+    removed: { version: '1.0.0', normalizer: 'sarif' },
+  },
+};
+const after: ToolInventory = {
+  schemaVersion: 1,
+  tools: {
+    added: { version: '1.0.0', normalizer: 'sarif' },
+    beta: { version: '1.0.0', normalizer: 'sarif' },
+    alpha: { version: '2.0.0', normalizer: 'sarif' },
+  },
+};
+const policy = { version: 1, maxPrecisionDecline: 0.1 } as const;
+function setup() {
+  const evaluations: ToolEvaluation[] = ['alpha', 'beta', 'added', 'removed'].map((toolId) => ({
+    toolId,
+    baseline: receipt(`${toolId}-before`, 0.8),
+    candidate: receipt(`${toolId}-after`, 0.7),
+  }));
+  const bindings = evaluations.map(({ toolId, baseline, candidate }) => ({
+    toolId,
+    baseline: {
+      inventoryDigest: evaluationDocumentDigest(before),
+      receiptDigest: evaluationDocumentDigest(baseline),
+    },
+    candidate: {
+      inventoryDigest: evaluationDocumentDigest(after),
+      receiptDigest: evaluationDocumentDigest(candidate),
+    },
+  }));
+  return { before, after, evaluations, bindings, policy };
+}
+describe('tool update evaluation', () => {
+  it('compares every changed tool in deterministic order including additions and removals at the threshold', () => {
+    const result = evaluateToolUpdate(setup());
+    expect(result.status).toBe('passed');
+    expect(result.changes.map((c) => [c.toolId, c.kind])).toEqual([
+      ['added', 'added'],
+      ['alpha', 'changed'],
+      ['beta', 'changed'],
+      ['removed', 'removed'],
+    ]);
+    expect(result.changes.every((c) => c.comparison?.status === 'passed')).toBe(true);
+  });
+  it('returns unchanged for identical inventories regardless of ordering', () => {
+    expect(
+      evaluateToolUpdate({
+        ...setup(),
+        after: { ...before, tools: Object.fromEntries(Object.entries(before.tools).reverse()) },
+        evaluations: [],
+        bindings: [],
+      }).status,
+    ).toBe('unchanged');
+  });
+  it('rejects missing, duplicated, or swapped independent bindings and missing evaluations', () => {
+    const s = setup();
+    expect(evaluateToolUpdate({ ...s, bindings: s.bindings.slice(1) }).status).not.toBe('passed');
+    expect(
+      evaluateToolUpdate({ ...s, policy: undefined as unknown as typeof policy }).status,
+    ).not.toBe('passed');
+    expect(evaluateToolUpdate({ ...s, evaluations: s.evaluations.slice(1) }).status).not.toBe(
+      'passed',
+    );
+    expect(evaluateToolUpdate({ ...s, bindings: [...s.bindings, s.bindings[0]!] }).status).not.toBe(
+      'passed',
+    );
+    const swapped = s.bindings.map((b, i) =>
+      i === 0 ? { ...b, baseline: b.candidate, candidate: b.baseline } : b,
+    );
+    expect(evaluateToolUpdate({ ...s, bindings: swapped }).status).not.toBe('passed');
+  });
+  it('fails on regression, incomplete outcomes and mismatched corpus', () => {
+    const s = setup();
+    for (const candidate of [
+      receipt('bad', 0.6),
+      {
+        ...s.evaluations[0]!.candidate,
+        outcome: { status: 'incomplete', metrics: null },
+      } as EvaluationReceipt,
+      { ...s.evaluations[0]!.candidate, corpusDigest: 'c'.repeat(64) },
+    ]) {
+      const evaluations = s.evaluations.map((e, i) => (i === 0 ? { ...e, candidate } : e));
+      const bindings = s.bindings.map((b, i) =>
+        i === 0
+          ? {
+              ...b,
+              candidate: { ...b.candidate, receiptDigest: evaluationDocumentDigest(candidate) },
+            }
+          : b,
+      );
+      expect(evaluateToolUpdate({ ...s, evaluations, bindings }).status).not.toBe('passed');
+    }
+  });
+});
