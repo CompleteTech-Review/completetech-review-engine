@@ -9,6 +9,7 @@ import {
   type PullRequestSnapshot,
   type SnapshotRequest,
 } from './snapshot.js';
+import { isBranchReference } from './branch-reference.js';
 
 export type AdmissionBinding = InstallationBinding & Readonly<{ githubAppId: number }>;
 export type AdmissionPullRequest = Readonly<{
@@ -47,24 +48,8 @@ function text(value: unknown, maximumBytes: number, allowWhitespace = false): st
 }
 
 function reference(value: unknown): string {
-  const result = text(value, 1024, true);
-  if (
-    Array.from(result).some((character) => {
-      const code = character.codePointAt(0)!;
-      return code <= 32 || code === 127;
-    }) ||
-    /[~^:?*[\\]/u.test(result) ||
-    result.startsWith('-') ||
-    result === 'HEAD' ||
-    result.includes('..') ||
-    result.includes('@{') ||
-    result.endsWith('.') ||
-    result
-      .split('/')
-      .some((segment) => !segment || segment.startsWith('.') || segment.endsWith('.lock'))
-  )
-    throw new SnapshotError('response');
-  return result;
+  if (!isBranchReference(value)) throw new SnapshotError('response');
+  return value;
 }
 
 function metadata(value: unknown, binding: AdmissionBinding, pullNumber: number) {
