@@ -671,10 +671,12 @@ test('editing specialist manifest documentation invalidates the cached core test
   const requiredGuides = [
     'docs/architecture/agent-manifest-conformance.md',
     'docs/architecture/pipeline-guard-ci-evidence.md',
+    'docs/architecture/specialist-eligibility.md',
   ];
   const checkedExamples = [
     'docs/architecture/frontendforge-manifest-example.md',
     'docs/architecture/journeywise-manifest-example.md',
+    'docs/architecture/localeguard-manifest-example.md',
     'docs/architecture/perflens-manifest-example.md',
     'docs/architecture/pipelineguard-manifest-example.md',
     'docs/architecture/resilienceguard-manifest-example.md',
