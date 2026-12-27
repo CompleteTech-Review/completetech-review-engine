@@ -42,6 +42,7 @@ export type CheckRunClient = Readonly<{
   create(request: CheckRunCreate, signal?: AbortSignal): Promise<CheckRunMetadata>;
   get(id: number, signal?: AbortSignal): Promise<CheckRunMetadata>;
   readAnnotations(id: number, headSha: string, signal?: AbortSignal): Promise<CheckRunAnnotations>;
+  listHeadCheckRuns?(headSha: string, signal?: AbortSignal): Promise<HeadCheckInventory>;
   update(id: number, request: CheckRunUpdate, signal?: AbortSignal): Promise<CheckRunMetadata>;
   appendAnnotations(
     id: number,
@@ -50,6 +51,20 @@ export type CheckRunClient = Readonly<{
     signal?: AbortSignal,
   ): Promise<void>;
   close(): void;
+}>;
+export type HeadCheckRun = Readonly<{
+  id: number;
+  appId: number;
+  name: string;
+  headSha: string;
+  status: 'queued' | 'in_progress' | 'completed' | 'waiting' | 'requested' | 'pending';
+  conclusion: string | null;
+}>;
+export type HeadCheckInventory = Readonly<{
+  installationId: number;
+  repositoryId: number;
+  headSha: string;
+  runs: readonly HeadCheckRun[];
 }>;
 export type CheckRunAnnotations = Readonly<{
   installationId: number;
@@ -69,7 +84,8 @@ export type CheckRunReason =
   | 'response'
   | 'closed'
   | 'busy'
-  | 'uncertain';
+  | 'uncertain'
+  | 'truncated';
 
 export class CheckRunError extends Error {
   constructor(
@@ -508,6 +524,86 @@ export function createCheckRunClientInternal(
         undefined,
         id,
       );
+    },
+    async listHeadCheckRuns(headSha: string, signal?: AbortSignal): Promise<HeadCheckInventory> {
+      if (closed) return fail('closed');
+      if (typeof headSha !== 'string' || !SHA.test(headSha)) return fail('request');
+      const runs: HeadCheckRun[] = [];
+      const ids = new Set<number>();
+      let count: number | undefined;
+      for (let page = 1; page <= 10; page++) {
+        const token = await credential(signal, 'read');
+        const value = await exchange(
+          'GET',
+          `/repos/${binding.owner}/${binding.repo}/commits/${headSha}/check-runs?filter=all&per_page=100&page=${page}`,
+          token,
+          undefined,
+          200,
+          signal,
+          'read',
+        );
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return fail('response');
+        const record = value as Record<string, unknown>;
+        if (
+          !Number.isSafeInteger(record.total_count) ||
+          (record.total_count as number) < 0 ||
+          !Array.isArray(record.check_runs)
+        )
+          return fail('response');
+        const total = record.total_count as number;
+        if (count !== undefined && count !== total) return fail('response');
+        if (total > 1000) return fail('truncated');
+        count = total;
+        if (record.check_runs.length !== Math.min(100, count - runs.length))
+          return fail('response');
+        for (const item of record.check_runs as unknown[]) {
+          if (!item || typeof item !== 'object' || Array.isArray(item)) return fail('response');
+          const run = item as Record<string, unknown>;
+          const app = run.app as Record<string, unknown> | null;
+          const status = run.status;
+          if (
+            !positive(run.id) ||
+            ids.has(run.id) ||
+            !app ||
+            typeof app !== 'object' ||
+            Array.isArray(app) ||
+            !positive(app.id) ||
+            !text(run.name, 1, 255) ||
+            run.head_sha !== headSha ||
+            (status !== 'queued' &&
+              status !== 'in_progress' &&
+              status !== 'completed' &&
+              status !== 'waiting' &&
+              status !== 'requested' &&
+              status !== 'pending') ||
+            !(
+              run.conclusion === null ||
+              (typeof run.conclusion === 'string' && text(run.conclusion, 1, 63))
+            ) ||
+            (status === 'completed') !== (run.conclusion !== null)
+          )
+            return fail('response');
+          ids.add(run.id);
+          runs.push(
+            Object.freeze({
+              id: run.id,
+              appId: app.id,
+              name: run.name,
+              headSha,
+              status,
+              conclusion: run.conclusion as string | null,
+            }),
+          );
+        }
+        if (runs.length === count)
+          return Object.freeze({
+            installationId: binding.installationId,
+            repositoryId: binding.repositoryId,
+            headSha,
+            runs: Object.freeze(runs),
+          });
+      }
+      return fail('truncated');
     },
     async readAnnotations(
       id: number,
