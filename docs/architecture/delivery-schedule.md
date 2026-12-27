@@ -1,0 +1,25 @@
+# Delivery schedule
+
+`startDeliverySchedule` starts the existing delivery sweep on a five-minute interval,
+with the first run after five minutes. Its clock and metrics sink are injected.
+Ticks during an active run, including metric export, are skipped rather than queued.
+The returned stop operation cancels future ticks and waits for active work to finish;
+it does not cancel work already started. The caller must await it during shutdown.
+This is process-local coordination, so multiple workers still require the durable
+atomic claim described in [delivery sweep](delivery-sweep.md).
+
+Each run processes Review and Planner sequentially, using the same timestamp and
+exporting each app's sweep totals through the sink. Labels are limited to those two
+apps and the outcomes `observed_failures`, `accepted_requests`, `alert_conditions`
+and `unavailable_work`. These are per-run values, including zero, not cumulative
+counters. Accepted requests are not confirmed redeliveries; refused or ambiguous
+requests are unavailable work. Alert conditions can recur every run and do not
+represent new notifications. The bounded listing and unavailable work mean the
+values do not establish complete health. Delivery IDs and exception text are never
+sent to the metrics sink. Sink failures are isolated, may lose individual samples,
+and are not retried; a later interval can recover.
+
+The sweep already supplied counting and redrive decisions before this schedule.
+Service activation, durable integrations, alert delivery, live monitoring configuration
+and live verification remain outside this component. Roll back by stopping and
+removing the schedule caller.
