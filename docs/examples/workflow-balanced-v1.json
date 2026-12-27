@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "key": "fixture-balanced",
+  "version": 1,
+  "nodes": [
+    { "id": "start", "type": "trigger", "dependsOn": [], "config": { "event": "pull_request" } },
+    {
+      "id": "standard",
+      "type": "model_turn",
+      "dependsOn": ["start"],
+      "config": {
+        "provider": "fixture-provider",
+        "model": "fixture-model",
+        "modelRevision": "v1",
+        "context": "fresh",
+        "maxOutputTokens": 1000,
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "verify",
+      "type": "model_turn",
+      "dependsOn": ["standard"],
+      "config": {
+        "provider": "fixture-provider",
+        "model": "fixture-model",
+        "modelRevision": "v1",
+        "context": "continued",
+        "maxOutputTokens": 1000,
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    { "id": "finish", "type": "finish", "dependsOn": ["verify"], "config": {} }
+  ]
+}
