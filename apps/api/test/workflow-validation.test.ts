@@ -43,6 +43,42 @@ function setup(user: VerifiedPrincipal | null = principal, failAudit = false) {
 }
 
 describe('workflow validation endpoint', () => {
+  it('does not certify a typed model when tenant availability is unknown', async () => {
+    const { app, send } = setup();
+    try {
+      const response = await send({
+        ...document,
+        nodes: [
+          document.nodes[0],
+          {
+            id: 'model',
+            type: 'model_turn',
+            dependsOn: ['start'],
+            config: {
+              provider: 'example',
+              model: 'example-model',
+              modelRevision: '1',
+              context: 'fresh',
+              maxOutputTokens: 100,
+              timeoutMs: 1000,
+              maxCostMicrousd: 1000,
+            },
+          },
+          { ...document.nodes[1], dependsOn: ['model'] },
+        ],
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toMatchObject({ valid: false, graphValid: true, complete: false });
+      expect(response.json().errors).toContainEqual(
+        expect.objectContaining({
+          code: 'tier_mappings_unavailable',
+          message: expect.stringContaining('model availability'),
+        }),
+      );
+    } finally {
+      await app.close();
+    }
+  });
   it('reports incomplete checks even when graph validation succeeds', async () => {
     const { app, audit, send } = setup();
     try {

@@ -161,6 +161,13 @@ preview to keep rendering bounded. The preview is not a saved workflow and the
 incomplete diagnostic cannot approve activation. YAML editing remains open: the
 web app has no hardened YAML decoder and the workflow contract above requires one.
 
+The editor has no model picker or activation action, and warns before validation
+that tenant model availability cannot be verified. A model identifier can still
+be typed into a JSON draft; it is not an approved selection. Validation remains
+incomplete for every draft, including ones with model turns. Per-model availability
+and reasons require trusted tenant authorization and effective tier assignment
+integration; the existing catalog seam and mapping metadata do not establish either.
+
 Deployments must route `POST /workflow-versions/validate` to the identity-enabled
 API on the dashboard's HTTPS origin, preserving the session cookie, Origin,
 `x-tenant-id` and `x-ctr-csrf` headers and disabling caching. The API checks

@@ -180,6 +180,26 @@ function dashboardTab() {
 }
 
 describe('workflow dashboard lifecycle', () => {
+  it('explains that model availability cannot be verified before a draft is validated', async () => {
+    setup();
+    const dashboard = new Driver();
+    const render = () => dashboard.render(TenantDashboard, { tenantId: tenant });
+    render();
+    await flush();
+    const props = find(render(), (node) => node.type === WorkflowEditor).props;
+    const editor = new Driver();
+    const tree = editor.render(WorkflowEditor, props);
+    expect(
+      find(
+        tree,
+        (node) =>
+          node.type === 'p' &&
+          node.props.children ===
+            'Model availability for your organization cannot be verified yet. Model choices cannot be approved, and this editor cannot activate a workflow.',
+      ),
+    ).toBeTruthy();
+    expect(find(tree, (node) => node.type === 'select')).toBeUndefined();
+  });
   it('blocks a tab mounted after a refresh failure until a verified refresh retires it', async () => {
     const { fetcher, store } = setup();
     const { Channel } = mockChannels();
