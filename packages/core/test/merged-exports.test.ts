@@ -1,5 +1,13 @@
 import { expect, expectTypeOf, it } from 'vitest';
+import { evaluateAccessFirstCi as evaluateCi } from '../src/access-first-ci.js';
+import { buildCostWisePrompt as costWisePrompt } from '../src/cost-wise-review.js';
+import { buildDocSmithPrompt as docSmithPrompt } from '../src/doc-smith-review.js';
+import { selectLargePrReviewMode as largePrReviewMode } from '../src/large-pr-policy.js';
+import { buildRecoveryGuardPrompt as recoveryGuardPrompt } from '../src/recovery-guard-review.js';
+import { previewRepositoryPolicyChange as policyChangePreview } from '../src/repository-policy-change-preview.js';
+import { resolveRepositoryPolicyOverride as policyOverrideResolver } from '../src/repository-policy-override.js';
 import {
+  createShipReadySummary,
   previewRepositoryPolicyChange,
   prepareRepositoryPolicyEdit,
   MODEL_GUARD_MAX_EVIDENCE,
@@ -11,15 +19,19 @@ import {
   ReleaseGuardFindingSchema,
   buildReleaseGuardPrompt,
   ACCESS_FIRST_MAX_EVIDENCE,
+  ApiShieldFindingSchema,
   SUPPLY_SHIELD_MAX_EVIDENCE,
   POLICY_AUDIT_MAX_EVIDENCE,
   SupplyShieldFindingSchema,
   PolicyAuditFindingSchema,
+  buildApiShieldPrompt,
   supplyShieldPrompt,
   buildPolicyAuditPrompt,
   AccessFirstFindingSchema,
   accessFirstPrompt,
   createLearnedSuppression,
+  evaluateAccessFirstCi,
+  calculateSnapshotReviewUnitsV1,
   matchLearnedSuppression,
   replayWorkflowGraph,
   SPEC_TRACE_MAX_EVIDENCE,
@@ -201,6 +213,19 @@ it('keeps learned suppression available alongside AccessFirst at the package roo
   expectTypeOf(createLearnedSuppression).returns.toEqualTypeOf<LearnedSuppression>();
 });
 
+it('exports both AccessFirst CI evaluation and snapshot review quotes', () => {
+  expect(evaluateAccessFirstCi).toBeTypeOf('function');
+  expect(calculateSnapshotReviewUnitsV1).toBeTypeOf('function');
+});
+
+it('exports APIShield and PolicyAudit alongside AccessFirst CI', () => {
+  expect(evaluateAccessFirstCi).toBeTypeOf('function');
+  expect(buildApiShieldPrompt).toBeTypeOf('function');
+  expect(buildPolicyAuditPrompt).toBeTypeOf('function');
+  expect(ApiShieldFindingSchema.safeParse({}).success).toBe(false);
+  expect(PolicyAuditFindingSchema.safeParse({}).success).toBe(false);
+});
+
 it('exports SupplyShield and PolicyAudit contracts together', () => {
   const context = 'ctr-shared-pr-context-v1\nexample';
   expect(SUPPLY_SHIELD_MAX_EVIDENCE['vulnerable-dependency']).toBe('static_tool');
@@ -265,6 +290,14 @@ it('exports workflow replay alongside AccessFirst with the public ledger and res
   expectTypeOf(replayWorkflowGraph).returns.toEqualTypeOf<WorkflowGraphReplay>();
 });
 
+it('exports AccessFirst CI alongside RaceWatch and workflow replay', () => {
+  expect(evaluateAccessFirstCi).toBeTypeOf('function');
+  expect(RACE_WATCH_MAX_EVIDENCE.deadlock).toBe('model_inferred');
+  expect(RaceWatchFindingSchema.safeParse({}).success).toBe(false);
+  expect(buildRaceWatchPrompt).toBeTypeOf('function');
+  expect(replayWorkflowGraph).toBeTypeOf('function');
+});
+
 it('exports SupplyShield and RaceWatch prompts that preserve the same shared context', () => {
   const context = 'ctr-shared-pr-context-v1\nexample';
   expect(supplyShieldPrompt(context)[1]).toEqual(buildRaceWatchPrompt(context)[0]);
@@ -275,6 +308,20 @@ it('exports compatible shared message types for SupplyShield and both watch prom
   type SharedMessage = ReturnType<typeof supplyShieldPrompt>[1];
   expectTypeOf<ReturnType<typeof buildRaceWatchPrompt>[0]>().toEqualTypeOf<SharedMessage>();
   expectTypeOf<ReturnType<typeof buildSignalWatchPrompt>[0]>().toEqualTypeOf<SharedMessage>();
+});
+
+it('exports AccessFirst CI alongside SupplyShield, ResilienceGuard, and SignalWatch contracts', () => {
+  const context = 'ctr-shared-pr-context-v1\nexample';
+  expect(evaluateAccessFirstCi).toBeTypeOf('function');
+  expect(SUPPLY_SHIELD_MAX_EVIDENCE['vulnerable-dependency']).toBe('static_tool');
+  expect(RESILIENCE_GUARD_MAX_EVIDENCE['missing-timeout']).toBe('model_inferred');
+  expect(SIGNAL_WATCH_MAX_EVIDENCE['missing-telemetry']).toBe('runtime_verified');
+  expect(SupplyShieldFindingSchema.safeParse({}).success).toBe(false);
+  expect(ResilienceGuardFindingSchema.safeParse({}).success).toBe(false);
+  expect(SignalWatchFindingSchema.safeParse({}).success).toBe(false);
+  expect(supplyShieldPrompt(context)[1].content).toBe(context);
+  expect(buildResilienceGuardPrompt(context)[0].content).toBe(context);
+  expect(buildSignalWatchPrompt(context)[0].content).toBe(context);
 });
 
 it('exports DataSteward and RecoveryGuard review contracts together at the package root', () => {
@@ -297,6 +344,13 @@ it('exports ReleaseGuard and DataSteward contracts together', () => {
   expect(DataStewardFindingSchema.safeParse({}).success).toBe(false);
   expect(buildReleaseGuardPrompt(context)[0].content).toBe(context);
   expect(buildDataStewardPrompt(context)[0].content).toBe(context);
+});
+
+it('exports AccessFirst CI alongside ShipReady, ReleaseGuard and ModelGuard', () => {
+  expect(evaluateAccessFirstCi).toBeTypeOf('function');
+  expect(createShipReadySummary).toBeTypeOf('function');
+  expect(buildReleaseGuardPrompt).toBeTypeOf('function');
+  expect(buildModelGuardPrompt).toBeTypeOf('function');
 });
 
 it('exports ModelGuard contracts alongside the large PR review mode selector', () => {
@@ -324,6 +378,11 @@ it('exports DocSmith, ReleaseGuard and ModelGuard contracts together', () => {
   expect(buildDocSmithPrompt(context)[0].content).toBe(context);
   expect(buildReleaseGuardPrompt(context)[0].content).toBe(context);
   expect(buildModelGuardPrompt(context).map((message) => message.content)).toContain(context);
+});
+
+it('exports AccessFirst CI and DocSmith with their original implementations', () => {
+  expect(evaluateAccessFirstCi).toBe(evaluateCi);
+  expect(buildDocSmithPrompt).toBe(docSmithPrompt);
 });
 
 it('exports repository policy edit preparation alongside the large PR review mode selector', () => {
@@ -373,6 +432,11 @@ it('exports prepareRepositoryPolicyEdit alongside DocSmith and RecoveryGuard con
   expect(recovery[2].content).toContain('RecoveryGuard');
 });
 
+it('exports the AccessFirst CI evaluator and RecoveryGuard prompt together', () => {
+  expect(evaluateAccessFirstCi).toBe(evaluateCi);
+  expect(buildRecoveryGuardPrompt).toBe(recoveryGuardPrompt);
+});
+
 it('exports DataSteward and CostWise review contracts together at the package root', () => {
   const context = 'ctr-shared-pr-context-v1\nexample';
   expect(DATA_STEWARD_MAX_EVIDENCE['data-quality-defect']).toBe('model_inferred');
@@ -410,6 +474,12 @@ it('exports CostWise and RecoveryGuard with a shared prefix and distinct instruc
   expect(cost.slice(0, 2)).toEqual(recovery.slice(0, 2));
   expect(cost[2].content).toContain('CostWise');
   expect(recovery[2].content).toContain('RecoveryGuard');
+});
+
+it('exports AccessFirst CI alongside CostWise and repository policy change preview', () => {
+  expect(evaluateAccessFirstCi).toBe(evaluateCi);
+  expect(buildCostWisePrompt).toBe(costWisePrompt);
+  expect(previewRepositoryPolicyChange).toBe(policyChangePreview);
 });
 
 it('exports RecoveryGuard, CostWise, policy preview, routing records and large PR selector together', () => {
@@ -470,4 +540,24 @@ it('exports policy overrides alongside the large PR review mode selector', () =>
   expect(override.values.mandatoryAgents).toEqual(['security', 'reliability']);
   expect(selectLargePrReviewMode(input)).toBe('summary-only');
   expectTypeOf(selectLargePrReviewMode).parameter(0).toEqualTypeOf<LargePrPolicyInput>();
+});
+
+it('exports AccessFirst CI alongside the large PR review mode selector', () => {
+  expect(evaluateAccessFirstCi).toBe(evaluateCi);
+  expect(selectLargePrReviewMode).toBe(largePrReviewMode);
+  expectTypeOf(selectLargePrReviewMode).parameter(0).toEqualTypeOf<LargePrPolicyInput>();
+});
+
+it('exports AccessFirst CI alongside repository policy override resolution', () => {
+  expect(evaluateAccessFirstCi).toBe(evaluateCi);
+  expect(resolveRepositoryPolicyOverride).toBe(policyOverrideResolver);
+  const override = resolveRepositoryPolicyOverride(
+    { schemaVersion: 1, thresholds: { minimumConfidence: 0.8 } },
+    'base-1',
+    [],
+    { thresholds: { minimumConfidence: 0.7 } },
+    'server-1',
+  );
+  const conflict: RepositoryPolicyOverrideConflict | undefined = override.conflicts[0];
+  expect(conflict?.field).toBe('minimumConfidence');
 });
