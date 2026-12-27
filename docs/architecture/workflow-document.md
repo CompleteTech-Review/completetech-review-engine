@@ -172,3 +172,24 @@ Deployments must route `POST /workflow-versions/validate` to the identity-enable
 API on the dashboard's HTTPS origin, preserving the session cookie, Origin,
 `x-tenant-id` and `x-ctr-csrf` headers and disabling caching. The API checks
 current identity, tenant authorization and audit independently of the editor.
+
+## Builder draft preparation
+
+The unmounted `WorkflowBuilder` component is an offline preparation for the
+visual builder. It shares the JSON editor and its diagnostic endpoint, and
+allows nodes to be reordered by drag or move buttons without changing node
+fields or dependencies. Node array order has no execution meaning. Malformed,
+oversized or ambiguous drafts cannot be reordered; the editor retains them for
+repair. Reordering clears the editor's previous validation result. Node and
+connection editing still takes place in JSON, and the component is not exposed
+on the dashboard.
+
+Main already provides JSON graph validation and the incomplete policy diagnostic
+above. It does not provide a complete validated builder output: the endpoint
+cannot certify model availability or other tenant policy, and YAML editing is
+unavailable. Engineering must complete visual node and connection editing,
+tenant model checks, hardened YAML support and end-to-end validation before
+claiming that criterion. The product owner must determine whether presets have
+proven out and approve release sequencing; no such evidence or decision is
+recorded here. Accessibility and usability must also be verified in a browser
+before release.

@@ -98,6 +98,9 @@ importers:
       '@ctr/core':
         specifier: workspace:*
         version: link:../../packages/core
+      jsonc-parser:
+        specifier: 3.3.1
+        version: 3.3.1
       next:
         specifier: ^16.5.3
         version: 16.5.3(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
