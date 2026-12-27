@@ -12,7 +12,7 @@ const levelSchema = z.enum([
   'runtime_verified',
 ]);
 const observationSchema = scopeSchema.extend({
-  findingId: z.string().min(1).max(512),
+  findingId: z.string().min(1).max(512).regex(/\S/),
   tool: z.enum(['promptfoo', 'deepeval', 'garak']),
   tier: z.union([z.literal(1), z.literal(2)]),
   source: z.enum(['test', 'runtime']),
@@ -22,7 +22,7 @@ const observationSchema = scopeSchema.extend({
 const inputSchema = z.strictObject({
   scope: scopeSchema,
   finding: z.strictObject({
-    id: z.string().min(1).max(512),
+    id: z.string().min(1).max(512).regex(/\S/),
     headSha: scopeSchema.shape.headSha,
     evidenceLevel: levelSchema,
   }),
