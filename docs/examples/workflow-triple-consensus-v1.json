@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "key": "fixture-triple-consensus",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "start",
+      "type": "trigger",
+      "dependsOn": [],
+      "config": {
+        "event": "pull_request"
+      }
+    },
+    {
+      "id": "parallel",
+      "type": "parallel_branch",
+      "dependsOn": ["start"],
+      "config": {
+        "maxConcurrency": 3
+      }
+    },
+    {
+      "id": "deep",
+      "type": "model_turn",
+      "dependsOn": ["parallel"],
+      "config": {
+        "provider": "fixture-deep",
+        "model": "deep-tier",
+        "modelRevision": "fixture-v1",
+        "context": "fresh",
+        "maxOutputTokens": 1024,
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "verifier",
+      "type": "model_turn",
+      "dependsOn": ["parallel"],
+      "config": {
+        "provider": "fixture-verifier",
+        "model": "verifier-tier",
+        "modelRevision": "fixture-v1",
+        "context": "fresh",
+        "maxOutputTokens": 1024,
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "third",
+      "type": "model_turn",
+      "dependsOn": ["parallel"],
+      "config": {
+        "provider": "fixture-third",
+        "model": "third-tier",
+        "modelRevision": "fixture-v1",
+        "context": "fresh",
+        "maxOutputTokens": 1024,
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "consensus",
+      "type": "consensus",
+      "dependsOn": ["deep", "verifier", "third"],
+      "config": {
+        "strategy": "all"
+      }
+    },
+    {
+      "id": "finish",
+      "type": "finish",
+      "dependsOn": ["consensus"],
+      "config": {}
+    }
+  ]
+}
