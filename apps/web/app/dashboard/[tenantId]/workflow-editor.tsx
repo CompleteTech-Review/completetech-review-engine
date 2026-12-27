@@ -89,6 +89,10 @@ export default function WorkflowEditor({
         Edit a JSON draft and validate it. Validation is diagnostic and does not activate a
         workflow.
       </p>
+      <p>
+        Model availability for your organization cannot be verified yet. Model choices cannot be
+        approved, and this editor cannot activate a workflow.
+      </p>
       <label htmlFor="workflow-draft">Workflow JSON</label>
       <br />
       <textarea
