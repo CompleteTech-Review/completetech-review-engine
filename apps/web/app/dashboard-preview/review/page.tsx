@@ -1,3 +1,5 @@
+import { AgentStages, type AgentStagesData } from './agent-stages';
+import { ReviewOutcomes, reviewOutcomesFixture } from './review-outcomes';
 import { ReviewHeads, StageGraph, type Stage } from './stage-graph';
 import styles from './stage-graph.module.css';
 
@@ -7,6 +9,37 @@ const stages: Stage[] = [
   { id: 'quality', name: 'Quality', dependsOn: ['trigger'], status: 'completed' },
   { id: 'verify', name: 'Verify', dependsOn: ['security', 'quality'], status: 'blocked' },
   { id: 'publish', name: 'Publish', dependsOn: ['verify'], status: 'pending' },
+];
+
+const agents: AgentStagesData[] = [
+  {
+    name: 'Security (security)',
+    status: 'running',
+    findingCount: 1,
+    unresolvedCount: 1,
+    severityCounts: { blocker: 0, high: 1, medium: 0, low: 0, info: 0 },
+    steps: [
+      { id: 'security-model', model: 'Security model', contextMode: 'Focused', findingCount: 1 },
+    ],
+  },
+  {
+    name: 'Quality (quality)',
+    status: 'completed',
+    findingCount: 1,
+    unresolvedCount: 1,
+    severityCounts: { blocker: 0, high: 0, medium: 0, low: 1, info: 0 },
+    steps: [
+      {
+        id: 'quality-model',
+        model: 'Quality model',
+        contextMode: 'Full',
+        findingCount: 1,
+        vote: 'Comment',
+        elapsedMs: 1200,
+        costUsd: 0.32,
+      },
+    ],
+  },
 ];
 
 export default function ReviewPage() {
@@ -24,7 +57,15 @@ export default function ReviewPage() {
           <p>Queued → Running → Verifying → Blocked</p>
         </section>
       </div>
+      <p>All sections below show partial results for the reviewed head above.</p>
       <StageGraph stages={stages} />
+      <section aria-label="Agent timelines">
+        <h2>Agent timelines</h2>
+        {agents.map((agent) => (
+          <AgentStages key={agent.name} agent={agent} />
+        ))}
+      </section>
+      <ReviewOutcomes data={{ ...reviewOutcomesFixture, actualMicros: null }} />
     </main>
   );
 }
