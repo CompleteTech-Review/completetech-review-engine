@@ -32,7 +32,8 @@
   "dependencies": {
     "@ctr/core": "workspace:*",
     "@ctr/queue": "workspace:*",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "pgpass": "1.0.5"
   },
   "devDependencies": {
     "@types/cross-spawn": "^6.0.6",

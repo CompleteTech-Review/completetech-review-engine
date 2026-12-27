@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
-import type { TenantDatabase, TenantQueries } from './tenant-database.js';
+import type {
+  TenantDatabase,
+  TenantQueries,
+  TrackTransactionCompletion,
+} from './tenant-database.js';
 
 export type RegistryProviderId = 'mock' | 'openai' | 'anthropic';
 export interface RegistryConnectionInput {
@@ -112,6 +116,7 @@ export interface ModelRegistryStore {
     tenantId: string,
     reference: RegistryModelReference,
     signal?: AbortSignal,
+    trackCompletion?: TrackTransactionCompletion,
   ): Promise<RegistrySelection | undefined>;
   setConnectionEnabled(
     tenantId: string,
@@ -130,7 +135,12 @@ export interface ModelRegistryStore {
   ): Promise<void>;
   recordHealth(tenantId: string, input: RegistryHealthInput, signal?: AbortSignal): Promise<void>;
   /** Atomically record a probe and its corresponding short-lived health observation. */
-  recordProbe(tenantId: string, input: RegistryProbeInput, signal?: AbortSignal): Promise<void>;
+  recordProbe(
+    tenantId: string,
+    input: RegistryProbeInput,
+    signal?: AbortSignal,
+    trackCompletion?: TrackTransactionCompletion,
+  ): Promise<void>;
   listProbes(
     tenantId: string,
     reference: RegistryModelReference,
@@ -435,6 +445,7 @@ export function createModelRegistryStore(database: TenantDatabase): ModelRegistr
     tenantId: string,
     use: (q: TenantQueries) => Promise<T>,
     signal?: AbortSignal,
+    ...tracking: [trackCompletion?: TrackTransactionCompletion]
   ): Promise<T> => {
     if (!uuid(tenantId)) invalid();
     let disposition: RegistryStoreError | undefined;
@@ -458,6 +469,7 @@ export function createModelRegistryStore(database: TenantDatabase): ModelRegistr
           }
         },
         signal,
+        ...tracking,
       );
     } catch {
       if (disposition) throw disposition;
@@ -543,7 +555,12 @@ export function createModelRegistryStore(database: TenantDatabase): ModelRegistr
         signal,
       );
     },
-    async getSelection(tenantId: string, value: RegistryModelReference, signal?: AbortSignal) {
+    async getSelection(
+      tenantId: string,
+      value: RegistryModelReference,
+      signal?: AbortSignal,
+      ...tracking: [trackCompletion?: TrackTransactionCompletion]
+    ) {
       const ref = reference(value);
       return transaction(
         tenantId,
@@ -593,6 +610,7 @@ export function createModelRegistryStore(database: TenantDatabase): ModelRegistr
           });
         },
         signal,
+        ...tracking,
       );
     },
     async setConnectionEnabled(
@@ -652,7 +670,12 @@ export function createModelRegistryStore(database: TenantDatabase): ModelRegistr
         signal,
       );
     },
-    async recordProbe(tenantId: string, value: RegistryProbeInput, signal?: AbortSignal) {
+    async recordProbe(
+      tenantId: string,
+      value: RegistryProbeInput,
+      signal?: AbortSignal,
+      ...tracking: [trackCompletion?: TrackTransactionCompletion]
+    ) {
       const input = probeInput(value);
       const validUntil = new Date(Date.parse(input.checkedAt) + 300_000).toISOString();
       return transaction(
@@ -693,6 +716,7 @@ export function createModelRegistryStore(database: TenantDatabase): ModelRegistr
           if (inserted.rowCount !== 1) throw new RegistryStoreError('conflict');
         },
         signal,
+        ...tracking,
       );
     },
     async listProbes(tenantId: string, reference: RegistryModelReference, signal?: AbortSignal) {

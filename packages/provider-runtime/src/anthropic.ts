@@ -86,7 +86,12 @@ class AnthropicAdapter<P extends 'anthropic' | 'vertex-anthropic'> implements Pr
     request: ProviderRequest<T>,
     options?: ProviderCallOptions,
   ): Promise<ProviderResponse<T>> {
-    const operation = new Operation(options?.signal, this.#timeoutMs, this.provider);
+    const operation = new Operation(
+      options?.signal,
+      this.#timeoutMs,
+      this.provider,
+      options?.trackCompletion,
+    );
     try {
       operation.active();
       const { wire, checked } = this.#prepare(request, false);
@@ -128,7 +133,12 @@ class AnthropicAdapter<P extends 'anthropic' | 'vertex-anthropic'> implements Pr
     request: ProviderStreamRequest,
     options?: ProviderCallOptions,
   ): AsyncGenerator<ProviderStreamEvent> {
-    const operation = new Operation(options?.signal, this.#timeoutMs, this.provider);
+    const operation = new Operation(
+      options?.signal,
+      this.#timeoutMs,
+      this.provider,
+      options?.trackCompletion,
+    );
     try {
       operation.active();
       const { wire } = this.#prepare(request, true);

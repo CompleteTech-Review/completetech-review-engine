@@ -6,24 +6,28 @@ import {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-function reference(value: unknown): RegistryModelReference {
+export function snapshotModelReference(value: unknown): Readonly<RegistryModelReference> {
   if (typeof value !== 'object' || value === null || Array.isArray(value))
     throw new TypeError('Invalid model reference');
   const record = value as Record<string, unknown>;
   if (
     Object.keys(record).length !== 2 ||
     !Object.hasOwn(record, 'modelId') ||
-    !Object.hasOwn(record, 'modelVersion') ||
-    typeof record.modelId !== 'string' ||
-    !UUID.test(record.modelId) ||
-    typeof record.modelVersion !== 'number' ||
-    !Number.isInteger(record.modelVersion) ||
-    record.modelVersion < 1 ||
-    record.modelVersion > 2_147_483_647
+    !Object.hasOwn(record, 'modelVersion')
+  )
+    throw new TypeError('Invalid model reference');
+  const { modelId, modelVersion } = record;
+  if (
+    typeof modelId !== 'string' ||
+    !UUID.test(modelId) ||
+    typeof modelVersion !== 'number' ||
+    !Number.isInteger(modelVersion) ||
+    modelVersion < 1 ||
+    modelVersion > 2_147_483_647
   ) {
     throw new TypeError('Invalid model reference');
   }
-  return { modelId: record.modelId, modelVersion: record.modelVersion };
+  return Object.freeze({ modelId, modelVersion });
 }
 
 const key = (ref: RegistryModelReference): string => `${ref.modelId}:${ref.modelVersion}`;
@@ -36,16 +40,16 @@ export function validateFallbackList(
   if (!Array.isArray(ordered) || !Array.isArray(existing))
     throw new TypeError('Invalid model list');
   const available = new Set<string>();
-  for (const item of existing) available.add(key(reference(item)));
+  for (const item of existing) available.add(key(snapshotModelReference(item)));
   const seen = new Set<string>();
   const result: Readonly<RegistryModelReference>[] = [];
   for (const item of ordered) {
-    const ref = reference(item);
+    const ref = snapshotModelReference(item);
     const identity = key(ref);
     if (seen.has(identity) || !available.has(identity))
       throw new TypeError('Invalid fallback list');
     seen.add(identity);
-    result.push(Object.freeze(ref));
+    result.push(ref);
   }
   return Object.freeze(result);
 }
@@ -97,7 +101,7 @@ export function decideFallbackSubstitution(
   for (const entry of input.snapshot) {
     if (!entry || typeof entry !== 'object' || typeof entry.available !== 'boolean')
       throw new TypeError('Invalid model snapshot');
-    const ref = reference(entry.reference);
+    const ref = snapshotModelReference(entry.reference);
     const value: unknown = entry.providerId;
     if (typeof value !== 'string') throw new TypeError('Invalid model snapshot');
     const providerId = value as RegistryProviderId;
@@ -119,13 +123,13 @@ export function decideFallbackSubstitution(
     blockedProviders.add(provider);
   }
   const blockedModels = new Set<string>();
-  for (const item of input.blockedModels) blockedModels.add(key(reference(item)));
+  for (const item of input.blockedModels) blockedModels.add(key(snapshotModelReference(item)));
   const otherReviewers = new Set(input.otherReviewerFingerprints);
   for (const fingerprint of otherReviewers) {
     if (typeof fingerprint !== 'string' || !/^sha256:[0-9a-f]{64}$/.test(fingerprint))
       throw new TypeError('Invalid reviewer fingerprint');
   }
-  const approved = input.approved.map(reference);
+  const approved = input.approved.map(snapshotModelReference);
   const seen = new Set<string>();
   for (const ref of approved) {
     if (seen.has(key(ref))) throw new TypeError('Invalid fallback list');

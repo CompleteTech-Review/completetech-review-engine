@@ -4,11 +4,12 @@ import {
   ProviderError,
   ProviderUsageSchema,
   type ProviderAdapter,
+  type ProviderCallOptions,
   type ProviderRequest,
   type ProviderUsage,
 } from '@ctr/core';
 import { z } from 'zod';
-import { Operation, trackOperationCleanup } from './transport.js';
+import { Operation } from './transport.js';
 
 const SCHEMA = z.object({ verdict: z.literal('ok') });
 const MAX_OUTPUT_TOKENS = 64;
@@ -44,10 +45,41 @@ export interface ProviderCapabilityProbe {
  * Registry admission and budgeting must precede the probe.
  * Errors/cancellation do not produce a passing receipt or mutate the registry.
  */
-export async function probeProviderCapabilities(
+export function probeProviderCapabilities(
   adapter: ProviderAdapter,
   model: string,
   signal?: AbortSignal,
+): Promise<ProviderCapabilityProbe> {
+  return runProbe(adapter, model, signal);
+}
+
+/** Completion includes pending adapter calls, iterator closure and reported adapter work. */
+export function probeProviderCapabilitiesWithCompletion(
+  adapter: ProviderAdapter,
+  model: string,
+  signal?: AbortSignal,
+): { result: Promise<ProviderCapabilityProbe>; completion: Promise<void> } {
+  const pending = new Set<Promise<unknown>>();
+  const trackCompletion = (work: Promise<unknown>) => {
+    pending.add(work);
+    const forget = () => {
+      pending.delete(work);
+    };
+    void work.then(forget, forget);
+  };
+  const result = runProbe(adapter, model, signal, trackCompletion);
+  const drain = async () => {
+    // Pending adapter calls can register cleanup before they settle.
+    while (pending.size) await Promise.allSettled(pending);
+  };
+  return { result, completion: result.then(drain, drain) };
+}
+
+async function runProbe(
+  adapter: ProviderAdapter,
+  model: string,
+  signal?: AbortSignal,
+  trackCompletion?: ProviderCallOptions['trackCompletion'],
 ): Promise<ProviderCapabilityProbe> {
   if (
     !adapter ||
@@ -61,7 +93,8 @@ export async function probeProviderCapabilities(
   )
     throw new ProviderError({ provider: 'provider-probe', kind: 'invalid_request' });
   const provider = adapter.provider;
-  const operation = new Operation(signal, 30_000, provider);
+  const operation = new Operation(signal, 30_000, provider, trackCompletion);
+  const tracking = trackCompletion === undefined ? {} : { trackCompletion };
   const invalid = () => new ProviderError({ provider, kind: 'output_invalid' });
   const usage = (value: ProviderUsage): ProviderUsage => {
     const parsed = ProviderUsageSchema.safeParse(value);
@@ -84,7 +117,7 @@ export async function probeProviderCapabilities(
       try {
         await adapter.invoke(
           { ...plain, structuredOutput: { name: '', schema: SCHEMA } },
-          { signal: operation.signal },
+          { signal: operation.signal, ...tracking },
         );
       } catch (error) {
         if (error instanceof ProviderError && error.kind === 'invalid_request') return;
@@ -95,7 +128,7 @@ export async function probeProviderCapabilities(
       const cancelled = new AbortController();
       cancelled.abort();
       try {
-        await adapter.invoke(plain, { signal: cancelled.signal });
+        await adapter.invoke(plain, { signal: cancelled.signal, ...tracking });
       } catch (error) {
         if (error instanceof ProviderError && error.kind === 'cancelled') return;
       }
@@ -109,7 +142,7 @@ export async function probeProviderCapabilities(
           maxOutputTokens: MAX_OUTPUT_TOKENS,
           structuredOutput: { name: 'ctr_capability_probe', schema: SCHEMA },
         },
-        { signal: operation.signal },
+        { signal: operation.signal, ...tracking },
       ),
     );
     if (
@@ -126,7 +159,8 @@ export async function probeProviderCapabilities(
     if (!SCHEMA.safeParse(response.output).success || response.output?.verdict !== parsed.verdict)
       throw invalid();
     const invokedUsage = usage(response.usage);
-    const stream = adapter.stream(plain, { signal: operation.signal })[Symbol.asyncIterator]();
+    const events = adapter.stream(plain, { signal: operation.signal, ...tracking });
+    const stream = events[Symbol.asyncIterator]();
     let completed = false;
     let streamBytes = 0;
     let streamedUsage: ProviderUsage | undefined;
@@ -148,11 +182,7 @@ export async function probeProviderCapabilities(
       }
     } finally {
       // Close the adapter-owned request on failed contract/cancellation as well.
-      const closing = stream.return?.();
-      if (closing) {
-        trackOperationCleanup(operation.signal, closing);
-        void closing.catch(() => {});
-      }
+      operation.cleanup(() => stream.return?.());
     }
     if (!completed || !streamBytes || !streamedUsage) throw invalid();
     const inputTokens = invokedUsage.inputTokens + streamedUsage.inputTokens;
