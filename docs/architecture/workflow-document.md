@@ -150,3 +150,18 @@ Connectivity is structural graph connectivity, not a live provider connection.
 The result must not authorize persistence, activation, execution or publication;
 those paths need their own trusted, current admission checks. No workflow can be
 certified valid by this endpoint until those integrations and policies exist.
+
+## Dashboard draft editor
+
+The tenant dashboard offers a JSON draft editor, formatted preview and validation
+button. It sends the parsed draft to the validation endpoint with the current
+session and tenant, and shows returned paths and messages next to the editor.
+Editing clears the previous result. Large or deeply nested drafts use a compact
+preview to keep rendering bounded. The preview is not a saved workflow and the
+incomplete diagnostic cannot approve activation. YAML editing remains open: the
+web app has no hardened YAML decoder and the workflow contract above requires one.
+
+Deployments must route `POST /workflow-versions/validate` to the identity-enabled
+API on the dashboard's HTTPS origin, preserving the session cookie, Origin,
+`x-tenant-id` and `x-ctr-csrf` headers and disabling caching. The API checks
+current identity, tenant authorization and audit independently of the editor.
