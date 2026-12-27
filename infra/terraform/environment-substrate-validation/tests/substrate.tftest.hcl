@@ -15,6 +15,14 @@ mock_provider "aws" {
     override_during = plan
     values          = { id = "sg-33333333333333333" }
   }
+  override_resource {
+    target = aws_subnet.private["us-east-1a"]
+    values = { id = "subnet-11111111111111111" }
+  }
+  override_resource {
+    target = aws_subnet.private["us-east-1b"]
+    values = { id = "subnet-22222222222222222" }
+  }
   mock_data "aws_region" { defaults = { region = "us-east-1" } }
   mock_data "aws_partition" { defaults = { partition = "aws" } }
   mock_data "aws_caller_identity" { defaults = { account_id = "123456789012" } }
@@ -63,6 +71,13 @@ run "private_encrypted_substrate" {
   assert {
     condition     = length(aws_vpc_endpoint.api) == 4 && alltrue([for endpoint in aws_vpc_endpoint.api : endpoint.vpc_endpoint_type == "Interface" && endpoint.private_dns_enabled]) && aws_vpc_endpoint.s3.vpc_endpoint_type == "Gateway" && aws_vpc_security_group_egress_rule.s3.to_port == 443
     error_message = "AWS dependencies must use private endpoints and bounded HTTPS egress."
+  }
+  assert {
+    condition = alltrue([for endpoint in aws_vpc_endpoint.api :
+      toset(endpoint.security_group_ids) == toset([aws_security_group.endpoints.id]) &&
+      toset(endpoint.subnet_ids) == toset([for subnet in aws_subnet.private : subnet.id])
+    ]) && aws_vpc_security_group_ingress_rule.endpoints.security_group_id == aws_security_group.endpoints.id && aws_vpc_security_group_ingress_rule.endpoints.referenced_security_group_id == aws_security_group.workload.id && aws_vpc_security_group_ingress_rule.endpoints.ip_protocol == "tcp" && aws_vpc_security_group_ingress_rule.endpoints.from_port == 443 && aws_vpc_security_group_ingress_rule.endpoints.to_port == 443 && aws_vpc_security_group_ingress_rule.endpoints.cidr_ipv4 == null && aws_vpc_security_group_ingress_rule.endpoints.cidr_ipv6 == null && aws_vpc_security_group_egress_rule.endpoints.security_group_id == aws_security_group.workload.id && aws_vpc_security_group_egress_rule.endpoints.referenced_security_group_id == aws_security_group.endpoints.id && aws_vpc_security_group_egress_rule.endpoints.ip_protocol == "tcp" && aws_vpc_security_group_egress_rule.endpoints.from_port == 443 && aws_vpc_security_group_egress_rule.endpoints.to_port == 443
+    error_message = "Private API endpoints must accept only workload HTTPS traffic in the private subnets."
   }
   assert {
     condition     = aws_db_instance.database.engine == "postgres" && aws_db_instance.database.engine_version == "16" && aws_db_instance.database.storage_encrypted && aws_db_instance.database.kms_key_id == aws_kms_key.data.arn && !aws_db_instance.database.publicly_accessible && aws_db_instance.database.manage_master_user_password && aws_db_instance.database.password == null && aws_db_instance.database.password_wo == null && aws_db_instance.database.master_user_secret_kms_key_id == aws_kms_key.data.arn
