@@ -27,6 +27,7 @@ const inputSchema = z.strictObject({
     evidenceLevel: z.enum(['model_inferred', 'static_tool']),
   }),
   complete: z.boolean(),
+  additionalCiEvidenceAvailable: z.boolean(),
   evidence: z.array(evidenceSchema).max(1000),
 });
 
@@ -37,7 +38,7 @@ const inputSchema = z.strictObject({
  */
 export function assessPolicyAuditEvidence(input: unknown) {
   const parsed = inputSchema.parse(input);
-  const { scope, finding, evidence, complete } = parsed;
+  const { scope, finding, evidence, complete, additionalCiEvidenceAvailable } = parsed;
   if (
     finding.headSha !== scope.headSha ||
     evidence.some(
@@ -57,7 +58,7 @@ export function assessPolicyAuditEvidence(input: unknown) {
       ? 'test_reproduced'
       : finding.evidenceLevel;
   const message =
-    (evidence.length === 0
+    (evidence.length === 0 && !additionalCiEvidenceAvailable
       ? complete
         ? 'No CI evidence is available for this review.'
         : 'CI evidence availability is unknown.'
