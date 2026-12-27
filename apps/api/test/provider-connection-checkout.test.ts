@@ -8,7 +8,9 @@ import { openTenantDatabase, writeTenantAuthorization } from '@ctr/db';
 import { buildApp } from '../src/app.js';
 
 const { Pool } = createRequire(import.meta.resolve('@ctr/db'))('pg') as {
-  Pool: { prototype: { connect: () => Promise<unknown> } };
+  Pool: {
+    prototype: { connect: (callback: (error: Error | null, client: unknown) => void) => void };
+  };
 };
 const tenant = randomUUID();
 const modelId = randomUUID();
@@ -17,9 +19,9 @@ describe('connection test queued checkout ownership', () => {
   for (const stage of ['audit', 'registry'] as const) {
     it(`retains slots after disconnect during ${stage} checkout`, async () => {
       const waiting: Array<(client: unknown) => void> = [];
-      const connect = vi
-        .spyOn(Pool.prototype, 'connect')
-        .mockImplementation(() => new Promise((resolve) => waiting.push(resolve)));
+      const connect = vi.spyOn(Pool.prototype, 'connect').mockImplementation((callback) => {
+        waiting.push((client) => callback(null, client));
+      });
       const db = openTenantDatabase({ connectionString: 'postgresql://example.invalid/test' });
       const releases = vi.fn();
       let queue = true;

@@ -77,6 +77,8 @@ export interface ProviderCapabilities {
 
 export interface ProviderCallOptions {
   readonly signal?: AbortSignal;
+  /** Register pending work before the call settles, including cleanup that outlives the result. */
+  readonly trackCompletion?: (work: Promise<unknown>) => void;
 }
 
 export interface ProviderResponse<T = never> {

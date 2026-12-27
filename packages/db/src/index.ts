@@ -48,6 +48,7 @@ export {
   type TenantDatabase,
   type TenantDatabaseOptions,
   type TenantQueries,
+  type TrackTransactionCompletion,
 } from './tenant-database.js';
 
 export {

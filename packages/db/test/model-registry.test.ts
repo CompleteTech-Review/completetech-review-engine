@@ -1,8 +1,14 @@
+import fs from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import dns from 'node:dns';
+import { once } from 'node:events';
+import { createServer, type LookupFunction, type Socket } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { Pool, type QueryResult, type QueryResultRow } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createModelRegistryStore,
   registryProviderFingerprint,
@@ -11,8 +17,13 @@ import {
   type RegistryModelInput,
 } from '../src/model-registry.js';
 import { runMigrations } from '../src/migrations.js';
-import { openTenantDatabase, type TenantDatabase } from '../src/tenant-database.js';
+import {
+  openTenantDatabase,
+  TenantDatabaseError,
+  type TenantDatabase,
+} from '../src/tenant-database.js';
 import { startDisposablePostgres, type DisposablePostgres } from './support/disposable-postgres.js';
+import { simulateTenantPool } from './support/simulated-tenant-pool.mjs';
 
 const tenantA = randomUUID();
 const tenantB = randomUUID();
@@ -41,6 +52,14 @@ const unused: TenantDatabase = {
   },
   close: async () => {},
 };
+
+function gate() {
+  let open!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { wait, open };
+}
 
 describe('model registry validation without services', () => {
   const store = createModelRegistryStore(unused);
@@ -195,6 +214,531 @@ describe('model registry validation without services', () => {
     expect(error).toMatchObject({ reason: 'unavailable', message: 'Model registry unavailable' });
     expect(String(error)).not.toContain('secret');
     expect(JSON.stringify(error)).not.toContain('vault://');
+  });
+
+  it.each(['direct', 'queued'])(
+    'drains only the tracked %s checkout while another tenant still has pending DNS',
+    async (mode) => {
+      const lookups: (() => void)[] = [];
+      const lookup: LookupFunction = (_host, _options, callback) => {
+        lookups.push(() => callback(new Error('lookup failed'), '', 0));
+      };
+      const mock = vi.spyOn(dns, 'lookup').mockImplementation(lookup as typeof dns.lookup);
+      const database = openTenantDatabase({
+        connectionString: 'postgresql://database.invalid/probe_fixture',
+        transactionTimeoutMs: 200,
+        maxConnections: 2,
+      });
+      const track = vi.fn<(completion: Promise<void>) => void>();
+      const drained = vi.fn();
+      const store = createModelRegistryStore(database);
+      const blockers = mode === 'queued' ? [tenantA, tenantB] : [];
+      try {
+        const results = Promise.allSettled([
+          ...blockers.map((tenant) => store.getSelection(tenant, modelRef)),
+          store.getSelection(tenantA, modelRef, undefined, track),
+          store.getSelection(tenantB, modelRef),
+        ]);
+        void track.mock.calls[0]![0].then(drained);
+        expect(lookups).toHaveLength(2);
+        for (let i = 0; i < blockers.length; i++) lookups.shift()!();
+        expect((await results).every((result) => result.status === 'rejected')).toBe(true);
+        await database.close();
+        expect(lookups).toHaveLength(2);
+        expect(drained).not.toHaveBeenCalled();
+        lookups.shift()!();
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        expect(drained).toHaveBeenCalledOnce();
+      } finally {
+        for (const finish of lookups) finish();
+        mock.mockRestore();
+      }
+    },
+  );
+
+  it('closes a tracked connection when the peer offers only unsupported SASL', async () => {
+    let peer: Socket | undefined;
+    const disconnected = vi.fn();
+    const server = createServer((socket) => {
+      peer = socket;
+      socket.once('end', disconnected);
+      socket.once('data', () => {
+        // AuthenticationSASL with only PLAIN. Wait for the client to disconnect.
+        socket.write(Buffer.from('520000000f0000000a504c41494e0000', 'hex'));
+      });
+    });
+    server.listen(0, 'localhost');
+    await once(server, 'listening');
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Expected TCP listener');
+    const database = openTenantDatabase({
+      connectionString: `postgresql://test:${randomUUID()}@localhost:${address.port}/probe_fixture?sslmode=disable`,
+      transactionTimeoutMs: 2000,
+    });
+    const track = vi.fn<(completion: Promise<void>) => void>();
+    const drained = vi.fn();
+    try {
+      const result = createModelRegistryStore(database).getSelection(
+        tenantA,
+        modelRef,
+        undefined,
+        track,
+      );
+      void track.mock.calls[0]![0].then(drained);
+      await expect(result).rejects.toMatchObject({ reason: 'unavailable' });
+      await database.close();
+      await vi.waitFor(() => {
+        expect(disconnected).toHaveBeenCalledOnce();
+        expect(drained).toHaveBeenCalledOnce();
+      });
+    } finally {
+      peer?.destroy();
+      server.close();
+    }
+  });
+
+  it('waits for pg to discard a late queued connection during shutdown', async () => {
+    const peers: Socket[] = [];
+    const first = gate();
+    const second = gate();
+    const server = createServer({ allowHalfOpen: true }, (peer) => {
+      peers.push(peer);
+      peer.once('data', peers.length === 1 ? first.open : second.open);
+    });
+    server.listen(0, 'localhost');
+    await once(server, 'listening');
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('Expected TCP listener');
+    const database = openTenantDatabase({
+      connectionString: `postgresql://localhost:${address.port}/probe_fixture?sslmode=disable`,
+      transactionTimeoutMs: 300,
+      maxConnections: 1,
+    });
+    const store = createModelRegistryStore(database);
+    const track = vi.fn<(completion: Promise<void>) => void>();
+    const drained = vi.fn();
+    let closing: Promise<void> | undefined;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const results = Promise.allSettled([
+        store.getSelection(tenantA, modelRef),
+        store.getSelection(tenantB, modelRef, undefined, track),
+      ]);
+      const completion = track.mock.calls[0]![0].then(drained);
+      await first.wait;
+      vi.advanceTimersByTime(150);
+      peers[0]!.destroy();
+      await second.wait;
+      closing = database.close();
+      // Expire the queue deadline while the replacement still has 150ms to connect.
+      vi.advanceTimersByTime(150);
+      expect((await results).map((result) => result.status)).toEqual(['rejected', 'rejected']);
+      const late = peers[1]!;
+      const terminated = once(late, 'end');
+      // AuthenticationOk and ReadyForQuery. Keep the peer open after pg sends Terminate.
+      late.write(Buffer.from('5200000008000000005a0000000549', 'hex'));
+      await terminated;
+      expect(drained).not.toHaveBeenCalled();
+      late.end();
+      await completion;
+      expect(drained).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+      for (const peer of peers) peer.destroy();
+      server.close();
+      await (closing ?? database.close());
+    }
+  });
+
+  it.each(['missing', 'matching', 'connected'])(
+    'drains pgpass past the result deadline (%s)',
+    async (fixture) => {
+      const started = gate();
+      const closed = gate();
+      let peer: Socket | undefined;
+      const server = createServer((socket) => {
+        peer = socket;
+        socket.once('close', closed.open);
+        // AuthenticationCleartextPassword
+        socket.once('data', () => socket.write(Buffer.from('520000000800000003', 'hex')));
+      });
+      server.listen(0, 'localhost');
+      await once(server, 'listening');
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('Expected TCP listener');
+      const database = openTenantDatabase({
+        connectionString: `postgresql://localhost:${address.port}/probe_fixture?sslmode=disable`,
+        transactionTimeoutMs: 150,
+      });
+      const directory = fs.mkdtempSync(join(tmpdir(), 'probe-'));
+      const file = join(directory, 'pgpass');
+      const password = randomUUID();
+      if (fixture !== 'missing') {
+        fs.writeFileSync(file, `localhost:${address.port}:probe_fixture:*:${password}\n`, {
+          mode: 0o600,
+        });
+      }
+      const closing = gate();
+      const release = gate();
+      const createStream = fs.createReadStream;
+      const streams = vi.spyOn(fs, 'createReadStream').mockImplementation((path, options) => {
+        if (path !== file) return createStream(path, options);
+        return createStream(path, {
+          fs: {
+            open: fs.open,
+            read: fs.read,
+            close(fd: number, callback: (error: NodeJS.ErrnoException | null) => void) {
+              closing.open();
+              void release.wait.then(() => fs.close(fd, callback));
+            },
+          },
+        });
+      });
+      vi.stubEnv('PGPASSFILE', file);
+      vi.stubEnv('PGPASSWORD', undefined);
+      let finish: (() => void) | undefined;
+      const stat = fs.stat;
+      const mock = vi.spyOn(fs, 'stat').mockImplementation((...args: unknown[]) => {
+        const [path, callback] = args;
+        if (path !== file || typeof callback !== 'function') return Reflect.apply(stat, fs, args);
+        finish = () => Reflect.apply(stat, fs, args);
+        started.open();
+      });
+      const track = vi.fn<(completion: Promise<void>) => void>();
+      const drained = vi.fn();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const result = createModelRegistryStore(database).getSelection(
+          tenantA,
+          modelRef,
+          undefined,
+          track,
+        );
+        const completion = track.mock.calls[0]![0].then(drained);
+        await started.wait;
+        if (fixture === 'connected') {
+          const response = once(peer!, 'data');
+          finish!();
+          finish = undefined;
+          const [message] = (await response) as [Buffer];
+          expect(message.subarray(5, -1).toString()).toBe(password);
+          const query = once(peer!, 'data');
+          // AuthenticationOk and ReadyForQuery, with file close still held.
+          peer!.write(Buffer.from('5200000008000000005a0000000549', 'hex'));
+          await query;
+        }
+        vi.advanceTimersByTime(150);
+        await expect(result).rejects.toMatchObject({ reason: 'unavailable' });
+        await closed.wait;
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        expect(drained).not.toHaveBeenCalled();
+        finish?.();
+        finish = undefined;
+        if (fixture !== 'missing') {
+          await closing.wait;
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          expect(drained).not.toHaveBeenCalled();
+          release.open();
+        }
+        await completion;
+        expect(drained).toHaveBeenCalledOnce();
+      } finally {
+        release.open();
+        finish?.();
+        streams.mockRestore();
+        fs.rmSync(directory, { recursive: true, force: true });
+        vi.useRealTimers();
+        mock.mockRestore();
+        vi.unstubAllEnvs();
+        peer?.destroy();
+        server.close();
+        await database.close();
+      }
+    },
+  );
+
+  it('drains a failed cold checkout even when DNS outlives cancellation and pg timeout', async () => {
+    const started = gate();
+    let finish!: () => void;
+    const lookup: LookupFunction = (_host, _options, callback) => {
+      finish = () => callback(new Error('lookup failed'), '', 0);
+      started.open();
+    };
+    const mock = vi.spyOn(dns, 'lookup').mockImplementation(lookup as typeof dns.lookup);
+    const database = openTenantDatabase({
+      connectionString: 'postgresql://database.invalid/probe_fixture',
+      transactionTimeoutMs: 100,
+    });
+    const controller = new AbortController();
+    const track = vi.fn<(completion: Promise<void>) => void>();
+    const drained = vi.fn();
+    try {
+      const result = createModelRegistryStore(database).getSelection(
+        tenantA,
+        modelRef,
+        controller.signal,
+        track,
+      );
+      await started.wait;
+      controller.abort();
+      await expect(result).rejects.toMatchObject({ reason: 'unavailable' });
+      const completion = track.mock.calls[0]![0].then(drained);
+      await database.close();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(drained).not.toHaveBeenCalled();
+      finish();
+      await completion;
+      expect(drained).toHaveBeenCalledOnce();
+    } finally {
+      mock.mockRestore();
+    }
+  });
+
+  it('reports a discarded post-commit reset as pending until the client query settles', async () => {
+    let notifyResetStarted!: () => void;
+    const resetStarted = new Promise<void>((resolve) => {
+      notifyResetStarted = resolve;
+    });
+    let finishReset!: () => void;
+    const reset = new Promise<void>((resolve) => {
+      finishReset = resolve;
+    });
+    let committed = false;
+    simulateTenantPool(async (sql) => {
+      if (sql === 'COMMIT') committed = true;
+      if (committed && sql === 'DISCARD ALL') {
+        notifyResetStarted();
+        await reset;
+      }
+    });
+    const database = openTenantDatabase({ connectionString: 'postgresql:///probe_fixture' });
+    const store = createModelRegistryStore(database);
+    const controller = new AbortController();
+    const track = vi.fn<(completion: Promise<void>) => void>();
+    try {
+      const result = store.getSelection(tenantA, modelRef, controller.signal, track);
+      await resetStarted;
+      controller.abort();
+      await expect(result).resolves.toBeUndefined();
+
+      const [completion] = track.mock.calls[0]!;
+      const drained = vi.fn();
+      void completion.then(drained);
+      await Promise.resolve();
+      expect(drained).not.toHaveBeenCalled();
+      finishReset();
+      await completion;
+      expect(drained).toHaveBeenCalledOnce();
+    } finally {
+      finishReset();
+      await database.close();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it.each(['statement', 'post-commit reset'] as const)(
+    'waits for discarded client removal after a failed %s',
+    async (failure) => {
+      const closing = gate();
+      const closed = gate();
+      let committed = false;
+      const statement = 'SELECT 1';
+      simulateTenantPool(
+        async (sql) => {
+          if (sql === 'COMMIT') committed = true;
+          if (
+            (failure === 'statement' && sql === statement) ||
+            (failure === 'post-commit reset' && committed && sql === 'DISCARD ALL')
+          ) {
+            throw new Error('simulated query failure');
+          }
+        },
+        () => {
+          closing.open();
+          return closed.wait;
+        },
+      );
+      const database = openTenantDatabase({ connectionString: 'postgresql:///probe_fixture' });
+      const track = vi.fn<(completion: Promise<void>) => void>();
+      try {
+        const result = database.transaction(
+          tenantA,
+          async (queries) => {
+            await queries.query(statement);
+            return 'committed';
+          },
+          undefined,
+          track,
+        );
+        if (failure === 'statement')
+          await expect(result).rejects.toMatchObject({ reason: 'unavailable' });
+        else await expect(result).resolves.toBe('committed');
+        await closing.wait;
+
+        const [completion] = track.mock.calls[0]!;
+        const drained = vi.fn();
+        void completion.then(drained);
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        expect(drained).not.toHaveBeenCalled();
+        closed.open();
+        await completion;
+        expect(drained).toHaveBeenCalledOnce();
+      } finally {
+        closed.open();
+        await database.close();
+        vi.restoreAllMocks();
+      }
+    },
+  );
+
+  it('rejects a throwing receipt completion tracker before starting checkout', async () => {
+    const pool = simulateTenantPool();
+    const database = openTenantDatabase({ connectionString: 'postgresql:///probe_fixture' });
+    const registry = createModelRegistryStore(database);
+    const track = vi.fn((_completion: Promise<void>) => {
+      throw new Error('simulated tracker failure');
+    });
+    try {
+      await expect(
+        registry.recordProbe(
+          tenantA,
+          {
+            ...modelRef,
+            id: randomUUID(),
+            checkedAt: new Date().toISOString(),
+            outcome: 'failed',
+            usage: null,
+          },
+          undefined,
+          track,
+        ),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+      expect(track).toHaveBeenCalledOnce();
+      await expect(track.mock.calls[0]![0]).resolves.toBeUndefined();
+      expect(pool.checkoutCount()).toBe(0);
+      expect(pool.queryCount()).toBe(0);
+    } finally {
+      await database.close();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('redacts synchronous tracker throws on direct transactions before checkout', async () => {
+    const pool = simulateTenantPool();
+    const database = openTenantDatabase({ connectionString: 'postgresql:///probe_fixture' });
+    const operation = vi.fn(async () => 'never');
+    const privateDiagnostic = new Error('private registration diagnostic');
+    const customTenantError = Object.assign(new TenantDatabaseError('unsafe_role'), {
+      cause: privateDiagnostic,
+    });
+    try {
+      for (const thrown of [privateDiagnostic, customTenantError]) {
+        const track = vi.fn((_completion: Promise<void>) => {
+          throw thrown;
+        });
+        let caught: unknown;
+        try {
+          await database.transaction(tenantA, operation, undefined, track);
+        } catch (error) {
+          caught = error;
+        }
+        expect(caught).toBeInstanceOf(TenantDatabaseError);
+        expect(caught).not.toBe(thrown);
+        expect(caught).toMatchObject({
+          reason: 'unavailable',
+          message: 'Tenant database unavailable',
+        });
+        expect((caught as Error).cause).toBeUndefined();
+        expect(track).toHaveBeenCalledOnce();
+        await expect(track.mock.calls[0]![0]).resolves.toBeUndefined();
+      }
+      expect(operation).not.toHaveBeenCalled();
+      expect(pool.checkoutCount()).toBe(0);
+      expect(pool.queryCount()).toBe(0);
+    } finally {
+      await database.close();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('observes rejections from async transaction completion trackers without unhandled rejections', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    const statement = 'SELECT 1';
+    const started = gate();
+    const release = gate();
+    simulateTenantPool(async (sql) => {
+      if (sql === statement) {
+        started.open();
+        await release.wait;
+      }
+    });
+    const database = openTenantDatabase({ connectionString: 'postgresql:///probe_fixture' });
+    const controller = new AbortController();
+    let registered: Promise<void> | undefined;
+    let asyncThrew = false;
+    try {
+      const result = database.transaction(
+        tenantA,
+        async (queries) => {
+          await queries.query(statement);
+        },
+        controller.signal,
+        async (completion) => {
+          registered = completion;
+          await completion;
+          asyncThrew = true;
+          throw new Error('private async transaction tracker failure');
+        },
+      );
+      expect(registered).toBeDefined();
+      await started.wait;
+      controller.abort();
+      await expect(result).rejects.toMatchObject({ reason: 'unavailable' });
+      release.open();
+      await registered;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(asyncThrew).toBe(true);
+      expect(unhandled).toEqual([]);
+    } finally {
+      release.open();
+      process.off('unhandledRejection', onUnhandled);
+      await database.close();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('waits for an outstanding statement when the transaction callback returns early', async () => {
+    const statement = 'SELECT 1';
+    const query = gate();
+    simulateTenantPool(async (sql) => {
+      if (sql === statement) await query.wait;
+    });
+    const database = openTenantDatabase({ connectionString: 'postgresql:///probe_fixture' });
+    const track = vi.fn<(completion: Promise<void>) => void>();
+    try {
+      const result = database.transaction(
+        tenantA,
+        async (queries) => {
+          void queries.query(statement);
+        },
+        undefined,
+        track,
+      );
+      await expect(result).rejects.toMatchObject({ reason: 'unavailable' });
+      const drained = vi.fn();
+      const completion = track.mock.calls[0]![0].then(drained);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(drained).not.toHaveBeenCalled();
+      query.open();
+      await completion;
+      expect(drained).toHaveBeenCalledOnce();
+    } finally {
+      query.open();
+      await database.close();
+      vi.restoreAllMocks();
+    }
   });
 });
 

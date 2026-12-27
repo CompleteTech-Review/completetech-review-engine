@@ -434,7 +434,7 @@ turn the mock examples into a live-provider acceptance record.
 The registry schema, runtime, managed composition source and offline mock path do
 not close the three parent tasks. Remaining work includes the unrecovered section 9 comparison,
 production pool/tier policy and authorization, caller-filtered catalog APIs, delegated model
-selection authorization, scheduled provider probes, ordered validated fallbacks,
+selection authorization, deployed scheduled provider probes and integrated fallback selection,
 additional provider implementations, actual terms records, deployed vault
 integration and real provider conformance. A trusted operator health assertion is not a capability probe unless
 the actual adapter was exercised and its evidence was recorded.
@@ -534,8 +534,61 @@ copy in caller order. An empty list is valid. The caller is responsible for supp
 an accurate tenant-bound snapshot; this pure function does not query the registry or
 establish current existence, permissions, health, activation or suitability. Pool
 membership order is provenance and must not be used to infer fallback order. This
-validator does not select or invoke a model. Scheduled probes and actual selection
-remain open under #329.
+validator does not select or invoke a model. Actual fallback selection remains open.
+
+## Process-local probe schedule (Refs #329)
+
+`createProbeSchedule` runs an explicit, trusted list of tenant and exact model-version
+targets immediately and then after a configured interval following each completed
+cycle. At construction it reads each option and target field once and uses the same
+validated tenant and model versions for every cycle. It runs targets serially,
+isolates failures, prevents overlapping cycles, and
+accepts at most 128 distinct targets. Stop aborts the active probe, awaits it, and
+prevents further calls. The probe must honor cancellation and enforce admission; bind
+it using `RegistryRuntime.probeWithCompletion` so its existing activation, credential,
+and health recording checks apply, and wait for completion even when the bounded result
+rejects:
+
+```ts
+probe: async (tenantId, reference, signal) => {
+  const { result, completion } = runtime.probeWithCompletion(tenantId, reference, signal);
+  try {
+    await result;
+  } finally {
+    await completion;
+  }
+},
+```
+
+The result retains the ordinary runtime deadline. Completion waits for queued database
+checkouts (including failed connections, pending DNS and authentication), outstanding statements,
+discarded clients to close, pending adapter calls and iterator closure. If a store
+cleanup rejects, completion reports `unavailable` after all registered work settles.
+A custom registry store that settles early must report its
+pending work through the completion tracker supplied to selection reads and probe
+receipt writes.
+
+Ordinary operator probes retain the configured fetch dispatcher. For tracked calls,
+the Anthropic and OpenAI adapters can account for dedicated direct connections only.
+They allow an unmodified default direct `Agent` (including Node's built-in default
+when initialized before the transport loads), and reject before sending if a non-default
+or modified global dispatcher is installed (including Node's environment proxy or a
+custom agent/dispatcher), if the dispatcher changes, or if a request supplies its own
+dispatcher. Deployments requiring a proxy must supply an adapter that tracks work
+through that route.
+The built-in adapters report pending DNS, socket closure, admission and response-body
+cleanup through `ProviderCallOptions.trackCompletion`. These promises resolve once the
+work settles and expose no response data or cleanup errors. Custom adapters must either
+settle that work before the adapter call settles or register its promises through this
+callback.
+Failed probes do not create synthetic health evidence.
+
+This is an opt-in process-local seam, not a deployed or durable schedule. The trusted
+deployment must select tenant-bound targets and cadence, ensure one scheduler across
+replicas, monitor failures, and wire lifecycle and the real runtime. A stalled probe
+that ignores cancellation stalls the cycle and stop. Restarts lose the schedule, and
+no provider has been contacted by these tests. Production activation and live probe
+evidence remain subject to ADR-0012.
 
 ## Optional connection-test HTTP boundary
 
