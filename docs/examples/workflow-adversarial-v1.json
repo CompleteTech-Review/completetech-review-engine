@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "key": "fixture-adversarial",
+  "version": 1,
+  "nodes": [
+    { "id": "start", "type": "trigger", "dependsOn": [], "config": { "event": "pull_request" } },
+    {
+      "id": "primary",
+      "type": "model_turn",
+      "dependsOn": ["start"],
+      "config": {
+        "provider": "fixture",
+        "model": "primary",
+        "modelRevision": "1",
+        "context": "fresh",
+        "maxOutputTokens": 1000,
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "challenger",
+      "type": "model_turn",
+      "dependsOn": ["primary"],
+      "config": {
+        "provider": "fixture",
+        "model": "challenger",
+        "modelRevision": "1",
+        "context": "fresh",
+        "maxOutputTokens": 1000,
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "arbiter",
+      "type": "arbitrator",
+      "dependsOn": ["challenger"],
+      "config": {
+        "agent": "fixture-arbiter",
+        "manifestVersion": "1.0.0",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    { "id": "end", "type": "finish", "dependsOn": ["arbiter"], "config": {} }
+  ]
+}

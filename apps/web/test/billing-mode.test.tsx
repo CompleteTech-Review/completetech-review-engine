@@ -1,4 +1,5 @@
 import { ConfigError } from '@ctr/config';
+import { readFileSync } from 'node:fs';
 import { connection } from 'next/server';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -9,6 +10,7 @@ import AgentsPage from '../app/docs/agents/page';
 import DocsIndexPage from '../app/docs/page';
 import ConfigurationPage from '../app/docs/configuration/page';
 import InstallPage from '../app/docs/install/page';
+import BillingPage from '../app/dashboard-preview/billing/page';
 import TechWriterPage from '../app/docs/tech-writer/page';
 import {
   billingModeBanner,
@@ -161,6 +163,22 @@ describe('billingModeBanner', () => {
 });
 
 describe('RootLayout', () => {
+  it('documents and renders the shared billing banner around independent preview examples', async () => {
+    const documentation = readFileSync(
+      new URL('../../../docs/architecture/preview-billing.md', import.meta.url),
+      'utf8',
+    ).replace(/\s+/g, ' ');
+    expect(documentation).toMatch(/shared root layout.*reads `BILLING_MODE`.*banner/i);
+
+    const examples = renderToStaticMarkup(<BillingPage />);
+    for (const mode of [undefined, 'stripe']) {
+      setMode(mode);
+      const html = await renderLayout(<BillingPage />);
+      expect(html.includes(BANNER_LABEL)).toBe(mode === undefined);
+      expect(html).toContain(examples);
+    }
+  });
+
   it('places the test-mode banner above the page content when billing is disabled', async () => {
     setMode('disabled');
     const html = await renderLayout(<HomePage />);
