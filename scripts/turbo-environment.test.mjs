@@ -214,10 +214,14 @@ test('web test cache tracks the database billing fixture', () => {
   }
 });
 
-test('web test cache tracks the review preview design docs', () => {
+test('web test cache tracks the review and billing preview docs', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-web-design-docs-'));
   try {
-    const docs = ['docs/design/review-outcomes-fixture.md', 'docs/design/review-agent-stages.md'];
+    const docs = [
+      'docs/design/review-outcomes-fixture.md',
+      'docs/design/review-agent-stages.md',
+      'docs/architecture/preview-billing.md',
+    ];
     const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
     writeFileSync(
       join(directory, 'package.json'),

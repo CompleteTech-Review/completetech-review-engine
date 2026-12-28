@@ -24,6 +24,7 @@
       "dependsOn": ["^build"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/architecture/preview-billing.md",
         "$TURBO_ROOT$/docs/design/review-outcomes-fixture.md",
         "$TURBO_ROOT$/docs/design/review-agent-stages.md"
       ]
