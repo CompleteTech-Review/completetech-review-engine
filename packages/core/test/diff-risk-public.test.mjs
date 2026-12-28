@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHANGED_AREAS, scoreDiffRisk } from '@ctr/core';
+import { CHANGED_AREAS, scoreDiffRisk, decidePurchaseConfirmation } from '@ctr/core';
 
 test('built package entry exposes the replayable offline scorer', () => {
   const rubric = {
@@ -19,4 +19,16 @@ test('built package entry exposes the replayable offline scorer', () => {
   );
   assert.equal(record.score, 12);
   assert.deepEqual(scoreDiffRisk(record.inputs, record.rubric), record);
+});
+
+test('built package entry exposes purchase confirmation decisions', () => {
+  const purchase = { tenant: 'tenant', payer: 'payer', product: 'product', purchase: 'purchase' };
+  assert.deepEqual(
+    decidePurchaseConfirmation({
+      purchase,
+      redirect: 'success',
+      observations: [{ ...purchase, id: 'event', source: 'verified_event', status: 'confirmed' }],
+    }),
+    { decision: 'evaluate', audit: { reason: 'confirmed', observationIds: ['event'] } },
+  );
 });
