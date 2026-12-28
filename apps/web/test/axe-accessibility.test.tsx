@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import DashboardPreview from '../app/dashboard-preview/page';
 import PlanningPage from '../app/dashboard-preview/planning/page';
 import ReviewPage from '../app/dashboard-preview/review/page';
+import TrialPage from '../app/dashboard-preview/trial/page';
 import DashboardPage from '../app/dashboard/[tenantId]/page';
 import AgentsPage from '../app/docs/agents/page';
 import ConfigurationPage from '../app/docs/configuration/page';
@@ -66,6 +67,7 @@ const paths = [
   '/dashboard-preview',
   '/dashboard-preview/planning',
   '/dashboard-preview/review',
+  '/dashboard-preview/trial',
   '/dashboard/[tenantId]',
 ];
 
@@ -138,6 +140,11 @@ it('audits the planning preview', async () => {
 
 it('audits the review preview', async () => {
   await setup(<ReviewPage />);
+  await audit();
+});
+
+it('audits the trial preview', async () => {
+  await setup(<TrialPage />);
   await audit();
 });
 
