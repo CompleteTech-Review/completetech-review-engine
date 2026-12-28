@@ -1,12 +1,12 @@
 {
- "config_sha256": "9372e1d3d308adcf6d38edd4a30699f9ff8e768ce924a3eee25d11e67a0385b2",
+ "config_sha256": "dca57c4873dc21649581bb5ce9ac039a6aae328365865c731fff56845c23cd94",
  "evidence": {
-  "config_sha256": "9372e1d3d308adcf6d38edd4a30699f9ff8e768ce924a3eee25d11e67a0385b2",
+  "config_sha256": "dca57c4873dc21649581bb5ce9ac039a6aae328365865c731fff56845c23cd94",
   "inputs": {
    "description": "Coordinate multi-agent code reviews of GitHub pull requests, with durable workflows and a web dashboard.",
    "icon_sha256": "af072c12dad79a963bd9e8b940cafe47980e390970353e1b5d82f882b55e5c77",
    "language": "TypeScript",
-   "license": null,
+   "license": "MIT",
    "override_sha256": "40586d73f01efaa400a9ca74af5cd544b5a243699500dd90351a1b0f8ad4d363",
    "owner": "CompleteTech-Review",
    "repo": "completetech-review-engine",
@@ -21,7 +21,7 @@
   "missing": [],
   "outputs": {
    "README.md": {
-    "sha256": "d1493fee5227492419a085b53941b0fbd7d08ec386901bf0a22af5d0aeeed67a"
+    "sha256": "ff3dee1870ced981d2ff370859d9d26d7ffe1bd99e0964efccf065249c755d41"
    },
    "docs/images/banner.png": {
     "sha256": "194172c48fba5fcc9125aef4182f2103fa71d6732e5d4605a762b0811364d088"
@@ -34,12 +34,12 @@
   "scope": "recorded-outputs",
   "version": 1
  },
- "fingerprint": "73b0525a051776081043db465476dbbc31e7e76376a4eb4d4fef537cdb4ddda8",
+ "fingerprint": "96ca22e14832cd84d0eaa8c4fb49e6da50a071b67d1fe5180947e51a61903f79",
  "inputs": {
   "description": "Coordinate multi-agent code reviews of GitHub pull requests, with durable workflows and a web dashboard.",
   "icon_sha256": "af072c12dad79a963bd9e8b940cafe47980e390970353e1b5d82f882b55e5c77",
   "language": "TypeScript",
-  "license": null,
+  "license": "MIT",
   "override_sha256": "40586d73f01efaa400a9ca74af5cd544b5a243699500dd90351a1b0f8ad4d363",
   "owner": "CompleteTech-Review",
   "repo": "completetech-review-engine",
@@ -78,7 +78,7 @@
      "text": "TypeScript"
     }
    ],
-   "fingerprint": "73b0525a051776081043db465476dbbc31e7e76376a4eb4d4fef537cdb4ddda8",
+   "fingerprint": "96ca22e14832cd84d0eaa8c4fb49e6da50a071b67d1fe5180947e51a61903f79",
    "icon_source": "repo",
    "px": [
     2560,
@@ -90,18 +90,18 @@
   },
   "card.svg": {
    "bytes": 26127,
-   "fingerprint": "73b0525a051776081043db465476dbbc31e7e76376a4eb4d4fef537cdb4ddda8",
+   "fingerprint": "96ca22e14832cd84d0eaa8c4fb49e6da50a071b67d1fe5180947e51a61903f79",
    "repository_id": 1442827480,
    "sha256": "d932d0ff59aef52a48db103cfedb0fcb58e88caeb6d024a36cfd27ca9cc9c079"
   }
  },
  "provenance": {
-  "fingerprint": "73b0525a051776081043db465476dbbc31e7e76376a4eb4d4fef537cdb4ddda8",
+  "fingerprint": "96ca22e14832cd84d0eaa8c4fb49e6da50a071b67d1fe5180947e51a61903f79",
   "first_run_at": "2026-12-28T23:05:13Z",
-  "last_changed_at": "2026-12-28T23:15:17Z",
-  "last_run_at": "2026-12-28T23:15:17Z",
+  "last_changed_at": "2026-12-28T23:48:48Z",
+  "last_run_at": "2026-12-28T23:48:48Z",
   "publisher": "CompleteTech LLC",
-  "run_count": 4,
+  "run_count": 5,
   "skill": "github-showcase-skill",
   "skill_url": "https://github.com/CompleteTech-Skills/github-showcase-skill",
   "skill_version": "1.0.0",
