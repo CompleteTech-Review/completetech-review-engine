@@ -1,4 +1,5 @@
 import { SEVERITY_RANK, type Severity } from '@ctr/core';
+import Link from 'next/link';
 
 export type ReviewOutcomesData = {
   findings: readonly { id: string; title: string; severity: Severity; blocking: boolean }[];
@@ -51,8 +52,12 @@ export function ReviewOutcomes({ data = reviewOutcomesFixture }: { data?: Review
         <ol>
           {findings.map(({ finding }) => (
             <li key={finding.id}>
-              <strong>{finding.title}</strong> — {finding.severity} —{' '}
-              {finding.blocking ? 'Blocking' : 'Nonblocking'}
+              <strong>
+                <Link href={`/dashboard-preview/finding?id=${encodeURIComponent(finding.id)}`}>
+                  {finding.title}
+                </Link>
+              </strong>{' '}
+              — {finding.severity} — {finding.blocking ? 'Blocking' : 'Nonblocking'}
             </li>
           ))}
         </ol>
