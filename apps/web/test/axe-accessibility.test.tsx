@@ -10,6 +10,7 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import DashboardPreview from '../app/dashboard-preview/page';
 import PlanningPage from '../app/dashboard-preview/planning/page';
+import QualityAlertsPage from '../app/dashboard-preview/quality-alerts/page';
 import ReviewPage from '../app/dashboard-preview/review/page';
 import DashboardPage from '../app/dashboard/[tenantId]/page';
 import AgentsPage from '../app/docs/agents/page';
@@ -65,6 +66,7 @@ const paths = [
   '/docs/tech-writer',
   '/dashboard-preview',
   '/dashboard-preview/planning',
+  '/dashboard-preview/quality-alerts',
   '/dashboard-preview/review',
   '/dashboard/[tenantId]',
 ];
@@ -133,6 +135,11 @@ it.each([undefined, 'north', 'south'])('audits the dashboard preview: %s', async
 
 it('audits the planning preview', async () => {
   await setup(await PlanningPage({ searchParams: Promise.resolve({}) }));
+  await audit();
+});
+
+it('audits the quality alerts preview', async () => {
+  await setup(<QualityAlertsPage />);
   await audit();
 });
 
