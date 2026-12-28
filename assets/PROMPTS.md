@@ -2,17 +2,35 @@
 
 ## `assets/icon.png`
 
-- README update and image prompt author: Claude Sonnet 5.5
-- Image generation: OpenClaw `image_generate` with `openai/gpt-image-2`
-- Generated: 2026-11-29
+- Icon brief author: Claude Opus 5.6
+- Image generation: Codex CLI 0.179.0, built-in image generation; model id: not exposed
+- Generated: 2026-12-28
+- Generated file: `$CODEX_HOME/generated_images/01a2bee4-4028-7831-b8e0-b998ab354ffb/exec-66433afc-1839-469e-acdb-683c3eb935c2.png`
 - Source images: none
 - Seed: not supported
-- Post-processing: GitHub Showcase 1.0.0. SHA-256 `eb485bc555176f0fa3afb69daa7554a501101eddc102c309763a2dd25026573c`.
+- Post-processing: GitHub Showcase 1.0.0 (`content icon normalize`). SHA-256 `af072c12dad79a963bd9e8b940cafe47980e390970353e1b5d82f882b55e5c77`.
 
 ```text
-Create one simple square 1:1 flat vector icon of a microchip seen from above. A thick rounded royal blue #005ADD square outline forms the chip body, with three short thick royal blue pins extending outward from each of the four sides, evenly spaced. Inside the body, a smaller thick royal blue square outline frames the core. The single golden focal accent is a solid gold #A87C00 rounded square filling the center of the core. One small azure #0081ED dot marks the top-left corner of the body. Royal blue #005ADD makes up at least three quarters of all colored pixels. Azure and gold appear only as small details. Use a solid flat #F8FAFC background with no gradient, no vignette, no texture and no shadow. Keep every form thick, bold and high contrast, with strokes about 5 percent of the canvas width, all inside the central 68 percent of the canvas with generous empty margin. Add no extra elements beyond those described. No text, no lettering, no numbers, no logos, no people, no third-party content.
+NEON NIGHT REPO ICON · CompleteTech-Review/completetech-review-engine
+
+Create one square 1024 × 1024 px image of a single repository glyph.
+Use a simple geometric silhouette with a luminous outline and one accent spark.
+Fill the entire background with one perfectly flat #F8FAFC colour: no vignette, texture, gradient, shadow or glow in the background. Keep the glyph inside the central 688 × 688 px square.
+Size class WIDE: the glyph spans close to the full 688 px width and is about 430 to 560 px tall.
+
+GLYPH: Two branches merging through a check ring. Two lines start apart at the left with a small open circle on each and curve together into one line. That single line passes into a large open ring at the right which holds one simple check mark.
+SPARK PLACEMENT: The point where the two lines join is the single filled spark.
+PALETTE: outline #005ADD, glow #0081ED; one spark in #A87C00.
+The spark is the only filled shape and the only element in #A87C00; keep the
+glyph outline in #005ADD so the spark remains distinct at small sizes.
+
+No text, letters, numbers, words, logos, brand marks, human figures or third-party IP.
+
+Produce one image.
+The lock pass renders assets/icon.png as a flat glyph in the family's light-surface
+inks, without a tile or glow. Do not render the repository name in the image.
 ```
 
 ## `docs/images/banner.png`
 
-GitHub Showcase 1.0.0 composed the finished image with local profile or repository typography. SHA-256 `cb6b30b3ee01dc51bcf3abd341c91090c38efbb02d5a9b7d0db885cb56a0b9fd`.
+GitHub Showcase 1.0.0 composed the banner from the icon and typeset text. SHA-256 `f2d3885dd54b9203b9d9f4fbc8007417cf63f8f1fa6aceab3b71c6a20745b027`.

@@ -1,50 +1,122 @@
 {
-  "config_sha256": "06c33ba1e49aafdf8cd56813a9b1ac3c193bba6dc7d026f9adc9e6a12b142214",
-  "fingerprint": "12d3d8b9f4687400d5c3b5ded7b29d199995aeebf7457c439609abe5d3f2a2bc",
+ "config_sha256": "9372e1d3d308adcf6d38edd4a30699f9ff8e768ce924a3eee25d11e67a0385b2",
+ "evidence": {
+  "config_sha256": "9372e1d3d308adcf6d38edd4a30699f9ff8e768ce924a3eee25d11e67a0385b2",
   "inputs": {
-    "description": "CompleteTech Review: multi-agent GitHub code review (program repository)",
-    "icon_sha256": "eb485bc555176f0fa3afb69daa7554a501101eddc102c309763a2dd25026573c",
-    "language": "TypeScript",
-    "license": null,
-    "override_sha256": null,
-    "owner": "CompleteTech-Review",
-    "repo": "completetech-review-engine",
-    "topics": ["completetech"],
-    "type": "workspace",
-    "visibility": "private"
+   "description": "Coordinate multi-agent code reviews of GitHub pull requests, with durable workflows and a web dashboard.",
+   "icon_sha256": "af072c12dad79a963bd9e8b940cafe47980e390970353e1b5d82f882b55e5c77",
+   "language": "TypeScript",
+   "license": null,
+   "override_sha256": "c413086ac6b612f2af6a065ce44ab53e660d2b14915eeef285b3963ff70fb859",
+   "owner": "CompleteTech-Review",
+   "repo": "completetech-review-engine",
+   "topics": [
+    "completetech",
+    "infrastructure",
+    "typescript"
+   ],
+   "type": "infrastructure",
+   "visibility": "public"
   },
+  "missing": [],
   "outputs": {
-    "banner.png": {
-      "bytes": 140422,
-      "chips": [
-        {
-          "box": [520, 238.6, 113.4, 38],
-          "kind": "key",
-          "source": "cli",
-          "text": "Software"
-        },
-        {
-          "box": [645.4, 238.6, 125.9, 38],
-          "kind": "attr",
-          "source": "cli",
-          "text": "Codebase"
-        },
-        {
-          "box": [783.4, 238.6, 104.7, 38],
-          "kind": "attr",
-          "source": "cli",
-          "text": "README"
-        }
-      ],
-      "fingerprint": "12d3d8b9f4687400d5c3b5ded7b29d199995aeebf7457c439609abe5d3f2a2bc",
-      "icon_source": "cli",
-      "px": [2560, 720],
-      "repository_id": 1442827480,
-      "scale": 2,
-      "sha256": "cb6b30b3ee01dc51bcf3abd341c91090c38efbb02d5a9b7d0db885cb56a0b9fd"
-    }
+   "README.md": {
+    "sha256": "d1493fee5227492419a085b53941b0fbd7d08ec386901bf0a22af5d0aeeed67a"
+   },
+   "docs/images/banner.png": {
+    "sha256": "f2d3885dd54b9203b9d9f4fbc8007417cf63f8f1fa6aceab3b71c6a20745b027"
+   },
+   "docs/images/card.svg": {
+    "sha256": "b67810b4b406b901ebc84c0fbf91b53d88dfa25b27bd831e14f1aa8818e53326"
+   }
   },
-  "schema": 1,
+  "pending_jobs": false,
+  "scope": "recorded-outputs",
+  "version": 1
+ },
+ "fingerprint": "a9a5781bf6305cc82adcd9beef9a2ded9c7735c74ab4aeecc3a3f2a5def956f2",
+ "inputs": {
+  "description": "Coordinate multi-agent code reviews of GitHub pull requests, with durable workflows and a web dashboard.",
+  "icon_sha256": "af072c12dad79a963bd9e8b940cafe47980e390970353e1b5d82f882b55e5c77",
+  "language": "TypeScript",
+  "license": null,
+  "override_sha256": "c413086ac6b612f2af6a065ce44ab53e660d2b14915eeef285b3963ff70fb859",
+  "owner": "CompleteTech-Review",
+  "repo": "completetech-review-engine",
+  "topics": [
+   "completetech",
+   "infrastructure",
+   "typescript"
+  ],
+  "type": "infrastructure",
+  "visibility": "public"
+ },
+ "outputs": {
+  "banner.png": {
+   "bytes": 174648,
+   "chips": [
+    {
+     "box": [
+      520,
+      238.6,
+      158.6,
+      38
+     ],
+     "kind": "key",
+     "source": "type",
+     "text": "Infrastructure"
+    },
+    {
+     "box": [
+      690.6,
+      238.6,
+      118.7,
+      38
+     ],
+     "kind": "attr",
+     "source": "manifest",
+     "text": "Node 24+"
+    }
+   ],
+   "fingerprint": "a9a5781bf6305cc82adcd9beef9a2ded9c7735c74ab4aeecc3a3f2a5def956f2",
+   "icon_source": "repo",
+   "px": [
+    2560,
+    720
+   ],
+   "repository_id": 1442827480,
+   "scale": 2,
+   "sha256": "f2d3885dd54b9203b9d9f4fbc8007417cf63f8f1fa6aceab3b71c6a20745b027"
+  },
+  "card.svg": {
+   "bytes": 25278,
+   "fingerprint": "a9a5781bf6305cc82adcd9beef9a2ded9c7735c74ab4aeecc3a3f2a5def956f2",
+   "repository_id": 1442827480,
+   "sha256": "b67810b4b406b901ebc84c0fbf91b53d88dfa25b27bd831e14f1aa8818e53326"
+  }
+ },
+ "provenance": {
+  "fingerprint": "a9a5781bf6305cc82adcd9beef9a2ded9c7735c74ab4aeecc3a3f2a5def956f2",
+  "first_run_at": "2026-12-28T23:05:13Z",
+  "last_changed_at": "2026-12-28T23:05:13Z",
+  "last_run_at": "2026-12-28T23:05:13Z",
+  "publisher": "CompleteTech LLC",
+  "run_count": 1,
+  "skill": "github-showcase-skill",
+  "skill_url": "https://github.com/CompleteTech-Skills/github-showcase-skill",
   "skill_version": "1.0.0",
-  "standard": "ct-std-v1"
+  "standard": "ct-std-v1",
+  "surfaces": [
+   "README.md",
+   "docs/images/banner.png",
+   "docs/images/card.svg"
+  ],
+  "target": {
+   "id": "CompleteTech-Review/completetech-review-engine",
+   "kind": "repo"
+  }
+ },
+ "schema": 1,
+ "skill_version": "1.0.0",
+ "standard": "ct-std-v1"
 }
