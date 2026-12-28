@@ -8,6 +8,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import ComparisonPage from '../app/dashboard-preview/comparison/page';
 import DashboardPreview from '../app/dashboard-preview/page';
 import FindingPage from '../app/dashboard-preview/finding/page';
 import PlanningPage from '../app/dashboard-preview/planning/page';
@@ -66,6 +67,7 @@ const paths = [
   '/docs/agents',
   '/docs/tech-writer',
   '/dashboard-preview',
+  '/dashboard-preview/comparison',
   '/dashboard-preview/planning',
   '/dashboard-preview/finding',
   '/dashboard-preview/review',
@@ -132,6 +134,11 @@ it.each([undefined, 'north', 'south'])('audits the dashboard preview: %s', async
       searchParams: Promise.resolve(selected === undefined ? {} : { tenant: selected }),
     }),
   );
+  await audit();
+});
+
+it('audits the comparison preview', async () => {
+  await setup(<ComparisonPage />);
   await audit();
 });
 
