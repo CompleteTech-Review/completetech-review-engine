@@ -975,10 +975,11 @@ test('model registry guidance and fixture edits invalidate the warm test cache',
   try {
     const target = join(workspace, 'packages/model-registry');
     const guide = 'docs/architecture/model-probe-receipts.md';
-    const fixture = 'docs/examples/workflow-independent-dual-v1.json';
-    mkdirSync(dirname(join(workspace, fixture)), { recursive: true });
+    const fixtures = [
+      ['docs/examples/workflow-independent-dual-v1.json', 'verifier'],
+      ['docs/examples/workflow-triple-consensus-v1.json', 'third'],
+    ];
     mkdirSync(target, { recursive: true });
-    mkdirSync(dirname(join(workspace, guide)), { recursive: true });
     const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
     writeFileSync(
       join(workspace, 'package.json'),
@@ -986,7 +987,8 @@ test('model registry guidance and fixture edits invalidate the warm test cache',
     );
     writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
     writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
-    for (const file of ['pnpm-lock.yaml', 'turbo.json', guide, fixture]) {
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', guide, ...fixtures.map(([path]) => path)]) {
+      mkdirSync(dirname(join(workspace, file)), { recursive: true });
       copyFileSync(join(root, file), join(workspace, file));
     }
     writeFileSync(
@@ -1014,11 +1016,14 @@ test('model registry guidance and fixture edits invalidate the warm test cache',
     );
     run(/cache miss/);
     run(/cache hit/);
-    const graph = JSON.parse(readFileSync(join(workspace, fixture), 'utf8'));
-    graph.nodes.find((node) => node.id === 'verifier').dependsOn = ['deep'];
-    writeFileSync(join(workspace, fixture), JSON.stringify(graph));
-    run(/cache miss/);
-    run(/cache hit/);
+    for (const [fixture, tier] of fixtures) {
+      const path = join(workspace, fixture);
+      const graph = JSON.parse(readFileSync(path, 'utf8'));
+      graph.nodes.find((node) => node.id === tier).dependsOn = ['deep'];
+      writeFileSync(path, JSON.stringify(graph));
+      run(/cache miss/);
+      run(/cache hit/);
+    }
     writeFileSync(join(target, 'example.txt'), 'changed');
     run(/cache miss/);
   } finally {

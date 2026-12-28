@@ -86,7 +86,8 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/docs/architecture/model-probe-receipts.md",
-        "$TURBO_ROOT$/docs/examples/workflow-independent-dual-v1.json"
+        "$TURBO_ROOT$/docs/examples/workflow-independent-dual-v1.json",
+        "$TURBO_ROOT$/docs/examples/workflow-triple-consensus-v1.json"
       ],
       "env": ["CTR_REGISTRY_DATABASE_TESTS", "CTR_TEST_PG_BINDIR"]
     },
