@@ -466,6 +466,12 @@ export {
   type LedgerMovement,
   type LedgerLeg,
 } from './ledger-postings.js';
+export {
+  assessLedgerMismatch,
+  type LedgerSnapshot,
+  type LedgerMismatchInput,
+  type LedgerMismatchDecision,
+} from './ledger-mismatch-hold.js';
 
 export type {
   DashboardSessionResponse,
