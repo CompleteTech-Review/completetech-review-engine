@@ -8,13 +8,13 @@ const scopeFields = {
 const scopeSchema = z.strictObject(scopeFields);
 const levels = ['model_inferred', 'static_tool', 'test_reproduced', 'runtime_verified'] as const;
 const findingSchema = z.strictObject({
-  id: z.string().min(1).max(200),
+  id: z.string().min(1).max(200).regex(/\S/),
   headSha: scopeFields.headSha,
   evidenceLevel: z.enum(levels),
 });
 const evidenceSchema = z.strictObject({
   ...scopeFields,
-  findingId: z.string().min(1).max(200),
+  findingId: z.string().min(1).max(200).regex(/\S/),
   tier: z.union([z.literal(0), z.literal(1), z.literal(2)]),
   source: z.enum(['test', 'runtime']),
   outcome: z.enum(['reproduced', 'not_reproduced']),

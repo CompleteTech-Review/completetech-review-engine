@@ -15,6 +15,26 @@ const evaluate = (evidence: unknown[], complete = true) =>
   evaluateSupplyShieldCi(scope, finding, { scope, complete, evidence });
 
 describe('SupplyShield CI evidence', () => {
+  it('rejects blank links and keeps opaque IDs exact', () => {
+    const assess = (id: string, findingId: string) =>
+      evaluateSupplyShieldCi(
+        scope,
+        { ...finding, id },
+        { scope, complete: true, evidence: [{ ...item, findingId }] },
+      );
+    for (const blank of ['', ' ', '\t\n', '\u00a0']) {
+      expect(() => assess(blank, blank)).toThrow();
+      expect(() => assess(blank, 'valid')).toThrow();
+      expect(() => assess('valid', blank)).toThrow();
+    }
+    expect(assess('valid', 'valid').evidenceLevel).toBe('test_reproduced');
+    expect(assess(' valid', 'valid').evidenceLevel).toBe('static_tool');
+    expect(assess('valid', 'valid ').evidenceLevel).toBe('static_tool');
+    expect(assess(' valid ', ' valid ').evidenceLevel).toBe('test_reproduced');
+    expect(assess('x'.repeat(200), 'x'.repeat(200)).evidenceLevel).toBe('test_reproduced');
+    expect(() => assess('x'.repeat(201), 'valid')).toThrow();
+    expect(() => assess('valid', 'x'.repeat(201))).toThrow();
+  });
   it('raises only explicitly correlated reproduced evidence and preserves stronger levels', () => {
     expect(evaluate([item]).evidenceLevel).toBe('test_reproduced');
     expect(
