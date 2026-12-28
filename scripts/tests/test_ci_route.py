@@ -35,7 +35,7 @@ CONCURRENCY_HOSTED_WORKFLOWS = {"ci.yml", "planning.yml", "queue-reference.yml"}
 # The required CI checks and their prerequisites run GitHub-hosted.
 HOSTED_CI_JOBS = {
     "verify", "verify-core", "durable-ingress", "durable-ingress-latency", "policy-examples",
-    "database", "database-work", "database-work-2", "database-operators", "planner-operator",
+    "database", "database-work", "database-work-2", "database-operators",
     "database-owned", "database-owned-2", "workflow-lint",
 }
 UNROUTED = CONCURRENCY_HOSTED_WORKFLOWS | {

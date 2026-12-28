@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 import unittest
 
 import yaml
@@ -19,6 +20,61 @@ def job(name):
 
 
 class DatabasePartitionTests(unittest.TestCase):
+    def test_operator_parallel_failures(self):
+        steps = yaml.safe_load(TEXT)['jobs']['database-operators']['steps']
+        joined = next(step for step in steps if 'planner-service.integration' in step.get('run', ''))
+        queue = next(step for step in steps if 'planner-queue.integration' in step.get('run', ''))
+        self.assertLess(steps.index(joined), steps.index(queue))
+        self.assertEqual(joined['shell'], 'bash')
+        # Stub only the test processes. Rendezvous proves overlap without timing assumptions.
+        stub = r"""
+        pnpm() {
+          case "$*" in
+            *planner-service.integration*) suite=planner; peer=worker; flag=$CTR_PLANNER_DATABASE_TESTS ;;
+            *persisted-mock.integration*) suite=worker; peer=planner; flag=$CTR_FIXTURE_TESTS ;;
+            *test:integration*) suite=installation; peer=planner; flag=$CTR_INSTALLATION_INTEGRATION ;;
+            *operator-integration*) suite=registry; peer=worker; flag=$CTR_REGISTRY_DATABASE_TESTS ;;
+            *planner-queue.integration*) suite=queue; peer=queue; flag=$CTR_PLANNER_DATABASE_TESTS ;;
+            *) return 3 ;;
+          esac
+          echo "$suite:$flag"
+          touch "$RUNNER_TEMP/$suite"
+          for attempt in {1..100}; do
+            [[ -f "$RUNNER_TEMP/$peer" ]] && break
+            sleep 0.01
+          done
+          [[ -f "$RUNNER_TEMP/$peer" ]] || return 4
+          [[ "$FAIL" != "$suite" ]]
+        }
+        node() {
+          echo "validate:${3##*/}"
+          [[ "$FAIL" != validate ]]
+        }
+        """
+        for step, suites, report in (
+            (joined, ['planner', 'installation', 'worker', 'registry'], 'planner-service.json'),
+            (queue, ['queue'], 'planner-queue.json'),
+        ):
+            for failure in ['', *suites, 'validate']:
+                with self.subTest(step=step['name'], failure=failure), tempfile.TemporaryDirectory() as root:
+                    result = subprocess.run(
+                        ['bash', '-eo', 'pipefail', '-c', stub + step['run']],
+                        env={'RUNNER_TEMP': root, 'FAIL': failure, **step.get('env', {})},
+                        text=True, capture_output=True, timeout=5,
+                    )
+                    self.assertEqual(result.returncode == 0, not failure, result.stderr)
+                    if not failure:
+                        self.assertCountEqual(result.stdout.splitlines(),
+                                              [*(f'{suite}:1' for suite in suites), f'validate:{report}'])
+                    elif step is joined and failure in ('planner', 'installation', 'validate'):
+                        self.assertIn('registry:1', result.stdout)
+
+    def test_only_pr_runs_cancel_older_ci(self):
+        self.assertEqual(yaml.safe_load(TEXT)['concurrency'], {
+            'group': 'ci-${{ github.workflow }}-${{ github.event_name == \'pull_request\' && github.ref || github.run_id }}',
+            'cancel-in-progress': "${{ github.event_name == 'pull_request' }}",
+        })
+
     def test_aggregate_results(self):
         aggregate = job('database')
         parsed_database = yaml.safe_load(TEXT)['jobs']['database']
@@ -29,7 +85,6 @@ class DatabasePartitionTests(unittest.TestCase):
                 'database-work',
                 'database-work-2',
                 'database-operators',
-                'planner-operator',
                 'database-owned',
                 'database-owned-2',
             ],
@@ -37,7 +92,7 @@ class DatabasePartitionTests(unittest.TestCase):
         self.assertIn('if: ${{ always() }}', aggregate)
         dependencies = {'DATABASE_RESULT': 'database-work', 'DATABASE_SHARD_2_RESULT': 'database-work-2',
                         'OPERATORS_RESULT': 'database-operators',
-                        'PLANNER_RESULT': 'planner-operator', 'OWNED_RESULT': 'database-owned',
+                        'OWNED_RESULT': 'database-owned',
                         'OWNED_SHARD_2_RESULT': 'database-owned-2'}
         for var, dep in dependencies.items():
             self.assertIn(f'{var}: ${{{{ needs.{dep}.result }}}}', aggregate)
@@ -111,8 +166,8 @@ class DatabasePartitionTests(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertEqual(operators.count(command), 1)
                 self.assertNotIn(command, migration)
-        for flag in ("CTR_FIXTURE_TESTS: '1'", "CTR_INSTALLATION_INTEGRATION: '1'",
-                     "CTR_REGISTRY_DATABASE_TESTS: '1'"):
+        for flag in ("CTR_FIXTURE_TESTS: '1'", "CTR_INSTALLATION_INTEGRATION=1",
+                     "CTR_REGISTRY_DATABASE_TESTS=1", "CTR_PLANNER_DATABASE_TESTS=1"):
             self.assertIn(flag, operators)
         self.assertEqual(migration.count('pnpm db:fixtures --target ci'), 2)
         self.assertIn("DB_TESTS_REQUIRED: '1'", migration)
