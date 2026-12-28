@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "key": "fixture-comprehensive",
+  "version": 1,
+  "nodes": [
+    { "id": "start", "type": "trigger", "dependsOn": [], "config": { "event": "pull_request" } },
+    {
+      "id": "route",
+      "type": "routing",
+      "dependsOn": ["start"],
+      "config": { "preset": "fixture-comprehensive" }
+    },
+    {
+      "id": "branch",
+      "type": "parallel_branch",
+      "dependsOn": ["route"],
+      "config": { "maxConcurrency": 2 }
+    },
+    { "id": "finish", "type": "finish", "dependsOn": ["branch"], "config": {} }
+  ]
+}
