@@ -9,7 +9,10 @@ const scopeSchema = z.strictObject({
 });
 const evidenceSchema = scopeSchema
   .extend({
-    findingId: z.string().min(1),
+    findingId: z
+      .string()
+      .min(1)
+      .refine((id) => id.trim().length > 0),
     tool: z.enum(['playwright-pseudolocalization', 'playwright-rtl-tests']),
     // Tier 2 can also carry trusted normalized specialist evidence.
     tier: z.union([z.literal(1), z.literal(2)]),
@@ -22,7 +25,10 @@ const evidenceSchema = scopeSchema
 const inputSchema = z.strictObject({
   scope: scopeSchema,
   finding: z.strictObject({
-    id: z.string().min(1),
+    id: z
+      .string()
+      .min(1)
+      .refine((id) => id.trim().length > 0),
     headSha: sha,
     evidenceLevel: z.enum(['model_inferred', 'static_tool', 'test_reproduced', 'runtime_verified']),
   }),
