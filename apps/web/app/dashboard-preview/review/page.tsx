@@ -1,6 +1,7 @@
 import { AgentStages, type AgentStagesData } from './agent-stages';
 import { ReviewOutcomes, reviewOutcomesFixture } from './review-outcomes';
-import { ReviewHeads, StageGraph, type Stage } from './stage-graph';
+import { ReviewSummary } from './review-summary';
+import { StageGraph, type Stage } from './stage-graph';
 import styles from './stage-graph.module.css';
 
 const stages: Stage[] = [
@@ -47,17 +48,7 @@ export default function ReviewPage() {
     <main className={`shell ${styles.review}`}>
       <h1>Pull request review preview</h1>
       <p>Example data only. This preview does not connect to GitHub or represent your access.</p>
-      <div className={styles.summary}>
-        <ReviewHeads current="abc1234" reviewed="def5678" />
-        <section className={styles.panel} aria-labelledby="review-status">
-          <h2 id="review-status">Review status</h2>
-          <p>
-            <strong>Blocked</strong>
-          </p>
-          <p>Queued → Running → Verifying → Blocked</p>
-        </section>
-      </div>
-      <p>All sections below show partial results for the reviewed head above.</p>
+      <ReviewSummary />
       <StageGraph stages={stages} />
       <section aria-label="Agent timelines">
         <h2>Agent timelines</h2>

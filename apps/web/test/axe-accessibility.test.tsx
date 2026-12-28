@@ -8,9 +8,17 @@ import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import AuditPage from '../app/dashboard-preview/audit/page';
+import ComparisonPage from '../app/dashboard-preview/comparison/page';
 import DashboardPreview from '../app/dashboard-preview/page';
+import BillingPage from '../app/dashboard-preview/billing/page';
+import FindingPage from '../app/dashboard-preview/finding/page';
+import InterviewPage from '../app/dashboard-preview/interview/page';
 import PlanningPage from '../app/dashboard-preview/planning/page';
+import QualityAlertsPage from '../app/dashboard-preview/quality-alerts/page';
+import QualityPage from '../app/dashboard-preview/quality/page';
 import ReviewPage from '../app/dashboard-preview/review/page';
+import TrialPage from '../app/dashboard-preview/trial/page';
 import DashboardPage from '../app/dashboard/[tenantId]/page';
 import AgentsPage from '../app/docs/agents/page';
 import ConfigurationPage from '../app/docs/configuration/page';
@@ -64,8 +72,16 @@ const paths = [
   '/docs/agents',
   '/docs/tech-writer',
   '/dashboard-preview',
+  '/dashboard-preview/audit',
+  '/dashboard-preview/billing',
+  '/dashboard-preview/comparison',
+  '/dashboard-preview/interview',
   '/dashboard-preview/planning',
+  '/dashboard-preview/finding',
+  '/dashboard-preview/quality-alerts',
+  '/dashboard-preview/quality',
   '/dashboard-preview/review',
+  '/dashboard-preview/trial',
   '/dashboard/[tenantId]',
 ];
 
@@ -83,6 +99,22 @@ function checkInventory(dir: string, inventory: string[]) {
 
 it('lists every web page so new routes need an axe fixture', () => {
   checkInventory(join(process.cwd(), 'app'), paths);
+});
+
+it.each([
+  '/dashboard-preview/audit',
+  '/dashboard-preview/billing',
+  '/dashboard-preview/comparison',
+  '/dashboard-preview/finding',
+  '/dashboard-preview/interview',
+  '/dashboard-preview/quality-alerts',
+  '/dashboard-preview/quality',
+  '/dashboard-preview/trial',
+])('includes the %s preview in the route inventory', (path) => {
+  expect(pages(join(process.cwd(), 'app'))).toContain(path);
+  expect(paths).toContain(path);
+  const incomplete = paths.filter((route) => route !== path);
+  expect(() => checkInventory(join(process.cwd(), 'app'), incomplete)).toThrow();
 });
 
 it.each(['tsx', 'ts', 'jsx', 'js'])('rejects an unlisted page.%s route', (extension) => {
@@ -131,13 +163,39 @@ it.each([undefined, 'north', 'south'])('audits the dashboard preview: %s', async
   await audit();
 });
 
+it('audits the comparison preview', async () => {
+  await setup(<ComparisonPage />);
+  await audit();
+});
+
 it('audits the planning preview', async () => {
   await setup(await PlanningPage({ searchParams: Promise.resolve({}) }));
   await audit();
 });
 
-it('audits the review preview', async () => {
-  await setup(<ReviewPage />);
+it('audits the audit preview', async () => {
+  await setup(await AuditPage({ searchParams: Promise.resolve({}) }));
+  await audit();
+});
+
+it.each([undefined, 'missing-verifier'])('audits the interview preview: %s', async (session) => {
+  await setup(await InterviewPage({ searchParams: Promise.resolve(session ? { session } : {}) }));
+  await audit();
+});
+
+it.each(['example-1', 'example-2', 'unknown'])('audits the finding preview: %s', async (id) => {
+  await setup(await FindingPage({ searchParams: Promise.resolve({ id }) }));
+  await audit();
+});
+
+it.each([
+  ['billing', BillingPage],
+  ['quality alerts', QualityAlertsPage],
+  ['quality', QualityPage],
+  ['review', ReviewPage],
+  ['trial', TrialPage],
+] as const)('audits the %s preview', async (_, Page) => {
+  await setup(<Page />);
   await audit();
 });
 

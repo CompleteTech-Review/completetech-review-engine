@@ -99,3 +99,22 @@ export {
   type ToolConfigSelectionInput,
   type ToolConfigSelection,
 } from './tool-config-source.js';
+export {
+  normalizeLicenseObservations,
+  type LicenseObservation,
+  type LicenseNormalizationInput,
+  type LicenseTree,
+} from './license-expression-normalization.js';
+export {
+  buildTestpilotLineMap,
+  TestpilotBindingMismatchError,
+  type LineMapBinding,
+  type TestCoverageReport,
+} from './testpilot-line-map.js';
+export {
+  estimateTokenCosts,
+  TOKEN_COST_ESTIMATOR_VERSION,
+  type TokenRate,
+  type TokenProjection,
+  type TokenCostProvenance,
+} from './token-cost-estimate.js';

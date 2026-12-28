@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { assessPolicyAuditEvidence } from '../src/policy-audit-evidence.js';
+import {
+  assessPolicyAuditEvidence,
+  assessPolicyAuditSnapshot,
+} from '../src/policy-audit-evidence.js';
 
 const scope = { installationId: 1, repositoryId: 2, headSha: 'a'.repeat(40) };
 const finding = { id: 'finding-1', headSha: scope.headSha, evidenceLevel: 'model_inferred' };
@@ -116,5 +119,65 @@ describe('PolicyAudit CI evidence', () => {
         additionalCiEvidenceAvailable: false,
       }).evidenceLevel,
     ).toBe('static_tool');
+  });
+});
+
+describe('opaque finding identity validation', () => {
+  const evaluate = (id: string, findingId: string) =>
+    assessPolicyAuditEvidence({
+      scope,
+      finding: { ...finding, id },
+      evidence: [{ ...item, findingId }],
+      complete: true,
+      additionalCiEvidenceAvailable: false,
+    });
+
+  it('rejects matching and one-sided blank identifiers', () => {
+    for (const blank of ['', ' ', '\t\n', '\u00a0']) {
+      expect(() => evaluate(blank, blank)).toThrow();
+      expect(() => evaluate(blank, 'valid')).toThrow();
+      expect(() => evaluate('valid', blank)).toThrow();
+    }
+  });
+
+  it('compares valid padded identities exactly and accepts a current-head match', () => {
+    for (const [id, findingId] of [
+      ['id', ' id'],
+      ['id ', 'id'],
+      [' id', 'id '],
+    ] as const) {
+      expect(evaluate(id, findingId)).toMatchObject({
+        evidenceLevel: 'model_inferred',
+        evidenceRefs: [],
+      });
+    }
+    expect(evaluate(' id ', ' id ')).toMatchObject({
+      evidenceLevel: 'test_reproduced',
+      evidenceRefs: ['report-1'],
+    });
+  });
+});
+
+it('validates snapshot finding and evidence identities even with no findings', () => {
+  const snapshot = {
+    scope,
+    findings: [finding],
+    evidence: [item],
+    complete: true,
+    additionalCiEvidenceAvailable: false,
+  };
+  expect(() =>
+    assessPolicyAuditSnapshot({ ...snapshot, findings: [{ ...finding, id: ' ' }] }),
+  ).toThrow();
+  expect(() =>
+    assessPolicyAuditSnapshot({
+      ...snapshot,
+      findings: [],
+      evidence: [{ ...item, findingId: ' ' }],
+    }),
+  ).toThrow();
+  expect(assessPolicyAuditSnapshot(snapshot).findings[0]).toMatchObject({
+    id: finding.id,
+    evidenceLevel: 'test_reproduced',
   });
 });

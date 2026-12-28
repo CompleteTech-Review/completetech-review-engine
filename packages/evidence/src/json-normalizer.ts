@@ -28,6 +28,8 @@ export interface ToolJsonOptions {
 }
 
 export interface NormalizedJsonResult {
+  /** ESLint reports null for messages without a rule. Vitest omits this field. */
+  readonly ruleId?: string | null;
   readonly name: string;
   readonly message: string | null;
   readonly status: 'diagnostic' | 'passed' | 'failed' | 'skipped' | 'todo' | 'error';
@@ -232,8 +234,10 @@ export function normalizeToolJson(
         else warnings++;
         if (message.fatal === true) fatals++;
         const [startLine, endLine] = location(message, true);
+        const ruleId = message.ruleId === null ? null : text(message.ruleId, 512);
         add({
-          name: message.ruleId === null ? 'eslint' : text(message.ruleId, 512),
+          ruleId,
+          name: ruleId ?? 'eslint',
           message: text(message.message),
           status: message.fatal === true ? 'error' : 'diagnostic',
           severity: message.severity === 2 ? 'high' : 'medium',

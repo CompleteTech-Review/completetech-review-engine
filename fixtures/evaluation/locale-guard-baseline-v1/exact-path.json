@@ -1,0 +1,33 @@
+{
+  "id": "exact-path",
+  "input": {
+    "file": "locales/fr/checkout.json",
+    "source": {
+      "checkout.total": "Total {{amount}}",
+      "checkout": {
+        "total": "Total {{count}}"
+      }
+    },
+    "target": {
+      "checkout.total": "Total",
+      "checkout": {
+        "total": "Total {{count}}"
+      }
+    },
+    "requiredKeys": [["checkout.total"], ["checkout", "total"]],
+    "sourceComplete": true,
+    "targetComplete": true,
+    "interpolation": {
+      "prefix": "{{",
+      "suffix": "}}"
+    }
+  },
+  "expected": [
+    {
+      "code": "missing-variable",
+      "path": ["checkout.total"],
+      "variable": "amount",
+      "escaping": "escaped"
+    }
+  ]
+}

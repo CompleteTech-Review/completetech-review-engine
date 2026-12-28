@@ -410,6 +410,25 @@ export {
 } from './permission-snapshot.js';
 
 export { selectEntitlementAt, type EntitlementInterval } from './entitlement-interval.js';
+export {
+  proposeEnterpriseGrant,
+  type EnterpriseGrantProposal,
+  type EnterpriseGrantRequest,
+} from './enterprise-grant-proposal.js';
+export {
+  decidePurchaseConfirmation,
+  type PurchaseReferences,
+  type PurchaseObservation,
+  type PurchaseConfirmationInput,
+  type PurchaseConfirmationDecision,
+} from './purchase-confirmation-decision.js';
+
+export {
+  assessSubscriptionOwnership,
+  type BillingClaim,
+  type SubscriptionScope,
+  type OwnershipDecision,
+} from './subscription-ambiguity.js';
 
 export {
   isOperationalArchiveCandidate,
@@ -466,6 +485,12 @@ export {
   type LedgerMovement,
   type LedgerLeg,
 } from './ledger-postings.js';
+export {
+  assessLedgerMismatch,
+  type LedgerSnapshot,
+  type LedgerMismatchInput,
+  type LedgerMismatchDecision,
+} from './ledger-mismatch-hold.js';
 
 export type {
   DashboardSessionResponse,

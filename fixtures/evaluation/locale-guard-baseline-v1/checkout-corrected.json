@@ -1,0 +1,29 @@
+{
+  "id": "checkout-corrected",
+  "input": {
+    "file": "locales/fr/checkout.json",
+    "source": {
+      "checkout": {
+        "total": "Pay {{amount}} now",
+        "button": "Place order"
+      }
+    },
+    "target": {
+      "checkout": {
+        "total": "Payez {{amount}} maintenant",
+        "button": "Confirmer la commande"
+      }
+    },
+    "requiredKeys": [
+      ["checkout", "total"],
+      ["checkout", "button"]
+    ],
+    "sourceComplete": true,
+    "targetComplete": true,
+    "interpolation": {
+      "prefix": "{{",
+      "suffix": "}}"
+    }
+  },
+  "expected": []
+}

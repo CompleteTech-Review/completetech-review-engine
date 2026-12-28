@@ -214,10 +214,14 @@ test('web test cache tracks the database billing fixture', () => {
   }
 });
 
-test('web test cache tracks the review preview design docs', () => {
+test('web test cache tracks the review and billing preview docs', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-web-design-docs-'));
   try {
-    const docs = ['docs/design/review-outcomes-fixture.md', 'docs/design/review-agent-stages.md'];
+    const docs = [
+      'docs/design/review-outcomes-fixture.md',
+      'docs/design/review-agent-stages.md',
+      'docs/architecture/preview-billing.md',
+    ];
     const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
     writeFileSync(
       join(directory, 'package.json'),
@@ -397,6 +401,21 @@ for (const { label, packageName, relativeDirectory, inputs } of [
         assert.ok(task?.hash, `the ${label} test task must have a cache key`);
         return task.hash;
       }
+      if (packageName === '@ctr/worker') {
+        const example = 'docs/examples/workflow-deep-v1.json';
+        const path = join(workspace, example);
+        mkdirSync(dirname(path), { recursive: true });
+        copyFileSync(join(root, example), path);
+        const before = taskHash(inputs);
+        const workflow = JSON.parse(readFileSync(path, 'utf8'));
+        workflow.nodes.find((node) => node.id === 'verifier').config.manifestVersion = '2.0.0';
+        writeFileSync(path, JSON.stringify(workflow));
+        assert.notEqual(
+          taskHash(inputs),
+          before,
+          'Deep workflow edits must invalidate worker tests',
+        );
+      }
       const baseline = taskHash(inputs);
       assert.notEqual(taskHash({}), baseline, `${label} unset inputs must change the cache key`);
       for (const name of Object.keys(inputs)) {
@@ -517,7 +536,7 @@ test('evaluation fixture changes invalidate the warm test cache', () => {
   }
 });
 
-test('offline arbitration and JourneyWise evidence files each change the review test cache key', () => {
+test('external review inputs each change the review test cache key', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-review-inputs-'));
   try {
     const workspace = join(directory, 'workspace');
@@ -538,8 +557,13 @@ test('offline arbitration and JourneyWise evidence files each change the review 
       JSON.stringify({ name: '@ctr/review', scripts: { test: 'node -e ""' } }),
     );
     const paths = [
+      'docs/examples/workflow-adversarial-v1.json',
+      'fixtures/evaluation/scale-architect-baseline-v1/corpus.json',
       'docs/architecture/offline-finding-arbitration.md',
       'docs/evaluation/journey-wise-offline.md',
+      'docs/examples/workflow-architecture-roadmap-v1.json',
+      'docs/examples/workflow-balanced-v1.json',
+      'docs/examples/workflow-incremental-v1.json',
       'schemas/specialists/agent-journey-wise.v1.json',
     ];
     for (const path of paths) {
@@ -632,7 +656,7 @@ test('a task configuration change misses its warm cache and preserves unrelated 
   }
 });
 
-test('review test cache invalidates when a guide or the JourneyWise schema changes', () => {
+test('review test cache invalidates when external review inputs change', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-review-cache-'));
   try {
     const workspace = join(directory, 'workspace');
@@ -642,6 +666,10 @@ test('review test cache invalidates when a guide or the JourneyWise schema chang
       'docs/architecture/idempotency-keys.md',
       'docs/architecture/offline-finding-arbitration.md',
       'docs/evaluation/journey-wise-offline.md',
+      'docs/examples/workflow-adversarial-v1.json',
+      'docs/examples/workflow-architecture-roadmap-v1.json',
+      'docs/examples/workflow-balanced-v1.json',
+      'docs/examples/workflow-incremental-v1.json',
       'schemas/specialists/agent-journey-wise.v1.json',
     ];
     const example = 'example result\n';
@@ -703,6 +731,78 @@ for (const input of ${JSON.stringify(inputs)}) {
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('editing the Balanced workflow example invalidates the cached review test result', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-review-balanced-workflow-'));
+  try {
+    const target = join(workspace, 'packages/review');
+    const example = 'docs/examples/workflow-balanced-v1.json';
+    mkdirSync(target, { recursive: true });
+    mkdirSync(dirname(join(workspace, example)), { recursive: true });
+    const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({
+        name: 'review-balanced-workflow-cache-regression',
+        private: true,
+        packageManager,
+      }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', example]) {
+      copyFileSync(join(root, file), join(workspace, file));
+    }
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/review', scripts: { test: 'node probe.mjs' } }),
+    );
+    writeFileSync(
+      join(target, 'probe.mjs'),
+      `import { readFileSync } from 'node:fs';
+const document = JSON.parse(readFileSync(new URL('../../${example}', import.meta.url), 'utf8'));
+const verify = document.nodes.find((node) => node.id === 'verify');
+if (!verify || verify.config?.context !== 'continued') {
+  process.exit(1);
+}
+`,
+    );
+    for (const args of [
+      ['init', '--quiet'],
+      ['add', '.'],
+    ]) {
+      const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
+      assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
+    }
+
+    function expectCacheStatus(expected, context, status = 0) {
+      const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/review');
+      assert.equal(result.status, status, childMessage(context, result));
+      assert.match(result.stdout, expected, childMessage(context, result));
+    }
+    expectCacheStatus(/cache miss/, 'the initial review test cache is empty');
+    expectCacheStatus(/cache hit/, 'the review test cache is warm before editing');
+
+    const examplePath = join(workspace, example);
+    const original = readFileSync(examplePath, 'utf8');
+    const brokenContext = JSON.parse(original);
+    brokenContext.nodes.find((node) => node.id === 'verify').config.context = 'fresh';
+    writeFileSync(examplePath, JSON.stringify(brokenContext, null, 2));
+    expectCacheStatus(/cache miss/, `invalid verify context in ${example} must rerun and fail`, 1);
+
+    writeFileSync(examplePath, '{invalid json');
+    expectCacheStatus(/cache miss/, `invalid JSON in ${example} must rerun and fail`, 1);
+
+    writeFileSync(examplePath, original);
+    expectCacheStatus(/cache hit/, `restored ${example} should reuse the passing cache`);
+
+    writeFileSync(examplePath, original + '\n');
+    expectCacheStatus(/cache miss/, `editing ${example} invalidates the review test cache`);
+    expectCacheStatus(/cache hit/, `the review test cache is warm after editing ${example}`);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
   }
 });
 
@@ -838,18 +938,92 @@ for (const { path, expected } of ${JSON.stringify(checkedDocuments)}) {
   }
 });
 
-test('editing the Fast workflow example invalidates the cached core test result', () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-core-fast-workflow-'));
+for (const exampleName of ['fast', 'custom']) {
+  test(`editing the ${exampleName} workflow example invalidates the cached core test result`, () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-core-fast-workflow-'));
+    try {
+      const target = join(workspace, 'packages/core');
+      const example = `docs/examples/workflow-${exampleName}-v1.json`;
+      mkdirSync(target, { recursive: true });
+      mkdirSync(dirname(join(workspace, example)), { recursive: true });
+      const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+      writeFileSync(
+        join(workspace, 'package.json'),
+        JSON.stringify({
+          name: 'core-fast-workflow-cache-regression',
+          private: true,
+          packageManager,
+        }),
+      );
+      writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+      writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+      for (const file of ['pnpm-lock.yaml', 'turbo.json', example]) {
+        copyFileSync(join(root, file), join(workspace, file));
+      }
+      writeFileSync(
+        join(target, 'package.json'),
+        JSON.stringify({ name: '@ctr/core', scripts: { test: 'node probe.mjs' } }),
+      );
+      writeFileSync(
+        join(target, 'probe.mjs'),
+        `import { readFileSync } from 'node:fs';
+const document = JSON.parse(readFileSync(new URL('../../${example}', import.meta.url), 'utf8'));
+const specialist = document.nodes.find((node) => node.type === 'specialist_agent');
+if (${JSON.stringify(exampleName)} === 'fast' && (!specialist || !Number.isInteger(specialist.config.timeoutMs) || specialist.config.timeoutMs < 1)) {
+  process.exit(1);
+}
+`,
+      );
+      for (const args of [
+        ['init', '--quiet'],
+        ['add', '.'],
+      ]) {
+        const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
+        assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
+      }
+
+      function expectCacheStatus(expected, context, status = 0) {
+        const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/core');
+        assert.equal(result.status, status, childMessage(context, result));
+        assert.match(result.stdout, expected, childMessage(context, result));
+      }
+      expectCacheStatus(/cache miss/, 'the initial core test cache is empty');
+      expectCacheStatus(/cache hit/, 'the core test cache is warm before editing');
+
+      const examplePath = join(workspace, example);
+      const original = readFileSync(examplePath, 'utf8');
+      const broken =
+        exampleName === 'fast'
+          ? original.replace('"timeoutMs": 30000', '"timeoutMs": 0')
+          : '{ invalid JSON';
+      assert.notEqual(broken, original);
+      writeFileSync(examplePath, broken);
+      expectCacheStatus(/cache miss/, `invalid ${example} must rerun and fail`, 1);
+
+      writeFileSync(examplePath, original);
+      expectCacheStatus(/cache hit/, `restored ${example} should reuse the passing cache`);
+
+      writeFileSync(examplePath, original + '\n');
+      expectCacheStatus(/cache miss/, `editing ${example} invalidates the core test cache`);
+      expectCacheStatus(/cache hit/, `the core test cache is warm after editing ${example}`);
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  });
+}
+
+test('editing the comprehensive workflow example invalidates the cached core test result', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-core-comprehensive-workflow-'));
   try {
     const target = join(workspace, 'packages/core');
-    const example = 'docs/examples/workflow-fast-v1.json';
+    const example = 'docs/examples/workflow-comprehensive-v1.json';
     mkdirSync(target, { recursive: true });
     mkdirSync(dirname(join(workspace, example)), { recursive: true });
     const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
     writeFileSync(
       join(workspace, 'package.json'),
       JSON.stringify({
-        name: 'core-fast-workflow-cache-regression',
+        name: 'core-comprehensive-workflow-cache-regression',
         private: true,
         packageManager,
       }),
@@ -866,11 +1040,7 @@ test('editing the Fast workflow example invalidates the cached core test result'
     writeFileSync(
       join(target, 'probe.mjs'),
       `import { readFileSync } from 'node:fs';
-const document = JSON.parse(readFileSync(new URL('../../${example}', import.meta.url), 'utf8'));
-const specialist = document.nodes.find((node) => node.type === 'specialist_agent');
-if (!specialist || !Number.isInteger(specialist.config.timeoutMs) || specialist.config.timeoutMs < 1) {
-  process.exit(1);
-}
+JSON.parse(readFileSync(new URL('../../${example}', import.meta.url), 'utf8'));
 `,
     );
     for (const args of [
@@ -880,7 +1050,6 @@ if (!specialist || !Number.isInteger(specialist.config.timeoutMs) || specialist.
       const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
       assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
     }
-
     function expectCacheStatus(expected, context, status = 0) {
       const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/core');
       assert.equal(result.status, status, childMessage(context, result));
@@ -888,20 +1057,12 @@ if (!specialist || !Number.isInteger(specialist.config.timeoutMs) || specialist.
     }
     expectCacheStatus(/cache miss/, 'the initial core test cache is empty');
     expectCacheStatus(/cache hit/, 'the core test cache is warm before editing');
-
     const examplePath = join(workspace, example);
     const original = readFileSync(examplePath, 'utf8');
-    const broken = original.replace('"timeoutMs": 30000', '"timeoutMs": 0');
-    assert.notEqual(broken, original);
-    writeFileSync(examplePath, broken);
-    expectCacheStatus(/cache miss/, `invalid ${example} must rerun and fail`, 1);
-
+    writeFileSync(examplePath, '{invalid json');
+    expectCacheStatus(/cache miss/, 'invalid comprehensive example must rerun and fail', 1);
     writeFileSync(examplePath, original);
-    expectCacheStatus(/cache hit/, `restored ${example} should reuse the passing cache`);
-
-    writeFileSync(examplePath, original + '\n');
-    expectCacheStatus(/cache miss/, `editing ${example} invalidates the core test cache`);
-    expectCacheStatus(/cache hit/, `the core test cache is warm after editing ${example}`);
+    expectCacheStatus(/cache hit/, 'restored comprehensive example reuses the passing cache');
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }
@@ -912,10 +1073,11 @@ test('model registry guidance and fixture edits invalidate the warm test cache',
   try {
     const target = join(workspace, 'packages/model-registry');
     const guide = 'docs/architecture/model-probe-receipts.md';
-    const fixture = 'docs/examples/workflow-independent-dual-v1.json';
-    mkdirSync(dirname(join(workspace, fixture)), { recursive: true });
+    const fixtures = [
+      ['docs/examples/workflow-independent-dual-v1.json', 'verifier'],
+      ['docs/examples/workflow-triple-consensus-v1.json', 'third'],
+    ];
     mkdirSync(target, { recursive: true });
-    mkdirSync(dirname(join(workspace, guide)), { recursive: true });
     const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
     writeFileSync(
       join(workspace, 'package.json'),
@@ -923,7 +1085,8 @@ test('model registry guidance and fixture edits invalidate the warm test cache',
     );
     writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
     writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
-    for (const file of ['pnpm-lock.yaml', 'turbo.json', guide, fixture]) {
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', guide, ...fixtures.map(([path]) => path)]) {
+      mkdirSync(dirname(join(workspace, file)), { recursive: true });
       copyFileSync(join(root, file), join(workspace, file));
     }
     writeFileSync(
@@ -951,11 +1114,14 @@ test('model registry guidance and fixture edits invalidate the warm test cache',
     );
     run(/cache miss/);
     run(/cache hit/);
-    const graph = JSON.parse(readFileSync(join(workspace, fixture), 'utf8'));
-    graph.nodes.find((node) => node.id === 'verifier').dependsOn = ['deep'];
-    writeFileSync(join(workspace, fixture), JSON.stringify(graph));
-    run(/cache miss/);
-    run(/cache hit/);
+    for (const [fixture, tier] of fixtures) {
+      const path = join(workspace, fixture);
+      const graph = JSON.parse(readFileSync(path, 'utf8'));
+      graph.nodes.find((node) => node.id === tier).dependsOn = ['deep'];
+      writeFileSync(path, JSON.stringify(graph));
+      run(/cache miss/);
+      run(/cache hit/);
+    }
     writeFileSync(join(target, 'example.txt'), 'changed');
     run(/cache miss/);
   } finally {
@@ -1100,4 +1266,69 @@ test('required database tests invoked through Turbo fail instead of silently ski
     /DB_TESTS_REQUIRED is set but DATABASE_URL is missing/.test(required.stdout + required.stderr),
     childMessage('required run must report the missing database URL guard', required),
   );
+});
+
+test('evidence test cache tracks locale and resilience baseline corpus edits and deletions', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-evidence-corpus-'));
+  try {
+    const target = join(workspace, 'packages/evidence');
+    const fixture = 'fixtures/evaluation/locale-guard-baseline-v1/checkout-corrected.json';
+    const resilience = 'fixtures/evaluation/resilience-guard-baseline-v1/corpus.json';
+    mkdirSync(dirname(join(workspace, resilience)), { recursive: true });
+    mkdirSync(target, { recursive: true });
+    mkdirSync(dirname(join(workspace, fixture)), { recursive: true });
+    const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({ private: true, packageManager }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', fixture, resilience]) {
+      copyFileSync(join(root, file), join(workspace, file));
+    }
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/evidence', scripts: { test: 'node probe.mjs' } }),
+    );
+    writeFileSync(
+      join(target, 'probe.mjs'),
+      `import { readFileSync } from 'node:fs';\nfor (const fixture of ${JSON.stringify([fixture, resilience])}) {\n  JSON.parse(readFileSync(new URL('../../' + fixture, import.meta.url), 'utf8'));\n}\n`,
+    );
+    for (const args of [
+      ['init', '--quiet'],
+      ['add', '.'],
+    ]) {
+      const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
+      assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
+    }
+    function run(expected, status = 0) {
+      const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/evidence');
+      assert.equal(result.status, status, childMessage('evidence test task', result));
+      assert.match(result.stdout, expected, childMessage('evidence test cache status', result));
+    }
+    const path = join(workspace, fixture);
+    const original = readFileSync(path, 'utf8');
+    run(/cache miss/);
+    run(/cache hit/);
+    unlinkSync(path);
+    run(/cache miss/, 1);
+    writeFileSync(path, original);
+    run(/cache hit/);
+    writeFileSync(path, original + '\n');
+    run(/cache miss/);
+    run(/cache hit/);
+
+    const resiliencePath = join(workspace, resilience);
+    const corpus = JSON.parse(readFileSync(resiliencePath, 'utf8'));
+    const label = corpus.cases.find((item) => item.id === 'new-terminal').expected[0];
+    label.sources[0].line++;
+    writeFileSync(resiliencePath, JSON.stringify(corpus));
+    run(/cache miss/);
+    run(/cache hit/);
+    unlinkSync(resiliencePath);
+    run(/cache miss/, 1);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
 });

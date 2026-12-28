@@ -1,0 +1,226 @@
+[
+  {
+    "id": "inverted-head",
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "changes": [
+      {
+        "file": "deploy/web-hpa.yaml",
+        "line": 1,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": {
+            "name": "web"
+          },
+          "spec": {
+            "scaleTargetRef": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "web"
+            },
+            "minReplicas": 8,
+            "maxReplicas": 3
+          }
+        }
+      },
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "line": 1,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": {
+            "name": "worker"
+          },
+          "spec": {
+            "scaleTargetRef": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "worker"
+            },
+            "minReplicas": 2,
+            "maxReplicas": 6
+          }
+        }
+      },
+      {
+        "file": "deploy/service.yaml",
+        "line": 1,
+        "manifest": {
+          "apiVersion": "v1",
+          "kind": "Service",
+          "metadata": {
+            "name": "web"
+          }
+        }
+      }
+    ],
+    "expected": {
+      "actionable": [
+        {
+          "file": "deploy/web-hpa.yaml",
+          "code": "inverted-bounds"
+        }
+      ],
+      "uncertainty": [
+        {
+          "file": "deploy/web-hpa.yaml",
+          "code": "target-unverified"
+        },
+        {
+          "file": "deploy/worker-hpa.yaml",
+          "code": "target-unverified"
+        }
+      ]
+    }
+  },
+  {
+    "id": "corrected-head",
+    "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "changes": [
+      {
+        "file": "deploy/web-hpa.yaml",
+        "line": 1,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": {
+            "name": "web"
+          },
+          "spec": {
+            "scaleTargetRef": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "web"
+            },
+            "minReplicas": 2,
+            "maxReplicas": 8
+          }
+        }
+      },
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "line": 1,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": {
+            "name": "worker"
+          },
+          "spec": {
+            "scaleTargetRef": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "worker"
+            },
+            "minReplicas": 2,
+            "maxReplicas": 6
+          }
+        }
+      },
+      {
+        "file": "deploy/service.yaml",
+        "line": 1,
+        "manifest": {
+          "apiVersion": "v1",
+          "kind": "Service",
+          "metadata": {
+            "name": "web"
+          }
+        }
+      }
+    ],
+    "expected": {
+      "actionable": [],
+      "uncertainty": [
+        {
+          "file": "deploy/web-hpa.yaml",
+          "code": "target-unverified"
+        },
+        {
+          "file": "deploy/worker-hpa.yaml",
+          "code": "target-unverified"
+        }
+      ]
+    }
+  },
+  {
+    "id": "two-inversions",
+    "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+    "changes": [
+      {
+        "file": "deploy/web-hpa.yaml",
+        "line": 1,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": {
+            "name": "web"
+          },
+          "spec": {
+            "scaleTargetRef": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "web"
+            },
+            "minReplicas": 9,
+            "maxReplicas": 4
+          }
+        }
+      },
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "line": 1,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": {
+            "name": "worker"
+          },
+          "spec": {
+            "scaleTargetRef": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "worker"
+            },
+            "minReplicas": 7,
+            "maxReplicas": 2
+          }
+        }
+      },
+      {
+        "file": "deploy/service.yaml",
+        "line": 1,
+        "manifest": {
+          "apiVersion": "v1",
+          "kind": "Service",
+          "metadata": {
+            "name": "web"
+          }
+        }
+      }
+    ],
+    "expected": {
+      "actionable": [
+        {
+          "file": "deploy/web-hpa.yaml",
+          "code": "inverted-bounds"
+        },
+        {
+          "file": "deploy/worker-hpa.yaml",
+          "code": "inverted-bounds"
+        }
+      ],
+      "uncertainty": [
+        {
+          "file": "deploy/web-hpa.yaml",
+          "code": "target-unverified"
+        },
+        {
+          "file": "deploy/worker-hpa.yaml",
+          "code": "target-unverified"
+        }
+      ]
+    }
+  }
+]

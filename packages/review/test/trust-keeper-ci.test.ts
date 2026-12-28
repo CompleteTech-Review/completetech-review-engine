@@ -12,6 +12,22 @@ const evidence = {
 };
 
 describe('TrustKeeper CI assessment', () => {
+  it('rejects blank links and keeps opaque IDs exact', () => {
+    const assess = (id: string, findingId: string) =>
+      assessTrustKeeperCi(scope, { ...finding, id }, [{ ...evidence, findingId }]);
+    for (const blank of ['', ' ', '\t\n', '\u00a0']) {
+      expect(() => assess(blank, blank)).toThrow();
+      expect(() => assess(blank, 'valid')).toThrow();
+      expect(() => assess('valid', blank)).toThrow();
+    }
+    expect(assess('valid', 'valid').evidenceLevel).toBe('test_reproduced');
+    expect(assess(' valid', 'valid').evidenceLevel).toBe('static_tool');
+    expect(assess('valid', 'valid ').evidenceLevel).toBe('static_tool');
+    expect(assess(' valid ', ' valid ').evidenceLevel).toBe('test_reproduced');
+    expect(assess('x'.repeat(200), 'x'.repeat(200)).evidenceLevel).toBe('test_reproduced');
+    expect(() => assess('x'.repeat(201), 'valid')).toThrow();
+    expect(() => assess('valid', 'x'.repeat(201))).toThrow();
+  });
   it('reports missing CI evidence in both card and summary', () => {
     expect(assessTrustKeeperCi(scope, finding, [])).toEqual({
       evidenceLevel: 'static_tool',

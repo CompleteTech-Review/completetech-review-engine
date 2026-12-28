@@ -50,6 +50,14 @@ function validBinding(binding: LineMapBinding): boolean {
   );
 }
 
+/** A report is bound to a different repository or head than the admitted input. */
+export class TestpilotBindingMismatchError extends NormalizationError {
+  constructor() {
+    super('invalid_input');
+    this.name = 'TestpilotBindingMismatchError';
+  }
+}
+
 /** Builds contextual coverage from independently attributed, caller-verified reports. */
 export function buildTestpilotLineMap(
   binding: LineMapBinding,
@@ -90,10 +98,13 @@ export function buildTestpilotLineMap(
     const reportBinding = { repository: sourceBinding?.repository, head: sourceBinding?.head };
     const testId = report.testId;
     const attribution = report.attribution;
+    if (!validBinding(reportBinding)) throw new NormalizationError('invalid_input');
     if (
-      !validBinding(reportBinding) ||
       reportBinding.repository !== bindingSnapshot.repository ||
-      reportBinding.head !== bindingSnapshot.head ||
+      reportBinding.head !== bindingSnapshot.head
+    )
+      throw new TestpilotBindingMismatchError();
+    if (
       attribution !== 'per-test' ||
       typeof testId !== 'string' ||
       !/^[A-Za-z0-9][A-Za-z0-9._:/#@+-]{0,255}$/u.test(testId) ||

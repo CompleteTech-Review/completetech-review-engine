@@ -1062,7 +1062,6 @@ class RequiredChecksTests(unittest.TestCase):
             "DATABASE_RESULT",
             "DATABASE_SHARD_2_RESULT",
             "OPERATORS_RESULT",
-            "PLANNER_RESULT",
             "OWNED_RESULT",
             "OWNED_SHARD_2_RESULT",
         )
@@ -1083,7 +1082,7 @@ class RequiredChecksTests(unittest.TestCase):
                         subprocess.run(["bash", "-e", "-o", "pipefail", "-c", step["run"]], env=env, check=False).returncode,
                         0,
                     )
-        # Exhaustively verify all 6^6 = 46,656 combinations against the exact workflow shell command.
+        # Exhaustively verify all 6^5 = 7,776 combinations against the exact workflow shell command.
         harness = textwrap.dedent(
             f"""\
             check() {{
@@ -1095,23 +1094,21 @@ class RequiredChecksTests(unittest.TestCase):
             for DATABASE_RESULT in "${{statuses[@]}}"; do
               for DATABASE_SHARD_2_RESULT in "${{statuses[@]}}"; do
                 for OPERATORS_RESULT in "${{statuses[@]}}"; do
-                  for PLANNER_RESULT in "${{statuses[@]}}"; do
-                    for OWNED_RESULT in "${{statuses[@]}}"; do
-                      for OWNED_SHARD_2_RESULT in "${{statuses[@]}}"; do
-                        if check; then
-                          if [ "$DATABASE_RESULT" != success ] || [ "$DATABASE_SHARD_2_RESULT" != success ] || [ "$OPERATORS_RESULT" != success ] || [ "$PLANNER_RESULT" != success ] || [ "$OWNED_RESULT" != success ] || [ "$OWNED_SHARD_2_RESULT" != success ]; then
-                            echo "FAIL-OPEN: $DATABASE_RESULT,$DATABASE_SHARD_2_RESULT,$OPERATORS_RESULT,$PLANNER_RESULT,$OWNED_RESULT,$OWNED_SHARD_2_RESULT" >&2
-                            exit 2
-                          fi
-                          passed=$((passed + 1))
-                        else
-                          if [ "$DATABASE_RESULT" = success ] && [ "$DATABASE_SHARD_2_RESULT" = success ] && [ "$OPERATORS_RESULT" = success ] && [ "$PLANNER_RESULT" = success ] && [ "$OWNED_RESULT" = success ] && [ "$OWNED_SHARD_2_RESULT" = success ]; then
-                            echo "FALSE-FAIL on all-success" >&2
-                            exit 3
-                          fi
-                          failed=$((failed + 1))
+                  for OWNED_RESULT in "${{statuses[@]}}"; do
+                    for OWNED_SHARD_2_RESULT in "${{statuses[@]}}"; do
+                      if check; then
+                        if [ "$DATABASE_RESULT" != success ] || [ "$DATABASE_SHARD_2_RESULT" != success ] || [ "$OPERATORS_RESULT" != success ] || [ "$OWNED_RESULT" != success ] || [ "$OWNED_SHARD_2_RESULT" != success ]; then
+                          echo "FAIL-OPEN: $DATABASE_RESULT,$DATABASE_SHARD_2_RESULT,$OPERATORS_RESULT,$OWNED_RESULT,$OWNED_SHARD_2_RESULT" >&2
+                          exit 2
                         fi
-                      done
+                        passed=$((passed + 1))
+                      else
+                        if [ "$DATABASE_RESULT" = success ] && [ "$DATABASE_SHARD_2_RESULT" = success ] && [ "$OPERATORS_RESULT" = success ] && [ "$OWNED_RESULT" = success ] && [ "$OWNED_SHARD_2_RESULT" = success ]; then
+                          echo "FALSE-FAIL on all-success" >&2
+                          exit 3
+                        fi
+                        failed=$((failed + 1))
+                      fi
                     done
                   done
                 done
@@ -1138,24 +1135,23 @@ class RequiredChecksTests(unittest.TestCase):
             "      - database-work\n"
             "      - database-work-2\n"
             "      - database-operators\n"
-            "      - planner-operator\n"
             "      - database-owned\n"
             "      - database-owned-2"
         )
         full_run = (
             'test "$DATABASE_RESULT" = success && test "$DATABASE_SHARD_2_RESULT" = success '
-            '&& test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success '
+            '&& test "$OPERATORS_RESULT" = success '
             '&& test "$OWNED_RESULT" = success && test "$OWNED_SHARD_2_RESULT" = success'
         )
         changes = [
             ("    if: ${{ always() }}\n", ""),
             ("    if: ${{ always() }}", "    if: ${{ success() }}"),
             (full_needs, "    needs: [database-work]"),
-            (full_needs, "    needs: [database-work, planner-operator]"),
-            (full_needs, "    needs: [database-work, database-operators, planner-operator]"),
-            (full_needs, "    needs: [database-work, database-work-2, database-operators, planner-operator, database-owned]"),
-            (full_run, 'test "$DATABASE_RESULT" = success || test "$PLANNER_RESULT" = success'),
-            ("${{ needs.planner-operator.result }}", "success"),
+            (full_needs, "    needs: [database-work, database-operators]"),
+            (full_needs, "    needs: [database-work, database-work-2, database-operators]"),
+            (full_needs, "    needs: [database-work, database-work-2, database-operators, database-owned]"),
+            (full_run, 'test "$DATABASE_RESULT" = success || test "$OPERATORS_RESULT" = success'),
+            ("${{ needs.database-work-2.result }}", "success"),
             ("${{ needs.database-operators.result }}", "success"),
             ("${{ needs.database-owned.result }}", "success"),
             ("${{ needs.database-owned-2.result }}", "success"),
@@ -1169,9 +1165,9 @@ class RequiredChecksTests(unittest.TestCase):
             ("      - name: API authorization, identity and signed evidence admission\n", "      - name: API authorization, identity and signed evidence admission\n        continue-on-error: true\n"),
             ("    name: Database migrations\n", "    name: Database migrations\n    continue-on-error: true\n"),
             ("    name: Database migration execution\n", "    name: Database migration execution\n    continue-on-error: true\n"),
-            ("    name: Planner operator integration\n", "    name: Planner operator integration\n    needs: database-work\n"),
-            ("    name: Planner operator integration\n", "    name: Planner operator integration\n    if: false\n"),
-            ("      - name: Planner comment HTTP and owned database contract\n", "      - name: Planner comment HTTP and owned database contract\n        continue-on-error: true\n"),
+            ("      - name: Verify comments-only planner delivery and replay\n", "      - name: Verify comments-only planner delivery and replay\n        continue-on-error: true\n"),
+            ("      - name: Verify comments-only planner delivery and replay\n", "      - name: Verify comments-only planner delivery and replay\n        if: false\n"),
+            ("      - name: Planner, installation, worker and registry integrations\n", "      - name: Planner, installation, worker and registry integrations\n        continue-on-error: true\n"),
             ("      - name: Run migration tests\n", "      - name: Run migration tests\n        if: false\n"),
             ("  database-owned:\n", "  missing-owned:\n"),
             ("  database-owned-2:\n", "  missing-owned-2:\n"),

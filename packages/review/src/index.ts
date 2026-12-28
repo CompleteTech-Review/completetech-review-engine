@@ -1,4 +1,5 @@
 export { assessLocaleGuardEvidence } from './locale-guard-evidence.js';
+export { parsePublicationOutputs } from './publication-schema.js';
 export { assessPlatformScoutEvidence } from './platform-scout-evidence.js';
 export { assessPolicyAuditEvidence, assessPolicyAuditSnapshot } from './policy-audit-evidence.js';
 export { renderPolicyAuditDryRun, type PolicyAuditPublicationSnapshot } from './publisher.js';
@@ -48,6 +49,7 @@ export {
 } from './fixture-gateway.js';
 export {
   MAX_REVIEW_BODY_LENGTH,
+  PLANNED_PUBLICATION_DETAILS,
   ReviewBodyTooLargeError,
   applyNoiseBudget,
   assertReviewBodyWithinLimit,
@@ -268,3 +270,11 @@ export type {
 export { assessPerfLensCi } from './perf-lens-ci.js';
 export { assessResilienceGuardCi } from './resilience-ci.js';
 export { executeOfflineLargePrReview, type OfflineLargePrSnapshot } from './large-pr-offline.js';
+
+export {
+  executeWorkflowModelStep,
+  type SyntheticTurnExecutor,
+  type SyntheticTurnRequest,
+  type WorkflowModelStepInput,
+} from './workflow-model-step.js';
+export { transformWorkflowContext } from './workflow-transform.js';

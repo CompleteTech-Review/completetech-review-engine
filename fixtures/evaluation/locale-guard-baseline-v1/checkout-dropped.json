@@ -1,0 +1,36 @@
+{
+  "id": "checkout-dropped",
+  "input": {
+    "file": "locales/fr/checkout.json",
+    "source": {
+      "checkout": {
+        "total": "Pay {{amount}} now",
+        "button": "Place order"
+      }
+    },
+    "target": {
+      "checkout": {
+        "total": "Payez maintenant",
+        "button": "Confirmer la commande"
+      }
+    },
+    "requiredKeys": [
+      ["checkout", "total"],
+      ["checkout", "button"]
+    ],
+    "sourceComplete": true,
+    "targetComplete": true,
+    "interpolation": {
+      "prefix": "{{",
+      "suffix": "}}"
+    }
+  },
+  "expected": [
+    {
+      "code": "missing-variable",
+      "path": ["checkout", "total"],
+      "variable": "amount",
+      "escaping": "escaped"
+    }
+  ]
+}
