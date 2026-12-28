@@ -1,0 +1,12 @@
+.quality {
+  padding-bottom: 3rem;
+}
+.panel {
+  border: 1px solid #9ca3af;
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin: 1rem 0;
+}
+.observation + .observation {
+  border-top: 1px solid #9ca3af;
+}
