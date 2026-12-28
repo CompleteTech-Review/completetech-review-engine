@@ -1,0 +1,8 @@
+.finding pre {
+  overflow-x: auto;
+  padding: 1rem;
+  background: #f3f4f6;
+  color: #111827;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
