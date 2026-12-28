@@ -419,6 +419,13 @@ export {
 } from './purchase-confirmation-decision.js';
 
 export {
+  assessSubscriptionOwnership,
+  type BillingClaim,
+  type SubscriptionScope,
+  type OwnershipDecision,
+} from './subscription-ambiguity.js';
+
+export {
   isOperationalArchiveCandidate,
   type HistoryRetentionRow,
   type HistoryRetentionSnapshot,
