@@ -310,7 +310,6 @@ DATABASE_AGGREGATE = {
         "database-work",
         "database-work-2",
         "database-operators",
-        "planner-operator",
         "database-owned",
         "database-owned-2",
     ],
@@ -324,7 +323,6 @@ DATABASE_AGGREGATE = {
             "DATABASE_RESULT": "${{ needs.database-work.result }}",
             "DATABASE_SHARD_2_RESULT": "${{ needs.database-work-2.result }}",
             "OPERATORS_RESULT": "${{ needs.database-operators.result }}",
-            "PLANNER_RESULT": "${{ needs.planner-operator.result }}",
             "OWNED_RESULT": "${{ needs.database-owned.result }}",
             "OWNED_SHARD_2_RESULT": "${{ needs.database-owned-2.result }}",
         },
@@ -332,7 +330,6 @@ DATABASE_AGGREGATE = {
             'test "$DATABASE_RESULT" = success '
             '&& test "$DATABASE_SHARD_2_RESULT" = success '
             '&& test "$OPERATORS_RESULT" = success '
-            '&& test "$PLANNER_RESULT" = success '
             '&& test "$OWNED_RESULT" = success '
             '&& test "$OWNED_SHARD_2_RESULT" = success\n'
         ),

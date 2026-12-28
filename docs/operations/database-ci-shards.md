@@ -1,12 +1,32 @@
 # Required database CI shards
 
-The `Database migrations` required check is a fail-closed aggregate of six jobs:
-`database-work`, `database-work-2`, `database-operators`, `planner-operator`,
+The `Database migrations` required check is a fail-closed aggregate of five jobs:
+`database-work`, `database-work-2`, `database-operators`,
 `database-owned`, and `database-owned-2`. Every prerequisite must report `success`;
 failure, cancellation, skipping, an absent result, an empty result, or an unexpected
 result fails the aggregate. Workflow cancellation may cancel the aggregate itself;
 that result is also not success. Required check names and protected branch rules
 are unchanged.
+
+### Operator integrations
+
+The planner and database operators share one checkout, frozen install, PostgreSQL
+16 binary check and build. The worker depends on the planner, so the worker
+dependency build covers the planner dependencies as well. Each suite still
+owns its disposable cluster. The planner HTTP test waits for a real rate limit
+to expire, then runs the installation contract in the same group. The other
+group runs the worker and registry tests in sequence. Bash waits for
+both groups and fails the job if either fails. The planner queue test runs
+after the worker tests so two Vitest processes never share the worker package.
+Both planner reports must still prove exactly one pass with no skips.
+
+Compare the combined job with the previous pair on hosted runners. Check
+overall required-check time as well as runner minutes. If contention delays
+the required check, revert the workflow and its aggregate guard and tests
+together. CI cancels superseded pull request runs and groups each main push
+separately so even pending pushes are retained.
+
+### Service shards
 
 The service jobs (`database-work` and `database-work-2`) run
 `vitest.service.config.ts` with `--maxWorkers=2 --shard=1/2` and
