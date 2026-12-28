@@ -15,6 +15,7 @@ import BillingPage from '../app/dashboard-preview/billing/page';
 import FindingPage from '../app/dashboard-preview/finding/page';
 import InterviewPage from '../app/dashboard-preview/interview/page';
 import PlanningPage from '../app/dashboard-preview/planning/page';
+import QualityAlertsPage from '../app/dashboard-preview/quality-alerts/page';
 import QualityPage from '../app/dashboard-preview/quality/page';
 import ReviewPage from '../app/dashboard-preview/review/page';
 import TrialPage from '../app/dashboard-preview/trial/page';
@@ -77,6 +78,7 @@ const paths = [
   '/dashboard-preview/interview',
   '/dashboard-preview/planning',
   '/dashboard-preview/finding',
+  '/dashboard-preview/quality-alerts',
   '/dashboard-preview/quality',
   '/dashboard-preview/review',
   '/dashboard-preview/trial',
@@ -105,6 +107,7 @@ it.each([
   '/dashboard-preview/comparison',
   '/dashboard-preview/finding',
   '/dashboard-preview/interview',
+  '/dashboard-preview/quality-alerts',
   '/dashboard-preview/quality',
   '/dashboard-preview/trial',
 ])('includes the %s preview in the route inventory', (path) => {
@@ -187,6 +190,7 @@ it.each(['example-1', 'example-2', 'unknown'])('audits the finding preview: %s',
 
 it.each([
   ['billing', BillingPage],
+  ['quality alerts', QualityAlertsPage],
   ['quality', QualityPage],
   ['review', ReviewPage],
   ['trial', TrialPage],
