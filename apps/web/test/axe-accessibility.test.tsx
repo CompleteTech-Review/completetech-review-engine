@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import AuditPage from '../app/dashboard-preview/audit/page';
 import ComparisonPage from '../app/dashboard-preview/comparison/page';
 import DashboardPreview from '../app/dashboard-preview/page';
+import BillingPage from '../app/dashboard-preview/billing/page';
 import FindingPage from '../app/dashboard-preview/finding/page';
 import InterviewPage from '../app/dashboard-preview/interview/page';
 import PlanningPage from '../app/dashboard-preview/planning/page';
@@ -71,6 +72,7 @@ const paths = [
   '/docs/tech-writer',
   '/dashboard-preview',
   '/dashboard-preview/audit',
+  '/dashboard-preview/billing',
   '/dashboard-preview/comparison',
   '/dashboard-preview/interview',
   '/dashboard-preview/planning',
@@ -99,6 +101,7 @@ it('lists every web page so new routes need an axe fixture', () => {
 
 it.each([
   '/dashboard-preview/audit',
+  '/dashboard-preview/billing',
   '/dashboard-preview/comparison',
   '/dashboard-preview/finding',
   '/dashboard-preview/interview',
@@ -107,6 +110,8 @@ it.each([
 ])('includes the %s preview in the route inventory', (path) => {
   expect(pages(join(process.cwd(), 'app'))).toContain(path);
   expect(paths).toContain(path);
+  const incomplete = paths.filter((route) => route !== path);
+  expect(() => checkInventory(join(process.cwd(), 'app'), incomplete)).toThrow();
 });
 
 it.each(['tsx', 'ts', 'jsx', 'js'])('rejects an unlisted page.%s route', (extension) => {
@@ -181,6 +186,7 @@ it.each(['example-1', 'example-2', 'unknown'])('audits the finding preview: %s',
 });
 
 it.each([
+  ['billing', BillingPage],
   ['quality', QualityPage],
   ['review', ReviewPage],
   ['trial', TrialPage],

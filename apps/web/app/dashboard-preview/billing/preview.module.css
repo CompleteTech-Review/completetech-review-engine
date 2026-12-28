@@ -1,0 +1,26 @@
+.preview {
+  max-width: 60rem;
+}
+
+.example {
+  border: 1px solid #888;
+  border-radius: 0.5rem;
+  margin: 1.5rem 0;
+  padding: 1rem;
+}
+
+.example table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.example th,
+.example td {
+  border-bottom: 1px solid #888;
+  padding: 0.5rem;
+  text-align: left;
+}
+
+.example dd {
+  margin-bottom: 0.5rem;
+}
