@@ -142,7 +142,11 @@
     },
     "@ctr/evidence#test": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/fixtures/evidence/**"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/fixtures/evidence/**",
+        "$TURBO_ROOT$/fixtures/evaluation/locale-guard-baseline-v1/**"
+      ],
       "env": [
         "EVIDENCE_SERVICE_TESTS_REQUIRED",
         "EVIDENCE_LOCALSTACK_ENDPOINT",

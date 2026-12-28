@@ -1169,3 +1169,56 @@ test('required database tests invoked through Turbo fail instead of silently ski
     childMessage('required run must report the missing database URL guard', required),
   );
 });
+
+test('evidence test cache tracks locale baseline corpus edits and deletions', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-locale-corpus-'));
+  try {
+    const target = join(workspace, 'packages/evidence');
+    const fixture = 'fixtures/evaluation/locale-guard-baseline-v1/checkout-corrected.json';
+    mkdirSync(target, { recursive: true });
+    mkdirSync(dirname(join(workspace, fixture)), { recursive: true });
+    const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({ private: true, packageManager }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', fixture]) {
+      copyFileSync(join(root, file), join(workspace, file));
+    }
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/evidence', scripts: { test: 'node probe.mjs' } }),
+    );
+    writeFileSync(
+      join(target, 'probe.mjs'),
+      `import { readFileSync } from 'node:fs';\nJSON.parse(readFileSync(new URL('../../${fixture}', import.meta.url), 'utf8'));\n`,
+    );
+    for (const args of [
+      ['init', '--quiet'],
+      ['add', '.'],
+    ]) {
+      const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
+      assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
+    }
+    function run(expected, status = 0) {
+      const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/evidence');
+      assert.equal(result.status, status, childMessage('evidence test task', result));
+      assert.match(result.stdout, expected, childMessage('evidence test cache status', result));
+    }
+    const path = join(workspace, fixture);
+    const original = readFileSync(path, 'utf8');
+    run(/cache miss/);
+    run(/cache hit/);
+    unlinkSync(path);
+    run(/cache miss/, 1);
+    writeFileSync(path, original);
+    run(/cache hit/);
+    writeFileSync(path, original + '\n');
+    run(/cache miss/);
+    run(/cache hit/);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,25 @@
+{
+  "id": "unsupported-format",
+  "input": {
+    "file": "locales/fr/checkout.json",
+    "source": {
+      "total": "Total {{amount, currency}}"
+    },
+    "target": {
+      "total": "Total"
+    },
+    "requiredKeys": [["total"]],
+    "sourceComplete": true,
+    "targetComplete": true,
+    "interpolation": {
+      "prefix": "{{",
+      "suffix": "}}"
+    }
+  },
+  "expected": [
+    {
+      "code": "unsupported-syntax",
+      "path": ["total"]
+    }
+  ]
+}
