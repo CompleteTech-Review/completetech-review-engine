@@ -1,0 +1,29 @@
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+}
+
+.finding {
+  border: 1px solid #718096;
+  border-radius: 0.5rem;
+  margin-block: 1rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.panel {
+  border: 1px solid #a8b3c2;
+  border-radius: 0.4rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.panel h3,
+.panel h4 {
+  margin-top: 0;
+}
+
+.marker {
+  font-weight: bold;
+}
