@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NEXT_TELEMETRY_DISABLED: '1'
@@ -530,65 +530,27 @@ jobs:
         env:
           CTR_FIXTURE_TESTS: '1'
 
-      - name: Exercise persisted mock worker execution with real tenant roles
-        run: pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts test/snapshot-admission.integration.test.ts test/mock-ledger.test.mjs test/observed-mock.pg.test.mjs --maxWorkers=1
-        env:
-          CTR_FIXTURE_TESTS: '1'
-
-      - name: Installation operator HTTP and owned database contract
-        run: pnpm --filter @ctr/installations test:integration --maxWorkers=1
-        env:
-          CTR_INSTALLATION_INTEGRATION: '1'
-
-      - name: Exercise the registry operator with an owned tenant database role
-        run: pnpm --filter @ctr/model-registry exec vitest run test/operator-integration.test.ts
-        env:
-          CTR_REGISTRY_DATABASE_TESTS: '1'
-
-  planner-operator:
-    name: Planner operator integration
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    env:
-      NODE_COMPILE_CACHE: /tmp/ctr-node-compile-cache
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 10.33.0
-          run_install: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile --filter @ctr/planner... --filter @ctr/worker...
-
-      - name: Install disposable fixture PostgreSQL binaries
+      - name: Planner, installation, worker and registry integrations
+        shell: bash
         run: |
-          if [ ! -x /usr/lib/postgresql/16/bin/initdb ] || [ ! -x /usr/lib/postgresql/16/bin/postgres ] || [ ! -f /usr/share/postgresql/16/extension/btree_gist.control ] || ! command -v setpriv >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y postgresql-16 postgresql-contrib util-linux
-          fi
+          # Overlap the real planner retry delay with independent owned clusters.
+          (
+            CTR_PLANNER_DATABASE_TESTS=1 pnpm --filter @ctr/planner exec vitest run test/planner-service.integration.test.ts --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/planner-service.json"
+            node -e 'const r = require(process.argv[1]); if (r.success !== true || r.numTotalTests !== 1 || r.numPassedTests !== 1 || r.numPendingTests !== 0 || r.numFailedTests !== 0) { throw new Error("planner service test did not pass exactly once without skips"); }' "$RUNNER_TEMP/planner-service.json"
+            CTR_INSTALLATION_INTEGRATION=1 pnpm --filter @ctr/installations test:integration --maxWorkers=1
+          ) &
+          planner_pid=$!
+          (
+            CTR_FIXTURE_TESTS=1 pnpm --filter @ctr/worker exec vitest run test/persisted-mock.integration.test.ts test/snapshot-admission.integration.test.ts test/mock-ledger.test.mjs test/observed-mock.pg.test.mjs --maxWorkers=1
+            CTR_REGISTRY_DATABASE_TESTS=1 pnpm --filter @ctr/model-registry exec vitest run test/operator-integration.test.ts
+          ) &
+          operators_pid=$!
 
-      - name: Build planner integration dependencies
-        run: pnpm --filter @ctr/planner^... --filter @ctr/worker^... -r build
-
-      - name: Planner comment HTTP and owned database contract
-        env:
-          CTR_PLANNER_DATABASE_TESTS: '1'
-          CTR_TEST_PG_BINDIR: /usr/lib/postgresql/16/bin
-        run: |
-          pnpm --filter @ctr/planner exec vitest run test/planner-service.integration.test.ts --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/planner-service.json"
-          node -e 'const r = require(process.argv[1]); if (r.success !== true || r.numTotalTests !== 1 || r.numPassedTests !== 1 || r.numPendingTests !== 0 || r.numFailedTests !== 0) { throw new Error("planner service test did not pass exactly once without skips"); }' "$RUNNER_TEMP/planner-service.json"
+          # Reap both groups even if the first one fails.
+          status=0
+          wait "$planner_pid" || status=$?
+          wait "$operators_pid" || status=$?
+          exit "$status"
 
       - name: Verify comments-only planner delivery and replay
         env:
@@ -716,7 +678,6 @@ jobs:
       - database-work
       - database-work-2
       - database-operators
-      - planner-operator
       - database-owned
       - database-owned-2
     if: ${{ always() }}
@@ -729,8 +690,7 @@ jobs:
           DATABASE_RESULT: ${{ needs.database-work.result }}
           DATABASE_SHARD_2_RESULT: ${{ needs.database-work-2.result }}
           OPERATORS_RESULT: ${{ needs.database-operators.result }}
-          PLANNER_RESULT: ${{ needs.planner-operator.result }}
           OWNED_RESULT: ${{ needs.database-owned.result }}
           OWNED_SHARD_2_RESULT: ${{ needs.database-owned-2.result }}
         run: |
-          test "$DATABASE_RESULT" = success && test "$DATABASE_SHARD_2_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$PLANNER_RESULT" = success && test "$OWNED_RESULT" = success && test "$OWNED_SHARD_2_RESULT" = success
+          test "$DATABASE_RESULT" = success && test "$DATABASE_SHARD_2_RESULT" = success && test "$OPERATORS_RESULT" = success && test "$OWNED_RESULT" = success && test "$OWNED_SHARD_2_RESULT" = success
