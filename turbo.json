@@ -169,6 +169,7 @@
     },
     "@ctr/worker#test": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/examples/workflow-deep-v1.json"],
       "env": [
         "DB_TESTS_REQUIRED",
         "CTR_FIXTURE_TESTS",
