@@ -100,6 +100,12 @@ export {
   type ToolConfigSelection,
 } from './tool-config-source.js';
 export {
+  buildTestpilotLineMap,
+  TestpilotBindingMismatchError,
+  type LineMapBinding,
+  type TestCoverageReport,
+} from './testpilot-line-map.js';
+export {
   estimateTokenCosts,
   TOKEN_COST_ESTIMATOR_VERSION,
   type TokenRate,
