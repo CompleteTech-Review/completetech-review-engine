@@ -8,10 +8,12 @@ import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import ComparisonPage from '../app/dashboard-preview/comparison/page';
 import DashboardPreview from '../app/dashboard-preview/page';
 import FindingPage from '../app/dashboard-preview/finding/page';
 import PlanningPage from '../app/dashboard-preview/planning/page';
 import QualityAlertsPage from '../app/dashboard-preview/quality-alerts/page';
+import QualityPage from '../app/dashboard-preview/quality/page';
 import ReviewPage from '../app/dashboard-preview/review/page';
 import TrialPage from '../app/dashboard-preview/trial/page';
 import DashboardPage from '../app/dashboard/[tenantId]/page';
@@ -67,9 +69,11 @@ const paths = [
   '/docs/agents',
   '/docs/tech-writer',
   '/dashboard-preview',
+  '/dashboard-preview/comparison',
   '/dashboard-preview/planning',
   '/dashboard-preview/finding',
   '/dashboard-preview/quality-alerts',
+  '/dashboard-preview/quality',
   '/dashboard-preview/review',
   '/dashboard-preview/trial',
   '/dashboard/[tenantId]',
@@ -137,6 +141,11 @@ it.each([undefined, 'north', 'south'])('audits the dashboard preview: %s', async
   await audit();
 });
 
+it('audits the comparison preview', async () => {
+  await setup(<ComparisonPage />);
+  await audit();
+});
+
 it('audits the planning preview', async () => {
   await setup(await PlanningPage({ searchParams: Promise.resolve({}) }));
   await audit();
@@ -147,18 +156,13 @@ it.each(['example-1', 'example-2', 'unknown'])('audits the finding preview: %s',
   await audit();
 });
 
-it('audits the quality alerts preview', async () => {
-  await setup(<QualityAlertsPage />);
-  await audit();
-});
-
-it('audits the review preview', async () => {
-  await setup(<ReviewPage />);
-  await audit();
-});
-
-it('audits the trial preview', async () => {
-  await setup(<TrialPage />);
+it.each([
+  ['quality alerts', QualityAlertsPage],
+  ['quality', QualityPage],
+  ['review', ReviewPage],
+  ['trial', TrialPage],
+] as const)('audits the %s preview', async (_, Page) => {
+  await setup(<Page />);
   await audit();
 });
 

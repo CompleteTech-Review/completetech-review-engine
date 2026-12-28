@@ -1,0 +1,27 @@
+{
+  "id": "incomplete-inventory",
+  "input": {
+    "file": "locales/fr/checkout.json",
+    "source": {
+      "checkout": {
+        "address": "Address"
+      }
+    },
+    "target": {
+      "checkout": {}
+    },
+    "requiredKeys": [["checkout", "address"]],
+    "sourceComplete": true,
+    "targetComplete": false,
+    "interpolation": {
+      "prefix": "{{",
+      "suffix": "}}"
+    }
+  },
+  "expected": [
+    {
+      "code": "unknown-key",
+      "path": ["checkout", "address"]
+    }
+  ]
+}

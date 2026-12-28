@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildTestpilotLineMap, type TestCoverageReport } from '../src/testpilot-line-map.js';
+import {
+  buildTestpilotLineMap,
+  TestpilotBindingMismatchError,
+  type TestCoverageReport,
+} from '../src/testpilot-line-map.js';
 
 const binding = { repository: 'org/repo', head: 'a'.repeat(40) };
 const provenance = { toolName: 'coverage', toolVersion: '1', tier: 1 as const };
@@ -96,6 +100,22 @@ describe('per-test changed line map', () => {
     };
     expect(() => buildTestpilotLineMap(binding, changes, [changing])).toThrow();
     expect(reads).toBe(1);
+  });
+  it('distinguishes valid mismatched report bindings from malformed data', () => {
+    for (const mismatch of [
+      { ...binding, head: 'b'.repeat(40) },
+      { ...binding, repository: 'other/repo' },
+    ])
+      expect(() =>
+        buildTestpilotLineMap(binding, changes, [{ ...first, binding: mismatch }]),
+      ).toThrow(TestpilotBindingMismatchError);
+    try {
+      buildTestpilotLineMap(binding, changes, [{ ...first, binding: { ...binding, head: 'bad' } }]);
+      throw new Error('expected invalid data');
+    } catch (error) {
+      expect(error).not.toBeInstanceOf(TestpilotBindingMismatchError);
+      expect(error).toMatchObject({ reason: 'invalid_input' });
+    }
   });
   it('uses the validated report entries, IDs and buffers throughout', () => {
     const a = report('a', 'SF:a.ts\nDA:1,1\nDA:2,1\nend_of_record\n');

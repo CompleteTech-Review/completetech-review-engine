@@ -517,7 +517,7 @@ test('evaluation fixture changes invalidate the warm test cache', () => {
   }
 });
 
-test('offline arbitration and JourneyWise evidence files each change the review test cache key', () => {
+test('external documents and the ScaleArchitect corpus each change the review test cache key', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-review-inputs-'));
   try {
     const workspace = join(directory, 'workspace');
@@ -538,6 +538,7 @@ test('offline arbitration and JourneyWise evidence files each change the review 
       JSON.stringify({ name: '@ctr/review', scripts: { test: 'node -e ""' } }),
     );
     const paths = [
+      'fixtures/evaluation/scale-architect-baseline-v1/corpus.json',
       'docs/architecture/offline-finding-arbitration.md',
       'docs/evaluation/journey-wise-offline.md',
       'schemas/specialists/agent-journey-wise.v1.json',
@@ -632,7 +633,7 @@ test('a task configuration change misses its warm cache and preserves unrelated 
   }
 });
 
-test('review test cache invalidates when a guide or the JourneyWise schema changes', () => {
+test('review test cache invalidates when external review inputs change', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-review-cache-'));
   try {
     const workspace = join(directory, 'workspace');
@@ -642,6 +643,7 @@ test('review test cache invalidates when a guide or the JourneyWise schema chang
       'docs/architecture/idempotency-keys.md',
       'docs/architecture/offline-finding-arbitration.md',
       'docs/evaluation/journey-wise-offline.md',
+      'docs/examples/workflow-incremental-v1.json',
       'schemas/specialists/agent-journey-wise.v1.json',
     ];
     const example = 'example result\n';
@@ -912,15 +914,72 @@ if (${JSON.stringify(exampleName)} === 'fast' && (!specialist || !Number.isInteg
   });
 }
 
+test('editing the comprehensive workflow example invalidates the cached core test result', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-core-comprehensive-workflow-'));
+  try {
+    const target = join(workspace, 'packages/core');
+    const example = 'docs/examples/workflow-comprehensive-v1.json';
+    mkdirSync(target, { recursive: true });
+    mkdirSync(dirname(join(workspace, example)), { recursive: true });
+    const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({
+        name: 'core-comprehensive-workflow-cache-regression',
+        private: true,
+        packageManager,
+      }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', example]) {
+      copyFileSync(join(root, file), join(workspace, file));
+    }
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/core', scripts: { test: 'node probe.mjs' } }),
+    );
+    writeFileSync(
+      join(target, 'probe.mjs'),
+      `import { readFileSync } from 'node:fs';
+JSON.parse(readFileSync(new URL('../../${example}', import.meta.url), 'utf8'));
+`,
+    );
+    for (const args of [
+      ['init', '--quiet'],
+      ['add', '.'],
+    ]) {
+      const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
+      assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
+    }
+    function expectCacheStatus(expected, context, status = 0) {
+      const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/core');
+      assert.equal(result.status, status, childMessage(context, result));
+      assert.match(result.stdout, expected, childMessage(context, result));
+    }
+    expectCacheStatus(/cache miss/, 'the initial core test cache is empty');
+    expectCacheStatus(/cache hit/, 'the core test cache is warm before editing');
+    const examplePath = join(workspace, example);
+    const original = readFileSync(examplePath, 'utf8');
+    writeFileSync(examplePath, '{invalid json');
+    expectCacheStatus(/cache miss/, 'invalid comprehensive example must rerun and fail', 1);
+    writeFileSync(examplePath, original);
+    expectCacheStatus(/cache hit/, 'restored comprehensive example reuses the passing cache');
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
 test('model registry guidance and fixture edits invalidate the warm test cache', () => {
   const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-registry-guidance-'));
   try {
     const target = join(workspace, 'packages/model-registry');
     const guide = 'docs/architecture/model-probe-receipts.md';
-    const fixture = 'docs/examples/workflow-independent-dual-v1.json';
-    mkdirSync(dirname(join(workspace, fixture)), { recursive: true });
+    const fixtures = [
+      ['docs/examples/workflow-independent-dual-v1.json', 'verifier'],
+      ['docs/examples/workflow-triple-consensus-v1.json', 'third'],
+    ];
     mkdirSync(target, { recursive: true });
-    mkdirSync(dirname(join(workspace, guide)), { recursive: true });
     const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
     writeFileSync(
       join(workspace, 'package.json'),
@@ -928,7 +987,8 @@ test('model registry guidance and fixture edits invalidate the warm test cache',
     );
     writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
     writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
-    for (const file of ['pnpm-lock.yaml', 'turbo.json', guide, fixture]) {
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', guide, ...fixtures.map(([path]) => path)]) {
+      mkdirSync(dirname(join(workspace, file)), { recursive: true });
       copyFileSync(join(root, file), join(workspace, file));
     }
     writeFileSync(
@@ -956,11 +1016,14 @@ test('model registry guidance and fixture edits invalidate the warm test cache',
     );
     run(/cache miss/);
     run(/cache hit/);
-    const graph = JSON.parse(readFileSync(join(workspace, fixture), 'utf8'));
-    graph.nodes.find((node) => node.id === 'verifier').dependsOn = ['deep'];
-    writeFileSync(join(workspace, fixture), JSON.stringify(graph));
-    run(/cache miss/);
-    run(/cache hit/);
+    for (const [fixture, tier] of fixtures) {
+      const path = join(workspace, fixture);
+      const graph = JSON.parse(readFileSync(path, 'utf8'));
+      graph.nodes.find((node) => node.id === tier).dependsOn = ['deep'];
+      writeFileSync(path, JSON.stringify(graph));
+      run(/cache miss/);
+      run(/cache hit/);
+    }
     writeFileSync(join(target, 'example.txt'), 'changed');
     run(/cache miss/);
   } finally {
@@ -1105,4 +1168,57 @@ test('required database tests invoked through Turbo fail instead of silently ski
     /DB_TESTS_REQUIRED is set but DATABASE_URL is missing/.test(required.stdout + required.stderr),
     childMessage('required run must report the missing database URL guard', required),
   );
+});
+
+test('evidence test cache tracks locale baseline corpus edits and deletions', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-locale-corpus-'));
+  try {
+    const target = join(workspace, 'packages/evidence');
+    const fixture = 'fixtures/evaluation/locale-guard-baseline-v1/checkout-corrected.json';
+    mkdirSync(target, { recursive: true });
+    mkdirSync(dirname(join(workspace, fixture)), { recursive: true });
+    const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({ private: true, packageManager }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', fixture]) {
+      copyFileSync(join(root, file), join(workspace, file));
+    }
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/evidence', scripts: { test: 'node probe.mjs' } }),
+    );
+    writeFileSync(
+      join(target, 'probe.mjs'),
+      `import { readFileSync } from 'node:fs';\nJSON.parse(readFileSync(new URL('../../${fixture}', import.meta.url), 'utf8'));\n`,
+    );
+    for (const args of [
+      ['init', '--quiet'],
+      ['add', '.'],
+    ]) {
+      const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
+      assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
+    }
+    function run(expected, status = 0) {
+      const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/evidence');
+      assert.equal(result.status, status, childMessage('evidence test task', result));
+      assert.match(result.stdout, expected, childMessage('evidence test cache status', result));
+    }
+    const path = join(workspace, fixture);
+    const original = readFileSync(path, 'utf8');
+    run(/cache miss/);
+    run(/cache hit/);
+    unlinkSync(path);
+    run(/cache miss/, 1);
+    writeFileSync(path, original);
+    run(/cache hit/);
+    writeFileSync(path, original + '\n');
+    run(/cache miss/);
+    run(/cache hit/);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
 });

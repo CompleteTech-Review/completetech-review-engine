@@ -87,6 +87,7 @@ describe('bounded tool-specific JSON', () => {
       results: [
         {
           name: 'no-eval',
+          ruleId: 'no-eval',
           message: 'Avoid eval',
           status: 'diagnostic',
           severity: 'high',
@@ -144,6 +145,7 @@ describe('bounded tool-specific JSON', () => {
     Object.assign(file, { errorCount: 0, warningCount: 1 });
     expect(normalize([file]).results[0]).toMatchObject({
       name: 'eslint',
+      ruleId: null,
       severity: 'medium',
       startLine: null,
       change: 'changed_file',
@@ -463,6 +465,7 @@ describe('bounded tool-specific JSON', () => {
     expect(output.results).toEqual([
       {
         name: 'no-unused-vars',
+        ruleId: 'no-unused-vars',
         message: "'other' is assigned a value but never used.",
         status: 'diagnostic',
         severity: 'medium',
