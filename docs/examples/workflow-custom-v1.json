@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "key": "fixture-custom",
+  "version": 1,
+  "nodes": [
+    { "id": "start", "type": "trigger", "dependsOn": [], "config": { "event": "pull_request" } },
+    {
+      "id": "fork",
+      "type": "parallel_branch",
+      "dependsOn": ["start"],
+      "config": { "maxConcurrency": 2 }
+    },
+    {
+      "id": "alpha",
+      "type": "routing",
+      "dependsOn": ["fork"],
+      "config": { "preset": "fixture-alpha" }
+    },
+    {
+      "id": "beta",
+      "type": "routing",
+      "dependsOn": ["fork"],
+      "config": { "preset": "fixture-beta" }
+    },
+    {
+      "id": "join",
+      "type": "consensus",
+      "dependsOn": ["alpha", "beta"],
+      "config": { "strategy": "all" }
+    },
+    { "id": "finish", "type": "finish", "dependsOn": ["join"], "config": {} }
+  ]
+}
