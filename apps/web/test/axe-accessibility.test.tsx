@@ -9,9 +9,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import DashboardPreview from '../app/dashboard-preview/page';
+import FindingPage from '../app/dashboard-preview/finding/page';
 import PlanningPage from '../app/dashboard-preview/planning/page';
 import QualityAlertsPage from '../app/dashboard-preview/quality-alerts/page';
 import ReviewPage from '../app/dashboard-preview/review/page';
+import TrialPage from '../app/dashboard-preview/trial/page';
 import DashboardPage from '../app/dashboard/[tenantId]/page';
 import AgentsPage from '../app/docs/agents/page';
 import ConfigurationPage from '../app/docs/configuration/page';
@@ -66,8 +68,10 @@ const paths = [
   '/docs/tech-writer',
   '/dashboard-preview',
   '/dashboard-preview/planning',
+  '/dashboard-preview/finding',
   '/dashboard-preview/quality-alerts',
   '/dashboard-preview/review',
+  '/dashboard-preview/trial',
   '/dashboard/[tenantId]',
 ];
 
@@ -138,6 +142,11 @@ it('audits the planning preview', async () => {
   await audit();
 });
 
+it.each(['example-1', 'example-2', 'unknown'])('audits the finding preview: %s', async (id) => {
+  await setup(await FindingPage({ searchParams: Promise.resolve({ id }) }));
+  await audit();
+});
+
 it('audits the quality alerts preview', async () => {
   await setup(<QualityAlertsPage />);
   await audit();
@@ -145,6 +154,11 @@ it('audits the quality alerts preview', async () => {
 
 it('audits the review preview', async () => {
   await setup(<ReviewPage />);
+  await audit();
+});
+
+it('audits the trial preview', async () => {
+  await setup(<TrialPage />);
   await audit();
 });
 

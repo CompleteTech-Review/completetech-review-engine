@@ -9,7 +9,10 @@ const scopeSchema = z.strictObject({
 });
 const evidenceSchema = scopeSchema
   .extend({
-    findingId: z.string().min(1),
+    findingId: z
+      .string()
+      .min(1)
+      .refine((id) => id.trim().length > 0),
     tool: z.enum(['temporary-database-migration', 'explain', 'pgtap']),
     // All three tools are declared at Tier 1 in agent-data-guard.v1.json.
     tier: z.literal(1),
@@ -26,7 +29,10 @@ const evidenceSchema = scopeSchema
 const inputSchema = z.strictObject({
   scope: scopeSchema,
   finding: z.strictObject({
-    id: z.string().min(1),
+    id: z
+      .string()
+      .min(1)
+      .refine((id) => id.trim().length > 0),
     headSha: sha,
     evidenceLevel: z.enum(['model_inferred', 'static_tool']),
   }),

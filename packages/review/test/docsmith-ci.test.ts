@@ -17,6 +17,26 @@ const evidence = {
 };
 
 describe('DocSmith CI evidence projection', () => {
+  it('rejects blank links and keeps opaque IDs exact', () => {
+    const assess = (id: string, findingId: string) =>
+      evaluateDocSmithCi({
+        ...input,
+        findings: [{ ...findings[0]!, id }],
+        evidence: [{ ...evidence, findingId }],
+      }).cards[0]!;
+    for (const blank of ['', ' ', '\t\n', '\u00a0']) {
+      expect(() => assess(blank, blank)).toThrow();
+      expect(() => assess(blank, 'valid')).toThrow();
+      expect(() => assess('valid', blank)).toThrow();
+    }
+    expect(assess('valid', 'valid').evidenceLevel).toBe('test_reproduced');
+    expect(assess(' valid', 'valid').evidenceLevel).toBe('static_tool');
+    expect(assess('valid', 'valid ').evidenceLevel).toBe('static_tool');
+    expect(assess(' valid ', ' valid ').evidenceLevel).toBe('test_reproduced');
+    expect(assess('x'.repeat(200), 'x'.repeat(200)).evidenceLevel).toBe('test_reproduced');
+    expect(() => assess('x'.repeat(201), 'valid')).toThrow();
+    expect(() => assess('valid', 'x'.repeat(201))).toThrow();
+  });
   it('states absence in both card and summary for a complete empty snapshot', () => {
     const result = evaluateDocSmithCi(input);
     expect(result.summary).toContain('No CI evidence');
