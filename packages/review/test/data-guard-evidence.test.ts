@@ -16,6 +16,46 @@ const evidence = {
 };
 
 describe('DataGuard CI evidence assessment', () => {
+  it('rejects blank finding and report IDs without normalizing opaque IDs', () => {
+    for (const blank of ['', ' ', '\t\n', '\u00a0']) {
+      for (const [findingId, reportId] of [
+        [blank, blank],
+        [blank, 'valid'],
+        ['valid', blank],
+      ]) {
+        expect(() =>
+          assessDataGuardEvidence({
+            scope,
+            finding: { ...finding, id: findingId },
+            complete: true,
+            evidence: [{ ...evidence, findingId: reportId }],
+          }),
+        ).toThrow();
+      }
+    }
+    for (const [findingId, reportId] of [
+      [' id', 'id'],
+      ['id', 'id '],
+      [' id', 'id '],
+    ]) {
+      expect(
+        assessDataGuardEvidence({
+          scope,
+          finding: { ...finding, id: findingId },
+          complete: true,
+          evidence: [{ ...evidence, findingId: reportId }],
+        }),
+      ).toMatchObject({ evidenceLevel: 'static_tool', evidenceRefs: [] });
+    }
+    expect(
+      assessDataGuardEvidence({
+        scope,
+        finding: { ...finding, id: ' id ' },
+        complete: true,
+        evidence: [{ ...evidence, findingId: ' id ' }],
+      }),
+    ).toMatchObject({ evidenceLevel: 'test_reproduced', evidenceRefs: ['artifact-1'] });
+  });
   it('raises only the matching finding and preserves evidence references', () => {
     expect(
       assessDataGuardEvidence({ scope, finding, complete: true, evidence: [evidence] }),

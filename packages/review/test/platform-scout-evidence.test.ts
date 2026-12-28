@@ -16,6 +16,46 @@ const item = {
 const input = { scope, finding, complete: true, evidence: [item] };
 
 describe('PlatformScout CI evidence', () => {
+  it('rejects blank finding and report IDs without normalizing opaque IDs', () => {
+    for (const blank of ['', ' ', '\t\n', '\u00a0']) {
+      for (const [findingId, reportId] of [
+        [blank, blank],
+        [blank, 'valid'],
+        ['valid', blank],
+      ]) {
+        expect(() =>
+          assessPlatformScoutEvidence({
+            scope,
+            finding: { ...finding, id: findingId },
+            complete: true,
+            evidence: [{ ...item, findingId: reportId }],
+          }),
+        ).toThrow();
+      }
+    }
+    for (const [findingId, reportId] of [
+      [' id', 'id'],
+      ['id', 'id '],
+      [' id', 'id '],
+    ]) {
+      expect(
+        assessPlatformScoutEvidence({
+          scope,
+          finding: { ...finding, id: findingId },
+          complete: true,
+          evidence: [{ ...item, findingId: reportId }],
+        }),
+      ).toMatchObject({ evidenceLevel: 'static_tool', evidenceRefs: [] });
+    }
+    expect(
+      assessPlatformScoutEvidence({
+        scope,
+        finding: { ...finding, id: ' id ' },
+        complete: true,
+        evidence: [{ ...item, findingId: ' id ' }],
+      }),
+    ).toMatchObject({ evidenceLevel: 'test_reproduced', evidenceRefs: ['ref-1'] });
+  });
   it.each([
     'playwright-browser-projects',
     'actions-matrix-builds',
