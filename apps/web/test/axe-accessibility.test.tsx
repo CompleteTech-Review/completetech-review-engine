@@ -12,6 +12,7 @@ import ComparisonPage from '../app/dashboard-preview/comparison/page';
 import DashboardPreview from '../app/dashboard-preview/page';
 import FindingPage from '../app/dashboard-preview/finding/page';
 import PlanningPage from '../app/dashboard-preview/planning/page';
+import QualityPage from '../app/dashboard-preview/quality/page';
 import ReviewPage from '../app/dashboard-preview/review/page';
 import TrialPage from '../app/dashboard-preview/trial/page';
 import DashboardPage from '../app/dashboard/[tenantId]/page';
@@ -70,6 +71,7 @@ const paths = [
   '/dashboard-preview/comparison',
   '/dashboard-preview/planning',
   '/dashboard-preview/finding',
+  '/dashboard-preview/quality',
   '/dashboard-preview/review',
   '/dashboard-preview/trial',
   '/dashboard/[tenantId]',
@@ -152,13 +154,12 @@ it.each(['example-1', 'example-2', 'unknown'])('audits the finding preview: %s',
   await audit();
 });
 
-it('audits the review preview', async () => {
-  await setup(<ReviewPage />);
-  await audit();
-});
-
-it('audits the trial preview', async () => {
-  await setup(<TrialPage />);
+it.each([
+  ['quality', QualityPage],
+  ['review', ReviewPage],
+  ['trial', TrialPage],
+] as const)('audits the %s preview', async (_, Page) => {
+  await setup(<Page />);
   await audit();
 });
 
