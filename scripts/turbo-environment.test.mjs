@@ -397,6 +397,21 @@ for (const { label, packageName, relativeDirectory, inputs } of [
         assert.ok(task?.hash, `the ${label} test task must have a cache key`);
         return task.hash;
       }
+      if (packageName === '@ctr/worker') {
+        const example = 'docs/examples/workflow-deep-v1.json';
+        const path = join(workspace, example);
+        mkdirSync(dirname(path), { recursive: true });
+        copyFileSync(join(root, example), path);
+        const before = taskHash(inputs);
+        const workflow = JSON.parse(readFileSync(path, 'utf8'));
+        workflow.nodes.find((node) => node.id === 'verifier').config.manifestVersion = '2.0.0';
+        writeFileSync(path, JSON.stringify(workflow));
+        assert.notEqual(
+          taskHash(inputs),
+          before,
+          'Deep workflow edits must invalidate worker tests',
+        );
+      }
       const baseline = taskHash(inputs);
       assert.notEqual(taskHash({}), baseline, `${label} unset inputs must change the cache key`);
       for (const name of Object.keys(inputs)) {

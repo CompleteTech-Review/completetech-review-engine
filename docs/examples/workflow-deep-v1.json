@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "key": "fixture-deep",
+  "version": 1,
+  "nodes": [
+    { "id": "start", "type": "trigger", "dependsOn": [], "config": { "event": "pull_request" } },
+    {
+      "id": "route",
+      "type": "routing",
+      "dependsOn": ["start"],
+      "config": { "preset": "fixture-deep" }
+    },
+    {
+      "id": "deep",
+      "type": "specialist_agent",
+      "dependsOn": ["route"],
+      "config": {
+        "agent": "fixture-deep-reviewer",
+        "manifestVersion": "1.0.0",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "verifier",
+      "type": "specialist_agent",
+      "dependsOn": ["deep"],
+      "config": {
+        "agent": "fixture-verifier",
+        "manifestVersion": "1.0.0",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "reconcile",
+      "type": "consensus",
+      "dependsOn": ["deep", "verifier"],
+      "config": { "strategy": "all" }
+    },
+    { "id": "finish", "type": "finish", "dependsOn": ["reconcile"], "config": {} }
+  ]
+}
