@@ -9,3 +9,8 @@ planning/manifest.yaml
 planning/
 apps/web/next-env.d.ts
 .agents/skills/agents-sdk/
+
+# Written and checksummed by github-showcase-skill
+assets/.showcase.json
+docs/images/.showcase.json
+README.md
