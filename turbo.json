@@ -122,6 +122,7 @@
         "$TURBO_ROOT$/docs/architecture/offline-finding-arbitration.md",
         "$TURBO_ROOT$/docs/examples/workflow-adversarial-v1.json",
         "$TURBO_ROOT$/docs/evaluation/journey-wise-offline.md",
+        "$TURBO_ROOT$/docs/examples/workflow-architecture-roadmap-v1.json",
         "$TURBO_ROOT$/docs/examples/workflow-balanced-v1.json",
         "$TURBO_ROOT$/docs/examples/workflow-incremental-v1.json",
         "$TURBO_ROOT$/schemas/specialists/agent-journey-wise.v1.json"
