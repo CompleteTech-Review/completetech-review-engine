@@ -598,6 +598,12 @@ function plannedPublicationOccurredAt(lifecycle: FindingLifecycle, nowMs: number
   return new Date(plannedMs).toISOString();
 }
 
+export const PLANNED_PUBLICATION_DETAILS = Object.freeze({
+  actorType: 'github_app',
+  actorId: 'ctr-app',
+  reason: 'Review payload prepared for publication.',
+});
+
 function planLifecycleEvents(lifecycles: readonly FindingLifecycle[]): ResolutionEvent[] {
   const plannedAtMs = new Date().getTime();
   return lifecycles.flatMap((lifecycle) => {
@@ -606,9 +612,7 @@ function planLifecycleEvents(lifecycles: readonly FindingLifecycle[]): Resolutio
     }
     const published = applyPublicationSignal(lifecycle, {
       published: true,
-      actorType: 'github_app',
-      actorId: 'ctr-app',
-      reason: 'Review payload prepared for publication.',
+      ...PLANNED_PUBLICATION_DETAILS,
       occurredAt: plannedPublicationOccurredAt(lifecycle, plannedAtMs),
     });
     return published.events.slice(lifecycle.events.length);
