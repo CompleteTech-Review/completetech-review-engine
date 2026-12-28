@@ -8,6 +8,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import AuditPage from '../app/dashboard-preview/audit/page';
 import ComparisonPage from '../app/dashboard-preview/comparison/page';
 import DashboardPreview from '../app/dashboard-preview/page';
 import FindingPage from '../app/dashboard-preview/finding/page';
@@ -69,6 +70,7 @@ const paths = [
   '/docs/agents',
   '/docs/tech-writer',
   '/dashboard-preview',
+  '/dashboard-preview/audit',
   '/dashboard-preview/comparison',
   '/dashboard-preview/interview',
   '/dashboard-preview/planning',
@@ -95,10 +97,16 @@ it('lists every web page so new routes need an axe fixture', () => {
   checkInventory(join(process.cwd(), 'app'), paths);
 });
 
-it('includes both comparison and interview previews in the audit inventory', () => {
-  const previews = ['/dashboard-preview/comparison', '/dashboard-preview/interview'];
-  expect(paths).toEqual(expect.arrayContaining(previews));
-  expect(pages(join(process.cwd(), 'app'))).toEqual(expect.arrayContaining(previews));
+it.each([
+  '/dashboard-preview/audit',
+  '/dashboard-preview/comparison',
+  '/dashboard-preview/finding',
+  '/dashboard-preview/interview',
+  '/dashboard-preview/quality',
+  '/dashboard-preview/trial',
+])('includes the %s preview in the route inventory', (path) => {
+  expect(pages(join(process.cwd(), 'app'))).toContain(path);
+  expect(paths).toContain(path);
 });
 
 it.each(['tsx', 'ts', 'jsx', 'js'])('rejects an unlisted page.%s route', (extension) => {
@@ -154,6 +162,11 @@ it('audits the comparison preview', async () => {
 
 it('audits the planning preview', async () => {
   await setup(await PlanningPage({ searchParams: Promise.resolve({}) }));
+  await audit();
+});
+
+it('audits the audit preview', async () => {
+  await setup(await AuditPage({ searchParams: Promise.resolve({}) }));
   await audit();
 });
 
