@@ -100,6 +100,12 @@ export {
   type ToolConfigSelection,
 } from './tool-config-source.js';
 export {
+  normalizeLicenseObservations,
+  type LicenseObservation,
+  type LicenseNormalizationInput,
+  type LicenseTree,
+} from './license-expression-normalization.js';
+export {
   buildTestpilotLineMap,
   TestpilotBindingMismatchError,
   type LineMapBinding,
