@@ -517,7 +517,7 @@ test('evaluation fixture changes invalidate the warm test cache', () => {
   }
 });
 
-test('external documents and the ScaleArchitect corpus each change the review test cache key', () => {
+test('external documents, the adversarial workflow and the ScaleArchitect corpus each change the review test cache key', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-review-inputs-'));
   try {
     const workspace = join(directory, 'workspace');
@@ -538,6 +538,7 @@ test('external documents and the ScaleArchitect corpus each change the review te
       JSON.stringify({ name: '@ctr/review', scripts: { test: 'node -e ""' } }),
     );
     const paths = [
+      'docs/examples/workflow-adversarial-v1.json',
       'fixtures/evaluation/scale-architect-baseline-v1/corpus.json',
       'docs/architecture/offline-finding-arbitration.md',
       'docs/evaluation/journey-wise-offline.md',
