@@ -411,6 +411,11 @@ export {
 
 export { selectEntitlementAt, type EntitlementInterval } from './entitlement-interval.js';
 export {
+  proposeEnterpriseGrant,
+  type EnterpriseGrantProposal,
+  type EnterpriseGrantRequest,
+} from './enterprise-grant-proposal.js';
+export {
   decidePurchaseConfirmation,
   type PurchaseReferences,
   type PurchaseObservation,
