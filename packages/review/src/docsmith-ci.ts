@@ -11,13 +11,15 @@ const evidence = scope.extend({
   tier: z.union([z.literal(1), z.literal(2)]),
   source: z.enum(['static_tool', 'test', 'runtime']),
   outcome: z.enum(['failed', 'passed']),
-  findingId: z.string().min(1).max(200).nullable(),
+  findingId: z.string().min(1).max(200).regex(/\S/).nullable(),
 });
 const inputSchema = z.object({
   scope,
   complete: z.literal(true),
   findings: z
-    .array(z.object({ id: z.string().min(1).max(200), evidenceLevel: EvidenceLevelSchema }))
+    .array(
+      z.object({ id: z.string().min(1).max(200).regex(/\S/), evidenceLevel: EvidenceLevelSchema }),
+    )
     .max(1000),
   evidence: z.array(evidence).max(2000),
 });

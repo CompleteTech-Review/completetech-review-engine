@@ -15,6 +15,26 @@ const observation = {
 const input = () => ({ scope, finding, complete: true, evidence: [observation] });
 
 describe('ModelGuard CI assessment', () => {
+  it('rejects blank links and keeps opaque IDs exact', () => {
+    const assess = (id: string, findingId: string) =>
+      assessModelGuardCi({
+        ...input(),
+        finding: { ...finding, id },
+        evidence: [{ ...observation, findingId }],
+      });
+    for (const blank of ['', ' ', '\t\n', '\u00a0']) {
+      expect(() => assess(blank, blank)).toThrow();
+      expect(() => assess(blank, 'valid')).toThrow();
+      expect(() => assess('valid', blank)).toThrow();
+    }
+    expect(assess('valid', 'valid').evidenceLevel).toBe('test_reproduced');
+    expect(assess(' valid', 'valid').evidenceLevel).toBe('model_inferred');
+    expect(assess('valid', 'valid ').evidenceLevel).toBe('model_inferred');
+    expect(assess(' valid ', ' valid ').evidenceLevel).toBe('test_reproduced');
+    expect(assess('x'.repeat(512), 'x'.repeat(512)).evidenceLevel).toBe('test_reproduced');
+    expect(() => assess('x'.repeat(513), 'valid')).toThrow();
+    expect(() => assess('valid', 'x'.repeat(513))).toThrow();
+  });
   it('promotes only independently matched reproductions, retaining references', () => {
     for (const tool of ['promptfoo', 'deepeval', 'garak'] as const) {
       for (const tier of [1, 2] as const) {
