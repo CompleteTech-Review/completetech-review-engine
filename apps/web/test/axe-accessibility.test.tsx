@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import ComparisonPage from '../app/dashboard-preview/comparison/page';
 import DashboardPreview from '../app/dashboard-preview/page';
 import FindingPage from '../app/dashboard-preview/finding/page';
+import InterviewPage from '../app/dashboard-preview/interview/page';
 import PlanningPage from '../app/dashboard-preview/planning/page';
 import QualityPage from '../app/dashboard-preview/quality/page';
 import ReviewPage from '../app/dashboard-preview/review/page';
@@ -69,6 +70,7 @@ const paths = [
   '/docs/tech-writer',
   '/dashboard-preview',
   '/dashboard-preview/comparison',
+  '/dashboard-preview/interview',
   '/dashboard-preview/planning',
   '/dashboard-preview/finding',
   '/dashboard-preview/quality',
@@ -91,6 +93,12 @@ function checkInventory(dir: string, inventory: string[]) {
 
 it('lists every web page so new routes need an axe fixture', () => {
   checkInventory(join(process.cwd(), 'app'), paths);
+});
+
+it('includes both comparison and interview previews in the audit inventory', () => {
+  const previews = ['/dashboard-preview/comparison', '/dashboard-preview/interview'];
+  expect(paths).toEqual(expect.arrayContaining(previews));
+  expect(pages(join(process.cwd(), 'app'))).toEqual(expect.arrayContaining(previews));
 });
 
 it.each(['tsx', 'ts', 'jsx', 'js'])('rejects an unlisted page.%s route', (extension) => {
@@ -146,6 +154,11 @@ it('audits the comparison preview', async () => {
 
 it('audits the planning preview', async () => {
   await setup(await PlanningPage({ searchParams: Promise.resolve({}) }));
+  await audit();
+});
+
+it.each([undefined, 'missing-verifier'])('audits the interview preview: %s', async (session) => {
+  await setup(await InterviewPage({ searchParams: Promise.resolve(session ? { session } : {}) }));
   await audit();
 });
 
