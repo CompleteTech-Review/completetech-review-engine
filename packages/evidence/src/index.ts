@@ -99,3 +99,10 @@ export {
   type ToolConfigSelectionInput,
   type ToolConfigSelection,
 } from './tool-config-source.js';
+export {
+  estimateTokenCosts,
+  TOKEN_COST_ESTIMATOR_VERSION,
+  type TokenRate,
+  type TokenProjection,
+  type TokenCostProvenance,
+} from './token-cost-estimate.js';
