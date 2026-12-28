@@ -6,7 +6,7 @@ const scopeSchema = z.strictObject({
   headSha: z.string().regex(/^[a-f0-9]{40}$/),
 });
 const evidenceSchema = scopeSchema.extend({
-  findingId: z.string().min(1).max(512),
+  findingId: z.string().min(1).max(512).regex(/\S/),
   tool: z.enum(['great-expectations', 'pandera', 'dbt-tests', 'retention-harness']),
   tier: z.union([z.literal(1), z.literal(2)]),
   source: z.enum(['test', 'runtime']),
@@ -16,7 +16,7 @@ const evidenceSchema = scopeSchema.extend({
 const inputSchema = z.strictObject({
   scope: scopeSchema,
   finding: z.strictObject({
-    id: z.string().min(1).max(512),
+    id: z.string().min(1).max(512).regex(/\S/),
     headSha: z.string().regex(/^[a-f0-9]{40}$/),
     evidenceLevel: z.literal('model_inferred'),
   }),

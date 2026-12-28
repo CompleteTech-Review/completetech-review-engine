@@ -97,3 +97,36 @@ describe('DataSteward CI evidence', () => {
     }
   });
 });
+
+describe('opaque finding identity validation', () => {
+  const evaluate = (id: string, findingId: string) =>
+    assessDataStewardCi(
+      { scope, finding: { ...finding, id }, evidence: [{ ...item, findingId }], complete: true },
+      scope,
+    );
+
+  it('rejects matching and one-sided blank identifiers', () => {
+    for (const blank of ['', ' ', '\t\n', '\u00a0']) {
+      expect(() => evaluate(blank, blank)).toThrow();
+      expect(() => evaluate(blank, 'valid')).toThrow();
+      expect(() => evaluate('valid', blank)).toThrow();
+    }
+  });
+
+  it('compares valid padded identities exactly and accepts a current-head match', () => {
+    for (const [id, findingId] of [
+      ['id', ' id'],
+      ['id ', 'id'],
+      [' id', 'id '],
+    ] as const) {
+      expect(evaluate(id, findingId)).toMatchObject({
+        evidenceLevel: 'model_inferred',
+        evidenceRefs: [],
+      });
+    }
+    expect(evaluate(' id ', ' id ')).toMatchObject({
+      evidenceLevel: 'test_reproduced',
+      evidenceRefs: ['report-1'],
+    });
+  });
+});
