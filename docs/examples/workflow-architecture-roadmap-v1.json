@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "key": "fixture-architecture-roadmap",
+  "version": 1,
+  "nodes": [
+    { "id": "start", "type": "trigger", "dependsOn": [], "config": { "event": "pull_request" } },
+    {
+      "id": "project-evidence",
+      "type": "shared_scanner",
+      "dependsOn": ["start"],
+      "config": {
+        "scanner": "fixture-project-evidence",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "parallel",
+      "type": "parallel_branch",
+      "dependsOn": ["project-evidence"],
+      "config": { "maxConcurrency": 2 }
+    },
+    {
+      "id": "arch-guard",
+      "type": "specialist_agent",
+      "dependsOn": ["parallel"],
+      "config": {
+        "agent": "arch-guard",
+        "manifestVersion": "1.0.0",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "spec-trace",
+      "type": "specialist_agent",
+      "dependsOn": ["parallel"],
+      "config": {
+        "agent": "spec-trace",
+        "manifestVersion": "1.0.0",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "join",
+      "type": "consensus",
+      "dependsOn": ["arch-guard", "spec-trace"],
+      "config": { "strategy": "all" }
+    },
+    { "id": "finish", "type": "finish", "dependsOn": ["join"], "config": {} }
+  ]
+}
