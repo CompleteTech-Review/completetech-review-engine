@@ -913,6 +913,62 @@ if (${JSON.stringify(exampleName)} === 'fast' && (!specialist || !Number.isInteg
   });
 }
 
+test('editing the comprehensive workflow example invalidates the cached core test result', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-core-comprehensive-workflow-'));
+  try {
+    const target = join(workspace, 'packages/core');
+    const example = 'docs/examples/workflow-comprehensive-v1.json';
+    mkdirSync(target, { recursive: true });
+    mkdirSync(dirname(join(workspace, example)), { recursive: true });
+    const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({
+        name: 'core-comprehensive-workflow-cache-regression',
+        private: true,
+        packageManager,
+      }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', example]) {
+      copyFileSync(join(root, file), join(workspace, file));
+    }
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/core', scripts: { test: 'node probe.mjs' } }),
+    );
+    writeFileSync(
+      join(target, 'probe.mjs'),
+      `import { readFileSync } from 'node:fs';
+JSON.parse(readFileSync(new URL('../../${example}', import.meta.url), 'utf8'));
+`,
+    );
+    for (const args of [
+      ['init', '--quiet'],
+      ['add', '.'],
+    ]) {
+      const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
+      assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
+    }
+    function expectCacheStatus(expected, context, status = 0) {
+      const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/core');
+      assert.equal(result.status, status, childMessage(context, result));
+      assert.match(result.stdout, expected, childMessage(context, result));
+    }
+    expectCacheStatus(/cache miss/, 'the initial core test cache is empty');
+    expectCacheStatus(/cache hit/, 'the core test cache is warm before editing');
+    const examplePath = join(workspace, example);
+    const original = readFileSync(examplePath, 'utf8');
+    writeFileSync(examplePath, '{invalid json');
+    expectCacheStatus(/cache miss/, 'invalid comprehensive example must rerun and fail', 1);
+    writeFileSync(examplePath, original);
+    expectCacheStatus(/cache hit/, 'restored comprehensive example reuses the passing cache');
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
 test('model registry guidance and fixture edits invalidate the warm test cache', () => {
   const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-registry-guidance-'));
   try {

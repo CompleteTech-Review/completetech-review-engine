@@ -71,6 +71,7 @@
         "$TURBO_ROOT$/docs/architecture/specialist-inventory.md",
         "$TURBO_ROOT$/docs/architecture/trustkeeper-manifest-example.md",
         "$TURBO_ROOT$/docs/examples/cleancode-manifest-v1.json",
+        "$TURBO_ROOT$/docs/examples/workflow-comprehensive-v1.json",
         "$TURBO_ROOT$/docs/examples/workflow-custom-v1.json",
         "$TURBO_ROOT$/docs/examples/workflow-document-v1.json",
         "$TURBO_ROOT$/docs/examples/workflow-fast-v1.json",
