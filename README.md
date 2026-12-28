@@ -15,6 +15,7 @@
 <!-- showcase:badges:start -->
 ![Node 24+](https://img.shields.io/badge/node-24%2B-1E3A8A?logo=nodedotjs&logoColor=white)
 ![Type Infrastructure](https://img.shields.io/badge/type-Infrastructure-005ADD)
+![License MIT](https://img.shields.io/badge/license-MIT-64748B)
 [![CI](https://github.com/CompleteTech-Review/completetech-review-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/CompleteTech-Review/completetech-review-engine/actions/workflows/ci.yml)
 <!-- showcase:badges:end -->
 
@@ -111,6 +112,11 @@ Decisions that change product behaviour, cost or a security boundary need an
 Applications may depend on packages, never on each other. Packages may not depend
 on applications. `packages/core` is infrastructure-free. The rules are enforced by
 `dependency-cruiser` in CI; see `.dependency-cruiser.cjs`.
+
+## License
+
+Code and documentation are licensed under the MIT License; see [`LICENSE`](LICENSE).
+CompleteTech LLC names and logos are reserved. Bundled third-party material keeps its own license.
 
 <!-- showcase:credit:start -->
 <!-- generated-by: github-showcase-skill v=1.0.0 std=ct-std-v1 -->
