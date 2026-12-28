@@ -7,7 +7,7 @@
    "icon_sha256": "af072c12dad79a963bd9e8b940cafe47980e390970353e1b5d82f882b55e5c77",
    "language": "TypeScript",
    "license": null,
-   "override_sha256": "c413086ac6b612f2af6a065ce44ab53e660d2b14915eeef285b3963ff70fb859",
+   "override_sha256": "40586d73f01efaa400a9ca74af5cd544b5a243699500dd90351a1b0f8ad4d363",
    "owner": "CompleteTech-Review",
    "repo": "completetech-review-engine",
    "topics": [
@@ -24,23 +24,23 @@
     "sha256": "d1493fee5227492419a085b53941b0fbd7d08ec386901bf0a22af5d0aeeed67a"
    },
    "docs/images/banner.png": {
-    "sha256": "f2d3885dd54b9203b9d9f4fbc8007417cf63f8f1fa6aceab3b71c6a20745b027"
+    "sha256": "194172c48fba5fcc9125aef4182f2103fa71d6732e5d4605a762b0811364d088"
    },
    "docs/images/card.svg": {
-    "sha256": "b67810b4b406b901ebc84c0fbf91b53d88dfa25b27bd831e14f1aa8818e53326"
+    "sha256": "d932d0ff59aef52a48db103cfedb0fcb58e88caeb6d024a36cfd27ca9cc9c079"
    }
   },
   "pending_jobs": false,
   "scope": "recorded-outputs",
   "version": 1
  },
- "fingerprint": "a9a5781bf6305cc82adcd9beef9a2ded9c7735c74ab4aeecc3a3f2a5def956f2",
+ "fingerprint": "73b0525a051776081043db465476dbbc31e7e76376a4eb4d4fef537cdb4ddda8",
  "inputs": {
   "description": "Coordinate multi-agent code reviews of GitHub pull requests, with durable workflows and a web dashboard.",
   "icon_sha256": "af072c12dad79a963bd9e8b940cafe47980e390970353e1b5d82f882b55e5c77",
   "language": "TypeScript",
   "license": null,
-  "override_sha256": "c413086ac6b612f2af6a065ce44ab53e660d2b14915eeef285b3963ff70fb859",
+  "override_sha256": "40586d73f01efaa400a9ca74af5cd544b5a243699500dd90351a1b0f8ad4d363",
   "owner": "CompleteTech-Review",
   "repo": "completetech-review-engine",
   "topics": [
@@ -53,32 +53,32 @@
  },
  "outputs": {
   "banner.png": {
-   "bytes": 174648,
+   "bytes": 176996,
    "chips": [
     {
      "box": [
       520,
       238.6,
-      158.6,
+      201.0,
       38
      ],
      "kind": "key",
-     "source": "type",
-     "text": "Infrastructure"
+     "source": "override",
+     "text": "Durable workflows"
     },
     {
      "box": [
-      690.6,
+      733.0,
       238.6,
-      118.7,
+      129.8,
       38
      ],
      "kind": "attr",
-     "source": "manifest",
-     "text": "Node 24+"
+     "source": "override",
+     "text": "TypeScript"
     }
    ],
-   "fingerprint": "a9a5781bf6305cc82adcd9beef9a2ded9c7735c74ab4aeecc3a3f2a5def956f2",
+   "fingerprint": "73b0525a051776081043db465476dbbc31e7e76376a4eb4d4fef537cdb4ddda8",
    "icon_source": "repo",
    "px": [
     2560,
@@ -86,22 +86,22 @@
    ],
    "repository_id": 1442827480,
    "scale": 2,
-   "sha256": "f2d3885dd54b9203b9d9f4fbc8007417cf63f8f1fa6aceab3b71c6a20745b027"
+   "sha256": "194172c48fba5fcc9125aef4182f2103fa71d6732e5d4605a762b0811364d088"
   },
   "card.svg": {
-   "bytes": 25278,
-   "fingerprint": "a9a5781bf6305cc82adcd9beef9a2ded9c7735c74ab4aeecc3a3f2a5def956f2",
+   "bytes": 26127,
+   "fingerprint": "73b0525a051776081043db465476dbbc31e7e76376a4eb4d4fef537cdb4ddda8",
    "repository_id": 1442827480,
-   "sha256": "b67810b4b406b901ebc84c0fbf91b53d88dfa25b27bd831e14f1aa8818e53326"
+   "sha256": "d932d0ff59aef52a48db103cfedb0fcb58e88caeb6d024a36cfd27ca9cc9c079"
   }
  },
  "provenance": {
-  "fingerprint": "a9a5781bf6305cc82adcd9beef9a2ded9c7735c74ab4aeecc3a3f2a5def956f2",
+  "fingerprint": "73b0525a051776081043db465476dbbc31e7e76376a4eb4d4fef537cdb4ddda8",
   "first_run_at": "2026-12-28T23:05:13Z",
-  "last_changed_at": "2026-12-28T23:05:13Z",
-  "last_run_at": "2026-12-28T23:05:13Z",
+  "last_changed_at": "2026-12-28T23:15:17Z",
+  "last_run_at": "2026-12-28T23:15:17Z",
   "publisher": "CompleteTech LLC",
-  "run_count": 1,
+  "run_count": 4,
   "skill": "github-showcase-skill",
   "skill_url": "https://github.com/CompleteTech-Skills/github-showcase-skill",
   "skill_version": "1.0.0",
