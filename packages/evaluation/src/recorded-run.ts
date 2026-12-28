@@ -1,0 +1,146 @@
+import {
+  evaluationDocumentDigest,
+  EvaluationStoreError,
+  openEvaluationStore,
+  type EvaluationReceipt,
+  type EvaluationRuntimeProvenance,
+  type EvaluationConfiguration,
+  type TenantDatabase,
+} from '@ctr/db';
+import type { LoadedEvaluationCorpus } from './corpus.js';
+import { replayRecordedEvaluation, type RecordedEvaluationOutput } from './recorded-replay.js';
+import { EvaluationRuntimeError } from './runtime.js';
+
+type RecordedEvaluationConfiguration = Extract<
+  EvaluationConfiguration,
+  { mode: 'recorded-reference-v1' }
+>;
+
+export interface RecordedRunRequest {
+  /** The caller must establish tenant authorization and trust the corpus and recordings. */
+  readonly tenantId: string;
+  readonly runId: string;
+  readonly corpus: LoadedEvaluationCorpus;
+  readonly configuration: RecordedEvaluationConfiguration;
+  readonly runtimeProvenance: EvaluationRuntimeProvenance;
+  readonly records: readonly RecordedEvaluationOutput[];
+}
+
+/** Persist a trusted offline recording; no provider is executed or authenticated here. */
+export async function runRecordedEvaluation(
+  input: RecordedRunRequest,
+  database: TenantDatabase,
+  signal?: AbortSignal,
+): Promise<EvaluationReceipt> {
+  const stop = new AbortController();
+  let stopped: 'cancelled' | 'timed_out' | undefined;
+  const abort = (reason: 'cancelled' | 'timed_out') => {
+    if (!stopped) {
+      stopped = reason;
+      stop.abort();
+    }
+  };
+  const externalAbort = () => abort('cancelled');
+  signal?.addEventListener('abort', externalAbort, { once: true });
+  if (signal?.aborted) externalAbort();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    if (stopped) throw new EvaluationRuntimeError(stopped);
+    // Snapshot the trusted inputs before any asynchronous store operation.
+    const { tenantId, runId } = input;
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+    if (!uuid.test(tenantId) || !uuid.test(runId))
+      throw new EvaluationRuntimeError('invalid_input');
+    evaluationDocumentDigest(input.configuration);
+    evaluationDocumentDigest(input.runtimeProvenance);
+    const configuration = structuredClone(input.configuration);
+    const runtimeProvenance = structuredClone(input.runtimeProvenance);
+    const corpus = structuredClone(input.corpus);
+    const records = structuredClone(input.records);
+    if (
+      runtimeProvenance.runnerVersion !== 'ctr-eval/recorded-reference-v1' ||
+      records.some((record) => record.result.tenantId !== tenantId)
+    )
+      throw new EvaluationRuntimeError('invalid_input');
+    const corpusDigest = evaluationDocumentDigest(corpus.provenance);
+    const configurationDigest = evaluationDocumentDigest(configuration);
+    const replay = replayRecordedEvaluation(corpus, configuration, records);
+    timer = setTimeout(() => abort('timed_out'), configuration.totalTimeoutMs);
+    const store = openEvaluationStore(database);
+    const claim = await store.begin(
+      {
+        tenantId,
+        runId,
+        corpusDigest,
+        configurationDigest,
+        corpusProvenance: corpus.provenance,
+        configuration,
+        runtimeProvenance,
+        leaseMs: configuration.totalTimeoutMs + 5000,
+      },
+      stop.signal,
+    );
+    if (claim.kind === 'busy') throw new EvaluationRuntimeError('busy');
+    if (stopped && claim.kind === 'claimed') {
+      const results = replay.results.map((result) => ({
+        ...result,
+        status: 'not_run' as const,
+        resultDigest: null,
+        truePositives: 0,
+        falsePositives: 0,
+        falseNegatives: 0,
+        blockingTruePositives: 0,
+        blockingFalsePositives: 0,
+        actualFindings: 0,
+        falseBlock: false,
+        inlineComments: 0,
+        elapsedMs: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+      }));
+      await store.finish(
+        {
+          tenantId,
+          runId,
+          epoch: claim.epoch,
+          outcome: { status: stopped, metrics: null },
+          results,
+        },
+        AbortSignal.timeout(5000),
+      );
+      throw new EvaluationRuntimeError(stopped);
+    }
+    if (stopped) throw new EvaluationRuntimeError(stopped);
+    const receipt =
+      claim.kind === 'replayed'
+        ? claim.receipt
+        : await store.finish(
+            {
+              tenantId,
+              runId,
+              epoch: claim.epoch,
+              outcome: replay.outcome,
+              results: replay.results,
+            },
+            stop.signal,
+          );
+    if (stopped && receipt.outcome.status === 'completed')
+      throw new EvaluationRuntimeError(stopped);
+    if (receipt.configurationDigest !== configurationDigest)
+      throw new EvaluationRuntimeError('conflict');
+    return receipt;
+  } catch (error) {
+    if (error instanceof EvaluationRuntimeError) throw error;
+    if (
+      error instanceof EvaluationStoreError &&
+      ['conflict', 'stale_lease', 'invalid_baseline'].includes(error.reason)
+    )
+      throw new EvaluationRuntimeError(
+        error.reason as 'conflict' | 'stale_lease' | 'invalid_baseline',
+      );
+    throw new EvaluationRuntimeError(stopped ?? 'unavailable');
+  } finally {
+    if (timer) clearTimeout(timer);
+    signal?.removeEventListener('abort', externalAbort);
+  }
+}
