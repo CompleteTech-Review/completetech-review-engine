@@ -68,7 +68,13 @@ export function projectMarketplaceEntitlementChange(input: ProjectionInput): Pro
       throw new Error('Missing plan mapping');
     return plan;
   };
-  if ('effectiveAt' in event && !Number.isSafeInteger(event.effectiveAt))
+  if (
+    (event.action === 'purchased' ||
+      event.action === 'changed' ||
+      event.action === 'cancelled' ||
+      event.action === 'pending_change') &&
+    !Number.isSafeInteger(event.effectiveAt)
+  )
     throw new Error('Invalid effective time');
   let operation: Operation;
   switch (event.action) {
