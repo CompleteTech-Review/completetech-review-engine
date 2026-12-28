@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHANGED_AREAS, scoreDiffRisk, decidePurchaseConfirmation } from '@ctr/core';
+import {
+  CHANGED_AREAS,
+  scoreDiffRisk,
+  decidePurchaseConfirmation,
+  assessSubscriptionOwnership,
+} from '@ctr/core';
 
 test('built package entry exposes the replayable offline scorer', () => {
   const rubric = {
@@ -31,4 +36,18 @@ test('built package entry exposes purchase confirmation decisions', () => {
     }),
     { decision: 'evaluate', audit: { reason: 'confirmed', observationIds: ['event'] } },
   );
+});
+
+test('built package entry exposes the subscription ownership assessment', () => {
+  const claim = {
+    channel: 'stripe',
+    subscriptionId: 'sub-1',
+    payerId: 'payer-1',
+    accountId: 'account-1',
+    tenantId: 'tenant-1',
+  };
+  assert.deepEqual(assessSubscriptionOwnership({ scope: claim, claims: [claim], complete: true }), {
+    status: 'unambiguous',
+    reconcile: false,
+  });
 });
