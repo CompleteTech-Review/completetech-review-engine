@@ -632,7 +632,7 @@ test('a task configuration change misses its warm cache and preserves unrelated 
   }
 });
 
-test('review test cache invalidates when a guide or the JourneyWise schema changes', () => {
+test('review test cache invalidates when external review inputs change', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-review-cache-'));
   try {
     const workspace = join(directory, 'workspace');
@@ -642,6 +642,7 @@ test('review test cache invalidates when a guide or the JourneyWise schema chang
       'docs/architecture/idempotency-keys.md',
       'docs/architecture/offline-finding-arbitration.md',
       'docs/evaluation/journey-wise-offline.md',
+      'docs/examples/workflow-incremental-v1.json',
       'schemas/specialists/agent-journey-wise.v1.json',
     ];
     const example = 'example result\n';
