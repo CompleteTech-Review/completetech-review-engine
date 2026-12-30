@@ -129,7 +129,47 @@ describe('decidePlannerApproval', () => {
     });
   });
 
-  it('does not include raw comment text in the audit record', async () => {
+  it('returns the exact binding snapshot that was validated and audited', async () => {
+    const requestedBinding = { ...binding };
+    let auditedBinding: ReceiptBinding | null = null;
+    const { input } = setup({
+      requestedBinding,
+      recordAudit: async (record) => {
+        auditedBinding = record.binding;
+        requestedBinding.version = 5;
+      },
+    });
+
+    const decision = await decidePlannerApproval(input);
+
+    expect(auditedBinding).toEqual(binding);
+    expect(decision).toEqual({ status: 'approved', actorId: 'user-9', binding });
+    if (decision.status === 'approved') expect(decision.binding).toBe(auditedBinding);
+  });
+
+  it('projects only receipt binding fields into the audit record and approval', async () => {
+    const requestedBinding = {
+      ...binding,
+      commentBody: 'private sentinel text',
+    } as ReceiptBinding & { commentBody: string };
+    const { input, recordAudit } = setup({ requestedBinding });
+
+    const decision = await decidePlannerApproval(input);
+    const event = vi.mocked(recordAudit).mock.calls[0]![0]!;
+
+    expect(event.binding).toEqual(binding);
+    expect(decision).toEqual({ status: 'approved', actorId: 'user-9', binding });
+    expect(JSON.stringify(event)).not.toContain('private sentinel text');
+    expect(JSON.stringify(decision)).not.toContain('private sentinel text');
+    expect(Object.keys(event.binding!).sort()).toEqual([
+      'digest',
+      'repository',
+      'session',
+      'version',
+    ]);
+  });
+
+  it('keeps the audit record shape bounded', async () => {
     const { input, recordAudit } = setup({
       requestedBinding: { ...binding, digest: 'c'.repeat(64) },
       currentBinding: binding,
@@ -137,6 +177,5 @@ describe('decidePlannerApproval', () => {
     await decidePlannerApproval(input);
     const event = vi.mocked(recordAudit).mock.calls[0]![0]!;
     expect(Object.keys(event).sort()).toEqual(['actorId', 'binding', 'outcome', 'permission']);
-    expect(JSON.stringify(event)).not.toContain('rawText');
   });
 });

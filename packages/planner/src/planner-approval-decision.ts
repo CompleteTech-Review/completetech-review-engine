@@ -67,18 +67,30 @@ export async function decidePlannerApproval(
   const requested = input?.requestedBinding;
   const current = input?.currentBinding;
   const permission = input?.permission;
+  const requestedSnapshot = requested
+    ? Object.freeze({
+        repository: requested.repository,
+        session: requested.session,
+        version: requested.version,
+        digest: requested.digest,
+      })
+    : null;
   const permissionAvailable =
     permission?.status === 'available' &&
     validText(permission.actorId) &&
     permission.actorId === actorId &&
     validText(permission.repository) &&
-    validBinding(requested) &&
-    permission.repository === requested.repository &&
+    requestedSnapshot !== null &&
+    validBinding(requestedSnapshot) &&
+    permission.repository === requestedSnapshot.repository &&
     Number.isSafeInteger(permission.observedAtMs) &&
     permission.observedAtMs >= 0 &&
     isLiveWritePermission(permission.permission);
   const bindingMatches =
-    validBinding(requested) && validBinding(current) && sameBinding(requested, current);
+    requestedSnapshot !== null &&
+    validBinding(requestedSnapshot) &&
+    validBinding(current) &&
+    sameBinding(requestedSnapshot, current);
   const outcome = actorId && bindingMatches && permissionAvailable ? 'approved' : 'denied';
   const snapshot = Object.freeze({
     status: permission?.status === 'available' ? ('available' as const) : ('unavailable' as const),
@@ -101,7 +113,7 @@ export async function decidePlannerApproval(
   });
   const auditRecord: PlannerApprovalAuditRecord = Object.freeze({
     actorId: actorId || 'unknown',
-    binding: validBinding(requested) ? Object.freeze({ ...requested }) : null,
+    binding: requestedSnapshot && validBinding(requestedSnapshot) ? requestedSnapshot : null,
     permission: snapshot,
     outcome,
   });
@@ -114,6 +126,6 @@ export async function decidePlannerApproval(
   return Object.freeze({
     status: 'approved',
     actorId,
-    binding: Object.freeze({ ...requested }),
+    binding: requestedSnapshot!,
   });
 }
