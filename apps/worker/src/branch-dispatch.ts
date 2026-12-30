@@ -5,21 +5,56 @@ export interface WorkflowBranchDispatchInput extends WorkflowNodeDispatchInput {
   signal?: AbortSignal;
 }
 
+const detachOutput = (copyOutput: (value: unknown) => unknown, value: unknown) =>
+  value !== null && (typeof value === 'object' || typeof value === 'function')
+    ? copyOutput(value)
+    : value;
+
 /** Dispatch a branch and its direct dependents against a single caller-owned snapshot. */
 export async function dispatchWorkflowBranch(input: WorkflowBranchDispatchInput) {
   const document = WorkflowDocumentSchema.parse(input.document);
   const branch = document.nodes.find((node) => node.id === input.nodeId);
   if (!branch || branch.type !== 'parallel_branch') throw new Error('Expected parallel branch');
+  const contentDigest = input.contentDigest;
+  const signal = input.signal;
+  const copyOutput = input.copyOutput;
+  const router = input.router;
+  const handlers = input.handlers ? { ...input.handlers } : undefined;
+  const finish =
+    input.finish === undefined
+      ? undefined
+      : {
+          ...input.finish,
+          requiredSpecialists: [...input.finish.requiredSpecialists],
+          specialistOutputs: input.finish.specialistOutputs.map((mapping) => ({ ...mapping })),
+        };
   let ledger = { ...input.ledger, records: input.ledger.records.map((record) => ({ ...record })) };
-  const outputs: Record<string, unknown> = Object.assign(
-    Object.create(null) as Record<string, unknown>,
-    input.outputs,
-  );
-  let replay = replayWorkflowGraph(document, input.contentDigest, ledger);
+  let replay = replayWorkflowGraph(document, contentDigest, ledger);
   if (input.event?.type !== 'pull_request' || input.event.admitted !== true)
     throw new Error('Admitted pull request event required');
+  const event = { type: input.event.type, admitted: input.event.admitted };
   if (!replay.ready.includes(branch.id) && !replay.completed.includes(branch.id))
     throw new Error('Workflow branch is not ready');
+  const outputs: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const id of Object.keys(input.outputs)) {
+    try {
+      outputs[id] = detachOutput(copyOutput, input.outputs[id]);
+    } catch {
+      // A child that needs this value will fail its own dependency-copy boundary.
+    }
+  }
+  const dispatchInput = (nodeId: string, nodeLedger: typeof ledger): WorkflowNodeDispatchInput => ({
+    document,
+    contentDigest,
+    ledger: nodeLedger,
+    nodeId,
+    event,
+    outputs,
+    copyOutput,
+    ...(router !== undefined ? { router } : {}),
+    ...(handlers !== undefined ? { handlers } : {}),
+    ...(finish !== undefined ? { finish } : {}),
+  });
   const pending = new Set(
     document.nodes.filter((node) => node.dependsOn.includes(branch.id)).map((node) => node.id),
   );
@@ -27,13 +62,23 @@ export async function dispatchWorkflowBranch(input: WorkflowBranchDispatchInput)
   const errors: string[] = [];
   const recordResult = (result: Awaited<ReturnType<typeof dispatchWorkflowNode>>) => {
     if (result.kind === 'executed') {
-      ledger.records.push(result.record);
-      if (result.outcome === 'succeeded') outputs[result.record.nodeId] = result.output;
-      replay = replayWorkflowGraph(document, input.contentDigest, ledger);
+      if (result.outcome === 'succeeded') {
+        try {
+          const output = detachOutput(copyOutput, result.output);
+          ledger.records.push(result.record);
+          outputs[result.record.nodeId] = output;
+        } catch {
+          errors.push(result.record.nodeId);
+          return;
+        }
+      } else {
+        ledger.records.push(result.record);
+      }
+      replay = replayWorkflowGraph(document, contentDigest, ledger);
     } else if (result.kind === 'unavailable') unavailable.push(result.nodeId);
   };
-  if (!input.signal?.aborted && replay.ready.includes(branch.id)) {
-    recordResult(await dispatchWorkflowNode({ ...input, document, ledger, outputs }));
+  if (!signal?.aborted && replay.ready.includes(branch.id)) {
+    recordResult(await dispatchWorkflowNode(dispatchInput(branch.id, ledger)));
   }
   const running = new Map<
     string,
@@ -41,16 +86,12 @@ export async function dispatchWorkflowBranch(input: WorkflowBranchDispatchInput)
   >();
   while (true) {
     for (const id of [...pending].sort()) {
-      if (running.size >= branch.config.maxConcurrency || input.signal?.aborted) break;
+      if (running.size >= branch.config.maxConcurrency || signal?.aborted) break;
       if (!replay.ready.includes(id)) continue;
       pending.delete(id);
-      const promise = dispatchWorkflowNode({
-        ...input,
-        document,
-        ledger: { ...ledger, records: [...ledger.records] },
-        outputs,
-        nodeId: id,
-      }).then(
+      const promise = dispatchWorkflowNode(
+        dispatchInput(id, { ...ledger, records: [...ledger.records] }),
+      ).then(
         (result) => ({ id, result }),
         () => ({ id }),
       );
@@ -73,7 +114,7 @@ export async function dispatchWorkflowBranch(input: WorkflowBranchDispatchInput)
     outputs,
     unavailable: unavailable.sort(),
     errors: errors.sort(),
-    cancelled: input.signal?.aborted === true,
+    cancelled: signal?.aborted === true,
     replay,
   };
 }

@@ -4,9 +4,13 @@ The versioned example `workflow-triple-consensus-v1.json` describes three fresh,
 parallel model turns followed by an `all` consensus gate and finish. The offline
 runner validates the exact fixture shape with `WorkflowDocumentSchema`, hashes the
 parsed document for its synthetic replay ledger, and injects turn handlers using
-independent copies of the same PR snapshot. Actual turn completions are recorded
-in completion order; `replayWorkflowGraph` classifies the resulting graph. The
-runner evaluates one synthetic finding with `evaluateWorkflowConsensus`. A unanimous
+independent copies of the same PR snapshot. Each successful turn's vote is
+captured once at settlement, and actual turn completions are recorded in
+completion order; `replayWorkflowGraph` classifies the resulting graph. Before
+evaluating consensus, the runner rejects any shared result object identity across
+every pair of successful branches so aliased callback results cannot count as
+independent votes. Distinct objects carrying identical valid votes remain valid.
+The runner evaluates one synthetic finding with `evaluateWorkflowConsensus`. A unanimous
 vote completes the gate and finish; disagreement or abstention fails the gate,
 while a failed turn or missing vote prevents it. Finish is a fixture outcome, not
 permission to merge or publish.

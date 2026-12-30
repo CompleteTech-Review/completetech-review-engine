@@ -132,18 +132,24 @@ uncommitted work. Operator inspection should distinguish those cases.
 
 ### Issue #345 acceptance evidence
 
-The existing bounded path runs one fixed mock agent, then composes its dry-run
-publication, in order inside an owned worker. Its deadline covers that fixed
-stage and cleanup, not a configurable collection of separately timed agents.
+One admitted execution can now run the controlled observed path as two sequential
+owned stages within the same store callback and receipt. The second stage starts
+only after the first worker has terminated. Both use the configured timeout
+mechanism, and the sequence passes each stage only the remaining overall deadline.
+A required stage failure, timeout or cancellation stops the sequence and maps to
+an incomplete decision with no result or publication. The unobserved fixed mock
+path remains one stage. This adds sequential execution evidence; it does not add
+parallel stages or provider selection.
+
 The [bounded stage tests](../../packages/review/test/bounded-mock-stage.test.ts)
-exercise successful execution, timeout, cancellation, cleanup and independent
-concurrent runs. The [worker tests](../../apps/worker/test/mock-execution.test.ts)
-cover explicit configuration, tenant binding and persistence failures; the
-[store tests](../../packages/db/test/review-execution-store.test.ts) exercise
-replay, conflicting inputs, concurrency and tenant isolation with PostgreSQL.
-These paths existed before this evidence update. Concurrent independent runs
-are not parallel agent stages within a single run. General sequential or
-parallel multi-agent scheduling remains unproven and needs the runtime maintainers.
+cover worker completion, timeout, cancellation, cleanup and independent concurrent
+runs. The [worker tests](../../apps/worker/test/mock-execution.test.ts) exercise the
+controlled sequence through `createMockReviewExecutor`, alongside explicit
+configuration, tenant binding and persistence failures. The
+[store tests](../../packages/db/test/review-execution-store.test.ts) retain replay,
+conflicting-input, concurrency and tenant-isolation coverage with PostgreSQL.
+Disposable PostgreSQL replay and isolation still require the owned fixture database
+test command; this environment does not provide that service.
 
 The M2 replacement criterion remains open: the E13 team must implement and migrate
 the runner to the interpreter under CTR-E13-F02-T06. The

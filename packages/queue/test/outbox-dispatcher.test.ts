@@ -122,6 +122,9 @@ describe('durable outbox dispatch', () => {
 
   it('shares fixed worker slots across targeted HTTP passes without waiting', async () => {
     const { store, queue } = setup();
+    store.claim.mockImplementation(async ({ reference }) => [
+      { ...lease, reference: reference ?? lease.reference },
+    ]);
     const releases: Array<() => void> = [];
     queue.send.mockImplementation(() => new Promise<void>((resolve) => releases.push(resolve)));
     const dispatcher = new OutboxDispatcher(store, queue, { concurrency: 2 });

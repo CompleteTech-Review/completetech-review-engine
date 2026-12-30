@@ -71,6 +71,49 @@ describe('DataSteward CI evidence', () => {
       ),
     ).toThrow();
   });
+  it('rejects raw sample rows inside observations without exposing their values', () => {
+    const sampleValue = 'synthetic-private-row-4821';
+    const invalid = {
+      ...item,
+      observation: { ...item, sampleRows: [{ customer: sampleValue }] },
+    };
+    let error = '';
+    try {
+      assess([invalid]);
+    } catch (caught) {
+      error = String(caught);
+    }
+    expect(error).toContain('Invalid DataSteward CI evidence summary');
+    expect(error).not.toContain(sampleValue);
+  });
+  it('rejects payloads beside the evidence list without exposing their values', () => {
+    const sampleValue = 'synthetic-private-payload-9274';
+    let error = '';
+    try {
+      assessDataStewardCi(
+        { scope, finding, complete: true, evidence: [item], payload: { rows: [sampleValue] } },
+        scope,
+      );
+    } catch (caught) {
+      error = String(caught);
+    }
+    expect(error).toContain('Invalid DataSteward CI evidence summary');
+    expect(error).not.toContain(sampleValue);
+  });
+  it('rejects mixed valid and invalid observations atomically without leaking row values', () => {
+    const sampleValue = 'synthetic-private-mixed-row-3158';
+    let error = '';
+    try {
+      assess([
+        item,
+        { ...item, findingId: 'other', observation: { rows: [{ secret: sampleValue }] } },
+      ]);
+    } catch (caught) {
+      error = String(caught);
+    }
+    expect(error).toContain('Invalid DataSteward CI evidence summary');
+    expect(error).not.toContain(sampleValue);
+  });
   it('rejects a static tool baseline without CI evidence', () => {
     expect(() =>
       assessDataStewardCi(
@@ -88,13 +131,27 @@ describe('DataSteward CI evidence', () => {
     for (const [evidence, complete, text] of [
       [[], true, 'No CI evidence'],
       [[], false, 'unknown'],
-      [[{ ...item, findingId: 'other' }], true, 'none reproduces'],
+      [[{ ...item, findingId: 'other' }], true, 'none of the available records reproduces'],
       [[item], false, 'snapshot is incomplete'],
     ] as const) {
       const result = assess([...evidence], complete);
       expect(result.card).toContain(text);
       expect(result.summary).toContain(text);
     }
+  });
+  it('matches failed checks for this finding and ignores unrelated failed checks', () => {
+    const result = assess([
+      { ...item, evidenceRef: 'matching-failure' },
+      { ...item, findingId: 'other', evidenceRef: 'unrelated-failure' },
+    ]);
+    expect(result).toMatchObject({
+      evidenceLevel: 'test_reproduced',
+      evidenceRefs: ['matching-failure'],
+    });
+    expect(result.card).toContain('Matching CI evidence supports this finding.');
+    expect(result.summary).toContain('Matching CI evidence supports this finding.');
+    expect(result.card).not.toContain('unrelated-failure');
+    expect(result.summary).not.toContain('unrelated-failure');
   });
 });
 

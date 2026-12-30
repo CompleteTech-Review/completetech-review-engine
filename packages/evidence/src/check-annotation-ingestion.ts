@@ -71,6 +71,114 @@ function sameScope(a: AnnotationScope, b: AnnotationScope): boolean {
   );
 }
 
+function captureScope(scope: AnnotationScope): AnnotationScope {
+  if (!scope || typeof scope !== 'object') throw new NormalizationError('invalid_provenance');
+  const captured = {
+    installationId: scope.installationId,
+    repositoryId: scope.repositoryId,
+    headSha: scope.headSha,
+  };
+  validateScope(captured);
+  return Object.freeze(captured);
+}
+
+function snapshotUploads(
+  scope: AnnotationScope,
+  uploads: readonly AnnotationUpload[],
+): { readonly uploads: readonly AnnotationUpload[]; readonly totalResults: number } {
+  if (!Array.isArray(uploads) || uploads.length > MAX_UPLOADS)
+    throw new NormalizationError('invalid_input');
+  let totalResults = 0;
+  const capturedUploads: AnnotationUpload[] = [];
+  for (const upload of uploads) {
+    if (!upload || typeof upload !== 'object') throw new NormalizationError('invalid_provenance');
+    const uploadScope = captureScope(upload);
+    if (!sameScope(scope, uploadScope)) throw new NormalizationError('invalid_provenance');
+    const evidence = upload.evidence;
+    if (!evidence || evidence.format !== 'sarif-2.1.0' || !Array.isArray(evidence.results))
+      throw new NormalizationError('invalid_provenance');
+    const rawUnrelated = upload.unrelatedCheckRuns;
+    let unrelatedCheckRuns:
+      readonly { readonly appId: number; readonly checkRunId: number }[] | undefined;
+    if (rawUnrelated !== undefined) {
+      if (!Array.isArray(rawUnrelated) || rawUnrelated.length > MAX_RUNS)
+        throw new NormalizationError('invalid_provenance');
+      unrelatedCheckRuns = Object.freeze(
+        rawUnrelated.map((run) => {
+          if (
+            !run ||
+            typeof run !== 'object' ||
+            !Number.isSafeInteger(run.appId) ||
+            run.appId < 1 ||
+            !Number.isSafeInteger(run.checkRunId) ||
+            run.checkRunId < 1
+          )
+            throw new NormalizationError('invalid_provenance');
+          return Object.freeze({ appId: run.appId, checkRunId: run.checkRunId });
+        }),
+      );
+    }
+    totalResults += evidence.results.length;
+    if (totalResults > MAX_RESULTS) throw new NormalizationError('size_limit');
+    const results = evidence.results.map((result: NormalizedSarifResult) => {
+      if (
+        !result ||
+        typeof result !== 'object' ||
+        typeof result.path !== 'string' ||
+        typeof result.message !== 'string' ||
+        !Number.isSafeInteger(result.startLine) ||
+        !Number.isSafeInteger(result.endLine) ||
+        !['high', 'medium', 'low', 'info'].includes(result.severity)
+      )
+        throw new NormalizationError('invalid_input');
+      return Object.freeze({
+        ruleId: result.ruleId,
+        message: result.message,
+        severity: result.severity,
+        path: result.path,
+        startLine: result.startLine,
+        endLine: result.endLine,
+      });
+    });
+    const tool = evidence.tool
+      ? Object.freeze({ name: evidence.tool.name, version: evidence.tool.version })
+      : evidence.tool;
+    capturedUploads.push(
+      Object.freeze({
+        installationId: scope.installationId,
+        repositoryId: scope.repositoryId,
+        headSha: scope.headSha,
+        evidence: Object.freeze({
+          format: evidence.format,
+          source: evidence.source,
+          evidenceLevel: evidence.evidenceLevel,
+          tier: evidence.tier,
+          tool,
+          results: Object.freeze(results),
+        }),
+        ...(unrelatedCheckRuns !== undefined ? { unrelatedCheckRuns } : {}),
+      }),
+    );
+  }
+  return { uploads: Object.freeze(capturedUploads), totalResults };
+}
+
+function detachAnnotations(annotations: readonly unknown[]): {
+  readonly annotations: readonly unknown[];
+  readonly bytes: number;
+} {
+  let serialized: string;
+  try {
+    serialized = JSON.stringify(annotations);
+  } catch {
+    throw new NormalizationError('invalid_input');
+  }
+  if (typeof serialized !== 'string') throw new NormalizationError('invalid_input');
+  const bytes = Buffer.byteLength(serialized);
+  if (bytes > 2 * 1024 * 1024) throw new NormalizationError('size_limit');
+  return { annotations: Object.freeze(JSON.parse(serialized) as unknown[]), bytes };
+}
+
 function key(result: NormalizedSarifResult): string {
   return JSON.stringify([
     result.path,
@@ -93,61 +201,23 @@ export function reconcileCheckAnnotations(
     !snapshot ||
     snapshot.complete !== true ||
     !Array.isArray(snapshot.runs) ||
-    !Array.isArray(snapshot.uploads) ||
-    snapshot.runs.length > MAX_RUNS ||
-    snapshot.uploads.length > MAX_UPLOADS
+    snapshot.runs.length > MAX_RUNS
   )
     throw new NormalizationError('invalid_input');
-  validateScope(snapshot.scope);
-  let total = 0;
-  for (const upload of snapshot.uploads) {
-    validateScope(upload);
-    if (
-      !sameScope(snapshot.scope, upload) ||
-      !upload.evidence ||
-      upload.evidence.format !== 'sarif-2.1.0' ||
-      !Array.isArray(upload.evidence.results)
-    )
-      throw new NormalizationError('invalid_provenance');
-    if (
-      upload.unrelatedCheckRuns !== undefined &&
-      (!Array.isArray(upload.unrelatedCheckRuns) ||
-        upload.unrelatedCheckRuns.length > MAX_RUNS ||
-        upload.unrelatedCheckRuns.some(
-          (run: { readonly appId: number; readonly checkRunId: number }) =>
-            !run ||
-            !Number.isSafeInteger(run.appId) ||
-            run.appId < 1 ||
-            !Number.isSafeInteger(run.checkRunId) ||
-            run.checkRunId < 1,
-        ))
-    )
-      throw new NormalizationError('invalid_provenance');
-    total += upload.evidence.results.length;
-    if (total > MAX_RESULTS) throw new NormalizationError('size_limit');
-    for (const result of upload.evidence.results) {
-      if (
-        !result ||
-        typeof result.path !== 'string' ||
-        typeof result.message !== 'string' ||
-        !Number.isSafeInteger(result.startLine) ||
-        !Number.isSafeInteger(result.endLine) ||
-        !['high', 'medium', 'low', 'info'].includes(result.severity)
-      )
-        throw new NormalizationError('invalid_input');
-    }
-  }
+  const scope = captureScope(snapshot.scope);
+  const { uploads, totalResults } = snapshotUploads(scope, snapshot.uploads);
+  let total = totalResults;
   const runIds = new Set<string>();
   const entries = snapshot.runs.map((run) => {
     validateScope(run);
-    if (!sameScope(snapshot.scope, run)) throw new NormalizationError('invalid_provenance');
+    if (!sameScope(scope, run)) throw new NormalizationError('invalid_provenance');
     const normalized = normalizeCheckAnnotations(run.annotations, run.provenance);
     const runId = `${normalized.checkRun.appId}:${normalized.checkRun.checkRunId}`;
     if (runIds.has(runId)) throw new NormalizationError('invalid_input');
     runIds.add(runId);
     total += normalized.evidence.results.length;
     if (total > MAX_RESULTS) throw new NormalizationError('size_limit');
-    const ambiguousUpload = snapshot.uploads.some(
+    const ambiguousUpload = uploads.some(
       (upload) =>
         !upload.unrelatedCheckRuns?.some(
           (candidate) =>
@@ -202,6 +272,12 @@ export interface CheckAnnotationReader {
   >;
 }
 
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException('The operation was aborted', 'AbortError');
+  }
+}
+
 /**
  * Reads known runs and reconciles them with a caller-provided upload snapshot.
  * The caller authorizes scope and IDs, resolves trusted tool provenance, and must
@@ -219,51 +295,79 @@ export async function ingestCheckAnnotations(
   },
   signal?: AbortSignal,
 ): Promise<readonly ReconciledCheckAnnotations[]> {
+  throwIfAborted(signal);
   if (!input) throw new NormalizationError('invalid_input');
-  validateScope(input.scope);
+  const scope = captureScope(input.scope);
   if (
     input.complete !== true ||
     !Array.isArray(input.checkRunIds) ||
     input.checkRunIds.length > MAX_RUNS ||
-    new Set(input.checkRunIds).size !== input.checkRunIds.length ||
-    input.checkRunIds.some((id) => !Number.isSafeInteger(id) || id < 1) ||
     !input.reader ||
     typeof input.reader.readAnnotations !== 'function' ||
     typeof input.toolProvenance !== 'function'
   )
     throw new NormalizationError('invalid_input');
+  const checkRunIds = Object.freeze([...input.checkRunIds]);
+  if (
+    new Set(checkRunIds).size !== checkRunIds.length ||
+    checkRunIds.some((id) => !Number.isSafeInteger(id) || id < 1)
+  )
+    throw new NormalizationError('invalid_input');
+  const reader = input.reader;
+  const readAnnotations = reader.readAnnotations;
+  const toolProvenance = input.toolProvenance;
+  const { uploads } = snapshotUploads(scope, input.uploads);
   const runs: CheckAnnotationRun[] = [];
   let totalAnnotations = 0;
   let totalBytes = 0;
-  for (const id of input.checkRunIds) {
-    const read = await input.reader.readAnnotations(id, input.scope.headSha, signal);
+  for (const id of checkRunIds) {
+    throwIfAborted(signal);
+    const read = await readAnnotations.call(reader, id, scope.headSha, signal);
+    throwIfAborted(signal);
+    if (!read || typeof read !== 'object') throw new NormalizationError('invalid_provenance');
+    const readScope = captureScope(read);
+    const readAppId = read.appId;
+    const readCheckRunId = read.checkRunId;
     if (
-      !read ||
-      !sameScope(input.scope, read) ||
-      read.checkRunId !== id ||
-      !Number.isSafeInteger(read.appId) ||
-      read.appId < 1
+      !sameScope(scope, readScope) ||
+      readCheckRunId !== id ||
+      !Number.isSafeInteger(readAppId) ||
+      readAppId < 1
     )
       throw new NormalizationError('invalid_provenance');
-    if (!Array.isArray(read.annotations)) throw new NormalizationError('invalid_input');
-    totalAnnotations += read.annotations.length;
+    const rawAnnotations = read.annotations;
+    if (!Array.isArray(rawAnnotations)) throw new NormalizationError('invalid_input');
+    totalAnnotations += rawAnnotations.length;
     if (totalAnnotations > MAX_RESULTS) throw new NormalizationError('size_limit');
-    try {
-      totalBytes += Buffer.byteLength(JSON.stringify(read.annotations));
-    } catch {
-      throw new NormalizationError('invalid_input');
-    }
+    const detached = detachAnnotations(rawAnnotations);
+    totalBytes += detached.bytes;
     if (totalBytes > 2 * 1024 * 1024) throw new NormalizationError('size_limit');
-    runs.push({
-      ...input.scope,
-      annotations: read.annotations,
-      provenance: { ...input.toolProvenance(read.appId, id), appId: read.appId, checkRunId: id },
+    const rawProvenance = toolProvenance(readAppId, id);
+    throwIfAborted(signal);
+    const provenance: CheckRunProvenance = Object.freeze({
+      toolName: rawProvenance.toolName,
+      toolVersion: rawProvenance.toolVersion,
+      tier: rawProvenance.tier,
+      appId: readAppId,
+      checkRunId: id,
     });
+    runs.push(
+      Object.freeze({
+        installationId: scope.installationId,
+        repositoryId: scope.repositoryId,
+        headSha: scope.headSha,
+        annotations: detached.annotations,
+        provenance,
+      }),
+    );
   }
-  return reconcileCheckAnnotations({
-    scope: input.scope,
-    complete: input.complete,
+  throwIfAborted(signal);
+  const reconciled = reconcileCheckAnnotations({
+    scope,
+    complete: true,
     runs,
-    uploads: input.uploads,
+    uploads,
   });
+  throwIfAborted(signal);
+  return reconciled;
 }

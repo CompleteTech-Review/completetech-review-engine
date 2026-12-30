@@ -132,4 +132,158 @@ describe('APIShield CI evidence evaluation', () => {
       'This evaluation raises a finding’s level only when matching CI evidence shows a failure.',
     );
   });
+
+  it.each([' ', '   ', '\t', '\n', '\r\n', '\u00a0', '\u2003'])(
+    'rejects whitespace-only IDs (%j) for finding, evidence, and non-null match links',
+    (blank) => {
+      expect(() =>
+        evaluateApiShieldCi({
+          scope,
+          complete: true,
+          findings: [{ id: blank, evidenceLevel: 'static_tool' }],
+          evidence: [],
+        }),
+      ).toThrow();
+      expect(() =>
+        evaluateApiShieldCi({
+          scope,
+          complete: true,
+          findings: [finding],
+          evidence: [{ ...evidence, id: blank }],
+        }),
+      ).toThrow();
+      expect(() =>
+        evaluateApiShieldCi({
+          scope,
+          complete: true,
+          findings: [finding],
+          evidence: [{ ...evidence, matchedFindingId: blank }],
+        }),
+      ).toThrow();
+    },
+  );
+
+  it('preserves length bounds for IDs', () => {
+    const maxId = 'x'.repeat(200);
+    expect(
+      evaluateApiShieldCi({
+        scope,
+        complete: true,
+        findings: [{ id: maxId, evidenceLevel: 'static_tool' }],
+        evidence: [{ ...evidence, id: maxId, matchedFindingId: maxId }],
+      }).findings[0],
+    ).toEqual({
+      id: maxId,
+      evidenceLevel: 'test_reproduced',
+      card: 'Matching CI evidence is available for this finding.',
+    });
+    for (const invalid of ['', 'x'.repeat(201)]) {
+      expect(() =>
+        evaluateApiShieldCi({
+          scope,
+          complete: true,
+          findings: [{ id: invalid, evidenceLevel: 'static_tool' }],
+          evidence: [],
+        }),
+      ).toThrow();
+      expect(() =>
+        evaluateApiShieldCi({
+          scope,
+          complete: true,
+          findings: [finding],
+          evidence: [{ ...evidence, id: invalid }],
+        }),
+      ).toThrow();
+      expect(() =>
+        evaluateApiShieldCi({
+          scope,
+          complete: true,
+          findings: [finding],
+          evidence: [{ ...evidence, matchedFindingId: invalid }],
+        }),
+      ).toThrow();
+    }
+  });
+
+  it('preserves opaque padded IDs without trimming or normalizing', () => {
+    const padded = '  finding-1  ';
+    const matched = evaluateApiShieldCi({
+      scope,
+      complete: true,
+      findings: [{ id: padded, evidenceLevel: 'static_tool' }],
+      evidence: [{ ...evidence, id: '  evidence-1  ', matchedFindingId: padded }],
+    });
+    expect(matched.findings[0]).toEqual({
+      id: padded,
+      evidenceLevel: 'test_reproduced',
+      card: 'Matching CI evidence is available for this finding.',
+    });
+  });
+
+  it.each([
+    [' finding-1 ', 'finding-1'],
+    ['finding-1 ', 'finding-1'],
+    [' finding-1', ' finding-1 '],
+  ])('does not match differently padded opaque IDs (%j vs %j)', (findingId, matchedFindingId) => {
+    const result = evaluateApiShieldCi({
+      scope,
+      complete: true,
+      findings: [{ id: findingId, evidenceLevel: 'static_tool' }],
+      evidence: [{ ...evidence, matchedFindingId }],
+    });
+    expect(result.findings[0]).toEqual({
+      id: findingId,
+      evidenceLevel: 'static_tool',
+      card: 'No matching CI evidence for this finding.',
+    });
+    expect(result.summary).toContain('matches none of the supplied findings');
+  });
+
+  it('rejects a mixed snapshot with one invalid record and an unlinked record', () => {
+    expect(() =>
+      evaluateApiShieldCi({
+        scope,
+        complete: true,
+        findings: [finding],
+        evidence: [
+          { ...evidence, id: 'unlinked', matchedFindingId: null },
+          { ...evidence, id: 'invalid-link', matchedFindingId: '   ' },
+        ],
+      }),
+    ).toThrow();
+    const unlinkedOnly = evaluateApiShieldCi({
+      scope,
+      complete: true,
+      findings: [finding],
+      evidence: [{ ...evidence, id: 'unlinked', matchedFindingId: null }],
+    });
+    expect(unlinkedOnly.findings[0]?.evidenceLevel).toBe('static_tool');
+    expect(unlinkedOnly.findings[0]?.card).toBe('No matching CI evidence for this finding.');
+    expect(unlinkedOnly.summary).toContain('matches none of the supplied findings');
+  });
+
+  it('promotes only the intended finding for a failed contract test', () => {
+    const other = { id: 'finding-2', evidenceLevel: 'static_tool' as const };
+    const result = evaluateApiShieldCi({
+      scope,
+      complete: true,
+      findings: [finding, other],
+      evidence: [
+        { ...evidence, id: 'pact-fail', tool: 'pact', source: 'test', outcome: 'failed' },
+        { ...evidence, id: 'unlinked', matchedFindingId: null },
+      ],
+    });
+    expect(result.findings).toEqual([
+      {
+        id: 'finding-1',
+        evidenceLevel: 'test_reproduced',
+        card: 'Matching CI evidence is available for this finding.',
+      },
+      {
+        id: 'finding-2',
+        evidenceLevel: 'static_tool',
+        card: 'No matching CI evidence for this finding.',
+      },
+    ]);
+  });
 });

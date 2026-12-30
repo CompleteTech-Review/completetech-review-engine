@@ -30,8 +30,15 @@ const inputSchema = z.strictObject({
  * establish each finding association. This does not authenticate or ingest CI.
  */
 export function assessDataStewardCi(input: unknown, reviewScope: unknown) {
-  const { scope, finding, complete, evidence } = inputSchema.parse(input);
-  const review = scopeSchema.parse(reviewScope);
+  let parsedInput: z.infer<typeof inputSchema>;
+  let review: z.infer<typeof scopeSchema>;
+  try {
+    parsedInput = inputSchema.parse(input);
+    review = scopeSchema.parse(reviewScope);
+  } catch {
+    throw new Error('Invalid DataSteward CI evidence summary');
+  }
+  const { scope, finding, complete, evidence } = parsedInput;
   const matchesScope = (item: z.infer<typeof scopeSchema>) =>
     item.installationId === scope.installationId &&
     item.repositoryId === scope.repositoryId &&
@@ -58,7 +65,7 @@ export function assessDataStewardCi(input: unknown, reviewScope: unknown) {
         : 'CI evidence availability is unknown.'
       : matched.length
         ? 'Matching CI evidence supports this finding.'
-        : 'CI evidence is available, but none reproduces this finding.') +
+        : 'CI evidence is available, but none of the available records reproduces this finding.') +
     (complete ? '' : ' The snapshot is incomplete.');
   return {
     evidenceLevel,

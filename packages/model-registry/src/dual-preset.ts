@@ -20,6 +20,7 @@ interface SmokeInput {
     input: { title: string; diff: string };
   }) => Promise<{ finding: string; vote: Vote }>;
   completionOrder?: readonly Tier[];
+  executionMode?: 'sequential' | 'concurrent';
 }
 
 /** Offline fixture runner, not an authorization or production execution boundary. */
@@ -58,6 +59,9 @@ export async function runIndependentDualSmoke(input: SmokeInput) {
   const order: readonly Tier[] = [...(input.completionOrder ?? ['deep', 'verifier'])];
   if (order.length !== 2 || !order.includes('deep') || !order.includes('verifier'))
     throw new Error('Invalid completion order');
+  const executionMode = input.executionMode ?? 'sequential';
+  if (executionMode !== 'sequential' && executionMode !== 'concurrent')
+    throw new Error('Invalid execution mode');
   const checkSelections = () => {
     const selected = input.select();
     if (
@@ -90,16 +94,50 @@ export async function runIndependentDualSmoke(input: SmokeInput) {
   };
   const pr = { title: input.pr.title, diff: input.pr.diff };
   const results = new Map<Tier, { vote: Vote } | null>();
-  for (const tier of ['deep', 'verifier'] as const) {
-    const current = tier === 'deep' ? initial : checkSelections();
+  if (executionMode === 'concurrent') {
+    const branches = ['deep', 'verifier'] as const;
+    const runTurn = (tier: Tier) => {
+      try {
+        return Promise.resolve(input.turn({ tier, input: { ...pr } })).then((value) => ({
+          raw: value,
+          vote: value.vote,
+        }));
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    };
+    const settled = await Promise.allSettled(branches.map((tier) => runTurn(tier)));
+    const current = checkSelections();
     if (JSON.stringify(initial) !== JSON.stringify(current))
       throw new Error('Selections changed during smoke run');
-    try {
-      const { vote } = await input.turn({ tier, input: { ...pr } });
-      results.set(tier, { vote });
-    } catch {
-      results.set(tier, null);
+    const [deepResult, verifierResult] = settled;
+    if (
+      deepResult?.status === 'fulfilled' &&
+      verifierResult?.status === 'fulfilled' &&
+      deepResult.value.raw !== null &&
+      typeof deepResult.value.raw === 'object' &&
+      deepResult.value.raw === verifierResult.value.raw
+    )
+      throw new Error('Shared result object is not allowed in concurrent mode');
+    for (const [index, tier] of branches.entries()) {
+      const outcome = settled[index];
+      results.set(tier, outcome?.status === 'fulfilled' ? { vote: outcome.value.vote } : null);
     }
+  } else {
+    for (const tier of ['deep', 'verifier'] as const) {
+      const current = tier === 'deep' ? initial : checkSelections();
+      if (JSON.stringify(initial) !== JSON.stringify(current))
+        throw new Error('Selections changed during smoke run');
+      try {
+        const { vote } = await input.turn({ tier, input: { ...pr } });
+        results.set(tier, { vote });
+      } catch {
+        results.set(tier, null);
+      }
+    }
+    const current = checkSelections();
+    if (JSON.stringify(initial) !== JSON.stringify(current))
+      throw new Error('Selections changed during smoke run');
   }
   for (const tier of order)
     ledger.records.push({ nodeId: tier, status: results.get(tier) ? 'succeeded' : 'failed' });

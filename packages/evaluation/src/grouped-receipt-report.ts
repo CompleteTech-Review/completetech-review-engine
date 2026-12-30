@@ -55,8 +55,7 @@ export function groupedReceiptReport(inputs: readonly GroupedReceiptInput[]): Gr
     string,
     {
       corpusDigest: string;
-      configuration: RecordedEvaluationConfiguration;
-      configurationDigests: Set<string>;
+      configurationsByDigest: Map<string, RecordedEvaluationConfiguration>;
       completedRuns: number;
       completedCases: number;
       results: EvaluationReceipt['results'][number][];
@@ -73,9 +72,12 @@ export function groupedReceiptReport(inputs: readonly GroupedReceiptInput[]): Gr
     const hash = /^[0-9a-f]{64}$/;
     if (
       c.mode !== 'recorded-reference-v1' ||
-      !['agent', 'agentVersion', 'preset', 'presetVersion', 'model', 'modelVersion'].every((k) =>
-        ref.test(c[k as keyof RecordedEvaluationConfiguration] as string),
-      ) ||
+      !(
+        ['agent', 'agentVersion', 'preset', 'presetVersion', 'model', 'modelVersion'] as const
+      ).every((k) => {
+        const value: unknown = c[k];
+        return typeof value === 'string' && ref.test(value);
+      }) ||
       !Number.isSafeInteger(c.perCaseTimeoutMs) ||
       c.perCaseTimeoutMs < 1 ||
       c.perCaseTimeoutMs > 10000 ||
@@ -141,8 +143,7 @@ export function groupedReceiptReport(inputs: readonly GroupedReceiptInput[]): Gr
     if (!group) {
       group = {
         corpusDigest: r.corpusDigest,
-        configuration: c,
-        configurationDigests: new Set(),
+        configurationsByDigest: new Map(),
         completedRuns: 0,
         completedCases: 0,
         results: [],
@@ -150,7 +151,7 @@ export function groupedReceiptReport(inputs: readonly GroupedReceiptInput[]): Gr
       };
       groups.set(key, group);
     }
-    group.configurationDigests.add(r.configurationDigest);
+    group.configurationsByDigest.set(r.configurationDigest, c);
     if (r.outcome.status === 'completed') {
       group.completedRuns++;
       group.completedCases += ordered.length;
@@ -162,6 +163,9 @@ export function groupedReceiptReport(inputs: readonly GroupedReceiptInput[]): Gr
     groups: [...groups.entries()]
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([, g]) => {
+        const configurationDigests = [...g.configurationsByDigest.keys()].sort();
+        const representativeDigest = configurationDigests[0];
+        if (representativeDigest === undefined) throw new Error('Empty report group');
         const sum = (
           key:
             | 'truePositives'
@@ -180,11 +184,14 @@ export function groupedReceiptReport(inputs: readonly GroupedReceiptInput[]): Gr
           falseBlocks = g.results.filter((r) => r.falseBlock).length;
         return {
           corpusDigest: g.corpusDigest,
-          configuration: g.configuration,
-          configurationDigests: [...g.configurationDigests].sort(),
+          // The smallest validated digest defines the representative timeout configuration.
+          configuration: g.configurationsByDigest.get(representativeDigest)!,
+          configurationDigests,
           completedRuns: g.completedRuns,
           completedCases: g.completedCases,
-          incompleteRuns: g.incompleteRuns.sort((a, b) => a.runId.localeCompare(b.runId)),
+          incompleteRuns: g.incompleteRuns.sort((a, b) =>
+            a.runId < b.runId ? -1 : a.runId > b.runId ? 1 : 0,
+          ),
           metrics: g.completedCases
             ? {
                 truePositives: tp,

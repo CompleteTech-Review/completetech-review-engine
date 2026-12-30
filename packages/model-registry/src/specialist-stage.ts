@@ -71,6 +71,8 @@ export interface TrustedSpecialistStageBinding {
 export interface SpecialistStageDependencies {
   readonly reader: TrustedSharedContextReader;
   readonly repository: SharedPrContextArtifactRepository;
+  /** Optional server-composed loader forwarded to consumeSharedPrContext on first artifact creation. */
+  readonly requirementsLoader?: Parameters<typeof consumeSharedPrContext>[4];
   readonly runtime: Pick<RegistryRuntime, 'invoke'>;
   /** Trusted model-specific upper bound for the complete request, including schema and framing. */
   readonly preflightInputTokens: (
@@ -184,6 +186,7 @@ export async function executeSpecialistStage(
             budgetBytes: b.contextBudgetBytes,
           },
           controller.signal,
+          deps.requirementsLoader,
         );
         active();
         if (
@@ -227,21 +230,40 @@ export async function executeSpecialistStage(
           controller.signal,
         );
         active();
+        const finishReason = response.finishReason;
+        const rawOutput = response.output;
+        const rawUsage = response.usage;
         if (
-          response.finishReason !== 'stop' ||
-          !response.output ||
-          !Array.isArray(response.output.findings) ||
-          response.output.findings.length > 1000 ||
-          !Number.isSafeInteger(response.usage?.inputTokens) ||
-          response.usage.inputTokens < 0 ||
-          response.usage.inputTokens > b.maxInputTokens ||
-          response.usage.inputTokens > tokens ||
-          !Number.isSafeInteger(response.usage?.outputTokens) ||
-          response.usage.outputTokens < 0 ||
-          response.usage.outputTokens > b.maxOutputTokens
+          finishReason !== 'stop' ||
+          !rawOutput ||
+          typeof rawOutput !== 'object' ||
+          !rawUsage ||
+          typeof rawUsage !== 'object'
         )
           throw invalid;
-        const checkedOutput = envelope.safeParse(response.output);
+        const rawFindings = rawOutput.findings;
+        if (!Array.isArray(rawFindings)) throw invalid;
+        const findingCount = rawFindings.length;
+        const inputTokens = rawUsage.inputTokens;
+        const outputTokens = rawUsage.outputTokens;
+        if (
+          !Number.isSafeInteger(findingCount) ||
+          findingCount < 0 ||
+          findingCount > 1000 ||
+          !Number.isSafeInteger(inputTokens) ||
+          inputTokens < 0 ||
+          inputTokens > b.maxInputTokens ||
+          inputTokens > tokens ||
+          !Number.isSafeInteger(outputTokens) ||
+          outputTokens < 0 ||
+          outputTokens > b.maxOutputTokens
+        )
+          throw invalid;
+        const findingsSnapshot = new Array<unknown>(findingCount);
+        for (let index = 0; index < findingCount; index += 1) {
+          findingsSnapshot[index] = rawFindings[index];
+        }
+        const checkedOutput = envelope.safeParse({ findings: findingsSnapshot });
         if (!checkedOutput.success) throw invalid;
         const findings: Finding[] = [];
         const ids = new Set<string>();
@@ -263,10 +285,7 @@ export async function executeSpecialistStage(
         return {
           status: 'completed',
           findings,
-          usage: {
-            inputTokens: response.usage.inputTokens,
-            outputTokens: response.usage.outputTokens,
-          },
+          usage: { inputTokens, outputTokens },
         };
       })(),
     ]);

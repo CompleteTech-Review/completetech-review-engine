@@ -1,0 +1,5 @@
+# ShipReady head revalidation
+
+`assessRequiredChecksWithHeadRevalidation` is an internal opt-in composition for an already authorized pull request binding. Its injected binding reader independently returns the current installation, repository, base branch and head. The composition validates and compares that observation before starting the existing rules and check readers, then observes it again after both readers settle. A malformed or mismatched observation, or a rejected read, returns the existing `{ status: 'unknown', checks: [] }` shape. Stable observations retain the existing requirement provenance and passed, pending or missing classifications.
+
+The second observation narrows the window in which a push or base branch change can make the collected data stale. A head or base change immediately after that observation remains possible; this is not an atomic GitHub snapshot and does not eliminate the final race. The caller remains responsible for authorization and any later action. The tests use synthetic readers only. They do not call GitHub, add endpoints, publish checks or prove live reader authorization, visibility, or API behavior.

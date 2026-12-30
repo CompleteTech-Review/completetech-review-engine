@@ -51,3 +51,56 @@ export function assessTrustKeeperCi(
       : 'Matching CI evidence reproduced this finding.';
   return { evidenceLevel: levels[rank]!, card: message, summary: message };
 }
+
+const snapshotSchema = z.strictObject({
+  scope: scopeSchema,
+  findings: z.array(findingSchema).max(1000),
+  evidence: z.array(evidenceSchema).max(10000),
+  complete: z.boolean(),
+});
+
+/**
+ * Assess a trusted snapshot. Completeness and provenance are caller assertions;
+ * this function only uses observations in the admitted scope and above Tier 0.
+ */
+export function assessTrustKeeperCiSnapshot(input: unknown) {
+  const { scope, findings, evidence, complete } = snapshotSchema.parse(input);
+  if (new Set(findings.map((finding) => finding.id)).size !== findings.length)
+    throw new Error('Duplicate TrustKeeper finding');
+  for (const finding of findings) {
+    if (finding.headSha !== scope.headSha) throw new Error('Finding head does not match scope');
+  }
+
+  const currentEvidence = evidence.filter(
+    (item) =>
+      item.installationId === scope.installationId &&
+      item.repositoryId === scope.repositoryId &&
+      item.headSha === scope.headSha &&
+      item.tier > 0,
+  );
+  const assessed = findings.map((finding) => {
+    const result = assessTrustKeeperCi(scope, finding, currentEvidence);
+    const reproduced = currentEvidence.some(
+      (item) => item.findingId === finding.id && item.outcome === 'reproduced',
+    );
+    const message = reproduced
+      ? 'Matching CI evidence reproduced this finding.'
+      : currentEvidence.length > 0
+        ? 'CI evidence is available, but none reproduces this finding.'
+        : complete
+          ? 'No CI evidence is available for this review.'
+          : 'CI evidence availability is unknown.';
+    return { id: finding.id, ...result, card: message, summary: message };
+  });
+
+  const summary =
+    currentEvidence.length > 0
+      ? assessed.some((item) => item.card === 'Matching CI evidence reproduced this finding.')
+        ? 'Matching CI evidence reproduced one or more findings.'
+        : 'CI evidence is available, but none reproduces these findings.'
+      : complete
+        ? 'No CI evidence is available for this review.'
+        : 'CI evidence availability is unknown.';
+
+  return { scope, findings: assessed, summary };
+}

@@ -1,0 +1,7 @@
+# ShipReady check snapshot composition
+
+`assessRequiredChecksFromReaders` composes the existing base branch rules projection and head check inventory with `assessRequiredChecks`. Its caller supplies an already authorized installation, repository, exact base branch and current head binding, plus injected readers. The helper captures those four binding fields before invoking either reader, passes `{ repositoryId, baseBranch }` to the rules reader and the captured head SHA to the inventory reader, then waits for both reads.
+
+Each fulfilled projection is passed through without reshaping, retaining every requirement and its ruleset ID and source provenance. A rejected read becomes `{ complete: false }`; the error value is discarded. The existing assessor checks source shapes and bindings and reports unknown whenever a source is incomplete or inconsistent. An inventory that was truncated or otherwise incomplete must be rejected by its reader; the helper cannot infer completeness from a projection that contains no completeness flag. Readers must never resolve partial results as complete.
+
+The head inventory reader's bounded pagination and API visibility determine what it can observe. Pagination is not an atomic snapshot, so the caller still establishes authorization, suitable visibility and head freshness. This helper performs no transport, permission check, merge authorization or publishing. It assesses required checks only and does not retrieve classic branch protection or other ruleset conditions.

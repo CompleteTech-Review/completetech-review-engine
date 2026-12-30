@@ -187,6 +187,14 @@ export { createSnapshotRetrieval } from './snapshot-retrieval.js';
 
 export { buildPipelineGuardPrompt } from './pipeline-guard-prompt.js';
 export { createMergeGroupCheckReporter } from './merge-group-check.js';
+export { MergeGroupPublicationUncertainError } from './merge-group-check.js';
+export {
+  createMergeGroupReuseCoordinator,
+  type CompletedMergeGroupSource,
+  type MergeGroupComparison,
+  type MergeGroupDelivery,
+  type MergeGroupReuseResult,
+} from './merge-group-reuse.js';
 
 export { evaluateDocSmithCi, type DocSmithCiInput } from './docsmith-ci.js';
 export { projectVisualGuardEvidence, type VisualGuardEvidence } from './visualguard-evidence.js';
@@ -267,7 +275,7 @@ export type {
   CreatedAgentCheck,
 } from './per-agent-check.js';
 
-export { assessPerfLensCi } from './perf-lens-ci.js';
+export { assessPerfLensCi, assessPerfLensComparison } from './perf-lens-ci.js';
 export { assessResilienceGuardCi } from './resilience-ci.js';
 export { executeOfflineLargePrReview, type OfflineLargePrSnapshot } from './large-pr-offline.js';
 
@@ -278,3 +286,11 @@ export {
   type WorkflowModelStepInput,
 } from './workflow-model-step.js';
 export { transformWorkflowContext } from './workflow-transform.js';
+export {
+  recheckStaleReviewDismissals,
+  type AuthorizedStaleReviewBinding,
+  type StaleReviewRecheckInput,
+  type StaleReviewRecheckObservation,
+  type StaleReviewRecheckResult,
+  type StaleReviewObservationReader,
+} from './stale-review-recheck.js';

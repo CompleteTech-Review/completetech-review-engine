@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-aria-name",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "mappings": {
+        "version": "access-first-baseline-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/name-required",
+            "findingType": "aria",
+            "wcag": ["1.3.1", "4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "rule": "aria/name-required",
+          "location": {
+            "path": "src/components/dialog.tsx",
+            "line": 18,
+            "column": 5,
+            "endLine": 18,
+            "endColumn": 24
+          }
+        }
+      ],
+      "expected": [
+        {
+          "rule": "aria/name-required",
+          "location": {
+            "path": "src/components/dialog.tsx",
+            "line": 18,
+            "column": 5,
+            "endLine": 18,
+            "endColumn": 24
+          },
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1", "4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "clean-report",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "mappings": { "version": "access-first-baseline-v1", "rules": [] },
+      "observations": [],
+      "expected": []
+    },
+    {
+      "id": "similar-rule-name",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "mappings": {
+        "version": "access-first-baseline-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/name-required",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "rule": "aria/name-recommended",
+          "location": { "path": "src/components/menu.tsx", "line": 7 }
+        }
+      ],
+      "expected": [
+        {
+          "rule": "aria/name-recommended",
+          "location": { "path": "src/components/menu.tsx", "line": 7 },
+          "mapping": "unmapped",
+          "wcag": [],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "changed-tool-version",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.2.0" },
+      "mappings": {
+        "version": "access-first-baseline-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "semantic/heading",
+            "findingType": "semantics",
+            "wcag": ["1.3.1"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "rule": "semantic/heading",
+          "location": { "path": "src/pages/home.tsx", "line": 12, "column": 3 }
+        }
+      ],
+      "expected": [
+        {
+          "rule": "semantic/heading",
+          "location": { "path": "src/pages/home.tsx", "line": 12, "column": 3 },
+          "mapping": "unmapped",
+          "wcag": [],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "seeded-semantics-multiple-criteria",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "mappings": {
+        "version": "access-first-baseline-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "semantic/heading-order",
+            "findingType": "semantics",
+            "wcag": ["1.3.1", "2.4.6"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "rule": "semantic/heading-order",
+          "location": { "path": "src/pages/settings.tsx", "line": 31, "column": 9 }
+        }
+      ],
+      "expected": [
+        {
+          "rule": "semantic/heading-order",
+          "location": { "path": "src/pages/settings.tsx", "line": 31, "column": 9 },
+          "mapping": "mapped",
+          "findingType": "semantics",
+          "wcag": ["1.3.1", "2.4.6"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    }
+  ]
+}

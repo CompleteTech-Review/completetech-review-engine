@@ -8,7 +8,7 @@ const scopeSchema = z.object({
 });
 const itemSchema = scopeSchema
   .extend({
-    fingerprint: z.string().min(1).max(512),
+    fingerprint: z.string().min(1).max(512).regex(/\S/u),
     tier: z.union([z.literal(1), z.literal(2)]),
     source: z.enum(['test', 'runtime']),
     reproduced: z.boolean(),
@@ -23,7 +23,7 @@ const snapshotSchema = z
   .strict();
 const findingSchema = z
   .object({
-    fingerprint: z.string().min(1).max(512),
+    fingerprint: z.string().min(1).max(512).regex(/\S/u),
     headSha: z.string().regex(/^[0-9a-f]{40}$/),
     evidenceLevel: EvidenceLevelSchema,
   })

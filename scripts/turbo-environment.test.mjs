@@ -557,6 +557,7 @@ test('external review inputs each change the review test cache key', () => {
       JSON.stringify({ name: '@ctr/review', scripts: { test: 'node -e ""' } }),
     );
     const paths = [
+      'fixtures/evidence/supply-artifact-correlation.json',
       'docs/examples/workflow-adversarial-v1.json',
       'fixtures/evaluation/scale-architect-baseline-v1/corpus.json',
       'fixtures/evaluation/supply-shield-baseline-v1/corpus.json',
@@ -1275,13 +1276,15 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     const target = join(workspace, 'packages/evidence');
     const fixture = 'fixtures/evaluation/locale-guard-baseline-v1/checkout-corrected.json';
     const resilience = 'fixtures/evaluation/resilience-guard-baseline-v1/corpus.json';
+    const apiShield = 'fixtures/evaluation/api-shield-baseline-v1/corpus.json';
+    const accessFirst = 'fixtures/evaluation/access-first-baseline-v1/corpus.json';
     const pipeline = 'fixtures/evaluation/pipeline-guard-baseline-v1/docker-seeded.json';
     const testPilot = 'fixtures/evaluation/test-pilot-baseline-v1/corpus.json';
-    mkdirSync(dirname(join(workspace, resilience)), { recursive: true });
-    mkdirSync(dirname(join(workspace, pipeline)), { recursive: true });
-    mkdirSync(dirname(join(workspace, testPilot)), { recursive: true });
+    const fixtures = [fixture, resilience, apiShield, accessFirst, pipeline, testPilot];
+    for (const file of fixtures) {
+      mkdirSync(dirname(join(workspace, file)), { recursive: true });
+    }
     mkdirSync(target, { recursive: true });
-    mkdirSync(dirname(join(workspace, fixture)), { recursive: true });
     const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
     writeFileSync(
       join(workspace, 'package.json'),
@@ -1289,7 +1292,7 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     );
     writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
     writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
-    for (const file of ['pnpm-lock.yaml', 'turbo.json', fixture, resilience, pipeline, testPilot]) {
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', ...fixtures]) {
       copyFileSync(join(root, file), join(workspace, file));
     }
     writeFileSync(
@@ -1298,7 +1301,7 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     );
     writeFileSync(
       join(target, 'probe.mjs'),
-      `import { readFileSync } from 'node:fs';\nfor (const fixture of ${JSON.stringify([fixture, resilience, pipeline, testPilot])}) {\n  JSON.parse(readFileSync(new URL('../../' + fixture, import.meta.url), 'utf8'));\n}\n`,
+      `import { readFileSync } from 'node:fs';\nfor (const fixture of ${JSON.stringify(fixtures)}) {\n  JSON.parse(readFileSync(new URL('../../' + fixture, import.meta.url), 'utf8'));\n}\n`,
     );
     for (const args of [
       ['init', '--quiet'],
@@ -1325,15 +1328,43 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     run(/cache hit/);
 
     const resiliencePath = join(workspace, resilience);
-    const corpus = JSON.parse(readFileSync(resiliencePath, 'utf8'));
-    const label = corpus.cases.find((item) => item.id === 'new-terminal').expected[0];
-    label.sources[0].line++;
-    writeFileSync(resiliencePath, JSON.stringify(corpus));
+    const resilienceCorpus = JSON.parse(readFileSync(resiliencePath, 'utf8'));
+    const resilienceLabel = resilienceCorpus.cases.find((item) => item.id === 'new-terminal')
+      .expected[0];
+    resilienceLabel.sources[0].line++;
+    writeFileSync(resiliencePath, JSON.stringify(resilienceCorpus));
     run(/cache miss/);
     run(/cache hit/);
     unlinkSync(resiliencePath);
     run(/cache miss/, 1);
     copyFileSync(join(root, resilience), resiliencePath);
+    run(/cache hit/);
+
+    const apiShieldPath = join(workspace, apiShield);
+    const apiShieldCorpus = JSON.parse(readFileSync(apiShieldPath, 'utf8'));
+    const apiShieldLabel = apiShieldCorpus.cases.find(
+      (item) => item.id === 'seeded-removed-post-retains-get',
+    ).expected[0];
+    apiShieldLabel.method = 'get';
+    writeFileSync(apiShieldPath, JSON.stringify(apiShieldCorpus));
+    run(/cache miss/);
+    run(/cache hit/);
+    unlinkSync(apiShieldPath);
+    run(/cache miss/, 1);
+    copyFileSync(join(root, apiShield), apiShieldPath);
+
+    const accessFirstPath = join(workspace, accessFirst);
+    const accessFirstCorpus = JSON.parse(readFileSync(accessFirstPath, 'utf8'));
+    const accessFirstLabel = accessFirstCorpus.cases.find((item) => item.id === 'seeded-aria-name')
+      .expected[0];
+    accessFirstLabel.location.line++;
+    writeFileSync(accessFirstPath, JSON.stringify(accessFirstCorpus));
+    run(/cache miss/);
+    run(/cache hit/);
+    unlinkSync(accessFirstPath);
+    run(/cache miss/, 1);
+    copyFileSync(join(root, accessFirst), accessFirstPath);
+    run(/cache hit/);
 
     const pipelinePath = join(workspace, pipeline);
     const pipelineCorpus = readFileSync(pipelinePath, 'utf8');
@@ -1341,7 +1372,9 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     run(/cache miss/);
     run(/cache hit/);
     unlinkSync(pipelinePath);
+    run(/cache miss/, 1);
     copyFileSync(join(root, pipeline), pipelinePath);
+    run(/cache hit/);
 
     const testPilotPath = join(workspace, testPilot);
     const testPilotCorpus = JSON.parse(readFileSync(testPilotPath, 'utf8'));
@@ -1350,6 +1383,57 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     run(/cache miss/);
     run(/cache hit/);
     unlinkSync(testPilotPath);
+    run(/cache miss/, 1);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
+test('planner test cache tracks the scoping corpus edit and deletion', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-planner-corpus-'));
+  try {
+    const target = join(workspace, 'packages/planner');
+    const corpus = 'fixtures/evaluation/scoping-v1/corpus.json';
+    mkdirSync(target, { recursive: true });
+    mkdirSync(dirname(join(workspace, corpus)), { recursive: true });
+    const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({ private: true, packageManager }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', corpus]) {
+      copyFileSync(join(root, file), join(workspace, file));
+    }
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/planner', scripts: { test: 'node probe.mjs' } }),
+    );
+    writeFileSync(
+      join(target, 'probe.mjs'),
+      `import { readFileSync } from 'node:fs';\nJSON.parse(readFileSync(new URL('../../${corpus}', import.meta.url), 'utf8'));\n`,
+    );
+    for (const args of [
+      ['init', '--quiet'],
+      ['add', '.'],
+    ]) {
+      const result = spawnSync('git', args, { cwd: workspace, encoding: 'utf8' });
+      assert.equal(result.status, 0, childMessage('fixture Git setup must succeed', result));
+    }
+    function run(expected, status = 0) {
+      const result = runTurbo(workspace, {}, ['--cache=local:rw'], '@ctr/planner');
+      assert.equal(result.status, status, childMessage('planner test task', result));
+      assert.match(result.stdout, expected, childMessage('planner test cache status', result));
+    }
+    const path = join(workspace, corpus);
+    const original = readFileSync(path, 'utf8');
+    run(/cache miss/);
+    run(/cache hit/);
+    writeFileSync(path, original + '\n');
+    run(/cache miss/);
+    run(/cache hit/);
+    unlinkSync(path);
     run(/cache miss/, 1);
   } finally {
     rmSync(workspace, { recursive: true, force: true });

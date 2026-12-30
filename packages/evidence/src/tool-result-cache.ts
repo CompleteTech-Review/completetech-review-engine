@@ -51,6 +51,9 @@ export class MemoryToolResultStore implements ToolResultStore {
   get bytesUsed(): number {
     return this.used;
   }
+  get byteBudget(): number {
+    return this.budget;
+  }
   private counter(toolId: string) {
     let value = this.counts.get(toolId);
     if (!value) {

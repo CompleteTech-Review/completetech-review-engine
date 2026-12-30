@@ -2,7 +2,7 @@ import { repositoryRelativePath } from './changed-lines.js';
 
 /** Maps already executed, caller-normalized static observations; it runs no tools. */
 export const ARIA_RULE_EVIDENCE_VERSION = '1.0.0';
-const LIMIT = 1000;
+export const ARIA_RULE_EVIDENCE_MAX_ITEMS = 1000;
 
 type FindingType = 'semantics' | 'aria';
 export interface AriaLocation {
@@ -92,9 +92,9 @@ export function mapAriaRuleEvidence(
     !mappings ||
     !versionIdentifier(mappings.version) ||
     !Array.isArray(mappings.rules) ||
-    mappings.rules.length > LIMIT ||
+    mappings.rules.length > ARIA_RULE_EVIDENCE_MAX_ITEMS ||
     !Array.isArray(observations) ||
-    observations.length > LIMIT
+    observations.length > ARIA_RULE_EVIDENCE_MAX_ITEMS
   )
     throw new Error('invalid normalized input');
   const index = new Map<string, AriaRuleMapping>();

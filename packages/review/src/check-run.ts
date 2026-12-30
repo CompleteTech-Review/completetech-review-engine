@@ -83,6 +83,15 @@ export interface CheckRunOutput {
   readonly text: string;
 }
 
+/** Compatible with `@ctr/github-app`'s `CheckRunAnnotation`. */
+export type CheckRunAnnotation = Readonly<{
+  path: string;
+  start_line: number;
+  end_line: number;
+  annotation_level: 'notice' | 'warning' | 'failure';
+  message: string;
+}>;
+
 export type CheckRunCreateRequest = Readonly<{
   name: typeof AGGREGATE_CHECK_NAME;
   head_sha: string;
@@ -117,6 +126,12 @@ export interface CheckRunWriter {
   create(request: CheckRunCreateRequest, signal?: AbortSignal): Promise<CheckRunRecord>;
   get(id: number, signal?: AbortSignal): Promise<CheckRunRecord>;
   update(id: number, request: CheckRunUpdateRequest, signal?: AbortSignal): Promise<CheckRunRecord>;
+  appendAnnotations?(
+    id: number,
+    output: CheckRunOutput,
+    annotations: readonly CheckRunAnnotation[],
+    signal?: AbortSignal,
+  ): Promise<void>;
 }
 
 export interface AggregateCheckOptions {
@@ -144,7 +159,11 @@ export interface AggregateCheckLifecycle {
   queue(signal?: AbortSignal): Promise<CheckRunRecord>;
   start(signal?: AbortSignal): Promise<CheckRunRecord>;
   complete(
-    payload: Readonly<{ runId: string; check: ComposedCheck }>,
+    payload: Readonly<{
+      runId: string;
+      check: ComposedCheck;
+      annotations?: readonly CheckRunAnnotation[];
+    }>,
     signal?: AbortSignal,
   ): Promise<CheckRunRecord>;
 }
@@ -225,6 +244,7 @@ export function createAggregateCheckLifecycle(
     to: CheckRunStatus,
     buildRequest: () => CheckRunCreateRequest | CheckRunUpdateRequest,
     signal: AbortSignal | undefined,
+    annotations: readonly CheckRunAnnotation[] = [],
   ): Promise<CheckRunRecord> {
     if (busy) throw new CheckRunLifecycleError('transition', 'a check run step is in flight');
     if (status === 'create_uncertain') {
@@ -246,15 +266,38 @@ export function createAggregateCheckLifecycle(
     busy = true;
     try {
       const request = buildRequest();
+      if (
+        request.status === 'completed' &&
+        annotations.length > 0 &&
+        typeof writer.appendAnnotations !== 'function'
+      ) {
+        throw new CheckRunLifecycleError(
+          'configuration',
+          'writer does not support appending annotations',
+        );
+      }
+      signal?.throwIfAborted();
       if (status !== 'unstarted') {
         const id = checkRunId!;
         verify(await writer.get(id, signal), status, id, null);
+        signal?.throwIfAborted();
       }
       try {
-        const response =
-          request.status === 'queued'
-            ? await writer.create(request, signal)
-            : await writer.update(checkRunId!, request, signal);
+        let response: CheckRunRecord;
+        if (request.status === 'queued') {
+          response = await writer.create(request, signal);
+        } else {
+          if (request.status === 'completed' && annotations.length > 0) {
+            await writer.appendAnnotations!(
+              checkRunId!,
+              { ...request.output },
+              annotations,
+              signal,
+            );
+            signal?.throwIfAborted();
+          }
+          response = await writer.update(checkRunId!, request, signal);
+        }
         const conclusion = request.status === 'completed' ? request.conclusion : null;
         const record = verify(response, to, checkRunId, conclusion);
         checkRunId = record.id;
@@ -311,6 +354,28 @@ export function createAggregateCheckLifecycle(
           new CheckRunLifecycleError('configuration', 'composed check does not match the run'),
         );
       }
+      if (payload?.annotations !== undefined && !Array.isArray(payload.annotations)) {
+        return Promise.reject(
+          new CheckRunLifecycleError('configuration', 'annotations must be an array'),
+        );
+      }
+      const annotations: CheckRunAnnotation[] = [];
+      if (payload?.annotations !== undefined) {
+        for (const annotation of payload.annotations) {
+          if (!annotation || typeof annotation !== 'object') {
+            return Promise.reject(
+              new CheckRunLifecycleError('configuration', 'annotation entry must be an object'),
+            );
+          }
+          annotations.push({
+            path: annotation.path,
+            start_line: annotation.start_line,
+            end_line: annotation.end_line,
+            annotation_level: annotation.annotation_level,
+            message: annotation.message,
+          });
+        }
+      }
       const output = {
         title: check.output.title,
         summary: boundCheckOutputText(check.output.summary),
@@ -328,6 +393,7 @@ export function createAggregateCheckLifecycle(
           output,
         }),
         signal,
+        annotations,
       );
     },
   };

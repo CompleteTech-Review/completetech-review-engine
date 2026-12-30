@@ -87,7 +87,8 @@ export function assessRequiredChecks(
 } {
   const unknown = { status: 'unknown' as const, checks: [] };
   const binding = scope.safeParse(target);
-  if (!binding.success || !rulesSource?.complete || !checksSource?.complete) return unknown;
+  if (!binding.success || rulesSource?.complete !== true || checksSource?.complete !== true)
+    return unknown;
   const parsedRules = rules.safeParse(rulesSource.value);
   const parsedChecks = inventory.safeParse(checksSource.value);
   if (!parsedRules.success || !parsedChecks.success) return unknown;

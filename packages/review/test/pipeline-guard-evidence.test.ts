@@ -19,6 +19,49 @@ const evidence = {
 };
 
 describe('PipelineGuard CI evidence evaluation', () => {
+  it('rejects whitespace-only finding and evidence fingerprints', () => {
+    for (const blank of [' ', '\t', '\u2003']) {
+      expect(() =>
+        evaluatePipelineGuardEvidence(
+          { scope, complete: true, evidence: [evidence] },
+          { ...finding, fingerprint: blank },
+          scope,
+        ),
+      ).toThrow();
+      expect(() =>
+        evaluatePipelineGuardEvidence(
+          { scope, complete: true, evidence: [{ ...evidence, fingerprint: blank }] },
+          finding,
+          scope,
+        ),
+      ).toThrow();
+    }
+  });
+  it('matches padded fingerprints exactly without trimming', () => {
+    const paddedFinding = { ...finding, fingerprint: ' finding-1 ' };
+    expect(
+      evaluatePipelineGuardEvidence(
+        {
+          scope,
+          complete: true,
+          evidence: [{ ...evidence, fingerprint: ' finding-1 ' }],
+        },
+        paddedFinding,
+        scope,
+      ).evidenceLevel,
+    ).toBe('test_reproduced');
+    expect(
+      evaluatePipelineGuardEvidence(
+        {
+          scope,
+          complete: true,
+          evidence: [{ ...evidence, fingerprint: 'finding-1 ' }],
+        },
+        paddedFinding,
+        scope,
+      ),
+    ).toEqual({ evidenceLevel: 'static_tool', ciEvidence: 'available' });
+  });
   it.each([{ installationId: 3 }, { repositoryId: 3 }])(
     'rejects a snapshot with different trusted review scope: %s',
     (change) => {
@@ -86,6 +129,19 @@ describe('PipelineGuard CI evidence evaluation', () => {
     expect(
       evaluatePipelineGuardEvidence(
         { scope, complete: false, evidence: [evidence] },
+        finding,
+        scope,
+      ),
+    ).toEqual({ evidenceLevel: 'static_tool', ciEvidence: 'unknown' });
+  });
+  it('keeps an incomplete deployment smoke snapshot unknown and unpromoted', () => {
+    expect(
+      evaluatePipelineGuardEvidence(
+        {
+          scope,
+          complete: false,
+          evidence: [{ ...evidence, tier: 1, source: 'runtime', reproduced: true }],
+        },
         finding,
         scope,
       ),

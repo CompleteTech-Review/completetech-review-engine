@@ -40,6 +40,56 @@ export interface ToolUpdateResult {
   readonly changes: readonly ToolChange[];
 }
 
+function matchingCaseInventory(baseline: EvaluationReceipt, candidate: EvaluationReceipt): boolean {
+  if (baseline.results.length === 0 || candidate.results.length === 0) return false;
+  const cases = new Map<
+    string,
+    { caseDigest: string; headDigest: string; expectedFindings: number; clean: boolean }
+  >();
+  const isDigest = (value: unknown): value is string =>
+    typeof value === 'string' && /^[a-fA-F0-9]{64}$/.test(value);
+  for (const item of baseline.results) {
+    if (
+      typeof item.caseId !== 'string' ||
+      item.caseId.length === 0 ||
+      cases.has(item.caseId) ||
+      !isDigest(item.caseDigest) ||
+      !isDigest(item.headDigest) ||
+      !Number.isSafeInteger(item.expectedFindings) ||
+      item.expectedFindings < 0 ||
+      typeof item.clean !== 'boolean'
+    )
+      return false;
+    cases.set(item.caseId, {
+      caseDigest: item.caseDigest,
+      headDigest: item.headDigest,
+      expectedFindings: item.expectedFindings,
+      clean: item.clean,
+    });
+  }
+  if (candidate.results.length !== cases.size) return false;
+  const seen = new Set<string>();
+  for (const item of candidate.results) {
+    const expected = cases.get(item.caseId);
+    if (
+      !expected ||
+      seen.has(item.caseId) ||
+      !isDigest(item.caseDigest) ||
+      !isDigest(item.headDigest) ||
+      !Number.isSafeInteger(item.expectedFindings) ||
+      item.expectedFindings < 0 ||
+      typeof item.clean !== 'boolean' ||
+      item.caseDigest !== expected.caseDigest ||
+      item.headDigest !== expected.headDigest ||
+      item.expectedFindings !== expected.expectedFindings ||
+      item.clean !== expected.clean
+    )
+      return false;
+    seen.add(item.caseId);
+  }
+  return seen.size === cases.size;
+}
+
 /** Compare supplied evidence offline; the caller authenticates and authorizes all inputs. */
 export function evaluateToolUpdate(input: ToolUpdateInput): ToolUpdateResult {
   const { before, after, evaluations, bindings, policy } = input;
@@ -82,6 +132,12 @@ export function evaluateToolUpdate(input: ToolUpdateInput): ToolUpdateResult {
         const baseline = pair.baseline;
         const candidate = pair.candidate;
         if (
+          typeof baseline.runId === 'string' &&
+          baseline.runId.trim().length > 0 &&
+          typeof candidate.runId === 'string' &&
+          candidate.runId.trim().length > 0 &&
+          baseline.runId !== candidate.runId &&
+          matchingCaseInventory(baseline, candidate) &&
           binding.baseline.inventoryDigest === beforeDigest &&
           binding.candidate.inventoryDigest === afterDigest &&
           binding.baseline.receiptDigest === evaluationDocumentDigest(baseline) &&

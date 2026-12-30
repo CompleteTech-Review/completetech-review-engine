@@ -1,6 +1,6 @@
 // This fixture shape mirrors the evaluation package's FeedbackPrecisionSeriesPoint and
 // AcceptanceDropCandidate. The preview consumes supplied examples, not the detector.
-type Observation = {
+export type Observation = {
   readonly agentId: string;
   readonly asOf: string;
   readonly preset: string | null;
@@ -14,16 +14,30 @@ type Observation = {
   readonly precision: number | null;
 };
 
-type Candidate = {
+export type Candidate = {
   readonly previous: Observation;
   readonly current: Observation;
   readonly drop: number;
   readonly findingIds: readonly string[];
 };
 
-type PreviewData = {
+export type FindingDetail = {
+  readonly findingId: string;
+  readonly agentId: string;
+  readonly asOf: string;
+  readonly preset: string | null;
+  readonly provider: string | null;
+  readonly model: string | null;
+  readonly modelRevision: string | null;
+  readonly title: string;
+  readonly outcome: 'accepted' | 'rejected' | 'undetermined';
+  readonly summary: string;
+};
+
+export type PreviewData = {
   readonly alerts: readonly Candidate[];
   readonly incomplete: readonly Observation[];
+  readonly findings?: readonly FindingDetail[];
 };
 
 const security = {
@@ -103,10 +117,175 @@ export const qualityAlertsFixture: PreviewData = {
       precision: null,
     },
   ],
+  findings: [
+    {
+      ...security,
+      asOf: '2026-02-01T00:00:00Z',
+      findingId: 'example-1',
+      title: 'Fictional missing boundary check',
+      outcome: 'rejected',
+      summary: 'Synthetic example record for the security default series snapshot.',
+    },
+    {
+      ...quality,
+      asOf: '2026-02-01T00:00:00Z',
+      findingId: 'example-2',
+      title: 'Fictional unused fallback branch',
+      outcome: 'rejected',
+      summary: 'Synthetic example record for the quality thorough series snapshot.',
+    },
+  ],
 };
+
+type SeriesKeyFields = {
+  readonly agentId: string;
+  readonly preset: string | null;
+  readonly provider: string | null;
+  readonly model: string | null;
+  readonly modelRevision: string | null;
+  readonly asOf: string;
+};
+
+type ResolvedFinding = {
+  readonly key: string;
+  readonly id: string;
+  readonly detail: FindingDetail;
+};
+
+function hasCompleteSeries(record: SeriesKeyFields): boolean {
+  return (
+    record.preset !== null &&
+    record.provider !== null &&
+    record.model !== null &&
+    record.modelRevision !== null
+  );
+}
+
+function findingKey(record: SeriesKeyFields, findingId: string): string {
+  return JSON.stringify([
+    record.agentId,
+    record.preset,
+    record.provider,
+    record.model,
+    record.modelRevision,
+    record.asOf,
+    findingId,
+  ]);
+}
+
+function safeSegment(value: string): string {
+  const cleaned = value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return cleaned || 'item';
+}
+
+function fnv1aHex(value: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < value.length; i += 1) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+function allocateId(base: string, usedIds: Set<string>): string {
+  let candidate = base;
+  let suffix = 2;
+  while (usedIds.has(candidate)) {
+    candidate = `${base}-${suffix}`;
+    suffix += 1;
+  }
+  usedIds.add(candidate);
+  return candidate;
+}
 
 function fragment(agentId: string) {
   return `agent-${encodeURIComponent(agentId)}`;
+}
+
+function resolveFindings(
+  alerts: readonly Candidate[],
+  findings: readonly FindingDetail[],
+  agents: readonly string[],
+) {
+  const candidatesByKey = new Map<string, FindingDetail[]>();
+  for (const detail of findings) {
+    if (!hasCompleteSeries(detail)) {
+      continue;
+    }
+    const key = findingKey(detail, detail.findingId);
+    const list = candidatesByKey.get(key) ?? [];
+    list.push(detail);
+    candidatesByKey.set(key, list);
+  }
+
+  const usedIds = new Set<string>([
+    'alerts-heading',
+    'agents-heading',
+    'findings-heading',
+    'incomplete-heading',
+    ...agents.map((agent) => fragment(agent)),
+  ]);
+  const resolvedByKey = new Map<string, ResolvedFinding>();
+  const resolvedList: ResolvedFinding[] = [];
+
+  for (const alert of alerts) {
+    if (!hasCompleteSeries(alert.current)) {
+      continue;
+    }
+    for (const findingId of alert.findingIds) {
+      const key = findingKey(alert.current, findingId);
+      if (resolvedByKey.has(key)) {
+        continue;
+      }
+      const matches = candidatesByKey.get(key);
+      if (!matches || matches.length !== 1) {
+        continue;
+      }
+      const detail = matches[0]!;
+      const base = `finding-${safeSegment(detail.agentId)}-${safeSegment(detail.findingId)}-${fnv1aHex(key)}`;
+      const id = allocateId(base, usedIds);
+      const entry = { key, id, detail };
+      resolvedByKey.set(key, entry);
+      resolvedList.push(entry);
+    }
+  }
+
+  return { resolvedByKey, resolvedList };
+}
+
+function FindingLinks({
+  observation,
+  findingIds,
+  resolvedByKey,
+}: {
+  observation: Observation;
+  findingIds: readonly string[];
+  resolvedByKey: ReadonlyMap<string, ResolvedFinding>;
+}) {
+  if (findingIds.length === 0) {
+    return <>None supplied</>;
+  }
+  const complete = hasCompleteSeries(observation);
+  return (
+    <>
+      {findingIds.map((findingId, index) => {
+        const entry = complete ? resolvedByKey.get(findingKey(observation, findingId)) : undefined;
+        return (
+          <span key={`${findingId}-${index}`}>
+            {index > 0 ? ', ' : null}
+            {entry ? (
+              <a href={`#${entry.id}`}>Finding {findingId}</a>
+            ) : (
+              `${findingId} (details unavailable)`
+            )}
+          </span>
+        );
+      })}
+    </>
+  );
 }
 
 function ObservationDetails({ label, point }: { label: string; point: Observation }) {
@@ -134,6 +313,7 @@ function ObservationDetails({ label, point }: { label: string; point: Observatio
 
 export function QualityAlerts({ data = qualityAlertsFixture }: { data?: PreviewData }) {
   const agents = [...new Set(data.alerts.map((alert) => alert.current.agentId))];
+  const { resolvedByKey, resolvedList } = resolveFindings(data.alerts, data.findings ?? [], agents);
   return (
     <>
       <section aria-labelledby="alerts-heading">
@@ -154,6 +334,14 @@ export function QualityAlerts({ data = qualityAlertsFixture }: { data?: PreviewD
                   </a>
                 </h3>
                 <p>Drop: {(alert.drop * 100).toFixed(1)} percentage points</p>
+                <p>
+                  Affected findings:{' '}
+                  <FindingLinks
+                    observation={alert.current}
+                    findingIds={alert.findingIds}
+                    resolvedByKey={resolvedByKey}
+                  />
+                </p>
                 <ObservationDetails label="Prior snapshot" point={alert.previous} />
                 <ObservationDetails label="Current snapshot" point={alert.current} />
               </li>
@@ -175,16 +363,45 @@ export function QualityAlerts({ data = qualityAlertsFixture }: { data?: PreviewD
                   <div key={index}>
                     <p>
                       Preset: {alert.current.preset ?? 'Unavailable'}; Model:{' '}
-                      {alert.current.model ?? 'Unavailable'}; Drop: {(alert.drop * 100).toFixed(1)}{' '}
-                      percentage points
+                      {alert.current.model ?? 'Unavailable'}; Revision:{' '}
+                      {alert.current.modelRevision ?? 'Unavailable'}; Drop:{' '}
+                      {(alert.drop * 100).toFixed(1)} percentage points
                     </p>
                     <p>
                       Example finding IDs:{' '}
-                      {alert.findingIds.length ? alert.findingIds.join(', ') : 'None supplied'}
+                      <FindingLinks
+                        observation={alert.current}
+                        findingIds={alert.findingIds}
+                        resolvedByKey={resolvedByKey}
+                      />
                     </p>
                   </div>
                 ))}
             </section>
+          ))
+        )}
+      </section>
+      <section aria-labelledby="findings-heading">
+        <h2 id="findings-heading">Example finding details</h2>
+        {resolvedList.length === 0 ? (
+          <p>No matched finding details in these examples.</p>
+        ) : (
+          resolvedList.map(({ id, detail }) => (
+            <article key={id} id={id} aria-labelledby={`${id}-heading`}>
+              <h3 id={`${id}-heading`}>
+                Finding {detail.findingId}: {detail.title}
+              </h3>
+              <p>
+                Agent: {detail.agentId}; Outcome: {detail.outcome}; As of{' '}
+                <time dateTime={detail.asOf}>{detail.asOf}</time>
+              </p>
+              <p>
+                Preset: {detail.preset ?? 'Unavailable'}; Provider:{' '}
+                {detail.provider ?? 'Unavailable'}; Model: {detail.model ?? 'Unavailable'};
+                Revision: {detail.modelRevision ?? 'Unavailable'}
+              </p>
+              <p>{detail.summary}</p>
+            </article>
           ))
         )}
       </section>

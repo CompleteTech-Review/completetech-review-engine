@@ -1,0 +1,7 @@
+# Offline cache capacity review
+
+`reviewCacheCapacity` compares caller-normalized cache declarations with independently supplied capacity requirements, keyed by both environment and resource. A known limit is expressed explicitly in bytes and must be a nonnegative safe integer. `unset` and `unknown` are separate states; neither is treated as zero or compared as a known value. A known declared maximum equal to its supplied budget is reported as exact, and a maximum above that budget is reported as over budget. No default is selected and no eviction behavior is inferred from a vendor or resource name.
+
+Conflicting declarations or requirements produce a conflict observation with all supplied source coordinates and no selected byte value. Missing counterparts and invalid numeric values are reported distinctly. Coordinates are caller supplied, bounded, and retained as given; this helper does not parse files or authenticate source locations. Results are deterministically ordered and carry `model_inferred` evidence.
+
+This is an internal offline configuration comparison. It does not inspect runtime cache usage, run load tests, or assess product tool-cache behavior. It does not establish that supplied requirements are authoritative or that a declared cache maximum is enforced. The caller must independently authorize and bind normalized declarations, requirements, environment identities, and source coordinates to the reviewed change.
