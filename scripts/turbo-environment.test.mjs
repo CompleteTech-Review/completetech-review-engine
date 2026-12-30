@@ -559,6 +559,7 @@ test('external review inputs each change the review test cache key', () => {
     const paths = [
       'docs/examples/workflow-adversarial-v1.json',
       'fixtures/evaluation/scale-architect-baseline-v1/corpus.json',
+      'fixtures/evaluation/supply-shield-baseline-v1/corpus.json',
       'docs/architecture/offline-finding-arbitration.md',
       'docs/evaluation/journey-wise-offline.md',
       'docs/examples/workflow-architecture-roadmap-v1.json',
@@ -1275,10 +1276,11 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     const fixture = 'fixtures/evaluation/locale-guard-baseline-v1/checkout-corrected.json';
     const resilience = 'fixtures/evaluation/resilience-guard-baseline-v1/corpus.json';
     const accessFirst = 'fixtures/evaluation/access-first-baseline-v1/corpus.json';
-    mkdirSync(dirname(join(workspace, resilience)), { recursive: true });
-    mkdirSync(dirname(join(workspace, accessFirst)), { recursive: true });
+    const testPilot = 'fixtures/evaluation/test-pilot-baseline-v1/corpus.json';
+    for (const file of [fixture, resilience, accessFirst, testPilot]) {
+      mkdirSync(dirname(join(workspace, file)), { recursive: true });
+    }
     mkdirSync(target, { recursive: true });
-    mkdirSync(dirname(join(workspace, fixture)), { recursive: true });
     const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
     writeFileSync(
       join(workspace, 'package.json'),
@@ -1286,7 +1288,14 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     );
     writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
     writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
-    for (const file of ['pnpm-lock.yaml', 'turbo.json', fixture, resilience, accessFirst]) {
+    for (const file of [
+      'pnpm-lock.yaml',
+      'turbo.json',
+      fixture,
+      resilience,
+      accessFirst,
+      testPilot,
+    ]) {
       copyFileSync(join(root, file), join(workspace, file));
     }
     writeFileSync(
@@ -1295,7 +1304,7 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     );
     writeFileSync(
       join(target, 'probe.mjs'),
-      `import { readFileSync } from 'node:fs';\nfor (const fixture of ${JSON.stringify([fixture, resilience, accessFirst])}) {\n  JSON.parse(readFileSync(new URL('../../' + fixture, import.meta.url), 'utf8'));\n}\n`,
+      `import { readFileSync } from 'node:fs';\nfor (const fixture of ${JSON.stringify([fixture, resilience, accessFirst, testPilot])}) {\n  JSON.parse(readFileSync(new URL('../../' + fixture, import.meta.url), 'utf8'));\n}\n`,
     );
     for (const args of [
       ['init', '--quiet'],
@@ -1322,15 +1331,16 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     run(/cache hit/);
 
     const resiliencePath = join(workspace, resilience);
-    const corpus = JSON.parse(readFileSync(resiliencePath, 'utf8'));
-    const label = corpus.cases.find((item) => item.id === 'new-terminal').expected[0];
-    label.sources[0].line++;
-    writeFileSync(resiliencePath, JSON.stringify(corpus));
+    const resilienceCorpus = JSON.parse(readFileSync(resiliencePath, 'utf8'));
+    const resilienceLabel = resilienceCorpus.cases.find((item) => item.id === 'new-terminal')
+      .expected[0];
+    resilienceLabel.sources[0].line++;
+    writeFileSync(resiliencePath, JSON.stringify(resilienceCorpus));
     run(/cache miss/);
     run(/cache hit/);
     unlinkSync(resiliencePath);
     run(/cache miss/, 1);
-    writeFileSync(resiliencePath, JSON.stringify(corpus));
+    copyFileSync(join(root, resilience), resiliencePath);
     run(/cache hit/);
 
     const accessFirstPath = join(workspace, accessFirst);
@@ -1342,6 +1352,17 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     run(/cache miss/);
     run(/cache hit/);
     unlinkSync(accessFirstPath);
+    run(/cache miss/, 1);
+    copyFileSync(join(root, accessFirst), accessFirstPath);
+    run(/cache hit/);
+
+    const testPilotPath = join(workspace, testPilot);
+    const testPilotCorpus = JSON.parse(readFileSync(testPilotPath, 'utf8'));
+    testPilotCorpus.cases[0].expected.memberships[0].line++;
+    writeFileSync(testPilotPath, JSON.stringify(testPilotCorpus));
+    run(/cache miss/);
+    run(/cache hit/);
+    unlinkSync(testPilotPath);
     run(/cache miss/, 1);
   } finally {
     rmSync(workspace, { recursive: true, force: true });

@@ -67,6 +67,27 @@ They must also cover concurrent attempts and failure after GitHub accepts a writ
 mock's changed-body second publish only demonstrates a local upsert; it does not model
 per-write receipts, reconciliation, or the live acceptance criteria.
 
+### Pure retry planner input authority
+
+`packages/review/src/review-retry-plan.ts` is an internal pure decision step. Its caller
+supplies the recorded `reviewKey`, the persisted per-write idempotency key, classified
+receipt or reconciliation observation, intended head, current head, current permission
+result, injected time and Retry-After deadline. The planner binds every observation and
+receipt to the supplied review and write keys. It returns a completed receipt unchanged,
+requests reconciliation for pending state, and converts confirmed remote acceptance into
+a receipt retaining the remote review ID. Unknown outcomes defer. Confirmed absence can
+dispatch with the same key only once the deadline has elapsed and the head and permission
+still match. A deliberate body update supplies a distinct write key and an existing
+review ID; it cannot create a replacement review.
+
+These inputs are trusted facts only to the extent the caller obtained them from the
+durable write record, authoritative GitHub reconciliation and current authorization
+check. The planner does not fetch or verify those facts, persist a receipt, reserve a
+key, serialize concurrent attempts, schedule a retry, sanitize a body or perform a
+GitHub write. The pure tests establish its decision table with synthetic receipts and a
+fake clock; they do not prove live GitHub uniqueness or the correctness of the caller's
+observations. The integrated publisher still owns those controls and fault tests.
+
 ## Pending and completed writes
 
 Persist the key **with a pending state** before performing the side effect, then mark the
