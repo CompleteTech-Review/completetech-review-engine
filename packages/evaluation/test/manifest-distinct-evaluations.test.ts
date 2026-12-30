@@ -156,11 +156,7 @@ describe('manifest matrix distinct evaluations', () => {
       }),
     };
     const evidenceResult = evaluateManifestRegressionMatrix(bindPair(input, 'alpha', evidenceCopy));
-    expect(evidenceResult.status).toBe('failed');
-    expect(evidenceResult.entries.map(({ key, status }) => [key, status])).toEqual([
-      ['alpha', 'missing_evidence'],
-      ['zeta', 'passed'],
-    ]);
+    expect(evidenceResult).toEqual({ status: 'failed', entries: [] });
   });
 
   it('fails the whole matrix when a distinct-run receipt has invalid evidence', () => {
