@@ -201,7 +201,7 @@ describe('offline OpenAPI required response properties', () => {
     }
   });
 
-  it('bounds inputs and never returns examples', () => {
+  it('accepts bounded primitive examples and never returns them', () => {
     const before = doc({
       '/a': {
         get: { responses: { '200': response({ id: {} }, ['id']) } },
