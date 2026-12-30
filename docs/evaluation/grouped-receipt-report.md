@@ -19,7 +19,7 @@ trusted store receipt for that binding.
 
 Groups are keyed by corpus digest and agent, preset and model names and versions.
 Configuration digests are listed for each group, including when other configuration
-settings differ. The configuration shown is the first encountered representative;
+settings differ. The configuration shown is the one bound to the smallest sorted configuration digest;
 its timeout settings do not describe all runs in a group. Completed counts are
 pooled before calculating precision, recall, blocking precision and clean-case
 false-block rate. Inline comments are divided by completed cases (synthetic PRs).

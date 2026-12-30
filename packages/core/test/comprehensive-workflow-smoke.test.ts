@@ -71,6 +71,70 @@ describe('comprehensive offline smoke', () => {
     expect(result.replay.prevented).toEqual(['finish']);
   });
 
+  it('accepts measured usage at the pinned ceiling and rejects one unit over', async () => {
+    const atLimit = await runComprehensiveSmoke(template, [security], [], async (agent) => ({
+      evidence: agent.evidence,
+      costMicrousd: agent.maxCostMicrousd,
+    }));
+    expect(atLimit.status).toBe('succeeded');
+
+    const overLimit = await runComprehensiveSmoke(template, [security], [], async (agent) => ({
+      evidence: agent.evidence,
+      costMicrousd: agent.maxCostMicrousd + 1,
+    }));
+    expect(overLimit.status).toBe('failed');
+    expect(overLimit.replay.prevented).toEqual(['finish']);
+  });
+
+  it.each([
+    ['negative', -1],
+    ['fractional', 0.5],
+    ['unsafe', Number.MAX_SAFE_INTEGER + 1],
+    ['malformed', '1'],
+  ])('rejects %s measured usage', async (_name, costMicrousd) => {
+    const result = await runComprehensiveSmoke(template, [security], [], async (agent) => ({
+      evidence: agent.evidence,
+      costMicrousd,
+    }));
+    expect(result.status).toBe('failed');
+  });
+
+  it('fails measured work for missing evidence even when it stays within budget', async () => {
+    const result = await runComprehensiveSmoke(template, [security], [], async () => ({
+      evidence: [],
+      costMicrousd: 0,
+    }));
+    expect(result.status).toBe('failed');
+    expect(result.replay.prevented).toEqual(['finish']);
+  });
+
+  it('uses each original ceiling and preserves sorted ledger order when branches finish out of order', async () => {
+    const low = { ...specialist('a-low', ['diff']), maxCostMicrousd: 2 };
+    const high = { ...specialist('z-high', ['diff']), maxCostMicrousd: 9 };
+    const completion: string[] = [];
+    const result = await runComprehensiveSmoke(template, [high, low], [], async (agent) => {
+      if (agent.agent === 'a-low') {
+        agent.maxCostMicrousd = 100;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      completion.push(agent.agent);
+      return { evidence: agent.evidence, costMicrousd: agent.agent === 'a-low' ? 3 : 9 };
+    });
+    expect(completion).toEqual(['z-high', 'a-low']);
+    expect(result.status).toBe('failed');
+    expect(result.ledger.records.map((record) => record.nodeId)).toEqual([
+      'start',
+      'route',
+      'branch',
+      'agent-a-low',
+      'agent-z-high',
+    ]);
+    expect(result.ledger.records.slice(-2)).toEqual([
+      { nodeId: 'agent-a-low', status: 'failed' },
+      { nodeId: 'agent-z-high', status: 'succeeded' },
+    ]);
+  });
+
   it('rejects conflicting identities and invalid templates before invoking handlers', async () => {
     let calls = 0;
     const invoke = async () => {
