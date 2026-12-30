@@ -62,11 +62,27 @@ describe('CleanCode combined CI replay', () => {
       replayCleanCodeCi({
         scope,
         complete: true,
-        reports: [upload],
+        reports: [{ ...upload, unrelatedCheckRuns: [{ appId: 3, checkRunId: 4 }] }],
         runs: [run(4, 'distinct')],
       }),
     );
     expect(result.annotations[0]).toMatchObject({ countable: [0], unresolved: [] });
+  });
+
+  it('does not infer non-overlap from near-matching SARIF and annotation text', () => {
+    const punctuatedUpload: CleanCodeCiReport = {
+      ...upload,
+      content: sarif('unused variable: `x`'),
+    };
+    const result = complete(
+      replayCleanCodeCi({
+        scope,
+        complete: true,
+        reports: [punctuatedUpload],
+        runs: [run(4, 'unused variable: x')],
+      }),
+    );
+    expect(result.annotations[0]).toMatchObject({ countable: [], unresolved: [0] });
   });
 
   it('keeps identical observations from separate runs unresolved independent of input order', () => {

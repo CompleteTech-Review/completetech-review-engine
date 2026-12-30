@@ -14,6 +14,11 @@ export interface CleanCodeReplayRun extends AnnotationScope {
   readonly annotations: unknown;
 }
 
+/** Trusted upload-source assertion for this report's annotation overlap. */
+export interface CleanCodeReplayReport extends CleanCodeCiReport {
+  readonly unrelatedCheckRuns?: readonly { readonly appId: number; readonly checkRunId: number }[];
+}
+
 export type CleanCodeReplayResult =
   | {
       readonly status: 'incomplete';
@@ -34,7 +39,7 @@ export type CleanCodeReplayResult =
 export function replayCleanCodeCi(input: {
   readonly scope: AnnotationScope;
   readonly complete: boolean;
-  readonly reports: readonly CleanCodeCiReport[];
+  readonly reports: readonly CleanCodeReplayReport[];
   readonly runs: readonly CleanCodeReplayRun[];
 }): CleanCodeReplayResult {
   if (!input || typeof input.complete !== 'boolean' || !Array.isArray(input.runs))
@@ -73,37 +78,12 @@ export function replayCleanCodeCi(input: {
   if (!input.complete)
     return Object.freeze({ status: 'incomplete', reports: imported.reports, annotations: null });
 
-  const normalizedRuns = reconcileCheckAnnotations({
-    scope: input.scope,
-    complete: true,
-    runs,
-    uploads: [],
-  });
-  const findingKey = (result: {
-    readonly path: string;
-    readonly startLine: number;
-    readonly endLine: number;
-    readonly message: string;
-    readonly severity: string;
-  }) =>
-    JSON.stringify([
-      result.path,
-      result.startLine,
-      result.endLine,
-      result.message,
-      result.severity,
-    ]);
-  const uploadFindings = new Set(
-    imported.reports.flatMap((report) => report.results.map(findingKey)),
-  );
-  const uploads = imported.reports.map((evidence) => ({
+  const uploads = imported.reports.map((evidence, index) => ({
     ...input.scope,
     evidence,
-    unrelatedCheckRuns: normalizedRuns
-      .filter((run) =>
-        run.evidence.results.every((result) => !uploadFindings.has(findingKey(result))),
-      )
-      .map((run) => run.checkRun),
+    ...(input.reports[index]?.unrelatedCheckRuns === undefined
+      ? {}
+      : { unrelatedCheckRuns: input.reports[index].unrelatedCheckRuns }),
   }));
   const annotations = reconcileCheckAnnotations({
     scope: input.scope,
