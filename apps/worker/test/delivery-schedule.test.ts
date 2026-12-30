@@ -51,6 +51,10 @@ describe('delivery schedule', () => {
       maxDelayMs = 2;
       calls: string[] = [];
 
+      notifyAlert(alert: { app: App; deliveryId: number; failureCount: number }): void {
+        this.calls.push(`alert:${alert.app}:${alert.deliveryId}:${alert.failureCount}`);
+      }
+
       async list(app: App): Promise<Delivery[]> {
         this.calls.push(`list:${app}`);
         return app === 'review' ? [item] : [];
@@ -77,6 +81,7 @@ describe('delivery schedule', () => {
     expect(input.calls).toEqual([
       'list:review',
       'history:review:12345',
+      'alert:review:12345:3',
       'claim:review:12345',
       'list:planner',
     ]);
