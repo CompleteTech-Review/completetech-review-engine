@@ -17,6 +17,7 @@ import {
   type LoadedEvaluationCorpus,
 } from '../src/corpus.js';
 import { groupedReceiptReport } from '../src/grouped-receipt-report.js';
+import { combinedPresetMetricsReport } from '../src/combined-preset-metrics.js';
 import type { RecordedEvaluationOutput } from '../src/recorded-replay.js';
 
 type RecordedEvaluationConfiguration = Extract<
@@ -503,6 +504,163 @@ describe('recorded matrix replay handoff', () => {
       { receipt: receiptC1, configuration: configC },
     ]);
     expect(replayedReport).toEqual(initialReport);
+
+    const evaluations = [
+      { receipt: receiptA1, configuration: configA },
+      { receipt: receiptA2, configuration: configA },
+      { receipt: receiptB1, configuration: configB },
+      { receipt: receiptC1, configuration: configC },
+    ];
+    const caseResults = evaluations.flatMap(({ receipt }) =>
+      receipt.results.map((result) => ({ receipt, result })),
+    );
+    const key = (runId: string, caseId: string) => `${runId}:${caseId}`;
+    const microsByCase = new Map([
+      [key(runIds.aRun1, 'clean-case'), 100],
+      [key(runIds.aRun1, 'blocker-case'), 200],
+      [key(runIds.aRun2, 'clean-case'), 300],
+      [key(runIds.aRun2, 'blocker-case'), 400],
+      [key(runIds.bRun1, 'clean-case'), 500],
+      [key(runIds.bRun1, 'blocker-case'), 600],
+      [key(runIds.cRun1, 'clean-case'), 700],
+      [key(runIds.cRun1, 'blocker-case'), 800],
+    ]);
+    const mappings = caseResults.map(({ receipt, result }) => ({
+      evaluationRunId: receipt.runId,
+      caseId: result.caseId,
+      repository: 'synthetic/synthetic-review-example',
+      pullRequestNumber: 1,
+      preset: receipt.configuration.preset,
+    }));
+    const observations = caseResults
+      .filter(
+        ({ receipt, result }) =>
+          // Leave one strict reviewer-a case without an actual spend observation.
+          !(receipt.runId === runIds.bRun1 && result.caseId === 'blocker-case'),
+      )
+      .map(({ receipt, result }) => ({
+        evaluationRunId: receipt.runId,
+        caseId: result.caseId,
+        reviewRunId: `synthetic-review-${receipt.runId}-${result.caseId}`,
+        completedAt: '2026-12-29T12:00:00Z',
+        actualMicros: microsByCase.get(key(receipt.runId, result.caseId))!,
+      }));
+    const admittedCases = caseResults.filter(
+      ({ receipt, result }) =>
+        // Leave one reviewer-b strict case without an admission.
+        !(receipt.runId === runIds.cRun1 && result.caseId === 'blocker-case'),
+    );
+    const admissions = admittedCases.map(({ receipt, result }, index) => ({
+      runId: receipt.runId,
+      caseId: result.caseId,
+      corpusDigest: receipt.corpusDigest,
+      configurationDigest: receipt.configurationDigest,
+      headDigest: result.headDigest,
+      admittedAtMs: 1000 + index * 100,
+      failedAtMs: null,
+    }));
+    const publications = admissions.map((admission, index) => ({
+      runId: admission.runId,
+      caseId: admission.caseId,
+      corpusDigest: admission.corpusDigest,
+      configurationDigest: admission.configurationDigest,
+      headDigest: admission.headDigest,
+      receiptId: `synthetic-publication-${admission.runId}-${admission.caseId}`,
+      publishedAtMs: admission.admittedAtMs + 40 + index * 10,
+      verified: true as const,
+    }));
+    const combinedInput = {
+      evaluations,
+      mappings,
+      observations,
+      admissions,
+      publications,
+      asOfMs: 5000,
+      deadlineMs: 100,
+    };
+    const combinedReport = combinedPresetMetricsReport(combinedInput);
+    const combinedA = combinedReport.groups.find(
+      (group) =>
+        group.configuration.agent === 'reviewer-a' && group.configuration.preset === 'standard',
+    );
+    const combinedB = combinedReport.groups.find(
+      (group) =>
+        group.configuration.agent === 'reviewer-a' && group.configuration.preset === 'strict',
+    );
+    const combinedC = combinedReport.groups.find(
+      (group) =>
+        group.configuration.agent === 'reviewer-b' && group.configuration.preset === 'strict',
+    );
+
+    expect(combinedA).toMatchObject({
+      metrics: {
+        truePositives: 1,
+        falsePositives: 1,
+        falseNegatives: 1,
+        precision: 0.5,
+        recall: 0.5,
+        falseBlocks: 1,
+        falseBlockRate: 0.5,
+        inlineCommentsPerPr: 0.5,
+      },
+      costCoverage: { completedCases: 4, mappedCases: 4, observedCases: 4, complete: true },
+      costPerPr: { preset: 'standard', pullRequests: 1, runs: 4, totalActualMicros: 1000 },
+      costPerPrStatus: 'measured',
+      firstReview: {
+        sampleCount: 4,
+        pending: 0,
+        failed: 0,
+        late: 0,
+        durationsMs: [40, 50, 60, 70],
+      },
+    });
+    expect(combinedB).toMatchObject({
+      metrics: {
+        truePositives: 1,
+        falsePositives: 0,
+        falseNegatives: 0,
+        precision: 1,
+        recall: 1,
+        falseBlocks: 0,
+        falseBlockRate: 0,
+        inlineCommentsPerPr: 0,
+      },
+      costCoverage: { completedCases: 2, mappedCases: 2, observedCases: 1, complete: false },
+      costPerPr: null,
+      costPerPrStatus: 'not_measured',
+      firstReview: { sampleCount: 2, pending: 0, failed: 0, late: 0, durationsMs: [80, 90] },
+    });
+    expect(combinedC).toMatchObject({
+      metrics: {
+        truePositives: 1,
+        falsePositives: 0,
+        falseNegatives: 0,
+        precision: 1,
+        recall: 1,
+        falseBlocks: 0,
+        falseBlockRate: 0,
+        inlineCommentsPerPr: 0,
+      },
+      costCoverage: { completedCases: 2, mappedCases: 2, observedCases: 2, complete: true },
+      costPerPr: { preset: 'strict', pullRequests: 1, runs: 2, totalActualMicros: 1500 },
+      costPerPrStatus: 'measured',
+      firstReview: { sampleCount: 1, pending: 0, failed: 0, late: 0, durationsMs: [100] },
+    });
+
+    // The replayed receipt replaces its original in the repeated report; reordered
+    // observations and a duplicate verified publication retry leave results stable.
+    const retriedReport = combinedPresetMetricsReport({
+      ...combinedInput,
+      evaluations: [
+        { receipt: replayedA1, configuration: configA },
+        { receipt: receiptC1, configuration: configC },
+        { receipt: receiptA2, configuration: configA },
+        { receipt: receiptB1, configuration: configB },
+      ],
+      observations: [...observations].reverse(),
+      publications: [...publications].reverse().concat(publications[0]!),
+    });
+    expect(retriedReport).toEqual(combinedReport);
   }, 20000);
 
   it('rejects a recording bound to the wrong configuration before persistence', async () => {
