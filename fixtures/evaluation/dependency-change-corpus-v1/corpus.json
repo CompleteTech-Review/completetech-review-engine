@@ -1,0 +1,314 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "dependency-change-corpus-v1",
+  "agentId": "supply-shield",
+  "validatorVersion": "1.0.0",
+  "scope": "Offline synthetic dependency-change inputs across two npm workspaces and a Python workspace for normalizeDependencyReviewDelta. Does not infer vulnerabilities, look up advisories, call GitHub, establish an approved floor, or alter any external evaluation gate.",
+  "cases": [
+    {
+      "id": "upgrade-pair-two-workspaces",
+      "description": "Upgrade expressed as a removed/added pair in apps/web alongside a scoped addition in packages/core and a pip removal in services/worker.",
+      "trusted": {
+        "repository": "acme/review-platform",
+        "baseSha": "1111111111111111111111111111111111111111",
+        "headSha": "2222222222222222222222222222222222222222"
+      },
+      "input": {
+        "binding": {
+          "repository": "acme/review-platform",
+          "baseSha": "1111111111111111111111111111111111111111",
+          "headSha": "2222222222222222222222222222222222222222"
+        },
+        "complete": true,
+        "changes": [
+          {
+            "repository": "acme/review-platform",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "2222222222222222222222222222222222222222",
+            "packageName": "fictional-router",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "removed",
+            "version": "2.1.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "acme/review-platform",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "2222222222222222222222222222222222222222",
+            "packageName": "fictional-router",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "2.2.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "acme/review-platform",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "2222222222222222222222222222222222222222",
+            "packageName": "@acme/fictional-codec",
+            "ecosystem": "npm",
+            "manifest": "packages/core/package-lock.json",
+            "action": "added",
+            "version": "1.4.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "acme/review-platform",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "2222222222222222222222222222222222222222",
+            "packageName": "fictional-yaml",
+            "ecosystem": "pip",
+            "manifest": "services/worker/requirements.lock",
+            "action": "removed",
+            "version": "6.0.1",
+            "source": "dependency-review"
+          }
+        ]
+      }
+    },
+    {
+      "id": "similar-names-separate-manifests",
+      "description": "Similarly named dependencies in the same manifest and identical package/version added in two separate workspace manifests.",
+      "trusted": {
+        "repository": "acme/review-platform",
+        "baseSha": "2222222222222222222222222222222222222222",
+        "headSha": "3333333333333333333333333333333333333333"
+      },
+      "input": {
+        "binding": {
+          "repository": "acme/review-platform",
+          "baseSha": "2222222222222222222222222222222222222222",
+          "headSha": "3333333333333333333333333333333333333333"
+        },
+        "complete": true,
+        "changes": [
+          {
+            "repository": "acme/review-platform",
+            "baseSha": "2222222222222222222222222222222222222222",
+            "headSha": "3333333333333333333333333333333333333333",
+            "packageName": "fictional-http",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "1.0.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "acme/review-platform",
+            "baseSha": "2222222222222222222222222222222222222222",
+            "headSha": "3333333333333333333333333333333333333333",
+            "packageName": "fictional-http-client",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "1.0.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "acme/review-platform",
+            "baseSha": "2222222222222222222222222222222222222222",
+            "headSha": "3333333333333333333333333333333333333333",
+            "packageName": "fictional-http",
+            "ecosystem": "npm",
+            "manifest": "packages/core/package-lock.json",
+            "action": "added",
+            "version": "1.0.0",
+            "source": "dependency-review"
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-revision",
+      "description": "Corrected head revision retaining only the intended router upgrade pair after removing extraneous changes.",
+      "trusted": {
+        "repository": "acme/review-platform",
+        "baseSha": "1111111111111111111111111111111111111111",
+        "headSha": "4444444444444444444444444444444444444444"
+      },
+      "input": {
+        "binding": {
+          "repository": "acme/review-platform",
+          "baseSha": "1111111111111111111111111111111111111111",
+          "headSha": "4444444444444444444444444444444444444444"
+        },
+        "complete": true,
+        "changes": [
+          {
+            "repository": "acme/review-platform",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "4444444444444444444444444444444444444444",
+            "packageName": "fictional-router",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "2.2.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "acme/review-platform",
+            "baseSha": "1111111111111111111111111111111111111111",
+            "headSha": "4444444444444444444444444444444444444444",
+            "packageName": "fictional-router",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "removed",
+            "version": "2.1.0",
+            "source": "dependency-review"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-empty-comparison",
+      "description": "Independent clean pull request with a complete empty dependency delta.",
+      "trusted": {
+        "repository": "acme/review-platform",
+        "baseSha": "4444444444444444444444444444444444444444",
+        "headSha": "5555555555555555555555555555555555555555"
+      },
+      "input": {
+        "binding": {
+          "repository": "acme/review-platform",
+          "baseSha": "4444444444444444444444444444444444444444",
+          "headSha": "5555555555555555555555555555555555555555"
+        },
+        "complete": true,
+        "changes": []
+      }
+    },
+    {
+      "id": "clean-independent-bump",
+      "description": "Independent clean patch bump expressed as a removed/added pair in packages/core.",
+      "trusted": {
+        "repository": "acme/review-platform",
+        "baseSha": "5555555555555555555555555555555555555555",
+        "headSha": "6666666666666666666666666666666666666666"
+      },
+      "input": {
+        "binding": {
+          "repository": "acme/review-platform",
+          "baseSha": "5555555555555555555555555555555555555555",
+          "headSha": "6666666666666666666666666666666666666666"
+        },
+        "complete": true,
+        "changes": [
+          {
+            "repository": "acme/review-platform",
+            "baseSha": "5555555555555555555555555555555555555555",
+            "headSha": "6666666666666666666666666666666666666666",
+            "packageName": "fictional-logger",
+            "ecosystem": "npm",
+            "manifest": "packages/core/package-lock.json",
+            "action": "removed",
+            "version": "3.0.0",
+            "source": "dependency-review"
+          },
+          {
+            "repository": "acme/review-platform",
+            "baseSha": "5555555555555555555555555555555555555555",
+            "headSha": "6666666666666666666666666666666666666666",
+            "packageName": "fictional-logger",
+            "ecosystem": "npm",
+            "manifest": "packages/core/package-lock.json",
+            "action": "added",
+            "version": "3.0.1",
+            "source": "dependency-review"
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-response",
+      "description": "Partial dependency review response marked complete: false; kept out of complete change scores.",
+      "trusted": {
+        "repository": "acme/review-platform",
+        "baseSha": "6666666666666666666666666666666666666666",
+        "headSha": "7777777777777777777777777777777777777777"
+      },
+      "input": {
+        "binding": {
+          "repository": "acme/review-platform",
+          "baseSha": "6666666666666666666666666666666666666666",
+          "headSha": "7777777777777777777777777777777777777777"
+        },
+        "complete": false,
+        "changes": [
+          {
+            "repository": "acme/review-platform",
+            "baseSha": "6666666666666666666666666666666666666666",
+            "headSha": "7777777777777777777777777777777777777777",
+            "packageName": "fictional-cache",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "0.9.0",
+            "source": "dependency-review"
+          }
+        ]
+      }
+    },
+    {
+      "id": "stale-head-binding",
+      "description": "Envelope binding carries a stale head SHA relative to trusted provenance; must be rejected and excluded from complete change scores.",
+      "trusted": {
+        "repository": "acme/review-platform",
+        "baseSha": "7777777777777777777777777777777777777777",
+        "headSha": "8888888888888888888888888888888888888888"
+      },
+      "input": {
+        "binding": {
+          "repository": "acme/review-platform",
+          "baseSha": "7777777777777777777777777777777777777777",
+          "headSha": "9999999999999999999999999999999999999999"
+        },
+        "complete": true,
+        "changes": [
+          {
+            "repository": "acme/review-platform",
+            "baseSha": "7777777777777777777777777777777777777777",
+            "headSha": "9999999999999999999999999999999999999999",
+            "packageName": "fictional-queue",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "1.1.0",
+            "source": "dependency-review"
+          }
+        ]
+      }
+    },
+    {
+      "id": "stale-base-on-change",
+      "description": "Envelope matches trusted provenance, but one change record carries a stale base SHA; must be rejected and excluded from complete change scores.",
+      "trusted": {
+        "repository": "acme/review-platform",
+        "baseSha": "8888888888888888888888888888888888888888",
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "input": {
+        "binding": {
+          "repository": "acme/review-platform",
+          "baseSha": "8888888888888888888888888888888888888888",
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": true,
+        "changes": [
+          {
+            "repository": "acme/review-platform",
+            "baseSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "packageName": "fictional-queue",
+            "ecosystem": "npm",
+            "manifest": "packages/core/package-lock.json",
+            "action": "removed",
+            "version": "1.0.0",
+            "source": "dependency-review"
+          }
+        ]
+      }
+    }
+  ]
+}
