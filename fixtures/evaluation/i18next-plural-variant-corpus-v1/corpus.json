@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-en-us-missing-other-suffix",
+      "head": "seeded",
+      "input": {
+        "file": "locales/en-US/common.json",
+        "targetLocale": "en-US",
+        "resourceComplete": true,
+        "pluralFamilies": [["cart", "item"]],
+        "cldrData": {
+          "version": "fictional-plurals-1",
+          "locales": { "en-US": { "cardinal": ["one", "other"], "ordinal": ["other"] } }
+        },
+        "resource": { "cart": { "item_one": "one item" } }
+      },
+      "expected": {
+        "status": "checked",
+        "diagnostics": [
+          {
+            "code": "missing-plural-variant",
+            "file": "locales/en-US/common.json",
+            "basePath": ["cart", "item"],
+            "variantKey": "item_other",
+            "category": "other"
+          }
+        ]
+      }
+    },
+    {
+      "id": "extra-suffix-outside-supplied-category-set",
+      "head": "clean",
+      "input": {
+        "file": "locales/xx-simple/common.json",
+        "targetLocale": "xx-simple",
+        "resourceComplete": true,
+        "pluralFamilies": [["notice"]],
+        "cldrData": {
+          "version": "fictional-plurals-1",
+          "locales": { "xx-simple": { "cardinal": ["one", "other"], "ordinal": ["other"] } }
+        },
+        "resource": { "notice_one": "one notice", "notice_other": "notices", "notice_few": "extra" }
+      },
+      "expected": { "status": "checked", "diagnostics": [] }
+    },
+    {
+      "id": "seeded-loss-confined-to-nested-namespace",
+      "head": "seeded",
+      "input": {
+        "file": "locales/xx-rich/checkout.json",
+        "targetLocale": "xx-rich",
+        "resourceComplete": true,
+        "pluralFamilies": [["checkout", "summary", "line"]],
+        "cldrData": {
+          "version": "fictional-plurals-1",
+          "locales": { "xx-rich": { "cardinal": ["one", "few", "other"], "ordinal": ["other"] } }
+        },
+        "resource": {
+          "checkout": {
+            "summary": { "line_one": "one line", "line_other": "lines" },
+            "confirmation": {
+              "line_one": "one confirmed",
+              "line_few": "a few confirmed",
+              "line_other": "confirmed lines"
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "checked",
+        "diagnostics": [
+          {
+            "code": "missing-plural-variant",
+            "file": "locales/xx-rich/checkout.json",
+            "basePath": ["checkout", "summary", "line"],
+            "variantKey": "line_few",
+            "category": "few"
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-nested-namespace-head",
+      "head": "seeded-corrected",
+      "input": {
+        "file": "locales/xx-rich/checkout.json",
+        "targetLocale": "xx-rich",
+        "resourceComplete": true,
+        "pluralFamilies": [["checkout", "summary", "line"]],
+        "cldrData": {
+          "version": "fictional-plurals-1",
+          "locales": { "xx-rich": { "cardinal": ["one", "few", "other"], "ordinal": ["other"] } }
+        },
+        "resource": {
+          "checkout": {
+            "summary": { "line_one": "one line", "line_few": "a few lines", "line_other": "lines" },
+            "confirmation": {
+              "line_one": "one confirmed",
+              "line_few": "a few confirmed",
+              "line_other": "confirmed lines"
+            }
+          }
+        }
+      },
+      "expected": { "status": "checked", "diagnostics": [] }
+    },
+    {
+      "id": "complete-simple-language-inventory",
+      "head": "clean",
+      "input": {
+        "file": "locales/xx-simple/menu.json",
+        "targetLocale": "xx-simple",
+        "resourceComplete": true,
+        "pluralFamilies": [["entry"]],
+        "cldrData": {
+          "version": "fictional-plurals-1",
+          "locales": { "xx-simple": { "cardinal": ["other"], "ordinal": ["one", "other"] } }
+        },
+        "resource": { "entry_other": "entries" }
+      },
+      "expected": { "status": "checked", "diagnostics": [] }
+    },
+    {
+      "id": "complete-rich-language-inventory",
+      "head": "clean",
+      "input": {
+        "file": "locales/xx-rich/menu.json",
+        "targetLocale": "xx-rich",
+        "resourceComplete": true,
+        "pluralFamilies": [["entry"]],
+        "cldrData": {
+          "version": "fictional-plurals-1",
+          "locales": {
+            "xx-rich": {
+              "cardinal": ["zero", "one", "two", "few", "many", "other"],
+              "ordinal": ["other"]
+            }
+          }
+        },
+        "resource": {
+          "entry_zero": "no entries",
+          "entry_one": "one entry",
+          "entry_two": "two entries",
+          "entry_few": "a few entries",
+          "entry_many": "many entries",
+          "entry_other": "entries"
+        }
+      },
+      "expected": { "status": "checked", "diagnostics": [] }
+    },
+    {
+      "id": "locale-data-absent-is-inconclusive",
+      "head": "inconclusive",
+      "input": {
+        "file": "locales/xx-unknown/common.json",
+        "targetLocale": "xx-unknown",
+        "resourceComplete": true,
+        "pluralFamilies": [["item"]],
+        "cldrData": {
+          "version": "fictional-plurals-1",
+          "locales": { "xx-simple": { "cardinal": ["one", "other"], "ordinal": ["other"] } }
+        },
+        "resource": { "item_one": "one item", "item_other": "items" }
+      },
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          {
+            "code": "missing-locale-data",
+            "file": "locales/xx-unknown/common.json",
+            "reason": "target-locale-missing-in-cldr-data"
+          }
+        ]
+      }
+    },
+    {
+      "id": "object-valued-required-suffix-is-unsupported",
+      "head": "inconclusive",
+      "input": {
+        "file": "locales/xx-simple/common.json",
+        "targetLocale": "xx-simple",
+        "resourceComplete": true,
+        "pluralFamilies": [["item"]],
+        "cldrData": {
+          "version": "fictional-plurals-1",
+          "locales": { "xx-simple": { "cardinal": ["one", "other"], "ordinal": ["other"] } }
+        },
+        "resource": { "item_one": "one item", "item_other": { "value": "items" } }
+      },
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          {
+            "code": "unsupported-syntax",
+            "file": "locales/xx-simple/common.json",
+            "basePath": ["item"],
+            "variantKey": "item_other",
+            "category": "other",
+            "reason": "non-string-plural-variant"
+          }
+        ]
+      }
+    }
+  ]
+}
