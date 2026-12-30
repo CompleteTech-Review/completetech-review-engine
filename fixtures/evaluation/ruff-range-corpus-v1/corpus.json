@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "ruff-range-corpus-v1",
+  "tool": { "toolName": "ruff", "toolVersion": "0.11.4", "tier": 0 },
+  "cases": [
+    {
+      "id": "overlap-from-before-first-range",
+      "startLineMatch": "changed_file",
+      "changedFiles": [
+        {
+          "path": "src/service.py",
+          "lines": [
+            { "start": 10, "end": 10 },
+            { "start": 20, "end": 22 }
+          ]
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "C901",
+          "message": "Function complexity exceeds the limit",
+          "level": "warning",
+          "path": "src/service.py",
+          "startLine": 8,
+          "endLine": 10
+        }
+      ],
+      "expected": [
+        {
+          "ruleId": "C901",
+          "path": "src/service.py",
+          "startLine": 8,
+          "endLine": 10,
+          "changeMatch": "changed_line",
+          "overlapsChangedLines": true
+        }
+      ]
+    },
+    {
+      "id": "second-range-and-changed-file-outside-ranges",
+      "changedFiles": [
+        {
+          "path": "src/service.py",
+          "lines": [
+            { "start": 10, "end": 10 },
+            { "start": 20, "end": 22 }
+          ]
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "F401",
+          "message": "Unused import",
+          "level": "error",
+          "path": "src/service.py",
+          "startLine": 22,
+          "endLine": 24
+        },
+        {
+          "ruleId": "E501",
+          "message": "Line exceeds the configured length",
+          "level": "note",
+          "path": "src/service.py",
+          "startLine": 30,
+          "endLine": 31
+        }
+      ],
+      "expected": [
+        {
+          "ruleId": "F401",
+          "path": "src/service.py",
+          "startLine": 22,
+          "endLine": 24,
+          "changeMatch": "changed_line",
+          "overlapsChangedLines": true
+        },
+        {
+          "ruleId": "E501",
+          "path": "src/service.py",
+          "startLine": 30,
+          "endLine": 31,
+          "changeMatch": "changed_file",
+          "overlapsChangedLines": false
+        }
+      ]
+    },
+    {
+      "id": "unchanged-file",
+      "changedFiles": [{ "path": "src/service.py", "lines": [{ "start": 10, "end": 10 }] }],
+      "results": [
+        {
+          "ruleId": "B006",
+          "message": "Mutable default argument",
+          "level": "error",
+          "path": "src/other.py",
+          "startLine": 4,
+          "endLine": 4
+        }
+      ],
+      "expected": [
+        {
+          "ruleId": "B006",
+          "path": "src/other.py",
+          "startLine": 4,
+          "endLine": 4,
+          "changeMatch": "unchanged_file",
+          "overlapsChangedLines": false
+        }
+      ]
+    },
+    {
+      "id": "unmapped-location-unavailable",
+      "changedFiles": [],
+      "results": [{ "ruleId": "F821", "message": "Undefined name", "level": "error" }],
+      "expected": [],
+      "unavailable": "SARIF result has no physical file location; normalizeSarif rejects it before change mapping"
+    },
+    {
+      "id": "empty-valid-report",
+      "changedFiles": [{ "path": "src/service.py", "lines": [{ "start": 1, "end": 2 }] }],
+      "results": [],
+      "expected": []
+    },
+    {
+      "id": "wrong-tool-identity",
+      "tool": { "toolName": "not-ruff", "toolVersion": "0.11.4", "tier": 0 },
+      "changedFiles": [],
+      "results": [],
+      "expected": [],
+      "unavailable": "SARIF driver name conflicts with trusted Ruff provenance"
+    }
+  ]
+}
