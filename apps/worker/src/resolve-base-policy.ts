@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  PolicyLayerSchema,
   resolveRepositoryPolicy,
   type PolicyLayer,
   type RepositoryPolicy,
@@ -70,11 +71,45 @@ function computeBlobSha(content: string): { sha: string; byteLength: number; rou
   };
 }
 
+function snapshotInheritedLayers(inheritedLayers: readonly PolicyLayer[]): readonly PolicyLayer[] {
+  const seenScopes = new Set<PolicyLayer['scope']>();
+  const snapshots: PolicyLayer[] = [];
+
+  for (let index = 0; index < inheritedLayers.length; index += 1) {
+    const parsed = PolicyLayerSchema.parse(inheritedLayers[index]);
+    if (seenScopes.has(parsed.scope)) {
+      throw new Error(`duplicate policy scope: ${parsed.scope}`);
+    }
+    seenScopes.add(parsed.scope);
+
+    const values: PolicyLayer['values'] = {
+      ...parsed.values,
+      ...(parsed.values.mandatoryAgents === undefined
+        ? {}
+        : { mandatoryAgents: Object.freeze([...parsed.values.mandatoryAgents]) as string[] }),
+      ...(parsed.values.allowedProviders === undefined || parsed.values.allowedProviders === null
+        ? {}
+        : { allowedProviders: Object.freeze([...parsed.values.allowedProviders]) as string[] }),
+    };
+
+    snapshots.push(
+      Object.freeze({
+        scope: parsed.scope,
+        version: parsed.version,
+        values: Object.freeze(values),
+      }),
+    );
+  }
+
+  return Object.freeze(snapshots);
+}
+
 /**
  * Load `.github/multi-agent-review.yml` from a pinned base branch and SHA using a
  * caller-supplied `BaseConfigClient` reader, verify source identity and blob integrity,
  * parse YAML with `parseRepositoryPolicyYaml`, and resolve the repository policy against
- * inherited layers using the observed blob SHA for provenance.
+ * inherited layers captured before awaiting the reader using the observed blob SHA for
+ * provenance.
  *
  * Errors are always rejected without falling back to default policy values.
  * The existing instructions-only admission profile in `review-instructions.ts` is unchanged.
@@ -109,7 +144,7 @@ export async function resolveBasePolicy(
     owner: binding.owner,
     repo: binding.repo,
   });
-  const layers = [...inheritedLayers];
+  const layers = snapshotInheritedLayers(inheritedLayers);
 
   const source = await client.read({ baseBranch, baseSha }, signal);
   assert(!signal?.aborted, 'Base policy resolution cancelled');
