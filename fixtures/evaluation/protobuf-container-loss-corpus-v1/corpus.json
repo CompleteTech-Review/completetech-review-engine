@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "retained-identities-moved-and-members-edited",
+      "input": {
+        "before": {
+          "messages": [
+            {
+              "fullName": "fictional.alpha.v1.Record",
+              "fields": [{ "number": 1, "name": "id", "type": "string" }],
+              "source": { "file": "proto/alpha.proto", "line": 8 }
+            },
+            {
+              "fullName": "fictional.beta.v1.Record",
+              "fields": [{ "number": 1, "name": "id", "type": "string" }]
+            }
+          ],
+          "services": [
+            {
+              "fullName": "fictional.alpha.v1.Catalog",
+              "methods": [
+                {
+                  "name": "Get",
+                  "requestType": "fictional.alpha.v1.GetRequest",
+                  "responseType": "fictional.alpha.v1.Record"
+                }
+              ],
+              "source": { "file": "proto/old/catalog.proto", "line": 20 }
+            }
+          ]
+        },
+        "after": {
+          "messages": [
+            {
+              "fullName": "fictional.alpha.v1.Record",
+              "fields": [
+                { "number": 1, "name": "id", "type": "string" },
+                { "number": 2, "name": "label", "type": "string" }
+              ],
+              "source": { "file": "proto/new/alpha.proto", "line": 12 }
+            },
+            { "fullName": "fictional.beta.v1.Record", "fields": [] }
+          ],
+          "services": [
+            {
+              "fullName": "fictional.alpha.v1.Catalog",
+              "methods": [
+                {
+                  "name": "List",
+                  "requestType": "fictional.alpha.v1.ListRequest",
+                  "responseType": "fictional.alpha.v1.Record"
+                }
+              ],
+              "source": { "file": "proto/new/catalog.proto", "line": 24 }
+            }
+          ]
+        }
+      },
+      "expected": { "messages": [], "services": [] }
+    },
+    {
+      "id": "message-and-service-removed-together",
+      "input": {
+        "before": {
+          "messages": [
+            {
+              "fullName": "fictional.alpha.v1.Record",
+              "fields": [{ "number": 1, "name": "id", "type": "string" }],
+              "source": { "file": "proto/alpha.proto", "line": 31 }
+            },
+            { "fullName": "fictional.beta.v1.Record", "fields": [] }
+          ],
+          "services": [
+            {
+              "fullName": "fictional.alpha.v1.Archive",
+              "methods": [
+                {
+                  "name": "Fetch",
+                  "requestType": "fictional.alpha.v1.FetchRequest",
+                  "responseType": "fictional.alpha.v1.Record"
+                }
+              ],
+              "source": { "file": "proto/archive.proto", "line": 44 }
+            },
+            { "fullName": "fictional.beta.v1.Archive", "methods": [] }
+          ]
+        },
+        "after": {
+          "messages": [{ "fullName": "fictional.beta.v1.Record", "fields": [] }],
+          "services": [{ "fullName": "fictional.beta.v1.Archive", "methods": [] }]
+        }
+      },
+      "expected": {
+        "messages": [
+          {
+            "code": "removed-message",
+            "fullName": "fictional.alpha.v1.Record",
+            "beforeSource": { "file": "proto/alpha.proto", "line": 31 },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "services": [
+          {
+            "code": "removed-service",
+            "fullName": "fictional.alpha.v1.Archive",
+            "methodCount": 1,
+            "beforeSource": { "file": "proto/archive.proto", "line": 44 },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "restored-head-keeps-declarations",
+      "input": {
+        "before": {
+          "messages": [{ "fullName": "fictional.restore.v1.Snapshot", "fields": [] }],
+          "services": [{ "fullName": "fictional.restore.v1.SnapshotService", "methods": [] }]
+        },
+        "after": {
+          "messages": [{ "fullName": "fictional.restore.v1.Snapshot", "fields": [] }],
+          "services": [{ "fullName": "fictional.restore.v1.SnapshotService", "methods": [] }]
+        }
+      },
+      "expected": { "messages": [], "services": [] }
+    },
+    {
+      "id": "incomplete-before-with-complete-head",
+      "input": {
+        "before": {
+          "status": "incomplete",
+          "messages": [{ "fullName": "fictional.partial.v1.Old", "fields": [] }],
+          "services": [{ "fullName": "fictional.partial.v1.OldService", "methods": [] }]
+        },
+        "after": { "status": "complete", "messages": [], "services": [] }
+      },
+      "expected": {
+        "messages": [
+          { "code": "inventory-incomplete", "side": "before", "evidenceLevel": "static_tool" },
+          {
+            "code": "removed-message",
+            "fullName": "fictional.partial.v1.Old",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "services": [
+          { "code": "inventory-incomplete", "side": "before", "evidenceLevel": "static_tool" },
+          {
+            "code": "removed-service",
+            "fullName": "fictional.partial.v1.OldService",
+            "methodCount": 0,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-before-with-complete-head",
+      "input": {
+        "before": { "status": "unknown", "messages": [], "services": [] },
+        "after": { "status": "complete", "messages": [], "services": [] }
+      },
+      "expected": {
+        "messages": [
+          { "code": "inventory-unknown", "side": "before", "evidenceLevel": "static_tool" }
+        ],
+        "services": [
+          { "code": "inventory-unknown", "side": "before", "evidenceLevel": "static_tool" }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-after-suppresses-removal-claims",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [{ "fullName": "fictional.partial.v1.Maybe", "fields": [] }],
+          "services": [{ "fullName": "fictional.partial.v1.MaybeService", "methods": [] }]
+        },
+        "after": { "status": "incomplete", "messages": [], "services": [] }
+      },
+      "expected": {
+        "messages": [
+          { "code": "inventory-incomplete", "side": "after", "evidenceLevel": "static_tool" }
+        ],
+        "services": [
+          { "code": "inventory-incomplete", "side": "after", "evidenceLevel": "static_tool" }
+        ]
+      }
+    },
+    {
+      "id": "unknown-after-suppresses-removal-claims",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [{ "fullName": "fictional.unknown.v1.Maybe", "fields": [] }],
+          "services": [{ "fullName": "fictional.unknown.v1.MaybeService", "methods": [] }]
+        },
+        "after": { "status": "unknown", "messages": [], "services": [] }
+      },
+      "expected": {
+        "messages": [
+          { "code": "inventory-unknown", "side": "after", "evidenceLevel": "static_tool" }
+        ],
+        "services": [
+          { "code": "inventory-unknown", "side": "after", "evidenceLevel": "static_tool" }
+        ]
+      }
+    }
+  ]
+}
