@@ -1,0 +1,156 @@
+{
+  "version": "scoping-v1",
+  "cases": [
+    {
+      "id": "clinic-intake",
+      "project": "Fictional clinic intake project used only to exercise uneven local scoping labels.",
+      "answers": [
+        {
+          "id": "a1",
+          "question": "How should intake records be stored?",
+          "answer": "Keep records in one shared workspace.",
+          "rubric": "synthetic-intake-rubric@1.0.0"
+        },
+        {
+          "id": "a2",
+          "question": "How should intake records be stored?",
+          "answer": "Keep each record only on the intake device.",
+          "rubric": "synthetic-intake-rubric@1.0.0"
+        },
+        {
+          "id": "a3",
+          "question": "Which storage choice is final?",
+          "answer": "Use a shared workspace so authorized staff can continue an intake.",
+          "rubric": "synthetic-intake-rubric@1.0.0"
+        },
+        {
+          "id": "a4",
+          "question": "How should staff identify a patient?",
+          "answer": "Use the clinic-issued patient number.",
+          "rubric": "synthetic-intake-rubric@1.0.0"
+        },
+        {
+          "id": "a5",
+          "question": "How should incomplete forms be handled?",
+          "answer": "Save them as drafts and mark missing fields.",
+          "rubric": "synthetic-intake-rubric@1.0.0"
+        },
+        {
+          "id": "a6",
+          "question": "Which staff may resume an intake?",
+          "answer": "A staff member with intake access may resume it.",
+          "rubric": "synthetic-intake-rubric@1.0.0"
+        }
+      ],
+      "requirements": [
+        {
+          "id": "r1",
+          "text": "Store intake records in a shared workspace.",
+          "status": "decided",
+          "answerIds": ["a1", "a2", "a3"]
+        },
+        {
+          "id": "r2",
+          "text": "Identify patients by clinic-issued patient number.",
+          "status": "decided",
+          "answerIds": ["a4"]
+        },
+        {
+          "id": "r3",
+          "text": "Save incomplete forms as drafts with missing fields marked.",
+          "status": "decided",
+          "answerIds": ["a5"]
+        }
+      ],
+      "contradictions": [
+        {
+          "id": "c1",
+          "description": "Answers conflict on shared versus device-only record storage.",
+          "answerIds": ["a1", "a2"],
+          "resolution": "The later answer selects shared storage.",
+          "resolutionAnswerId": "a3"
+        }
+      ]
+    },
+    {
+      "id": "garden-supply",
+      "project": "Fictional garden supply project used only to exercise reused case-local identifiers.",
+      "answers": [
+        {
+          "id": "a1",
+          "question": "How should stock updates be sent?",
+          "answer": "Send them as individual changes.",
+          "rubric": "synthetic-stock-rubric@1.0.0"
+        },
+        {
+          "id": "a2",
+          "question": "How should stock updates be sent?",
+          "answer": "Batch stock changes at the end of each day.",
+          "rubric": "synthetic-stock-rubric@1.0.0"
+        },
+        {
+          "id": "a3",
+          "question": "Which stock update approach is final?",
+          "answer": "Send individual changes so the displayed stock stays current.",
+          "rubric": "synthetic-stock-rubric@1.0.0"
+        },
+        {
+          "id": "a4",
+          "question": "How should unavailable products appear?",
+          "answer": "Show them as unavailable and retain their listing.",
+          "rubric": "synthetic-stock-rubric@1.0.0"
+        }
+      ],
+      "requirements": [
+        {
+          "id": "r1",
+          "text": "Send individual stock changes to keep displayed stock current.",
+          "status": "decided",
+          "answerIds": ["a3"]
+        },
+        {
+          "id": "r2",
+          "text": "Keep unavailable products listed with an unavailable state.",
+          "status": "decided",
+          "answerIds": ["a4"]
+        }
+      ],
+      "contradictions": [
+        {
+          "id": "c1",
+          "description": "Answers conflict on individual versus daily batched stock updates.",
+          "answerIds": ["a1", "a2"],
+          "resolution": "The later answer selects individual changes.",
+          "resolutionAnswerId": "a3"
+        }
+      ]
+    },
+    {
+      "id": "trail-map",
+      "project": "Fictional trail map project used only to exercise a case with no labeled contradictions.",
+      "answers": [
+        {
+          "id": "a1",
+          "question": "How should trail closures appear?",
+          "answer": "Mark closed trails and show the closure date.",
+          "rubric": "synthetic-trails-rubric@1.0.0"
+        },
+        {
+          "id": "a2",
+          "question": "How should map data work offline?",
+          "answer": "Let visitors save a map area for offline use.",
+          "rubric": "synthetic-trails-rubric@1.0.0"
+        }
+      ],
+      "requirements": [
+        {
+          "id": "r1",
+          "text": "Show closed trails with their closure date.",
+          "status": "decided",
+          "answerIds": ["a1"]
+        }
+      ],
+      "contradictions": []
+    }
+  ]
+}
