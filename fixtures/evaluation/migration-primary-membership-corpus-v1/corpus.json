@@ -1,0 +1,392 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-composite-member-loss",
+      "description": "Seeded defect removes one member from a retained composite key.",
+      "revisions": {
+        "base": "pkseed000000000000000000000000000000001",
+        "head": "pkseed000000000000000000000000000000002"
+      },
+      "before": {
+        "complete": true,
+        "tables": [{ "schema": "billing", "table": "invoice_lines" }],
+        "primaryKeys": [
+          {
+            "schema": "billing",
+            "table": "invoice_lines",
+            "name": "invoice_lines_pk",
+            "columns": ["invoice_id", "line_no"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [{ "schema": "billing", "table": "invoice_lines" }],
+        "primaryKeys": [
+          {
+            "schema": "billing",
+            "table": "invoice_lines",
+            "name": "invoice_lines_pk",
+            "columns": ["invoice_id"]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/041_invoice_lines.sql", "line": 12 }],
+      "labels": {
+        "diagnostics": [
+          {
+            "code": "primary-key-membership-changed",
+            "schema": "billing",
+            "table": "invoice_lines",
+            "beforeColumns": ["invoice_id", "line_no"],
+            "afterColumns": ["invoice_id"]
+          }
+        ],
+        "uncertain": false,
+        "sourceAttribution": [{ "path": "migrations/041_invoice_lines.sql", "line": 12 }]
+      }
+    },
+    {
+      "id": "seeded-same-name-other-schema-substitution",
+      "description": "Seeded defect substitutes a key member in tenant.invoice_lines, not billing.invoice_lines.",
+      "revisions": {
+        "base": "pkseed000000000000000000000000000000001",
+        "head": "pkseed000000000000000000000000000000002"
+      },
+      "before": {
+        "complete": true,
+        "tables": [
+          { "schema": "billing", "table": "invoice_lines" },
+          { "schema": "tenant", "table": "invoice_lines" }
+        ],
+        "primaryKeys": [
+          {
+            "schema": "billing",
+            "table": "invoice_lines",
+            "name": "billing_pk",
+            "columns": ["invoice_id", "line_no"]
+          },
+          {
+            "schema": "tenant",
+            "table": "invoice_lines",
+            "name": "tenant_pk",
+            "columns": ["tenant_id", "invoice_id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          { "schema": "billing", "table": "invoice_lines" },
+          { "schema": "tenant", "table": "invoice_lines" }
+        ],
+        "primaryKeys": [
+          {
+            "schema": "billing",
+            "table": "invoice_lines",
+            "name": "billing_pk",
+            "columns": ["invoice_id", "line_no"]
+          },
+          {
+            "schema": "tenant",
+            "table": "invoice_lines",
+            "name": "tenant_pk_v2",
+            "columns": ["tenant_id", "external_line_id"]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/042_tenant_invoice_lines.sql", "line": 21 }],
+      "labels": {
+        "diagnostics": [
+          {
+            "code": "primary-key-membership-changed",
+            "schema": "tenant",
+            "table": "invoice_lines",
+            "beforeColumns": ["invoice_id", "tenant_id"],
+            "afterColumns": ["external_line_id", "tenant_id"]
+          }
+        ],
+        "uncertain": false,
+        "sourceAttribution": [{ "path": "migrations/042_tenant_invoice_lines.sql", "line": 21 }]
+      }
+    },
+    {
+      "id": "corrected-seeded-revision",
+      "description": "Corrected revision restores both original memberships after the seeded defects.",
+      "revisions": {
+        "base": "pkseed000000000000000000000000000000001",
+        "head": "pkfix000000000000000000000000000000003"
+      },
+      "before": {
+        "complete": true,
+        "tables": [
+          { "schema": "billing", "table": "invoice_lines" },
+          { "schema": "tenant", "table": "invoice_lines" }
+        ],
+        "primaryKeys": [
+          {
+            "schema": "billing",
+            "table": "invoice_lines",
+            "name": "billing_pk",
+            "columns": ["invoice_id", "line_no"]
+          },
+          {
+            "schema": "tenant",
+            "table": "invoice_lines",
+            "name": "tenant_pk",
+            "columns": ["tenant_id", "invoice_id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          { "schema": "billing", "table": "invoice_lines" },
+          { "schema": "tenant", "table": "invoice_lines" }
+        ],
+        "primaryKeys": [
+          {
+            "schema": "billing",
+            "table": "invoice_lines",
+            "name": "billing_pk_v2",
+            "columns": ["line_no", "invoice_id"]
+          },
+          {
+            "schema": "tenant",
+            "table": "invoice_lines",
+            "name": "tenant_pk_v2",
+            "columns": ["invoice_id", "tenant_id"]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/043_restore_invoice_keys.sql", "line": 34 }],
+      "labels": {
+        "diagnostics": [],
+        "uncertain": false,
+        "sourceAttribution": [{ "path": "migrations/043_restore_invoice_keys.sql", "line": 34 }]
+      }
+    },
+    {
+      "id": "independent-clean-constraint-rename-and-reorder",
+      "description": "Independent clean revision renames a constraint and reorders the same members.",
+      "revisions": {
+        "base": "pkclean000000000000000000000000000000004",
+        "head": "pkclean000000000000000000000000000000005"
+      },
+      "before": {
+        "complete": true,
+        "tables": [{ "schema": "catalog", "table": "products" }],
+        "primaryKeys": [
+          {
+            "schema": "catalog",
+            "table": "products",
+            "name": "products_pk",
+            "columns": ["tenant_id", "product_id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [{ "schema": "catalog", "table": "products" }],
+        "primaryKeys": [
+          {
+            "schema": "catalog",
+            "table": "products",
+            "name": "pk_products_v2",
+            "columns": ["product_id", "tenant_id"]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/090_rename_product_pk.sql", "line": 8 }],
+      "labels": {
+        "diagnostics": [],
+        "uncertain": false,
+        "sourceAttribution": [{ "path": "migrations/090_rename_product_pk.sql", "line": 8 }]
+      }
+    },
+    {
+      "id": "independent-clean-removed-table",
+      "description": "A removed table is not reported as a key removal from a retained table.",
+      "revisions": {
+        "base": "pkclean000000000000000000000000000000004",
+        "head": "pkclean000000000000000000000000000000006"
+      },
+      "before": {
+        "complete": true,
+        "tables": [
+          { "schema": "catalog", "table": "products" },
+          { "schema": "legacy", "table": "old_products" }
+        ],
+        "primaryKeys": [
+          {
+            "schema": "catalog",
+            "table": "products",
+            "name": "products_pk",
+            "columns": ["product_id"]
+          },
+          {
+            "schema": "legacy",
+            "table": "old_products",
+            "name": "old_products_pk",
+            "columns": ["id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [{ "schema": "catalog", "table": "products" }],
+        "primaryKeys": [
+          {
+            "schema": "catalog",
+            "table": "products",
+            "name": "products_pk",
+            "columns": ["product_id"]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/091_drop_old_products.sql", "line": 5 }],
+      "labels": {
+        "diagnostics": [],
+        "uncertain": false,
+        "sourceAttribution": [{ "path": "migrations/091_drop_old_products.sql", "line": 5 }]
+      }
+    },
+    {
+      "id": "retained-table-key-removal",
+      "description": "A key removed from a table that remains present is distinct from table removal.",
+      "revisions": {
+        "base": "pkclean000000000000000000000000000000004",
+        "head": "pkclean000000000000000000000000000000007"
+      },
+      "before": {
+        "complete": true,
+        "tables": [{ "schema": "catalog", "table": "products" }],
+        "primaryKeys": [
+          {
+            "schema": "catalog",
+            "table": "products",
+            "name": "products_pk",
+            "columns": ["product_id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [{ "schema": "catalog", "table": "products" }],
+        "primaryKeys": []
+      },
+      "sources": [{ "path": "migrations/092_drop_product_pk.sql", "line": 17 }],
+      "labels": {
+        "diagnostics": [
+          {
+            "code": "primary-key-removed",
+            "schema": "catalog",
+            "table": "products",
+            "columns": ["product_id"]
+          }
+        ],
+        "uncertain": false,
+        "sourceAttribution": [{ "path": "migrations/092_drop_product_pk.sql", "line": 17 }]
+      }
+    },
+    {
+      "id": "unresolved-identity-inconclusive",
+      "description": "An unresolved key identity keeps membership conclusions inconclusive.",
+      "revisions": {
+        "base": "pkclean000000000000000000000000000000004",
+        "head": "pkunc000000000000000000000000000000008"
+      },
+      "before": {
+        "complete": true,
+        "tables": [{ "schema": "catalog", "table": "products" }],
+        "primaryKeys": [
+          {
+            "schema": "catalog",
+            "table": "products",
+            "name": "products_pk",
+            "columns": ["product_id", "tenant_id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [{ "schema": "catalog", "table": "products" }],
+        "primaryKeys": [
+          {
+            "schema": "catalog",
+            "table": "products",
+            "name": "products_pk",
+            "columns": ["product_id"]
+          },
+          { "schema": "catalog", "name": "unresolved_pk", "columns": ["tenant_id"] }
+        ]
+      },
+      "sources": [{ "path": "migrations/093_unresolved_key.sql", "line": 10 }],
+      "labels": {
+        "diagnostics": [
+          {
+            "code": "primary-key-inconclusive",
+            "side": "after",
+            "reason": "unresolved-identity",
+            "schema": "catalog"
+          }
+        ],
+        "uncertain": true,
+        "sourceAttribution": [{ "path": "migrations/093_unresolved_key.sql", "line": 10 }]
+      }
+    },
+    {
+      "id": "conflicting-declarations-inconclusive",
+      "description": "Conflicting key declarations on one table are preserved as inconclusive.",
+      "revisions": {
+        "base": "pkclean000000000000000000000000000000004",
+        "head": "pkunc000000000000000000000000000000009"
+      },
+      "before": {
+        "complete": true,
+        "tables": [{ "schema": "catalog", "table": "products" }],
+        "primaryKeys": [
+          {
+            "schema": "catalog",
+            "table": "products",
+            "name": "products_pk",
+            "columns": ["product_id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [{ "schema": "catalog", "table": "products" }],
+        "primaryKeys": [
+          {
+            "schema": "catalog",
+            "table": "products",
+            "name": "products_pk_a",
+            "columns": ["product_id"]
+          },
+          {
+            "schema": "catalog",
+            "table": "products",
+            "name": "products_pk_b",
+            "columns": ["tenant_id"]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/094_conflicting_keys.sql", "line": 23 }],
+      "labels": {
+        "diagnostics": [
+          {
+            "code": "primary-key-inconclusive",
+            "side": "after",
+            "reason": "conflicting-declarations",
+            "schema": "catalog",
+            "table": "products"
+          }
+        ],
+        "uncertain": true,
+        "sourceAttribution": [{ "path": "migrations/094_conflicting_keys.sql", "line": 23 }]
+      }
+    }
+  ]
+}
