@@ -21,6 +21,16 @@ Open a figure title for its text description and diagram. The source column link
 
 The [manifest](../../planning/manifest.yaml) traces several tasks to multiple figures. Figures 05, 10 and 14 cover configuration, rollout and ongoing board use. Figures 08 and 09 distinguish event intake from repair. The subject of Figure 13 is inferred from the coverage matrix and acceptance process. The source does not identify the original Figure 13.
 
+## Check the figure files
+
+Run the local regression test after changing a figure, its description or this index:
+
+```sh
+python3 -m unittest -v scripts/tests/test_spec_figures.py
+```
+
+It checks the numbered specification descriptions, editable Mermaid, SVG and PNG links, accessible text and PNG headers without rendering the diagrams.
+
 ## Regenerate the exports
 
 Edit the numbered `.mmd` files and keep each `accTitle` and `accDescr` in sync with its text description. The shared [theme](theme.json) disables HTML labels and uses deterministic identifiers. For this edition the renderer used Mermaid CLI 12.2.0, Chromium 158, DejaVu Sans and librsvg 2.63.4. Provide `mmdc` and `rsvg-convert` on the local PATH. Set `PUPPETEER_EXECUTABLE_PATH` when using an existing Chromium installation.
