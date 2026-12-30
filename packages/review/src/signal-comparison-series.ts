@@ -55,7 +55,7 @@ const inputSchema = z.strictObject({
   }),
   complete: z.boolean(),
   comparisons: z.array(comparisonSchema).max(1000),
-  associations: z.array(associationSchema).max(10_000),
+  associations: z.array(associationSchema).max(1000),
 });
 
 type Series = z.infer<typeof seriesSchema>;
@@ -88,6 +88,10 @@ export function assessSignalComparisonSeriesForTenant(input: unknown) {
     }
   }
 
+  const comparisonIds = new Set(parsed.comparisons.map((comparison) => comparison.comparisonId));
+  if (comparisonIds.size !== parsed.comparisons.length) {
+    throw new TypeError('Duplicate comparison ID');
+  }
   const comparisonById = new Map(
     parsed.comparisons.map((comparison) => [comparison.comparisonId, comparison]),
   );

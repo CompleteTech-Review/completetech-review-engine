@@ -101,6 +101,26 @@ describe('SignalWatch comparison series adapter', () => {
     ).toBe('static_tool');
   });
 
+  it('rejects duplicate comparison IDs regardless of record order', () => {
+    for (const comparisons of [
+      [comparison, { ...comparison, status: 'inconclusive' }],
+      [{ ...comparison, status: 'inconclusive' }, comparison],
+    ]) {
+      expect(() => assessSignalComparisonSeriesForTenant({ ...input, comparisons })).toThrow(
+        'Duplicate comparison ID',
+      );
+    }
+  });
+
+  it('rejects more associations than the evidence assessor can accept', () => {
+    expect(() =>
+      assessSignalComparisonSeriesForTenant({
+        ...input,
+        associations: Array.from({ length: 1001 }, () => association),
+      }),
+    ).toThrow();
+  });
+
   it('handles no observations and keeps both availability messages', () => {
     const result = assessSignalComparisonSeriesForTenant({
       ...input,
