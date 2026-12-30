@@ -1,6 +1,6 @@
 # Offline Budget optimized workflow smoke
 
-Issue [#598](../../issues/598.md) is the sequence source for this synthetic
+Issue [#598](https://github.com/CompleteTech-Review/completetech-review-engine/issues/598) is the sequence source for this synthetic
 Budget optimized smoke: router selection, conditional escalation, fusion call
 allocation, then the resulting fused and dedicated turns. The three cases in
 [`budget-optimized-smoke-v1.json`](../../fixtures/evaluation/budget-optimized-smoke-v1.json)

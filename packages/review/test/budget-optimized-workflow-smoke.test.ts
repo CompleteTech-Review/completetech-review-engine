@@ -27,6 +27,16 @@ const manifest = (key: string) =>
   );
 
 describe('Budget optimized workflow smoke', () => {
+  it('links the sequence source to issue 598', () => {
+    const architectureNote = readFileSync(
+      new URL('../../../docs/architecture/budget-optimized-smoke.md', import.meta.url),
+      'utf8',
+    );
+    expect(architectureNote).toContain(
+      '[#598](https://github.com/CompleteTech-Review/completetech-review-engine/issues/598)',
+    );
+  });
+
   it.each(fixture.cases)(
     '$id follows router, conditional escalation, and allocation order',
     async (scenario) => {
