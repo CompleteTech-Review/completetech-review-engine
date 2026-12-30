@@ -1,0 +1,1063 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-post-loses-json-request-media",
+      "head": "seeded",
+      "expected": {
+        "requestMedia": [
+          {
+            "code": "removed-request-media-type",
+            "path": "/orders",
+            "method": "post",
+            "mediaType": "application/json",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "requestProperties": [],
+        "responseMedia": []
+      },
+      "comparisons": {
+        "requestMedia": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "get": {
+                  "responses": {
+                    "200": {
+                      "description": "Orders"
+                    }
+                  }
+                },
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object"
+                        }
+                      },
+                      "text/plain": {}
+                    }
+                  },
+                  "responses": {
+                    "201": {
+                      "description": "Created"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "get": {
+                  "responses": {
+                    "200": {
+                      "description": "Orders"
+                    }
+                  }
+                },
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "text/plain": {}
+                    }
+                  },
+                  "responses": {
+                    "201": {
+                      "description": "Created"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestProperties": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "get": {
+                  "responses": {
+                    "200": {
+                      "description": "Orders"
+                    }
+                  }
+                },
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object"
+                        }
+                      },
+                      "text/plain": {}
+                    }
+                  },
+                  "responses": {
+                    "201": {
+                      "description": "Created"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "get": {
+                  "responses": {
+                    "200": {
+                      "description": "Orders"
+                    }
+                  }
+                },
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "text/plain": {}
+                    }
+                  },
+                  "responses": {
+                    "201": {
+                      "description": "Created"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responseMedia": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "get": {
+                  "responses": {
+                    "200": {
+                      "description": "Orders"
+                    }
+                  }
+                },
+                "post": {
+                  "responses": {
+                    "201": {
+                      "description": "Created"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "get": {
+                  "responses": {
+                    "200": {
+                      "description": "Orders"
+                    }
+                  }
+                },
+                "post": {
+                  "responses": {
+                    "201": {
+                      "description": "Created"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "seeded-post-adds-required-and-optional-properties",
+      "head": "seeded",
+      "expected": {
+        "requestMedia": [],
+        "requestProperties": [
+          {
+            "code": "new-required-request-property",
+            "path": "/orders",
+            "method": "post",
+            "property": "source",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "responseMedia": []
+      },
+      "comparisons": {
+        "requestMedia": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "id": {},
+                            "memo": {}
+                          },
+                          "required": ["id"]
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "201": {
+                      "description": "Created"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "id": {},
+                            "memo": {},
+                            "source": {}
+                          },
+                          "required": ["id", "source"]
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "201": {
+                      "description": "Created"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestProperties": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "id": {},
+                            "memo": {}
+                          },
+                          "required": ["id"]
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "201": {
+                      "description": "Created"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "id": {},
+                            "memo": {},
+                            "source": {},
+                            "context": {}
+                          },
+                          "required": ["id", "source"]
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "201": {
+                      "description": "Created"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responseMedia": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "responses": {
+                    "201": {
+                      "description": "Created"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "responses": {
+                    "201": {
+                      "description": "Created"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "seeded-response-media-removed-on-one-status",
+      "head": "seeded",
+      "expected": {
+        "requestMedia": [],
+        "requestProperties": [],
+        "responseMedia": [
+          {
+            "code": "removed-response-media-type",
+            "path": "/orders",
+            "method": "post",
+            "status": "200",
+            "mediaType": "application/json",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      },
+      "comparisons": {
+        "requestMedia": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "responses": {
+                    "200": {
+                      "description": "Accepted",
+                      "content": {
+                        "application/json": {},
+                        "text/plain": {}
+                      }
+                    },
+                    "201": {
+                      "description": "Created",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "responses": {
+                    "200": {
+                      "description": "Accepted",
+                      "content": {
+                        "text/plain": {}
+                      }
+                    },
+                    "201": {
+                      "description": "Created",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestProperties": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "responses": {
+                    "200": {
+                      "description": "Accepted",
+                      "content": {
+                        "application/json": {},
+                        "text/plain": {}
+                      }
+                    },
+                    "201": {
+                      "description": "Created",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "responses": {
+                    "200": {
+                      "description": "Accepted",
+                      "content": {
+                        "text/plain": {}
+                      }
+                    },
+                    "201": {
+                      "description": "Created",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responseMedia": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "responses": {
+                    "200": {
+                      "description": "Accepted",
+                      "content": {
+                        "application/json": {},
+                        "text/plain": {}
+                      }
+                    },
+                    "201": {
+                      "description": "Created",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "responses": {
+                    "200": {
+                      "description": "Accepted",
+                      "content": {
+                        "text/plain": {}
+                      }
+                    },
+                    "201": {
+                      "description": "Created",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "corrected-seeded-revision",
+      "head": "seeded-corrected",
+      "expected": {
+        "requestMedia": [],
+        "requestProperties": [],
+        "responseMedia": []
+      },
+      "comparisons": {
+        "requestMedia": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "requestBody": {
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "id": {},
+                            "source": {}
+                          },
+                          "required": ["id", "source"]
+                        }
+                      },
+                      "text/plain": {}
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "Accepted",
+                      "content": {
+                        "text/plain": {}
+                      }
+                    },
+                    "201": {
+                      "description": "Created",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "requestBody": {
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "id": {},
+                            "source": {}
+                          },
+                          "required": ["id"]
+                        }
+                      },
+                      "text/plain": {}
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "Accepted",
+                      "content": {
+                        "application/json": {},
+                        "text/plain": {}
+                      }
+                    },
+                    "201": {
+                      "description": "Created",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestProperties": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "requestBody": {
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "id": {},
+                            "source": {}
+                          },
+                          "required": ["id", "source"]
+                        }
+                      },
+                      "text/plain": {}
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "Accepted",
+                      "content": {
+                        "text/plain": {}
+                      }
+                    },
+                    "201": {
+                      "description": "Created",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "requestBody": {
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "id": {},
+                            "source": {}
+                          },
+                          "required": ["id"]
+                        }
+                      },
+                      "text/plain": {}
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "Accepted",
+                      "content": {
+                        "application/json": {},
+                        "text/plain": {}
+                      }
+                    },
+                    "201": {
+                      "description": "Created",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responseMedia": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "responses": {
+                    "200": {
+                      "description": "Accepted",
+                      "content": {
+                        "text/plain": {}
+                      }
+                    },
+                    "201": {
+                      "description": "Created",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "responses": {
+                    "200": {
+                      "description": "Accepted",
+                      "content": {
+                        "application/json": {},
+                        "text/plain": {}
+                      }
+                    },
+                    "201": {
+                      "description": "Created",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "clean-head",
+      "head": "clean",
+      "expected": {
+        "requestMedia": [],
+        "requestProperties": [],
+        "responseMedia": []
+      },
+      "comparisons": {
+        "requestMedia": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/health": {
+                "get": {
+                  "responses": {
+                    "200": {
+                      "description": "OK",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/health": {
+                "get": {
+                  "responses": {
+                    "200": {
+                      "description": "OK",
+                      "content": {
+                        "application/json": {},
+                        "text/plain": {}
+                      }
+                    }
+                  }
+                }
+              },
+              "/status": {
+                "post": {
+                  "requestBody": {
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "note": {}
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestProperties": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/health": {
+                "get": {
+                  "responses": {
+                    "200": {
+                      "description": "OK",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/health": {
+                "get": {
+                  "responses": {
+                    "200": {
+                      "description": "OK",
+                      "content": {
+                        "application/json": {},
+                        "text/plain": {}
+                      }
+                    }
+                  }
+                }
+              },
+              "/status": {
+                "post": {
+                  "requestBody": {
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "note": {}
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responseMedia": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/health": {
+                "get": {
+                  "responses": {
+                    "200": {
+                      "description": "OK",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/health": {
+                "get": {
+                  "responses": {
+                    "200": {
+                      "description": "OK",
+                      "content": {
+                        "application/json": {},
+                        "text/plain": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "unsupported-request-body-reference",
+      "head": "seeded",
+      "expected": {
+        "requestMedia": [
+          {
+            "code": "inconclusive"
+          }
+        ],
+        "requestProperties": [
+          {
+            "code": "inconclusive"
+          }
+        ],
+        "responseMedia": [
+          {
+            "code": "inconclusive"
+          }
+        ]
+      },
+      "comparisons": {
+        "requestMedia": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "requestBody": {
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "id": {}
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "OK",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "requestBody": {
+                    "$ref": "#/components/requestBodies/Order"
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "OK",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestProperties": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "requestBody": {
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "id": {}
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "OK",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "requestBody": {
+                    "$ref": "#/components/requestBodies/Order"
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "OK",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responseMedia": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "responses": {
+                    "200": {
+                      "description": "OK",
+                      "content": {
+                        "application/json": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/orders": {
+                "post": {
+                  "responses": {
+                    "200": {
+                      "$ref": "#/components/responses/Ok"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
