@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "scope": {
+    "installationId": 17,
+    "repositoryId": 29,
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "cases": [
+    {
+      "id": "shared-source-location-project-identity",
+      "projects": [
+        {
+          "id": "web",
+          "status": "succeeded",
+          "configPath": "apps/web/tsconfig.json",
+          "diagnostics": [
+            {
+              "code": 2322,
+              "category": "error",
+              "path": "src/shared.ts",
+              "span": { "startLine": 7, "startColumn": 3, "endLine": 7, "endColumn": 10 }
+            }
+          ]
+        },
+        {
+          "id": "admin",
+          "status": "succeeded",
+          "configPath": "apps/admin/tsconfig.json",
+          "diagnostics": [
+            {
+              "code": 2322,
+              "category": "warning",
+              "path": "src/shared.ts",
+              "span": { "startLine": 7, "startColumn": 3, "endLine": 7, "endColumn": 10 }
+            }
+          ]
+        }
+      ],
+      "findings": [
+        { "id": "web-error", "evidenceLevel": "model_inferred" },
+        { "id": "admin-warning", "evidenceLevel": "model_inferred" },
+        { "id": "already-static", "evidenceLevel": "static_tool" },
+        { "id": "already-runtime", "evidenceLevel": "runtime_verified" }
+      ],
+      "links": [
+        { "findingId": "web-error", "projectId": "web", "diagnosticIndex": 0, "verified": true },
+        {
+          "findingId": "admin-warning",
+          "projectId": "admin",
+          "diagnosticIndex": 0,
+          "verified": true
+        }
+      ],
+      "expectedNewlySupported": ["web-error"],
+      "expectedLevels": {
+        "web-error": "static_tool",
+        "admin-warning": "model_inferred",
+        "already-static": "static_tool",
+        "already-runtime": "runtime_verified"
+      },
+      "message": "TypeScript diagnostics available."
+    },
+    {
+      "id": "project-wide-error",
+      "projects": [
+        {
+          "id": "types",
+          "status": "succeeded",
+          "configPath": "packages/types/tsconfig.json",
+          "diagnostics": [{ "code": 18003, "category": "error" }]
+        }
+      ],
+      "findings": [{ "id": "wide-error", "evidenceLevel": "model_inferred" }],
+      "links": [
+        { "findingId": "wide-error", "projectId": "types", "diagnosticIndex": 0, "verified": true }
+      ],
+      "expectedNewlySupported": ["wide-error"],
+      "expectedLevels": { "wide-error": "static_tool" },
+      "message": "TypeScript diagnostics available."
+    },
+    {
+      "id": "clean-build",
+      "projects": [
+        {
+          "id": "web",
+          "status": "succeeded",
+          "configPath": "apps/web/tsconfig.json",
+          "diagnostics": []
+        }
+      ],
+      "findings": [],
+      "links": [],
+      "expectedNewlySupported": [],
+      "expectedLevels": {},
+      "message": "TypeScript compilation succeeded with no diagnostics."
+    },
+    {
+      "id": "partial-build",
+      "projects": [
+        {
+          "id": "web",
+          "status": "partial",
+          "configPath": "apps/web/tsconfig.json",
+          "diagnostics": []
+        }
+      ],
+      "findings": [],
+      "links": [],
+      "expectedNewlySupported": [],
+      "expectedLevels": {},
+      "message": "TypeScript diagnostics availability is incomplete."
+    },
+    {
+      "id": "missing-output",
+      "projects": [
+        {
+          "id": "web",
+          "status": "missing",
+          "configPath": "apps/web/tsconfig.json",
+          "diagnostics": []
+        }
+      ],
+      "findings": [],
+      "links": [],
+      "expectedNewlySupported": [],
+      "expectedLevels": {},
+      "message": "TypeScript diagnostics unavailable: compiler output missing."
+    },
+    {
+      "id": "failed-setup",
+      "projects": [
+        {
+          "id": "web",
+          "status": "failed",
+          "configPath": "apps/web/tsconfig.json",
+          "diagnostics": []
+        }
+      ],
+      "findings": [],
+      "links": [],
+      "expectedNewlySupported": [],
+      "expectedLevels": {},
+      "message": "TypeScript diagnostics unavailable: compiler setup failed."
+    }
+  ],
+  "negativeControl": { "expected": ["web-error", "wide-error"], "wrongLabel": "web-erorr" }
+}
