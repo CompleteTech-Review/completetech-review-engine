@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "scoped-multi-entry-multi-package-sibling",
+      "input": {
+        "before": [
+          {
+            "packageName": "@fictional/widget",
+            "entryPoint": ".",
+            "exports": [{ "name": "Widget", "namespace": "value" }],
+            "unresolvedStar": false
+          },
+          {
+            "packageName": "@fictional/widget",
+            "entryPoint": "./client",
+            "exports": [
+              { "name": "Widget", "namespace": "value" },
+              { "name": "createWidget", "namespace": "value" }
+            ],
+            "unresolvedStar": false
+          },
+          {
+            "packageName": "@fictional/contracts",
+            "entryPoint": ".",
+            "exports": [
+              { "name": "Request", "namespace": "type" },
+              { "name": "Request", "namespace": "value" }
+            ],
+            "unresolvedStar": false
+          },
+          {
+            "packageName": "@fictional/sibling",
+            "entryPoint": ".",
+            "exports": [{ "name": "Widget", "namespace": "value" }],
+            "unresolvedStar": false
+          }
+        ],
+        "after": [
+          {
+            "packageName": "@fictional/widget",
+            "entryPoint": ".",
+            "exports": [{ "name": "Widget", "namespace": "value" }],
+            "unresolvedStar": false
+          },
+          {
+            "packageName": "@fictional/widget",
+            "entryPoint": "./client",
+            "exports": [],
+            "unresolvedStar": false
+          },
+          {
+            "packageName": "@fictional/contracts",
+            "entryPoint": ".",
+            "exports": [{ "name": "Request", "namespace": "type" }],
+            "unresolvedStar": false
+          },
+          {
+            "packageName": "@fictional/sibling",
+            "entryPoint": ".",
+            "exports": [],
+            "unresolvedStar": false
+          }
+        ],
+        "changesetPackages": ["@fictional/widget", "@fictional/contracts"],
+        "changesetInventoryComplete": true
+      },
+      "expected": [
+        {
+          "code": "lost-value",
+          "packageName": "@fictional/contracts",
+          "entryPoint": ".",
+          "name": "Request",
+          "namespace": "value",
+          "evidenceLevel": "static_tool",
+          "changesetCoverage": "declared"
+        },
+        {
+          "code": "removed-export",
+          "packageName": "@fictional/sibling",
+          "entryPoint": ".",
+          "name": "Widget",
+          "namespace": "value",
+          "evidenceLevel": "static_tool",
+          "changesetCoverage": "absent"
+        },
+        {
+          "code": "removed-export",
+          "packageName": "@fictional/widget",
+          "entryPoint": "./client",
+          "name": "Widget",
+          "namespace": "value",
+          "evidenceLevel": "static_tool",
+          "changesetCoverage": "declared"
+        },
+        {
+          "code": "removed-export",
+          "packageName": "@fictional/widget",
+          "entryPoint": "./client",
+          "name": "createWidget",
+          "namespace": "value",
+          "evidenceLevel": "static_tool",
+          "changesetCoverage": "declared"
+        }
+      ]
+    },
+    {
+      "id": "repaired-head-restores-export",
+      "input": {
+        "before": [
+          {
+            "packageName": "@fictional/widget",
+            "entryPoint": "./client",
+            "exports": [{ "name": "Widget", "namespace": "value" }],
+            "unresolvedStar": false
+          }
+        ],
+        "after": [
+          {
+            "packageName": "@fictional/widget",
+            "entryPoint": "./client",
+            "exports": [{ "name": "Widget", "namespace": "value" }],
+            "unresolvedStar": false
+          }
+        ],
+        "changesetPackages": ["@fictional/widget"],
+        "changesetInventoryComplete": true
+      },
+      "expected": []
+    },
+    {
+      "id": "incomplete-discovery-with-wildcard-uncertainty",
+      "input": {
+        "before": [
+          {
+            "packageName": "@fictional/plugins",
+            "entryPoint": ".",
+            "exports": [
+              { "name": "KnownPlugin", "namespace": "value" },
+              { "name": "default", "namespace": "value" }
+            ],
+            "unresolvedStar": false
+          }
+        ],
+        "after": [
+          {
+            "packageName": "@fictional/plugins",
+            "entryPoint": ".",
+            "exports": [],
+            "unresolvedStar": true
+          }
+        ],
+        "changesetPackages": [],
+        "changesetInventoryComplete": false
+      },
+      "expected": [
+        {
+          "code": "unresolved-star",
+          "packageName": "@fictional/plugins",
+          "entryPoint": ".",
+          "side": "after",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "removed-export",
+          "packageName": "@fictional/plugins",
+          "entryPoint": ".",
+          "name": "default",
+          "namespace": "value",
+          "evidenceLevel": "static_tool",
+          "changesetCoverage": "unresolved"
+        }
+      ]
+    }
+  ]
+}
