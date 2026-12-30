@@ -1,4 +1,4 @@
-/** Bounded offline comparison of numeric items in decoded ModelGuard output arrays. */
+/** Bounded offline detection of widened numeric ranges in decoded ModelGuard output arrays. */
 export const MODEL_ARRAY_ITEM_BOUNDS_VERSION = '1.0.0';
 
 interface Bound {
@@ -8,11 +8,18 @@ interface Bound {
 
 export type ModelArrayItemBoundsDiagnostic =
   | {
-      readonly code: 'tightened-minimum' | 'tightened-maximum';
+      readonly code: 'widened-minimum' | 'widened-maximum';
       /** Property path followed by the reserved `$item` segment. */
       readonly path: readonly string[];
-      readonly beforeBound?: Bound;
-      readonly afterBound: Bound;
+      readonly beforeBound: Bound;
+      readonly afterBound?: Bound;
+      readonly evidenceLevel: 'model_inferred';
+    }
+  | {
+      readonly code: 'widened-min-items' | 'widened-max-items';
+      readonly path: readonly string[];
+      readonly beforeBound: number;
+      readonly afterBound?: number;
       readonly evidenceLevel: 'model_inferred';
     }
   | { readonly code: 'inconclusive'; readonly evidenceLevel: 'model_inferred' };
@@ -31,9 +38,12 @@ interface ObjectNode {
 interface ArrayNode {
   readonly kind: 'array';
   readonly item: NumericNode | OtherNode;
+  readonly minItems?: number;
+  readonly maxItems?: number;
 }
 interface NumericNode {
   readonly kind: 'numeric';
+  readonly type: (typeof NUMERIC_TYPES)[number];
   readonly minimum?: Bound;
   readonly maximum?: Bound;
 }
@@ -149,7 +159,10 @@ function resolveMax(
     : { value: inclusive, exclusive: false };
 }
 
-function extractNumeric(value: Record<string, unknown>): NumericNode | null {
+function extractNumeric(
+  value: Record<string, unknown>,
+  type: (typeof NUMERIC_TYPES)[number],
+): NumericNode | null {
   if (!onlyKeys(value, NUMERIC_KEYS)) return null;
   const min = value.minimum === undefined ? undefined : readNumber(value.minimum);
   const exMin =
@@ -167,7 +180,12 @@ function extractNumeric(value: Record<string, unknown>): NumericNode | null {
       (minimum.value === maximum.value && (minimum.exclusive || maximum.exclusive)))
   )
     return null;
-  return { kind: 'numeric', ...(minimum ? { minimum } : {}), ...(maximum ? { maximum } : {}) };
+  return {
+    kind: 'numeric',
+    type,
+    ...(minimum ? { minimum } : {}),
+    ...(maximum ? { maximum } : {}),
+  };
 }
 
 function extract(value: unknown, depth = 0): Node | null {
@@ -211,10 +229,15 @@ function extract(value: unknown, depth = 0): Node | null {
       return null;
     const item = extract(value.items, depth + 1);
     if (!item || item.kind === 'object' || item.kind === 'array') return null;
-    return { kind: 'array', item };
+    return {
+      kind: 'array',
+      item,
+      ...(minItems === undefined ? {} : { minItems: minItems as number }),
+      ...(maxItems === undefined ? {} : { maxItems: maxItems as number }),
+    };
   }
   if (typeof value.type === 'string' && (NUMERIC_TYPES as readonly string[]).includes(value.type)) {
-    return extractNumeric(value);
+    return extractNumeric(value, value.type as (typeof NUMERIC_TYPES)[number]);
   }
   if (
     onlyKeys(value, ['type']) &&
@@ -225,20 +248,20 @@ function extract(value: unknown, depth = 0): Node | null {
   return null;
 }
 
-function tighterMin(before: Bound | undefined, after: Bound | undefined): after is Bound {
+function widerMin(before: Bound | undefined, after: Bound | undefined): before is Bound {
   return (
-    !!after &&
-    (!before ||
-      after.value > before.value ||
-      (after.value === before.value && after.exclusive && !before.exclusive))
+    !!before &&
+    (!after ||
+      after.value < before.value ||
+      (after.value === before.value && before.exclusive && !after.exclusive))
   );
 }
-function tighterMax(before: Bound | undefined, after: Bound | undefined): after is Bound {
+function widerMax(before: Bound | undefined, after: Bound | undefined): before is Bound {
   return (
-    !!after &&
-    (!before ||
-      after.value < before.value ||
-      (after.value === before.value && after.exclusive && !before.exclusive))
+    !!before &&
+    (!after ||
+      after.value > before.value ||
+      (after.value === before.value && before.exclusive && !after.exclusive))
   );
 }
 function inconclusive(): ModelArrayItemBoundsResult {
@@ -250,7 +273,7 @@ function inconclusive(): ModelArrayItemBoundsResult {
   };
 }
 
-/** Compares numeric item bounds on retained homogeneous arrays in decoded object schemas. */
+/** Detects widened numeric item domains and length limits on retained homogeneous arrays. */
 export function compareModelArrayItemBounds(
   before: unknown,
   after: unknown,
@@ -272,22 +295,48 @@ export function compareModelArrayItemBounds(
       if (oldField.kind === 'object' && newField.kind === 'object')
         compare(oldField, newField, path);
       else if (oldField.kind === 'array' && newField.kind === 'array') {
+        if (
+          oldField.minItems !== undefined &&
+          (newField.minItems === undefined || newField.minItems < oldField.minItems)
+        )
+          diagnostics.push({
+            code: 'widened-min-items',
+            path,
+            beforeBound: oldField.minItems,
+            ...(newField.minItems === undefined ? {} : { afterBound: newField.minItems }),
+            evidenceLevel: 'model_inferred',
+          });
+        if (
+          oldField.maxItems !== undefined &&
+          (newField.maxItems === undefined || newField.maxItems > oldField.maxItems)
+        )
+          diagnostics.push({
+            code: 'widened-max-items',
+            path,
+            beforeBound: oldField.maxItems,
+            ...(newField.maxItems === undefined ? {} : { afterBound: newField.maxItems }),
+            evidenceLevel: 'model_inferred',
+          });
         if (oldField.item.kind === 'numeric' && newField.item.kind === 'numeric') {
           const itemPath = [...path, '$item'];
-          if (tighterMin(oldField.item.minimum, newField.item.minimum))
+          if (oldField.item.type !== newField.item.type) incompatible = true;
+          else if (widerMin(oldField.item.minimum, newField.item.minimum))
             diagnostics.push({
-              code: 'tightened-minimum',
+              code: 'widened-minimum',
               path: itemPath,
-              ...(oldField.item.minimum ? { beforeBound: oldField.item.minimum } : {}),
-              afterBound: newField.item.minimum,
+              beforeBound: oldField.item.minimum,
+              ...(newField.item.minimum ? { afterBound: newField.item.minimum } : {}),
               evidenceLevel: 'model_inferred',
             });
-          if (tighterMax(oldField.item.maximum, newField.item.maximum))
+          if (
+            oldField.item.type === newField.item.type &&
+            widerMax(oldField.item.maximum, newField.item.maximum)
+          )
             diagnostics.push({
-              code: 'tightened-maximum',
+              code: 'widened-maximum',
               path: itemPath,
-              ...(oldField.item.maximum ? { beforeBound: oldField.item.maximum } : {}),
-              afterBound: newField.item.maximum,
+              beforeBound: oldField.item.maximum,
+              ...(newField.item.maximum ? { afterBound: newField.item.maximum } : {}),
               evidenceLevel: 'model_inferred',
             });
         } else if (
