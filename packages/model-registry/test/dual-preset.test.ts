@@ -180,6 +180,48 @@ describe('independent dual synthetic smoke', () => {
       runIndependentDualSmoke({ document, pr, select: changed, turn }),
     ).rejects.toThrow();
   });
+  it('checks the trusted pair after the verifier settles and treats only pair reordering as unchanged', async () => {
+    const [deep, verifier] = selections() as [IndependentVoteSelection, IndependentVoteSelection];
+    const changedPairs: readonly IndependentVoteSelection[][] = [
+      [
+        deep,
+        { ...verifier, modelIdentity: 'model-c', providerFingerprint: `sha256:${'c'.repeat(64)}` },
+      ],
+      [deep, { ...verifier, providerFingerprint: deep.providerFingerprint }],
+      [deep, { ...verifier, modelIdentity: deep.modelIdentity }],
+      [verifier, deep],
+    ];
+    for (const [index, changedPair] of changedPairs.entries()) {
+      let selected = selections();
+      let verifierStarted!: () => void;
+      let releaseVerifier!: () => void;
+      const started = new Promise<void>((resolve) => (verifierStarted = resolve));
+      const gate = new Promise<void>((resolve) => (releaseVerifier = resolve));
+      const turn = vi.fn(async ({ tier }: { tier: string }) => {
+        if (tier === 'verifier') {
+          verifierStarted();
+          await gate;
+        }
+        return { finding: tier, vote: 'agree' as const };
+      });
+      const run = runIndependentDualSmoke({
+        document,
+        pr,
+        select: () => selected,
+        turn,
+      });
+      await started;
+      selected = [...changedPair];
+      releaseVerifier();
+      if (index === changedPairs.length - 1) {
+        const result = await run;
+        expect(result.consensus?.outcome).toBe('accepted');
+      } else {
+        await expect(run).rejects.toThrow();
+      }
+      expect(turn).toHaveBeenCalledTimes(2);
+    }
+  });
   it('rejects tampered graph before turns', async () => {
     const bad = structuredClone(document) as { nodes: { id: string; dependsOn: string[] }[] };
     bad.nodes.find((n) => n.id === 'verifier')!.dependsOn = ['deep'];

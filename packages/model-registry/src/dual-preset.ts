@@ -135,6 +135,9 @@ export async function runIndependentDualSmoke(input: SmokeInput) {
         results.set(tier, null);
       }
     }
+    const current = checkSelections();
+    if (JSON.stringify(initial) !== JSON.stringify(current))
+      throw new Error('Selections changed during smoke run');
   }
   for (const tier of order)
     ledger.records.push({ nodeId: tier, status: results.get(tier) ? 'succeeded' : 'failed' });
