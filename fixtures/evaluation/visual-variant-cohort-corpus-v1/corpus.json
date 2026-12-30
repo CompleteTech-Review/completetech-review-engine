@@ -1,0 +1,261 @@
+[
+  {
+    "id": "shared-failure-and-browser-namesake",
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "findings": [
+      { "fingerprint": "button-overflow", "evidenceLevel": "static_tool" },
+      { "fingerprint": "button-clipping", "evidenceLevel": "model_inferred" }
+    ],
+    "expected": [
+      { "story": "Button/default", "viewport": "desktop", "theme": "light", "browser": "chromium" },
+      { "story": "Button/default", "viewport": "desktop", "theme": "light", "browser": "firefox" }
+    ],
+    "outcomes": [
+      {
+        "story": "Button/default",
+        "viewport": "desktop",
+        "theme": "light",
+        "browser": "chromium",
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "failed",
+        "baseline": "verified",
+        "findingFingerprints": ["button-overflow", "button-clipping"]
+      },
+      {
+        "story": "Button/default",
+        "viewport": "desktop",
+        "theme": "light",
+        "browser": "firefox",
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "status": "passed",
+        "baseline": "verified",
+        "findingFingerprints": []
+      }
+    ],
+    "expectedResult": {
+      "complete": true,
+      "variants": ["failed:verified", "passed:verified"],
+      "promotions": [
+        {
+          "variant": ["Button/default", "desktop", "light", "chromium"],
+          "fingerprint": "button-overflow",
+          "evidenceLevel": "test_reproduced"
+        },
+        {
+          "variant": ["Button/default", "desktop", "light", "chromium"],
+          "fingerprint": "button-clipping",
+          "evidenceLevel": "test_reproduced"
+        }
+      ]
+    }
+  },
+  {
+    "id": "stale-only",
+    "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "findings": [{ "fingerprint": "nav-shift", "evidenceLevel": "static_tool" }],
+    "expected": [
+      {
+        "story": "Navigation/primary",
+        "viewport": "desktop",
+        "theme": "dark",
+        "browser": "chromium"
+      }
+    ],
+    "outcomes": [
+      {
+        "story": "Navigation/primary",
+        "viewport": "desktop",
+        "theme": "dark",
+        "browser": "chromium",
+        "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+        "status": "failed",
+        "baseline": "verified",
+        "findingFingerprints": ["nav-shift"]
+      }
+    ],
+    "expectedResult": { "complete": false, "variants": ["stale:unknown"], "promotions": [] }
+  },
+  {
+    "id": "missing-variant",
+    "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+    "findings": [{ "fingerprint": "card-gap", "evidenceLevel": "static_tool" }],
+    "expected": [
+      { "story": "Card/feature", "viewport": "desktop", "theme": "light", "browser": "chromium" },
+      { "story": "Card/feature", "viewport": "mobile", "theme": "light", "browser": "chromium" }
+    ],
+    "outcomes": [
+      {
+        "story": "Card/feature",
+        "viewport": "desktop",
+        "theme": "light",
+        "browser": "chromium",
+        "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+        "status": "failed",
+        "baseline": "verified",
+        "findingFingerprints": ["card-gap"]
+      }
+    ],
+    "expectedResult": {
+      "complete": false,
+      "variants": ["failed:verified", "missing:unknown"],
+      "promotions": [
+        {
+          "variant": ["Card/feature", "desktop", "light", "chromium"],
+          "fingerprint": "card-gap",
+          "evidenceLevel": "test_reproduced"
+        }
+      ]
+    }
+  },
+  {
+    "id": "conflicting-duplicate-baselines",
+    "headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "findings": [{ "fingerprint": "modal-width", "evidenceLevel": "static_tool" }],
+    "expected": [
+      { "story": "Dialog/confirm", "viewport": "desktop", "theme": "light", "browser": "chromium" }
+    ],
+    "outcomes": [
+      {
+        "story": "Dialog/confirm",
+        "viewport": "desktop",
+        "theme": "light",
+        "browser": "chromium",
+        "headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "status": "failed",
+        "baseline": "verified",
+        "findingFingerprints": ["modal-width"]
+      },
+      {
+        "story": "Dialog/confirm",
+        "viewport": "desktop",
+        "theme": "light",
+        "browser": "chromium",
+        "headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "status": "failed",
+        "baseline": "unverified",
+        "findingFingerprints": ["modal-width"]
+      }
+    ],
+    "expectedResult": { "complete": false, "variants": ["conflict:unknown"], "promotions": [] }
+  },
+  {
+    "id": "clean-matrix",
+    "headSha": "ffffffffffffffffffffffffffffffffffffffff",
+    "findings": [{ "fingerprint": "clean-control", "evidenceLevel": "model_inferred" }],
+    "expected": [
+      { "story": "Footer/links", "viewport": "desktop", "theme": "light", "browser": "chromium" },
+      { "story": "Footer/links", "viewport": "mobile", "theme": "dark", "browser": "firefox" }
+    ],
+    "outcomes": [
+      {
+        "story": "Footer/links",
+        "viewport": "desktop",
+        "theme": "light",
+        "browser": "chromium",
+        "headSha": "ffffffffffffffffffffffffffffffffffffffff",
+        "status": "passed",
+        "baseline": "verified",
+        "findingFingerprints": []
+      },
+      {
+        "story": "Footer/links",
+        "viewport": "mobile",
+        "theme": "dark",
+        "browser": "firefox",
+        "headSha": "ffffffffffffffffffffffffffffffffffffffff",
+        "status": "passed",
+        "baseline": "verified",
+        "findingFingerprints": []
+      }
+    ],
+    "expectedResult": {
+      "complete": true,
+      "variants": ["passed:verified", "passed:verified"],
+      "promotions": []
+    }
+  },
+  {
+    "id": "theme-failure-dark",
+    "headSha": "1111111111111111111111111111111111111111",
+    "findings": [{ "fingerprint": "theme-spacing", "evidenceLevel": "static_tool" }],
+    "expected": [
+      { "story": "Settings/panel", "viewport": "desktop", "theme": "light", "browser": "chromium" },
+      { "story": "Settings/panel", "viewport": "desktop", "theme": "dark", "browser": "chromium" }
+    ],
+    "outcomes": [
+      {
+        "story": "Settings/panel",
+        "viewport": "desktop",
+        "theme": "light",
+        "browser": "chromium",
+        "headSha": "1111111111111111111111111111111111111111",
+        "status": "passed",
+        "baseline": "verified",
+        "findingFingerprints": []
+      },
+      {
+        "story": "Settings/panel",
+        "viewport": "desktop",
+        "theme": "dark",
+        "browser": "chromium",
+        "headSha": "1111111111111111111111111111111111111111",
+        "status": "failed",
+        "baseline": "verified",
+        "findingFingerprints": ["theme-spacing"]
+      }
+    ],
+    "expectedResult": {
+      "complete": true,
+      "variants": ["passed:verified", "failed:verified"],
+      "promotions": [
+        {
+          "variant": ["Settings/panel", "desktop", "dark", "chromium"],
+          "fingerprint": "theme-spacing",
+          "evidenceLevel": "test_reproduced"
+        }
+      ]
+    }
+  },
+  {
+    "id": "theme-failure-light",
+    "headSha": "2222222222222222222222222222222222222222",
+    "findings": [{ "fingerprint": "theme-spacing", "evidenceLevel": "static_tool" }],
+    "expected": [
+      { "story": "Settings/panel", "viewport": "desktop", "theme": "light", "browser": "chromium" },
+      { "story": "Settings/panel", "viewport": "desktop", "theme": "dark", "browser": "chromium" }
+    ],
+    "outcomes": [
+      {
+        "story": "Settings/panel",
+        "viewport": "desktop",
+        "theme": "light",
+        "browser": "chromium",
+        "headSha": "2222222222222222222222222222222222222222",
+        "status": "failed",
+        "baseline": "verified",
+        "findingFingerprints": ["theme-spacing"]
+      },
+      {
+        "story": "Settings/panel",
+        "viewport": "desktop",
+        "theme": "dark",
+        "browser": "chromium",
+        "headSha": "2222222222222222222222222222222222222222",
+        "status": "passed",
+        "baseline": "verified",
+        "findingFingerprints": []
+      }
+    ],
+    "expectedResult": {
+      "complete": true,
+      "variants": ["failed:verified", "passed:verified"],
+      "promotions": [
+        {
+          "variant": ["Settings/panel", "desktop", "light", "chromium"],
+          "fingerprint": "theme-spacing",
+          "evidenceLevel": "test_reproduced"
+        }
+      ]
+    }
+  }
+]
