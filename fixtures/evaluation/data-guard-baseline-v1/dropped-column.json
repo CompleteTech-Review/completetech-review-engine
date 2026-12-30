@@ -1,0 +1,34 @@
+{
+  "id": "dropped-column",
+  "description": "Drops billing.invoices.note while keeping audit.invoices.note and adding billing.invoices.external_ref.",
+  "outcome": "diagnostics",
+  "input": {
+    "before": {
+      "complete": true,
+      "columns": [
+        { "schema": "billing", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "billing", "table": "invoices", "column": "note", "nullable": true },
+        { "schema": "audit", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "audit", "table": "invoices", "column": "note", "nullable": true }
+      ]
+    },
+    "after": {
+      "complete": true,
+      "columns": [
+        { "schema": "billing", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "billing", "table": "invoices", "column": "external_ref", "nullable": true },
+        { "schema": "audit", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "audit", "table": "invoices", "column": "note", "nullable": true }
+      ]
+    },
+    "renames": [],
+    "sources": [{ "path": "migrations/001_drop_billing_note.sql", "line": 3 }]
+  },
+  "expected": [
+    {
+      "code": "removed-column",
+      "column": { "schema": "billing", "table": "invoices", "column": "note" },
+      "sources": [{ "path": "migrations/001_drop_billing_note.sql", "line": 3 }]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "additions-and-relaxed",
+  "description": "Adds nullable columns in both schemas and relaxes nullability on billing.invoices.note.",
+  "outcome": "clean",
+  "input": {
+    "before": {
+      "complete": true,
+      "columns": [
+        { "schema": "billing", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "billing", "table": "invoices", "column": "note", "nullable": false },
+        { "schema": "audit", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "audit", "table": "invoices", "column": "note", "nullable": false }
+      ]
+    },
+    "after": {
+      "complete": true,
+      "columns": [
+        { "schema": "billing", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "billing", "table": "invoices", "column": "note", "nullable": true },
+        { "schema": "billing", "table": "invoices", "column": "region", "nullable": true },
+        { "schema": "audit", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "audit", "table": "invoices", "column": "note", "nullable": false },
+        { "schema": "audit", "table": "invoices", "column": "archived_at", "nullable": true }
+      ]
+    },
+    "renames": [],
+    "sources": [{ "path": "migrations/004_additions_and_relax.sql", "line": 1 }]
+  },
+  "expected": []
+}

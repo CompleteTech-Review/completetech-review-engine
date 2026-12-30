@@ -1,0 +1,33 @@
+{
+  "id": "harmless-rename",
+  "description": "Explicitly renames billing.invoices.memo to summary while preserving nullability; audit.invoices.memo is unchanged.",
+  "outcome": "clean",
+  "input": {
+    "before": {
+      "complete": true,
+      "columns": [
+        { "schema": "billing", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "billing", "table": "invoices", "column": "memo", "nullable": true },
+        { "schema": "audit", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "audit", "table": "invoices", "column": "memo", "nullable": true }
+      ]
+    },
+    "after": {
+      "complete": true,
+      "columns": [
+        { "schema": "billing", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "billing", "table": "invoices", "column": "summary", "nullable": true },
+        { "schema": "audit", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "audit", "table": "invoices", "column": "memo", "nullable": true }
+      ]
+    },
+    "renames": [
+      {
+        "from": { "schema": "billing", "table": "invoices", "column": "memo" },
+        "to": { "schema": "billing", "table": "invoices", "column": "summary" }
+      }
+    ],
+    "sources": [{ "path": "migrations/003_harmless_rename.sql", "line": 2 }]
+  },
+  "expected": []
+}

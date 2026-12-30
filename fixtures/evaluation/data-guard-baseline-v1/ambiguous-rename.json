@@ -1,0 +1,38 @@
+{
+  "id": "ambiguous-rename",
+  "description": "Two distinct source columns in billing.invoices declare a rename to the same target column and must be rejected.",
+  "outcome": "reject",
+  "expectedError": "conflicting rename",
+  "input": {
+    "before": {
+      "complete": true,
+      "columns": [
+        { "schema": "billing", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "billing", "table": "invoices", "column": "memo", "nullable": true },
+        { "schema": "billing", "table": "invoices", "column": "note", "nullable": true },
+        { "schema": "audit", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "audit", "table": "invoices", "column": "memo", "nullable": true }
+      ]
+    },
+    "after": {
+      "complete": true,
+      "columns": [
+        { "schema": "billing", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "billing", "table": "invoices", "column": "summary", "nullable": true },
+        { "schema": "audit", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "audit", "table": "invoices", "column": "memo", "nullable": true }
+      ]
+    },
+    "renames": [
+      {
+        "from": { "schema": "billing", "table": "invoices", "column": "memo" },
+        "to": { "schema": "billing", "table": "invoices", "column": "summary" }
+      },
+      {
+        "from": { "schema": "billing", "table": "invoices", "column": "note" },
+        "to": { "schema": "billing", "table": "invoices", "column": "summary" }
+      }
+    ],
+    "sources": [{ "path": "migrations/007_ambiguous_rename.sql", "line": 6 }]
+  }
+}

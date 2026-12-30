@@ -1,0 +1,51 @@
+{
+  "id": "multi-schema-mixed",
+  "description": "Drops audit.invoices.note and tightens billing.invoices.memo while leaving the matching columns in the other schema unchanged.",
+  "outcome": "diagnostics",
+  "input": {
+    "before": {
+      "complete": true,
+      "columns": [
+        { "schema": "billing", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "billing", "table": "invoices", "column": "note", "nullable": true },
+        { "schema": "billing", "table": "invoices", "column": "memo", "nullable": true },
+        { "schema": "audit", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "audit", "table": "invoices", "column": "note", "nullable": true },
+        { "schema": "audit", "table": "invoices", "column": "memo", "nullable": true }
+      ]
+    },
+    "after": {
+      "complete": true,
+      "columns": [
+        { "schema": "billing", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "billing", "table": "invoices", "column": "note", "nullable": true },
+        { "schema": "billing", "table": "invoices", "column": "memo", "nullable": false },
+        { "schema": "audit", "table": "invoices", "column": "id", "nullable": false },
+        { "schema": "audit", "table": "invoices", "column": "memo", "nullable": true }
+      ]
+    },
+    "renames": [],
+    "sources": [
+      { "path": "migrations/006_multi_schema_mixed.sql", "line": 12 },
+      { "path": "migrations/006_multi_schema_mixed.sql", "line": 4 }
+    ]
+  },
+  "expected": [
+    {
+      "code": "removed-column",
+      "column": { "schema": "audit", "table": "invoices", "column": "note" },
+      "sources": [
+        { "path": "migrations/006_multi_schema_mixed.sql", "line": 4 },
+        { "path": "migrations/006_multi_schema_mixed.sql", "line": 12 }
+      ]
+    },
+    {
+      "code": "tightened-nullability",
+      "column": { "schema": "billing", "table": "invoices", "column": "memo" },
+      "sources": [
+        { "path": "migrations/006_multi_schema_mixed.sql", "line": 4 },
+        { "path": "migrations/006_multi_schema_mixed.sql", "line": 12 }
+      ]
+    }
+  ]
+}
