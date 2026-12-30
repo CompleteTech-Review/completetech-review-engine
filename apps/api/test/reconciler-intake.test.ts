@@ -164,4 +164,86 @@ describe('reconciler intake', () => {
     expect(result).toEqual({ kind: 'dead-letter', attempts: 3 });
     expect(calls).toBe(3);
   });
+
+  it('keeps a committed retry bound to the verified delivery after caller mutation', async () => {
+    const body = Buffer.from(BODY);
+    const limits = { maxAttempts: 3 };
+    const scoped = new Set<string>();
+    let releaseFirst!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const { port, calls } = fakePort(async (appIdentity, deliveryId, attemptBody) => {
+      expect(attemptBody).toEqual(BODY);
+      const key = `${appIdentity}:${deliveryId}`;
+      if (scoped.has(key)) return 'duplicate';
+      scoped.add(key);
+      if (calls.length === 1) {
+        await pending;
+        attemptBody.fill(0);
+        throw new Error('committed before connection failure');
+      }
+      return 'enqueued';
+    });
+    const input = {
+      keys: [RECONCILER_KEY],
+      body,
+      signature: signature(),
+      appIdentity: APP_IDENTITY,
+      deliveryId: DELIVERY_ID,
+      port,
+      limits,
+    };
+    const result = receiveReconcilerDelivery(input);
+    await Promise.resolve();
+    body.fill(0);
+    input.deliveryId = 'changed-delivery';
+    input.appIdentity = 'changed-app';
+    limits.maxAttempts = 16;
+    input.port = fakePort(async () => 'enqueued').port;
+    releaseFirst();
+
+    expect(await result).toEqual({ kind: 'duplicate', attempts: 2 });
+    expect(calls).toHaveLength(2);
+    expect(calls.every((call) => call.appIdentity === APP_IDENTITY)).toBe(true);
+    expect(calls.every((call) => call.deliveryId === DELIVERY_ID)).toBe(true);
+    expect(calls.every((call) => call.body.equals(BODY))).toBe(true);
+    expect(scoped).toEqual(new Set([`${APP_IDENTITY}:${DELIVERY_ID}`]));
+  });
+
+  it('keeps the original retry bound after caller mutation during a deferred failure', async () => {
+    const body = Buffer.from(BODY);
+    const limits = { maxAttempts: 3 };
+    let releaseFirst!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const { port, calls } = fakePort(async () => {
+      if (calls.length === 1) await pending;
+      throw new Error('local fake failure');
+    });
+    const input = {
+      keys: [RECONCILER_KEY],
+      body,
+      signature: signature(),
+      appIdentity: APP_IDENTITY,
+      deliveryId: DELIVERY_ID,
+      port,
+      limits,
+    };
+    const result = receiveReconcilerDelivery(input);
+    await Promise.resolve();
+    body.fill(0);
+    input.deliveryId = 'changed-delivery';
+    input.appIdentity = 'changed-app';
+    limits.maxAttempts = 16;
+    input.port = fakePort(async () => 'enqueued').port;
+    releaseFirst();
+
+    expect(await result).toEqual({ kind: 'dead-letter', attempts: 3 });
+    expect(calls).toHaveLength(3);
+    expect(calls.every((call) => call.appIdentity === APP_IDENTITY)).toBe(true);
+    expect(calls.every((call) => call.deliveryId === DELIVERY_ID)).toBe(true);
+    expect(calls.every((call) => call.body.equals(BODY))).toBe(true);
+  });
 });
