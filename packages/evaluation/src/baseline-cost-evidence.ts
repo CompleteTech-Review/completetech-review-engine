@@ -55,6 +55,16 @@ export interface BaselineCostEvidenceReport {
 }
 
 const identity = (runId: string, caseId: string) => JSON.stringify([runId, caseId]);
+const groupIdentity = (corpusDigest: string, configuration: GroupedReceiptInput['configuration']) =>
+  JSON.stringify([
+    corpusDigest,
+    configuration.agent,
+    configuration.agentVersion,
+    configuration.preset,
+    configuration.presetVersion,
+    configuration.model,
+    configuration.modelVersion,
+  ]);
 
 /**
  * Add cost evidence to the offline grouped receipt report. Both the mapping and
@@ -82,9 +92,26 @@ export function baselineCostEvidenceReport(
   }
 
   const completedCases = new Set<string>();
+  const groupKeysByRun = new Map<string, string>();
+  const coverageByGroup = new Map<string, { expected: number; mapped: number; observed: number }>();
+  for (const group of precision.groups) {
+    coverageByGroup.set(groupIdentity(group.corpusDigest, group.configuration), {
+      expected: 0,
+      mapped: 0,
+      observed: 0,
+    });
+  }
   for (const [runId, receipt] of runs) {
+    const configuration = configurations.get(runId);
+    if (!configuration) continue;
+    const groupKey = groupIdentity(receipt.corpusDigest, configuration);
+    groupKeysByRun.set(runId, groupKey);
+    const coverage = coverageByGroup.get(groupKey);
     if (receipt.outcome.status === 'completed') {
-      for (const result of receipt.results) completedCases.add(identity(runId, result.caseId));
+      for (const result of receipt.results) {
+        completedCases.add(identity(runId, result.caseId));
+        if (coverage) coverage.expected++;
+      }
     }
   }
 
@@ -107,6 +134,8 @@ export function baselineCostEvidenceReport(
     )
       throw new Error('Invalid evaluation case pull-request mapping');
     mappings.set(key, mapping);
+    const coverage = coverageByGroup.get(groupKeysByRun.get(mapping.evaluationRunId)!);
+    if (coverage) coverage.mapped++;
   }
 
   const observedCases = new Set<string>();
@@ -115,37 +144,13 @@ export function baselineCostEvidenceReport(
     string,
     Parameters<typeof buildCostPerPullRequestReport>[0][number][]
   >();
-  const groupKeyByRun = new Map<string, string>();
-  for (const group of precision.groups) {
-    const key = JSON.stringify([
-      group.corpusDigest,
-      group.configuration.agent,
-      group.configuration.agentVersion,
-      group.configuration.preset,
-      group.configuration.presetVersion,
-      group.configuration.model,
-      group.configuration.modelVersion,
-    ]);
-    for (const [runId, receipt] of runs) {
-      if (
-        receipt.corpusDigest === group.corpusDigest &&
-        configurations.get(runId)?.agent === group.configuration.agent &&
-        configurations.get(runId)?.agentVersion === group.configuration.agentVersion &&
-        configurations.get(runId)?.preset === group.configuration.preset &&
-        configurations.get(runId)?.presetVersion === group.configuration.presetVersion &&
-        configurations.get(runId)?.model === group.configuration.model &&
-        configurations.get(runId)?.modelVersion === group.configuration.modelVersion
-      )
-        groupKeyByRun.set(runId, key);
-    }
-    costEntriesByGroup.set(key, []);
-  }
+  for (const key of coverageByGroup.keys()) costEntriesByGroup.set(key, []);
 
   for (const raw of input.observations) {
     const observation = JSON.parse(JSON.stringify(raw)) as EvaluationCaseCostObservation;
     const key = identity(observation.evaluationRunId, observation.caseId);
     const mapping = mappings.get(key);
-    const groupKey = groupKeyByRun.get(observation.evaluationRunId);
+    const groupKey = groupKeysByRun.get(observation.evaluationRunId);
     const reviewRunId =
       typeof observation.reviewRunId === 'string' ? observation.reviewRunId.trim() : '';
     if (
@@ -158,6 +163,8 @@ export function baselineCostEvidenceReport(
       throw new Error('Invalid or duplicate cost observation identity');
     seenReviewRuns.add(reviewRunId);
     observedCases.add(key);
+    const coverage = coverageByGroup.get(groupKey);
+    if (coverage) coverage.observed++;
     const costEntry = CostPerPullRequestEntrySchema.parse({
       reviewRunId,
       repository: mapping.repository,
@@ -178,27 +185,9 @@ export function baselineCostEvidenceReport(
   return {
     version: 1,
     groups: precision.groups.map((group) => {
-      const groupKey = JSON.stringify([
-        group.corpusDigest,
-        group.configuration.agent,
-        group.configuration.agentVersion,
-        group.configuration.preset,
-        group.configuration.presetVersion,
-        group.configuration.model,
-        group.configuration.modelVersion,
-      ]);
-      const groupRuns = [...runs].filter(
-        ([runId, receipt]) =>
-          groupKeyByRun.get(runId) === groupKey && receipt.outcome.status === 'completed',
-      );
-      const groupRunIds = new Set(groupRuns.map(([runId]) => runId));
-      const expected = groupRuns.reduce((count, [, receipt]) => count + receipt.results.length, 0);
-      const mapped = [...mappings.values()].filter((item) =>
-        groupRunIds.has(item.evaluationRunId),
-      ).length;
-      const observed = [...observedCases].filter((key) =>
-        groupRunIds.has(JSON.parse(key)[0] as string),
-      ).length;
+      const groupKey = groupIdentity(group.corpusDigest, group.configuration);
+      const coverage = coverageByGroup.get(groupKey) ?? { expected: 0, mapped: 0, observed: 0 };
+      const { expected, mapped, observed } = coverage;
       const complete = expected > 0 && mapped === expected && observed === expected;
       const costReport = complete
         ? buildCostPerPullRequestReport(costEntriesByGroup.get(groupKey) ?? [])
