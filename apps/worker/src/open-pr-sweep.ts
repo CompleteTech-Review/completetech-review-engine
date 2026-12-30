@@ -230,23 +230,28 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
     ): () => void {
       if (!Number.isSafeInteger(intervalMs) || intervalMs < 1 || intervalMs > 2_147_483_647)
         throw new Error('Invalid sweep interval');
+      let scheduledRun = false;
       const timer = setInterval(() => {
-        if (running) return;
-        void run()
-          .then(async (result) => {
+        if (running || scheduledRun) return;
+        scheduledRun = true;
+        void (async () => {
+          try {
+            const result = await run();
             try {
               await report(result);
             } catch (error) {
               await onReportError(result, error);
             }
-          })
-          .catch(() => {
+          } catch {
             try {
               console.error('Open PR sweep report and fallback handler both failed');
             } catch {
               // A diagnostic failure must leave the timer running.
             }
-          });
+          } finally {
+            scheduledRun = false;
+          }
+        })();
       }, intervalMs);
       return () => clearInterval(timer);
     },
