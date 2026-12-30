@@ -89,6 +89,53 @@ describe('manifest regression matrix', () => {
     expect(result.entries.map((entry) => entry.status)).toEqual(['passed', 'passed']);
   });
 
+  it('accepts matrices larger than the single-document digest limit', () => {
+    const source = setup();
+    const manyKeys = Array.from({ length: 100 }, (_, index) => {
+      const key = `matrix-${index}`;
+      const baselineVersion = '1.0.0';
+      const candidateVersion = '2.0.0';
+      const agentId = `agent-${index}`;
+      const baseline = receipt(`${key}-before`, agentId, baselineVersion);
+      const candidate = receipt(`${key}-after`, agentId, '1.0.0');
+      return {
+        changed: { key, agentId, baselineVersion, candidateVersion },
+        candidateManifest: {
+          key,
+          agentId,
+          version: candidateVersion,
+          agentVersion: '1.0.0',
+          provenanceDigest: 'c'.repeat(64),
+        },
+        conformanceOutcome: { key, version: candidateVersion, passed: true },
+        pair: { key, baseline, candidate },
+        binding: {
+          key,
+          agentId,
+          baselineVersion,
+          candidateVersion,
+          baselineAgentVersion: baselineVersion,
+          candidateAgentVersion: '1.0.0',
+          baselineReceiptDigest: evaluationDocumentDigest(baseline),
+          candidateReceiptDigest: evaluationDocumentDigest(candidate),
+          candidateProvenanceDigest: 'c'.repeat(64),
+        },
+      };
+    });
+    const matrixInput = {
+      changedKeys: manyKeys.map(({ changed }) => changed),
+      candidates: manyKeys.map(({ candidateManifest }) => candidateManifest),
+      conformance: manyKeys.map(({ conformanceOutcome }) => conformanceOutcome),
+      evaluations: manyKeys.map(({ pair }) => pair),
+      bindings: manyKeys.map(({ binding }) => binding),
+      policy: source.policy,
+    } satisfies ManifestRegressionMatrixInput;
+    expect(Buffer.byteLength(JSON.stringify(matrixInput))).toBeGreaterThan(131_072);
+    const result = evaluateManifestRegressionMatrix(matrixInput);
+    expect(result.status).toBe('passed');
+    expect(result.entries).toHaveLength(100);
+  });
+
   it('reports mixed passed and regressed outcomes, including equality at the policy boundary', () => {
     const input = setup();
     const evaluations = input.evaluations.map((pair, index) =>

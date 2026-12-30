@@ -73,7 +73,6 @@ export function evaluateManifestRegressionMatrix(
 ): ManifestRegressionMatrixResult {
   const failed = (): ManifestRegressionMatrixResult => ({ status: 'failed', entries: [] });
   try {
-    evaluationDocumentDigest(input);
     input = JSON.parse(JSON.stringify(input)) as ManifestRegressionMatrixInput;
   } catch {
     return failed();
