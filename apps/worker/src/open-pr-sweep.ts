@@ -39,6 +39,8 @@ export interface OpenPrSweepPorts {
   /** Legacy injected iterators remain supported for existing offline callers. */
   installations?(): AsyncIterable<SweepInstallation>;
   openHeads?(installation: SweepInstallation): AsyncIterable<SweepHead>;
+  /** Optional maximum pages read per paged listing; omitted leaves paging unbounded. */
+  maxPagesPerListing?: number;
   /** Must atomically reuse webhook admission and durably enqueue any newly admitted work. */
   enqueue(installation: SweepInstallation, head: SweepHead): Promise<'admitted' | 'reused'>;
 }
@@ -61,7 +63,32 @@ function continuation(next: unknown, seen: Set<string>): string | null {
   return next;
 }
 
-async function* installations(ports: OpenPrSweepPorts): AsyncGenerator<
+function validatePageBudget(maxPagesPerListing: unknown): number | undefined {
+  if (maxPagesPerListing === undefined) return undefined;
+  if (
+    typeof maxPagesPerListing !== 'number' ||
+    !Number.isSafeInteger(maxPagesPerListing) ||
+    maxPagesPerListing < 1
+  ) {
+    throw new Error('Invalid page budget');
+  }
+  return maxPagesPerListing;
+}
+
+function assertPageBudget(
+  next: string | null,
+  pagesRead: number,
+  maxPagesPerListing: number | undefined,
+): void {
+  if (next !== null && maxPagesPerListing !== undefined && pagesRead >= maxPagesPerListing) {
+    throw new Error('Page budget exceeded');
+  }
+}
+
+async function* installations(
+  ports: OpenPrSweepPorts,
+  maxPagesPerListing: number | undefined,
+): AsyncGenerator<
   | {
       installation: SweepInstallation;
       repositoryId: string;
@@ -89,9 +116,11 @@ async function* installations(ports: OpenPrSweepPorts): AsyncGenerator<
     return;
   }
   let after: string | null = null;
+  let pagesRead = 0;
   const installationCursors = new Set<string>();
   do {
     const page = await ports.installationPage(after);
+    pagesRead++;
     const rows = page.installations.map((row) => ({
       tenantId: row.tenantId,
       installationId: row.installationId,
@@ -108,9 +137,11 @@ async function* installations(ports: OpenPrSweepPorts): AsyncGenerator<
       }
       try {
         let repositoryAfter: string | null = null;
+        let repositoryPagesRead = 0;
         const repositoryCursors = new Set<string>();
         do {
           const repositoryPage = await ports.repositoryPage(installation, repositoryAfter);
+          repositoryPagesRead++;
           const scope = repositoryPage.installationId;
           const repositories = repositoryPage.repositories.map(
             (repository) => repository.repositoryId,
@@ -125,12 +156,14 @@ async function* installations(ports: OpenPrSweepPorts): AsyncGenerator<
             }
             yield { installation, repositoryId };
           }
+          assertPageBudget(repositoryNext, repositoryPagesRead, maxPagesPerListing);
           repositoryAfter = repositoryNext;
         } while (repositoryAfter !== null);
       } catch {
         yield { error: true };
       }
     }
+    assertPageBudget(next, pagesRead, maxPagesPerListing);
     after = next;
   } while (after !== null);
 }
@@ -139,6 +172,7 @@ async function* openHeads(
   ports: OpenPrSweepPorts,
   installation: SweepInstallation,
   repositoryId: string,
+  maxPagesPerListing: number | undefined,
 ): AsyncGenerator<SweepHead | { error: true }> {
   if (!ports.openHeadPage) {
     if (!ports.openHeads) throw new Error('Open-head page reader is unavailable');
@@ -156,9 +190,11 @@ async function* openHeads(
     return;
   }
   let after: string | null = null;
+  let pagesRead = 0;
   const cursors = new Set<string>();
   do {
     const page = await ports.openHeadPage(installation, repositoryId, after);
+    pagesRead++;
     const scope = page.repositoryId;
     const rows = page.heads.map((head) => ({
       pullNumber: head.pullNumber,
@@ -167,12 +203,14 @@ async function* openHeads(
     const next = continuation(page.next, cursors);
     if (scope !== repositoryId) throw new Error('Inconsistent open-head page');
     for (const row of rows) yield Object.freeze({ repositoryId, ...row });
+    assertPageBudget(next, pagesRead, maxPagesPerListing);
     after = next;
   } while (after !== null);
 }
 
 /** Process sequentially; a failed inventory or head is retried on a later sweep. */
 export function createOpenPrSweep(ports: OpenPrSweepPorts) {
+  const maxPagesPerListing = validatePageBudget(ports.maxPagesPerListing);
   let running = false;
   async function run(): Promise<SweepResult> {
     if (running) throw new Error('Sweep already running');
@@ -189,14 +227,19 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
         return result;
       }
       try {
-        for await (const entry of installations(ports)) {
+        for await (const entry of installations(ports, maxPagesPerListing)) {
           if ('error' in entry) {
             result.failed++;
             continue;
           }
           const { installation, repositoryId } = entry;
           try {
-            for await (const head of openHeads(ports, installation, repositoryId)) {
+            for await (const head of openHeads(
+              ports,
+              installation,
+              repositoryId,
+              maxPagesPerListing,
+            )) {
               if ('error' in head) {
                 result.failed++;
                 continue;

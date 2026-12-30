@@ -174,6 +174,7 @@ export function evaluateManifestRegressionMatrix(
         const baseline = pair.baseline;
         const current = pair.candidate;
         if (
+          baseline.runId === current.runId ||
           binding.agentId !== change.agentId ||
           binding.baselineVersion !== change.baselineVersion ||
           binding.candidateVersion !== change.candidateVersion ||
