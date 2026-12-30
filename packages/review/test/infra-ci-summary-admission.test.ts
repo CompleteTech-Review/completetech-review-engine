@@ -54,6 +54,26 @@ describe('offline Infra CI summary admission', () => {
     }
   });
 
+  it('reports available executions when none reproduces the finding', () => {
+    const cases = [
+      { results: [result], associations: [] },
+      { results: [{ ...result, status: 'no_changes' as const }], associations: [] },
+      { results: [result], associations: [{ ...association, findingId: 'other-finding' }] },
+    ];
+    for (const snapshot of cases) {
+      const output = admitInfraCiSummary({ ...input, ...snapshot });
+      expect(output.card).toBe('CI evidence is available, but none reproduces this finding.');
+      expect(output.summary).toBe(output.card);
+      expect(output.evidenceLevel).toBe('static_tool');
+    }
+
+    const incomplete = admitInfraCiSummary({ ...input, complete: false, associations: [] });
+    expect(incomplete.card).toBe(
+      'CI evidence is available, but none reproduces this finding. The snapshot is incomplete.',
+    );
+    expect(incomplete.summary).toBe(incomplete.card);
+  });
+
   it('rejects duplicate execution IDs regardless of result order', () => {
     const conflictingResults = [
       { ...result, status: 'no_changes' as const },

@@ -117,8 +117,14 @@ export function admitInfraCiSummary(input: unknown) {
   });
 
   const assessment = assessInfraSentryCi({ scope, finding, complete, evidence });
+  const availabilityMessage =
+    'CI evidence is available, but none reproduces this finding.' +
+    (complete ? '' : ' The snapshot is incomplete.');
   return {
     ...assessment,
+    ...(results.length > 0 && assessment.evidenceRefs.length === 0
+      ? { card: availabilityMessage, summary: availabilityMessage }
+      : {}),
     results: results.map(({ executionId, tool, status, changedResources }) => ({
       executionId,
       tool,
