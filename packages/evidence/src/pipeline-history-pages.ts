@@ -7,6 +7,9 @@ import {
   type PipelineRunScope,
 } from './pipeline-run-history.js';
 
+/** Maximum reader calls, including the initial page. */
+export const PIPELINE_RUN_HISTORY_MAX_PAGES = 100;
+
 /** One caller-normalized page. `complete` explicitly confirms the terminal page. */
 export interface PipelineRunHistoryPage {
   readonly scope: PipelineRunScope;
@@ -24,6 +27,7 @@ export interface PipelineRunHistoryPagesRequest {
 function snapshotPage(
   page: PipelineRunHistoryPage,
   requestedScope: PipelineRunScope,
+  remainingRecords: number,
 ): { records: PipelineRunHistoryRecord[]; nextCursor: string | null; complete: boolean } {
   if (!page || typeof page !== 'object' || Array.isArray(page)) {
     throw new PipelineRunHistoryError('invalid_input');
@@ -42,6 +46,9 @@ function snapshotPage(
     typeof page.complete !== 'boolean'
   ) {
     throw new PipelineRunHistoryError('invalid_input');
+  }
+  if (page.records.length > remainingRecords) {
+    throw new PipelineRunHistoryError('size_limit');
   }
 
   // Copy both the array and each normalized record before another reader call can reuse them.
@@ -69,7 +76,7 @@ export async function readPipelineRunHistoryPages(
   let cursor: string | null = null;
   let complete = false;
 
-  while (true) {
+  for (let pagesRead = 0; pagesRead < PIPELINE_RUN_HISTORY_MAX_PAGES; pagesRead += 1) {
     let rawPage: PipelineRunHistoryPage;
     try {
       rawPage = await request.readPage(cursor);
@@ -77,10 +84,11 @@ export async function readPipelineRunHistoryPages(
       break;
     }
 
-    const snapshot = snapshotPage(rawPage, request.scope);
-    if (records.length + snapshot.records.length > PIPELINE_RUN_HISTORY_MAX_RECORDS) {
-      throw new PipelineRunHistoryError('size_limit');
-    }
+    const snapshot = snapshotPage(
+      rawPage,
+      request.scope,
+      PIPELINE_RUN_HISTORY_MAX_RECORDS - records.length,
+    );
     records.push(...snapshot.records);
 
     if (snapshot.complete) {
