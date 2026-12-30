@@ -87,7 +87,6 @@ describe('referenced issue Specialists association snapshot', () => {
       readSpecialistsField: async () =>
         read([
           { itemId: 'item-101', optionIds: [] },
-          { itemId: 'item-202', optionIds: [] },
           { itemId: 'item-303', optionIds: ['opt_api'] },
         ]),
     });
@@ -153,7 +152,10 @@ describe('referenced issue Specialists association snapshot', () => {
   it('preserves mandatory floor agents when linked selections are empty', async () => {
     const input = inputWith({
       readSpecialistsField: async () =>
-        read([{ itemId: 'item-101', optionIds: [] }, { itemId: 'item-202', optionIds: [] }]),
+        read([
+          { itemId: 'item-101', optionIds: [] },
+          { itemId: 'item-202', optionIds: [] },
+        ]),
     });
     await expect(evaluateReferencedIssueSpecialists(input)).resolves.toMatchObject({
       mandatoryAgents: ['doc-smith', 'house-style'],
