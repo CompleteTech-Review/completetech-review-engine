@@ -16,6 +16,11 @@ export interface WireResult {
   readonly text: string;
   readonly finishReason: 'stop' | 'length';
   readonly usage: ProviderUsage;
+  /** Anthropic-only cache token observations; omitted fields were not reported. */
+  readonly cacheUsage?: {
+    readonly cacheReadInputTokens?: number;
+    readonly cacheCreationInputTokens?: number;
+  };
 }
 
 export interface WireStream {

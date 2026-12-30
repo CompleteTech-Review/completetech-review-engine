@@ -84,6 +84,18 @@ const pair = (identity: string, baseline: EvaluationReceipt, candidate: Evaluati
 });
 
 describe('receipt regression report', () => {
+  it('treats an empty roster as missing evidence and still validates its policy', () => {
+    expect(receiptRegressionReport([], policy)).toEqual({
+      version: 1,
+      policy,
+      status: 'not_comparable',
+      comparisons: [],
+    });
+    expect(() =>
+      receiptRegressionReport([], { version: 1, maxPrecisionDecline: Number.NaN }),
+    ).toThrow();
+  });
+
   it('returns stable roster order and compares individual pairs at the inclusive tolerance', () => {
     const baseline = receipt('1', [result('a', 9, 1, 0)]);
     const atTolerance = receipt('2', [result('a', 8, 2, 0)]);
@@ -109,6 +121,34 @@ describe('receipt regression report', () => {
     );
     expect(report.comparisons.map((item) => item.status)).toEqual(['regressed', 'passed']);
     expect(report.status).toBe('regressed');
+  });
+
+  it('gives regression precedence over incomparable pairs in either input order', () => {
+    const baseline = receipt('1', [result('a', 9, 1, 0)]);
+    const regressed = pair('declined', baseline, receipt('2', [result('a', 5, 5, 0)]));
+    const missing = { identity: 'missing', baseline: side(baseline) };
+    for (const roster of [
+      [regressed, missing],
+      [missing, regressed],
+    ]) {
+      expect(receiptRegressionReport(roster, policy).status).toBe('regressed');
+    }
+  });
+
+  it('marks undefined precision as not comparable while preserving a measured pass', () => {
+    const baseline = receipt('1', [result('a', 9, 1, 0)]);
+    const measuredPass = pair('measured', baseline, receipt('2', [result('a', 9, 1, 0)]));
+    const undefinedPrecision = pair(
+      'undefined',
+      receipt('3', [result('empty', 0, 0, 0)]),
+      receipt('4', [result('empty', 0, 0, 0)]),
+    );
+    const report = receiptRegressionReport([measuredPass, undefinedPrecision], policy);
+    expect(report.comparisons.map((item) => [item.identity, item.status])).toEqual([
+      ['measured', 'passed'],
+      ['undefined', 'not_comparable'],
+    ]);
+    expect(receiptRegressionReport([measuredPass], policy).status).toBe('passed');
   });
 
   it('marks missing and incomplete sides not comparable and accepts reordered inputs', () => {

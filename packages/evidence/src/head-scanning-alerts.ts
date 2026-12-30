@@ -34,6 +34,8 @@ export type AlertIngestionResult =
   | { readonly status: 'permission_unavailable' | 'incomplete' }
   | {
       readonly status: 'complete';
+      /** The independently admitted scope used for every page and normalized alert. */
+      readonly scope: AlertScope;
       readonly alerts: readonly {
         readonly identity: {
           readonly installationId: number;
@@ -192,6 +194,7 @@ export async function ingestHeadScanningAlerts(
     if (page.next === null)
       return {
         status: 'complete',
+        scope,
         alerts: Object.freeze([...seen.values()].map((entry) => entry.item)),
       };
     if (cursors.has(page.next)) return { status: 'incomplete' };

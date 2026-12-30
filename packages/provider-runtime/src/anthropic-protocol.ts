@@ -27,16 +27,32 @@ function identity(value: unknown): string {
   return result;
 }
 
-function usage(value: unknown): WireResult['usage'] {
+type AnthropicUsage = Pick<WireResult, 'usage' | 'cacheUsage'>;
+
+function usage(value: unknown): AnthropicUsage {
   const raw = record(value);
-  const inputTokens =
-    count(raw['input_tokens']) +
-    (raw['cache_creation_input_tokens'] === undefined
-      ? 0
-      : count(raw['cache_creation_input_tokens'])) +
-    (raw['cache_read_input_tokens'] === undefined ? 0 : count(raw['cache_read_input_tokens']));
+  const input = count(raw['input_tokens']);
+  const cacheCreation =
+    raw['cache_creation_input_tokens'] === undefined
+      ? undefined
+      : count(raw['cache_creation_input_tokens']);
+  const cacheRead =
+    raw['cache_read_input_tokens'] === undefined
+      ? undefined
+      : count(raw['cache_read_input_tokens']);
+  const inputTokens = input + (cacheCreation ?? 0) + (cacheRead ?? 0);
   if (!Number.isSafeInteger(inputTokens)) invalid();
-  return { inputTokens, outputTokens: count(raw['output_tokens']) };
+  return {
+    usage: { inputTokens, outputTokens: count(raw['output_tokens']) },
+    ...(cacheCreation === undefined && cacheRead === undefined
+      ? {}
+      : {
+          cacheUsage: {
+            ...(cacheRead === undefined ? {} : { cacheReadInputTokens: cacheRead }),
+            ...(cacheCreation === undefined ? {} : { cacheCreationInputTokens: cacheCreation }),
+          },
+        }),
+  };
 }
 
 function reason(value: unknown): ProviderFinishReason {
@@ -97,7 +113,7 @@ function response(value: unknown, model: string): WireResult {
     })
     .join('');
   if (!text.length) invalid();
-  return { text, finishReason, usage: usage(raw['usage']) };
+  return { text, finishReason, ...usage(raw['usage']) };
 }
 
 class AnthropicStream implements WireStream {
@@ -105,7 +121,7 @@ class AnthropicStream implements WireStream {
   private block: number | undefined;
   private nextBlock = 0;
   private text = '';
-  private tokens: WireResult['usage'] | undefined;
+  private tokens: AnthropicUsage | undefined;
   private inputUsage: Record<string, unknown> | undefined;
   private finishReason: ProviderFinishReason | undefined;
 
@@ -132,11 +148,10 @@ class AnthropicStream implements WireStream {
           invalid();
         const initialUsage = record(start['usage']);
         this.tokens = usage(initialUsage);
-        this.inputUsage = {
-          input_tokens: initialUsage['input_tokens'],
-          cache_creation_input_tokens: initialUsage['cache_creation_input_tokens'] ?? 0,
-          cache_read_input_tokens: initialUsage['cache_read_input_tokens'] ?? 0,
-        };
+        this.inputUsage = { input_tokens: initialUsage['input_tokens'] };
+        for (const key of ['cache_creation_input_tokens', 'cache_read_input_tokens']) {
+          if (initialUsage[key] !== undefined) this.inputUsage[key] = initialUsage[key];
+        }
         this.phase = 'content';
         return {};
       }
@@ -177,7 +192,13 @@ class AnthropicStream implements WireStream {
         const delta = record(raw['delta']);
         const current = record(raw['usage']);
         const outputTokens = count(current['output_tokens']);
-        if (outputTokens < this.tokens.outputTokens) invalid();
+        if (outputTokens < this.tokens.usage.outputTokens) invalid();
+        for (const key of ['cache_read_input_tokens', 'cache_creation_input_tokens']) {
+          const previous = this.inputUsage[key];
+          const next = current[key];
+          if (next !== undefined && previous !== undefined && count(next) < count(previous))
+            invalid();
+        }
         for (const key of [
           'input_tokens',
           'cache_read_input_tokens',
@@ -186,7 +207,7 @@ class AnthropicStream implements WireStream {
           if (current[key] !== undefined) this.inputUsage[key] = count(current[key]);
         }
         const nextUsage = usage({ ...this.inputUsage, output_tokens: outputTokens });
-        if (nextUsage.inputTokens < this.tokens.inputTokens) invalid();
+        if (nextUsage.usage.inputTokens < this.tokens.usage.inputTokens) invalid();
         this.tokens = nextUsage;
         if (delta['stop_reason'] !== null) {
           const terminal = reason(delta['stop_reason']);
@@ -207,7 +228,7 @@ class AnthropicStream implements WireStream {
         if (this.phase !== 'final' || !this.tokens || this.finishReason === undefined) invalid();
         this.phase = 'complete';
         return {
-          completed: { text: this.text, finishReason: this.finishReason, usage: this.tokens },
+          completed: { text: this.text, finishReason: this.finishReason, ...this.tokens },
         };
       }
       default:

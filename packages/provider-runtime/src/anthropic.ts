@@ -120,7 +120,14 @@ class AnthropicAdapter<P extends 'anthropic' | 'vertex-anthropic'> implements Pr
               parseStructuredOutput(this.provider, checked.schema, result.text),
             );
       operation.active();
-      return { provider: this.provider, model: wire.model, ...result, output };
+      return {
+        provider: this.provider,
+        model: wire.model,
+        text: result.text,
+        finishReason: result.finishReason,
+        usage: result.usage,
+        output,
+      };
     } catch (error) {
       operation.active();
       throw this.#normalizeError(error);
