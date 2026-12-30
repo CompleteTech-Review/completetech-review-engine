@@ -38,40 +38,44 @@ export type ReconcilerIntakeOutcome =
 export async function receiveReconcilerDelivery(
   input: ReconcilerDeliveryInput,
 ): Promise<ReconcilerIntakeOutcome> {
+  const keys = [...input.keys];
+  const body = Buffer.isBuffer(input.body) ? Buffer.from(input.body) : input.body;
+  const signature = input.signature;
+  const appIdentity = input.appIdentity;
+  const deliveryId = input.deliveryId;
+  const port = input.port;
+  const maxAttempts = input.limits.maxAttempts;
+
   if (
-    !Buffer.isBuffer(input.body) ||
-    input.keys.length === 0 ||
-    input.appIdentity.length === 0 ||
-    input.deliveryId.length === 0 ||
-    !Number.isSafeInteger(input.limits.maxAttempts) ||
-    input.limits.maxAttempts < 1 ||
-    input.limits.maxAttempts > 16
+    !Buffer.isBuffer(body) ||
+    keys.length === 0 ||
+    appIdentity.length === 0 ||
+    deliveryId.length === 0 ||
+    !Number.isSafeInteger(maxAttempts) ||
+    maxAttempts < 1 ||
+    maxAttempts > 16
   ) {
     throw new Error('Invalid reconciler intake input');
   }
 
-  if (verifyWebhookSignatureKey(input.keys, input.body, input.signature) === undefined) {
+  if (verifyWebhookSignatureKey(keys, body, signature) === undefined) {
     return { kind: 'rejected' };
   }
 
-  for (let attempts = 1; attempts <= input.limits.maxAttempts; attempts += 1) {
+  for (let attempts = 1; attempts <= maxAttempts; attempts += 1) {
     try {
-      const result = await input.port.enqueueOnce(
-        input.appIdentity,
-        input.deliveryId,
-        Buffer.from(input.body),
-      );
+      const result = await port.enqueueOnce(appIdentity, deliveryId, Buffer.from(body));
       return result === 'enqueued'
         ? { kind: 'enqueued', attempts }
         : { kind: 'duplicate', attempts };
     } catch {
-      if (attempts === input.limits.maxAttempts) {
+      if (attempts === maxAttempts) {
         return { kind: 'dead-letter', attempts };
       }
     }
   }
 
-  return { kind: 'dead-letter', attempts: input.limits.maxAttempts };
+  return { kind: 'dead-letter', attempts: maxAttempts };
 }
 
 /** Header name shared with the existing raw-byte webhook verifier. */
