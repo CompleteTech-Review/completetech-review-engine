@@ -1,0 +1,444 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "split-interior-gap",
+      "description": "A multi-partition table loses an interior integer range during a split.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "events",
+            "partitionKey": "tenant_bucket",
+            "partitions": [
+              { "name": "events_p0", "lowerInclusive": 0, "upperExclusive": 100 },
+              { "name": "events_p1", "lowerInclusive": 100, "upperExclusive": 200 },
+              { "name": "events_p2", "lowerInclusive": 200, "upperExclusive": 300 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "events",
+            "partitionKey": "tenant_bucket",
+            "partitions": [
+              { "name": "events_p0_v2", "lowerInclusive": 0, "upperExclusive": 100 },
+              { "name": "events_p1a", "lowerInclusive": 100, "upperExclusive": 140 },
+              { "name": "events_p1b", "lowerInclusive": 150, "upperExclusive": 200 },
+              { "name": "events_p2_v2", "lowerInclusive": 200, "upperExclusive": 300 }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/040_split_events.sql", "line": 12 }]
+    },
+    {
+      "id": "lost-boundary-value",
+      "description": "A single integer boundary value between adjacent partitions is dropped.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "events",
+            "partitionKey": "seq_id",
+            "partitions": [
+              { "name": "events_low", "lowerInclusive": 0, "upperExclusive": 100 },
+              { "name": "events_mid", "lowerInclusive": 100, "upperExclusive": 200 },
+              { "name": "events_high", "lowerInclusive": 200, "upperExclusive": 300 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "events",
+            "partitionKey": "seq_id",
+            "partitions": [
+              { "name": "events_low", "lowerInclusive": 0, "upperExclusive": 100 },
+              { "name": "events_mid", "lowerInclusive": 101, "upperExclusive": 200 },
+              { "name": "events_high", "lowerInclusive": 200, "upperExclusive": 300 }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/041_events_boundary.sql", "line": 19 }]
+    },
+    {
+      "id": "multiple-disjoint-losses",
+      "description": "A four-partition table loses an interior range, a cross-boundary pair, and an upper tail.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "ledger_entries",
+            "partitionKey": "entry_id",
+            "partitions": [
+              { "name": "ledger_0", "lowerInclusive": 0, "upperExclusive": 100 },
+              { "name": "ledger_1", "lowerInclusive": 100, "upperExclusive": 200 },
+              { "name": "ledger_2", "lowerInclusive": 200, "upperExclusive": 300 },
+              { "name": "ledger_3", "lowerInclusive": 300, "upperExclusive": 400 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "ledger_entries",
+            "partitionKey": "entry_id",
+            "partitions": [
+              { "name": "ledger_0a", "lowerInclusive": 0, "upperExclusive": 50 },
+              { "name": "ledger_0b", "lowerInclusive": 60, "upperExclusive": 100 },
+              { "name": "ledger_1", "lowerInclusive": 100, "upperExclusive": 199 },
+              { "name": "ledger_2", "lowerInclusive": 201, "upperExclusive": 300 },
+              { "name": "ledger_3", "lowerInclusive": 300, "upperExclusive": 350 }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/042_ledger_repartition.sql", "line": 28 }]
+    },
+    {
+      "id": "preexisting-gap-excluded",
+      "description": "Only the newly lost range is labeled; a preexisting gap in the before inventory stays outside the score.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "telemetry",
+            "partitionKey": "bucket_id",
+            "partitions": [
+              { "name": "tel_0", "lowerInclusive": 0, "upperExclusive": 100 },
+              { "name": "tel_1", "lowerInclusive": 120, "upperExclusive": 200 },
+              { "name": "tel_2", "lowerInclusive": 200, "upperExclusive": 300 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "telemetry",
+            "partitionKey": "bucket_id",
+            "partitions": [
+              { "name": "tel_0a", "lowerInclusive": 0, "upperExclusive": 50 },
+              { "name": "tel_0b", "lowerInclusive": 60, "upperExclusive": 100 },
+              { "name": "tel_1", "lowerInclusive": 120, "upperExclusive": 200 },
+              { "name": "tel_2", "lowerInclusive": 200, "upperExclusive": 300 }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/043_telemetry_split.sql", "line": 15 }]
+    },
+    {
+      "id": "adjacent-replacement-clean",
+      "description": "Adjacent renamed partitions replace the prior partitions with unchanged coverage.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "sessions",
+            "partitionKey": "shard_id",
+            "partitions": [
+              { "name": "sessions_a", "lowerInclusive": 0, "upperExclusive": 100 },
+              { "name": "sessions_b", "lowerInclusive": 100, "upperExclusive": 200 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "sessions",
+            "partitionKey": "shard_id",
+            "partitions": [
+              { "name": "sessions_v2_0", "lowerInclusive": 0, "upperExclusive": 50 },
+              { "name": "sessions_v2_1", "lowerInclusive": 50, "upperExclusive": 150 },
+              { "name": "sessions_v2_2", "lowerInclusive": 150, "upperExclusive": 200 }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/044_sessions_replace.sql", "line": 8 }]
+    },
+    {
+      "id": "rebalanced-split-clean",
+      "description": "A three-way partition layout is rebalanced into four touching partitions with unchanged coverage.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "metrics",
+            "partitionKey": "range_key",
+            "partitions": [
+              { "name": "metrics_0", "lowerInclusive": 0, "upperExclusive": 100 },
+              { "name": "metrics_1", "lowerInclusive": 100, "upperExclusive": 200 },
+              { "name": "metrics_2", "lowerInclusive": 200, "upperExclusive": 300 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "metrics",
+            "partitionKey": "range_key",
+            "partitions": [
+              { "name": "metrics_r0", "lowerInclusive": 0, "upperExclusive": 75 },
+              { "name": "metrics_r1", "lowerInclusive": 75, "upperExclusive": 150 },
+              { "name": "metrics_r2", "lowerInclusive": 150, "upperExclusive": 225 },
+              { "name": "metrics_r3", "lowerInclusive": 225, "upperExclusive": 300 }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/045_metrics_rebalance.sql", "line": 22 }]
+    },
+    {
+      "id": "corrected-revision-clean",
+      "description": "A corrected migration revision fills an earlier draft gap so final coverage matches the prior range.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "jobs",
+            "partitionKey": "job_bucket",
+            "partitions": [
+              { "name": "jobs_0", "lowerInclusive": 0, "upperExclusive": 100 },
+              { "name": "jobs_1", "lowerInclusive": 100, "upperExclusive": 200 },
+              { "name": "jobs_2", "lowerInclusive": 200, "upperExclusive": 300 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "jobs",
+            "partitionKey": "job_bucket",
+            "partitions": [
+              { "name": "jobs_0", "lowerInclusive": 0, "upperExclusive": 100 },
+              { "name": "jobs_patch", "lowerInclusive": 100, "upperExclusive": 110 },
+              { "name": "jobs_1", "lowerInclusive": 110, "upperExclusive": 200 },
+              { "name": "jobs_2", "lowerInclusive": 200, "upperExclusive": 300 }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/046_jobs_corrected.sql", "line": 31 }]
+    },
+    {
+      "id": "independent-clean-default-fallback",
+      "description": "Explicit partitions are replaced by an explicit default partition covering all prior values.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "webhooks",
+            "partitionKey": "delivery_id",
+            "partitions": [
+              { "name": "wh_0", "lowerInclusive": -50, "upperExclusive": 0 },
+              { "name": "wh_1", "lowerInclusive": 0, "upperExclusive": 50 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "webhooks",
+            "partitionKey": "delivery_id",
+            "partitions": [{ "name": "wh_default", "default": true }]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/047_webhooks_default.sql", "line": 6 }]
+    },
+    {
+      "id": "independent-clean-multi-table-rename",
+      "description": "Same-named tables in separate schemas rename and merge partitions with full coverage retained.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "partitionKey": "order_id",
+            "partitions": [
+              { "name": "app_orders_0", "lowerInclusive": 0, "upperExclusive": 100 },
+              { "name": "app_orders_1", "lowerInclusive": 100, "upperExclusive": 200 }
+            ]
+          },
+          {
+            "schema": "archive",
+            "table": "orders",
+            "partitionKey": "order_id",
+            "partitions": [
+              { "name": "arch_orders_0", "lowerInclusive": -100, "upperExclusive": 0 },
+              { "name": "arch_orders_1", "lowerInclusive": 0, "upperExclusive": 100 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "partitionKey": "order_id",
+            "partitions": [{ "name": "app_orders_all", "lowerInclusive": 0, "upperExclusive": 200 }]
+          },
+          {
+            "schema": "archive",
+            "table": "orders",
+            "partitionKey": "order_id",
+            "partitions": [
+              { "name": "arch_orders_all", "lowerInclusive": -100, "upperExclusive": 100 }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/048_orders_merge.sql", "line": 17 }]
+    },
+    {
+      "id": "incomplete-before-inventory",
+      "description": "A visible candidate loss is unscored because the before inventory is incomplete.",
+      "before": {
+        "complete": false,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "events",
+            "partitionKey": "tenant_bucket",
+            "partitions": [{ "name": "events_p0", "lowerInclusive": 0, "upperExclusive": 100 }]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "events",
+            "partitionKey": "tenant_bucket",
+            "partitions": [{ "name": "events_p0", "lowerInclusive": 0, "upperExclusive": 50 }]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/049_incomplete_before.sql", "line": 5 }]
+    },
+    {
+      "id": "incomplete-after-inventory",
+      "description": "A visible candidate loss is unscored because the after inventory is incomplete.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "events",
+            "partitionKey": "tenant_bucket",
+            "partitions": [{ "name": "events_p0", "lowerInclusive": 100, "upperExclusive": 200 }]
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "events",
+            "partitionKey": "tenant_bucket",
+            "partitions": [{ "name": "events_p0", "lowerInclusive": 150, "upperExclusive": 200 }]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/050_incomplete_after.sql", "line": 9 }]
+    },
+    {
+      "id": "changed-partition-key-inconclusive",
+      "description": "Partition key changes cannot be compared by integer range and are reported as inconclusive.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "events",
+            "partitionKey": "created_day",
+            "partitions": [{ "name": "events_d0", "lowerInclusive": 0, "upperExclusive": 30 }]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "events",
+            "partitionKey": "event_day",
+            "partitions": [{ "name": "events_d0", "lowerInclusive": 0, "upperExclusive": 30 }]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/051_key_change.sql", "line": 14 }]
+    },
+    {
+      "id": "dropped-default-partition-inconclusive",
+      "description": "Removing a prior default partition leaves coverage outside explicit ranges unknown.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "audit_logs",
+            "partitionKey": "seq_id",
+            "partitions": [
+              { "name": "audit_0", "lowerInclusive": 0, "upperExclusive": 100 },
+              { "name": "audit_default", "default": true }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "audit_logs",
+            "partitionKey": "seq_id",
+            "partitions": [{ "name": "audit_0", "lowerInclusive": 0, "upperExclusive": 100 }]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/052_drop_default.sql", "line": 21 }]
+    }
+  ]
+}
