@@ -48,6 +48,7 @@ export function decideDeliveryRedrive(input: RedriveInput): RedriveDecision {
       !attempt ||
       typeof attempt.attemptId !== 'string' ||
       !attempt.attemptId.trim() ||
+      attempt.attemptId !== attempt.attemptId.trim() ||
       !integer(attempt.completedAt) ||
       attempt.completedAt > now ||
       (attempt.outcome !== 'failed' && attempt.outcome !== 'succeeded')
@@ -64,7 +65,8 @@ export function decideDeliveryRedrive(input: RedriveInput): RedriveDecision {
     unique.set(attempt.attemptId, attempt);
   }
   for (const id of unresolvedRequestIds) {
-    if (typeof id !== 'string' || !id.trim()) throw new Error('Invalid request identity');
+    if (typeof id !== 'string' || !id.trim() || id !== id.trim())
+      throw new Error('Invalid request identity');
   }
   const records = [...unique.values()];
   const failures = records.filter((attempt) => attempt.outcome === 'failed');
