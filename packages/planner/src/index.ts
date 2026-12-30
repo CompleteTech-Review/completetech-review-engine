@@ -30,3 +30,9 @@ export {
   type ObjectKey,
 } from './plan-object-diff.js';
 export { calculatePlanningQuote, renderPlanningSessionStartComment } from './planning-quote.js';
+export {
+  proposeSpecialistsFieldValues,
+  type SpecialistsFieldInput,
+  type SpecialistsFieldProposal,
+} from './specialists-field-values.js';
+export type { ProjectInventory } from './project-additions.js';
