@@ -42,6 +42,7 @@ export interface PromptTemplateBindingsResult {
 
 const MAX_DECLARATIONS = 10_000;
 const MAX_BINDINGS = 2_000;
+const MAX_NAMES_PER_INVENTORY = 10_000;
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_.-]{0,127}$/;
 const FILE = /^[A-Za-z0-9_./-]{1,256}$/;
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -108,6 +109,7 @@ function validate(snapshot: PromptTemplateBindingsSnapshot): {
       typeof inventory.dynamic !== 'boolean'
     )
       return null;
+    if (inventory.names.length > MAX_NAMES_PER_INVENTORY) return null;
     if (!inventory.complete || inventory.dynamic) return null;
     const id = key(inventory.templateId, inventory.source.file, inventory.source.line);
     if (bindings.has(id)) return null;

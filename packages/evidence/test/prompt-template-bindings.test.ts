@@ -125,6 +125,20 @@ describe('ModelGuard prompt template binding diff', () => {
     }
   });
 
+  it('marks an inventory with too many names inconclusive', () => {
+    const names = Array.from({ length: 10_001 }, (_, index) => `v${index}`);
+    const before = snapshot([declaration('user', true)], ['user']);
+    const oversized: PromptTemplateBindingsSnapshot = {
+      complete: true,
+      declarations: [declaration('user', true)],
+      bindings: [{ templateId: 'review', source: location, names, complete: true, dynamic: false }],
+    };
+    expect(comparePromptTemplateBindings(before, oversized)).toMatchObject({
+      status: 'inconclusive',
+      diagnostics: [{ code: 'inconclusive' }],
+    });
+  });
+
   it('keeps diagnostics free of prompt bodies and bound values', () => {
     const body = 'SYSTEM PROMPT SECRET';
     const value = 'private user value';
