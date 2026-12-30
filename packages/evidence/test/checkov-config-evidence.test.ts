@@ -149,5 +149,29 @@ describe('Checkov configuration evidence', () => {
     });
     expect(malformed.observations).toEqual([]);
     expect(malformed.coverageGaps.map((gap) => gap.code)).toContain('report-parse-error');
+
+    const malformedShape = projectCheckovConfigEvidence({
+      report: bytes({ revision: 'abc123', complete: true, checks: 'oops' }),
+      execution: { ...execution, pinned: false },
+      expectedRevision: 'abc123',
+      inventory,
+    });
+    expect(malformedShape.observations).toEqual([]);
+    expect(malformedShape.coverageGaps.map((gap) => gap.code)).toEqual([
+      'report-parse-error',
+      'unpinned-execution',
+    ]);
+
+    const malformedUnpinned = projectCheckovConfigEvidence({
+      report: Buffer.from('{'),
+      execution: { ...execution, pinned: false },
+      expectedRevision: 'abc123',
+      inventory,
+    });
+    expect(malformedUnpinned.observations).toEqual([]);
+    expect(malformedUnpinned.coverageGaps.map((gap) => gap.code)).toEqual([
+      'report-parse-error',
+      'unpinned-execution',
+    ]);
   });
 });

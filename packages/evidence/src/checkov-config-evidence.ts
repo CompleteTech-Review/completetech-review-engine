@@ -115,7 +115,10 @@ export function projectCheckovConfigEvidence(input: {
   });
   const changed = indexChangedLines(changedFiles);
 
-  const gaps: { code: CoverageGapCode; count?: number }[] = [];
+  const executionGaps: { code: CoverageGapCode; count?: number }[] = input.execution.pinned
+    ? []
+    : [{ code: 'unpinned-execution' }];
+  const gaps: { code: CoverageGapCode; count?: number }[] = [...executionGaps];
   let document: Record<string, unknown>;
   try {
     document = parse(input.report);
@@ -125,7 +128,9 @@ export function projectCheckovConfigEvidence(input: {
       tool: { name: input.execution.toolName, version: input.execution.toolVersion },
       evidenceLevel: 'static_tool' as const,
       observations: [],
-      coverageGaps: [{ code: 'report-parse-error' as const }],
+      coverageGaps: [...gaps, { code: 'report-parse-error' as const }].sort((a, b) =>
+        compare(a.code, b.code),
+      ),
     };
   }
 
@@ -140,7 +145,9 @@ export function projectCheckovConfigEvidence(input: {
       tool: { name: input.execution.toolName, version: input.execution.toolVersion },
       evidenceLevel: 'static_tool' as const,
       observations: [],
-      coverageGaps: [{ code: 'report-parse-error' as const }],
+      coverageGaps: [...gaps, { code: 'report-parse-error' as const }].sort((a, b) =>
+        compare(a.code, b.code),
+      ),
     };
 
   if (document.complete === false) gaps.push({ code: 'incomplete-report' });
@@ -148,8 +155,6 @@ export function projectCheckovConfigEvidence(input: {
     gaps.push({ code: 'parser-errors', count: Math.min(document.parserErrors.length, MAX_CHECKS) });
   if (!Array.isArray(document.parserErrors) && document.parserErrors !== undefined)
     gaps.push({ code: 'parser-errors', count: 1 });
-  if (!input.execution.pinned) gaps.push({ code: 'unpinned-execution' });
-
   const skipped = new Set<string>();
   const invalid = new Set<number>();
   const observations = new Map<
