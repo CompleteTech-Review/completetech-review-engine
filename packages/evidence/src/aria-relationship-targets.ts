@@ -17,6 +17,7 @@ export interface AriaRelationshipNode {
   readonly id?: string;
   readonly ariaLabelledby?: string;
   readonly ariaDescribedby?: string;
+  readonly ariaDetails?: string;
 }
 export interface AriaRelationshipDocument {
   readonly id: string;
@@ -27,7 +28,8 @@ export interface AriaRelationshipDocument {
 export interface AriaRelationshipInput {
   readonly documents: readonly AriaRelationshipDocument[];
 }
-export type AriaRelationshipRule = 'aria/labelledby-target' | 'aria/describedby-target';
+export type AriaRelationshipRule =
+  'aria/labelledby-target' | 'aria/describedby-target' | 'aria/details-target';
 export interface AriaRelationshipObservation {
   readonly rule: AriaRelationshipRule;
   readonly location: AriaRelationshipLocation;
@@ -35,10 +37,10 @@ export interface AriaRelationshipObservation {
 export interface AriaRelationshipResult {
   readonly document: string;
   readonly treeScope: string;
-  readonly attribute: 'aria-labelledby' | 'aria-describedby';
+  readonly attribute: 'aria-labelledby' | 'aria-describedby' | 'aria-details';
   readonly token: string;
   readonly location: AriaRelationshipLocation;
-  readonly status: 'resolved' | 'missing' | 'duplicate' | 'unknown';
+  readonly status: 'resolved' | 'missing' | 'duplicate' | 'self-referential' | 'unknown';
 }
 
 function label(value: unknown): value is string {
@@ -131,7 +133,8 @@ export function inspectAriaRelationshipTargets(input: AriaRelationshipInput): {
         !locationIsValid(node.location) ||
         (node.id !== undefined && !label(node.id)) ||
         (node.ariaLabelledby !== undefined && !reference(node.ariaLabelledby)) ||
-        (node.ariaDescribedby !== undefined && !reference(node.ariaDescribedby))
+        (node.ariaDescribedby !== undefined && !reference(node.ariaDescribedby)) ||
+        (node.ariaDetails !== undefined && !reference(node.ariaDetails))
       )
         throw new Error('invalid normalized input');
       characters +=
@@ -140,7 +143,8 @@ export function inspectAriaRelationshipTargets(input: AriaRelationshipInput): {
         node.location.path.length +
         (node.id?.length ?? 0) +
         (node.ariaLabelledby?.length ?? 0) +
-        (node.ariaDescribedby?.length ?? 0);
+        (node.ariaDescribedby?.length ?? 0) +
+        (node.ariaDetails?.length ?? 0);
       if (characters > 1_000_000) throw new Error('invalid normalized input');
       if (node.id !== undefined) {
         const scope = ids.get(node.treeScope) ?? new Map<string, number>();
@@ -153,9 +157,11 @@ export function inspectAriaRelationshipTargets(input: AriaRelationshipInput): {
       for (const [attribute, value, rule] of [
         ['aria-labelledby', node.ariaLabelledby, 'aria/labelledby-target'],
         ['aria-describedby', node.ariaDescribedby, 'aria/describedby-target'],
+        ['aria-details', node.ariaDetails, 'aria/details-target'],
       ] as const) {
         if (value === undefined) continue;
-        for (const token of value.split(/[\t\n\f\r ]+/).filter(Boolean)) {
+        const tokens: string[] = [...new Set<string>(value.split(/[\t\n\f\r ]+/).filter(Boolean))];
+        for (const token of tokens) {
           if (++tokenCount > ARIA_RELATIONSHIP_MAX_TOKENS || token.length > 512)
             throw new Error('invalid normalized input');
           const count = ids.get(node.treeScope)?.get(token) ?? 0;
@@ -163,7 +169,9 @@ export function inspectAriaRelationshipTargets(input: AriaRelationshipInput): {
             count > 1
               ? 'duplicate'
               : count === 1
-                ? 'resolved'
+                ? attribute === 'aria-details' && node.id === token
+                  ? 'self-referential'
+                  : 'resolved'
                 : document.complete && !document.dynamicContent
                   ? 'missing'
                   : 'unknown';
@@ -180,11 +188,27 @@ export function inspectAriaRelationshipTargets(input: AriaRelationshipInput): {
             location: located,
             status,
           });
-          if (status === 'missing' || status === 'duplicate')
+          if (status === 'missing' || status === 'duplicate' || status === 'self-referential')
             observations.push({ rule, location: located });
         }
       }
     }
   }
+  const compareLocation = (left: AriaRelationshipLocation, right: AriaRelationshipLocation) =>
+    left.path.localeCompare(right.path) ||
+    left.line - right.line ||
+    (left.column ?? 0) - (right.column ?? 0);
+  results.sort(
+    (left, right) =>
+      left.document.localeCompare(right.document) ||
+      compareLocation(left.location, right.location) ||
+      left.treeScope.localeCompare(right.treeScope) ||
+      left.attribute.localeCompare(right.attribute) ||
+      left.token.localeCompare(right.token),
+  );
+  observations.sort(
+    (left, right) =>
+      left.rule.localeCompare(right.rule) || compareLocation(left.location, right.location),
+  );
   return { validatorVersion: ARIA_RELATIONSHIP_TARGETS_VERSION, results, observations };
 }
