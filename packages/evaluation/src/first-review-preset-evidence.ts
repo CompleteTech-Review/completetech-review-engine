@@ -133,7 +133,9 @@ export function firstReviewPresetEvidence(
       p.verified !== true ||
       !admission ||
       !run ||
-      !p.receiptId ||
+      typeof p.receiptId !== 'string' ||
+      p.receiptId.length === 0 ||
+      p.receiptId.trim() !== p.receiptId ||
       !safeTime(p.publishedAtMs) ||
       p.publishedAtMs < admission.admittedAtMs
     )
