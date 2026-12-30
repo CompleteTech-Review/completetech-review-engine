@@ -19,6 +19,20 @@ type CheckRun = Readonly<{
   status: 'queued' | 'in_progress' | 'completed' | 'waiting' | 'requested' | 'pending';
   conclusion: string | null;
 }>;
+const MAX_CHECK_RUNS = 1000;
+const CHECK_STATUSES = new Set<CheckRun['status']>([
+  'queued',
+  'in_progress',
+  'completed',
+  'waiting',
+  'requested',
+  'pending',
+]);
+const validCheckText = (value: unknown, max: number): value is string =>
+  typeof value === 'string' &&
+  value.length >= 1 &&
+  Array.from(value).length <= max &&
+  !value.includes('\0');
 type Inventory = Readonly<{
   installationId: number;
   repositoryId: number;
@@ -84,24 +98,59 @@ export async function assembleTestpilotHeadEvidence(
     .then(() => sources.checks(binding.head))
     .then((inventory) => {
       try {
+        if (!inventory || typeof inventory !== 'object')
+          return { status: 'unavailable', reason: 'invalid_data' } as const;
         const installationId = inventory.installationId;
         const repositoryId = inventory.repositoryId;
         const headSha = inventory.headSha;
-        const runs = inventory.runs.map((run) => ({
-          id: run.id,
-          appId: run.appId,
-          name: run.name,
-          headSha: run.headSha,
-          status: run.status,
-          conclusion: run.conclusion,
-        }));
         if (
           installationId !== binding.installationId ||
           repositoryId !== binding.repositoryId ||
-          headSha !== binding.head ||
-          runs.some((run) => run.headSha !== binding.head)
+          headSha !== binding.head
         )
           return { status: 'unavailable', reason: 'binding_mismatch' } as const;
+        const sourceRuns = inventory.runs;
+        if (!Array.isArray(sourceRuns) || sourceRuns.length > MAX_CHECK_RUNS)
+          return { status: 'unavailable', reason: 'invalid_data' } as const;
+        const runs: CheckRun[] = [];
+        const ids = new Set<number>();
+        for (const item of sourceRuns as readonly unknown[]) {
+          if (!item || typeof item !== 'object' || Array.isArray(item))
+            return { status: 'unavailable', reason: 'invalid_data' } as const;
+          const sourceRun = item as Record<string, unknown>;
+          const run = {
+            id: sourceRun.id,
+            appId: sourceRun.appId,
+            name: sourceRun.name,
+            headSha: sourceRun.headSha,
+            status: sourceRun.status,
+            conclusion: sourceRun.conclusion,
+          };
+          if (run.headSha !== binding.head)
+            return { status: 'unavailable', reason: 'binding_mismatch' } as const;
+          if (
+            !Number.isSafeInteger(run.id) ||
+            (run.id as number) < 1 ||
+            ids.has(run.id as number) ||
+            !Number.isSafeInteger(run.appId) ||
+            (run.appId as number) < 1 ||
+            !validCheckText(run.name, 255) ||
+            typeof run.status !== 'string' ||
+            !CHECK_STATUSES.has(run.status as CheckRun['status']) ||
+            !(run.conclusion === null || validCheckText(run.conclusion, 63)) ||
+            (run.status === 'completed') !== (run.conclusion !== null)
+          )
+            return { status: 'unavailable', reason: 'invalid_data' } as const;
+          ids.add(run.id as number);
+          runs.push({
+            id: run.id as number,
+            appId: run.appId as number,
+            name: run.name,
+            headSha: run.headSha as string,
+            status: run.status as CheckRun['status'],
+            conclusion: run.conclusion as string | null,
+          });
+        }
         return { status: 'available', runs } as const;
       } catch {
         return { status: 'unavailable', reason: 'invalid_data' } as const;
