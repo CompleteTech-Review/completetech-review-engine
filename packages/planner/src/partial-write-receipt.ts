@@ -23,16 +23,23 @@ export type PartialWriteReceipt = Readonly<{
   firstUnresolved: Readonly<{ entry: DiffEntry; status: 'pending_readback' | 'remaining' }> | null;
 }>;
 
+const validText = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0 && value.trim() === value;
+
 /** Project ordered, scoped evidence. It does not authenticate the evidence or perform writes. */
 export function projectPartialWriteReceipt(
-  binding: ReceiptBinding,
-  plan: readonly DiffEntry[],
-  evidence: readonly ReceiptEvidence[],
+  bindingInput: ReceiptBinding,
+  planInput: readonly DiffEntry[],
+  evidenceInput: readonly ReceiptEvidence[],
 ): PartialWriteReceipt {
-  const validText = (value: unknown): value is string =>
-    typeof value === 'string' && value.length > 0 && value.trim() === value;
+  if (!bindingInput) throw new Error('invalid binding');
+  const binding = {
+    repository: bindingInput.repository,
+    session: bindingInput.session,
+    version: bindingInput.version,
+    digest: bindingInput.digest,
+  };
   if (
-    !binding ||
     !validText(binding.repository) ||
     !validText(binding.session) ||
     !validText(binding.digest) ||
@@ -40,36 +47,77 @@ export function projectPartialWriteReceipt(
     binding.version < 0
   )
     throw new Error('invalid binding');
-  if (!Array.isArray(plan) || plan.length === 0 || !Array.isArray(evidence))
+  if (!Array.isArray(planInput) || planInput.length === 0 || !Array.isArray(evidenceInput))
     throw new Error('invalid plan or evidence');
+
+  const plan: DiffEntry[] = [];
   const indexes = new Map<ObjectKey, number>();
-  for (const entry of plan) {
+  for (let position = 0; position < planInput.length; position++) {
+    const source = planInput[position];
+    if (!source) throw new Error('invalid plan entry');
+    const key = source.key as ObjectKey;
+    const digest = source.digest;
+    const action = source.action;
     if (
-      !entry ||
-      typeof entry.key !== 'string' ||
-      !/^(?:label|issue|milestone|sub_issue|blocked_by):\s*\S/.test(entry.key) ||
-      typeof entry.digest !== 'string' ||
-      !entry.digest.length ||
-      !['create', 'update', 'no_op'].includes(entry.action) ||
-      (entry.action !== 'create' && !validText(entry.id))
+      typeof key !== 'string' ||
+      !/^(?:label|issue|milestone|sub_issue|blocked_by):\s*\S/.test(key) ||
+      typeof digest !== 'string' ||
+      !digest.length ||
+      !['create', 'update', 'no_op'].includes(action)
     )
       throw new Error('invalid plan entry');
-    if (indexes.has(entry.key)) throw new Error('duplicate plan key');
-    indexes.set(entry.key, indexes.size);
+    let entry: DiffEntry;
+    if (action === 'create') {
+      entry = { key, digest, action };
+    } else {
+      const id = source.id;
+      if (!validText(id)) throw new Error('invalid plan entry');
+      entry = { key, digest, action, id };
+    }
+    if (indexes.has(key)) throw new Error('duplicate plan key');
+    indexes.set(key, position);
+    plan.push(entry);
   }
+
+  const evidence: ReceiptEvidence[] = [];
+  for (let position = 0; position < evidenceInput.length; position++) {
+    const source = evidenceInput[position];
+    if (!source) throw new Error('invalid evidence');
+    const type = source.type;
+    const key = source.key as ObjectKey;
+    const sourceBinding = source.binding;
+    if (!sourceBinding) throw new Error('binding mismatch');
+    const eventBinding = {
+      repository: sourceBinding.repository,
+      session: sourceBinding.session,
+      version: sourceBinding.version,
+      digest: sourceBinding.digest,
+    };
+    if (
+      eventBinding.repository !== binding.repository ||
+      eventBinding.session !== binding.session ||
+      eventBinding.version !== binding.version ||
+      eventBinding.digest !== binding.digest
+    )
+      throw new Error('binding mismatch');
+    if (type === 'begin_write') {
+      const atMs = source.atMs;
+      evidence.push({ binding: eventBinding, type, key, atMs });
+    } else if (type === 'read_back') {
+      const observation = source.observation;
+      const copied = observation
+        ? { key: observation.key, id: observation.id, digest: observation.digest }
+        : null;
+      evidence.push({ binding: eventBinding, type, key, observation: copied });
+    } else {
+      throw new Error('invalid evidence');
+    }
+  }
+
   const verified: VerifiedObject[] = [];
   const ids = new Set<string>();
   let pendingAt: number | null = null;
   for (const event of evidence) {
-    if (
-      !event ||
-      !event.binding ||
-      event.binding.repository !== binding.repository ||
-      event.binding.session !== binding.session ||
-      event.binding.version !== binding.version ||
-      event.binding.digest !== binding.digest
-    )
-      throw new Error('binding mismatch');
     const index = indexes.get(event.key);
     if (index === undefined || index > verified.length) throw new Error('out of order evidence');
     const entry = plan[index]!;
@@ -85,7 +133,6 @@ export function projectPartialWriteReceipt(
       }
       continue;
     }
-    if (event.type !== 'read_back') throw new Error('invalid evidence');
     const seen = event.observation;
     const matches =
       seen &&
@@ -116,12 +163,12 @@ export function projectPartialWriteReceipt(
   const counts = { create: 0, update: 0, no_op: 0 };
   for (const object of verified) counts[object.action]++;
   const next = plan[verified.length];
-  const pending = next && pendingAt !== null ? [{ ...next }] : [];
-  const remaining = plan.slice(verified.length + pending.length).map((entry) => ({ ...entry }));
+  const pending = next && pendingAt !== null ? [next] : [];
+  const remaining = plan.slice(verified.length + pending.length);
   const firstUnresolved = pending[0]
     ? { entry: pending[0], status: 'pending_readback' as const }
     : remaining[0]
       ? { entry: remaining[0], status: 'remaining' as const }
       : null;
-  return { binding: { ...binding }, verified, counts, pending, remaining, firstUnresolved };
+  return { binding, verified, counts, pending, remaining, firstUnresolved };
 }
