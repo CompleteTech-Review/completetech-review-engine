@@ -10,7 +10,8 @@ starts after the first interval and stopping it does not cancel an in-flight swe
 `schedule(intervalMs, report, onReportError)` requires both callbacks. If `report`
 throws or rejects, the scheduler passes the same sweep result and error to
 `onReportError`. The caller can surface the error or retry delivery of that
-result. Reporting runs independently of later sweeps. If `onReportError` throws
+result. Scheduled ticks are skipped while a sweep or its report and fallback are
+in flight; see [sweep-report-serialization.md](sweep-report-serialization.md). If `onReportError` throws
 or rejects, the scheduler emits a fixed diagnostic to stderr without including
 the callback errors or sweep data. Later sweeps continue even if the diagnostic
 fails.
