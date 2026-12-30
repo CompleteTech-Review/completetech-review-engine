@@ -7,6 +7,9 @@ export type ProjectInventoryPage<T> = Readonly<{
   endCursor: string | null;
 }>;
 
+export type ProjectOptionsPage = ProjectInventoryPage<Readonly<{ id: string; name: string }>> &
+  Readonly<{ fieldId: string }>;
+
 export type ProjectInventorySource = Readonly<{
   readProject(projectId: string, signal?: AbortSignal): Promise<Readonly<{ id: string }>>;
   readFields(
@@ -19,7 +22,7 @@ export type ProjectInventorySource = Readonly<{
     fieldId: string,
     after: string | null,
     signal?: AbortSignal,
-  ): Promise<ProjectInventoryPage<Readonly<{ id: string; name: string }>>>;
+  ): Promise<ProjectOptionsPage>;
   readViews(
     projectId: string,
     after: string | null,
@@ -49,7 +52,10 @@ async function collectPages<T>(
   projectId: string,
   maxPages: number,
   signal: AbortSignal | undefined,
-  fetchPage: (after: string | null) => Promise<ProjectInventoryPage<T>>,
+  fetchPage: (
+    after: string | null,
+  ) => Promise<ProjectInventoryPage<T> & Readonly<{ fieldId?: string }>>,
+  expectedFieldId?: string,
 ): Promise<T[]> {
   const nodes: T[] = [];
   const cursors = new Set<string>();
@@ -61,11 +67,16 @@ async function collectPages<T>(
     if (
       !page ||
       page.projectId !== projectId ||
+      (expectedFieldId !== undefined && page.fieldId !== expectedFieldId) ||
       !Array.isArray(page.nodes) ||
       typeof page.hasNextPage !== 'boolean' ||
       (page.endCursor !== null && !validString(page.endCursor))
     )
-      throw new Error('invalid or mismatched Project inventory page');
+      throw new Error(
+        expectedFieldId === undefined
+          ? 'invalid or mismatched Project inventory page'
+          : 'invalid or mismatched Project field options page',
+      );
     if (nodes.length + page.nodes.length > MAX_NODES)
       throw new Error('Project inventory is oversized');
     nodes.push(...page.nodes);
@@ -102,8 +113,12 @@ export async function readProjectInventory(
   for (const field of fieldNodes) {
     if (!field || !validString(field.id) || !validString(field.name) || !validString(field.type))
       throw new Error('invalid Project field identity');
-    const optionNodes = await collectPages(projectId, maxPages, signal, (after) =>
-      source.readOptions(projectId, field.id, after, signal),
+    const optionNodes = await collectPages(
+      projectId,
+      maxPages,
+      signal,
+      (after) => source.readOptions(projectId, field.id, after, signal),
+      field.id,
     );
     if (
       optionNodes.some((option) => !option || !validString(option.id) || !validString(option.name))
