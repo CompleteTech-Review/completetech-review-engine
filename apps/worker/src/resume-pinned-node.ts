@@ -7,6 +7,10 @@ import {
   type WorkflowNodeHandlers,
   type WorkflowRouter,
 } from './workflow-node-dispatch.js';
+import {
+  dispatchWorkflowNodeWithObservation,
+  type ObservedWorkflowNodeDispatchResult,
+} from './workflow-stage-observations.js';
 
 export interface PinnedNodeLedgerSnapshot {
   /** Authorized tenant that owns the saved completion ledger. */
@@ -62,6 +66,28 @@ export interface ResumePinnedWorkflowNodeInput {
 export async function resumePinnedWorkflowNode(
   input: ResumePinnedWorkflowNodeInput,
 ): Promise<WorkflowNodeDispatchResult> {
+  const prepared = await resumePinnedWorkflowNodeInternal(input);
+  return dispatchWorkflowNode(prepared.dispatchInput);
+}
+
+/** Resume a pinned node and return bounded metadata when dispatch actually executes it. */
+export async function resumePinnedWorkflowNodeWithObservation(
+  input: ResumePinnedWorkflowNodeInput,
+  clock: () => number,
+): Promise<ObservedWorkflowNodeDispatchResult> {
+  const prepared = await resumePinnedWorkflowNodeInternal(input);
+  return dispatchWorkflowNodeWithObservation(
+    prepared.dispatchInput,
+    { tenantId: prepared.selection.tenantId, runId: prepared.runId },
+    clock,
+  );
+}
+
+async function resumePinnedWorkflowNodeInternal(input: ResumePinnedWorkflowNodeInput): Promise<{
+  dispatchInput: WorkflowNodeDispatchInput;
+  selection: PinnedWorkflowSelection;
+  runId: string;
+}> {
   const selection = {
     tenantId: input.selection.tenantId,
     versionId: input.selection.versionId,
@@ -189,15 +215,19 @@ export async function resumePinnedWorkflowNode(
     throw new Error('Completion ledger does not match pinned workflow');
   }
 
-  return dispatchWorkflowNode({
-    document: pinned.document,
-    contentDigest: pinned.contentDigest,
-    ledger,
-    nodeId,
-    event,
-    outputs: Object.fromEntries(outputEntries),
-    copyOutput,
-    ...(router !== undefined ? { router } : {}),
-    ...(handlers !== undefined ? { handlers } : {}),
-  });
+  return {
+    selection,
+    runId,
+    dispatchInput: {
+      document: pinned.document,
+      contentDigest: pinned.contentDigest,
+      ledger,
+      nodeId,
+      event,
+      outputs: Object.fromEntries(outputEntries),
+      copyOutput,
+      ...(router !== undefined ? { router } : {}),
+      ...(handlers !== undefined ? { handlers } : {}),
+    },
+  };
 }
