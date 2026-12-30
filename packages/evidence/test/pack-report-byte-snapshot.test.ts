@@ -79,12 +79,31 @@ describe('tool pack report byte snapshot', () => {
     expect([...state.ingest.mock.calls[0]![0].sarif!]).toEqual([0x41, 0x42]);
   });
 
+  it('reads the actual typed-array range when range properties are shadowed', async () => {
+    const report = new Uint8Array([0x11, 0x22, 0x33]);
+    const decoy = new Uint8Array([0x99, 0x88, 0x77]);
+    Object.defineProperties(report, {
+      buffer: { value: decoy.buffer },
+      byteOffset: { value: 0 },
+      byteLength: { value: 1 },
+    });
+    const state = harness(report);
+    await state.run({ status: 'succeeded', report });
+    expect([...state.ingest.mock.calls[0]![0].sarif!]).toEqual([0x11, 0x22, 0x33]);
+  });
+
   it('checks the copied bytes against the format limit and does not ingest oversized data', async () => {
     const report = new Uint8Array(SARIF_MAX_BYTES + 1);
     const state = harness(report);
-    await expect(state.run({ status: 'succeeded', report })).rejects.toMatchObject({
-      reason: 'invalid_report',
-    });
+    const copy = vi.spyOn(Uint8Array.prototype, 'slice');
+    try {
+      await expect(state.run({ status: 'succeeded', report })).rejects.toMatchObject({
+        reason: 'invalid_report',
+      });
+      expect(copy).not.toHaveBeenCalled();
+    } finally {
+      copy.mockRestore();
+    }
     expect(state.ingest).not.toHaveBeenCalled();
   });
 });

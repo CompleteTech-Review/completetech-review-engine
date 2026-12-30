@@ -64,6 +64,16 @@ const sha = /^[a-f0-9]{40}$/u;
 const hash = /^[a-f0-9]{64}$/u;
 const id = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const version = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/u;
+const typedArrayPrototype = Object.getPrototypeOf(Uint8Array.prototype);
+const typedArrayBuffer = Object.getOwnPropertyDescriptor(typedArrayPrototype, 'buffer')!.get!;
+const typedArrayByteOffset = Object.getOwnPropertyDescriptor(
+  typedArrayPrototype,
+  'byteOffset',
+)!.get!;
+const typedArrayByteLength = Object.getOwnPropertyDescriptor(
+  typedArrayPrototype,
+  'byteLength',
+)!.get!;
 const limits: Record<Format, number> = {
   sarif: SARIF_MAX_BYTES,
   junit: JUNIT_MAX_BYTES,
@@ -166,12 +176,15 @@ export async function runToolPackReport(
   try {
     report = result.report;
     if (!(report instanceof Uint8Array)) throw new ToolPackRunnerError('invalid_report');
-    bytes = new Uint8Array(report.buffer, report.byteOffset, report.byteLength).slice();
+    const buffer = typedArrayBuffer.call(report) as ArrayBufferLike;
+    const byteOffset = typedArrayByteOffset.call(report) as number;
+    const byteLength = typedArrayByteLength.call(report) as number;
+    if (byteLength === 0 || byteLength > maxReportBytes)
+      throw new ToolPackRunnerError('invalid_report');
+    bytes = new Uint8Array(buffer, byteOffset, byteLength).slice();
   } catch {
     throw new ToolPackRunnerError('invalid_report');
   }
-  if (bytes.byteLength === 0 || bytes.byteLength > maxReportBytes)
-    throw new ToolPackRunnerError('invalid_report');
   const provenance = { toolName: toolId, toolVersion: selectedVersion, tier: 0 as const };
   const common = { binding: artifact, expiresAt, provenance, toolPack: receipt };
   const { repositoryRoot } = result;
