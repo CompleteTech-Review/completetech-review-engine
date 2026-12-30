@@ -1,4 +1,5 @@
 import { evaluationDocumentDigest, type EvaluationReceipt } from '@ctr/db';
+import { isProxy } from 'node:util/types';
 import {
   groupedReceiptReport,
   type GroupedReceiptInput,
@@ -229,14 +230,15 @@ function assertPlainDataObject(
   value: unknown,
   expectedKeys: readonly string[],
 ): asserts value is object {
-  if (!value || typeof value !== 'object' || Array.isArray(value))
+  if (!value || typeof value !== 'object' || Array.isArray(value) || isProxy(value))
     throw new Error('Invalid first-review evidence input');
   const keys = Object.keys(value);
   if (
     Object.getPrototypeOf(value) !== Object.prototype ||
     keys.length !== expectedKeys.length ||
     keys.some((key) => !expectedKeys.includes(key)) ||
-    Object.getOwnPropertyNames(value).length !== keys.length
+    Object.getOwnPropertyNames(value).length !== keys.length ||
+    Reflect.ownKeys(value).some((key) => typeof key !== 'string')
   )
     throw new Error('Invalid first-review evidence input');
   for (const key of expectedKeys) {
@@ -248,9 +250,11 @@ function assertPlainDataObject(
 
 function assertDenseArray(value: unknown[]): void {
   if (
+    isProxy(value) ||
     Object.getOwnPropertyNames(value).length !== value.length + 1 ||
     Object.keys(value).length !== value.length ||
-    Object.keys(value).some((key, index) => key !== String(index))
+    Object.keys(value).some((key, index) => key !== String(index)) ||
+    Reflect.ownKeys(value).some((key) => typeof key !== 'string')
   )
     throw new Error('Invalid first-review evidence input');
   for (let index = 0; index < value.length; index++) {
