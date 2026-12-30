@@ -1,0 +1,331 @@
+{
+  "version": "1.0.0",
+  "target": "projectDbtModelLineage",
+  "validatorVersion": "1.0.0",
+  "notes": "Synthetic, hand-labeled dbt manifest records for offline regression replay. No SQL, row data, dbt execution, or warehouse access.",
+  "cases": [
+    {
+      "id": "simple-dependency-chain",
+      "description": "Two-hop chain from mart model through staging model to raw source, retaining direct and derived relationships.",
+      "input": {
+        "nodes": [
+          {
+            "unique_id": "model.shop.orders_mart",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["model.shop.stg_orders"]
+            }
+          },
+          {
+            "unique_id": "model.shop.stg_orders",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["source.shop.raw_orders"]
+            }
+          }
+        ],
+        "sources": [
+          {
+            "unique_id": "source.shop.raw_orders"
+          }
+        ],
+        "changedModelIds": ["model.shop.orders_mart", "model.shop.stg_orders"]
+      },
+      "expected": {
+        "paths": [
+          {
+            "model_id": "model.shop.orders_mart",
+            "source_id": "source.shop.raw_orders",
+            "node_ids": [
+              "model.shop.orders_mart",
+              "model.shop.stg_orders",
+              "source.shop.raw_orders"
+            ],
+            "evidenceLevel": "model_inferred",
+            "relationship": "derived"
+          },
+          {
+            "model_id": "model.shop.stg_orders",
+            "source_id": "source.shop.raw_orders",
+            "node_ids": ["model.shop.stg_orders", "source.shop.raw_orders"],
+            "evidenceLevel": "model_inferred",
+            "relationship": "direct"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "branching-consumers",
+      "description": "Shared staging model feeding two downstream consumers, one of which also reads a second source directly.",
+      "input": {
+        "nodes": [
+          {
+            "unique_id": "model.analytics.stg_events",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["source.analytics.raw_events"]
+            }
+          },
+          {
+            "unique_id": "model.analytics.fct_sessions",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["model.analytics.stg_events"]
+            }
+          },
+          {
+            "unique_id": "model.analytics.fct_conversions",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["model.analytics.stg_events", "source.analytics.raw_campaigns"]
+            }
+          }
+        ],
+        "sources": [
+          {
+            "unique_id": "source.analytics.raw_events"
+          },
+          {
+            "unique_id": "source.analytics.raw_campaigns"
+          }
+        ],
+        "changedModelIds": ["model.analytics.fct_sessions", "model.analytics.fct_conversions"]
+      },
+      "expected": {
+        "paths": [
+          {
+            "model_id": "model.analytics.fct_conversions",
+            "source_id": "source.analytics.raw_events",
+            "node_ids": [
+              "model.analytics.fct_conversions",
+              "model.analytics.stg_events",
+              "source.analytics.raw_events"
+            ],
+            "evidenceLevel": "model_inferred",
+            "relationship": "derived"
+          },
+          {
+            "model_id": "model.analytics.fct_conversions",
+            "source_id": "source.analytics.raw_campaigns",
+            "node_ids": ["model.analytics.fct_conversions", "source.analytics.raw_campaigns"],
+            "evidenceLevel": "model_inferred",
+            "relationship": "direct"
+          },
+          {
+            "model_id": "model.analytics.fct_sessions",
+            "source_id": "source.analytics.raw_events",
+            "node_ids": [
+              "model.analytics.fct_sessions",
+              "model.analytics.stg_events",
+              "source.analytics.raw_events"
+            ],
+            "evidenceLevel": "model_inferred",
+            "relationship": "derived"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unrelated-model",
+      "description": "Unchanged billing model and empty-dependency marketing model do not emit spurious paths alongside the changed core model.",
+      "input": {
+        "nodes": [
+          {
+            "unique_id": "model.core.orders",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["source.core.raw_orders"]
+            }
+          },
+          {
+            "unique_id": "model.billing.invoices",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["source.billing.raw_invoices"]
+            }
+          },
+          {
+            "unique_id": "model.marketing.email_summary",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": []
+            }
+          }
+        ],
+        "sources": [
+          {
+            "unique_id": "source.core.raw_orders"
+          },
+          {
+            "unique_id": "source.billing.raw_invoices"
+          }
+        ],
+        "changedModelIds": ["model.core.orders", "model.marketing.email_summary"]
+      },
+      "expected": {
+        "paths": [
+          {
+            "model_id": "model.core.orders",
+            "source_id": "source.core.raw_orders",
+            "node_ids": ["model.core.orders", "source.core.raw_orders"],
+            "evidenceLevel": "model_inferred",
+            "relationship": "direct"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "changed-dependency-before",
+      "description": "Revenue model before refactor depends directly on the legacy ledger source.",
+      "input": {
+        "nodes": [
+          {
+            "unique_id": "model.finance.revenue_daily",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["source.finance.legacy_ledger"]
+            }
+          }
+        ],
+        "sources": [
+          {
+            "unique_id": "source.finance.legacy_ledger"
+          },
+          {
+            "unique_id": "source.finance.ledger_v2"
+          }
+        ],
+        "changedModelIds": ["model.finance.revenue_daily"]
+      },
+      "expected": {
+        "paths": [
+          {
+            "model_id": "model.finance.revenue_daily",
+            "source_id": "source.finance.legacy_ledger",
+            "node_ids": ["model.finance.revenue_daily", "source.finance.legacy_ledger"],
+            "evidenceLevel": "model_inferred",
+            "relationship": "direct"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "changed-dependency-after",
+      "description": "Revenue model after refactor depends on ledger_v2 indirectly via stg_ledger_v2 instead of legacy_ledger.",
+      "input": {
+        "nodes": [
+          {
+            "unique_id": "model.finance.revenue_daily",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["model.finance.stg_ledger_v2"]
+            }
+          },
+          {
+            "unique_id": "model.finance.stg_ledger_v2",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["source.finance.ledger_v2"]
+            }
+          }
+        ],
+        "sources": [
+          {
+            "unique_id": "source.finance.legacy_ledger"
+          },
+          {
+            "unique_id": "source.finance.ledger_v2"
+          }
+        ],
+        "changedModelIds": ["model.finance.revenue_daily"]
+      },
+      "expected": {
+        "paths": [
+          {
+            "model_id": "model.finance.revenue_daily",
+            "source_id": "source.finance.ledger_v2",
+            "node_ids": [
+              "model.finance.revenue_daily",
+              "model.finance.stg_ledger_v2",
+              "source.finance.ledger_v2"
+            ],
+            "evidenceLevel": "model_inferred",
+            "relationship": "derived"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unresolved-and-incomplete-input",
+      "description": "Distinguishes an unresolved source reference from missing depends_on input and an explicitly empty dependency array.",
+      "input": {
+        "nodes": [
+          {
+            "unique_id": "model.ops.missing_upstream",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["source.ops.absent_source"]
+            }
+          },
+          {
+            "unique_id": "model.ops.incomplete_meta",
+            "resource_type": "model"
+          },
+          {
+            "unique_id": "model.ops.empty_deps",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": []
+            }
+          }
+        ],
+        "sources": [],
+        "changedModelIds": [
+          "model.ops.missing_upstream",
+          "model.ops.incomplete_meta",
+          "model.ops.empty_deps"
+        ]
+      },
+      "expected": {
+        "paths": [],
+        "diagnostics": [
+          {
+            "code": "unresolved-node",
+            "model_id": "model.ops.missing_upstream",
+            "node_id": "source.ops.absent_source"
+          },
+          {
+            "code": "incomplete-input",
+            "model_id": "model.ops.incomplete_meta",
+            "node_id": "model.ops.incomplete_meta"
+          }
+        ]
+      }
+    }
+  ],
+  "rejectedCases": [
+    {
+      "id": "unsupported-changed-resource-type",
+      "description": "A changed ID pointing to a non-model resource_type is rejected by the accepted schema.",
+      "input": {
+        "nodes": [
+          {
+            "unique_id": "seed.ops.country_codes",
+            "resource_type": "seed",
+            "depends_on": {
+              "nodes": []
+            }
+          }
+        ],
+        "sources": [],
+        "changedModelIds": ["seed.ops.country_codes"]
+      },
+      "expectedError": "invalid dbt manifest input"
+    }
+  ]
+}
