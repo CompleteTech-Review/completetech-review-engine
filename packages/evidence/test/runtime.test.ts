@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { KeyService } from '../src/envelope.js';
 import {
@@ -12,6 +13,7 @@ import {
 import { normalizeSarif, SARIF_MAX_BYTES } from '../src/sarif.js';
 import { selectIngest, selectedReport } from '../src/ingest-selection.js';
 import { runThreatPack } from '../src/threat-pack.js';
+import { runToolPackReport, ToolPackRunnerError } from '../src/tool-pack-runner.js';
 
 type MetadataStore = EvidenceRuntimeOptions['metadata'];
 type Binding = Parameters<MetadataStore['find']>[0];
@@ -444,6 +446,246 @@ describe('encrypted evidence runtime with unit-only storage ports', () => {
       ).toBe(true);
       plaintext.fill(0);
     }
+  });
+
+  it('roundtrips every declared non-SARIF pack format through the runner and evidence runtime', async () => {
+    const schema = JSON.parse(
+      readFileSync(new URL('../../../schemas/tool-pack.v1.schema.json', import.meta.url), 'utf8'),
+    ) as {
+      properties: {
+        tools: { additionalProperties: { properties: { normalizer: { enum: string[] } } } };
+      };
+    };
+    const declared = schema.properties.tools.additionalProperties.properties.normalizer.enum;
+    const snapshot = {
+      tenantId: binding.tenantId,
+      reviewRunId: binding.reviewRunId,
+      headSha: binding.headSha,
+      snapshotId: '44444444-4444-4444-8444-444444444444',
+      contentHash: 'b'.repeat(64),
+    };
+    const changedFiles = [{ path: 'src/example.ts', lines: [{ start: 7, end: 7 }] }];
+    const cases = [
+      {
+        toolId: 'junit-tool',
+        format: 'junit',
+        report:
+          '<testsuite><testcase name="changed failure" file="src/example.ts" line="7"><failure message="assertion failed"/></testcase></testsuite>',
+        expected: {
+          format: 'junit-xml',
+          tier: 0,
+          tool: { name: 'junit-tool', version: '2.3.4' },
+          summary: { tests: 1, failed: 1, failingOnChangedLines: 1 },
+          toolPack: { toolId: 'junit-tool', version: '2.3.4', normalizer: 'junit' },
+        },
+      },
+      {
+        toolId: 'lcov-tool',
+        format: 'lcov',
+        report: 'SF:src/example.ts\nDA:7,0\nend_of_record\n',
+        expected: {
+          format: 'lcov',
+          tier: 0,
+          tool: { name: 'lcov-tool', version: '2.3.4' },
+          summary: { changedLines: 1, changedLinesUncovered: 1 },
+          files: [{ path: 'src/example.ts', uncovered: [{ start: 7, end: 7 }] }],
+          toolPack: { toolId: 'lcov-tool', version: '2.3.4', normalizer: 'lcov' },
+        },
+      },
+      {
+        toolId: 'cobertura-tool',
+        format: 'cobertura-xml',
+        report:
+          '<coverage><packages><package name="example"><classes><class filename="src/example.ts"><lines><line number="7" hits="1"/></lines></class></classes></package></packages></coverage>',
+        expected: {
+          format: 'cobertura-xml',
+          tier: 0,
+          tool: { name: 'cobertura-tool', version: '2.3.4' },
+          summary: { changedLines: 1, changedLinesCovered: 1 },
+          files: [{ path: 'src/example.ts', covered: [{ start: 7, end: 7 }] }],
+          toolPack: { toolId: 'cobertura-tool', version: '2.3.4', normalizer: 'cobertura-xml' },
+        },
+      },
+      {
+        toolId: 'eslint',
+        format: 'eslint-json',
+        report: JSON.stringify([
+          {
+            filePath: 'src/example.ts',
+            messages: [
+              { ruleId: 'example-rule', severity: 2, message: 'lint failure', line: 7, column: 1 },
+            ],
+            errorCount: 1,
+            warningCount: 0,
+          },
+        ]),
+        expected: {
+          format: 'eslint-json',
+          tier: 0,
+          origin: 'executed',
+          tool: { name: 'eslint', version: '2.3.4' },
+          results: [{ name: 'example-rule', change: 'changed_line' }],
+          toolPack: { toolId: 'eslint', version: '2.3.4', normalizer: 'eslint-json' },
+        },
+      },
+      {
+        toolId: 'vitest',
+        format: 'vitest-json',
+        report: JSON.stringify({
+          numTotalTestSuites: 1,
+          numFailedTestSuites: 1,
+          numPassedTestSuites: 0,
+          numPendingTestSuites: 0,
+          success: false,
+          numTotalTests: 1,
+          numPassedTests: 0,
+          numFailedTests: 1,
+          numPendingTests: 0,
+          numTodoTests: 0,
+          testResults: [
+            {
+              name: 'src/example.ts',
+              status: 'failed',
+              message: '',
+              assertionResults: [
+                {
+                  fullName: 'changed assertion',
+                  status: 'failed',
+                  failureMessages: ['mismatch'],
+                  location: { line: 7, column: 1 },
+                },
+              ],
+            },
+          ],
+        }),
+        expected: {
+          format: 'vitest-json',
+          tier: 0,
+          origin: 'executed',
+          tool: { name: 'vitest', version: '2.3.4' },
+          results: [
+            {
+              name: 'changed assertion',
+              status: 'failed',
+              path: 'src/example.ts',
+              startLine: 7,
+              endLine: 7,
+              change: 'changed_line',
+            },
+          ],
+          toolPack: { toolId: 'vitest', version: '2.3.4', normalizer: 'vitest-json' },
+        },
+      },
+    ] as const;
+
+    const exercised = cases.map((testCase) => testCase.format).sort();
+    expect(exercised).toEqual(declared.filter((format) => format !== 'sarif').sort());
+
+    for (const { toolId, format, report, expected } of cases) {
+      const state = harness();
+      const reportBytes = Buffer.from(report);
+      const execute = vi.fn(
+        async (selection: {
+          toolId: string;
+          version: string;
+          snapshot: typeof snapshot;
+          maxReportBytes: number;
+        }) => {
+          expect(selection).toMatchObject({ toolId, version: '2.3.4', snapshot });
+          expect(selection.maxReportBytes).toBeGreaterThan(reportBytes.byteLength);
+          return { status: 'succeeded' as const, report: reportBytes };
+        },
+      );
+      const result = await runToolPackReport(
+        {
+          pack: { schemaVersion: 1, tools: { [toolId]: { version: '2.3.4', normalizer: format } } },
+          toolId,
+          version: '2.3.4',
+          configurationRef: 'config-v1',
+          snapshot,
+          binding,
+          expiresAt,
+          changedFiles,
+        },
+        { execute, ingest: state.runtime.ingest },
+      );
+      expect(result.receipt).toMatchObject({
+        toolId,
+        version: '2.3.4',
+        normalizer: format,
+        configurationRef: 'config-v1',
+        snapshot,
+      });
+      expect(execute).toHaveBeenCalledOnce();
+      const stored = state.objects.get(artifactObjectKey(binding))!;
+      expect(Buffer.from(stored).includes(reportBytes)).toBe(false);
+      expect(state.currentRow()).toMatchObject({ ...binding, status: 'ready' });
+      const url = await state.runtime.issueDownload(binding);
+      const plaintext = await state.runtime.download(url, binding);
+      expect(JSON.parse(Buffer.from(plaintext).toString())).toMatchObject({
+        schemaVersion: 1,
+        sourceDigest: digest(reportBytes),
+        ...expected,
+      });
+      expect(state.contexts.every((context) => context.headSha === binding.headSha)).toBe(true);
+      plaintext.fill(0);
+    }
+  });
+
+  it('rejects malformed pack output before reserving evidence and incompatible JSON producers before execution', async () => {
+    const snapshot = {
+      tenantId: binding.tenantId,
+      reviewRunId: binding.reviewRunId,
+      headSha: binding.headSha,
+      snapshotId: '44444444-4444-4444-8444-444444444444',
+      contentHash: 'b'.repeat(64),
+    };
+    const base = {
+      pack: {
+        schemaVersion: 1 as const,
+        tools: { 'junit-tool': { version: '2.3.4', normalizer: 'junit' as const } },
+      },
+      toolId: 'junit-tool',
+      version: '2.3.4',
+      configurationRef: 'config-v1',
+      snapshot,
+      binding,
+      expiresAt,
+      changedFiles: [],
+    };
+    const state = harness();
+    const execute = vi.fn(async () => ({
+      status: 'succeeded' as const,
+      report: Buffer.from('<testsuite><testcase>'),
+    }));
+    await expect(
+      runToolPackReport(base, { execute, ingest: state.runtime.ingest }),
+    ).rejects.toMatchObject({ reason: 'invalid' });
+    expect(execute).toHaveBeenCalledOnce();
+    expect(state.metadata.reserve).not.toHaveBeenCalled();
+    expect(state.keyService.generate).not.toHaveBeenCalled();
+    expect(state.objectStore.putIfAbsent).not.toHaveBeenCalled();
+
+    const incompatibleState = harness();
+    const incompatibleExecute = vi.fn(async () => ({
+      status: 'succeeded' as const,
+      report: Buffer.from('[]'),
+    }));
+    await expect(
+      runToolPackReport(
+        {
+          ...base,
+          pack: {
+            schemaVersion: 1,
+            tools: { eslint: { version: '2.3.4', normalizer: 'vitest-json' } },
+          },
+          toolId: 'eslint',
+        },
+        { execute: incompatibleExecute, ingest: incompatibleState.runtime.ingest },
+      ),
+    ).rejects.toBeInstanceOf(ToolPackRunnerError);
+    expect(incompatibleExecute).not.toHaveBeenCalled();
+    expect(incompatibleState.metadata.reserve).not.toHaveBeenCalled();
   });
 
   it('normalizes Tier 1 test and coverage reports before storage and rejects malformed reports without effects', async () => {

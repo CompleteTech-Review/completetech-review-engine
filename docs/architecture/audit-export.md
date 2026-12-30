@@ -16,7 +16,11 @@ pages are read newest first, at most 200 records at a time, with a maximum scan 
 an empty array when no records match. `truncated` returns a bounded partial array;
 it can conservatively indicate truncation when the scan limit is reached. `unavailable`
 returns no records on reader failure, foreign tenant rows, invalid timestamps or
-repeated cursors. Authorization and invalid range/limit errors reject before reading.
+repeated cursors. Every row on a fetched page is checked for tenant identity and a valid
+timestamp before output truncation is applied, so a malformed row after the first excess
+match still makes the whole export unavailable. A valid output overflow returns the
+requested prefix after the current page has been validated, without reading another page.
+Authorization and invalid range/limit errors reject before reading.
 There is no caller-supplied cursor or resume token.
 
 Exported fields are `id`, `tenantId`, `actor` (type, id, login), `action`, `scope`,

@@ -17,11 +17,34 @@ const configuration = {
 } as const;
 
 function receipt(runId: string, precision: number, replayed = false): EvaluationReceipt {
+  const truePositives = precision * 10;
+  const falsePositives = 10 - truePositives;
   return {
     runId,
     baselineRunId: null,
     epoch: '1',
-    results: [],
+    results: [
+      {
+        caseId: 'case-a',
+        caseDigest: 'c'.repeat(64),
+        headDigest: 'e'.repeat(64),
+        resultDigest: 'f'.repeat(64),
+        status: 'completed',
+        truePositives,
+        falsePositives,
+        falseNegatives: 10 - truePositives,
+        blockingTruePositives: truePositives,
+        blockingFalsePositives: falsePositives,
+        expectedFindings: 10,
+        actualFindings: truePositives + falsePositives,
+        clean: false,
+        falseBlock: false,
+        inlineComments: truePositives + falsePositives,
+        elapsedMs: 10,
+        inputTokens: 1,
+        outputTokens: 1,
+      },
+    ],
     evidenceDigest: 'd'.repeat(64),
     replayed,
     corpusDigest: 'a'.repeat(64),
