@@ -54,7 +54,7 @@ function completed(snapshot: ReviewExecutionSnapshot): ReviewExecutionOutcome {
 }
 
 describe.skipIf(!enabled)('suspended installation execution gate', () => {
-  it('blocks an admitted capture after suspension and replays without new receipts or usage', async () => {
+  it('blocks a funded capture while suspended and runs fresh work after resumption and replay', async () => {
     const fixture = await startInstallationLifecycleFixture();
     const control = fixture.store();
     const admission = openCommitSnapshotStore(fixture.tenantDatabase);
@@ -146,6 +146,17 @@ describe.skipIf(!enabled)('suspended installation execution gate', () => {
       const account = await fixture.admin.query<{ id: string }>(
         `INSERT INTO "${fixture.schema}".usage_ledger_accounts(tenant_id,review_unit_balance,safety_reserve_units) VALUES($1,10,0) RETURNING id`,
         [fixture.tenantId],
+      );
+      const blockedReservationId = randomUUID();
+      await fixture.admin.query(
+        `INSERT INTO "${fixture.schema}".usage_reservations(id,tenant_id,account_id,review_run_id,idempotency_key,requested_units,requested_cost_micros) VALUES($1,$2,$3,$4,$5,1,0)`,
+        [
+          blockedReservationId,
+          fixture.tenantId,
+          account.rows[0]!.id,
+          blockedCapture.runId,
+          `blocked:${blockedCapture.runId}`,
+        ],
       );
       const reservationId = randomUUID();
       await fixture.admin.query(
@@ -244,6 +255,112 @@ describe.skipIf(!enabled)('suspended installation execution gate', () => {
       expect(afterReplay.rows).toEqual(
         afterAttempt.rows.map(({ receipts, events }) => ({ receipts, events })),
       );
+
+      // Resume the installation using an authoritative active observation at the current revision.
+      const suspendedState = await control.read();
+      const resumeDeliveryId = randomUUID();
+      const resumption = fixture.observation();
+      const expectedResumedRevision = String(Number(suspendedState.revision) + 1);
+      expect(
+        await control.apply({
+          deliveryId: resumeDeliveryId,
+          expectedRevision: suspendedState.revision,
+          expectedBinding: suspendedState,
+          observation: resumption,
+        }),
+      ).toEqual({
+        status: 'applied',
+        revision: expectedResumedRevision,
+        state: 'active',
+      });
+      expect(await control.read()).toMatchObject({
+        revision: expectedResumedRevision,
+        state: 'active',
+      });
+      const restored = await fixture.admin.query<{
+        archived: boolean;
+        reviewBinding: boolean;
+        plannerBinding: boolean;
+      }>(
+        `SELECT r.archived,
+                EXISTS(SELECT 1 FROM "${fixture.schema}".repository_installation_bindings b WHERE b.repository_id=r.id AND b.app_namespace='review') AS "reviewBinding",
+                EXISTS(SELECT 1 FROM "${fixture.schema}".repository_installation_bindings b WHERE b.repository_id=r.id AND b.app_namespace='planner') AS "plannerBinding"
+         FROM "${fixture.schema}".repositories r WHERE r.id=$1`,
+        [repositoryId],
+      );
+      expect(restored.rows).toEqual([
+        { archived: false, reviewBinding: true, plannerBinding: true },
+      ]);
+
+      // Admit, reserve, execute and replay fresh work after resumption.
+      const resumedCapture = await admit(9);
+      const resumedReservationId = randomUUID();
+      await fixture.admin.query(
+        `INSERT INTO "${fixture.schema}".usage_reservations(id,tenant_id,account_id,review_run_id,idempotency_key,requested_units,requested_cost_micros) VALUES($1,$2,$3,$4,$5,1,0)`,
+        [
+          resumedReservationId,
+          fixture.tenantId,
+          account.rows[0]!.id,
+          resumedCapture.runId,
+          `resumed:${resumedCapture.runId}`,
+        ],
+      );
+      const resumedResult = await execution.run(
+        requestFor(resumedCapture.runId, 9),
+        async (snapshot) => completed(snapshot),
+      );
+      expect(resumedResult.outcome.status).toBe('completed');
+      expect(resumedResult.replayed).toBe(false);
+
+      let resumedReplayCallbackRan = false;
+      const resumedReplay = await execution.run(requestFor(resumedCapture.runId, 9), async () => {
+        resumedReplayCallbackRan = true;
+        return completed({} as ReviewExecutionSnapshot);
+      });
+      expect(resumedReplayCallbackRan).toBe(false);
+      expect(resumedReplay.replayed).toBe(true);
+      expect(resumedReplay.evidenceDigest).toBe(resumedResult.evidenceDigest);
+      expect(resumedReplay.outcome).toEqual(resumedResult.outcome);
+
+      // Replay the unsuspend delivery and confirm idempotent lifecycle state.
+      expect(
+        await control.apply({
+          deliveryId: resumeDeliveryId,
+          expectedRevision: suspendedState.revision,
+          expectedBinding: suspendedState,
+          observation: resumption,
+        }),
+      ).toEqual({
+        status: 'replayed',
+        revision: expectedResumedRevision,
+        state: 'active',
+      });
+      expect(await control.read()).toMatchObject({
+        revision: expectedResumedRevision,
+        state: 'active',
+      });
+
+      // Automatic usage_events posting in 0062_mock_ledger.sql applies only to the
+      // fixed developer fixture tenant; this random fixture tenant verifies one
+      // execution evidence row for the new run and zero rows for the blocked run.
+      const afterRecovery = await fixture.admin.query<{
+        receipts: number;
+        events: number;
+        blockedEvidence: number;
+        resumedEvidence: number;
+      }>(
+        `SELECT (SELECT count(*)::int FROM "${fixture.schema}".installation_lifecycle_receipts) AS receipts,
+                (SELECT count(*)::int FROM "${fixture.schema}".usage_events) AS events,
+                (SELECT count(*)::int FROM "${fixture.schema}".review_execution_evidence WHERE review_run_id=$1) AS "blockedEvidence",
+                (SELECT count(*)::int FROM "${fixture.schema}".review_execution_evidence WHERE review_run_id=$2) AS "resumedEvidence"`,
+        [blockedCapture.runId, resumedCapture.runId],
+      );
+      expect(afterRecovery.rows[0]).toEqual({
+        receipts: afterReplay.rows[0]!.receipts + 1,
+        events: afterReplay.rows[0]!.events,
+        blockedEvidence: 0,
+        resumedEvidence: 1,
+      });
     } finally {
       await fixture.close();
     }
