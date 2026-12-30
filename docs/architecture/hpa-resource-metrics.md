@@ -34,14 +34,14 @@ scoped to a metric entry) 0-based `metricIndex`, with `evidenceLevel` set to
 - `missing-target-type`: `resource.target` omits a nonempty `type`.
 - `inconsistent-target-fields`: `resource.target` sets value fields that do not
   match its declared `type` (`averageUtilization` for `Utilization`,
-  `averageValue` for `AverageValue`, `value` for `Value`).
+  `averageValue` for `AverageValue`).
 - `missing-average-utilization`: a `Utilization` target omits
   `averageUtilization`.
 - `invalid-average-utilization`: `averageUtilization` is not a positive 32-bit
   integer (zero, negative, fractional, and non-numeric values are rejected;
   integers above 100 are permitted).
-- `missing-target-value`: an `AverageValue` or `Value` target omits its
-  required quantity field.
+- `missing-target-value`: an `AverageValue` target omits its required quantity
+  field.
 - `invalid-quantity`: a quantity field is empty, whitespace-only, non-finite, or
   not strictly positive.
 
@@ -52,8 +52,9 @@ scoped to a metric entry) 0-based `metricIndex`, with `evidenceLevel` set to
 - `metrics-limit-exceeded`: `spec.metrics` has more than 100 entries.
 - `unsupported-metric-type`: a metric kind other than `Resource` (such as
   `ContainerResource`, `Pods`, `Object`, or `External`).
-- `unsupported-target-type`: a `resource.target.type` outside `Utilization`,
-  `AverageValue`, and `Value`.
+- `unsupported-target-type`: a `resource.target.type` other than `Utilization`
+  or `AverageValue` (including `Value`, which is not supported for Resource
+  metrics in autoscaling/v2).
 - `quantity-syntax-unknown`: a quantity value whose syntax cannot be resolved
   against canonical Kubernetes `resource.Quantity` forms (for example templates
   such as `${CPU_TARGET}`, non-canonical units such as `256mb`, or combined

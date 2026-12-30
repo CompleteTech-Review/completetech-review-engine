@@ -118,7 +118,7 @@ const advice: Record<
   'missing-target-type': {
     status: 'invalid',
     explanation: 'The Resource metric target is missing a nonempty type field.',
-    recommendation: 'Specify Utilization, AverageValue, or Value in resource.target.type.',
+    recommendation: 'Specify Utilization or AverageValue in resource.target.type.',
   },
   'unsupported-target-type': {
     status: 'unknown',
@@ -132,7 +132,7 @@ const advice: Record<
     explanation:
       'The Resource metric target sets value fields that do not match its declared target type.',
     recommendation:
-      'Keep only averageUtilization for Utilization, averageValue for AverageValue, or value for Value.',
+      'Keep only averageUtilization for Utilization or averageValue for AverageValue.',
   },
   'missing-average-utilization': {
     status: 'invalid',
@@ -148,8 +148,7 @@ const advice: Record<
   'missing-target-value': {
     status: 'invalid',
     explanation: 'The Resource metric target is missing its required quantity field.',
-    recommendation:
-      'Specify a positive Kubernetes resource quantity in averageValue (for AverageValue) or value (for Value).',
+    recommendation: 'Specify a positive Kubernetes resource quantity in averageValue.',
   },
   'invalid-quantity': {
     status: 'invalid',
@@ -358,24 +357,6 @@ export function assessHpaResourceMetrics(input: unknown): {
           hasIssue = true;
         } else {
           const check = checkQuantity(target.averageValue);
-          if (check === 'invalid') {
-            add('invalid-quantity', context);
-            hasIssue = true;
-          } else if (check === 'unknown') {
-            add('quantity-syntax-unknown', context);
-            hasIssue = true;
-          }
-        }
-      } else if (rawTargetType === 'Value') {
-        if (hasUtilization || hasAverageValue) {
-          add('inconsistent-target-fields', context);
-          hasIssue = true;
-        }
-        if (!hasValue) {
-          add('missing-target-value', context);
-          hasIssue = true;
-        } else {
-          const check = checkQuantity(target.value);
           if (check === 'invalid') {
             add('invalid-quantity', context);
             hasIssue = true;

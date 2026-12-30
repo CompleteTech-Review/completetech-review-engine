@@ -159,6 +159,36 @@ describe('offline HPA resource metrics review', () => {
     ]);
   });
 
+  it('treats Value as an unsupported target type for a Resource metric', () => {
+    const result = assess(
+      hpa({
+        metrics: [
+          {
+            type: 'Resource',
+            resource: {
+              name: 'cpu',
+              target: { type: 'Value', value: '500m' },
+            },
+          },
+        ],
+      }),
+    );
+
+    expect(result.observations).toHaveLength(1);
+    expect(result.observations[0]).toMatchObject({
+      code: 'unsupported-target-type',
+      status: 'unknown',
+      metricIndex: 0,
+      metricType: 'Resource',
+      resourceName: 'cpu',
+      targetType: 'Value',
+      evidenceLevel: 'model_inferred',
+      headSha,
+      file: 'deploy/hpa.yaml',
+      line: 8,
+    });
+  });
+
   it('reports missing resource names', () => {
     const result = assess(
       hpa({
@@ -222,7 +252,7 @@ describe('offline HPA resource metrics review', () => {
     ).toEqual([
       { i: 0, code: 'inconsistent-target-fields', status: 'invalid' },
       { i: 1, code: 'inconsistent-target-fields', status: 'invalid' },
-      { i: 2, code: 'inconsistent-target-fields', status: 'invalid' },
+      { i: 2, code: 'unsupported-target-type', status: 'unknown' },
     ]);
   });
 
