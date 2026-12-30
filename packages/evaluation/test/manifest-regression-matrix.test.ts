@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { evaluationDocumentDigest, type EvaluationReceipt } from '@ctr/db';
+import {
+  evaluationDocumentDigest,
+  type EvaluationCaseResult,
+  type EvaluationReceipt,
+} from '@ctr/db';
+import { aggregateEvaluationScores } from '../src/scoring.js';
 import {
   evaluateManifestRegressionMatrix,
   type ManifestRegressionMatrixInput,
@@ -27,12 +32,42 @@ function receipt(runId: string, agent: string, agentVersion: string, precision =
     perCaseTimeoutMs: 1000,
     totalTimeoutMs: 5000,
   } as const;
+  const caseCount = 1;
+  const tp = Math.round(precision * 100);
+  const results: EvaluationCaseResult[] = Array.from({ length: caseCount }, (_, index) => {
+    const truePositives = index === 0 ? tp : 0;
+    const falsePositives = index === 0 ? 100 - tp : 0;
+    return {
+      caseId: `case-${index}`,
+      caseDigest: evaluationDocumentDigest(`case-${index}`),
+      headDigest: evaluationDocumentDigest(`head-${index}`),
+      resultDigest: evaluationDocumentDigest(`result-${runId}-${index}`),
+      status: 'completed',
+      truePositives,
+      falsePositives,
+      falseNegatives: index === 0 ? 1 : 0,
+      blockingTruePositives: truePositives,
+      blockingFalsePositives: falsePositives,
+      expectedFindings: truePositives + (index === 0 ? 1 : 0),
+      actualFindings: truePositives + falsePositives,
+      clean: index !== 0 && truePositives === 0,
+      falseBlock: index !== 0 && truePositives === 0,
+      inlineComments: truePositives + falsePositives,
+      elapsedMs: 10,
+      inputTokens: 5,
+      outputTokens: 3,
+    };
+  });
+  const outcome = { status: 'completed' as const, metrics: aggregateEvaluationScores(results) };
   return {
-    runId,
+    runId: `00000000-0000-4000-8000-${evaluationDocumentDigest(runId).slice(-12)}`,
     baselineRunId: null,
     epoch: '1',
-    results: [],
-    evidenceDigest: 'd'.repeat(64),
+    results,
+    evidenceDigest: evaluationDocumentDigest({
+      outcome,
+      results: [...results].sort((a, b) => a.caseId.localeCompare(b.caseId)),
+    }),
     replayed: false,
     corpusDigest: 'a'.repeat(64),
     configurationDigest: evaluationDocumentDigest(configuration),
@@ -42,11 +77,8 @@ function receipt(runId: string, agent: string, agentVersion: string, precision =
       nodeVersion: 'v24',
       executableDigest: 'b'.repeat(64),
     },
-    outcome: {
-      status: 'completed',
-      metrics: { precision, truePositives: precision * 100, falsePositives: 100 - precision * 100 },
-    },
-  } as unknown as EvaluationReceipt;
+    outcome,
+  } satisfies EvaluationReceipt;
 }
 function setup(): ManifestRegressionMatrixInput {
   const candidates = changedKeys.map(({ key, agentId, candidateVersion }) => ({
@@ -79,6 +111,23 @@ function setup(): ManifestRegressionMatrixInput {
     evaluations,
     bindings,
     policy,
+  };
+}
+function withEvaluations(
+  input: ManifestRegressionMatrixInput,
+  evaluations: ManifestRegressionMatrixInput['evaluations'],
+): ManifestRegressionMatrixInput {
+  return {
+    ...input,
+    evaluations,
+    bindings: input.bindings.map((binding) => {
+      const pair = evaluations.find(({ key }) => key === binding.key)!;
+      return {
+        ...binding,
+        baselineReceiptDigest: evaluationDocumentDigest(pair.baseline),
+        candidateReceiptDigest: evaluationDocumentDigest(pair.candidate),
+      };
+    }),
   };
 }
 
@@ -220,4 +269,133 @@ describe('manifest regression matrix', () => {
       }).entries[0]?.status,
     ).toBe('not_comparable');
   });
+
+  it('rejects empty results even when both outer receipt bindings are recomputed', () => {
+    const input = setup();
+    const evaluations = input.evaluations.map((pair, index) =>
+      index ? pair : { ...pair, candidate: { ...pair.candidate, results: [] } },
+    );
+    expect(evaluateManifestRegressionMatrix(withEvaluations(input, evaluations)).status).toBe(
+      'failed',
+    );
+  });
+
+  it('rejects corrupt inner evidence and inconsistent aggregates with valid outer bindings', () => {
+    const input = setup();
+    const original = input.evaluations[0]!.candidate;
+    const corruptCases = input.evaluations.map((pair, index) =>
+      index
+        ? pair
+        : {
+            ...pair,
+            candidate: {
+              ...original,
+              results: original.results.map((item, itemIndex) =>
+                itemIndex ? item : { ...item, resultDigest: '0'.repeat(64) },
+              ),
+            },
+          },
+    );
+    expect(evaluateManifestRegressionMatrix(withEvaluations(input, corruptCases)).status).toBe(
+      'failed',
+    );
+
+    const inconsistentTotals = input.evaluations.map((pair, index) =>
+      index
+        ? pair
+        : {
+            ...pair,
+            candidate: {
+              ...original,
+              outcome: {
+                ...original.outcome,
+                metrics: { ...original.outcome.metrics!, truePositives: 99 },
+              },
+              evidenceDigest: evaluationDocumentDigest({
+                outcome: {
+                  ...original.outcome,
+                  metrics: { ...original.outcome.metrics!, truePositives: 99 },
+                },
+                results: original.results,
+              }),
+            },
+          },
+    );
+    expect(
+      evaluateManifestRegressionMatrix(withEvaluations(input, inconsistentTotals)).status,
+    ).toBe('failed');
+  });
+
+  it('rejects conflicting run reuse while allowing identical evidence shared by a pair', () => {
+    const input = setup();
+    const reused = input.evaluations.map((pair, index) =>
+      index
+        ? { ...pair, candidate: { ...pair.candidate, runId: input.evaluations[0]!.baseline.runId } }
+        : pair,
+    );
+    expect(evaluateManifestRegressionMatrix(withEvaluations(input, reused)).status).toBe('failed');
+
+    const single = setup();
+    const only = single.evaluations[0]!.baseline;
+    const changedKeys = [changedKeysFixture()];
+    const candidate = {
+      key: changedKeys[0]!.key,
+      agentId: changedKeys[0]!.agentId,
+      version: changedKeys[0]!.candidateVersion,
+      agentVersion: changedKeys[0]!.baselineVersion,
+      provenanceDigest: 'c'.repeat(64),
+    };
+    const shared: ManifestRegressionMatrixInput = {
+      changedKeys,
+      candidates: [candidate],
+      conformance: [{ key: candidate.key, version: candidate.version, passed: true }],
+      evaluations: [{ key: candidate.key, baseline: only, candidate: only }],
+      bindings: [
+        {
+          key: candidate.key,
+          agentId: candidate.agentId,
+          baselineVersion: changedKeys[0]!.baselineVersion,
+          candidateVersion: candidate.version,
+          baselineAgentVersion: changedKeys[0]!.baselineVersion,
+          candidateAgentVersion: candidate.agentVersion,
+          baselineReceiptDigest: evaluationDocumentDigest(only),
+          candidateReceiptDigest: evaluationDocumentDigest(only),
+          candidateProvenanceDigest: candidate.provenanceDigest,
+        },
+      ],
+      policy,
+    };
+    expect(evaluateManifestRegressionMatrix(shared).status).toBe('passed');
+  });
+
+  it('accepts reordered valid cases after recomputing their evidence binding', () => {
+    const input = setup();
+    const evaluations = input.evaluations.map((pair, index) => {
+      if (index) return pair;
+      const results = [...pair.candidate.results].reverse();
+      return {
+        ...pair,
+        candidate: {
+          ...pair.candidate,
+          results,
+          evidenceDigest: evaluationDocumentDigest({
+            outcome: pair.candidate.outcome,
+            results: [...results].sort((a, b) => a.caseId.localeCompare(b.caseId)),
+          }),
+        },
+      };
+    });
+    expect(evaluateManifestRegressionMatrix(withEvaluations(input, evaluations)).status).toBe(
+      'passed',
+    );
+  });
 });
+
+function changedKeysFixture() {
+  return {
+    key: 'shared-key',
+    agentId: 'access-first',
+    baselineVersion: '1.0.0',
+    candidateVersion: '2.0.0',
+  };
+}
