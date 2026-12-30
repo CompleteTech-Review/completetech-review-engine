@@ -75,6 +75,64 @@ describe('ICU select branch argument placement', () => {
     expect(compareIcuBranchArguments({ source, target }).diagnostics).toEqual([]);
   });
 
+  it('checks the argument kind when the same name appears in different branches', () => {
+    const result = compareIcuBranchArguments({
+      source: parsed('kind-swap', [
+        select([branch('one', arg('x', 'number')), branch('other', arg('x', 'date'))]),
+      ]),
+      target: parsed('kind-swap', [
+        select([branch('one', arg('x', 'date')), branch('other', arg('x', 'number'))]),
+      ]),
+    });
+
+    expect(result.diagnostics).toMatchObject([
+      { code: 'misplaced-argument', targetSelector: 'one', argument: 'x', kind: 'date' },
+      { code: 'misplaced-argument', targetSelector: 'other', argument: 'x', kind: 'number' },
+    ]);
+  });
+
+  it('detects a move when the argument has several source branches', () => {
+    const result = compareIcuBranchArguments({
+      source: parsed('multiple-origins', [
+        select([branch('one', arg('x')), branch('few', arg('x')), branch('other')]),
+      ]),
+      target: parsed('multiple-origins', [
+        select([branch('one'), branch('few'), branch('other', arg('x'))]),
+      ]),
+    });
+
+    expect(result.diagnostics).toMatchObject([
+      { code: 'misplaced-argument', targetSelector: 'other', argument: 'x', kind: 'argument' },
+    ]);
+  });
+
+  it('compares nested arguments in their enclosing select branches', () => {
+    const nested = (name: string) => select([branch('yes', arg(name)), branch('no')], 'enabled');
+    const result = compareIcuBranchArguments({
+      source: parsed('nested-outer-move', [
+        select([branch('one', nested('x')), branch('other', nested('y'))]),
+      ]),
+      target: parsed('nested-outer-move', [
+        select([branch('one', nested('y')), branch('other', nested('x'))]),
+      ]),
+    });
+
+    expect(result.diagnostics).toMatchObject([
+      {
+        code: 'misplaced-argument',
+        selectorPath: ['select:kind'],
+        targetSelector: 'one',
+        argument: 'y',
+      },
+      {
+        code: 'misplaced-argument',
+        selectorPath: ['select:kind'],
+        targetSelector: 'other',
+        argument: 'x',
+      },
+    ]);
+  });
+
   it('finds a move within a matched nested selector path', () => {
     const source = parsed('nested', [
       select([
@@ -177,6 +235,28 @@ describe('ICU select branch argument placement', () => {
       status: 'inconclusive',
       diagnostics: [{ code: 'uncertain-comparison', reason: 'duplicate-select-branch' }],
     });
+  });
+
+  it('keeps duplicate-label uncertainty when the select path moved', () => {
+    const result = compareIcuBranchArguments({
+      source: parsed('moved-duplicate', [
+        select([
+          branch('one', select([branch('p', arg('x')), branch('p', arg('y'))], 'inner')),
+          branch('other'),
+        ]),
+      ]),
+      target: parsed('moved-duplicate', [
+        select([
+          branch('one'),
+          branch('other', select([branch('p', arg('x')), branch('q', arg('y'))], 'inner')),
+        ]),
+      ]),
+    });
+
+    expect(result.status).toBe('inconclusive');
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({ code: 'uncertain-comparison', reason: 'duplicate-select-branch' }),
+    );
   });
 
   it('keeps unavailable parses explicit and emits no placement guess', () => {

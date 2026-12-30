@@ -242,14 +242,11 @@ export function compareIcuBranchArguments(
   const targetDuplicates = new Set<string>();
   collectSelects(source.arguments ?? [], [], sourceSelects, sourceDuplicates);
   collectSelects(target.arguments ?? [], [], targetSelects, targetDuplicates);
-  let inconclusive = false;
+  const inconclusive = sourceDuplicates.size > 0 || targetDuplicates.size > 0;
   for (const [key, sourceBranches] of sourceSelects) {
     const targetBranches = targetSelects.get(key);
     if (!targetBranches) continue;
-    if (sourceDuplicates.has(key) || targetDuplicates.has(key)) {
-      inconclusive = true;
-      continue;
-    }
+    if (sourceDuplicates.has(key) || targetDuplicates.has(key)) continue;
     const s = sourceBranches;
     const t = targetBranches;
     for (const [targetSelector, targetArgs] of t) {
@@ -259,9 +256,9 @@ export function compareIcuBranchArguments(
             .filter(([, sourceArgs]) => sourceArgs.get(argument)?.has(kind))
             .map(([label]) => label);
           if (
-            origins.length === 1 &&
-            origins[0] !== targetSelector &&
-            !t.get(origins[0]!)?.has(argument)
+            origins.length > 0 &&
+            !origins.includes(targetSelector) &&
+            origins.every((origin) => !t.get(origin)?.get(argument)?.has(kind))
           ) {
             add({
               code: 'misplaced-argument',
