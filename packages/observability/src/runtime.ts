@@ -21,7 +21,12 @@ import {
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
 import { CompressionAlgorithm } from '@opentelemetry/otlp-exporter-base';
-import { projectAttributes, projectMetrics, projectSpans } from './privacy.js';
+import {
+  projectAttributes,
+  projectDeliveryAttributes,
+  projectMetrics,
+  projectSpans,
+} from './privacy.js';
 import {
   parseObservabilityConfiguration,
   rejectAmbientOtlpConfiguration,
@@ -167,6 +172,7 @@ export async function startRuntimeTelemetry(
       'ctr.runtime.http.duration': HTTP_BUCKETS,
       'ctr.runtime.execution.duration': REVIEW_BUCKETS,
       'ctr.recovery.sweep.missed_pull_requests': RECOVERY_SWEEP_BUCKETS,
+      'ctr.delivery.sweep.total': RECOVERY_SWEEP_BUCKETS,
       'ctr.model.tokens': [1, 100, 1000, 10000, 100000, 1000000],
     };
     const instrumentNames = [
@@ -176,6 +182,7 @@ export async function startRuntimeTelemetry(
       'ctr.runtime.execution.duration',
       'ctr.runtime.measurement.invalid',
       'ctr.recovery.sweep.missed_pull_requests',
+      'ctr.delivery.sweep.total',
       'ctr.review.runs',
       'ctr.model.calls',
       'ctr.model.tokens',
@@ -191,13 +198,20 @@ export async function startRuntimeTelemetry(
         ...instrumentNames.map((name) => ({
           instrumentName: name,
           meterName:
-            name.startsWith('ctr.runtime.') || name === 'ctr.recovery.sweep.missed_pull_requests'
+            name.startsWith('ctr.runtime.') ||
+            name === 'ctr.recovery.sweep.missed_pull_requests' ||
+            name === 'ctr.delivery.sweep.total'
               ? 'ctr-runtime'
               : 'ctr-review',
           aggregationCardinalityLimit: 128,
           attributesProcessors: [
             {
-              process: unattributedInstruments.has(name) ? () => ({}) : projectAttributes,
+              process:
+                name === 'ctr.delivery.sweep.total'
+                  ? projectDeliveryAttributes
+                  : unattributedInstruments.has(name)
+                    ? () => ({})
+                    : projectAttributes,
             },
           ],
           ...(histogramBuckets[name] === undefined

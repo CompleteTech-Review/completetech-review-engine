@@ -17,6 +17,7 @@ import {
   type MetricData,
   type ResourceMetrics,
 } from '@opentelemetry/sdk-metrics';
+import { DELIVERY_APPS, DELIVERY_OUTCOMES } from './delivery-metrics.js';
 
 export const EXPORT_LIMITS = Object.freeze({
   spans: 64,
@@ -64,6 +65,11 @@ const categories: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
 };
 
+const deliveryCategories = {
+  app: new Set<string>(DELIVERY_APPS),
+  outcome: new Set<string>(DELIVERY_OUTCOMES),
+} as const;
+
 /** Unknown values are dropped, never converted to strings or "sanitized" as text. */
 export function projectAttributes(attributes: Attributes): Attributes {
   const result: Attributes = {};
@@ -73,6 +79,16 @@ export function projectAttributes(attributes: Attributes): Attributes {
   }
   for (const key of ['blocking', 'ctr.review.blocking']) {
     if (typeof attributes[key] === 'boolean') result[key] = attributes[key];
+  }
+  return result;
+}
+
+/** Delivery labels have their own bounded vocabulary and never widen other streams. */
+export function projectDeliveryAttributes(attributes: Attributes): Attributes {
+  const result: Attributes = {};
+  for (const [key, allowed] of Object.entries(deliveryCategories)) {
+    const value = attributes[key];
+    if (typeof value === 'string' && allowed.has(value)) result[key] = value;
   }
   return result;
 }
@@ -196,6 +212,11 @@ const descriptors: Readonly<
     description: 'Observed missed pull requests per completed recovery sweep',
     kind: 'histogram',
   },
+  'ctr.delivery.sweep.total': {
+    unit: '{item}',
+    description: 'Observed per-app delivery sweep totals',
+    kind: 'histogram',
+  },
 };
 
 function scalar(value: number): boolean {
@@ -239,11 +260,15 @@ function histogram(value: Histogram): Histogram | undefined {
   };
 }
 
-function point<T>(input: DataPoint<unknown>, value: T): DataPoint<T> | undefined {
+function point<T>(
+  input: DataPoint<unknown>,
+  value: T,
+  attributeProjection: (attributes: Attributes) => Attributes = projectAttributes,
+): DataPoint<T> | undefined {
   const startTime = time(input.startTime),
     endTime = time(input.endTime);
   return startTime && endTime
-    ? { startTime, endTime, attributes: projectAttributes(input.attributes), value }
+    ? { startTime, endTime, attributes: attributeProjection(input.attributes), value }
     : undefined;
 }
 
@@ -282,9 +307,11 @@ function projectMetric(metric: MetricData): MetricData | undefined {
       : undefined;
   }
   if (specification.kind === 'histogram' && metric.dataPointType === DataPointType.HISTOGRAM) {
+    const attributeProjection =
+      name === 'ctr.delivery.sweep.total' ? projectDeliveryAttributes : projectAttributes;
     const dataPoints = metric.dataPoints.slice(0, EXPORT_LIMITS.points).flatMap((input) => {
       const value = histogram(input.value),
-        output = value ? point(input, value) : undefined;
+        output = value ? point(input, value, attributeProjection) : undefined;
       return output ? [output] : [];
     });
     return dataPoints.length

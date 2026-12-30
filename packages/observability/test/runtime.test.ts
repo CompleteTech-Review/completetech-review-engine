@@ -3,6 +3,11 @@ import { once } from 'node:events';
 import { metrics, trace } from '@opentelemetry/api';
 import { describe, expect, it } from 'vitest';
 import { startRuntimeTelemetry } from '../src/runtime.js';
+import {
+  createDeliveryMetrics,
+  DELIVERY_APPS,
+  DELIVERY_OUTCOMES,
+} from '../src/delivery-metrics.js';
 import { createSweepReporter } from '../src/sweep-reporter.js';
 
 async function collector(
@@ -155,10 +160,104 @@ describe('actual runtime SDK', () => {
     }
   });
 
+  it('exports per-app delivery sweep histograms through the real sink and runtime scope', async () => {
+    const local = await collector();
+    const runtime = await startRuntimeTelemetry({
+      mode: 'local_reference',
+      service: 'worker',
+      collectorUrl: local.url,
+    });
+    try {
+      const sink = createDeliveryMetrics(metrics.getMeter('ctr-runtime'));
+      for (const app of DELIVERY_APPS)
+        for (const [index, outcome] of DELIVERY_OUTCOMES.entries())
+          await sink.record(app, outcome, index);
+
+      const totals = metrics.getMeter('ctr-runtime').createHistogram('ctr.delivery.sweep.total');
+      totals.record(99, { app: 'private_canary', outcome: 'observed_failures' });
+      totals.record(99, { app: 'review', outcome: 'private_canary' });
+      totals.record(99, { app: 'planner', outcome: 'accepted_requests', tenant: 'private_canary' });
+
+      expect(await runtime.flush()).toBe(true);
+      const payloads = local.requests
+        .filter((request) => request.path === '/v1/metrics')
+        .map(
+          (request) =>
+            JSON.parse(request.body) as {
+              resourceMetrics: {
+                scopeMetrics: {
+                  scope: { name: string };
+                  metrics: {
+                    name: string;
+                    histogram?: {
+                      dataPoints: {
+                        attributes?: { key: string; value: { stringValue?: string } }[];
+                        count: string;
+                        sum?: number;
+                      }[];
+                    };
+                  }[];
+                }[];
+              }[];
+            },
+        );
+      const streams = payloads.flatMap((payload) =>
+        payload.resourceMetrics.flatMap((resource) =>
+          resource.scopeMetrics.flatMap((scope) =>
+            scope.metrics
+              .filter((metric) => metric.name === 'ctr.delivery.sweep.total')
+              .map((metric) => ({ scope: scope.scope.name, metric })),
+          ),
+        ),
+      );
+      expect(streams.length).toBeGreaterThanOrEqual(1);
+      expect(streams.every((stream) => stream.scope === 'ctr-runtime')).toBe(true);
+      const points = streams.flatMap((stream) => stream.metric.histogram!.dataPoints);
+      const labels = (attributes: { key: string; value: { stringValue?: string } }[] = []) =>
+        Object.fromEntries(attributes.map(({ key, value }) => [key, value.stringValue]));
+      const rows = points.map((point) => [
+        labels(point.attributes),
+        Number(point.count),
+        point.sum,
+      ]);
+      expect(rows).toEqual(
+        expect.arrayContaining(
+          DELIVERY_APPS.flatMap((app) =>
+            DELIVERY_OUTCOMES.map((outcome, index) => [{ app, outcome }, 1, index]),
+          ),
+        ),
+      );
+      expect(
+        rows.every(([attributes]) => {
+          const labels = attributes as Record<string, string>;
+          return (
+            Object.keys(labels).every((key) => key === 'app' || key === 'outcome') &&
+            (labels.app === undefined ||
+              DELIVERY_APPS.includes(labels.app as (typeof DELIVERY_APPS)[number])) &&
+            (labels.outcome === undefined ||
+              DELIVERY_OUTCOMES.includes(labels.outcome as (typeof DELIVERY_OUTCOMES)[number]))
+          );
+        }),
+      ).toBe(true);
+      expect(JSON.stringify(local.requests)).not.toContain('private_canary');
+      expect(await runtime.shutdown()).toBe(true);
+      expect(await runtime.shutdown()).toBe(true);
+      expect(await runtime.flush()).toBe(false);
+    } finally {
+      await runtime.shutdown();
+      await local.close();
+    }
+  });
+
   it('does not register global providers in disabled mode', async () => {
     const tracer = trace.getTracerProvider(),
       meter = metrics.getMeterProvider();
     const runtime = await startRuntimeTelemetry({ mode: 'disabled', service: 'api' });
+    await createDeliveryMetrics(metrics.getMeter('ctr-runtime')).record(
+      'review',
+      'observed_failures',
+      0,
+    );
     runtime.measurements.beginHttp('health', 'GET').finish(200);
     expect(runtime.enabled).toBe(false);
     expect(await runtime.flush()).toBe(true);
