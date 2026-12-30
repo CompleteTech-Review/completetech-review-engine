@@ -1,0 +1,229 @@
+{
+  "version": "query-fanout-work-corpus-v1",
+  "cases": [
+    {
+      "id": "nested-growth",
+      "before": [
+        {
+          "caller": "caller-orders",
+          "site": "query-items",
+          "name": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "multiplicity": "repeated",
+          "loopBounds": [2, 3],
+          "callsPerIteration": 1,
+          "limit": { "kind": "finite", "maxRows": 10 }
+        }
+      ],
+      "after": [
+        {
+          "caller": "caller-orders",
+          "site": "query-items",
+          "name": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 18,
+          "multiplicity": "repeated",
+          "loopBounds": [4, 3],
+          "callsPerIteration": 1,
+          "limit": { "kind": "finite", "maxRows": 10 }
+        }
+      ],
+      "expected": [
+        {
+          "caller": "caller-orders",
+          "site": "query-items",
+          "fanout": "regression",
+          "rowLimit": "clean"
+        }
+      ]
+    },
+    {
+      "id": "zero-iteration-control",
+      "before": [
+        {
+          "caller": "caller-empty",
+          "site": "query-items",
+          "name": "loadItems",
+          "file": "src/items.ts",
+          "line": 8,
+          "multiplicity": "repeated",
+          "loopBounds": [0, 5],
+          "callsPerIteration": 1,
+          "limit": { "kind": "finite", "maxRows": 20 }
+        }
+      ],
+      "after": [
+        {
+          "caller": "caller-empty",
+          "site": "query-items",
+          "name": "loadItems",
+          "file": "src/items.ts",
+          "line": 12,
+          "multiplicity": "repeated",
+          "loopBounds": [0, 9],
+          "callsPerIteration": 1,
+          "limit": { "kind": "finite", "maxRows": 20 }
+        }
+      ],
+      "expected": [
+        { "caller": "caller-empty", "site": "query-items", "fanout": "clean", "rowLimit": "clean" }
+      ]
+    },
+    {
+      "id": "offsetting-loop-cardinalities",
+      "before": [
+        {
+          "caller": "caller-offset",
+          "site": "query-items",
+          "name": "loadItems",
+          "file": "src/items.ts",
+          "line": 20,
+          "multiplicity": "repeated",
+          "loopBounds": [2, 6],
+          "callsPerIteration": 1,
+          "limit": { "kind": "finite", "maxRows": 10 }
+        }
+      ],
+      "after": [
+        {
+          "caller": "caller-offset",
+          "site": "query-items",
+          "name": "loadItems",
+          "file": "src/items.ts",
+          "line": 24,
+          "multiplicity": "repeated",
+          "loopBounds": [3, 4],
+          "callsPerIteration": 1,
+          "limit": { "kind": "finite", "maxRows": 100 }
+        }
+      ],
+      "expected": [
+        {
+          "caller": "caller-offset",
+          "site": "query-items",
+          "fanout": "clean",
+          "rowLimit": "regression"
+        }
+      ]
+    },
+    {
+      "id": "shared-query-two-callers",
+      "before": [
+        {
+          "caller": "caller-alpha",
+          "site": "shared-query",
+          "name": "loadShared",
+          "file": "src/shared.ts",
+          "line": 5,
+          "multiplicity": "repeated",
+          "loopBounds": [2],
+          "callsPerIteration": 1,
+          "limit": { "kind": "finite", "maxRows": 10 }
+        },
+        {
+          "caller": "caller-beta",
+          "site": "shared-query",
+          "name": "loadShared",
+          "file": "src/shared.ts",
+          "line": 5,
+          "multiplicity": "repeated",
+          "loopBounds": [5],
+          "callsPerIteration": 1,
+          "limit": { "kind": "finite", "maxRows": 10 }
+        }
+      ],
+      "after": [
+        {
+          "caller": "caller-alpha",
+          "site": "shared-query",
+          "name": "loadShared",
+          "file": "src/shared.ts",
+          "line": 9,
+          "multiplicity": "repeated",
+          "loopBounds": [4],
+          "callsPerIteration": 1,
+          "limit": { "kind": "finite", "maxRows": 10 }
+        },
+        {
+          "caller": "caller-beta",
+          "site": "shared-query",
+          "name": "loadShared",
+          "file": "src/shared.ts",
+          "line": 9,
+          "multiplicity": "repeated",
+          "loopBounds": [5],
+          "callsPerIteration": 1,
+          "limit": { "kind": "finite", "maxRows": 50 }
+        }
+      ],
+      "expected": [
+        {
+          "caller": "caller-alpha",
+          "site": "shared-query",
+          "fanout": "regression",
+          "rowLimit": "clean"
+        },
+        {
+          "caller": "caller-beta",
+          "site": "shared-query",
+          "fanout": "clean",
+          "rowLimit": "regression"
+        }
+      ]
+    },
+    {
+      "id": "unknown-loop-count",
+      "before": [
+        {
+          "caller": "caller-dynamic",
+          "site": "query-items",
+          "name": "loadDynamic",
+          "file": "src/dynamic.ts",
+          "line": 3,
+          "multiplicity": "repeated",
+          "loopBounds": [null, 2],
+          "callsPerIteration": 1,
+          "limit": { "kind": "finite", "maxRows": 10 }
+        }
+      ],
+      "after": [
+        {
+          "caller": "caller-dynamic",
+          "site": "query-items",
+          "name": "loadDynamic",
+          "file": "src/dynamic.ts",
+          "line": 7,
+          "multiplicity": "repeated",
+          "loopBounds": [null, 4],
+          "callsPerIteration": 1,
+          "limit": { "kind": "finite", "maxRows": 10 }
+        }
+      ],
+      "expected": [
+        {
+          "caller": "caller-dynamic",
+          "site": "query-items",
+          "fanout": "unavailable",
+          "rowLimit": "clean"
+        }
+      ]
+    }
+  ],
+  "expectedScores": {
+    "fanout": {
+      "truePositives": 2,
+      "predictedRegressions": 2,
+      "labeledRegressions": 2,
+      "precision": 1,
+      "recall": 1
+    },
+    "rowLimit": {
+      "truePositives": 2,
+      "predictedRegressions": 2,
+      "labeledRegressions": 2,
+      "precision": 1,
+      "recall": 1
+    }
+  }
+}
