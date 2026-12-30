@@ -16,6 +16,10 @@ the trusted caller's deadline and the node timeout measured from entry. Expired 
 cancelled work is refused before invocation. A pending operation is rejected and
 its signal aborted on cancellation or timeout, including late results; the executor
 must cooperate to actually stop work. Synchronous blocking cannot be preempted.
+The caller's signal is captured once when the turn starts and is used for all
+cancellation checks, listener registration and listener cleanup. Replacing a signal
+property on the input while the executor is pending cannot transfer cancellation
+ownership to another turn. A late executor result remains discarded after cancellation.
 
 A completed result must match the binding, node and model, and report nonnegative
 integer output tokens and cost within the node ceilings. Its output is limited to
