@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "scope": "structural-change-only",
+  "knownLicenses": ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC", "GPL-2.0-only"],
+  "knownExceptions": ["Classpath-exception-2.0"],
+  "provenance": { "origin": "executed", "tool": "synthetic-corpus", "version": "1" },
+  "cases": [
+    {
+      "id": "and-regroup",
+      "name": "and-regrouped",
+      "version": "1.0.0",
+      "before": "(MIT AND Apache-2.0) OR BSD-3-Clause",
+      "after": "MIT AND (Apache-2.0 OR BSD-3-Clause)",
+      "label": "affected",
+      "beforeCanonical": "Apache-2.0 AND MIT OR BSD-3-Clause",
+      "afterCanonical": "(Apache-2.0 OR BSD-3-Clause) AND MIT",
+      "identifiers": ["MIT", "Apache-2.0", "BSD-3-Clause"]
+    },
+    {
+      "id": "or-regroup",
+      "name": "or-regrouped",
+      "version": "2.0.0",
+      "before": "(MIT OR Apache-2.0) AND BSD-3-Clause",
+      "after": "MIT OR (Apache-2.0 AND BSD-3-Clause)",
+      "label": "affected",
+      "beforeCanonical": "(Apache-2.0 OR MIT) AND BSD-3-Clause",
+      "afterCanonical": "Apache-2.0 AND BSD-3-Clause OR MIT",
+      "identifiers": ["MIT", "Apache-2.0", "BSD-3-Clause"]
+    },
+    {
+      "id": "exception-moved",
+      "name": "exception-moved",
+      "version": "3.1.0",
+      "before": "GPL-2.0-only WITH Classpath-exception-2.0 AND MIT",
+      "after": "GPL-2.0-only AND MIT WITH Classpath-exception-2.0",
+      "label": "affected",
+      "beforeCanonical": "GPL-2.0-only WITH Classpath-exception-2.0 AND MIT",
+      "afterCanonical": "GPL-2.0-only AND MIT WITH Classpath-exception-2.0",
+      "identifiers": ["GPL-2.0-only", "MIT", "Classpath-exception-2.0"]
+    },
+    {
+      "id": "redundant-parentheses",
+      "name": "parentheses-clean",
+      "version": "1.0.0",
+      "before": "((MIT)) AND (Apache-2.0 OR (ISC))",
+      "after": "MIT AND (ISC OR Apache-2.0)",
+      "label": "unaffected",
+      "beforeNormalized": "MIT AND (Apache-2.0 OR ISC)",
+      "afterNormalized": "MIT AND (ISC OR Apache-2.0)",
+      "identifiers": ["MIT", "Apache-2.0", "ISC"]
+    },
+    {
+      "id": "same-name-v1",
+      "name": "versioned-shared-name",
+      "version": "1.0.0",
+      "before": "MIT AND ISC",
+      "after": "ISC AND MIT",
+      "label": "unaffected",
+      "beforeNormalized": "MIT AND ISC",
+      "afterNormalized": "ISC AND MIT",
+      "identifiers": ["MIT", "ISC"]
+    },
+    {
+      "id": "same-name-v2",
+      "name": "versioned-shared-name",
+      "version": "2.0.0",
+      "before": "(MIT OR ISC) AND Apache-2.0",
+      "after": "MIT OR (ISC AND Apache-2.0)",
+      "label": "affected",
+      "beforeCanonical": "Apache-2.0 AND (ISC OR MIT)",
+      "afterCanonical": "Apache-2.0 AND ISC OR MIT",
+      "identifiers": ["MIT", "ISC", "Apache-2.0"]
+    }
+  ],
+  "excluded": [
+    {
+      "id": "malformed",
+      "name": "excluded-malformed",
+      "version": "1.0.0",
+      "before": "MIT AND",
+      "after": "MIT",
+      "reason": "malformed-expression"
+    },
+    {
+      "id": "unresolved",
+      "name": "excluded-unresolved",
+      "version": "1.0.0",
+      "before": "MIT",
+      "after": "MIT OR Unlisted-License",
+      "reason": "unresolved-catalog-entry"
+    }
+  ],
+  "wrongLabelControl": { "name": "versioned-shared-name", "version": "9.9.9" }
+}
