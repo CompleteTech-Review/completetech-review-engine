@@ -17,7 +17,10 @@ raises the baseline only for matching reproduced evidence. Each report must carr
 a trusted `test` or `runtime` source and its corresponding evidence level. Plain
 EXPLAIN plan tests use `test_reproduced`; `runtime_verified` requires an actual
 runtime observation from EXPLAIN, independently verified by the caller. It returns
-references and text for a card and summary. An empty complete snapshot says no CI evidence is available;
+references and text for a card and summary. Evidence references are opaque
+nonblank strings up to 200 characters: whitespace-only values are rejected, the
+length limit applies to the supplied string, and distinct padded and unpadded
+references are preserved verbatim and deduplicated only on exact match. An empty complete snapshot says no CI evidence is available;
 an incomplete snapshot describes evidence already received, or says availability
 is unknown if none has arrived, and identifies the snapshot as incomplete. Passing
 and inconclusive results do not prove a finding. The returned text is not wired into publication.

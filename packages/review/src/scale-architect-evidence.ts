@@ -16,7 +16,10 @@ const evidenceSchema = scopeSchema
     outcome: z.enum(['reproduced', 'passed', 'inconclusive']),
     source: z.enum(['test', 'runtime']),
     evidenceLevel: z.enum(['test_reproduced', 'runtime_verified']),
-    evidenceRef: z.string().trim().min(1).max(200),
+    evidenceRef: z
+      .string()
+      .max(200)
+      .refine((ref) => ref.trim().length > 0),
   })
   .refine((item) => item.evidenceLevel === assignEvidenceLevel(item.source));
 const inputSchema = z.strictObject({

@@ -217,4 +217,84 @@ describe('DataGuard CI evidence assessment', () => {
       }),
     ).toThrow();
   });
+  it('rejects blank evidence references and keeps opaque references exact across declared tools', () => {
+    for (const blank of ['', ' ', '\t\n', '\u00a0']) {
+      expect(() =>
+        assessDataGuardEvidence({
+          scope,
+          finding,
+          complete: true,
+          evidence: [{ ...evidence, evidenceRef: blank }],
+        }),
+      ).toThrow();
+    }
+    for (const tool of ['temporary-database-migration', 'explain', 'pgtap'] as const) {
+      const unpadded = { ...evidence, tool, evidenceRef: 'artifact-1' };
+      const padded = { ...evidence, tool, evidenceRef: 'artifact-1 ' };
+      expect(
+        assessDataGuardEvidence({ scope, finding, complete: true, evidence: [unpadded, padded] }),
+      ).toMatchObject({
+        evidenceLevel: 'test_reproduced',
+        evidenceRefs: ['artifact-1', 'artifact-1 '],
+      });
+      expect(
+        assessDataGuardEvidence({ scope, finding, complete: true, evidence: [padded, unpadded] }),
+      ).toMatchObject({
+        evidenceLevel: 'test_reproduced',
+        evidenceRefs: ['artifact-1', 'artifact-1 '],
+      });
+    }
+    const exactDuplicate = { ...evidence, evidenceRef: ' artifact-1 ' };
+    expect(
+      assessDataGuardEvidence({
+        scope,
+        finding,
+        complete: true,
+        evidence: [exactDuplicate, exactDuplicate],
+      }),
+    ).toMatchObject({
+      evidenceLevel: 'test_reproduced',
+      evidenceRefs: [' artifact-1 '],
+    });
+    expect(
+      assessDataGuardEvidence({
+        scope,
+        finding,
+        complete: true,
+        evidence: [
+          { ...evidence, findingId: 'other', evidenceRef: ' other-ref ' },
+          { ...evidence, outcome: 'passed', evidenceRef: ' passed-ref ' },
+          { ...evidence, outcome: 'inconclusive', evidenceRef: ' inconclusive-ref ' },
+        ],
+      }),
+    ).toMatchObject({
+      evidenceLevel: 'static_tool',
+      evidenceRefs: [],
+    });
+    const exactLimit = ` ${'a'.repeat(198)} `;
+    expect(exactLimit).toHaveLength(200);
+    expect(
+      assessDataGuardEvidence({
+        scope,
+        finding,
+        complete: true,
+        evidence: [{ ...evidence, evidenceRef: exactLimit }],
+      }),
+    ).toMatchObject({
+      evidenceLevel: 'test_reproduced',
+      evidenceRefs: [exactLimit],
+    });
+    for (const overLimit of [` ${'a'.repeat(200)}`, `${'a'.repeat(200)} `]) {
+      expect(overLimit).toHaveLength(201);
+      expect(overLimit.trim()).toHaveLength(200);
+      expect(() =>
+        assessDataGuardEvidence({
+          scope,
+          finding,
+          complete: true,
+          evidence: [{ ...evidence, evidenceRef: overLimit }],
+        }),
+      ).toThrow();
+    }
+  });
 });

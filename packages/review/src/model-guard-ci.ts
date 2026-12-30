@@ -17,7 +17,10 @@ const observationSchema = scopeSchema.extend({
   tier: z.union([z.literal(1), z.literal(2)]),
   source: z.enum(['test', 'runtime']),
   outcome: z.enum(['reproduced', 'passed', 'inconclusive']),
-  evidenceRef: z.string().trim().min(1).max(200),
+  evidenceRef: z
+    .string()
+    .max(200)
+    .refine((ref) => ref.trim().length > 0),
 });
 const inputSchema = z.strictObject({
   scope: scopeSchema,
