@@ -34,10 +34,16 @@ export async function assessRequiredChecksFromReaders(
     repositoryId: binding.repositoryId,
     baseBranch: binding.baseBranch,
   });
-  const [rulesResult, checksResult] = await Promise.allSettled([
-    readers.readRules(rulesBinding),
-    readers.readChecks(binding.headSha),
-  ]);
+  // Start each reader in its own promise boundary so a synchronous throw from one
+  // cannot prevent the sibling from running. Snapshot each projection as soon as
+  // it resolves; readers may reuse and mutate their returned objects afterward.
+  const rulesRead = Promise.resolve()
+    .then(() => readers.readRules(rulesBinding))
+    .then((value) => structuredClone(value));
+  const checksRead = Promise.resolve()
+    .then(() => readers.readChecks(binding.headSha))
+    .then((value) => structuredClone(value));
+  const [rulesResult, checksResult] = await Promise.allSettled([rulesRead, checksRead]);
   return assessRequiredChecks(
     binding,
     rulesResult.status === 'fulfilled'
