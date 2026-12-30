@@ -147,6 +147,23 @@ describe('reviseDraftFromAnswer', () => {
     expect(reviseDraftFromAnswer({ ...input, previous: once, expectedPreviousVersion: 2 })).toEqual(
       once,
     );
+    const reorderedReplay = reviseDraftFromAnswer({
+      previous: once,
+      expectedPreviousVersion: 2,
+      answer: {
+        sessionKey: 'session-a',
+        ref: 'answer-1',
+        command: { choices: answerChoices.choices, kind: 'answer_choices' },
+      },
+      revision: {
+        tasks: input.revision.tasks,
+        summary: input.revision.summary,
+        statements: input.revision.statements,
+        openQuestions: input.revision.openQuestions,
+        assumptions: input.revision.assumptions,
+      },
+    });
+    expect(reorderedReplay).toEqual(once);
     expect(() => reviseDraftFromAnswer({ ...input, expectedPreviousVersion: 0 })).toThrow();
     expect(() =>
       reviseDraftFromAnswer({

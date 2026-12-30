@@ -1,5 +1,10 @@
 import { assembleDraftRegister, type DraftIdentity } from './assemble-draft-register.js';
-import { parsePreviewText, type ParsedPlannerPreview, type PlannerCommand } from './contract.js';
+import {
+  canonical,
+  parsePreviewText,
+  type ParsedPlannerPreview,
+  type PlannerCommand,
+} from './contract.js';
 
 export type AcceptedAnswerCommand = Extract<
   PlannerCommand,
@@ -53,7 +58,7 @@ function nonblank(value: unknown): value is string {
 }
 
 function fingerprint(input: AnswerDraftRevisionInput): string {
-  return JSON.stringify([input.answer.command, input.revision]);
+  return JSON.stringify([canonical(input.answer.command), canonical(input.revision)]);
 }
 
 function parsedVersion(version: OwnedDraftVersion): ParsedPlannerPreview {
