@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "corpusId": "repeated-read-corpus-v1",
+  "labels": [
+    {
+      "caseId": "limit-removed-reused-site-name",
+      "status": "complete",
+      "expectedDiagnostics": [
+        {
+          "code": "row-limit-removed",
+          "functionIdentity": "fn-orders",
+          "siteIdentity": "list-query"
+        }
+      ]
+    },
+    {
+      "caseId": "cap-increased-reused-site-name",
+      "status": "complete",
+      "expectedDiagnostics": [
+        {
+          "code": "row-limit-increased",
+          "functionIdentity": "fn-users",
+          "siteIdentity": "list-query"
+        }
+      ]
+    },
+    {
+      "caseId": "moved-read-limit-removed",
+      "status": "complete",
+      "expectedDiagnostics": [
+        {
+          "code": "row-limit-removed",
+          "functionIdentity": "fn-batch",
+          "siteIdentity": "batch-fetch"
+        }
+      ]
+    },
+    {
+      "caseId": "decreased-limit-clean",
+      "status": "complete",
+      "expectedDiagnostics": []
+    },
+    {
+      "caseId": "no-longer-repeated-clean",
+      "status": "complete",
+      "expectedDiagnostics": []
+    },
+    {
+      "caseId": "corrected-revision-clean",
+      "status": "complete",
+      "expectedDiagnostics": []
+    },
+    {
+      "caseId": "independent-clean-changes",
+      "status": "complete",
+      "expectedDiagnostics": []
+    },
+    {
+      "caseId": "incomplete-before-inconclusive",
+      "status": "inconclusive",
+      "expectedDiagnostics": []
+    },
+    {
+      "caseId": "incomplete-after-inconclusive",
+      "status": "inconclusive",
+      "expectedDiagnostics": []
+    }
+  ]
+}
