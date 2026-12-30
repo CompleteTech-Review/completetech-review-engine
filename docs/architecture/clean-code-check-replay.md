@@ -11,10 +11,11 @@ The replay reports `available` when a complete inventory contains at least one
 report or run, including a clean report with no findings. `empty` means discovery
 was complete and neither source contained an observation. `incomplete` means the
 caller cannot establish a complete inventory; annotations are then `null` so no
-countable indexes can be inferred. Upload findings matching an annotation by
-path, lines, message and severity make that run potentially overlapping and its
-indexes unresolved. Distinct normalized findings can be counted when the run is
-otherwise eligible. Duplicate annotations across eligible runs remain unresolved.
+countable indexes can be inferred. A run's results are countable only when every
+upload in the snapshot attests that exact `(appId, checkRunId)` pair as unrelated;
+otherwise all of its results stay unresolved, whether or not they match an upload
+finding. Distinct normalized findings can be counted when the run is otherwise
+eligible. Duplicate annotations across eligible runs remain unresolved.
 
 The caller must authenticate scope and independently establish application and
 tool provenance. Results are scoped to the supplied head and must be rebuilt when
