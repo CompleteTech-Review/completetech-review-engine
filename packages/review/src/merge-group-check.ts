@@ -37,6 +37,19 @@ const sourceSchema = z.object({
   check: ComposedCheckSchema,
 });
 
+export class MergeGroupPublicationUncertainError extends Error {
+  constructor(options?: ErrorOptions) {
+    const cause = options?.cause;
+    super(
+      cause instanceof Error
+        ? `merge group publication outcome is uncertain: ${cause.message}`
+        : 'merge group publication outcome is uncertain',
+      options,
+    );
+    this.name = 'MergeGroupPublicationUncertainError';
+  }
+}
+
 /**
  * The caller supplies a verified delivery and a trusted, authorized association to a
  * completed PR result, full Git tree IDs and independently verified review inputs.
@@ -80,12 +93,16 @@ export function createMergeGroupCheckReporter(writer: CheckRunWriter, dashboardO
     if (attempted.has(key)) throw new Error('merge group publication already attempted');
     if (isFull()) throw new Error('merge group reporter capacity exceeded');
     attempted.add(key);
-    await lifecycle.queue(signal);
-    await lifecycle.start(signal);
-    return lifecycle.complete(
-      { runId: result.runId, check: { ...result.check, head_sha: event.headSha } },
-      signal,
-    );
+    try {
+      await lifecycle.queue(signal);
+      await lifecycle.start(signal);
+      return await lifecycle.complete(
+        { runId: result.runId, check: { ...result.check, head_sha: event.headSha } },
+        signal,
+      );
+    } catch (error) {
+      throw new MergeGroupPublicationUncertainError({ cause: error });
+    }
   };
   report.isFull = isFull;
   return report;
