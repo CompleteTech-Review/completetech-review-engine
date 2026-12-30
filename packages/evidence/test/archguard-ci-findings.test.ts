@@ -10,6 +10,11 @@ import { NormalizationError } from '../src/sarif.js';
 const HEAD_SHA = 'a'.repeat(40);
 const STALE_SHA = 'b'.repeat(40);
 const scope = { installationId: 1, repositoryId: 2, headSha: HEAD_SHA };
+const evidenceCeilings = {
+  'dependency-violation': 'test_reproduced',
+  'unnecessary-coupling': 'static_tool',
+  'refactoring-recommendation': 'model_inferred',
+} as const;
 
 function junitReport(xml: string, tier: 0 | 1 | 2 = 1) {
   return normalizeJunit(Buffer.from(xml), { toolName: 'archunit', toolVersion: '1.3.0', tier }, []);
@@ -19,8 +24,9 @@ function finding(
   id: string,
   evidenceLevel: ArchGuardFinding['evidenceLevel'] = 'static_tool',
   headSha = HEAD_SHA,
+  type: keyof typeof evidenceCeilings = 'dependency-violation',
 ): ArchGuardFinding {
-  return { id, headSha, evidenceLevel };
+  return { id, headSha, evidenceLevel, architecture: { type } };
 }
 
 describe('projectArchGuardCiFindings', () => {
@@ -34,6 +40,7 @@ describe('projectArchGuardCiFindings', () => {
 
     const result = projectArchGuardCiFindings({
       scope,
+      evidenceCeilings,
       complete: true,
       reports: [{ ...scope, evidence }],
       findings: [finding('f-layer', 'model_inferred'), finding('f-domain', 'static_tool')],
@@ -75,6 +82,7 @@ describe('projectArchGuardCiFindings', () => {
 
     const result = projectArchGuardCiFindings({
       scope,
+      evidenceCeilings,
       complete: true,
       reports: [{ ...scope, evidence }],
       findings: [
@@ -101,6 +109,48 @@ describe('projectArchGuardCiFindings', () => {
     ]);
   });
 
+  it('keeps matched findings at their architecture type evidence ceilings', () => {
+    const evidence = junitReport(
+      `<testsuite>
+        <testcase classname="com.example.RefactorTest" name="layers"><failure/></testcase>
+        <testcase classname="com.example.CouplingTest" name="coupling"><failure/></testcase>
+      </testsuite>`,
+    );
+    const result = projectArchGuardCiFindings({
+      scope,
+      evidenceCeilings,
+      complete: true,
+      reports: [{ ...scope, evidence }],
+      findings: [
+        finding('f-refactor', 'model_inferred', HEAD_SHA, 'refactoring-recommendation'),
+        finding('f-coupling', 'static_tool', HEAD_SHA, 'unnecessary-coupling'),
+      ],
+      associations: [
+        {
+          findingId: 'f-refactor',
+          rule: { classname: 'com.example.RefactorTest', name: 'layers' },
+        },
+        {
+          findingId: 'f-coupling',
+          rule: { classname: 'com.example.CouplingTest', name: 'coupling' },
+        },
+      ],
+    });
+
+    expect(result.findings).toEqual([
+      {
+        finding: finding('f-refactor', 'model_inferred', HEAD_SHA, 'refactoring-recommendation'),
+        correlation: 'matched',
+        promoted: false,
+      },
+      {
+        finding: finding('f-coupling', 'static_tool', HEAD_SHA, 'unnecessary-coupling'),
+        correlation: 'matched',
+        promoted: false,
+      },
+    ]);
+  });
+
   it('does not let a matching name inside a finding create a trusted association', () => {
     const evidence = junitReport(
       `<testsuite><testcase classname="com.example.ArchTest" name="layers"><failure/></testcase></testsuite>`,
@@ -115,6 +165,7 @@ describe('projectArchGuardCiFindings', () => {
 
     const result = projectArchGuardCiFindings({
       scope,
+      evidenceCeilings,
       complete: true,
       reports: [{ ...scope, evidence }],
       findings: [spoofed],
@@ -160,6 +211,7 @@ describe('projectArchGuardCiFindings', () => {
 
     const result = projectArchGuardCiFindings({
       scope,
+      evidenceCeilings,
       complete: true,
       reports: [{ ...scope, evidence }],
       findings: [
@@ -191,6 +243,7 @@ describe('projectArchGuardCiFindings', () => {
 
     const result = projectArchGuardCiFindings({
       scope,
+      evidenceCeilings,
       complete: false,
       reports: [{ ...scope, evidence }],
       findings: [finding('f-1', 'static_tool')],
@@ -210,6 +263,7 @@ describe('projectArchGuardCiFindings', () => {
   it('reports complete absence on both card and summary when no reports exist', () => {
     const result = projectArchGuardCiFindings({
       scope,
+      evidenceCeilings,
       complete: true,
       reports: [],
       findings: [finding('f-1', 'model_inferred')],
@@ -239,6 +293,7 @@ describe('projectArchGuardCiFindings', () => {
       expect(() =>
         projectArchGuardCiFindings({
           scope,
+          evidenceCeilings,
           complete: true,
           reports: [{ ...staleScope, evidence }],
           findings: [finding('f-1')],
@@ -250,6 +305,7 @@ describe('projectArchGuardCiFindings', () => {
     expect(() =>
       projectArchGuardCiFindings({
         scope,
+        evidenceCeilings,
         complete: false,
         reports: [{ ...scope, headSha: STALE_SHA, evidence }],
         findings: [],
@@ -260,6 +316,7 @@ describe('projectArchGuardCiFindings', () => {
     expect(() =>
       projectArchGuardCiFindings({
         scope,
+        evidenceCeilings,
         complete: true,
         reports: [{ ...scope, evidence }],
         findings: [finding('f-stale', 'static_tool', STALE_SHA)],
@@ -276,6 +333,7 @@ describe('projectArchGuardCiFindings', () => {
     expect(() =>
       projectArchGuardCiFindings({
         scope,
+        evidenceCeilings,
         complete: true,
         reports: [{ ...scope, evidence }],
         findings: [finding('f-1'), finding('f-1')],
@@ -286,6 +344,7 @@ describe('projectArchGuardCiFindings', () => {
     expect(() =>
       projectArchGuardCiFindings({
         scope,
+        evidenceCeilings,
         complete: true,
         reports: [{ ...scope, evidence }],
         findings: [finding('f-1')],
@@ -298,6 +357,7 @@ describe('projectArchGuardCiFindings', () => {
     expect(() =>
       projectArchGuardCiFindings({
         scope,
+        evidenceCeilings,
         complete: true,
         reports: [{ ...scope, evidence: junitReport('<testsuite/>', 0) }],
         findings: [],
@@ -308,6 +368,7 @@ describe('projectArchGuardCiFindings', () => {
     expect(() =>
       projectArchGuardCiFindings({
         scope,
+        evidenceCeilings,
         complete: true,
         reports: [],
         findings: Array.from({ length: 2001 }, (_, idx) => finding(`f-${idx}`)),

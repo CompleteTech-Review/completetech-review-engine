@@ -17,7 +17,11 @@ head-bound ArchGuard findings.
   the snapshot is incomplete, empty, or contains no uniquely associated finding.
 - Only a finding with exactly one association whose exact `(classname, name)`
   matches an unambiguous failing test in `assessArchUnitEvidence` may be
-  promoted from `model_inferred` or `static_tool` to `test_reproduced`.
+  promoted from `model_inferred` or `static_tool` to `test_reproduced`, and only
+  when the caller-supplied `evidenceCeilings` map permits that level for the
+  finding's architecture type. The caller must pass the same per-type ceilings
+  as the ArchGuard policy; for example, `refactoring-recommendation` is capped
+  at `model_inferred` and `unnecessary-coupling` at `static_tool`.
 - Findings with `test_reproduced` or `runtime_verified` preserve their existing
   level. Findings with missing or conflicting associations (multiple entries for
   the same `findingId`, including duplicates) remain unchanged.

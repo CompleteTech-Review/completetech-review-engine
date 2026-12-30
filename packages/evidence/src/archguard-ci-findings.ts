@@ -20,6 +20,7 @@ export interface ArchGuardFinding {
   readonly id: string;
   readonly headSha: string;
   readonly evidenceLevel: ArchGuardEvidenceLevel;
+  readonly architecture: { readonly type: string };
 }
 
 export interface ArchGuardRuleIdentity {
@@ -41,6 +42,8 @@ export interface ArchGuardCiFindingsInput<T extends ArchGuardFinding = ArchGuard
   readonly reports: readonly (AnnotationScope & { readonly evidence: NormalizedJunit })[];
   /** Bounded list of head-bound ArchGuard findings to project. */
   readonly findings: readonly T[];
+  /** Caller-supplied ceilings keyed by architecture type, from the ArchGuard policy. */
+  readonly evidenceCeilings: Readonly<Record<string, ArchGuardEvidenceLevel>>;
   /**
    * Independently verified finding-to-rule associations, kept separate from
    * normalized reports and from finding properties.
@@ -69,6 +72,12 @@ const EVIDENCE_LEVELS: readonly ArchGuardEvidenceLevel[] = [
   'test_reproduced',
   'runtime_verified',
 ];
+const EVIDENCE_RANK: Readonly<Record<ArchGuardEvidenceLevel, number>> = Object.freeze({
+  model_inferred: 0,
+  static_tool: 1,
+  test_reproduced: 2,
+  runtime_verified: 3,
+});
 const VALIDATION_RULE: ArchGuardRuleIdentity = {
   classname: '__validation__',
   name: '__validation__',
@@ -117,6 +126,8 @@ export function projectArchGuardCiFindings<T extends ArchGuardFinding = ArchGuar
     !input ||
     !Array.isArray(input.findings) ||
     !Array.isArray(input.associations) ||
+    !input.evidenceCeilings ||
+    typeof input.evidenceCeilings !== 'object' ||
     typeof input.complete !== 'boolean' ||
     !Array.isArray(input.reports) ||
     !input.scope ||
@@ -135,6 +146,8 @@ export function projectArchGuardCiFindings<T extends ArchGuardFinding = ArchGuar
       !validId(finding.id, 256) ||
       findingIds.has(finding.id) ||
       !EVIDENCE_LEVELS.includes(finding.evidenceLevel) ||
+      !finding.architecture ||
+      !validId(finding.architecture.type, 256) ||
       !validHeadSha(finding.headSha)
     ) {
       throw new NormalizationError('invalid_input');
@@ -143,6 +156,10 @@ export function projectArchGuardCiFindings<T extends ArchGuardFinding = ArchGuar
       throw new NormalizationError('invalid_provenance');
     }
     findingIds.add(finding.id);
+    const ceiling = input.evidenceCeilings[finding.architecture.type];
+    if (!ceiling || !EVIDENCE_LEVELS.includes(ceiling)) {
+      throw new NormalizationError('invalid_input');
+    }
   }
 
   const associationsByFinding = new Map<string, ArchGuardRuleIdentity[]>();
@@ -194,7 +211,9 @@ export function projectArchGuardCiFindings<T extends ArchGuardFinding = ArchGuar
     if (assessment.state === 'matched' && assessment.evidenceLevel === 'test_reproduced') {
       matchedCount += 1;
       const canPromote =
-        finding.evidenceLevel === 'model_inferred' || finding.evidenceLevel === 'static_tool';
+        (finding.evidenceLevel === 'model_inferred' || finding.evidenceLevel === 'static_tool') &&
+        EVIDENCE_RANK.test_reproduced <=
+          EVIDENCE_RANK[input.evidenceCeilings[finding.architecture.type]!];
       if (canPromote) {
         promotedCount += 1;
         return {
