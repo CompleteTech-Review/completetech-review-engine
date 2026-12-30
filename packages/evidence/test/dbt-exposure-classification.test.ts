@@ -81,6 +81,87 @@ describe('dbt exposure classification', () => {
     expect(result.exposures[0]?.models.every((entry) => entry.clean)).toBe(true);
   });
 
+  it('follows snapshots and seeds to upstream models when projecting exposure coverage', () => {
+    const result = project({
+      inventoryId: 'inventory.a',
+      nodes: [
+        model('model.pkg.mart', ['snapshot.pkg.snapshot']),
+        {
+          unique_id: 'snapshot.pkg.snapshot',
+          resource_type: 'snapshot',
+          depends_on: { nodes: ['seed.pkg.seed'] },
+        },
+        {
+          unique_id: 'seed.pkg.seed',
+          resource_type: 'seed',
+          depends_on: { nodes: ['model.pkg.staging'] },
+        },
+        model('model.pkg.staging', ['source.pkg.customer']),
+      ],
+      sources: [source('source.pkg.customer')],
+      exposures: [
+        {
+          inventoryId: 'inventory.a',
+          exposureId: 'exposure.pkg.report',
+          modelIds: ['model.pkg.mart'],
+        },
+      ],
+      requiredLabelsBySource: [
+        { inventoryId: 'inventory.a', sourceId: 'source.pkg.customer', labels: ['pii'] },
+      ],
+      observedLabelsByModel: [
+        { inventoryId: 'inventory.a', modelId: 'model.pkg.mart', labels: ['pii'] },
+      ],
+    });
+
+    expect(result.exposures[0]?.models.map((entry) => entry.modelId)).toEqual([
+      'model.pkg.mart',
+      'model.pkg.staging',
+    ]);
+    expect(result.exposures[0]?.models[1]?.missingLabels).toEqual([
+      { label: 'pii', sourceIds: ['source.pkg.customer'] },
+    ]);
+    expect(result.exposures[0]?.affected).toBe(true);
+  });
+
+  it('normalizes and sorts forwarded unresolved node diagnostics', () => {
+    const result = project({
+      inventoryId: 'i',
+      nodes: [model('model.x.a', ['model.x.z', 'model.x.b'])],
+      sources: [],
+      exposures: [{ inventoryId: 'i', exposureId: 'exposure.x.app', modelIds: ['model.x.a'] }],
+      requiredLabelsBySource: [],
+      observedLabelsByModel: [{ inventoryId: 'i', modelId: 'model.x.a', labels: [] }],
+    });
+
+    expect(result.exposures[0]?.diagnostics).toEqual([
+      {
+        code: 'unresolved-node',
+        exposureId: 'exposure.x.app',
+        modelId: 'model.x.a',
+        nodeId: 'model.x.b',
+      },
+      {
+        code: 'unresolved-node',
+        exposureId: 'exposure.x.app',
+        modelId: 'model.x.a',
+        nodeId: 'model.x.z',
+      },
+      {
+        code: 'unresolved-node',
+        exposureId: 'exposure.x.app',
+        modelId: 'model.x.b',
+        nodeId: 'model.x.b',
+      },
+      {
+        code: 'unresolved-node',
+        exposureId: 'exposure.x.app',
+        modelId: 'model.x.z',
+        nodeId: 'model.x.z',
+      },
+    ]);
+  });
+
   it('preserves unknown model, cycle, and incomplete classification uncertainty', () => {
     const result = project({
       inventoryId: 'i',

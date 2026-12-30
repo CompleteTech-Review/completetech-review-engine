@@ -35,9 +35,10 @@ export interface DbtExposureModelClassification {
 }
 
 export type DbtExposureClassificationDiagnostic =
-  | (Omit<DbtClassificationCoverageDiagnostic, 'model_id'> & {
+  | (Omit<DbtClassificationCoverageDiagnostic, 'model_id' | 'node_id'> & {
       readonly modelId: string;
       readonly exposureId: string;
+      readonly nodeId?: string;
     })
   | {
       readonly code: 'unresolved-node';
@@ -107,16 +108,19 @@ export function projectDbtExposureClassification(input: DbtExposureClassificatio
   }
 
   const modelIds = new Set<string>();
+  const sourceIds = new Set(input.sources.map((source) => source.unique_id));
   for (const exposure of input.exposures) {
     const pending = [...exposure.modelIds];
+    const visited = new Set<string>();
     while (pending.length) {
-      const modelId = pending.pop()!;
-      const node = nodeById.get(modelId);
-      if (!node || node.resource_type !== 'model' || modelIds.has(modelId)) continue;
-      modelIds.add(modelId);
+      const nodeId = pending.pop()!;
+      if (visited.has(nodeId) || sourceIds.has(nodeId)) continue;
+      visited.add(nodeId);
+      const node = nodeById.get(nodeId);
+      if (!node) continue;
+      if (node.resource_type === 'model') modelIds.add(nodeId);
       for (const dependency of node.depends_on?.nodes ?? []) {
-        if (nodeById.get(dependency)?.resource_type === 'model' && !modelIds.has(dependency))
-          pending.push(dependency);
+        if (!sourceIds.has(dependency) && !visited.has(dependency)) pending.push(dependency);
       }
     }
   }
@@ -143,17 +147,19 @@ export function projectDbtExposureClassification(input: DbtExposureClassificatio
       const reachable = new Set<string>();
       const unresolved = new Set<string>();
       const pending = [...exposure.modelIds];
+      const visited = new Set<string>();
       while (pending.length) {
-        const modelId = pending.pop()!;
-        const node = nodeById.get(modelId);
-        if (!node || node.resource_type !== 'model') {
-          unresolved.add(modelId);
+        const nodeId = pending.pop()!;
+        if (visited.has(nodeId) || sourceIds.has(nodeId)) continue;
+        visited.add(nodeId);
+        const node = nodeById.get(nodeId);
+        if (!node) {
+          unresolved.add(nodeId);
           continue;
         }
-        if (reachable.has(modelId)) continue;
-        reachable.add(modelId);
+        if (node.resource_type === 'model') reachable.add(nodeId);
         for (const dependency of node.depends_on?.nodes ?? []) {
-          if (nodeById.get(dependency)?.resource_type === 'model') pending.push(dependency);
+          if (!sourceIds.has(dependency) && !visited.has(dependency)) pending.push(dependency);
         }
       }
       const models = [...reachable]
@@ -170,9 +176,10 @@ export function projectDbtExposureClassification(input: DbtExposureClassificatio
       const diagnostics: DbtExposureClassificationDiagnostic[] = [];
       for (const modelId of [...reachable].sort(compareId)) {
         for (const diagnostic of diagnosticsByModel.get(modelId) ?? []) {
-          const { model_id: _modelId, ...details } = diagnostic;
+          const { model_id: _modelId, node_id: nodeId, ...details } = diagnostic;
           diagnostics.push({
             ...details,
+            ...(nodeId === undefined ? {} : { nodeId }),
             modelId: diagnostic.model_id,
             exposureId: exposure.exposureId,
           });
