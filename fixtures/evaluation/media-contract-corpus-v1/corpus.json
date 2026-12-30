@@ -1,0 +1,311 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "same-path-request-and-response-losses",
+      "expected": {
+        "requestMedia": [
+          {
+            "code": "removed-request-media-type",
+            "path": "/shared",
+            "method": "post",
+            "mediaType": "application/json",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "responseMedia": [
+          {
+            "code": "inconclusive"
+          }
+        ]
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/shared": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {},
+                  "text/plain": {}
+                }
+              }
+            },
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {},
+                    "application/xml": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/shared": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "text/plain": {}
+                }
+              }
+            },
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "repeated-media-loss-at-success-statuses",
+      "expected": {
+        "requestMedia": [],
+        "responseMedia": [
+          {
+            "code": "removed-response-media-type",
+            "path": "/shared",
+            "method": "get",
+            "status": "200",
+            "mediaType": "application/json",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "removed-response-media-type",
+            "path": "/shared",
+            "method": "get",
+            "status": "201",
+            "mediaType": "application/json",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/shared": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                },
+                "201": {
+                  "description": "Created",
+                  "content": {
+                    "application/json": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/shared": {
+            "get": {
+              "responses": {
+                "201": {
+                  "description": "Created",
+                  "content": {
+                    "text/plain": {}
+                  }
+                },
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "text/plain": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "reordered-maps-have-no-loss",
+      "expected": {
+        "requestMedia": [],
+        "responseMedia": []
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/shared": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {},
+                    "text/plain": {}
+                  }
+                },
+                "201": {
+                  "description": "Created",
+                  "content": {
+                    "application/xml": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/shared": {
+            "get": {
+              "responses": {
+                "201": {
+                  "content": {
+                    "application/xml": {}
+                  },
+                  "description": "Created"
+                },
+                "200": {
+                  "content": {
+                    "text/plain": {},
+                    "application/json": {}
+                  },
+                  "description": "OK"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "restored-request-format",
+      "expected": {
+        "requestMedia": [],
+        "responseMedia": [
+          {
+            "code": "inconclusive"
+          }
+        ]
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/shared": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "text/plain": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/shared": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {},
+                  "text/plain": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "entirely-removed-response-operation",
+      "expected": {
+        "requestMedia": [],
+        "responseMedia": []
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/shared": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/shared": {}
+        }
+      }
+    },
+    {
+      "id": "unresolved-request-reference",
+      "expected": {
+        "requestMedia": [
+          {
+            "code": "inconclusive"
+          }
+        ],
+        "responseMedia": [
+          {
+            "code": "inconclusive"
+          }
+        ]
+      },
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/shared": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {}
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/shared": {
+            "post": {
+              "requestBody": {
+                "$ref": "#/components/requestBodies/Unknown"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
