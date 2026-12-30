@@ -38,15 +38,38 @@ const request = {
 } as unknown as Parameters<typeof runRecordedEvaluation>[0];
 const db = {} as TenantDatabase;
 
+const corpusDigest = evaluationDocumentDigest(request.corpus.provenance);
+const configurationDigest = evaluationDocumentDigest(config);
+const makeReceipt = ({
+  outcome = { status: 'completed', metrics: {} },
+  results = [],
+  epoch = '3',
+  replayed = false,
+}: {
+  outcome?: { status: string; metrics: Record<string, unknown> | null };
+  results?: unknown[];
+  epoch?: string;
+  replayed?: boolean;
+} = {}) => ({
+  runId,
+  corpusDigest,
+  configurationDigest,
+  configuration: config,
+  runtimeProvenance: provenance,
+  baselineRunId: null,
+  epoch,
+  outcome,
+  results,
+  evidenceDigest: evaluationDocumentDigest({ outcome, results }),
+  replayed,
+});
+
 describe('recorded persistence', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.replay.mockReturnValue({ results: [], outcome: { status: 'completed', metrics: {} } });
     state.begin.mockResolvedValue({ kind: 'claimed', epoch: '3' });
-    state.finish.mockResolvedValue({
-      outcome: { status: 'completed' },
-      configurationDigest: evaluationDocumentDigest(config),
-    });
+    state.finish.mockResolvedValue(makeReceipt());
   });
   it('binds the verified tenant, exact configuration and fenced epoch to the store', async () => {
     await runRecordedEvaluation(request, db);
@@ -222,20 +245,17 @@ describe('recorded persistence', () => {
     const controller = new AbortController();
     state.finish.mockImplementationOnce(async () => {
       controller.abort();
-      return {
-        outcome: { status: 'completed' },
-        configurationDigest: evaluationDocumentDigest(config),
-      };
+      return makeReceipt();
     });
     await expect(runRecordedEvaluation(request, db, controller.signal)).rejects.toMatchObject({
       reason: 'cancelled',
     });
   });
   it('returns terminal replay without finishing and propagates commit failure', async () => {
-    const receipt = {
-      outcome: { status: 'failed' },
-      configurationDigest: evaluationDocumentDigest(config),
-    };
+    const receipt = makeReceipt({
+      outcome: { status: 'failed' as const, metrics: null },
+      replayed: true,
+    });
     state.begin.mockResolvedValueOnce({ kind: 'replayed', receipt });
     expect(await runRecordedEvaluation(request, db)).toBe(receipt);
     expect(state.finish).not.toHaveBeenCalled();
@@ -243,17 +263,14 @@ describe('recorded persistence', () => {
     await expect(runRecordedEvaluation(request, db)).rejects.toThrow('unavailable');
   });
   it('binds a completed replay to the newly scored outcome and ordered results', async () => {
-    const outcome = { status: 'completed', metrics: {} };
+    const outcome = { status: 'completed' as const, metrics: {} };
     const results = [
       { caseId: 'b', elapsedMs: 3 },
       { caseId: 'a', elapsedMs: 2 },
     ];
+    const ordered = [...results].reverse();
     state.replay.mockReturnValue({ outcome, results });
-    const receipt = {
-      outcome,
-      configurationDigest: evaluationDocumentDigest(config),
-      evidenceDigest: evaluationDocumentDigest({ outcome, results: [...results].reverse() }),
-    };
+    const receipt = makeReceipt({ outcome, results: ordered, replayed: true });
     state.begin.mockResolvedValue({ kind: 'replayed', receipt });
     expect(await runRecordedEvaluation(request, db)).toBe(receipt);
     state.replay.mockReturnValue({

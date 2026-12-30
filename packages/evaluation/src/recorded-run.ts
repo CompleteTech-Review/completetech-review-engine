@@ -136,16 +136,6 @@ export async function runRecordedEvaluation(
       throw new EvaluationRuntimeError(stopped);
     }
     if (stopped) throw new EvaluationRuntimeError(stopped);
-    if (claim.kind === 'replayed' && claim.receipt.outcome.status === 'completed') {
-      const results = [...replay.results].sort((a, b) =>
-        a.caseId < b.caseId ? -1 : a.caseId > b.caseId ? 1 : 0,
-      );
-      if (
-        claim.receipt.evidenceDigest !==
-        evaluationDocumentDigest({ outcome: replay.outcome, results })
-      )
-        throw new EvaluationRuntimeError('conflict');
-    }
     let receipt: EvaluationReceipt;
     if (claim.kind === 'replayed') {
       receipt = claim.receipt;
@@ -164,8 +154,43 @@ export async function runRecordedEvaluation(
     checkDeadline();
     if (stopped && receipt.outcome.status === 'completed')
       throw new EvaluationRuntimeError(stopped);
-    if (receipt.configurationDigest !== configurationDigest)
+    if (
+      receipt.runId !== runId ||
+      receipt.corpusDigest !== corpusDigest ||
+      receipt.configurationDigest !== configurationDigest ||
+      (claim.kind === 'claimed' && receipt.epoch !== claim.epoch) ||
+      !Array.isArray(receipt.results)
+    )
       throw new EvaluationRuntimeError('conflict');
+    for (let index = 0; index < receipt.results.length; index++) {
+      const current = receipt.results[index];
+      if (!current || typeof current.caseId !== 'string')
+        throw new EvaluationRuntimeError('conflict');
+      if (index > 0 && !(receipt.results[index - 1]!.caseId < current.caseId))
+        throw new EvaluationRuntimeError('conflict');
+    }
+    let receiptEvidenceDigest: string;
+    try {
+      receiptEvidenceDigest = evaluationDocumentDigest({
+        outcome: receipt.outcome,
+        results: receipt.results,
+      });
+    } catch {
+      throw new EvaluationRuntimeError('conflict');
+    }
+    if (receipt.evidenceDigest !== receiptEvidenceDigest)
+      throw new EvaluationRuntimeError('conflict');
+    if (receipt.outcome.status === 'completed') {
+      const expectedResults = [...replay.results].sort((a, b) =>
+        a.caseId < b.caseId ? -1 : a.caseId > b.caseId ? 1 : 0,
+      );
+      const expectedEvidenceDigest = evaluationDocumentDigest({
+        outcome: replay.outcome,
+        results: expectedResults,
+      });
+      if (receiptEvidenceDigest !== expectedEvidenceDigest)
+        throw new EvaluationRuntimeError('conflict');
+    }
     return receipt;
   } catch (error) {
     if (error instanceof EvaluationRuntimeError) throw error;
