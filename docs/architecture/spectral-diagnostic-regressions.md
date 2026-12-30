@@ -1,0 +1,9 @@
+# Offline Spectral diagnostic regressions
+
+`compareSpectralDiagnosticRegressions` compares two already projected Spectral reports. It does not run linting or re-project findings. Callers supply confirmed tool versions and ruleset identities, run completeness, reviewed document IDs, and explicit document and occurrence correspondence. A line move therefore has no effect on identity; every emitted head entry retains the head projector's location, changed-line relation, and evidence attribution.
+
+Reports are comparable only when both runs are complete and their tool versions and ruleset identities match. A changed configuration or incomplete run places head observations in `incomplete`; observations without a caller-confirmed reviewed document mapping are `unreviewed`. Explicitly paired observations are unchanged unless the head severity number is lower, in which case they are a severity increase (Spectral severity 0 is more severe than 1, 2, or 3). A rule absent from its mapped base document is reported as a new rule. Repeated head observations with the same document, rule, and location remain `ambiguous`; an unmatched observation for an existing rule is also ambiguous. The comparator never guesses correspondence from line positions or messages.
+
+The module is internal and does not alter package exports. It consumes normalized projection records and copies only the diagnostic object supplied by the projector; raw messages and source excerpts are not part of the regression output. Offline tests cover moved findings, severity changes, duplicate occurrences, unchanged controls, configuration changes, incomplete runs, and unreviewed documents.
+
+These checks do not authenticate caller claims, prove Spectral ran, verify ruleset contents, establish inventory completeness, or integrate execution with APIShield. Those remain responsibilities of the caller and project owner.
