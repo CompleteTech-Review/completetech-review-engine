@@ -9,8 +9,12 @@ tool ID with the canonical `evaluationDocumentDigest` of the whole before or
 after inventory and the corresponding receipt. Obtain bindings independently
 from the supplied receipts; constructing bindings from unverified claims proves
 nothing. Missing, duplicate, swapped or mismatched bindings or evaluations fail
-the gate. For every covered tool, `comparePrecision` applies the supplied policy;
-regressions and incomparable outcomes fail, and equality at the threshold passes.
+the gate. Baseline and candidate receipts must each contain a nonempty case
+inventory with unique case IDs. Their membership, `expectedFindings` and `clean`
+flags must match by case ID, independently of result order, before
+`comparePrecision` applies the supplied policy. This prevents aggregate counts
+from passing with empty, duplicated, substituted or relabeled case coverage.
+Regressions and incomparable outcomes fail, and equality at the threshold passes.
 If either changed inventory exceeds the digest helper's size or node limits, or
 otherwise cannot be digested, the gate returns `failed` with null comparisons for
 all changes. Identical inventories do not need to be digested.
