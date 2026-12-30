@@ -1,0 +1,9 @@
+# ScaleArchitect broker observations
+
+`assessScaleArchitectBrokerObservations` adapts normalized broker diagnostic observations to the existing ScaleArchitect evidence assessment. Each observation carries installation, repository and head scope, a broker and queue scope, an exact opaque diagnostic ID, tool and tier, source, outcome, and evidence reference. Queue namespace and name are part of the identity, so equal diagnostic IDs emitted for different queues do not collide.
+
+Finding links are a separate caller-supplied list. The caller must independently verify each association. The adapter binds a link only when installation, repository, head, broker, queue namespace, queue name and diagnostic ID all match exactly. If that key has links to multiple finding IDs, it is ambiguous and does not bind. A stale observation is rejected by the existing assessment scope check; a stale link cannot join a current observation.
+
+The adapter takes source and outcome only from the normalized observation. A unique link can associate an observation but cannot change its source or claim that it reproduced a finding. Only a matched `reproduced` observation can raise evidence level; runtime source maps to `runtime_verified`, and test source maps to `test_reproduced`. Passed, inconclusive, unmatched, or ambiguous records do not promote. The existing card and summary distinguish complete absence from available evidence that has no finding match.
+
+Input assumptions: the caller has authorized the installation and repository, established the current head and completeness, verified broker report origin and execution, normalized queue and diagnostic identity, and independently verified links. This adapter is offline and does not contact brokers, interpret diagnostic thresholds, validate external attestations, or run workloads. It does not prove freshness beyond exact supplied head equality, and no live broker or customer CI integration is demonstrated.

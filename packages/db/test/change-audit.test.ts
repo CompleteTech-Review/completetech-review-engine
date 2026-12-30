@@ -358,6 +358,86 @@ describe.skipIf(!enabled)('change audit on PostgreSQL with a checked tenant role
     expect(b.events.map((e) => e.id)).toEqual([foreign.id]);
   });
 
+  it('pages filtered equal-time entries by descending id at microsecond precision', async () => {
+    const matching = [
+      '00000000-0000-4000-8000-000000000001',
+      '00000000-0000-4000-8000-000000000002',
+      '00000000-0000-4000-8000-000000000003',
+      '00000000-0000-4000-8000-000000000004',
+      '00000000-0000-4000-8000-000000000005',
+    ];
+    const neighboring = '00000000-0000-4000-8000-000000000006';
+    const tiedAt = '2024-01-01T00:00:00.123456Z';
+    const neighborAt = '2024-01-01T00:00:00.123455Z';
+    const rows = [
+      ...matching.map((id) => ({
+        id,
+        tenantId: fixture.tenantA,
+        actorId: 'verified:42',
+        headSha: sha,
+        occurredAt: tiedAt,
+      })),
+      {
+        id: neighboring,
+        tenantId: fixture.tenantA,
+        actorId: 'verified:42',
+        headSha: sha,
+        occurredAt: neighborAt,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000007',
+        tenantId: fixture.tenantB,
+        actorId: 'verified:42',
+        headSha: sha,
+        occurredAt: tiedAt,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000008',
+        tenantId: fixture.tenantA,
+        actorId: 'verified:other',
+        headSha: sha,
+        occurredAt: tiedAt,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000009',
+        tenantId: fixture.tenantA,
+        actorId: 'verified:42',
+        headSha: 'b'.repeat(40),
+        occurredAt: tiedAt,
+      },
+    ];
+    const table = `"${fixture.schema}".audit_events`;
+    for (const row of rows) {
+      await fixture.admin.query(
+        `INSERT INTO ${table} (id, tenant_id, actor_type, actor_id, action, scope, head_sha, details, occurred_at)
+         VALUES ($1, $2, 'user', $3, 'model.updated', 'tenant', $4, '{}'::jsonb, $5)`,
+        [row.id, row.tenantId, row.actorId, row.headSha, row.occurredAt],
+      );
+    }
+
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await listTenantAuditEvents(database, fixture.tenantA, {
+        category: 'model',
+        actorId: 'verified:42',
+        headSha: sha,
+        limit: 2,
+        ...(cursor ? { cursor } : {}),
+      });
+      expect(page.events.every((entry) => entry.tenantId === fixture.tenantA)).toBe(true);
+      seen.push(...page.events.map((entry) => entry.id));
+      if (page.nextCursor === null) {
+        expect(page.nextCursor).toBeNull();
+        break;
+      }
+      cursor = page.nextCursor;
+    } while (cursor);
+
+    expect(seen).toEqual([...matching.toReversed(), neighboring]);
+    expect(new Set(seen).size).toBe(seen.length);
+  });
+
   it('keeps audit rows append-only even for the schema owner', async () => {
     const written = event(fixture.tenantA, { category: 'override', operation: 'applied' });
     await writeChangeAudit(database, written);
