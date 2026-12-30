@@ -1,0 +1,9 @@
+# Fusion pair expected roster
+
+`compareFusionPairRoster` is an internal offline entry point in `@ctr/evaluation`. It accepts the existing dedicated and fused fixture records plus an independently supplied expected corpus revision and case inventory. Each expected case binds one case ID and input digest to a nonempty agent roster. The inventory is limited to 1,000 cases, 256 agents per case, and 256 characters per revision, case ID, digest, or agent ID; duplicate case IDs and duplicate agents are invalid.
+
+Both fixtures must match the expected revision, exact case set, digest for every case, and exact per-case agent set. A shared omission, an unexpected case, or an agent missing from both runs returns `unavailable` with `input-mismatch`. Malformed or absent expected evidence returns `unavailable` with `missing-input-evidence`. Reordered case, digest, and roster entries are accepted. This keeps corpus absence distinct from a completed clean case with no findings.
+
+After the roster gate, the existing `compareFusionQuality` validates completion and finding ownership, counts lost plus extra findings against the caller-supplied nonnegative safe integer tolerance, and reports reassigned finding IDs separately. Finding identity is scoped to its case, so the same ID may occur in different cases. The function does not choose a tolerance or invoke providers, and the roster is caller supplied rather than authenticated.
+
+Evidence level is `static_tool`: synthetic unit cases cover symmetric omission, unexpected cases, shared agent drops, reordered inputs, repeated finding IDs across cases, and reassignment at the tolerance boundary. This does not establish corpus authenticity or paired live execution. The evaluation owner remains responsible for supplying an approved corpus and tolerance and for producing paired execution evidence.
