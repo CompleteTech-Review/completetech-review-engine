@@ -218,4 +218,49 @@ describe('validatePinnedTierCapabilities', () => {
       /Missing alias data for deep-v2@3/,
     );
   });
+
+  it('accepts a 200-character model ID with the largest supported version', () => {
+    const modelId = 'm'.repeat(200);
+    const modelVersion = 2_147_483_647;
+    const modelIdentity = 'canonical-long-model';
+    const input: PinnedTierCapabilitiesInput = {
+      readback: {
+        tenant: 'trusted-tenant',
+        tiers: [
+          {
+            tier: 'long-model-tier',
+            mappingId: 'long-model-map',
+            mappingVersion: 1,
+            poolId: 'long-model-pool',
+            poolVersion: 1,
+            members: [
+              {
+                modelId,
+                modelVersion,
+                modelIdentity,
+                providerFingerprint: vendorA,
+              },
+            ],
+          },
+        ],
+      },
+      aliases: new Map([
+        [
+          tierInventoryKey(modelId, modelVersion),
+          {
+            alias: 'long-model',
+            modelIdentity,
+            providerFingerprint: vendorA,
+            capabilities: { streaming: true, structuredOutput: true },
+          },
+        ],
+      ]),
+      requirements: [{ tier: 'long-model-tier', capabilities: ['streaming'] }],
+      vendorPairs: [],
+    };
+
+    expect(validatePinnedTierCapabilities(input).aliases).toContainEqual(
+      expect.objectContaining({ alias: 'long-model', model: `${modelId}@${modelVersion}` }),
+    );
+  });
 });
