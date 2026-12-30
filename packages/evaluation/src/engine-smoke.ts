@@ -56,14 +56,27 @@ export async function runEngineSmoke(options: EngineSmokeOptions): Promise<Engin
   const clock = options.clock ?? (() => performance.now());
   const start = clock();
   if (!Number.isFinite(start)) throw new EngineSmokeError('invalid_input');
+  let previous = start;
+  const checkBudget = (): number => {
+    const now = clock();
+    const elapsedMs = now - start;
+    if (!Number.isFinite(now) || !Number.isFinite(elapsedMs) || now < previous || elapsedMs < 0)
+      throw new EngineSmokeError('invalid_input');
+    previous = now;
+    if (elapsedMs > options.budgetMs) throw new EngineSmokeError('budget_exceeded');
+    return elapsedMs;
+  };
   const repoRoot = resolve(fileURLToPath(new URL('../../../', import.meta.url)));
   const scores = [];
   const corpusCounts: { executed: number; total: number }[] = [];
   for (const [corpusIndex, corpusName] of QUALITY_CORPORA.entries()) {
+    checkBudget();
     const root = resolve(repoRoot, 'fixtures/evaluation', corpusName);
     const corpus = await loadEvaluationCorpus(root, 'manifest.json');
+    checkBudget();
     let executed = 0;
     for (const [index, item] of corpus.cases.entries()) {
+      checkBudget();
       const caseStart = performance.now();
       const result = await runMockReview({
         tenantId: TENANT_ID,
@@ -81,9 +94,11 @@ export async function runEngineSmoke(options: EngineSmokeOptions): Promise<Engin
       );
       scores.push(score);
       executed++;
+      checkBudget();
     }
     corpusCounts.push({ executed, total: corpus.cases.length });
   }
+  checkBudget();
   const readinessPath = resolve(repoRoot, 'fixtures/evaluation/readiness-policy-v1.json');
   const readinessReport = await evaluateReadinessCorpus(readinessPath);
   const readiness = {
@@ -102,11 +117,7 @@ export async function runEngineSmoke(options: EngineSmokeOptions): Promise<Engin
   if (readiness.mismatches !== 0 || readinessReport.policyFloor.status !== 'passed')
     throw new EngineSmokeError('policy_mismatch');
   const metrics = aggregateEvaluationScores(scores);
-  const end = clock();
-  const elapsedMs = end - start;
-  if (!Number.isFinite(end) || !Number.isFinite(elapsedMs) || elapsedMs < 0)
-    throw new EngineSmokeError('invalid_input');
-  if (elapsedMs > options.budgetMs) throw new EngineSmokeError('budget_exceeded');
+  const elapsedMs = checkBudget();
   return {
     profile: 'offline-engine-smoke-v1',
     quality: {

@@ -15,10 +15,10 @@ describe('offline evaluation engine smoke', () => {
   }, 30000);
 
   it('accepts the exact budget boundary and rejects an exceeded budget', async () => {
-    const times = [5, 15];
+    const times = [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 15];
     const report = await runEngineSmoke({ budgetMs: 10, clock: () => times.shift()! });
     expect(report.elapsedMs).toBe(10);
-    const tooSlow = [5, 15.001];
+    const tooSlow = [5, 5, 5, 5, 15.001];
     await expect(
       runEngineSmoke({ budgetMs: 10, clock: () => tooSlow.shift()! }),
     ).rejects.toMatchObject({ reason: 'budget_exceeded' });
