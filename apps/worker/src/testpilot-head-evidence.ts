@@ -80,129 +80,119 @@ export async function assembleTestpilotHeadEvidence(
     lines: file.lines.map((range) => ({ start: range.start, end: range.end })),
   }));
   buildTestpilotLineMap(binding, changes, []);
-  const [checksResult, coverageResult] = await Promise.allSettled([
-    Promise.resolve().then(() => sources.checks(binding.head)),
-    Promise.resolve().then(() => sources.coverage()),
-  ]);
-  let checks: { status: 'available'; runs: readonly CheckRun[] } | Unavailable = {
-    status: 'unavailable',
-    reason: 'source_unavailable',
-  };
-  if (checksResult.status === 'fulfilled') {
-    try {
-      const inventory = checksResult.value;
-      const installationId = inventory.installationId;
-      const repositoryId = inventory.repositoryId;
-      const headSha = inventory.headSha;
-      const runs = inventory.runs.map((run) => ({
-        id: run.id,
-        appId: run.appId,
-        name: run.name,
-        headSha: run.headSha,
-        status: run.status,
-        conclusion: run.conclusion,
-      }));
-      if (
-        installationId !== binding.installationId ||
-        repositoryId !== binding.repositoryId ||
-        headSha !== binding.head ||
-        runs.some((run) => run.headSha !== binding.head)
-      )
-        checks = { status: 'unavailable', reason: 'binding_mismatch' };
-      else checks = { status: 'available', runs };
-    } catch {
-      checks = { status: 'unavailable', reason: 'invalid_data' };
-    }
-  }
-  let coverage:
-    | {
-        status: 'available';
-        summary: { changedLines: number; coveredLines: number };
-        files: readonly { path: string; ranges: readonly Range[] }[];
+  const checksPromise = Promise.resolve()
+    .then(() => sources.checks(binding.head))
+    .then((inventory) => {
+      try {
+        const installationId = inventory.installationId;
+        const repositoryId = inventory.repositoryId;
+        const headSha = inventory.headSha;
+        const runs = inventory.runs.map((run) => ({
+          id: run.id,
+          appId: run.appId,
+          name: run.name,
+          headSha: run.headSha,
+          status: run.status,
+          conclusion: run.conclusion,
+        }));
+        if (
+          installationId !== binding.installationId ||
+          repositoryId !== binding.repositoryId ||
+          headSha !== binding.head ||
+          runs.some((run) => run.headSha !== binding.head)
+        )
+          return { status: 'unavailable', reason: 'binding_mismatch' } as const;
+        return { status: 'available', runs } as const;
+      } catch {
+        return { status: 'unavailable', reason: 'invalid_data' } as const;
       }
-    | Unavailable = { status: 'unavailable', reason: 'source_unavailable' };
-  if (coverageResult.status === 'fulfilled') {
-    try {
-      const source = coverageResult.value;
-      const sourceBinding = source.binding;
-      if (
-        sourceBinding.installationId !== binding.installationId ||
-        sourceBinding.repositoryId !== binding.repositoryId ||
-        sourceBinding.repository !== binding.repository ||
-        sourceBinding.head !== binding.head
-      )
-        coverage = { status: 'unavailable', reason: 'binding_mismatch' };
-      else {
-        const map = buildTestpilotLineMap(binding, changes, source.reports);
-        const files = map.files.map((file) => {
-          const events: {
-            at: number;
-            change?: number;
-            covered?: readonly string[] | null;
-            uninstrumented?: number;
-          }[] = [];
-          for (const change of changes.filter((item) => item.path === file.path))
-            for (const range of change.lines)
-              events.push({ at: range.start, change: 1 }, { at: range.end + 1, change: -1 });
-          for (const range of file.covered)
-            events.push(
-              { at: range.start, covered: range.testIds },
-              { at: range.end + 1, covered: null },
-            );
-          for (const report of file.reports) {
-            if (!report.reported) continue;
-            for (const range of report.notInstrumented)
+    })
+    .catch(() => ({ status: 'unavailable', reason: 'source_unavailable' }) as const);
+  const coveragePromise = Promise.resolve()
+    .then(() => sources.coverage())
+    .then((source) => {
+      try {
+        const sourceBinding = source.binding;
+        if (
+          sourceBinding.installationId !== binding.installationId ||
+          sourceBinding.repositoryId !== binding.repositoryId ||
+          sourceBinding.repository !== binding.repository ||
+          sourceBinding.head !== binding.head
+        )
+          return { status: 'unavailable', reason: 'binding_mismatch' } as const;
+        else {
+          const map = buildTestpilotLineMap(binding, changes, source.reports);
+          const files = map.files.map((file) => {
+            const events: {
+              at: number;
+              change?: number;
+              covered?: readonly string[] | null;
+              uninstrumented?: number;
+            }[] = [];
+            for (const change of changes.filter((item) => item.path === file.path))
+              for (const range of change.lines)
+                events.push({ at: range.start, change: 1 }, { at: range.end + 1, change: -1 });
+            for (const range of file.covered)
               events.push(
-                { at: range.start, uninstrumented: 1 },
-                { at: range.end + 1, uninstrumented: -1 },
+                { at: range.start, covered: range.testIds },
+                { at: range.end + 1, covered: null },
               );
-          }
-          events.sort((a, b) => a.at - b.at);
-          const ranges: Range[] = [];
-          let activeChanges = 0,
-            uninstrumented = 0,
-            covered: readonly string[] = [],
-            previous = 0,
-            i = 0;
-          while (i < events.length) {
-            const at = events[i]!.at;
-            if (activeChanges > 0 && at > previous) {
-              const kind = covered.length
-                ? 'covered'
-                : file.reports.length > 0 && uninstrumented === file.reports.length
-                  ? 'not_instrumented'
-                  : 'unknown';
-              const ids = kind === 'covered' ? covered : [];
-              const last = ranges.at(-1);
-              if (
-                last &&
-                last.end + 1 === previous &&
-                last.kind === kind &&
-                last.testIds.length === ids.length &&
-                last.testIds.every((id, index) => id === ids[index])
-              )
-                last.end = at - 1;
-              else ranges.push({ start: previous, end: at - 1, kind, testIds: ids });
+            for (const report of file.reports) {
+              if (!report.reported) continue;
+              for (const range of report.notInstrumented)
+                events.push(
+                  { at: range.start, uninstrumented: 1 },
+                  { at: range.end + 1, uninstrumented: -1 },
+                );
             }
-            while (i < events.length && events[i]!.at === at) {
-              const event = events[i++]!;
-              activeChanges += event.change ?? 0;
-              uninstrumented += event.uninstrumented ?? 0;
-              if (event.covered !== undefined) covered = event.covered ?? [];
+            events.sort((a, b) => a.at - b.at);
+            const ranges: Range[] = [];
+            let activeChanges = 0,
+              uninstrumented = 0,
+              covered: readonly string[] = [],
+              previous = 0,
+              i = 0;
+            while (i < events.length) {
+              const at = events[i]!.at;
+              if (activeChanges > 0 && at > previous) {
+                const kind = covered.length
+                  ? 'covered'
+                  : file.reports.length > 0 && uninstrumented === file.reports.length
+                    ? 'not_instrumented'
+                    : 'unknown';
+                const ids = kind === 'covered' ? covered : [];
+                const last = ranges.at(-1);
+                if (
+                  last &&
+                  last.end + 1 === previous &&
+                  last.kind === kind &&
+                  last.testIds.length === ids.length &&
+                  last.testIds.every((id, index) => id === ids[index])
+                )
+                  last.end = at - 1;
+                else ranges.push({ start: previous, end: at - 1, kind, testIds: ids });
+              }
+              while (i < events.length && events[i]!.at === at) {
+                const event = events[i++]!;
+                activeChanges += event.change ?? 0;
+                uninstrumented += event.uninstrumented ?? 0;
+                if (event.covered !== undefined) covered = event.covered ?? [];
+              }
+              previous = at;
             }
-            previous = at;
-          }
-          return { path: file.path, ranges };
-        });
-        coverage = { status: 'available', summary: map.summary, files };
+            return { path: file.path, ranges };
+          });
+          return { status: 'available', summary: map.summary, files } as const;
+        }
+      } catch (error) {
+        return {
+          status: 'unavailable',
+          reason:
+            error instanceof TestpilotBindingMismatchError ? 'binding_mismatch' : 'invalid_data',
+        } as const;
       }
-    } catch (error) {
-      coverage = {
-        status: 'unavailable',
-        reason:
-          error instanceof TestpilotBindingMismatchError ? 'binding_mismatch' : 'invalid_data',
-      };
-    }
-  }
+    })
+    .catch(() => ({ status: 'unavailable', reason: 'source_unavailable' }) as const);
+  const [checks, coverage] = await Promise.all([checksPromise, coveragePromise]);
   return { binding, checks, coverage, evidenceLevel: 'model_inferred' };
 }
