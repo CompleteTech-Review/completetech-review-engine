@@ -1,10 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import { driveProjectPartialWriteReceipt } from '../src/paced-plan-writes.js';
 import { projectPartialWriteReceipt, type ReceiptEvidence } from '../src/partial-write-receipt.js';
-import { planObjectDiff, type DiffEntry, type InventorySnapshot, type ObjectKey } from '../src/plan-object-diff.js';
+import {
+  planObjectDiff,
+  type DiffEntry,
+  type InventorySnapshot,
+  type ObjectKey,
+} from '../src/plan-object-diff.js';
 import { renderVerifiedReceiptComment } from '../src/verified-receipt-comment.js';
 
-const binding = { repository: 'repo:acme/planner', session: 'recovery-1', version: 8, digest: 'draft-8' };
+const binding = {
+  repository: 'repo:acme/planner',
+  session: 'recovery-1',
+  version: 8,
+  digest: 'draft-8',
+};
 const approved = [
   { key: 'issue:bootstrap', digest: 'issue-v2' },
   { key: 'label:ready', digest: 'label-v2' },
@@ -45,10 +55,14 @@ describe('recovered paced plan receipt', () => {
       const id = entry.action === 'create' ? `issue-${nextIssueNumber}` : entry.id;
       remote.set(entry.key, { key: entry.key, id, digest: entry.digest });
       if (entry.action === 'create') nextIssueNumber++;
-      if (entry.key === 'issue:bootstrap') throw new Error('connection lost after remote acceptance');
+      if (entry.key === 'issue:bootstrap')
+        throw new Error('connection lost after remote acceptance');
     });
     const readBack = vi.fn(async (key: ObjectKey) => {
-      if (key === 'issue:bootstrap' && readBack.mock.calls.filter(([called]) => called === key).length === 1)
+      if (
+        key === 'issue:bootstrap' &&
+        readBack.mock.calls.filter(([called]) => called === key).length === 1
+      )
         throw new Error('readback unavailable');
       return remote.get(key) ?? null;
     });
@@ -75,20 +89,47 @@ describe('recovered paced plan receipt', () => {
     });
     expect(interrupted.receipt.counts).toEqual({ create: 0, update: 0, no_op: 0 });
     expect(interrupted.receipt.pending.map(({ key }) => key)).toEqual(['issue:bootstrap']);
-    expect(interrupted.receipt.remaining.map(({ key }) => key)).toEqual(['label:ready', 'milestone:launch']);
+    expect(interrupted.receipt.remaining.map(({ key }) => key)).toEqual([
+      'label:ready',
+      'milestone:launch',
+    ]);
     expect(interrupted.stoppedBecause).toBe('readback_unavailable');
-    expect(remote.get('issue:bootstrap')).toEqual({ key: 'issue:bootstrap', id: 'issue-407', digest: 'issue-v2' });
-    expect(() => renderVerifiedReceiptComment({
-      binding, approvedBinding: binding, plan, evidence: interrupted.evidence,
-      approvedCounts: finalCounts, issueNumbers: expectedIssues, ready: 1, projectUrl, firstViewUrl,
-    })).toThrow('incomplete readback');
+    expect(remote.get('issue:bootstrap')).toEqual({
+      key: 'issue:bootstrap',
+      id: 'issue-407',
+      digest: 'issue-v2',
+    });
+    expect(() =>
+      renderVerifiedReceiptComment({
+        binding,
+        approvedBinding: binding,
+        plan,
+        evidence: interrupted.evidence,
+        approvedCounts: finalCounts,
+        issueNumbers: expectedIssues,
+        ready: 1,
+        projectUrl,
+        firstViewUrl,
+      }),
+    ).toThrow('incomplete readback');
 
     const changedBinding = { ...binding, digest: 'edited-draft-8' };
-    expect(() => projectPartialWriteReceipt(changedBinding, plan, interrupted.evidence)).toThrow('binding mismatch');
-    expect(() => renderVerifiedReceiptComment({
-      binding: changedBinding, approvedBinding: binding, plan, evidence: interrupted.evidence,
-      approvedCounts: finalCounts, issueNumbers: expectedIssues, ready: 1, projectUrl, firstViewUrl,
-    })).toThrow('approved binding mismatch');
+    expect(() => projectPartialWriteReceipt(changedBinding, plan, interrupted.evidence)).toThrow(
+      'binding mismatch',
+    );
+    expect(() =>
+      renderVerifiedReceiptComment({
+        binding: changedBinding,
+        approvedBinding: binding,
+        plan,
+        evidence: interrupted.evidence,
+        approvedCounts: finalCounts,
+        issueNumbers: expectedIssues,
+        ready: 1,
+        projectUrl,
+        firstViewUrl,
+      }),
+    ).toThrow('approved binding mismatch');
 
     const recovered = await driveProjectPartialWriteReceipt({
       binding,
@@ -105,7 +146,10 @@ describe('recovered paced plan receipt', () => {
       ['label:ready', 'label-14'],
       ['milestone:launch', 'milestone-3'],
     ]);
-    expect(write.mock.calls.map(([entry]) => entry.key)).toEqual(['issue:bootstrap', 'label:ready']);
+    expect(write.mock.calls.map(([entry]) => entry.key)).toEqual([
+      'issue:bootstrap',
+      'label:ready',
+    ]);
     expect(waits).toEqual([125, 150]);
     expect(saved).toEqual(recovered.evidence);
     const conflictingReadback: ReceiptEvidence = {
@@ -114,9 +158,9 @@ describe('recovered paced plan receipt', () => {
       key: 'issue:bootstrap',
       observation: { key: 'issue:bootstrap', id: 'issue-999', digest: 'issue-v2' },
     };
-    expect(() => projectPartialWriteReceipt(binding, plan, [...recovered.evidence, conflictingReadback])).toThrow(
-      'conflicting readback',
-    );
+    expect(() =>
+      projectPartialWriteReceipt(binding, plan, [...recovered.evidence, conflictingReadback]),
+    ).toThrow('conflicting readback');
 
     const comment = renderVerifiedReceiptComment({
       binding,
@@ -129,15 +173,17 @@ describe('recovered paced plan receipt', () => {
       projectUrl,
       firstViewUrl,
     });
-    expect(comment).toBe([
-      '## Planning complete',
-      '',
-      'Created: 1; Updated: 1; Reused unchanged: 1',
-      'Issues: 1; Labels: 1; Milestones: 1',
-      'Sub-issue links: 0; Blocked-by links: 0',
-      'Issue numbers: #407',
-      'Ready issues: 1 of 1',
-      `[Project](${projectUrl}) · [First view](${firstViewUrl})`,
-    ].join('\n'));
+    expect(comment).toBe(
+      [
+        '## Planning complete',
+        '',
+        'Created: 1; Updated: 1; Reused unchanged: 1',
+        'Issues: 1; Labels: 1; Milestones: 1',
+        'Sub-issue links: 0; Blocked-by links: 0',
+        'Issue numbers: #407',
+        'Ready issues: 1 of 1',
+        `[Project](${projectUrl}) · [First view](${firstViewUrl})`,
+      ].join('\n'),
+    );
   });
 });
