@@ -146,19 +146,20 @@ export function baselineCostEvidenceReport(
     const key = identity(observation.evaluationRunId, observation.caseId);
     const mapping = mappings.get(key);
     const groupKey = groupKeyByRun.get(observation.evaluationRunId);
+    const reviewRunId =
+      typeof observation.reviewRunId === 'string' ? observation.reviewRunId.trim() : '';
     if (
       !mapping ||
       !groupKey ||
-      seenReviewRuns.has(observation.reviewRunId) ||
-      observedCases.has(key) ||
-      typeof observation.reviewRunId !== 'string' ||
-      !observation.reviewRunId.trim()
+      !reviewRunId ||
+      seenReviewRuns.has(reviewRunId) ||
+      observedCases.has(key)
     )
       throw new Error('Invalid or duplicate cost observation identity');
-    seenReviewRuns.add(observation.reviewRunId);
+    seenReviewRuns.add(reviewRunId);
     observedCases.add(key);
     const costEntry = CostPerPullRequestEntrySchema.parse({
-      reviewRunId: observation.reviewRunId,
+      reviewRunId,
       repository: mapping.repository,
       pullRequestNumber: mapping.pullRequestNumber,
       preset: mapping.preset,

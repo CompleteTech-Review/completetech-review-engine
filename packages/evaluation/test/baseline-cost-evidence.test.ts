@@ -173,6 +173,25 @@ describe('baseline cost evidence', () => {
     ).toThrow();
   });
 
+  it('rejects review-run IDs that duplicate after trimming across preset groups', () => {
+    const deep = { ...configuration, preset: 'deep', presetVersion: '2' };
+    const standardReceipt = receipt(1, [caseResult('standard-case')]);
+    const deepReceipt = receipt(2, [caseResult('deep-case')], deep);
+    expect(() =>
+      baselineCostEvidenceReport({
+        evaluations: [evaluation(standardReceipt), evaluation(deepReceipt, deep)],
+        mappings: [
+          mapping(standardReceipt.runId, 'standard-case'),
+          mapping(deepReceipt.runId, 'deep-case', 'deep'),
+        ],
+        observations: [
+          observation(standardReceipt.runId, 'standard-case', 'review-1', 10),
+          observation(deepReceipt.runId, 'deep-case', ' review-1 ', 10),
+        ],
+      }),
+    ).toThrow('Invalid or duplicate cost observation identity');
+  });
+
   it('refuses mappings and observations for failed runs', () => {
     const failed = receipt(1, [caseResult('a')], configuration, true);
     expect(() =>
