@@ -80,6 +80,27 @@ class ReconcilerSnapshotTests(unittest.TestCase):
         self.assertFalse(result["available"])
         self.assertIn("different repository", result["reason"])
 
+    def test_project_issue_without_repository_identity_is_unavailable(self):
+        for missing_repository in ("omitted", None, {}):
+            with self.subTest(repository=missing_repository):
+                gh = FakeGitHub()
+                original = gh.graphql
+
+                def missing_repository_identity(query, variables):
+                    result = original(query, variables)
+                    content = result["data"]["organization"]["projectV2"]["items"]["nodes"][0]["content"]
+                    if missing_repository == "omitted":
+                        del content["repository"]
+                    else:
+                        content["repository"] = missing_repository
+                    return result
+
+                gh.graphql = missing_repository_identity
+                result = read_snapshot(**gh.args())
+                self.assertFalse(result["available"])
+                self.assertIsNone(result["snapshot"])
+                self.assertIn("repository", result["reason"])
+
     def test_project_field_value_query_preserves_field_names(self):
         gh = FakeGitHub()
         original = gh.graphql

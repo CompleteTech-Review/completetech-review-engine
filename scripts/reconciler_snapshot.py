@@ -175,9 +175,13 @@ def _project(reader: Callable, config: dict, repository: dict, target_number: in
         content = row.get("content") or {}
         if content.get("__typename") != "Issue":
             continue
-        content_repo = content.get("repository") or {}
+        content_repo = content.get("repository")
         name_with_owner = f'{repository["owner"]}/{repository["name"]}'
-        if content_repo and (content_repo.get("databaseId") != repository.get("id") or content_repo.get("nameWithOwner") != name_with_owner):
+        if (
+            not isinstance(content_repo, dict)
+            or content_repo.get("databaseId") != repository.get("id")
+            or content_repo.get("nameWithOwner") != name_with_owner
+        ):
             raise SnapshotUnavailable("Project contains an issue from a different repository")
         values = row.get("fieldValues") or {}
         value_info = values.get("pageInfo") or {}
