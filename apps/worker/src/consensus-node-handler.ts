@@ -26,6 +26,10 @@ export interface ConsensusVoteOutput {
 
 /** Bind direct predecessor outputs to the caller-authenticated roster and evaluate the pinned gate. */
 export function createConsensusNodeHandler(input: ConsensusNodeHandlerInput) {
+  // Pin detached constructor inputs so later caller mutations cannot change a dispatch.
+  const roster = structuredClone([...input.roster]);
+  const finding = structuredClone(input.finding);
+  const policy = structuredClone(input.policy);
   return ({
     node,
     dependencies,
@@ -34,7 +38,7 @@ export function createConsensusNodeHandler(input: ConsensusNodeHandlerInput) {
     dependencies: Readonly<Record<string, unknown>>;
   }): WorkflowConsensusResult => {
     const votes: WorkflowConsensusVote[] = [];
-    for (const entry of input.roster) {
+    for (const entry of roster) {
       if (!Object.hasOwn(dependencies, entry.predecessorId)) {
         throw new Error('Missing consensus predecessor output');
       }
@@ -44,27 +48,30 @@ export function createConsensusNodeHandler(input: ConsensusNodeHandlerInput) {
         throw new Error('Malformed consensus vote output');
       }
       const vote = output as Record<string, unknown>;
+      const agentId = vote.agentId;
+      const findingId = vote.findingId;
+      const rawChoice = vote.vote;
       if (
-        vote.agentId !== entry.agentId ||
-        vote.findingId !== input.finding.id ||
-        (vote.vote !== 'agree' && vote.vote !== 'disagree' && vote.vote !== 'abstain')
+        agentId !== entry.agentId ||
+        findingId !== finding.id ||
+        (rawChoice !== 'agree' && rawChoice !== 'disagree' && rawChoice !== 'abstain')
       ) {
         throw new Error('Consensus vote identity mismatch');
       }
-      const choice = vote.vote as VoteChoice;
+      const choice = rawChoice as VoteChoice;
       votes.push({
         predecessorId: entry.predecessorId,
         agentId: entry.agentId,
-        findingId: input.finding.id,
+        findingId,
         vote: choice,
       });
     }
     return evaluateWorkflowConsensus({
       node,
-      roster: [...input.roster],
-      finding: input.finding,
+      roster,
+      finding,
       votes,
-      policy: input.policy,
+      policy,
     });
   };
 }
