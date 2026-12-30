@@ -49,7 +49,7 @@ describe('recovered paced plan receipt', () => {
     });
     const readBack = vi.fn(async (key: ObjectKey) => {
       if (key === 'issue:bootstrap' && readBack.mock.calls.filter(([called]) => called === key).length === 1)
-        return null;
+        throw new Error('readback unavailable');
       return remote.get(key) ?? null;
     });
     const ports = {
