@@ -316,7 +316,12 @@ function sameKinds(
   return true;
 }
 
-export function compareFormatJsPlaceholders(input: FormatJsParityInput): FormatJsParityResult {
+function validateParityInput(input: FormatJsParityInput): {
+  readonly targetLocale: string;
+  readonly uniqueRequired: Set<string>;
+  readonly sourceMap: Map<string, NormalizedObservation>;
+  readonly targetMap: Map<string, NormalizedObservation>;
+} {
   if (
     !isPlainObject(input) ||
     typeof input.sourceComplete !== 'boolean' ||
@@ -349,6 +354,46 @@ export function compareFormatJsPlaceholders(input: FormatJsParityInput): FormatJ
   const seenObjects = new Set<object>();
   const sourceMap = validateInventory(input.source, seenObjects);
   const targetMap = validateInventory(input.target, seenObjects);
+
+  return { targetLocale, uniqueRequired, sourceMap, targetMap };
+}
+
+/** Validate a parity input and return only the required messages with unsupported syntax. */
+export function findUnsupportedFormatJsMessages(
+  input: FormatJsParityInput,
+): ReadonlyMap<string, string | undefined> {
+  const { uniqueRequired, sourceMap, targetMap } = validateParityInput(input);
+  const unsupported = new Map<string, string | undefined>();
+  for (const messageId of uniqueRequired) {
+    const source = sourceMap.get(messageId);
+    const target = targetMap.get(messageId);
+    if (!source || !target) continue;
+    const sourceUnsupported =
+      source.status === 'unsupported' || source.unsupportedReason !== undefined;
+    const targetUnsupported =
+      target.status === 'unsupported' || target.unsupportedReason !== undefined;
+    if (!sourceUnsupported && !targetUnsupported) continue;
+    unsupported.set(
+      messageId,
+      combineReasons(
+        sourceUnsupported
+          ? source.status === 'unsupported'
+            ? source.reason
+            : source.unsupportedReason
+          : undefined,
+        targetUnsupported
+          ? target.status === 'unsupported'
+            ? target.reason
+            : target.unsupportedReason
+          : undefined,
+      ),
+    );
+  }
+  return unsupported;
+}
+
+export function compareFormatJsPlaceholders(input: FormatJsParityInput): FormatJsParityResult {
+  const { targetLocale, uniqueRequired, sourceMap, targetMap } = validateParityInput(input);
 
   const diagnostics: FormatJsDiagnostic[] = [];
   const append = (diagnostic: FormatJsDiagnostic): void => {

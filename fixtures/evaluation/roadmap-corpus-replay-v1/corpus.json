@@ -1,0 +1,377 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "roadmap-corpus-replay-v1",
+  "graphPath": "docs/examples/workflow-architecture-roadmap-v1.json",
+  "cases": [
+    {
+      "id": "identical-text-change-a",
+      "category": "identical-text-unrelated",
+      "change": {
+        "id": "change-alpha",
+        "description": "Extract settlement ledger adapter"
+      },
+      "projectRecords": [
+        {
+          "id": "alpha-issue-1",
+          "changeId": "change-alpha",
+          "kind": "issue",
+          "text": "Retain append-only audit entries across boundary changes."
+        },
+        {
+          "id": "beta-issue-1",
+          "changeId": "change-beta",
+          "kind": "issue",
+          "text": "Retain append-only audit entries across boundary changes."
+        },
+        {
+          "id": "gamma-roadmap-1",
+          "changeId": "change-gamma",
+          "kind": "roadmap",
+          "text": "Retain append-only audit entries across boundary changes."
+        }
+      ],
+      "expected": {
+        "outcome": "completed",
+        "evidenceIds": ["alpha-issue-1"],
+        "ledger": [
+          { "nodeId": "start", "status": "succeeded" },
+          { "nodeId": "project-evidence", "status": "succeeded" },
+          { "nodeId": "parallel", "status": "succeeded" },
+          { "nodeId": "arch-guard", "status": "succeeded" },
+          { "nodeId": "spec-trace", "status": "succeeded" },
+          { "nodeId": "join", "status": "succeeded" },
+          { "nodeId": "finish", "status": "succeeded" }
+        ],
+        "prevented": [],
+        "invokedSpecialists": ["arch-guard", "spec-trace"],
+        "joined": [
+          {
+            "specialist": "arch-guard",
+            "evidenceIds": ["alpha-issue-1"],
+            "summary": "arch-guard | change-alpha | Extract settlement ledger adapter | evidence: alpha-issue-1:issue"
+          },
+          {
+            "specialist": "spec-trace",
+            "evidenceIds": ["alpha-issue-1"],
+            "summary": "spec-trace | change-alpha | alpha-issue-1[issue]=Retain append-only audit entries across boundary changes."
+          }
+        ]
+      }
+    },
+    {
+      "id": "identical-text-change-b",
+      "category": "identical-text-unrelated",
+      "change": {
+        "id": "change-beta",
+        "description": "Consolidate refund reconciliation worker"
+      },
+      "projectRecords": [
+        {
+          "id": "alpha-issue-1",
+          "changeId": "change-alpha",
+          "kind": "issue",
+          "text": "Retain append-only audit entries across boundary changes."
+        },
+        {
+          "id": "beta-issue-1",
+          "changeId": "change-beta",
+          "kind": "issue",
+          "text": "Retain append-only audit entries across boundary changes."
+        },
+        {
+          "id": "beta-roadmap-1",
+          "changeId": "change-beta",
+          "kind": "roadmap",
+          "text": "Retain append-only audit entries across boundary changes."
+        }
+      ],
+      "expected": {
+        "outcome": "completed",
+        "evidenceIds": ["beta-issue-1", "beta-roadmap-1"],
+        "ledger": [
+          { "nodeId": "start", "status": "succeeded" },
+          { "nodeId": "project-evidence", "status": "succeeded" },
+          { "nodeId": "parallel", "status": "succeeded" },
+          { "nodeId": "arch-guard", "status": "succeeded" },
+          { "nodeId": "spec-trace", "status": "succeeded" },
+          { "nodeId": "join", "status": "succeeded" },
+          { "nodeId": "finish", "status": "succeeded" }
+        ],
+        "prevented": [],
+        "invokedSpecialists": ["arch-guard", "spec-trace"],
+        "joined": [
+          {
+            "specialist": "arch-guard",
+            "evidenceIds": ["beta-issue-1", "beta-roadmap-1"],
+            "summary": "arch-guard | change-beta | Consolidate refund reconciliation worker | evidence: beta-issue-1:issue, beta-roadmap-1:roadmap"
+          },
+          {
+            "specialist": "spec-trace",
+            "evidenceIds": ["beta-issue-1", "beta-roadmap-1"],
+            "summary": "spec-trace | change-beta | beta-issue-1[issue]=Retain append-only audit entries across boundary changes. ; beta-roadmap-1[roadmap]=Retain append-only audit entries across boundary changes."
+          }
+        ]
+      }
+    },
+    {
+      "id": "issue-roadmap-pair",
+      "category": "issue-roadmap-pair",
+      "change": {
+        "id": "change-pair",
+        "description": "Introduce versioned invoice snapshot schema"
+      },
+      "projectRecords": [
+        {
+          "id": "pair-issue-1",
+          "changeId": "change-pair",
+          "kind": "issue",
+          "text": "Invoice snapshots must preserve original currency precision."
+        },
+        {
+          "id": "pair-roadmap-1",
+          "changeId": "change-pair",
+          "kind": "roadmap",
+          "text": "Q4 milestone adds immutable invoice snapshot reads."
+        },
+        {
+          "id": "pair-unrelated-1",
+          "changeId": "change-other",
+          "kind": "issue",
+          "text": "Unrelated notification batching proposal."
+        }
+      ],
+      "expected": {
+        "outcome": "completed",
+        "evidenceIds": ["pair-issue-1", "pair-roadmap-1"],
+        "ledger": [
+          { "nodeId": "start", "status": "succeeded" },
+          { "nodeId": "project-evidence", "status": "succeeded" },
+          { "nodeId": "parallel", "status": "succeeded" },
+          { "nodeId": "arch-guard", "status": "succeeded" },
+          { "nodeId": "spec-trace", "status": "succeeded" },
+          { "nodeId": "join", "status": "succeeded" },
+          { "nodeId": "finish", "status": "succeeded" }
+        ],
+        "prevented": [],
+        "invokedSpecialists": ["arch-guard", "spec-trace"],
+        "joined": [
+          {
+            "specialist": "arch-guard",
+            "evidenceIds": ["pair-issue-1", "pair-roadmap-1"],
+            "summary": "arch-guard | change-pair | Introduce versioned invoice snapshot schema | evidence: pair-issue-1:issue, pair-roadmap-1:roadmap"
+          },
+          {
+            "specialist": "spec-trace",
+            "evidenceIds": ["pair-issue-1", "pair-roadmap-1"],
+            "summary": "spec-trace | change-pair | pair-issue-1[issue]=Invoice snapshots must preserve original currency precision. ; pair-roadmap-1[roadmap]=Q4 milestone adds immutable invoice snapshot reads."
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-revision-initial",
+      "category": "corrected-revision",
+      "change": {
+        "id": "change-rev-1",
+        "description": "Route webhook retries through shared queue (draft)"
+      },
+      "projectRecords": [
+        {
+          "id": "rev1-issue-1",
+          "changeId": "change-rev-1",
+          "kind": "issue",
+          "text": "Allow up to 10 retries without dead-lettering."
+        },
+        {
+          "id": "rev2-issue-1",
+          "changeId": "change-rev-2",
+          "kind": "issue",
+          "text": "Corrected: cap retries at 5 and route exhausted items to dead-letter queue."
+        }
+      ],
+      "expected": {
+        "outcome": "completed",
+        "evidenceIds": ["rev1-issue-1"],
+        "ledger": [
+          { "nodeId": "start", "status": "succeeded" },
+          { "nodeId": "project-evidence", "status": "succeeded" },
+          { "nodeId": "parallel", "status": "succeeded" },
+          { "nodeId": "arch-guard", "status": "succeeded" },
+          { "nodeId": "spec-trace", "status": "succeeded" },
+          { "nodeId": "join", "status": "succeeded" },
+          { "nodeId": "finish", "status": "succeeded" }
+        ],
+        "prevented": [],
+        "invokedSpecialists": ["arch-guard", "spec-trace"],
+        "joined": [
+          {
+            "specialist": "arch-guard",
+            "evidenceIds": ["rev1-issue-1"],
+            "summary": "arch-guard | change-rev-1 | Route webhook retries through shared queue (draft) | evidence: rev1-issue-1:issue"
+          },
+          {
+            "specialist": "spec-trace",
+            "evidenceIds": ["rev1-issue-1"],
+            "summary": "spec-trace | change-rev-1 | rev1-issue-1[issue]=Allow up to 10 retries without dead-lettering."
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-revision-updated",
+      "category": "corrected-revision",
+      "change": {
+        "id": "change-rev-2",
+        "description": "Route webhook retries through shared queue (corrected)"
+      },
+      "projectRecords": [
+        {
+          "id": "rev1-issue-1",
+          "changeId": "change-rev-1",
+          "kind": "issue",
+          "text": "Allow up to 10 retries without dead-lettering."
+        },
+        {
+          "id": "rev2-issue-1",
+          "changeId": "change-rev-2",
+          "kind": "issue",
+          "text": "Corrected: cap retries at 5 and route exhausted items to dead-letter queue."
+        },
+        {
+          "id": "rev2-roadmap-1",
+          "changeId": "change-rev-2",
+          "kind": "roadmap",
+          "text": "Dead-letter observability ships with retry cap correction."
+        }
+      ],
+      "expected": {
+        "outcome": "completed",
+        "evidenceIds": ["rev2-issue-1", "rev2-roadmap-1"],
+        "ledger": [
+          { "nodeId": "start", "status": "succeeded" },
+          { "nodeId": "project-evidence", "status": "succeeded" },
+          { "nodeId": "parallel", "status": "succeeded" },
+          { "nodeId": "arch-guard", "status": "succeeded" },
+          { "nodeId": "spec-trace", "status": "succeeded" },
+          { "nodeId": "join", "status": "succeeded" },
+          { "nodeId": "finish", "status": "succeeded" }
+        ],
+        "prevented": [],
+        "invokedSpecialists": ["arch-guard", "spec-trace"],
+        "joined": [
+          {
+            "specialist": "arch-guard",
+            "evidenceIds": ["rev2-issue-1", "rev2-roadmap-1"],
+            "summary": "arch-guard | change-rev-2 | Route webhook retries through shared queue (corrected) | evidence: rev2-issue-1:issue, rev2-roadmap-1:roadmap"
+          },
+          {
+            "specialist": "spec-trace",
+            "evidenceIds": ["rev2-issue-1", "rev2-roadmap-1"],
+            "summary": "spec-trace | change-rev-2 | rev2-issue-1[issue]=Corrected: cap retries at 5 and route exhausted items to dead-letter queue. ; rev2-roadmap-1[roadmap]=Dead-letter observability ships with retry cap correction."
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-linkage",
+      "category": "missing-linkage",
+      "change": {
+        "id": "change-unlinked",
+        "description": "Add export checksum manifest"
+      },
+      "projectRecords": [
+        {
+          "id": "unlinked-other-1",
+          "changeId": "change-other",
+          "kind": "issue",
+          "text": "Export checksum manifest must cover partial batches."
+        },
+        {
+          "id": "unlinked-other-2",
+          "changeId": "change-elsewhere",
+          "kind": "roadmap",
+          "text": "Manifest verification planned for archive exports."
+        }
+      ],
+      "expected": {
+        "outcome": "failed",
+        "evidenceIds": [],
+        "ledger": [
+          { "nodeId": "start", "status": "succeeded" },
+          { "nodeId": "project-evidence", "status": "failed" }
+        ],
+        "prevented": ["arch-guard", "finish", "join", "parallel", "spec-trace"],
+        "invokedSpecialists": [],
+        "joined": null
+      }
+    },
+    {
+      "id": "failed-arch-guard",
+      "category": "failed-branch",
+      "simulateFailure": "arch-guard",
+      "change": {
+        "id": "change-fail-arch",
+        "description": "Split tenant routing cache"
+      },
+      "projectRecords": [
+        {
+          "id": "fail-arch-issue-1",
+          "changeId": "change-fail-arch",
+          "kind": "issue",
+          "text": "Tenant routing cache must fail closed on stale epochs."
+        },
+        {
+          "id": "fail-arch-roadmap-1",
+          "changeId": "change-fail-arch",
+          "kind": "roadmap",
+          "text": "Regional cache partitioning deferred until epoch check lands."
+        }
+      ],
+      "expected": {
+        "outcome": "failed",
+        "evidenceIds": ["fail-arch-issue-1", "fail-arch-roadmap-1"],
+        "ledger": [
+          { "nodeId": "start", "status": "succeeded" },
+          { "nodeId": "project-evidence", "status": "succeeded" },
+          { "nodeId": "parallel", "status": "succeeded" },
+          { "nodeId": "arch-guard", "status": "failed" },
+          { "nodeId": "spec-trace", "status": "succeeded" }
+        ],
+        "prevented": ["finish", "join"],
+        "invokedSpecialists": ["arch-guard", "spec-trace"],
+        "joined": null
+      }
+    },
+    {
+      "id": "failed-spec-trace",
+      "category": "failed-branch",
+      "simulateFailure": "spec-trace",
+      "change": {
+        "id": "change-fail-spec",
+        "description": "Replace session token serializer"
+      },
+      "projectRecords": [
+        {
+          "id": "fail-spec-issue-1",
+          "changeId": "change-fail-spec",
+          "kind": "issue",
+          "text": "Session tokens must remain backward compatible during rollover."
+        }
+      ],
+      "expected": {
+        "outcome": "failed",
+        "evidenceIds": ["fail-spec-issue-1"],
+        "ledger": [
+          { "nodeId": "start", "status": "succeeded" },
+          { "nodeId": "project-evidence", "status": "succeeded" },
+          { "nodeId": "parallel", "status": "succeeded" },
+          { "nodeId": "arch-guard", "status": "succeeded" },
+          { "nodeId": "spec-trace", "status": "failed" }
+        ],
+        "prevented": ["finish", "join"],
+        "invokedSpecialists": ["arch-guard", "spec-trace"],
+        "joined": null
+      }
+    }
+  ]
+}

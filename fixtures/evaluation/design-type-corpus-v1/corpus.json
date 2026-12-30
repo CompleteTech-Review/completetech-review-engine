@@ -1,0 +1,294 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "aliased-type-regressions-and-independent-themes",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [
+              { "key": "surface", "type": "color" },
+              { "key": "panel", "alias": "panelBase" },
+              { "key": "panelBase", "type": "color" },
+              { "key": "text", "alias": "ink" },
+              { "key": "ink", "type": "color" },
+              { "key": "gap", "type": "dimension" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/dark.json",
+            "complete": true,
+            "tokens": [
+              { "key": "surface", "type": "color" },
+              { "key": "panel", "alias": "panelBase" },
+              { "key": "panelBase", "type": "color" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [
+              { "key": "surface", "type": "dimension" },
+              { "key": "panel", "alias": "panelBase" },
+              { "key": "panelBase", "type": "dimension" },
+              { "key": "text", "alias": "ink" },
+              { "key": "ink", "type": "color" },
+              { "key": "gap", "type": "dimension" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/dark.json",
+            "complete": true,
+            "tokens": [
+              { "key": "surface", "type": "color" },
+              { "key": "panel", "alias": "panelBase" },
+              { "key": "panelBase", "type": "color" }
+            ]
+          }
+        ]
+      },
+      "usages": [
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 8,
+          "key": "surface",
+          "expectedType": "color"
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 9,
+          "key": "panel",
+          "expectedType": "color"
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 10,
+          "key": "text",
+          "expectedType": "color"
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 11,
+          "key": "gap",
+          "expectedType": "dimension"
+        },
+        {
+          "theme": "dark",
+          "file": "src/card.css",
+          "line": 8,
+          "key": "surface",
+          "expectedType": "color"
+        }
+      ],
+      "expected": [
+        {
+          "code": "type-mismatch-introduced",
+          "theme": "light",
+          "themeFile": "themes/light.json",
+          "file": "src/card.css",
+          "line": 8,
+          "key": "surface",
+          "beforeTerminalKey": "surface",
+          "afterTerminalKey": "surface",
+          "expectedType": "color",
+          "beforeType": "color",
+          "afterType": "dimension"
+        },
+        {
+          "code": "type-mismatch-introduced",
+          "theme": "light",
+          "themeFile": "themes/light.json",
+          "file": "src/card.css",
+          "line": 9,
+          "key": "panel",
+          "beforeTerminalKey": "panelBase",
+          "afterTerminalKey": "panelBase",
+          "expectedType": "color",
+          "beforeType": "color",
+          "afterType": "dimension"
+        }
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "corrected-head-restores-expected-type",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "accent", "type": "dimension" }]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "accent", "type": "color" }]
+          }
+        ]
+      },
+      "usages": [
+        {
+          "theme": "light",
+          "file": "src/button.css",
+          "line": 4,
+          "key": "accent",
+          "expectedType": "color"
+        }
+      ],
+      "expected": [],
+      "unavailable": []
+    },
+    {
+      "id": "missing-terminal-type-evidence",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "before-untyped" }, { "key": "after-untyped", "type": "color" }]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "before-untyped", "type": "dimension" }, { "key": "after-untyped" }]
+          }
+        ]
+      },
+      "usages": [
+        {
+          "theme": "light",
+          "file": "src/type.css",
+          "line": 2,
+          "key": "before-untyped",
+          "expectedType": "color"
+        },
+        {
+          "theme": "light",
+          "file": "src/type.css",
+          "line": 3,
+          "key": "after-untyped",
+          "expectedType": "color"
+        }
+      ],
+      "expected": [],
+      "unavailable": [
+        {
+          "theme": "light",
+          "file": "src/type.css",
+          "line": 2,
+          "key": "before-untyped",
+          "reason": "before-terminal-type-absent"
+        },
+        {
+          "theme": "light",
+          "file": "src/type.css",
+          "line": 3,
+          "key": "after-untyped",
+          "reason": "after-terminal-type-absent"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-theme-inventory",
+      "before": {
+        "themes": [
+          {
+            "name": "partial",
+            "file": "themes/partial.json",
+            "complete": false,
+            "tokens": [{ "key": "accent", "type": "color" }]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "partial",
+            "file": "themes/partial.json",
+            "complete": false,
+            "tokens": [{ "key": "accent", "type": "dimension" }]
+          }
+        ]
+      },
+      "usages": [
+        {
+          "theme": "partial",
+          "file": "src/partial.css",
+          "line": 7,
+          "key": "accent",
+          "expectedType": "color"
+        }
+      ],
+      "expected": [],
+      "unavailable": [
+        {
+          "theme": "partial",
+          "file": "src/partial.css",
+          "line": 7,
+          "key": "accent",
+          "reason": "theme-incomplete"
+        }
+      ]
+    },
+    {
+      "id": "stable-existing-mismatch",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "legacy", "type": "string" }]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [{ "key": "legacy", "type": "string" }]
+          }
+        ]
+      },
+      "usages": [
+        {
+          "theme": "light",
+          "file": "src/legacy.css",
+          "line": 3,
+          "key": "legacy",
+          "expectedType": "color"
+        }
+      ],
+      "expected": [],
+      "unavailable": []
+    }
+  ]
+}

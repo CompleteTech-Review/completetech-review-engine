@@ -1,0 +1,330 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "request-type-change-with-shared-method-name",
+      "input": {
+        "before": {
+          "status": "complete",
+          "services": [
+            {
+              "fullName": "fictional.billing.v1.InvoiceService",
+              "methods": [
+                {
+                  "name": "Lookup",
+                  "requestType": "fictional.billing.v1.LookupRequest",
+                  "responseType": "fictional.billing.v1.Invoice",
+                  "source": { "file": "proto/billing/invoice.proto", "line": 10 }
+                }
+              ]
+            },
+            {
+              "fullName": "fictional.catalog.v1.ItemService",
+              "methods": [
+                {
+                  "name": "Lookup",
+                  "requestType": "fictional.catalog.v1.LookupRequest",
+                  "responseType": "fictional.catalog.v1.Item",
+                  "source": { "file": "proto/catalog/item.proto", "line": 20 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "services": [
+            {
+              "fullName": "fictional.billing.v1.InvoiceService",
+              "methods": [
+                {
+                  "name": "Lookup",
+                  "requestType": "fictional.billing.v2.LookupRequest",
+                  "responseType": "fictional.billing.v1.Invoice",
+                  "source": { "file": "proto/billing/invoice.proto", "line": 11 }
+                }
+              ]
+            },
+            {
+              "fullName": "fictional.catalog.v1.ItemService",
+              "methods": [
+                {
+                  "name": "Lookup",
+                  "requestType": "fictional.catalog.v1.LookupRequest",
+                  "responseType": "fictional.catalog.v1.Item",
+                  "source": { "file": "proto/catalog/item.proto", "line": 20 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "changed-request-type",
+          "fullName": "fictional.billing.v1.InvoiceService",
+          "methodName": "Lookup",
+          "beforeType": "fictional.billing.v1.LookupRequest",
+          "afterType": "fictional.billing.v2.LookupRequest",
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "expectedSources": [
+        {
+          "code": "changed-request-type",
+          "fullName": "fictional.billing.v1.InvoiceService",
+          "methodName": "Lookup",
+          "beforeSource": { "file": "proto/billing/invoice.proto", "line": 10 },
+          "afterSource": { "file": "proto/billing/invoice.proto", "line": 11 }
+        }
+      ],
+      "expectedAdditions": []
+    },
+    {
+      "id": "server-streaming-direction-change",
+      "input": {
+        "before": {
+          "status": "complete",
+          "services": [
+            {
+              "fullName": "fictional.events.v1.EventService",
+              "methods": [
+                {
+                  "name": "Subscribe",
+                  "requestType": "fictional.events.v1.SubscribeRequest",
+                  "responseType": "fictional.events.v1.Event",
+                  "serverStreaming": false,
+                  "source": { "file": "proto/events.proto", "line": 30 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "services": [
+            {
+              "fullName": "fictional.events.v1.EventService",
+              "methods": [
+                {
+                  "name": "Subscribe",
+                  "requestType": "fictional.events.v1.SubscribeRequest",
+                  "responseType": "fictional.events.v1.Event",
+                  "serverStreaming": true,
+                  "source": { "file": "proto/events.proto", "line": 31 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "changed-server-streaming",
+          "fullName": "fictional.events.v1.EventService",
+          "methodName": "Subscribe",
+          "beforeStreaming": false,
+          "afterStreaming": true,
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "expectedSources": [
+        {
+          "code": "changed-server-streaming",
+          "fullName": "fictional.events.v1.EventService",
+          "methodName": "Subscribe",
+          "beforeSource": { "file": "proto/events.proto", "line": 30 },
+          "afterSource": { "file": "proto/events.proto", "line": 31 }
+        }
+      ],
+      "expectedAdditions": []
+    },
+    {
+      "id": "removed-method",
+      "input": {
+        "before": {
+          "status": "complete",
+          "services": [
+            {
+              "fullName": "fictional.archive.v1.RecordService",
+              "methods": [
+                {
+                  "name": "Erase",
+                  "requestType": "fictional.archive.v1.EraseRequest",
+                  "responseType": "fictional.common.v1.Empty",
+                  "source": { "file": "proto/archive.proto", "line": 40 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "services": [{ "fullName": "fictional.archive.v1.RecordService", "methods": [] }]
+        }
+      },
+      "expected": [
+        {
+          "code": "removed-method",
+          "fullName": "fictional.archive.v1.RecordService",
+          "methodName": "Erase",
+          "requestType": "fictional.archive.v1.EraseRequest",
+          "responseType": "fictional.common.v1.Empty",
+          "clientStreaming": false,
+          "serverStreaming": false,
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "expectedSources": [
+        {
+          "code": "removed-method",
+          "fullName": "fictional.archive.v1.RecordService",
+          "methodName": "Erase",
+          "beforeSource": { "file": "proto/archive.proto", "line": 40 }
+        }
+      ],
+      "expectedAdditions": []
+    },
+    {
+      "id": "harmless-method-addition",
+      "input": {
+        "before": {
+          "status": "complete",
+          "services": [
+            {
+              "fullName": "fictional.health.v1.HealthService",
+              "methods": [
+                {
+                  "name": "Check",
+                  "requestType": "fictional.health.v1.CheckRequest",
+                  "responseType": "fictional.health.v1.CheckResponse"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "services": [
+            {
+              "fullName": "fictional.health.v1.HealthService",
+              "methods": [
+                {
+                  "name": "Check",
+                  "requestType": "fictional.health.v1.CheckRequest",
+                  "responseType": "fictional.health.v1.CheckResponse"
+                },
+                {
+                  "name": "Ready",
+                  "requestType": "fictional.health.v1.ReadyRequest",
+                  "responseType": "fictional.health.v1.ReadyResponse",
+                  "source": { "file": "proto/health.proto", "line": 52 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [],
+      "expectedSources": [],
+      "expectedAdditions": [
+        {
+          "fullName": "fictional.health.v1.HealthService",
+          "methodName": "Ready",
+          "requestType": "fictional.health.v1.ReadyRequest",
+          "responseType": "fictional.health.v1.ReadyResponse",
+          "clientStreaming": false,
+          "serverStreaming": false,
+          "afterSource": { "file": "proto/health.proto", "line": 52 },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "corrected-request-revision",
+      "input": {
+        "before": {
+          "status": "complete",
+          "services": [
+            {
+              "fullName": "fictional.billing.v1.InvoiceService",
+              "methods": [
+                {
+                  "name": "Lookup",
+                  "requestType": "fictional.billing.v1.LookupRequest",
+                  "responseType": "fictional.billing.v1.Invoice"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "services": [
+            {
+              "fullName": "fictional.billing.v1.InvoiceService",
+              "methods": [
+                {
+                  "name": "Lookup",
+                  "requestType": "fictional.billing.v1.LookupRequest",
+                  "responseType": "fictional.billing.v1.Invoice"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [],
+      "expectedSources": [],
+      "expectedAdditions": []
+    },
+    {
+      "id": "incomplete-service-unavailable",
+      "input": {
+        "before": {
+          "status": "complete",
+          "services": [
+            {
+              "fullName": "fictional.catalog.v1.ItemService",
+              "methods": [
+                {
+                  "name": "Lookup",
+                  "requestType": "fictional.catalog.v1.LookupRequest",
+                  "responseType": "fictional.catalog.v1.Item"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "services": [
+            {
+              "fullName": "fictional.catalog.v1.ItemService",
+              "incomplete": true,
+              "source": { "file": "proto/catalog/item.proto", "line": 60 },
+              "methods": []
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "incomplete-service",
+          "fullName": "fictional.catalog.v1.ItemService",
+          "side": "after",
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "expectedSources": [
+        {
+          "code": "incomplete-service",
+          "fullName": "fictional.catalog.v1.ItemService",
+          "side": "after",
+          "source": { "file": "proto/catalog/item.proto", "line": 60 }
+        }
+      ],
+      "expectedAdditions": []
+    }
+  ]
+}

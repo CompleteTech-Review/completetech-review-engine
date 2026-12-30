@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "profile": "budget-fusion-partial-replay-v1",
+  "provenance": "independently-authored-synthetic",
+  "budget": { "calls": 2, "callCost": 1 },
+  "members": ["clean-code", "test-pilot"],
+  "mandatoryDedicated": ["data-guard"],
+  "cases": [
+    {
+      "id": "missing-member-with-successful-sibling-finding",
+      "response": {
+        "results": [{ "agentId": "test-pilot", "status": "success" }],
+        "findings": [{ "owner": "test-pilot", "findingAgentId": "test-pilot" }]
+      },
+      "expected": {
+        "trace": ["allocate", "fusion-turn", "dedicated-turn:data-guard"],
+        "turns": 2,
+        "remaining": 0,
+        "members": [
+          { "agentId": "clean-code", "status": "missing", "findingOwners": [] },
+          { "agentId": "test-pilot", "status": "success", "findingOwners": ["test-pilot"] }
+        ],
+        "outstandingMandatory": []
+      }
+    },
+    {
+      "id": "reverse-order-explicit-failure-and-success",
+      "response": {
+        "results": [
+          { "agentId": "test-pilot", "status": "failed" },
+          { "agentId": "clean-code", "status": "success" }
+        ],
+        "findings": [{ "owner": "clean-code", "findingAgentId": "clean-code" }]
+      },
+      "expected": {
+        "trace": ["allocate", "fusion-turn", "dedicated-turn:data-guard"],
+        "turns": 2,
+        "remaining": 0,
+        "members": [
+          { "agentId": "clean-code", "status": "success", "findingOwners": ["clean-code"] },
+          { "agentId": "test-pilot", "status": "failed", "findingOwners": [] }
+        ],
+        "outstandingMandatory": []
+      }
+    },
+    {
+      "id": "invalid-owner-rejects-without-retry",
+      "response": {
+        "results": [
+          { "agentId": "test-pilot", "status": "success" },
+          { "agentId": "clean-code", "status": "success" }
+        ],
+        "findings": [{ "owner": "api-shield", "findingAgentId": "api-shield" }]
+      },
+      "expected": {
+        "trace": ["allocate", "fusion-turn", "projection-rejected"],
+        "turns": 1,
+        "remaining": 1,
+        "members": [],
+        "outstandingMandatory": ["data-guard"]
+      }
+    }
+  ]
+}
