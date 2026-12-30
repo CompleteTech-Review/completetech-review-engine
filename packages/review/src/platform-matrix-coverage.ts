@@ -123,7 +123,11 @@ export function assessPlatformMatrixCoverage(input: unknown): PlatformMatrixCove
 
   const verifiedFindingsByTest = new Map<string, Set<string>>();
   for (const association of associations) {
-    if (!association.verified || !expectedSet.has(association.project)) {
+    if (
+      !association.verified ||
+      association.findingId !== finding.id ||
+      !expectedSet.has(association.project)
+    ) {
       continue;
     }
     const key = associationKey(association.project, association.testId);
