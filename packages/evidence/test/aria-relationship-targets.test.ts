@@ -60,11 +60,11 @@ describe('ARIA relationship target inspection', () => {
       ],
     });
     expect(result.results.map(({ token, status }) => [token, status])).toEqual([
-      ['title', 'resolved'],
-      ['hint', 'resolved'],
-      ['help', 'resolved'],
       ['form', 'resolved'],
+      ['help', 'resolved'],
+      ['hint', 'resolved'],
       ['name', 'resolved'],
+      ['title', 'resolved'],
     ]);
     for (const value of ['title\u0001hint', 'title\u007fhint']) {
       expect(() =>
@@ -144,13 +144,9 @@ describe('ARIA relationship target inspection', () => {
             complete: false,
           },
         ),
-        document(
-          'dynamic',
-          [node('src/b.tsx', 2, { treeScope: 'root', ariaDescribedby: 'later' })],
-          {
-            dynamicContent: true,
-          },
-        ),
+        document('dynamic', [node('src/b.tsx', 2, { treeScope: 'root', ariaDetails: 'later' })], {
+          dynamicContent: true,
+        }),
       ],
     });
     expect(result.results.map(({ status }) => status)).toEqual(['unknown', 'unknown']);
@@ -182,5 +178,100 @@ describe('ARIA relationship target inspection', () => {
       ],
     });
     expect(result.results[0]).toMatchObject({ status: 'missing', token: 'outside' });
+  });
+
+  it('checks aria-details targets, distinguishes self references, and reports source attributes', () => {
+    const result = inspectAriaRelationshipTargets({
+      documents: [
+        document('details', [
+          node('src/panel.tsx', 8, {
+            treeScope: 'document',
+            id: 'trigger',
+            ariaDetails: 'details-panel missing trigger duplicated',
+          }),
+          node('src/panel.tsx', 12, { treeScope: 'document', id: 'details-panel' }),
+          node('src/panel.tsx', 14, { treeScope: 'document', id: 'duplicated' }),
+          node('src/panel.tsx', 15, { treeScope: 'document', id: 'duplicated' }),
+        ]),
+      ],
+    });
+
+    expect(
+      result.results.map(({ token, status, attribute, location }) => ({
+        token,
+        status,
+        attribute,
+        location,
+      })),
+    ).toEqual([
+      {
+        token: 'details-panel',
+        status: 'resolved',
+        attribute: 'aria-details',
+        location: { path: 'src/panel.tsx', line: 8 },
+      },
+      {
+        token: 'duplicated',
+        status: 'duplicate',
+        attribute: 'aria-details',
+        location: { path: 'src/panel.tsx', line: 8 },
+      },
+      {
+        token: 'missing',
+        status: 'missing',
+        attribute: 'aria-details',
+        location: { path: 'src/panel.tsx', line: 8 },
+      },
+      {
+        token: 'trigger',
+        status: 'self-referential',
+        attribute: 'aria-details',
+        location: { path: 'src/panel.tsx', line: 8 },
+      },
+    ]);
+    expect(result.observations).toEqual([
+      { rule: 'aria/details-target', location: { path: 'src/panel.tsx', line: 8 } },
+      { rule: 'aria/details-target', location: { path: 'src/panel.tsx', line: 8 } },
+      { rule: 'aria/details-target', location: { path: 'src/panel.tsx', line: 8 } },
+    ]);
+  });
+
+  it('deduplicates repeated tokens and resolves a renamed details panel only by its current ID', () => {
+    const input = {
+      documents: [
+        document('renamed', [
+          node('src/panel.tsx', 3, {
+            treeScope: 'document',
+            ariaDetails: 'panel-new panel-new panel-old',
+          }),
+          node('src/panel.tsx', 20, { treeScope: 'document', id: 'panel-new' }),
+          node('src/other.tsx', 1, { treeScope: 'document', id: 'unrelated' }),
+        ]),
+      ],
+    };
+    const result = inspectAriaRelationshipTargets(input);
+    expect(result.results.map(({ token, status }) => [token, status])).toEqual([
+      ['panel-new', 'resolved'],
+      ['panel-old', 'missing'],
+    ]);
+
+    const reversed = inspectAriaRelationshipTargets({
+      documents: [document('renamed', [...input.documents[0]!.nodes].reverse())],
+    });
+    expect(reversed.results).toEqual(result.results);
+    expect(reversed.observations).toEqual(result.observations);
+  });
+
+  it('keeps aria-details references within their document and shadow tree', () => {
+    const result = inspectAriaRelationshipTargets({
+      documents: [
+        document('one', [
+          node('src/a.tsx', 1, { treeScope: 'shadow-a', ariaDetails: 'panel' }),
+          node('src/a.tsx', 2, { treeScope: 'shadow-b', id: 'panel' }),
+        ]),
+        document('two', [node('src/b.tsx', 3, { treeScope: 'shadow-a', id: 'panel' })]),
+      ],
+    });
+    expect(result.results).toMatchObject([{ document: 'one', status: 'missing', token: 'panel' }]);
   });
 });
