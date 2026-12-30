@@ -1,0 +1,9 @@
+# Offline queue visibility review
+
+`reviewQueueVisibility` compares caller-normalized queue visibility declarations with caller-supplied maximum processing durations. Inputs contain one reviewed head SHA, visibility `settings`, and `consumers`. Each declaration includes a queue identity (`scope` and `name`), revision, and source location. Visibility settings supply a positive duration with an explicit unit and declare renewal as `enabled`, `disabled`, or `unknown`. Consumers supply a positive maximum processing duration with an explicit unit; a missing bound is reported as unknown.
+
+Queue identity includes both scope and name, and comparisons also require the same revision. Multiple consumers may share a queue and are assessed independently. A fixed visibility window is reported as `visibility-window-short` only when its converted duration is less than that consumer's maximum processing time and renewal is explicitly disabled. Equal durations are accepted. Supported units are milliseconds (`millisecond`, `milliseconds`, `ms`), seconds (`second`, `seconds`, `s`), minutes (`minute`, `minutes`, `min`), and hours (`hour`, `hours`, `h`), converted to milliseconds for comparison.
+
+Missing declarations, duplicate visibility declarations for an identity and revision, unknown renewal, unsupported or incomparable units, and settings without consumers produce `observation-unknown`. Malformed inputs and mixed revisions are rejected. Findings retain queue identity, revision, the relevant source location, supplied reviewed head, and `model_inferred` evidence level, following the queue capacity review attribution pattern.
+
+This is an offline comparison of caller-provided data. The caller must establish provenance, normalize declarations, and bind the input to the reviewed head. The review does not inspect broker state, infer service defaults, execute load tests, or change queue settings. Its findings do not establish runtime delivery behavior.
