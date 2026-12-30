@@ -74,12 +74,19 @@ const outputs = {
 describe('finish specialist binding', () => {
   it('rejects swapped mappings even when each output agrees with its mapping', async () => {
     await expect(
-      dispatch(outputs, [
-        { nodeId: 'alpha-node', agentId: 'beta' },
-        { nodeId: 'beta-node', agentId: 'alpha' },
-        { nodeId: 'optional-node', agentId: 'gamma', required: false },
-      ]),
-    ).rejects.toThrow();
+      dispatch(
+        {
+          ...outputs,
+          'alpha-node': { agentId: 'beta', status: 'completed' },
+          'beta-node': { agentId: 'alpha', status: 'completed' },
+        },
+        [
+          { nodeId: 'alpha-node', agentId: 'beta' },
+          { nodeId: 'beta-node', agentId: 'alpha' },
+          { nodeId: 'optional-node', agentId: 'gamma', required: false },
+        ],
+      ),
+    ).rejects.toThrow('Specialist mapping conflicts with predecessor configuration');
   });
 
   it('accepts a correctly mapped roster and keeps an optional failed result nonblocking', async () => {
