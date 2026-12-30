@@ -53,8 +53,10 @@ quote and admission integration is implemented and verified against a live datab
   new columns set to `NULL`.
 - **Verification and catalog baseline:** The disposable PostgreSQL test in
   `packages/db/test/quote-inputs.pg.test.ts` and the PostgreSQL 16 catalog baseline
-  (`packages/db/test/fixtures/migration-catalog-pg16.json`) must be run and
-  regenerated in an environment with PostgreSQL 16 (CI/GitHub).
+  (`packages/db/test/fixtures/migration-catalog-pg16.json`) are checked in CI.
+  Regenerate the baseline deliberately with PostgreSQL 16 after reviewing the
+  migration, inverse, catalog diff, and independent schema-only dump; CI verifies
+  the committed baseline and never regenerates it automatically.
 - **Out of scope:** This migration does not define preset selection, commercial
   pricing, or customer billing. The owner must approve preset-to-factor mappings and
   pricing before customer-facing quotes ship.

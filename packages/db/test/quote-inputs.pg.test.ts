@@ -105,8 +105,28 @@ describe.runIf(enabled)('review unit quote inputs on PostgreSQL', () => {
         },
       ]);
 
-      // Rollback succeeds when only legacy rows exist (no retained inputs) and preserves them.
-      await f.down(suffix);
+      // The fixture helper refuses rollback on populated tables. Exercise this
+      // data-bearing rollback directly as the migration owner, and keep history
+      // in sync so fixture.up() can reapply 0074 below.
+      const down = await readFile(
+        new URL('../migrations/0074_quote_inputs.down.sql', import.meta.url),
+        'utf8',
+      );
+      const rollbackOwner = await f.worker.connect();
+      try {
+        await rollbackOwner.query('BEGIN');
+        await rollbackOwner.query(`SET LOCAL search_path TO "${f.schema}", pg_catalog`);
+        await rollbackOwner.query(down);
+        await rollbackOwner.query(
+          `DELETE FROM "${f.schema}".schema_migrations WHERE version = '0074'`,
+        );
+        await rollbackOwner.query('COMMIT');
+      } catch (error) {
+        await rollbackOwner.query('ROLLBACK');
+        throw error;
+      } finally {
+        rollbackOwner.release();
+      }
       expect(await f.catalog()).toEqual(prior);
       await f.up();
       expect(await f.catalog()).toEqual(applied);
@@ -308,10 +328,6 @@ describe.runIf(enabled)('review unit quote inputs on PostgreSQL', () => {
       }
 
       // Rollback refuses to discard retained inputs across all tenants.
-      const down = await readFile(
-        new URL('../migrations/0074_quote_inputs.down.sql', import.meta.url),
-        'utf8',
-      );
       const owner = await f.worker.connect();
       try {
         await owner.query('BEGIN');

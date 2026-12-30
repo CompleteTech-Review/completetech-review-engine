@@ -315,6 +315,11 @@
       "version": "0073",
       "name": "0073_model_fallback_lists.sql",
       "checksum": "775f5dd2552bb98a25a3f622062f7cc0082ffc9a5701805a5128ece14f6ebd52"
+    },
+    {
+      "version": "0074",
+      "name": "0074_quote_inputs.sql",
+      "checksum": "a6fa600688e10db91065de0080996830466869eb65f5bf0c04b8702cdd10ba99"
     }
   ],
   "catalog": [
