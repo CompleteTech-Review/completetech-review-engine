@@ -48,3 +48,11 @@ export {
   type TenantDiagnostic,
   type TenantDiagnosticFilter,
 } from './tenant-diagnostics.js';
+export {
+  projectTenantDiagnosticHistory,
+  type DiagnosticInventoryCoverage,
+  type DiagnosticOccurrence,
+  type DeliveryDiagnosticHistory,
+  type RunDiagnosticHistory,
+  type TenantDiagnosticHistory,
+} from './tenant-diagnostic-history.js';
