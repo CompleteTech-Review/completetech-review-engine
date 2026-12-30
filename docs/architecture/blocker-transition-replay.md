@@ -15,13 +15,13 @@ the approved manifest.
 
 ## Fixture topology
 
-| Key      | Issue | Role                               | Blockers             | Manual label kept |
-| -------- | ----- | ---------------------------------- | -------------------- | ----------------- |
-| `CTR-B1` | #100  | Shared blocker                     | none                 | —                 |
-| `CTR-B2` | #101  | Second blocker (one dependent)     | none                 | —                 |
-| `CTR-D1` | #201  | Dependent of shared blocker only   | `CTR-B1`             | `triage:manual`   |
-| `CTR-D2` | #202  | Dependent of both blockers         | `CTR-B1`, `CTR-B2`   | `handoff:owner`   |
-| `CTR-U1` | #300  | Unrelated unblocked issue          | none                 | `review:keep`     |
+| Key      | Issue | Role                             | Blockers           | Manual label kept |
+| -------- | ----- | -------------------------------- | ------------------ | ----------------- |
+| `CTR-B1` | #100  | Shared blocker                   | none               | —                 |
+| `CTR-B2` | #101  | Second blocker (one dependent)   | none               | —                 |
+| `CTR-D1` | #201  | Dependent of shared blocker only | `CTR-B1`           | `triage:manual`   |
+| `CTR-D2` | #202  | Dependent of both blockers       | `CTR-B1`, `CTR-B2` | `handoff:owner`   |
+| `CTR-U1` | #300  | Unrelated unblocked issue        | none               | `review:keep`     |
 
 ## Observed transitions
 
