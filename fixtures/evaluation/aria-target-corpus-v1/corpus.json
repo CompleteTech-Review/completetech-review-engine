@@ -1,0 +1,224 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-revision",
+      "documents": [
+        {
+          "id": "seeded-page",
+          "complete": true,
+          "dynamicContent": false,
+          "nodes": [
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 20, "column": 7 },
+              "treeScope": "component-a",
+              "ariaLabelledby": "label-a label-b",
+              "ariaDescribedby": "help details"
+            },
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 21 },
+              "treeScope": "component-a",
+              "id": "label-a"
+            },
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 22 },
+              "treeScope": "component-a",
+              "id": "help"
+            },
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 23 },
+              "treeScope": "component-a",
+              "id": "details"
+            },
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 24 },
+              "treeScope": "component-a",
+              "id": "details"
+            },
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 40, "column": 7 },
+              "treeScope": "component-b",
+              "ariaLabelledby": "label-b",
+              "ariaDescribedby": "details"
+            },
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 41 },
+              "treeScope": "component-b",
+              "id": "label-b"
+            },
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 42 },
+              "treeScope": "component-b",
+              "id": "details"
+            }
+          ]
+        },
+        {
+          "id": "seeded-dynamic",
+          "complete": true,
+          "dynamicContent": true,
+          "nodes": [
+            {
+              "location": { "path": "src/components/lazy.tsx", "line": 8 },
+              "treeScope": "root",
+              "ariaLabelledby": "loaded-later"
+            }
+          ]
+        },
+        {
+          "id": "seeded-partial",
+          "complete": false,
+          "dynamicContent": false,
+          "nodes": [
+            {
+              "location": { "path": "src/components/partial.tsx", "line": 12 },
+              "treeScope": "root",
+              "ariaDescribedby": "outside-snapshot"
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "document": "seeded-page",
+          "treeScope": "component-a",
+          "attribute": "aria-labelledby",
+          "token": "label-b",
+          "location": { "path": "src/components/repeated.tsx", "line": 20, "column": 7 }
+        },
+        {
+          "document": "seeded-page",
+          "treeScope": "component-a",
+          "attribute": "aria-describedby",
+          "token": "details",
+          "location": { "path": "src/components/repeated.tsx", "line": 20, "column": 7 }
+        }
+      ]
+    },
+    {
+      "id": "corrected-revision",
+      "documents": [
+        {
+          "id": "corrected-page",
+          "complete": true,
+          "dynamicContent": false,
+          "nodes": [
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 20, "column": 7 },
+              "treeScope": "component-a",
+              "ariaLabelledby": "label-a label-b",
+              "ariaDescribedby": "help details"
+            },
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 21 },
+              "treeScope": "component-a",
+              "id": "label-a"
+            },
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 22 },
+              "treeScope": "component-a",
+              "id": "label-b"
+            },
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 23 },
+              "treeScope": "component-a",
+              "id": "help"
+            },
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 24 },
+              "treeScope": "component-a",
+              "id": "details"
+            },
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 40, "column": 7 },
+              "treeScope": "component-b",
+              "ariaLabelledby": "label-b",
+              "ariaDescribedby": "details"
+            },
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 41 },
+              "treeScope": "component-b",
+              "id": "label-b"
+            },
+            {
+              "location": { "path": "src/components/repeated.tsx", "line": 42 },
+              "treeScope": "component-b",
+              "id": "details"
+            }
+          ]
+        },
+        {
+          "id": "corrected-dynamic",
+          "complete": true,
+          "dynamicContent": true,
+          "nodes": [
+            {
+              "location": { "path": "src/components/lazy.tsx", "line": 8 },
+              "treeScope": "root",
+              "ariaLabelledby": "loaded-later"
+            }
+          ]
+        },
+        {
+          "id": "corrected-partial",
+          "complete": false,
+          "dynamicContent": false,
+          "nodes": [
+            {
+              "location": { "path": "src/components/partial.tsx", "line": 12 },
+              "treeScope": "root",
+              "ariaDescribedby": "outside-snapshot"
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "independent-clean-copy-change",
+      "documents": [
+        {
+          "id": "clean-copy",
+          "complete": true,
+          "dynamicContent": false,
+          "nodes": [
+            {
+              "location": { "path": "src/components/copy.tsx", "line": 5 },
+              "treeScope": "root",
+              "id": "copy-title"
+            },
+            {
+              "location": { "path": "src/components/copy.tsx", "line": 6 },
+              "treeScope": "root",
+              "ariaLabelledby": "copy-title"
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "independent-clean-layout-change",
+      "documents": [
+        {
+          "id": "clean-layout",
+          "complete": true,
+          "dynamicContent": false,
+          "nodes": [
+            {
+              "location": { "path": "src/layout/panel.tsx", "line": 9 },
+              "treeScope": "panel",
+              "id": "panel-heading"
+            },
+            {
+              "location": { "path": "src/layout/panel.tsx", "line": 10 },
+              "treeScope": "panel",
+              "ariaLabelledby": "panel-heading"
+            }
+          ]
+        }
+      ],
+      "expected": []
+    }
+  ]
+}
