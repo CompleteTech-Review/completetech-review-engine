@@ -286,3 +286,11 @@ export {
   type WorkflowModelStepInput,
 } from './workflow-model-step.js';
 export { transformWorkflowContext } from './workflow-transform.js';
+export {
+  recheckStaleReviewDismissals,
+  type AuthorizedStaleReviewBinding,
+  type StaleReviewRecheckInput,
+  type StaleReviewRecheckObservation,
+  type StaleReviewRecheckResult,
+  type StaleReviewObservationReader,
+} from './stale-review-recheck.js';
