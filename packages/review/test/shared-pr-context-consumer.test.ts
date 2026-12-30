@@ -1,5 +1,19 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+const observerPause = vi.hoisted(() => ({
+  entered: null as (() => void) | null,
+  release: null as (() => void) | null,
+}));
+vi.mock('../src/symbol-file-observer.js', () => ({
+  SymbolFileError: class SymbolFileError extends Error {},
+  observeSymbolFile: async () => {
+    observerPause.entered?.();
+    await new Promise<void>((resolve) => {
+      observerPause.release = resolve;
+    });
+    return { symbols: [] };
+  },
+}));
 import {
   consumeSharedPrContext,
   type TrustedSharedContextRequirementsLoader,
@@ -287,6 +301,73 @@ describe('trusted shared context consumer', () => {
       expect(loader.load).toHaveBeenCalledTimes(1);
     });
 
+    it('snapshots requirement items before symbol observation and reauthorizes replay', async () => {
+      const source = JSON.parse(document);
+      const fileContent = 'export {};';
+      const fileSha = createHash('sha1')
+        .update(`blob ${Buffer.byteLength(fileContent)}\0`)
+        .update(fileContent)
+        .digest('hex');
+      source.files = [
+        {
+          filename: 'src/example.ts',
+          status: 'added',
+          sha: fileSha,
+          additions: 1,
+          deletions: 0,
+          changes: 1,
+          content: fileContent,
+        },
+      ];
+      const updated = JSON.stringify(source);
+      const reader = {
+        read: vi.fn(async () => ({
+          binding,
+          capture: {
+            ...admittedCapture,
+            document: updated,
+            contentHash: createHash('sha256').update(updated).digest('hex'),
+          },
+        })),
+      };
+      const originalItems = [
+        { id: 'REQ-1', text: 'Initial requirement.' },
+        { id: 'REQ-2', text: 'Second initial requirement.' },
+      ];
+      const loader: TrustedSharedContextRequirementsLoader = {
+        load: vi.fn(async () => completeSection({ items: originalItems })),
+      };
+      const repo = repository();
+      let entered!: () => void;
+      const observing = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      observerPause.entered = entered;
+      const firstPending = consumeSharedPrContext(reader, repo, request, undefined, loader);
+      await observing;
+      originalItems[0]!.text = 'Changed while observing.';
+      originalItems[1] = { id: 'REQ-3', text: 'Replacement item.' };
+      observerPause.release?.();
+      const first = await firstPending;
+      observerPause.entered = null;
+      observerPause.release = null;
+
+      const expectedItems = [
+        { id: 'REQ-1', text: 'Initial requirement.' },
+        { id: 'REQ-2', text: 'Second initial requirement.' },
+      ];
+      const body = JSON.parse(first.encodedContext.split('\n').slice(1).join('\n'));
+      expect(body.auxiliary.requirements.items).toEqual(expectedItems);
+      expect(first.contextHash).toBe(
+        createHash('sha256').update(first.encodedContext, 'utf8').digest('hex'),
+      );
+
+      const second = await consumeSharedPrContext(reader, repo, request, undefined, loader);
+      expect(second).toEqual(first);
+      expect(reader.read).toHaveBeenCalledTimes(2);
+      expect(loader.load).toHaveBeenCalledTimes(1);
+    });
+
     it('never invokes the loader when capture authorization fails or binding mismatches', async () => {
       const denied = new Error('capture access denied');
       const reader = { read: vi.fn(async () => ({ binding, capture: admittedCapture })) };
@@ -365,6 +446,21 @@ describe('trusted shared context consumer', () => {
       ['extra key on complete', completeSection({ extra: true })],
       ['extra key on unknown', { ...sectionBinding, status: 'unknown', items: [] }],
       ['non-array items', completeSection({ items: 'bad' })],
+      [
+        'unexpected item field',
+        completeSection({ items: [{ id: 'REQ-1', text: 'One.', extra: true }] }),
+      ],
+      ['blank item id', completeSection({ items: [{ id: ' ', text: 'One.' }] })],
+      [
+        'oversized item text',
+        completeSection({ items: [{ id: 'REQ-1', text: 'x'.repeat(16385) }] }),
+      ],
+      [
+        'sparse items',
+        completeSection({
+          items: Object.assign(new Array(1), { 1: { id: 'REQ-1', text: 'One.' } }),
+        }),
+      ],
       [
         'duplicate item id',
         completeSection({
