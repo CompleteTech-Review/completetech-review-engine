@@ -43,6 +43,7 @@ export function startDeliverySchedule(input: DeliveryScheduleInput): () => Promi
         sink: input.sink,
         readHistory: (requested, deliveryId) => input.readHistory(requested, deliveryId),
         claimAndRedrive: (requested, deliveryId) => input.claimAndRedrive(requested, deliveryId),
+        ...(input.notifyAlert ? { notifyAlert: input.notifyAlert } : {}),
         baseDelayMs: input.baseDelayMs,
         maxDelayMs: input.maxDelayMs,
       });

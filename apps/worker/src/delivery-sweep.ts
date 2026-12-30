@@ -11,6 +11,12 @@ export interface DeliveryHistory {
   unresolvedRequestIds: readonly string[];
 }
 
+export interface DeliveryAlert {
+  app: App;
+  deliveryId: number;
+  failureCount: number;
+}
+
 export interface DeliverySweepInput {
   list: DeliveryLister;
   sink: DeliveryStatusSink;
@@ -18,6 +24,8 @@ export interface DeliverySweepInput {
   readHistory(app: App, deliveryId: number): Promise<DeliveryHistory | null>;
   /** Atomically revalidate eligibility, record a claim before dispatch, and deduplicate concurrent requests. */
   claimAndRedrive(app: App, deliveryId: number): Promise<'accepted' | 'unavailable'>;
+  /** Receives bounded facts for an alert condition; failures do not change alert counts. */
+  notifyAlert?(alert: DeliveryAlert): Promise<void> | void;
   now: number;
   baseDelayMs: number;
   maxDelayMs: number;
@@ -61,7 +69,18 @@ export async function sweepDeliveries(input: DeliverySweepInput): Promise<Delive
           baseDelayMs: input.baseDelayMs,
           maxDelayMs: input.maxDelayMs,
         });
-        if (decision.alert) totals.alertConditions++;
+        if (decision.alert) {
+          totals.alertConditions++;
+          try {
+            await input.notifyAlert?.({
+              app: decision.app,
+              deliveryId: decision.deliveryId,
+              failureCount: decision.failureCount,
+            });
+          } catch {
+            // Notification failure must not suppress redrive or later deliveries.
+          }
+        }
         if (decision.kind === 'unresolved') totals.unavailableWork++;
         if (decision.kind === 'retry') {
           const result = await input.claimAndRedrive(app, deliveryId);
