@@ -1,6 +1,9 @@
 import {
   replayWorkflowGraph,
+  deriveWorkflowState,
   WorkflowDocumentSchema,
+  SpecialistResultStatusSchema,
+  type AgentDecision,
   type WorkflowCompletionLedger,
   type WorkflowDocument,
   type WorkflowNode,
@@ -8,6 +11,20 @@ import {
 
 type OtherNode = Exclude<WorkflowNode, { type: 'trigger' | 'routing' }>;
 type Dependencies = Readonly<Record<string, unknown>>;
+export interface WorkflowFinishInput {
+  /** Trusted, authoritative roster of mandatory specialist identities. */
+  requiredSpecialists: readonly string[];
+  /** Trusted product decision produced by the existing decision policy. */
+  decision: AgentDecision;
+  /** Explicit mapping from a direct predecessor node output to a specialist identity. */
+  specialistOutputs: readonly {
+    nodeId: string;
+    agentId: string;
+    required?: boolean;
+  }[];
+  humanReviewRequested?: boolean;
+  hasNotes?: boolean;
+}
 export type WorkflowNodeHandlers = {
   [K in OtherNode['type']]?: (input: {
     node: Extract<OtherNode, { type: K }>;
@@ -34,6 +51,8 @@ export interface WorkflowNodeDispatchInput {
   copyOutput: (value: unknown) => unknown;
   router?: WorkflowRouter;
   handlers?: WorkflowNodeHandlers;
+  /** Opt in to deriving product state when dispatching a finish node. */
+  finish?: WorkflowFinishInput;
 }
 type RecordEntry = WorkflowCompletionLedger['records'][number];
 export type WorkflowNodeDispatchResult =
@@ -64,6 +83,66 @@ export async function dispatchWorkflowNode(
     const router = input.router;
     if (!router) return { kind: 'unavailable', nodeId: node.id, nodeType: node.type };
     run = () => router({ preset: node.config.preset, dependencies });
+  } else if (node.type === 'finish' && input.finish !== undefined) {
+    const finish = input.finish;
+    run = () => {
+      const required = new Set<string>();
+      for (const agentId of finish.requiredSpecialists) {
+        if (typeof agentId !== 'string' || agentId.length === 0 || required.has(agentId)) {
+          throw new Error('Invalid required specialist roster');
+        }
+        required.add(agentId);
+      }
+      const mappedNodes = new Set<string>();
+      const mappedAgents = new Set<string>();
+      const specialists: {
+        agentId: string;
+        required: boolean;
+        status: 'completed' | 'failed' | 'missing' | 'skipped';
+      }[] = [];
+      for (const mapping of finish.specialistOutputs) {
+        if (
+          !node.dependsOn.includes(mapping.nodeId) ||
+          mappedNodes.has(mapping.nodeId) ||
+          mappedAgents.has(mapping.agentId)
+        ) {
+          throw new Error('Invalid specialist output mapping');
+        }
+        const isRequired = required.has(mapping.agentId);
+        if (mapping.required !== undefined && mapping.required !== isRequired) {
+          throw new Error('Specialist mapping conflicts with required roster');
+        }
+        mappedNodes.add(mapping.nodeId);
+        mappedAgents.add(mapping.agentId);
+        if (!Object.hasOwn(dependencies, mapping.nodeId)) {
+          specialists.push({ agentId: mapping.agentId, required: isRequired, status: 'missing' });
+          continue;
+        }
+        const value = dependencies[mapping.nodeId];
+        if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+          throw new Error('Invalid specialist result output');
+        }
+        const result = value as Record<string, unknown>;
+        if (
+          result.agentId !== mapping.agentId ||
+          !SpecialistResultStatusSchema.safeParse(result.status).success
+        ) {
+          throw new Error('Specialist result identity or status mismatch');
+        }
+        specialists.push({
+          agentId: mapping.agentId,
+          required: isRequired,
+          status: result.status as (typeof specialists)[number]['status'],
+        });
+      }
+      return deriveWorkflowState({
+        decision: finish.decision,
+        requiredSpecialists: [...required],
+        specialists,
+        humanReviewRequested: finish.humanReviewRequested,
+        hasNotes: finish.hasNotes,
+      });
+    };
   } else {
     // The discriminant selects the matching handler; the public mapped type enforces each pairing.
     const handler = input.handlers?.[node.type] as
@@ -75,6 +154,15 @@ export async function dispatchWorkflowNode(
   for (const id of node.dependsOn) {
     if (!Object.hasOwn(input.outputs, id)) throw new Error('Missing dependency output');
     dependencies[id] = input.copyOutput(input.outputs[id]);
+  }
+  if (node.type === 'finish' && input.finish !== undefined) {
+    const output = run();
+    return {
+      kind: 'executed',
+      record: { nodeId, status: 'succeeded' },
+      outcome: 'succeeded',
+      output,
+    };
   }
   try {
     const output = await run();
