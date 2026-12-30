@@ -83,8 +83,21 @@ export class SynchronizeRecoveryCoordinator {
   async recover(
     reschedule: (timer: SynchronizeState) => void | Promise<void>,
   ): Promise<SynchronizeState[]> {
-    const pending = (await this.store.listStates()).filter((state) => !state.released);
-    for (const timer of pending) await reschedule(structuredClone(timer));
+    const pending = (await this.store.listStates())
+      .filter((state) => !state.released)
+      .map((state) => structuredClone(state));
+    const failures: unknown[] = [];
+    for (const timer of pending) {
+      try {
+        await reschedule(structuredClone(timer));
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length === 1) throw failures[0];
+    if (failures.length > 1) {
+      throw new AggregateError(failures, 'One or more synchronize timers failed to reschedule');
+    }
     return pending.map((state) => structuredClone(state));
   }
 
