@@ -27,8 +27,12 @@ const input = (
 
 describe('ICU rich text parity', () => {
   it('allows translated text, sibling reordering, and repeated matching tags', () => {
-    const source = [obs('m', [{ id: 'b' }, { id: 'em' }, { id: 'em' }])];
-    const target = [obs('m', [{ id: 'em' }, { id: 'b' }, { id: 'em' }], targetLoc)];
+    const source = [
+      obs('m', [{ id: 'b' }, { id: 'em', children: [{ id: 'strong' }] }, { id: 'em' }]),
+    ];
+    const target = [
+      obs('m', [{ id: 'em' }, { id: 'b' }, { id: 'em', children: [{ id: 'strong' }] }], targetLoc),
+    ];
     expect(compareIcuRichTextParity(input(source, target)).diagnostics).toEqual([]);
   });
 

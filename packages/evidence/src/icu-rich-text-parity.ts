@@ -212,9 +212,18 @@ function compareLists(
   parentPath: readonly string[],
   append: (d: IcuRichTextDiagnostic) => void,
 ): void {
+  const canonicalTag = (tag: IcuRichTextTag): string =>
+    JSON.stringify([
+      tag.id,
+      (tag.children ?? []).map(canonicalTag).sort(cmp),
+      (tag.branches ?? [])
+        .map((branch) => [branch.selector, branch.tags.map(canonicalTag).sort(cmp)] as const)
+        .sort(([a], [b]) => cmp(a, b)),
+    ]);
   const group = (tags: readonly IcuRichTextTag[]) => {
     const map = new Map<string, IcuRichTextTag[]>();
     for (const tag of tags) map.set(tag.id, [...(map.get(tag.id) ?? []), tag]);
+    for (const values of map.values()) values.sort((a, b) => cmp(canonicalTag(a), canonicalTag(b)));
     return map;
   };
   const left = group(source);
