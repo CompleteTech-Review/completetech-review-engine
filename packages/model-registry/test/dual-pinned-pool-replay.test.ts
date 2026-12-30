@@ -146,6 +146,10 @@ describe('pinned tier pool dual replay', () => {
       ['deep', 3, 'pool-deep', 7],
       ['verifier', 4, 'pool-verifier', 9],
     ]);
+    (f.stored[0]!.members as { modelId: string; modelVersion: number }[])[1] = {
+      modelId: 'changed-after-readback',
+      modelVersion: 99,
+    };
     f.inventory.clear();
     const selections = designatedSelections(snapshot);
     expect(selections.map(({ tier, modelIdentity }) => [tier, modelIdentity])).toEqual([
