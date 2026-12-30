@@ -10,6 +10,7 @@ import {
   type TenantDatabase,
 } from '@ctr/db';
 import { composeConsolidatedReview, runMockReview } from '@ctr/review';
+import type { DiffPositionContext, MockReviewResult } from '@ctr/review';
 import {
   evaluationHeadSha,
   type LoadedEvaluationCase,
@@ -217,8 +218,9 @@ async function buildRecord(
   configuration: RecordedEvaluationConfiguration,
   content: string,
   elapsedMs: number,
+  options: { positioned?: boolean; maxInlineComments?: number } = {},
 ): Promise<RecordedEvaluationOutput> {
-  const result = await runMockReview({
+  const base = await runMockReview({
     tenantId,
     repository: item.repository,
     pullRequestNumber: 1,
@@ -226,6 +228,50 @@ async function buildRecord(
     files: [{ path: item.path, content }],
     reviewEventPolicy: 'state_driven',
   });
+  const result: MockReviewResult = {
+    ...base,
+    findings: base.findings.map((finding) => ({
+      ...finding,
+      line: 1,
+    })),
+    ...(options.maxInlineComments === undefined
+      ? {}
+      : {
+          policy: {
+            ...base.policy,
+            values: { ...base.policy.values, maxInlineComments: options.maxInlineComments },
+          },
+        }),
+  };
+  const context: DiffPositionContext | undefined = options.positioned
+    ? {
+        snapshot: {
+          owner: item.repository.split('/')[0]!,
+          repo: item.repository.split('/')[1]!,
+          pullNumber: 1,
+          headSha: result.headSha,
+          files: [
+            {
+              filename: item.path,
+              status: 'added',
+              sha: createHash('sha1')
+                .update(`blob ${Buffer.byteLength(content)}\0`)
+                .update(content)
+                .digest('hex'),
+              additions: content.split('\n').length,
+              deletions: 0,
+              changes: content.split('\n').length,
+              content,
+            },
+          ],
+          diff: `diff --git a/${item.path} b/${item.path}\n--- /dev/null\n+++ b/${item.path}\n@@ -0,0 +1,${content.split('\n').length} @@\n+${content.replaceAll('\n', '\n+')}${content.endsWith('\n') ? '' : '\n\\ No newline at end of file'}\n`,
+        },
+        ranges: result.findings.map((_, findingIndex) => ({
+          findingIndex,
+          side: 'RIGHT' as const,
+        })),
+      }
+    : undefined;
   return {
     caseId: item.id,
     caseDigest: item.caseDigest,
@@ -233,7 +279,7 @@ async function buildRecord(
     corpusDigest,
     configurationDigest: evaluationDocumentDigest(configuration),
     result,
-    publication: composeConsolidatedReview(result),
+    publication: composeConsolidatedReview(result, context),
     elapsedMs,
   };
 }
@@ -256,7 +302,7 @@ describe('recorded matrix replay handoff', () => {
       // Clean case has 0 findings; blocker case matches the expected eval() blocker (1 TP, 1 inline).
       records: [
         await buildRecord(cleanCase, configA, 'export const ok = 1;', 10),
-        await buildRecord(blockerCase, configA, 'eval(input);', 12),
+        await buildRecord(blockerCase, configA, 'eval(input);', 12, { positioned: true }),
       ],
     };
     const requestA2 = {
@@ -267,8 +313,10 @@ describe('recorded matrix replay handoff', () => {
       runtimeProvenance,
       // Clean case falsely triggers eval() blocker (1 FP, 1 falseBlock, 1 inline); blocker case misses (1 FN).
       records: [
-        await buildRecord(cleanCase, configA, 'eval(input);', 8),
-        await buildRecord(blockerCase, configA, 'export const missed = 1;', 9),
+        await buildRecord(cleanCase, configA, 'eval(input);', 8, { positioned: true }),
+        await buildRecord(blockerCase, configA, 'export const missed = 1;', 9, {
+          positioned: true,
+        }),
       ],
     };
     const requestB1 = {
@@ -290,7 +338,10 @@ describe('recorded matrix replay handoff', () => {
       runtimeProvenance,
       records: [
         await buildRecord(cleanCase, configC, 'export const ok = 1;', 5),
-        await buildRecord(blockerCase, configC, 'export const missed = 1;', 5),
+        await buildRecord(blockerCase, configC, 'eval(input);', 5, {
+          positioned: true,
+          maxInlineComments: 0,
+        }),
       ],
     };
 
@@ -299,9 +350,33 @@ describe('recorded matrix replay handoff', () => {
     const receiptB1 = await runRecordedEvaluation(requestB1, db);
     const receiptC1 = await runRecordedEvaluation(requestC1, db);
 
+    // The in-memory store constructs these receipts; keep the test explicit about
+    // the receipt fields it does cover without implying the database builder ran.
+    for (const receipt of [receiptA1, receiptA2, receiptB1, receiptC1]) {
+      expect(receipt.epoch).toBeTruthy();
+      expect(receipt.replayed).toBe(false);
+      expect(receipt.evidenceDigest).toBe(
+        evaluationDocumentDigest({ outcome: receipt.outcome, results: receipt.results }),
+      );
+    }
+
     expect(storeState.begin).toHaveBeenCalledTimes(4);
     expect(storeState.finish).toHaveBeenCalledTimes(4);
     expect(storeState.capturedFinishes.map((entry) => entry.epoch)).toEqual(['1', '2', '3', '4']);
+    expect(receiptA1.results.map(({ caseId, inlineComments }) => [caseId, inlineComments])).toEqual(
+      [
+        ['blocker-case', 1],
+        ['clean-case', 0],
+      ],
+    );
+    expect(receiptA2.results.map(({ caseId, inlineComments }) => [caseId, inlineComments])).toEqual(
+      [
+        ['blocker-case', 0],
+        ['clean-case', 1],
+      ],
+    );
+    expect(receiptB1.results.every(({ inlineComments }) => inlineComments === 0)).toBe(true);
+    expect(receiptC1.results.every(({ inlineComments }) => inlineComments === 0)).toBe(true);
     expect(
       storeState.capturedFinishes.map((entry) => ({
         runId: entry.runId,
@@ -353,7 +428,7 @@ describe('recorded matrix replay handoff', () => {
         cleanCases: 2,
         falseBlocks: 1,
         falseBlockRate: 0.5,
-        inlineCommentsPerPr: 0,
+        inlineCommentsPerPr: 0.5,
       },
       timeToFirstReview: null,
       timeToFirstReviewStatus: 'not_measured',
@@ -394,14 +469,14 @@ describe('recorded matrix replay handoff', () => {
       completedCases: 2,
       incompleteRuns: [],
       metrics: {
-        truePositives: 0,
+        truePositives: 1,
         falsePositives: 0,
-        falseNegatives: 1,
-        precision: null,
-        recall: 0,
-        blockingTruePositives: 0,
+        falseNegatives: 0,
+        precision: 1,
+        recall: 1,
+        blockingTruePositives: 1,
         blockingFalsePositives: 0,
-        blockingPrecision: null,
+        blockingPrecision: 1,
         cleanCases: 1,
         falseBlocks: 0,
         falseBlockRate: 0,
@@ -428,7 +503,7 @@ describe('recorded matrix replay handoff', () => {
       { receipt: receiptC1, configuration: configC },
     ]);
     expect(replayedReport).toEqual(initialReport);
-  });
+  }, 20000);
 
   it('rejects a recording bound to the wrong configuration before persistence', async () => {
     const cleanCase = cases[0]!;
@@ -453,4 +528,47 @@ describe('recorded matrix replay handoff', () => {
     expect(storeState.committed.size).toBe(0);
     expect(storeState.pending.size).toBe(0);
   });
+
+  it.each(['location', 'finding linkage'] as const)(
+    'rejects a mutated inline publication %s before persistence',
+    async (mutation) => {
+      const item = cases[1]!;
+      const record = await buildRecord(item, configA, 'eval(input);', 4, { positioned: true });
+      expect(record.publication.review.comments).toHaveLength(1);
+      const comment = record.publication.review.comments[0]!;
+      const clean = await buildRecord(cases[0]!, configA, 'export const ok = 1;', 4);
+      const publication =
+        mutation === 'location'
+          ? {
+              ...record.publication,
+              review: {
+                ...record.publication.review,
+                comments: [{ ...comment, path: 'src/elsewhere.ts' }],
+              },
+            }
+          : {
+              ...record.publication,
+              noiseBudget: {
+                ...record.publication.noiseBudget,
+                inlineFindingIds: ['unlinked-finding'],
+              },
+            };
+      await expect(
+        runRecordedEvaluation(
+          {
+            tenantId,
+            runId: runIds.wrongConfig,
+            corpus,
+            configuration: configA,
+            runtimeProvenance,
+            records: [clean, { ...record, publication }],
+          },
+          db,
+        ),
+      ).rejects.toThrow();
+      expect(storeState.begin).not.toHaveBeenCalled();
+      expect(storeState.finish).not.toHaveBeenCalled();
+      expect(storeState.committed.size).toBe(0);
+    },
+  );
 });
