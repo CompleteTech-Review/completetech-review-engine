@@ -6,6 +6,7 @@ import {
   openInstallationControlDatabase,
   type LifecycleControlObservation,
 } from '../../src/installation-lifecycle.js';
+import { openTenantDatabase } from '../../src/tenant-database.js';
 import { startDisposablePostgres } from './disposable-postgres.js';
 
 /** Entire cluster, login, grants, data and lifecycle belong to this fixture only. */
@@ -19,6 +20,7 @@ export async function startInstallationLifecycleFixture() {
   const organizationId = randomUUID();
   const installationId = randomUUID();
   const stores: ReturnType<typeof openInstallationControlDatabase>[] = [];
+  let tenantDatabase: ReturnType<typeof openTenantDatabase> | undefined;
   let raw: Pool | undefined;
   try {
     await runMigrations(cluster.worker, {
@@ -46,6 +48,33 @@ export async function startInstallationLifecycleFixture() {
       `INSERT INTO "${schema}".installation_control_grants(role_oid,role_name,routing_tenant,organization_id,installation_id,app_namespace,github_app_id) SELECT oid,rolname,$1,$2,$3,'review',201 FROM pg_roles WHERE rolname=$4`,
       [tenantId, organizationId, installationId, role],
     );
+    const servicePassword = randomUUID();
+    await cluster.admin.query(
+      `CREATE ROLE lifecycle_review_service LOGIN PASSWORD '${servicePassword}'`,
+    );
+    await cluster.admin.query(`GRANT USAGE ON SCHEMA "${schema}" TO lifecycle_review_service`);
+    for (const name of ['installations', 'repositories', 'repository_installation_bindings'])
+      await cluster.admin.query(
+        `GRANT SELECT, UPDATE ON "${schema}"."${name}" TO lifecycle_review_service`,
+      );
+    for (const name of ['pull_requests', 'commit_snapshots', 'review_runs'])
+      await cluster.admin.query(
+        `GRANT SELECT, INSERT, UPDATE ON "${schema}"."${name}" TO lifecycle_review_service`,
+      );
+    await cluster.admin.query(
+      `GRANT SELECT, INSERT ON "${schema}"."review_execution_evidence" TO lifecycle_review_service`,
+    );
+    const serviceUrl = new URL('postgresql://localhost/postgres');
+    serviceUrl.username = 'lifecycle_review_service';
+    serviceUrl.password = servicePassword;
+    serviceUrl.searchParams.set('host', String(cluster.worker.options.host));
+    serviceUrl.searchParams.set('port', String(cluster.worker.options.port));
+    tenantDatabase = openTenantDatabase({
+      connectionString: serviceUrl.toString(),
+      schema,
+      maxConnections: 2,
+      transactionTimeoutMs: 30_000,
+    });
     const url = new URL('postgresql://localhost/postgres');
     url.username = role;
     url.password = password;
@@ -85,6 +114,7 @@ export async function startInstallationLifecycleFixture() {
       admin: cluster.admin,
       owner: cluster.worker,
       connectionString,
+      tenantDatabase,
       observation,
       store(overrides: Partial<Parameters<typeof openInstallationControlDatabase>[0]> = {}) {
         const store = openInstallationControlDatabase({ connectionString, schema, ...overrides });
@@ -92,12 +122,14 @@ export async function startInstallationLifecycleFixture() {
         return store;
       },
       async close() {
+        await tenantDatabase?.close();
         await Promise.all(stores.map((store) => store.close()));
         await raw?.end();
         await cluster.close();
       },
     };
   } catch (error) {
+    await tenantDatabase?.close();
     await Promise.all(stores.map((store) => store.close()));
     await raw?.end();
     await cluster.close();

@@ -87,9 +87,12 @@ by this source change. Production dashboards and alert/on-call acceptance remain
 separate work.
 
 Issue #719 is closed in GitHub. That historical disposition does not establish
-production telemetry coverage for this new SDK host. This slice adds API and mock
-CLI instrumentation; worker/publisher instrumentation, external probes, operational
-adoption and production qualification remain acceptance work under #711 and #721.
+production telemetry coverage for this new SDK host. The worker also supports
+opt-in runtime telemetry, disabled by default and configured as described in the
+[worker telemetry operations guide](worker-runtime-telemetry.md). Publisher
+instrumentation, external probes, operational adoption and production qualification
+remain acceptance work under #711 and #721. This does not establish production
+collector connectivity or SLO compliance.
 
 The offline `summarizeFirstReviewCohort` entry point summarizes pre-validated
 run and receipt inputs. It selects admissions in a half-open window and receipts

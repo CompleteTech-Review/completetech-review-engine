@@ -90,28 +90,53 @@ export async function validateTierReadback(
   )
     fail();
 
+  const tenant = input.tenant;
+  const getTierMapping = store.getTierMapping;
+  const mappings: TierMappingReference[] = [];
   const seenTiers = new Set<string>();
   const seenRefs = new Set<string>();
   for (const reference of input.mappings) {
+    if (!reference) fail();
+    const { id, version, tier, poolId, poolVersion } = reference;
     if (
-      !reference ||
-      !validText(reference.id) ||
-      !validVersion(reference.version) ||
-      !validText(reference.tier) ||
-      !validText(reference.poolId) ||
-      !validVersion(reference.poolVersion) ||
-      seenTiers.has(reference.tier)
+      !validText(id) ||
+      !validVersion(version) ||
+      !validText(tier) ||
+      !validText(poolId) ||
+      !validVersion(poolVersion) ||
+      seenTiers.has(tier)
     )
       fail();
-    const refKey = JSON.stringify([reference.id, reference.version]);
+    const refKey = JSON.stringify([id, version]);
     if (seenRefs.has(refKey)) fail();
     seenRefs.add(refKey);
-    seenTiers.add(reference.tier);
+    seenTiers.add(tier);
+    mappings.push({ id, version, tier, poolId, poolVersion });
+  }
+
+  const inventory = new Map<string, TrustedTierModel>();
+  for (const [key, entry] of input.inventory) {
+    if (entry && typeof entry === 'object') {
+      const { modelIdentity, providerFingerprint } = entry;
+      inventory.set(key, { modelIdentity, providerFingerprint });
+    } else {
+      inventory.set(key, entry);
+    }
+  }
+
+  const vendorPairs: IndependentVendorPair[] = [];
+  for (const pair of input.vendorPairs) {
+    if (pair && typeof pair === 'object') {
+      const { first, second } = pair;
+      vendorPairs.push({ first, second });
+    } else {
+      vendorPairs.push(pair);
+    }
   }
 
   const tiers: TierReadbackTier[] = [];
-  for (const reference of input.mappings) {
-    const stored = await store.getTierMapping(input.tenant, {
+  for (const reference of mappings) {
+    const stored = await getTierMapping.call(store, tenant, {
       id: reference.id,
       version: reference.version,
     });
@@ -135,7 +160,7 @@ export async function validateTierReadback(
       const exactKey = tierInventoryKey(member.modelId, member.modelVersion);
       if (seenMembers.has(exactKey)) fail();
       seenMembers.add(exactKey);
-      const trusted = input.inventory.get(exactKey);
+      const trusted = inventory.get(exactKey);
       if (trusted === undefined) throw new TypeError('Invalid tier mapping readback');
       if (
         !validText(trusted.modelIdentity) ||
@@ -168,10 +193,10 @@ export async function validateTierReadback(
         providerFingerprint,
       })),
     })),
-    input.vendorPairs,
+    vendorPairs,
   );
   return Object.freeze({
-    tenant: input.tenant,
+    tenant,
     tiers: Object.freeze(
       tiers.map((tier) =>
         Object.freeze({

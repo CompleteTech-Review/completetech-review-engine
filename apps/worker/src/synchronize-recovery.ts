@@ -63,10 +63,19 @@ export class SynchronizeRecoveryCoordinator {
     now: number,
     quietMs?: number,
   ): Promise<SynchronizeState> {
-    return this.store.transact(scopeOf(observation), (transaction) => {
-      const state = observeSynchronize(transaction.getState(), observation, now, quietMs);
-      transaction.putState(state);
-      return state;
+    const scope = scopeOf(observation);
+    const capturedObservation = structuredClone(observation);
+    const capturedNow = now;
+    const capturedQuietMs = quietMs;
+    return this.store.transact(scope, (transaction) => {
+      const state = observeSynchronize(
+        transaction.getState(),
+        capturedObservation,
+        capturedNow,
+        capturedQuietMs,
+      );
+      transaction.putState(structuredClone(state));
+      return structuredClone(state);
     });
   }
 
@@ -76,23 +85,26 @@ export class SynchronizeRecoveryCoordinator {
   ): Promise<SynchronizeState[]> {
     const pending = (await this.store.listStates()).filter((state) => !state.released);
     for (const timer of pending) await reschedule(structuredClone(timer));
-    return pending;
+    return pending.map((state) => structuredClone(state));
   }
 
   /** Atomically mark a matching release and persist its idempotent run intent. */
   async release(timer: SynchronizeState, now: number): Promise<SynchronizeObservation | undefined> {
-    return this.store.transact(scopeOf(timer.observation), (transaction) => {
+    const scope = scopeOf(timer.observation);
+    const capturedTimer = structuredClone(timer);
+    const capturedNow = now;
+    return this.store.transact(scope, (transaction) => {
       const current = transaction.getState();
       if (!current) return undefined;
-      const result = releaseSynchronize(current, timer, now);
+      const result = releaseSynchronize(current, capturedTimer, capturedNow);
       if (!result.run) return undefined;
-      transaction.putState(result.state);
+      transaction.putState(structuredClone(result.state));
       transaction.insertIntent({
         key: intentKey(result.run),
-        observation: result.run,
-        releasedAt: now,
+        observation: structuredClone(result.run),
+        releasedAt: capturedNow,
       });
-      return result.run;
+      return structuredClone(result.run);
     });
   }
 }
