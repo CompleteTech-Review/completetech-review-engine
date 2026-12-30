@@ -73,6 +73,8 @@ export function correlateScenarioTagTrace(input: {
     throw new Error('Invalid scenario tag trace input');
 
   let observationCount = 0;
+  let expandedTagCount = 0;
+  let scenarioGroupCount = 0;
   let referenceCount = 0;
   const mappings = new Map<string, Map<string, RequirementTraceReference>>();
   for (const mapping of input.tagMappings) {
@@ -145,10 +147,26 @@ export function correlateScenarioTagTrace(input: {
       throw new Error('Invalid scenario tag trace input');
     const ownTags = collectTags(scenario.tags);
     const groups = scenario.examples?.length ? scenario.examples : [undefined];
-    for (const group of groups) {
-      if (group && (!text(group.name, 256) || !locationValid(group.location)))
+    if ((scenarioGroupCount += groups.length) > LIMIT)
+      throw new Error('Invalid scenario tag trace input');
+    const groupTags = groups.map((group) => {
+      if (
+        group !== undefined &&
+        (!group ||
+          typeof group !== 'object' ||
+          typeof group.name !== 'string' ||
+          group.name.length > 256 ||
+          !locationValid(group.location))
+      )
         throw new Error('Invalid scenario tag trace input');
-      const tags = [...inherited, ...ownTags, ...(group ? collectTags(group.tags) : [])];
+      return group === undefined ? [] : collectTags(group.tags);
+    });
+    for (const tags of groupTags) {
+      expandedTagCount += inherited.length + ownTags.length + tags.length;
+      if (expandedTagCount > LIMIT) throw new Error('Invalid scenario tag trace input');
+    }
+    for (const [index, group] of groups.entries()) {
+      const tags = [...inherited, ...ownTags, ...(groupTags[index] ?? [])];
       const refs = new Map<string, RequirementTraceReference>();
       const seenTags = new Set<string>();
       const location = group?.location ?? scenario.location;

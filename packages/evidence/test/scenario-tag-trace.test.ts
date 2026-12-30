@@ -90,6 +90,42 @@ describe('scenario tag trace', () => {
     expect(result.trace.missing.every((entry) => entry.status === 'unknown')).toBe(true);
   });
 
+  it('accepts unnamed Examples groups', () => {
+    const input = feature('features/a.feature', 10);
+    input.rules[0]!.scenarios[0]!.examples![0]!.name = '';
+    expect(() =>
+      correlateScenarioTagTrace({
+        features: [input],
+        tagMappings: mapping,
+        linkedTargets: mapping.flatMap((entry): RequirementTraceReference[] => [
+          ...entry.references,
+        ]),
+        inventoryComplete: true,
+      }),
+    ).not.toThrow();
+  });
+
+  it('rejects excessive expanded inherited tag work', () => {
+    const path = 'features/fanout.feature';
+    const tags = Array.from({ length: 101 }, (_, index) => ({
+      name: `@feature-${index}`,
+      location: { path, line: 1 },
+    }));
+    const scenarios = Array.from({ length: 100 }, (_, index) => ({
+      name: `scenario ${index}`,
+      location: { path, line: index + 2 },
+      tags: [],
+    }));
+    expect(() =>
+      correlateScenarioTagTrace({
+        features: [{ location: { path, line: 1 }, tags, scenarios }],
+        tagMappings: [],
+        linkedTargets: [],
+        inventoryComplete: true,
+      }),
+    ).toThrow('Invalid scenario tag trace input');
+  });
+
   it('rejects oversized and malformed normalized input', () => {
     expect(() =>
       correlateScenarioTagTrace({
