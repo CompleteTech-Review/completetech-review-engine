@@ -92,6 +92,12 @@ def _normalize_issue(raw: Any, number: int, repository: dict) -> dict:
     node_id = raw.get("node_id")
     if not isinstance(node_id, str) or not node_id.strip():
         raise SnapshotUnavailable("REST issue has no valid node identity")
+    state = raw.get("state")
+    if state not in {"open", "closed"}:
+        raise SnapshotUnavailable("REST issue has no valid state")
+    title = raw.get("title")
+    if not isinstance(title, str) or not title.strip():
+        raise SnapshotUnavailable("REST issue has no valid title")
     repo = raw.get("repository") or {}
     owner = repo.get("owner") or {}
     if repo.get("id") != repository.get("id") or owner.get("login") != repository.get("owner") or repo.get("name") != repository.get("name"):
@@ -104,8 +110,8 @@ def _normalize_issue(raw: Any, number: int, repository: dict) -> dict:
     if not isinstance(labels, list):
         raise SnapshotUnavailable("REST issue labels are malformed")
     return {
-        "number": number, "node_id": node_id, "state": raw.get("state"),
-        "title": raw.get("title"), "body": raw.get("body"),
+        "number": number, "node_id": node_id, "state": state,
+        "title": title, "body": raw.get("body"),
         "labels": sorted(label["name"] for label in labels if isinstance(label, dict) and isinstance(label.get("name"), str)),
         "milestone": milestone.get("title") if isinstance(milestone, dict) else None,
         "key": keys[0] if keys else None,

@@ -203,6 +203,46 @@ class ReconcilerSnapshotTests(unittest.TestCase):
         self.assertEqual(result["snapshot"]["acceptance"], "unknown")
         self.assertIn(10, gh.issue_reads)
 
+    def test_target_issue_requires_valid_state(self):
+        for invalid in ("omitted", None, "merged", "", 17):
+            with self.subTest(state=invalid):
+                gh = FakeGitHub()
+                if invalid == "omitted":
+                    del gh.issues[10]["state"]
+                else:
+                    gh.issues[10]["state"] = invalid
+                result = read_snapshot(**gh.args())
+                self.assertFalse(result["available"])
+                self.assertIsNone(result["snapshot"])
+                self.assertIn("state", result["reason"])
+
+    def test_blocker_requires_valid_state(self):
+        for invalid in ("omitted", None, "merged", "", 17):
+            with self.subTest(state=invalid):
+                gh = FakeGitHub()
+                if invalid == "omitted":
+                    del gh.issues[11]["state"]
+                else:
+                    gh.issues[11]["state"] = invalid
+                result = read_snapshot(**gh.args())
+                self.assertFalse(result["available"])
+                self.assertIsNone(result["snapshot"])
+                self.assertIn("state", result["reason"])
+
+    def test_target_and_blocker_require_nonblank_string_titles(self):
+        for issue_number in (10, 11):
+            for invalid in ("omitted", None, "", "  ", 17):
+                with self.subTest(issue_number=issue_number, title=invalid):
+                    gh = FakeGitHub()
+                    if invalid == "omitted":
+                        del gh.issues[issue_number]["title"]
+                    else:
+                        gh.issues[issue_number]["title"] = invalid
+                    result = read_snapshot(**gh.args())
+                    self.assertFalse(result["available"])
+                    self.assertIsNone(result["snapshot"])
+                    self.assertIn("title", result["reason"])
+
     def test_blocker_is_reread_on_each_call(self):
         gh = FakeGitHub()
         first = read_snapshot(**gh.args())
