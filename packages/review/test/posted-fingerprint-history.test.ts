@@ -105,6 +105,77 @@ it('excludes summary, planned, and definitively failed observations', () => {
   });
 });
 
+it('preserves opaque nonblank identity values exactly', () => {
+  const result = projectPostedFingerprintHistory({
+    ...scope,
+    tenantId: ' tenant ',
+    repository: ' Sample/Repo ',
+    algorithm: ' ctr-finding/v2 ',
+    anchorCodec: ' typescript-5.9.3/ast-v1 ',
+    complete: true,
+    observations: [
+      observation({
+        tenantId: ' tenant ',
+        repository: ' sample/repo ',
+        algorithm: ' ctr-finding/v2 ',
+        anchorCodec: ' typescript-5.9.3/ast-v1 ',
+        receiptId: ' receipt-1 ',
+        fingerprint: ' old-fingerprint ',
+      }),
+    ],
+  });
+  expect(result).toEqual({
+    status: 'projected',
+    history: {
+      tenantId: ' tenant ',
+      repository: ' Sample/Repo ',
+      pullRequestNumber: scope.pullRequestNumber,
+      fingerprintIdentity: {
+        algorithm: ' ctr-finding/v2 ',
+        anchorCodec: ' typescript-5.9.3/ast-v1 ',
+      },
+      fingerprints: [' old-fingerprint '],
+    },
+  });
+});
+
+it('blocks whitespace-only batch and observation identities without partial history in either order', () => {
+  const valid = observation({ receiptId: 'valid', fingerprint: 'valid-fingerprint' });
+  const invalidReceipt = observation({ receiptId: ' \t ' });
+  const invalidFingerprint = observation({ fingerprint: '\n ' });
+
+  for (const observations of [
+    [valid, invalidReceipt],
+    [invalidReceipt, valid],
+    [valid, invalidFingerprint],
+    [invalidFingerprint, valid],
+    [valid, observation({ receiptId: 'summary-blank', fingerprint: ' ', placement: 'summary' })],
+    [
+      valid,
+      observation({ receiptId: ' ', fingerprint: 'summary-fingerprint', placement: 'summary' }),
+    ],
+    [observation({ receiptId: 'failed-blank', fingerprint: '\t', outcome: 'failed' }), valid],
+    [observation({ receiptId: '\n', fingerprint: 'failed-fingerprint', outcome: 'failed' }), valid],
+  ]) {
+    expect(projectPostedFingerprintHistory({ ...scope, complete: true, observations })).toEqual({
+      status: 'blocked',
+      reason: 'invalid',
+    });
+  }
+
+  for (const field of ['tenantId', 'repository', 'algorithm', 'anchorCodec'] as const) {
+    const blankScope = { ...scope, [field]: ' \n ' };
+    const matchedObservation = observation({ [field]: blankScope[field] });
+    expect(
+      projectPostedFingerprintHistory({
+        ...blankScope,
+        complete: true,
+        observations: [matchedObservation],
+      }),
+    ).toEqual({ status: 'blocked', reason: 'invalid' });
+  }
+});
+
 it('blocks incomplete, ambiguous, mismatched, and conflicting receipt batches', () => {
   const base = { ...scope, complete: true, observations: [observation()] };
   expect(projectPostedFingerprintHistory({ ...base, complete: false })).toEqual({
