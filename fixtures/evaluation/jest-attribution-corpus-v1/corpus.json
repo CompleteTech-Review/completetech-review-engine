@@ -1,0 +1,503 @@
+{
+  "version": 1,
+  "description": "Fictional Jest JSON reports and trusted finding associations for offline FrontendForge attribution evaluation. Expected labels are authored independently of normalizer output.",
+  "cases": [
+    {
+      "id": "duplicate-title-two-files",
+      "outcome": "scored",
+      "provenance": {
+        "reportId": "jest-duplicate-title",
+        "expectedScope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "repositoryRoot": "/repo",
+        "tier": 1,
+        "toolVersion": "30.0.0"
+      },
+      "report": {
+        "success": false,
+        "numTotalTests": 2,
+        "numPassedTests": 0,
+        "numFailedTests": 2,
+        "numPendingTests": 0,
+        "numTodoTests": 0,
+        "numTotalTestSuites": 2,
+        "numFailedTestSuites": 2,
+        "numPassedTestSuites": 0,
+        "numPendingTestSuites": 0,
+        "testResults": [
+          {
+            "name": "/repo/src/checkout/button.test.tsx",
+            "status": "failed",
+            "assertionResults": [
+              {
+                "ancestorTitles": ["Button"],
+                "title": "renders accessible label",
+                "fullName": "Button renders accessible label",
+                "status": "failed",
+                "failureMessages": ["Expected aria-label to be present on checkout button"]
+              }
+            ]
+          },
+          {
+            "name": "/repo/src/settings/button.test.tsx",
+            "status": "failed",
+            "assertionResults": [
+              {
+                "ancestorTitles": ["Button"],
+                "title": "renders accessible label",
+                "fullName": "Button renders accessible label",
+                "status": "failed",
+                "failureMessages": ["Expected aria-label to be present on settings button"]
+              }
+            ]
+          }
+        ]
+      },
+      "associations": [
+        { "testCaseIndex": 0, "findingId": "finding-checkout-label" },
+        { "testCaseIndex": 1, "findingId": "finding-settings-label" }
+      ],
+      "expected": [
+        {
+          "findingId": "finding-checkout-label",
+          "reportId": "jest-duplicate-title",
+          "testCaseIndex": 0,
+          "path": "src/checkout/button.test.tsx",
+          "name": "Button renders accessible label"
+        },
+        {
+          "findingId": "finding-settings-label",
+          "reportId": "jest-duplicate-title",
+          "testCaseIndex": 1,
+          "path": "src/settings/button.test.tsx",
+          "name": "Button renders accessible label"
+        }
+      ]
+    },
+    {
+      "id": "parameterized-failures",
+      "outcome": "scored",
+      "provenance": {
+        "reportId": "jest-parameterized",
+        "expectedScope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "repositoryRoot": "/repo",
+        "tier": 1,
+        "toolVersion": "30.0.0"
+      },
+      "report": {
+        "success": false,
+        "numTotalTests": 3,
+        "numPassedTests": 1,
+        "numFailedTests": 2,
+        "numPendingTests": 0,
+        "numTodoTests": 0,
+        "numTotalTestSuites": 1,
+        "numFailedTestSuites": 1,
+        "numPassedTestSuites": 0,
+        "numPendingTestSuites": 0,
+        "testResults": [
+          {
+            "name": "/repo/src/forms/email-input.test.tsx",
+            "status": "failed",
+            "assertionResults": [
+              {
+                "ancestorTitles": ["EmailInput"],
+                "title": "rejects invalid input (empty)",
+                "fullName": "EmailInput rejects invalid input (empty)",
+                "status": "failed",
+                "failureMessages": ["Expected validation error for empty value"]
+              },
+              {
+                "ancestorTitles": ["EmailInput"],
+                "title": "rejects invalid input (missing domain)",
+                "fullName": "EmailInput rejects invalid input (missing domain)",
+                "status": "passed",
+                "failureMessages": []
+              },
+              {
+                "ancestorTitles": ["EmailInput"],
+                "title": "rejects invalid input (whitespace)",
+                "fullName": "EmailInput rejects invalid input (whitespace)",
+                "status": "failed",
+                "failureMessages": ["Expected validation error for whitespace value"]
+              }
+            ]
+          }
+        ]
+      },
+      "associations": [
+        { "testCaseIndex": 0, "findingId": "finding-email-empty" },
+        { "testCaseIndex": 2, "findingId": "finding-email-whitespace" }
+      ],
+      "expected": [
+        {
+          "findingId": "finding-email-empty",
+          "reportId": "jest-parameterized",
+          "testCaseIndex": 0,
+          "path": "src/forms/email-input.test.tsx",
+          "name": "EmailInput rejects invalid input (empty)"
+        },
+        {
+          "findingId": "finding-email-whitespace",
+          "reportId": "jest-parameterized",
+          "testCaseIndex": 2,
+          "path": "src/forms/email-input.test.tsx",
+          "name": "EmailInput rejects invalid input (whitespace)"
+        }
+      ]
+    },
+    {
+      "id": "unrelated-failure",
+      "outcome": "scored",
+      "provenance": {
+        "reportId": "jest-unrelated-failure",
+        "expectedScope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "repositoryRoot": "/repo",
+        "tier": 1,
+        "toolVersion": "30.0.0"
+      },
+      "report": {
+        "success": false,
+        "numTotalTests": 2,
+        "numPassedTests": 1,
+        "numFailedTests": 1,
+        "numPendingTests": 0,
+        "numTodoTests": 0,
+        "numTotalTestSuites": 1,
+        "numFailedTestSuites": 1,
+        "numPassedTestSuites": 0,
+        "numPendingTestSuites": 0,
+        "testResults": [
+          {
+            "name": "/repo/src/billing/invoice.test.tsx",
+            "status": "failed",
+            "assertionResults": [
+              {
+                "ancestorTitles": ["InvoiceCard"],
+                "title": "formats currency",
+                "fullName": "InvoiceCard formats currency",
+                "status": "failed",
+                "failureMessages": ["Expected '$12.00' to equal '12.00 USD'"]
+              },
+              {
+                "ancestorTitles": ["InvoiceCard"],
+                "title": "renders subtotal",
+                "fullName": "InvoiceCard renders subtotal",
+                "status": "passed",
+                "failureMessages": []
+              }
+            ]
+          }
+        ]
+      },
+      "associations": [],
+      "expected": []
+    },
+    {
+      "id": "passing-repair",
+      "outcome": "scored",
+      "provenance": {
+        "reportId": "jest-passing-repair",
+        "expectedScope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "repositoryRoot": "/repo",
+        "tier": 1,
+        "toolVersion": "30.0.0"
+      },
+      "report": {
+        "success": true,
+        "numTotalTests": 1,
+        "numPassedTests": 1,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0,
+        "numTotalTestSuites": 1,
+        "numFailedTestSuites": 0,
+        "numPassedTestSuites": 1,
+        "numPendingTestSuites": 0,
+        "testResults": [
+          {
+            "name": "/repo/src/checkout/button.test.tsx",
+            "status": "passed",
+            "assertionResults": [
+              {
+                "ancestorTitles": ["Button"],
+                "title": "renders accessible label",
+                "fullName": "Button renders accessible label",
+                "status": "passed",
+                "failureMessages": []
+              }
+            ]
+          }
+        ]
+      },
+      "associations": [],
+      "expected": []
+    },
+    {
+      "id": "skipped-assertions",
+      "outcome": "non_scored",
+      "provenance": {
+        "reportId": "jest-skipped",
+        "expectedScope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "repositoryRoot": "/repo",
+        "tier": 1,
+        "toolVersion": "30.0.0"
+      },
+      "report": {
+        "success": true,
+        "numTotalTests": 2,
+        "numPassedTests": 0,
+        "numFailedTests": 0,
+        "numPendingTests": 1,
+        "numTodoTests": 1,
+        "numTotalTestSuites": 1,
+        "numFailedTestSuites": 0,
+        "numPassedTestSuites": 0,
+        "numPendingTestSuites": 1,
+        "testResults": [
+          {
+            "name": "/repo/src/nav/menu.test.tsx",
+            "status": "pending",
+            "assertionResults": [
+              {
+                "ancestorTitles": ["Menu"],
+                "title": "closes on Escape",
+                "fullName": "Menu closes on Escape",
+                "status": "pending",
+                "failureMessages": []
+              },
+              {
+                "ancestorTitles": ["Menu"],
+                "title": "supports roving tabindex",
+                "fullName": "Menu supports roving tabindex",
+                "status": "todo",
+                "failureMessages": []
+              }
+            ]
+          }
+        ]
+      },
+      "associations": [],
+      "expectedSummary": { "tests": 2, "passed": 0, "failed": 0, "error": 0, "skipped": 2 },
+      "expectedTestCases": 2
+    },
+    {
+      "id": "empty-suite",
+      "outcome": "non_scored",
+      "provenance": {
+        "reportId": "jest-empty-suite",
+        "expectedScope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "repositoryRoot": "/repo",
+        "tier": 1,
+        "toolVersion": "30.0.0"
+      },
+      "report": {
+        "success": true,
+        "numTotalTests": 0,
+        "numPassedTests": 0,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0,
+        "numTotalTestSuites": 0,
+        "numFailedTestSuites": 0,
+        "numPassedTestSuites": 0,
+        "numPendingTestSuites": 0,
+        "testResults": []
+      },
+      "associations": [],
+      "expectedSummary": { "tests": 0, "passed": 0, "failed": 0, "error": 0, "skipped": 0 },
+      "expectedTestCases": 0
+    },
+    {
+      "id": "startup-error",
+      "outcome": "non_scored",
+      "provenance": {
+        "reportId": "jest-startup-error",
+        "expectedScope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "repositoryRoot": "/repo",
+        "tier": 1,
+        "toolVersion": "30.0.0"
+      },
+      "report": {
+        "success": false,
+        "numTotalTests": 0,
+        "numPassedTests": 0,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0,
+        "numTotalTestSuites": 1,
+        "numFailedTestSuites": 1,
+        "numPassedTestSuites": 0,
+        "numPendingTestSuites": 0,
+        "testResults": [
+          {
+            "name": "/repo/src/broken/setup.test.tsx",
+            "status": "failed",
+            "assertionResults": []
+          }
+        ]
+      },
+      "associations": [],
+      "expectedSummary": { "tests": 0, "passed": 0, "failed": 0, "error": 0, "skipped": 0 },
+      "expectedTestCases": 0
+    },
+    {
+      "id": "stale-scope",
+      "outcome": "rejected",
+      "provenance": {
+        "reportId": "jest-stale-scope",
+        "expectedScope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "2222222222222222222222222222222222222222"
+        },
+        "repositoryRoot": "/repo",
+        "tier": 1,
+        "toolVersion": "30.0.0"
+      },
+      "report": {
+        "success": false,
+        "numTotalTests": 1,
+        "numPassedTests": 0,
+        "numFailedTests": 1,
+        "numPendingTests": 0,
+        "numTodoTests": 0,
+        "numTotalTestSuites": 1,
+        "numFailedTestSuites": 1,
+        "numPassedTestSuites": 0,
+        "numPendingTestSuites": 0,
+        "testResults": [
+          {
+            "name": "/repo/src/checkout/button.test.tsx",
+            "status": "failed",
+            "assertionResults": [
+              {
+                "ancestorTitles": ["Button"],
+                "title": "renders accessible label",
+                "fullName": "Button renders accessible label",
+                "status": "failed",
+                "failureMessages": ["Stale failure from an earlier commit"]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedError": "invalid_provenance"
+    },
+    {
+      "id": "contradictory-totals",
+      "outcome": "rejected",
+      "provenance": {
+        "reportId": "jest-contradictory-totals",
+        "expectedScope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "scope": {
+          "installationId": 1,
+          "repositoryId": 42,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "repositoryRoot": "/repo",
+        "tier": 1,
+        "toolVersion": "30.0.0"
+      },
+      "report": {
+        "success": false,
+        "numTotalTests": 2,
+        "numPassedTests": 0,
+        "numFailedTests": 1,
+        "numPendingTests": 0,
+        "numTodoTests": 0,
+        "numTotalTestSuites": 1,
+        "numFailedTestSuites": 1,
+        "numPassedTestSuites": 0,
+        "numPendingTestSuites": 0,
+        "testResults": [
+          {
+            "name": "/repo/src/checkout/button.test.tsx",
+            "status": "failed",
+            "assertionResults": [
+              {
+                "ancestorTitles": ["Button"],
+                "title": "renders accessible label",
+                "fullName": "Button renders accessible label",
+                "status": "failed",
+                "failureMessages": ["Count mismatch in summary totals"]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedError": "invalid_json"
+    }
+  ]
+}
