@@ -30,34 +30,40 @@ function copyResult(result: SettlementResult): SettlementResult {
     : { ...result };
 }
 
-function completeReceipt(value: unknown): value is SupersededReservationResult[] {
-  if (!Array.isArray(value)) return false;
+function snapshotReceipt(value: unknown): SupersededReservationResult[] | null {
+  if (!Array.isArray(value)) return null;
+  const length = value.length;
+  const snapshot: SupersededReservationResult[] = [];
   const seen = new Set<string>();
-  for (let index = 0; index < value.length; index += 1) {
-    if (!Object.hasOwn(value, index)) return false;
+  for (let index = 0; index < length; index += 1) {
+    if (!Object.hasOwn(value, index)) return null;
     const row: unknown = value[index];
-    if (row === null || typeof row !== 'object') return false;
-    const reservation = row as Partial<SupersededReservationResult>;
+    if (row === null || typeof row !== 'object') return null;
+    const source = row as Partial<SupersededReservationResult>;
+    const reservationId = source.reservationId;
+    const status = source.status;
+    const settlementId = source.settlementId;
+    const action = source.action;
     if (
-      typeof reservation.reservationId !== 'string' ||
-      reservation.reservationId.trim().length === 0 ||
-      seen.has(reservation.reservationId) ||
-      typeof reservation.settlementId !== 'string' ||
-      reservation.settlementId.trim().length === 0
+      typeof reservationId !== 'string' ||
+      reservationId.trim().length === 0 ||
+      seen.has(reservationId) ||
+      typeof settlementId !== 'string' ||
+      settlementId.trim().length === 0
     ) {
-      return false;
+      return null;
     }
-    if (
-      (reservation.action === 'settled' && reservation.status !== 'settled') ||
-      (reservation.action === 'already_closed' &&
-        (typeof reservation.status !== 'string' || reservation.status === 'reserved')) ||
-      (reservation.action !== 'settled' && reservation.action !== 'already_closed')
-    ) {
-      return false;
+    if (action === 'settled') {
+      if (status !== 'settled') return null;
+    } else if (action === 'already_closed') {
+      if (typeof status !== 'string' || status === 'reserved') return null;
+    } else {
+      return null;
     }
-    seen.add(reservation.reservationId);
+    seen.add(reservationId);
+    snapshot.push({ reservationId, status, settlementId, action });
   }
-  return true;
+  return snapshot;
 }
 
 /** Bind the narrow tenant operation to a server-owned tenant database. */
@@ -108,11 +114,9 @@ export function createSupersessionSettlement(adapter: SupersessionSettlementAdap
           headSha: b.headSha,
           usageComplete: true,
         });
-        if (!completeReceipt(reservations)) return { kind: 'pending' };
-        return {
-          kind: 'settled',
-          reservations: reservations.map((reservation) => ({ ...reservation })),
-        };
+        const snapshot = snapshotReceipt(reservations);
+        if (!snapshot) return { kind: 'pending' };
+        return { kind: 'settled', reservations: snapshot };
       } catch {
         return { kind: 'pending' };
       }
