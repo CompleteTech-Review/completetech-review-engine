@@ -490,40 +490,50 @@ unrecovered; comparison requires the owner to provide or authorize the source.
 
 ## Unregistered catalog source seam (Refs #330, #287, #328)
 
-The server-only catalog seam is not registered as a route. Trusted composition must
-supply a verified tenant and actor, an explicit exact-version permitted subset,
-reviewed capability labels and a committed audit confirmation. It validates tenant
+The server-only catalog seam remains unregistered in application composition. A
+separate Fastify registrar is exercised only by a local contract-test app. It
+requires the existing protected session hook and an injected authority that binds
+the verified tenant and actor to current exact-version grants. The authority holds
+its grant lock across the final catalog read and allow audit, serializing that
+decision with revocation; a failed read is withheld and a committed denial audit is
+required before a denial response. Trusted composition supplies an explicit
+exact-version permitted subset, reviewed capability labels and a committed audit
+confirmation. It validates tenant
 and actor binding, exact subset completeness, bounded records and decision expiry;
 errors are fixed and return no port diagnostics. Timeouts and aborts bound the
 caller wait, while a concurrency slot remains occupied until underlying port work
 settles. Ports must honor cancellation and bound their own resource use. A legitimate
 explicit empty permitted subset can return empty after audit; unavailable authority
-cannot. This interface neither derives model-use permission from review access,
-identity or pool membership nor supplies production authorization. Synthetic tests
-are not a grant matrix. Trusted integration, a public API, production policy and
-independent review remain necessary for issue #330 acceptance.
+cannot. The registrar sets `Cache-Control: no-store`, returns only bounded catalog
+fields, and relies on the catalog's shared concurrency and cancellation bounds.
+Its authority contract requires allow and deny audits to commit before results or
+denials are returned. The synthetic authority used by local tests demonstrates the
+contract only; it is not a production grant store, lock or RBAC policy. The route
+is not added to `buildApp` or production composition. Production policy, durable
+grant locking, deployment integration and independent review remain necessary for
+issue #330 acceptance.
 
 ### Catalog authorization evidence and open work
 
-The current seam tests use synthetic trusted decisions, not the RBAC matrix or
-database grants. They exercise the following cases before any route is exposed:
+The seam and local route tests use synthetic trusted decisions, not the RBAC matrix
+or database grants. They exercise the following cases:
 
-| Synthetic decision or metadata                                    | Seam outcome                                      | Evidence                                                                         |
-| ----------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Verified actor, matching tenant and exact permitted model version | Returns bounded metadata after audit confirmation | `model-registry-catalog.test.ts`: exact model version and tenant                 |
-| No permitted models                                               | Returns an empty list after audit confirmation    | `model-registry-catalog.test.ts`: explicit audited empty subset                  |
-| Metadata for another version or tenant, or duplicate grants       | Fails closed before catalog audit                 | `model-registry-catalog.test.ts`: exact model version and tenant                 |
-| Authority or audit unavailable, or decision expires               | Fails closed                                      | `model-registry-catalog.test.ts`: authority and committed audit; decision expiry |
+| Synthetic decision or metadata                                                               | Seam outcome                                      | Evidence                                                                         |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Verified actor, matching tenant and exact permitted model version                            | Returns bounded metadata after audit confirmation | `model-registry-catalog.test.ts`: exact model version and tenant                 |
+| No permitted models                                                                          | Returns an empty list after audit confirmation    | `model-registry-catalog.test.ts`: explicit audited empty subset                  |
+| Metadata for another version or tenant, or duplicate grants                                  | Fails closed before catalog audit                 | `model-registry-catalog.test.ts`: exact model version and tenant                 |
+| Authority or audit unavailable, or decision expires                                          | Fails closed                                      | `model-registry-catalog.test.ts`: authority and committed audit; decision expiry |
+| Different verified actors, revocation before/during the read, empty grants, or audit failure | Caller-bound result or withheld response          | `model-registry-route.test.ts`: local HTTP contract                              |
 
 The security and authorization owner must define the role-to-action policy and
 model-use grant rules; no role in the current catalog implies model permission.
-The implementer must connect verified HTTP identity to tenant-bound, current
+The injected authority contract is locally testable, but its production
+implementation must connect verified HTTP identity to tenant-bound, current
 exact-version grants, serialize catalog reads against revocation and expiry, and
-commit allow and deny audits before registering the route. The integration must
-cover the resulting RBAC matrix, including missing and revoked grants, different
-actors and tenants, audit failure and concurrent revocation. Database and
-deployed identity behavior require their own integration evidence; these seam
-tests establish neither an HTTP endpoint nor production authorization.
+commit allow and deny audits before registering the route. Database and deployed
+identity behavior require their own integration evidence; local tests establish
+neither the production grant matrix nor durable serialization.
 
 ## Explicit fallback-list validation (Refs #329)
 
