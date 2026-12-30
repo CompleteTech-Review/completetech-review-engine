@@ -9,8 +9,10 @@ authenticity of both records. The report performs no database or network access.
 The source module is the entry point; it is not exported from the package root.
 
 The report checks the configuration digest against both copies, requires bounded
-versioned references and recorded-reference runtime provenance, and verifies the
-evidence digest and completed metrics against retained case results. It refuses
+string versioned references (matching the recorded-reference validator's string
+type check so numbers, booleans, and single-element arrays are rejected while
+numeric-looking strings remain valid) and recorded-reference runtime provenance,
+and verifies the evidence digest and completed metrics against retained case results. It refuses
 conflicting records for a run and counts an exact replay once. Hashes detect
 inconsistencies; they do not authenticate a writer or establish that an agent or
 provider executed. The store binds results to corpus provenance when finalizing;
