@@ -27,7 +27,9 @@ export interface DeliveryRequestSender {
 export interface ClaimAndRedriveOptions {
   store: DeliveryClaimStore;
   sender: DeliveryRequestSender;
-  now: number;
+  now?: number;
+  /** Read under the delivery lock; use this for callbacks reused across schedule ticks. */
+  clock?: () => number;
   baseDelayMs: number;
   maxDelayMs: number;
   createRequestId?: () => string;
@@ -42,12 +44,14 @@ export function createClaimAndRedrive(options: ClaimAndRedriveOptions) {
       requestId = await options.store.withDeliveryLock(app, deliveryId, async (transaction) => {
         const history = await transaction.readHistory();
         if (!history) return undefined;
+        const now = options.clock ? options.clock() : options.now;
+        if (now === undefined) throw new Error('A delivery claim clock is required');
         const decision = decideDeliveryRedrive({
           app,
           deliveryId,
           attempts: history.attempts,
           unresolvedRequestIds: history.unresolvedRequestIds,
-          now: options.now,
+          now,
           baseDelayMs: options.baseDelayMs,
           maxDelayMs: options.maxDelayMs,
         });
