@@ -1,0 +1,26 @@
+{
+  "id": "ingestion-rejection",
+  "changedFiles": [
+    {
+      "path": "Dockerfile",
+      "lines": [
+        {
+          "start": 2,
+          "end": 2
+        }
+      ]
+    }
+  ],
+  "reports": {
+    "actionlint": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.7\"}},\"results\":[]}]}",
+    "zizmor": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"zizmor\",\"version\":\"1.12.1\"}},\"results\":[]}]}",
+    "hadolint": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"hadolint\",\"version\":\"2.12.0\"}},\"results\":[]}]}"
+  },
+  "rejectedTools": ["hadolint"],
+  "expectedStatuses": {
+    "actionlint": "succeeded",
+    "zizmor": "succeeded",
+    "hadolint": "failed"
+  },
+  "expected": []
+}
