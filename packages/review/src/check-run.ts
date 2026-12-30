@@ -276,11 +276,10 @@ export function createAggregateCheckLifecycle(
           'writer does not support appending annotations',
         );
       }
+      signal?.throwIfAborted();
       if (status !== 'unstarted') {
         const id = checkRunId!;
         verify(await writer.get(id, signal), status, id, null);
-      }
-      if (request.status === 'completed' && annotations.length > 0) {
         signal?.throwIfAborted();
       }
       try {
