@@ -90,6 +90,36 @@ describe('offline OpenAPI required response properties', () => {
     expect(compare(before, after).diagnostics).toEqual([]);
   });
 
+  it('reports old required fields when a retained JSON response loses its schema', () => {
+    const before = doc({
+      '/items': { get: { responses: { '200': response({ id: { type: 'string' } }, ['id']) } } },
+    });
+    const after = doc({
+      '/items': {
+        get: {
+          responses: {
+            '200': { description: 'OK', content: { 'application/json': {} } },
+          },
+        },
+      },
+    });
+
+    expect(compare(before, after)).toEqual({
+      validatorVersion: OPENAPI_RESPONSE_PROPERTIES_VERSION,
+      status: 'complete',
+      diagnostics: [
+        {
+          code: 'removed-required-response-property',
+          path: '/items',
+          method: 'get',
+          status: '200',
+          field: 'id',
+          evidenceLevel: 'static_tool',
+        },
+      ],
+    });
+  });
+
   it('is deterministic when paths, methods, statuses and properties are reordered', () => {
     const beforeA = doc({
       '/z': { post: { responses: { '201': response({ z: {}, a: {} }, ['z', 'a']) } } },

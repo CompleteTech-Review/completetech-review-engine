@@ -78,7 +78,7 @@ function extractSchema(value: unknown): Schema | null {
   return { properties: new Set(propertyNames), required: new Set(required) };
 }
 
-function extract(value: unknown): Map<string, Response[]> | null {
+function extract(value: unknown, missingSchemaIsEmpty = false): Map<string, Response[]> | null {
   if (
     !record(value) ||
     !only(value, ['openapi', 'info', 'paths']) ||
@@ -138,7 +138,16 @@ function extract(value: unknown): Map<string, Response[]> | null {
             (media.encoding !== undefined && !record(media.encoding))
           )
             return null;
-          if (media.schema === undefined) continue;
+          if (media.schema === undefined) {
+            if (missingSchemaIsEmpty)
+              responses.push({
+                path,
+                method,
+                status,
+                schema: { properties: new Set(), required: new Set() },
+              });
+            continue;
+          }
           const schema = extractSchema(media.schema);
           if (!schema) return null;
           responses.push({ path, method, status, schema });
@@ -162,7 +171,7 @@ export function compareOpenApiResponseProperties(
   bound(before);
   bound(after);
   const oldOperations = extract(before);
-  const newOperations = extract(after);
+  const newOperations = extract(after, true);
   if (!oldOperations || !newOperations)
     return {
       validatorVersion: OPENAPI_RESPONSE_PROPERTIES_VERSION,

@@ -23,8 +23,11 @@ malformed status keys are inconclusive. Responses may contain only
 be inline objects using the OpenAPI response media shape.
 
 A candidate response must have an explicit `2xx` status and an
-`application/json` media entry in both documents. Its schema must be an inline
-object schema with only `type: "object"`, `properties` and `required`.
+`application/json` media entry in both documents. The old response schema must
+be an inline object schema with only `type: "object"`, `properties` and
+`required`. If the new response keeps the media entry but omits its schema, the
+comparator treats that schema as an empty object schema. A supplied new schema
+must use the same inline object subset.
 Properties must be inline objects with at most a string `type`. Composition,
 references, additional schema keywords, non-object schemas, duplicate required
 names and required names absent from `properties` are ambiguous and make the
