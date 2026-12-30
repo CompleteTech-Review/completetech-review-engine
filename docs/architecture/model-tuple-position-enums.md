@@ -1,0 +1,7 @@
+# ModelGuard tuple position enum comparison
+
+`compareModelTuplePositionEnums` is a bounded, offline comparison for enum constraints on retained primitive positions in output schemas using the Draft 2020-12 dialect declared by the root. It follows the tuple shape comparator's narrow schema subset: objects with properties, tuples with `prefixItems` and boolean `items`, and primitive leaves. Structured path segments distinguish a tuple index from a property whose name looks like an index.
+
+The comparator reports `enum-widened` when a previous homogeneous primitive enum gains members or loses its enum restriction. It includes the number of newly admitted members and, for enum-to-enum changes, the number removed. Removing members alone is narrowing and produces no diagnostic; reordered equivalent sets are unchanged. Added or removed tuple positions remain the responsibility of the tuple-shape comparison. Unsupported keywords, mixed or type-incompatible enum values, duplicate or empty enums, malformed schemas, incompatible retained node shapes, cycles, and oversized inputs produce one `inconclusive` result.
+
+Diagnostics contain no enum members or prompt content, and all evidence is `model_inferred`. They describe schema text only; they do not prove provider behavior, runtime validation, or that generated outputs conform. The traversal is capped at 20,000 nodes, depth 12, width 1,000, and strings of 512 characters; emitted diagnostics are capped at 1,000. Inputs over those bounds or changes with unsupported semantics stay inconclusive.
