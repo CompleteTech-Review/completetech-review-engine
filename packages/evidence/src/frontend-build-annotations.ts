@@ -33,6 +33,23 @@ export interface FrontendBuildAnnotationProjection {
   readonly summary: string;
 }
 
+export interface FrontendBuildFinding {
+  readonly id: string;
+  readonly headSha: string;
+}
+
+/** A caller-verified link to the original normalized result in one selected check run. */
+export interface FrontendBuildFindingAssociation extends FrontendBuildRunSelection {
+  readonly resultIndex: number;
+  readonly findingId: string;
+}
+
+export interface FrontendBuildFindingLink extends FrontendBuildRunSelection {
+  readonly resultIndex: number;
+  readonly findingId: string;
+  readonly evidenceLevel: 'static_tool';
+}
+
 /**
  * Projects annotations from caller-selected build checks. The caller establishes the
  * authorized repository, head, app/run selection and coverage state before invoking it.
@@ -118,4 +135,92 @@ export function projectFrontendBuildAnnotations(input: {
     card,
     summary: card,
   });
+}
+
+/**
+ * Projects independently verified finding links from selected, countable annotations.
+ * Findings must belong to the exact head captured by the annotation snapshot.
+ */
+export function projectFrontendBuildFindingLinks(input: {
+  readonly snapshot: CheckAnnotationSnapshot;
+  readonly selectedRuns: readonly FrontendBuildRunSelection[];
+  readonly findings: readonly FrontendBuildFinding[];
+  readonly associations: readonly FrontendBuildFindingAssociation[];
+  readonly coverage: 'complete' | 'missing' | 'incomplete';
+}): readonly FrontendBuildFindingLink[] {
+  if (
+    !input ||
+    !Array.isArray(input.findings) ||
+    input.findings.length > 2000 ||
+    !Array.isArray(input.associations) ||
+    input.associations.length > 2000
+  )
+    throw new NormalizationError('invalid_input');
+
+  // Reuse the annotation projection's selection and coverage validation. Its emitted
+  // diagnostics retain their source identity below via the reconciled result indexes.
+  projectFrontendBuildAnnotations({
+    snapshot: input.snapshot,
+    selectedRuns: input.selectedRuns,
+    changedFiles: [],
+    coverage: input.coverage,
+  });
+  const findings = new Map<string, FrontendBuildFinding>();
+  for (const finding of input.findings) {
+    if (
+      !finding ||
+      typeof finding.id !== 'string' ||
+      !finding.id.trim() ||
+      findings.has(finding.id) ||
+      typeof finding.headSha !== 'string' ||
+      finding.headSha !== input.snapshot.scope.headSha
+    )
+      throw new NormalizationError('invalid_provenance');
+    findings.set(finding.id, finding);
+  }
+
+  const selected = new Set(input.selectedRuns.map((run) => `${run.appId}:${run.checkRunId}`));
+  const reconciled = reconcileCheckAnnotations(input.snapshot);
+  const byRun = new Map(
+    reconciled.map((entry) => [`${entry.checkRun.appId}:${entry.checkRun.checkRunId}`, entry]),
+  );
+  const seenResults = new Set<string>();
+  const seenFindings = new Set<string>();
+  const links: FrontendBuildFindingLink[] = [];
+  for (const association of input.associations) {
+    if (
+      !association ||
+      !Number.isSafeInteger(association.appId) ||
+      association.appId < 1 ||
+      !Number.isSafeInteger(association.checkRunId) ||
+      association.checkRunId < 1 ||
+      !Number.isSafeInteger(association.resultIndex) ||
+      association.resultIndex < 0 ||
+      typeof association.findingId !== 'string' ||
+      !association.findingId.trim()
+    )
+      throw new NormalizationError('invalid_input');
+    const runKey = `${association.appId}:${association.checkRunId}`;
+    const resultKey = `${runKey}:${association.resultIndex}`;
+    if (
+      !selected.has(runKey) ||
+      !findings.has(association.findingId) ||
+      seenResults.has(resultKey) ||
+      seenFindings.has(association.findingId)
+    )
+      throw new NormalizationError('invalid_provenance');
+    const entry = byRun.get(runKey);
+    if (!entry || !entry.countable.includes(association.resultIndex))
+      throw new NormalizationError('invalid_provenance');
+    seenResults.add(resultKey);
+    seenFindings.add(association.findingId);
+    links.push({
+      appId: association.appId,
+      checkRunId: association.checkRunId,
+      resultIndex: association.resultIndex,
+      findingId: association.findingId,
+      evidenceLevel: 'static_tool',
+    });
+  }
+  return Object.freeze(links.map((link) => Object.freeze(link)));
 }
