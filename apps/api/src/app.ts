@@ -12,7 +12,7 @@ import { registerAuthorization, type AuthorizationOptions } from './authorizatio
 import { registerStripeWebhook, type StripeEventSink } from './stripe-webhook.js';
 import { registerEvidenceUploads, type EvidenceUploadOptions } from './evidence-upload.js';
 import { registerSqliteDevelopment } from './sqlite-drafts.js';
-import { registerWorkflowValidation } from './workflow-validation.js';
+import { registerWorkflowValidation, type WorkflowPolicyReader } from './workflow-validation.js';
 import { LOCAL_REFERENCE_INGRESS_LIMITS, type DurableIngressRuntime } from './durable-ingress.js';
 
 const SERVICE_NAME = 'completetech-review-api';
@@ -44,6 +44,8 @@ export interface BuildAppOptions {
   readonly paymentEvents?: StripeEventSink;
   /** Trusted server composition. No upload route exists without verification and storage. */
   readonly evidenceUploads?: EvidenceUploadOptions;
+  /** Trusted tenant policy source used only for workflow diagnostics. */
+  readonly workflowPolicyReader?: WorkflowPolicyReader;
   /**
    * Optional log destination. When omitted, Fastify writes to its default
    * destination. The sink receives log output only and cannot change request
@@ -70,7 +72,8 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       options.providerConnectionTest ||
       options.durableIngress ||
       options.paymentEvents ||
-      options.evidenceUploads)
+      options.evidenceUploads ||
+      options.workflowPolicyReader)
   )
     throw new Error('SQLite API mode requires isolated development configuration');
   const app = Fastify({
@@ -165,7 +168,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     registerAuthorization(app, authorization);
     if (audit) app.addHook('onClose', () => audit.close());
     if (options.evidenceUploads) registerEvidenceUploads(app, options.evidenceUploads);
-    registerWorkflowValidation(app);
+    registerWorkflowValidation(app, options.workflowPolicyReader);
     if (options.providerConnectionTest)
       registerProviderConnectionTest(app, options.providerConnectionTest, authorization?.audit);
   }
