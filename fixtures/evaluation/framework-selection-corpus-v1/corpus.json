@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "inventory": [
+    { "source": "platform", "configurationRef": "platform-v1", "ruleIds": ["react/hooks"] },
+    { "source": "repository", "configurationRef": "repo-v1", "ruleIds": ["vue/component"] }
+  ],
+  "report": [
+    {
+      "filePath": "src/view.tsx",
+      "messages": [
+        { "ruleId": "react/hooks", "severity": 2, "message": "synthetic rule finding", "line": 8 },
+        {
+          "ruleId": "vue/component",
+          "severity": 2,
+          "message": "synthetic rule finding",
+          "line": 8
+        },
+        {
+          "ruleId": "react/hooks-extra",
+          "severity": 2,
+          "message": "synthetic lookalike",
+          "line": 8
+        },
+        {
+          "ruleId": null,
+          "severity": 2,
+          "fatal": true,
+          "message": "synthetic parser failure",
+          "line": 8
+        }
+      ],
+      "errorCount": 4,
+      "warningCount": 0,
+      "fatalErrorCount": 1
+    }
+  ],
+  "cases": [
+    {
+      "id": "fork-platform-identical-report",
+      "baseRepositoryId": "42",
+      "headRepositoryId": "43",
+      "execution": { "source": "platform", "configurationRef": "platform-v1" },
+      "labels": [
+        { "kind": "diagnostic", "ruleId": "react/hooks", "change": "changed_line" },
+        { "kind": "parser_failure", "change": "changed_line" }
+      ]
+    },
+    {
+      "id": "repository-identical-report",
+      "baseRepositoryId": "42",
+      "headRepositoryId": "42",
+      "execution": { "source": "repository", "configurationRef": "repo-v1" },
+      "labels": [
+        { "kind": "diagnostic", "ruleId": "vue/component", "change": "changed_line" },
+        { "kind": "parser_failure", "change": "changed_line" }
+      ]
+    },
+    {
+      "id": "corrected-fork-report",
+      "baseRepositoryId": "42",
+      "headRepositoryId": "43",
+      "report": [
+        {
+          "filePath": "src/view.tsx",
+          "messages": [],
+          "errorCount": 0,
+          "warningCount": 0,
+          "fatalErrorCount": 0
+        }
+      ],
+      "execution": { "source": "platform", "configurationRef": "platform-v1" },
+      "labels": []
+    },
+    {
+      "id": "mismatched-execution-reference",
+      "baseRepositoryId": "42",
+      "headRepositoryId": "43",
+      "execution": { "source": "platform", "configurationRef": "other-platform-v1" },
+      "unavailable": "execution_mismatch",
+      "labels": []
+    }
+  ]
+}
