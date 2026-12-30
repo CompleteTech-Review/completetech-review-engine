@@ -1,0 +1,702 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "outline-row-retention-corpus-v1",
+  "agentId": "spectrace",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline synthetic paired inventories for caller-expanded Gherkin Scenario Outline Examples rows. Raw Gherkin outline parsing, placeholder validation, network access, and CI execution are outside this fixture.",
+  "cases": [
+    {
+      "id": "deleted-example-row",
+      "classification": "determinate",
+      "description": "A Scenario Outline survives, while one Examples row is deleted from the cards block.",
+      "previous": {
+        "inventoryComplete": true,
+        "expansionComplete": true,
+        "linkedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/billing#101"
+          }
+        ],
+        "outlines": [
+          {
+            "key": "invoice-payment",
+            "path": "features/billing/invoice-payment.feature",
+            "line": 10,
+            "name": "Pay an invoice",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/billing#101"
+              }
+            ],
+            "examples": [
+              {
+                "key": "cards",
+                "line": 20,
+                "name": "card methods",
+                "references": [],
+                "rows": [
+                  {
+                    "key": "visa",
+                    "line": 22
+                  },
+                  {
+                    "key": "amex",
+                    "line": 23
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "current": {
+        "inventoryComplete": true,
+        "expansionComplete": true,
+        "linkedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/billing#101"
+          }
+        ],
+        "outlines": [
+          {
+            "key": "invoice-payment",
+            "path": "features/billing/invoice-payment.feature",
+            "line": 10,
+            "name": "Pay an invoice",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/billing#101"
+              }
+            ],
+            "examples": [
+              {
+                "key": "cards",
+                "line": 20,
+                "name": "card methods",
+                "references": [],
+                "rows": [
+                  {
+                    "key": "visa",
+                    "line": 22
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "losses": [
+          {
+            "outlineKey": "invoice-payment",
+            "examplesKey": "cards",
+            "exampleKey": "amex",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/billing#101"
+              }
+            ],
+            "previousLocation": {
+              "path": "features/billing/invoice-payment.feature",
+              "outlineLine": 10,
+              "examplesLine": 20,
+              "rowLine": 23,
+              "scenario": "Pay an invoice",
+              "examplesName": "card methods"
+            },
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "retained-row-partial-reference-loss",
+      "classification": "determinate",
+      "description": "An Examples row survives, but loses one of two linked requirement references.",
+      "previous": {
+        "inventoryComplete": true,
+        "expansionComplete": true,
+        "linkedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/billing#201"
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/roadmap#REQ-12"
+          }
+        ],
+        "outlines": [
+          {
+            "key": "refund-policy",
+            "path": "features/billing/refund-policy.feature",
+            "line": 8,
+            "name": "Issue a refund",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/billing#201"
+              },
+              {
+                "kind": "project_requirement",
+                "identifier": "acme/roadmap#REQ-12"
+              }
+            ],
+            "examples": [
+              {
+                "key": "full-refund",
+                "line": 16,
+                "name": "full refunds",
+                "references": [],
+                "rows": [
+                  {
+                    "key": "within-window",
+                    "line": 18
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "current": {
+        "inventoryComplete": true,
+        "expansionComplete": true,
+        "linkedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/billing#201"
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/roadmap#REQ-12"
+          }
+        ],
+        "outlines": [
+          {
+            "key": "refund-policy",
+            "path": "features/billing/refund-policy.feature",
+            "line": 8,
+            "name": "Issue a refund",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/billing#201"
+              }
+            ],
+            "examples": [
+              {
+                "key": "full-refund",
+                "line": 16,
+                "name": "full refunds",
+                "references": [],
+                "rows": [
+                  {
+                    "key": "within-window",
+                    "line": 18
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "losses": [
+          {
+            "outlineKey": "refund-policy",
+            "examplesKey": "full-refund",
+            "exampleKey": "within-window",
+            "references": [
+              {
+                "kind": "project_requirement",
+                "identifier": "acme/roadmap#REQ-12"
+              }
+            ],
+            "previousLocation": {
+              "path": "features/billing/refund-policy.feature",
+              "outlineLine": 8,
+              "examplesLine": 16,
+              "rowLine": 18,
+              "scenario": "Issue a refund",
+              "examplesName": "full refunds"
+            },
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "identical-row-keys-separate-blocks",
+      "classification": "determinate",
+      "description": "Two Examples blocks share the same row key; deleting the row from one block reports only that block's prior location.",
+      "previous": {
+        "inventoryComplete": true,
+        "expansionComplete": true,
+        "linkedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/shipping#301"
+          }
+        ],
+        "outlines": [
+          {
+            "key": "shipping-quote",
+            "path": "features/shipping/quote.feature",
+            "line": 5,
+            "name": "Calculate shipping quote",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/shipping#301"
+              }
+            ],
+            "examples": [
+              {
+                "key": "domestic",
+                "line": 14,
+                "name": "domestic regions",
+                "references": [],
+                "rows": [
+                  {
+                    "key": "standard",
+                    "line": 16
+                  }
+                ]
+              },
+              {
+                "key": "international",
+                "line": 24,
+                "name": "international regions",
+                "references": [],
+                "rows": [
+                  {
+                    "key": "standard",
+                    "line": 26
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "current": {
+        "inventoryComplete": true,
+        "expansionComplete": true,
+        "linkedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/shipping#301"
+          }
+        ],
+        "outlines": [
+          {
+            "key": "shipping-quote",
+            "path": "features/shipping/quote.feature",
+            "line": 5,
+            "name": "Calculate shipping quote",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/shipping#301"
+              }
+            ],
+            "examples": [
+              {
+                "key": "domestic",
+                "line": 14,
+                "name": "domestic regions",
+                "references": [],
+                "rows": []
+              },
+              {
+                "key": "international",
+                "line": 24,
+                "name": "international regions",
+                "references": [],
+                "rows": [
+                  {
+                    "key": "standard",
+                    "line": 26
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "losses": [
+          {
+            "outlineKey": "shipping-quote",
+            "examplesKey": "domestic",
+            "exampleKey": "standard",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/shipping#301"
+              }
+            ],
+            "previousLocation": {
+              "path": "features/shipping/quote.feature",
+              "outlineLine": 5,
+              "examplesLine": 14,
+              "rowLine": 16,
+              "scenario": "Calculate shipping quote",
+              "examplesName": "domestic regions"
+            },
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "equivalent-reordered-shifted-lines",
+      "classification": "determinate",
+      "description": "Blocks and rows are reordered with shifted line numbers, keeping every row and reference intact.",
+      "previous": {
+        "inventoryComplete": true,
+        "expansionComplete": true,
+        "linkedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/auth#401"
+          },
+          {
+            "kind": "issue",
+            "identifier": "acme/auth#402"
+          }
+        ],
+        "outlines": [
+          {
+            "key": "mfa-login",
+            "path": "features/auth/mfa-login.feature",
+            "line": 6,
+            "name": "Verify multi-factor challenge",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/auth#401"
+              }
+            ],
+            "examples": [
+              {
+                "key": "totp",
+                "line": 15,
+                "name": "time-based tokens",
+                "references": [
+                  {
+                    "kind": "issue",
+                    "identifier": "acme/auth#402"
+                  }
+                ],
+                "rows": [
+                  {
+                    "key": "valid-code",
+                    "line": 17
+                  },
+                  {
+                    "key": "skewed-code",
+                    "line": 18
+                  }
+                ]
+              },
+              {
+                "key": "recovery",
+                "line": 25,
+                "references": [],
+                "rows": [
+                  {
+                    "key": "unused-backup-code",
+                    "line": 27
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "current": {
+        "inventoryComplete": true,
+        "expansionComplete": true,
+        "linkedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/auth#402"
+          },
+          {
+            "kind": "issue",
+            "identifier": "acme/auth#401"
+          }
+        ],
+        "outlines": [
+          {
+            "key": "mfa-login",
+            "path": "features/auth/mfa-login.feature",
+            "line": 42,
+            "name": "Verify multi-factor challenge",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/auth#401"
+              }
+            ],
+            "examples": [
+              {
+                "key": "recovery",
+                "line": 50,
+                "references": [],
+                "rows": [
+                  {
+                    "key": "unused-backup-code",
+                    "line": 53
+                  }
+                ]
+              },
+              {
+                "key": "totp",
+                "line": 60,
+                "name": "time-based tokens",
+                "references": [
+                  {
+                    "kind": "issue",
+                    "identifier": "acme/auth#402"
+                  }
+                ],
+                "rows": [
+                  {
+                    "key": "skewed-code",
+                    "line": 64
+                  },
+                  {
+                    "key": "valid-code",
+                    "line": 65
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "losses": []
+      }
+    },
+    {
+      "id": "incomplete-expansion-unknown",
+      "classification": "unknown",
+      "reason": "current inventory reports expansionComplete=false so losses cannot be confirmed",
+      "description": "Row expansion is incomplete on the current snapshot; result must be incomplete with no confirmed losses.",
+      "previous": {
+        "inventoryComplete": true,
+        "expansionComplete": true,
+        "linkedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/billing#501"
+          }
+        ],
+        "outlines": [
+          {
+            "key": "coupon-redemption",
+            "path": "features/billing/coupon.feature",
+            "line": 7,
+            "name": "Redeem a coupon",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/billing#501"
+              }
+            ],
+            "examples": [
+              {
+                "key": "codes",
+                "line": 14,
+                "references": [],
+                "rows": [
+                  {
+                    "key": "welcome10",
+                    "line": 16
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "current": {
+        "inventoryComplete": true,
+        "expansionComplete": false,
+        "linkedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/billing#501"
+          }
+        ],
+        "outlines": [
+          {
+            "key": "coupon-redemption",
+            "path": "features/billing/coupon.feature",
+            "line": 7,
+            "name": "Redeem a coupon",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/billing#501"
+              }
+            ],
+            "examples": [
+              {
+                "key": "codes",
+                "line": 14,
+                "references": [],
+                "rows": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "incomplete",
+        "losses": []
+      }
+    },
+    {
+      "id": "incomplete-inventory-unknown",
+      "classification": "unknown",
+      "reason": "current inventory reports inventoryComplete=false so losses cannot be confirmed",
+      "description": "Inventory capture is incomplete on the current snapshot; result must be incomplete with no confirmed losses.",
+      "previous": {
+        "inventoryComplete": true,
+        "expansionComplete": true,
+        "linkedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/billing#601"
+          }
+        ],
+        "outlines": [
+          {
+            "key": "tax-calculation",
+            "path": "features/billing/tax.feature",
+            "line": 9,
+            "name": "Calculate tax",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/billing#601"
+              }
+            ],
+            "examples": [
+              {
+                "key": "regions",
+                "line": 16,
+                "references": [],
+                "rows": [
+                  {
+                    "key": "eu-vat",
+                    "line": 18
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "current": {
+        "inventoryComplete": false,
+        "expansionComplete": true,
+        "linkedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/billing#601"
+          }
+        ],
+        "outlines": []
+      },
+      "expected": {
+        "status": "incomplete",
+        "losses": []
+      }
+    },
+    {
+      "id": "ambiguous-target-unknown",
+      "classification": "unknown",
+      "reason": "multiple distinct sources bind the same requirement identifier",
+      "description": "Authorized target correlation is ambiguous; result must be incomplete with no confirmed losses.",
+      "previous": {
+        "inventoryComplete": true,
+        "expansionComplete": true,
+        "linkedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/billing#701",
+            "source": "issue-link"
+          },
+          {
+            "kind": "issue",
+            "identifier": "acme/billing#701",
+            "source": "project-field"
+          }
+        ],
+        "outlines": [
+          {
+            "key": "credit-note",
+            "path": "features/billing/credit-note.feature",
+            "line": 4,
+            "name": "Generate credit note",
+            "references": [
+              {
+                "kind": "issue",
+                "identifier": "acme/billing#701"
+              }
+            ],
+            "examples": [
+              {
+                "key": "reasons",
+                "line": 12,
+                "references": [],
+                "rows": [
+                  {
+                    "key": "overcharge",
+                    "line": 14
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "current": {
+        "inventoryComplete": true,
+        "expansionComplete": true,
+        "linkedTargets": [
+          {
+            "kind": "issue",
+            "identifier": "acme/billing#701",
+            "source": "issue-link"
+          },
+          {
+            "kind": "issue",
+            "identifier": "acme/billing#701",
+            "source": "project-field"
+          }
+        ],
+        "outlines": []
+      },
+      "expected": {
+        "status": "incomplete",
+        "losses": []
+      }
+    }
+  ]
+}
