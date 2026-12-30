@@ -55,6 +55,15 @@ function page<T>(
   return { projectId, nodes, hasNextPage, endCursor };
 }
 
+function optionsPage<T>(
+  nodes: readonly T[],
+  fieldId: string,
+  hasNextPage: boolean,
+  endCursor: string | null,
+) {
+  return { ...page(nodes, hasNextPage, endCursor), fieldId };
+}
+
 function sourceFor(store: Store, pageSize: number): ProjectInventorySource {
   const slice = <T>(values: readonly T[], after: string | null) => {
     const start = after === null ? 0 : Number(after);
@@ -73,7 +82,8 @@ function sourceFor(store: Store, pageSize: number): ProjectInventorySource {
     async readOptions(_id, fieldId, after) {
       const field = store.fields.find(({ id }) => id === fieldId);
       if (!field) throw new Error(`unknown field ${fieldId}`);
-      return slice(field.options, after);
+      const result = slice(field.options, after);
+      return optionsPage(result.nodes, fieldId, result.hasNextPage, result.endCursor);
     },
     async readViews(_id, after) {
       return slice(store.views, after);
@@ -241,5 +251,39 @@ describe('Project additions readback integration', () => {
     await expect(
       readProjectInventory(sourceFor(store, 1), projectId, { maxPages: 2 }),
     ).rejects.toThrow('pagination exceeded its page bound');
+  });
+
+  it('does not pass a mismatched nested page to the planner as a complete inventory', async () => {
+    const store: Store = {
+      fields: [
+        {
+          id: 'customer-specialists',
+          name: 'Specialists',
+          type: 'multi_select',
+          options: [
+            { id: 'customer-security', name: 'Security' },
+            { id: 'customer-qa', name: 'QA' },
+          ],
+        },
+      ],
+      views: [],
+    };
+    const validSource = sourceFor(store, 1);
+    const mismatched: ProjectInventorySource = {
+      ...validSource,
+      async readOptions(id, fieldId, after) {
+        const result = await validSource.readOptions(id, fieldId, after);
+        return after === null ? result : { ...result, fieldId: 'different-field' };
+      },
+    };
+    let plannerCalled = false;
+    try {
+      const inventory = await readProjectInventory(mismatched, projectId);
+      plannerCalled = true;
+      planProjectAdditions(input, inventory);
+    } catch {
+      // A rejected read must not yield a complete inventory for planning.
+    }
+    expect(plannerCalled).toBe(false);
   });
 });
