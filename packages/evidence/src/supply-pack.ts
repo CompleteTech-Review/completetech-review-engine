@@ -32,14 +32,8 @@ export type SupplyPackOutcome =
       readonly reason: ToolPackRunnerError['reason'] | 'ingestion_failed';
     };
 
-/** The caller supplies an authorized validated pack, snapshot, configurations and distinct artifact bindings. */
-export async function runSupplyPackReports(
-  request: SupplyPackRequest,
-  ports: ToolPackPorts,
-  signal?: AbortSignal,
-): Promise<SupplyPackOutcome[]> {
-  // Capture all inputs before any executor can mutate caller-owned objects.
-  const input = structuredClone(request);
+/** Validate a scanner pack request without dispatching any ports. */
+export function validateSupplyPackRequest(input: SupplyPackRequest): void {
   const packTools = input.pack?.tools;
   const snapshot = input.snapshot;
   if (
@@ -99,6 +93,17 @@ export async function runSupplyPackReports(
     seenToolIds.add(toolId);
     seenArtifactIds.add(binding.artifactId);
   }
+}
+
+/** The caller supplies an authorized validated pack, snapshot, configurations and distinct artifact bindings. */
+export async function runSupplyPackReports(
+  request: SupplyPackRequest,
+  ports: ToolPackPorts,
+  signal?: AbortSignal,
+): Promise<SupplyPackOutcome[]> {
+  // Capture all inputs before any executor can mutate caller-owned objects.
+  const input = structuredClone(request);
+  validateSupplyPackRequest(input);
   try {
     indexChangedLines(input.changedFiles);
   } catch (error) {
