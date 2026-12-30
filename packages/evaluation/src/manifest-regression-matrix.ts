@@ -68,6 +68,61 @@ const ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 const HASH = /^[0-9a-f]{64}$/;
 const validId = (value: unknown): value is string => typeof value === 'string' && ID.test(value);
 
+function matchingCaseInventory(baseline: EvaluationReceipt, candidate: EvaluationReceipt): boolean {
+  if (baseline.results.length === 0 || candidate.results.length === 0) return false;
+  const cases = new Map<
+    string,
+    { caseDigest: string; headDigest: string; expectedFindings: number; clean: boolean }
+  >();
+  for (const item of baseline.results) {
+    if (
+      !item ||
+      item.status !== 'completed' ||
+      typeof item.caseId !== 'string' ||
+      item.caseId.length === 0 ||
+      cases.has(item.caseId) ||
+      typeof item.caseDigest !== 'string' ||
+      !HASH.test(item.caseDigest) ||
+      typeof item.headDigest !== 'string' ||
+      !HASH.test(item.headDigest) ||
+      !Number.isSafeInteger(item.expectedFindings) ||
+      item.expectedFindings < 0 ||
+      typeof item.clean !== 'boolean'
+    )
+      return false;
+    cases.set(item.caseId, {
+      caseDigest: item.caseDigest,
+      headDigest: item.headDigest,
+      expectedFindings: item.expectedFindings,
+      clean: item.clean,
+    });
+  }
+  if (candidate.results.length !== cases.size) return false;
+  const seen = new Set<string>();
+  for (const item of candidate.results) {
+    if (!item || item.status !== 'completed') return false;
+    const expected = cases.get(item.caseId);
+    if (
+      !expected ||
+      seen.has(item.caseId) ||
+      typeof item.caseDigest !== 'string' ||
+      !HASH.test(item.caseDigest) ||
+      typeof item.headDigest !== 'string' ||
+      !HASH.test(item.headDigest) ||
+      !Number.isSafeInteger(item.expectedFindings) ||
+      item.expectedFindings < 0 ||
+      typeof item.clean !== 'boolean' ||
+      item.caseDigest !== expected.caseDigest ||
+      item.headDigest !== expected.headDigest ||
+      item.expectedFindings !== expected.expectedFindings ||
+      item.clean !== expected.clean
+    )
+      return false;
+    seen.add(item.caseId);
+  }
+  return seen.size === cases.size;
+}
+
 /** Aggregate trusted manifest and paired receipt evidence without external access. */
 export function evaluateManifestRegressionMatrix(
   input: ManifestRegressionMatrixInput,
@@ -189,6 +244,8 @@ export function evaluateManifestRegressionMatrix(
           current.configuration.agentVersion !== binding.candidateAgentVersion
         )
           return { ...base, status: 'missing_evidence', comparison: null };
+        if (!matchingCaseInventory(baseline, current))
+          return { ...base, status: 'not_comparable', comparison: null };
         const comparison = comparePrecision(current, baseline, input.policy);
         return { ...base, status: comparison.status, comparison };
       } catch {
