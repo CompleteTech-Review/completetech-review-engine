@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "restic-group-policy-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "agentId": "recovery-guard",
+  "scope": "Synthetic caller-normalized grouping observations only; no defaults or snapshot deletion predictions.",
+  "cases": [
+    {
+      "id": "shared-policy-expansion-and-repository-isolation",
+      "input": {
+        "base": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-cinder",
+              "policyId": "policy-shared",
+              "grouping": { "kind": "explicit", "dimensions": ["host"] },
+              "source": { "file": "base/cinder.conf", "line": 11 }
+            },
+            {
+              "repository": "repo-delta",
+              "policyId": "policy-shared",
+              "grouping": { "kind": "explicit", "dimensions": ["paths", "tags"] },
+              "source": { "file": "base/delta.conf", "line": 21 }
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-cinder",
+              "policyId": "policy-shared",
+              "grouping": { "kind": "explicit", "dimensions": ["host", "tags"] },
+              "source": { "file": "head/cinder.conf", "line": 12 }
+            },
+            {
+              "repository": "repo-delta",
+              "policyId": "policy-shared",
+              "grouping": { "kind": "explicit", "dimensions": ["paths"] },
+              "source": { "file": "head/delta.conf", "line": 22 }
+            }
+          ]
+        }
+      },
+      "labels": [
+        {
+          "kind": "changed",
+          "repository": "repo-cinder",
+          "policyId": "policy-shared",
+          "removedDimensions": [],
+          "addedDimensions": ["tags"],
+          "baseSource": { "file": "base/cinder.conf", "line": 11 },
+          "headSource": { "file": "head/cinder.conf", "line": 12 }
+        },
+        {
+          "kind": "changed",
+          "repository": "repo-delta",
+          "policyId": "policy-shared",
+          "removedDimensions": ["tags"],
+          "addedDimensions": [],
+          "baseSource": { "file": "base/delta.conf", "line": 21 },
+          "headSource": { "file": "head/delta.conf", "line": 22 }
+        }
+      ]
+    },
+    {
+      "id": "contraction",
+      "input": {
+        "base": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-ember",
+              "policyId": "policy-retain",
+              "grouping": { "kind": "explicit", "dimensions": ["host", "paths"] },
+              "source": { "file": "base/ember.conf", "line": 31 }
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-ember",
+              "policyId": "policy-retain",
+              "grouping": { "kind": "explicit", "dimensions": ["host"] },
+              "source": { "file": "head/ember.conf", "line": 32 }
+            }
+          ]
+        }
+      },
+      "labels": [
+        {
+          "kind": "changed",
+          "repository": "repo-ember",
+          "policyId": "policy-retain",
+          "removedDimensions": ["paths"],
+          "addedDimensions": [],
+          "baseSource": { "file": "base/ember.conf", "line": 31 },
+          "headSource": { "file": "head/ember.conf", "line": 32 }
+        }
+      ]
+    },
+    {
+      "id": "replacement",
+      "input": {
+        "base": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-fable",
+              "policyId": "policy-rotate",
+              "grouping": { "kind": "explicit", "dimensions": ["paths"] },
+              "source": { "file": "base/fable.conf", "line": 41 }
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-fable",
+              "policyId": "policy-rotate",
+              "grouping": { "kind": "explicit", "dimensions": ["tags"] },
+              "source": { "file": "head/fable.conf", "line": 42 }
+            }
+          ]
+        }
+      },
+      "labels": [
+        {
+          "kind": "changed",
+          "repository": "repo-fable",
+          "policyId": "policy-rotate",
+          "removedDimensions": ["paths"],
+          "addedDimensions": ["tags"],
+          "baseSource": { "file": "base/fable.conf", "line": 41 },
+          "headSource": { "file": "head/fable.conf", "line": 42 }
+        }
+      ]
+    },
+    {
+      "id": "reordered-dimensions-are-stable",
+      "input": {
+        "base": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-grove",
+              "policyId": "policy-order",
+              "grouping": { "kind": "explicit", "dimensions": ["tags", "host", "paths"] },
+              "source": { "file": "base/grove.conf", "line": 51 }
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-grove",
+              "policyId": "policy-order",
+              "grouping": { "kind": "explicit", "dimensions": ["paths", "tags", "host"] },
+              "source": { "file": "head/grove.conf", "line": 52 }
+            }
+          ]
+        }
+      },
+      "labels": []
+    },
+    {
+      "id": "explicit-empty-and-unresolved-paired-policy",
+      "input": {
+        "base": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-harbor",
+              "policyId": "policy-paired",
+              "grouping": { "kind": "explicit", "dimensions": [] },
+              "source": { "file": "base/harbor.conf", "line": 61 }
+            },
+            {
+              "repository": "repo-island",
+              "policyId": "policy-paired",
+              "grouping": { "kind": "explicit", "dimensions": ["host"] },
+              "source": { "file": "base/island.conf", "line": 71 }
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-harbor",
+              "policyId": "policy-paired",
+              "grouping": { "kind": "explicit", "dimensions": ["paths"] },
+              "source": { "file": "head/harbor.conf", "line": 62 }
+            },
+            {
+              "repository": "repo-island",
+              "policyId": "policy-paired",
+              "grouping": { "kind": "unknown" },
+              "source": { "file": "head/island.conf", "line": 72 }
+            }
+          ]
+        }
+      },
+      "labels": [
+        {
+          "kind": "changed",
+          "repository": "repo-harbor",
+          "policyId": "policy-paired",
+          "removedDimensions": [],
+          "addedDimensions": ["paths"],
+          "baseSource": { "file": "base/harbor.conf", "line": 61 },
+          "headSource": { "file": "head/harbor.conf", "line": 62 }
+        },
+        {
+          "kind": "unknown",
+          "repository": "repo-island",
+          "policyId": "policy-paired",
+          "uncertaintyReasons": ["unknown-head-grouping"],
+          "baseSource": { "file": "base/island.conf", "line": 71 },
+          "headSource": { "file": "head/island.conf", "line": 72 }
+        }
+      ]
+    }
+  ]
+}
