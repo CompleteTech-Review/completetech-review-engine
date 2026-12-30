@@ -147,17 +147,23 @@ export function projectDbtExposureClassification(input: DbtExposureClassificatio
       const reachable = new Set<string>();
       const unresolved = new Set<string>();
       const pending = [...exposure.modelIds];
+      const directModelIds = new Set(exposure.modelIds);
       const visited = new Set<string>();
       while (pending.length) {
         const nodeId = pending.pop()!;
-        if (visited.has(nodeId) || sourceIds.has(nodeId)) continue;
+        if (visited.has(nodeId)) continue;
         visited.add(nodeId);
+        if (sourceIds.has(nodeId)) {
+          if (directModelIds.has(nodeId)) unresolved.add(nodeId);
+          continue;
+        }
         const node = nodeById.get(nodeId);
         if (!node) {
           unresolved.add(nodeId);
           continue;
         }
         if (node.resource_type === 'model') reachable.add(nodeId);
+        else if (directModelIds.has(nodeId)) unresolved.add(nodeId);
         for (const dependency of node.depends_on?.nodes ?? []) {
           if (!sourceIds.has(dependency) && !visited.has(dependency)) pending.push(dependency);
         }

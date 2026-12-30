@@ -124,6 +124,65 @@ describe('dbt exposure classification', () => {
     expect(result.exposures[0]?.affected).toBe(true);
   });
 
+  it('marks direct source and snapshot dependencies unresolved while traversing snapshots', () => {
+    const result = project({
+      inventoryId: 'inventory.a',
+      nodes: [
+        {
+          unique_id: 'snapshot.pkg.snapshot',
+          resource_type: 'snapshot',
+          depends_on: { nodes: ['model.pkg.upstream'] },
+        },
+        model('model.pkg.upstream', ['source.pkg.customer']),
+      ],
+      sources: [source('source.pkg.customer')],
+      exposures: [
+        {
+          inventoryId: 'inventory.a',
+          exposureId: 'exposure.pkg.snapshot',
+          modelIds: ['snapshot.pkg.snapshot'],
+        },
+        {
+          inventoryId: 'inventory.a',
+          exposureId: 'exposure.pkg.source',
+          modelIds: ['source.pkg.customer'],
+        },
+      ],
+      requiredLabelsBySource: [
+        { inventoryId: 'inventory.a', sourceId: 'source.pkg.customer', labels: ['pii'] },
+      ],
+      observedLabelsByModel: [
+        { inventoryId: 'inventory.a', modelId: 'model.pkg.upstream', labels: [] },
+      ],
+    });
+
+    expect(result.exposures.map((exposure) => exposure.affected)).toEqual([true, true]);
+    expect(result.exposures[0]?.models.map((entry) => entry.modelId)).toEqual([
+      'model.pkg.upstream',
+    ]);
+    expect(result.exposures[0]?.models[0]?.missingLabels).toEqual([
+      { label: 'pii', sourceIds: ['source.pkg.customer'] },
+    ]);
+    expect(result.exposures.map((exposure) => exposure.diagnostics)).toEqual([
+      [
+        {
+          code: 'unresolved-node',
+          exposureId: 'exposure.pkg.snapshot',
+          modelId: 'snapshot.pkg.snapshot',
+          nodeId: 'snapshot.pkg.snapshot',
+        },
+      ],
+      [
+        {
+          code: 'unresolved-node',
+          exposureId: 'exposure.pkg.source',
+          modelId: 'source.pkg.customer',
+          nodeId: 'source.pkg.customer',
+        },
+      ],
+    ]);
+  });
+
   it('normalizes and sorts forwarded unresolved node diagnostics', () => {
     const result = project({
       inventoryId: 'i',
