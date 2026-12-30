@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "scope": {
+    "installationId": 1,
+    "repositoryId": 2,
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "cases": [
+    {
+      "id": "selected-multiline-crossed-identities",
+      "coverage": "complete",
+      "selectedRuns": [{ "appId": 11, "checkRunId": 7 }],
+      "changedFiles": [{ "path": "src/page.tsx", "lines": [{ "start": 7, "end": 7 }] }],
+      "runs": [
+        {
+          "appId": 11,
+          "checkRunId": 7,
+          "annotations": [
+            {
+              "path": "src/page.tsx",
+              "start_line": 4,
+              "end_line": 9,
+              "message": "Cannot assign string to page state",
+              "annotation_level": "failure"
+            }
+          ]
+        },
+        {
+          "appId": 22,
+          "checkRunId": 7,
+          "annotations": [
+            {
+              "path": "src/page.tsx",
+              "start_line": 4,
+              "end_line": 9,
+              "message": "Cannot assign string to page state (other app)",
+              "annotation_level": "failure"
+            }
+          ]
+        },
+        {
+          "appId": 11,
+          "checkRunId": 8,
+          "annotations": [
+            {
+              "path": "src/page.tsx",
+              "start_line": 4,
+              "end_line": 9,
+              "message": "Cannot assign string to page state (stale run)",
+              "annotation_level": "failure"
+            }
+          ]
+        }
+      ],
+      "expectedLabels": [
+        {
+          "appId": 11,
+          "checkRunId": 7,
+          "severity": "high",
+          "path": "src/page.tsx",
+          "startLine": 4,
+          "endLine": 9,
+          "change": "changed_line"
+        }
+      ],
+      "unresolvedCount": 0
+    },
+    {
+      "id": "selected-clean-run",
+      "coverage": "complete",
+      "selectedRuns": [{ "appId": 33, "checkRunId": 19 }],
+      "changedFiles": [{ "path": "src/page.tsx", "lines": [{ "start": 7, "end": 7 }] }],
+      "runs": [{ "appId": 33, "checkRunId": 19, "annotations": [] }],
+      "expectedLabels": [],
+      "unresolvedCount": 0
+    },
+    {
+      "id": "incomplete-coverage-with-ambiguous-annotation",
+      "coverage": "incomplete",
+      "selectedRuns": [{ "appId": 44, "checkRunId": 21 }],
+      "changedFiles": [{ "path": "src/other.ts", "lines": [{ "start": 12, "end": 12 }] }],
+      "runs": [
+        {
+          "appId": 44,
+          "checkRunId": 21,
+          "annotations": [
+            {
+              "path": "src/other.ts",
+              "start_line": 12,
+              "end_line": 12,
+              "message": "Property is missing from props",
+              "annotation_level": "warning"
+            },
+            {
+              "path": "src/legacy.ts",
+              "start_line": 30,
+              "end_line": 30,
+              "message": "Legacy component typing issue",
+              "annotation_level": "notice"
+            }
+          ]
+        },
+        {
+          "appId": 45,
+          "checkRunId": 22,
+          "annotations": [
+            {
+              "path": "src/legacy.ts",
+              "start_line": 30,
+              "end_line": 30,
+              "message": "Legacy component typing issue",
+              "annotation_level": "notice"
+            }
+          ]
+        }
+      ],
+      "expectedLabels": [
+        {
+          "appId": 44,
+          "checkRunId": 21,
+          "severity": "medium",
+          "path": "src/other.ts",
+          "startLine": 12,
+          "endLine": 12,
+          "change": "changed_line"
+        }
+      ],
+      "unresolvedCount": 1
+    },
+    {
+      "id": "missing-coverage-unavailable",
+      "coverage": "missing",
+      "selectedRuns": [],
+      "changedFiles": [{ "path": "src/page.tsx", "lines": [{ "start": 7, "end": 7 }] }],
+      "runs": [],
+      "expectedLabels": [],
+      "unresolvedCount": 0,
+      "unavailable": "missing_coverage"
+    }
+  ]
+}
