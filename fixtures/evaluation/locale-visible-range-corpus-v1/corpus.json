@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "locale-visible-range-corpus-v1",
+  "cases": [
+    {
+      "id": "adjacent-edit-label-fix-and-context",
+      "changedFiles": [
+        {
+          "path": "apps/web/src/components/Checkout.tsx",
+          "lines": [
+            { "start": 10, "end": 11 },
+            { "start": 12, "end": 13 },
+            { "start": 21, "end": 21 },
+            { "start": 30, "end": 30 },
+            { "start": 40, "end": 40 }
+          ]
+        },
+        {
+          "path": "apps/web/src/components/Unrelated.tsx",
+          "lines": [{ "start": 5, "end": 8 }]
+        }
+      ],
+      "observations": [
+        {
+          "file": "apps/web/src/components/Checkout.tsx",
+          "range": { "start": { "line": 9, "column": 7 }, "end": { "line": 14, "column": 29 } },
+          "text": "MarkerLocaleSecret order summary\nReview the details",
+          "context": "ui_text",
+          "localized": false
+        },
+        {
+          "file": "apps/web/src/components/Checkout.tsx",
+          "range": { "start": { "line": 21, "column": 18 }, "end": { "line": 21, "column": 44 } },
+          "text": "Continue to payment",
+          "context": "accessible_label",
+          "localized": false
+        },
+        {
+          "file": "apps/web/src/components/Checkout.tsx",
+          "range": { "start": { "line": 30, "column": 12 }, "end": { "line": 30, "column": 25 } },
+          "text": "checkout.submit",
+          "context": "ui_text",
+          "localized": true
+        },
+        {
+          "file": "apps/web/src/components/Checkout.tsx",
+          "range": { "start": { "line": 40, "column": 4 }, "end": { "line": 40, "column": 17 } },
+          "text": "submit-button",
+          "context": "identifier",
+          "localized": false
+        },
+        {
+          "file": "apps/web/src/components/Checkout.tsx",
+          "range": { "start": { "line": 40, "column": 20 }, "end": { "line": 40, "column": 28 } },
+          "text": "  \n \t ",
+          "context": "ui_text",
+          "localized": false
+        },
+        {
+          "file": "apps/web/src/components/Checkout.tsx",
+          "range": { "start": { "line": 40, "column": 31 }, "end": { "line": 40, "column": 52 } },
+          "text": "Could be user-facing",
+          "context": "unknown",
+          "localized": false
+        },
+        {
+          "file": "apps/web/src/components/Checkout.tsx",
+          "range": { "start": { "line": 9, "column": 7 }, "end": { "line": 14, "column": 29 } },
+          "text": "A duplicate extraction with different literal payload",
+          "context": "ui_text",
+          "localized": false
+        },
+        {
+          "file": "apps/web/src/components/Unrelated.tsx",
+          "range": { "start": { "line": 2, "column": 3 }, "end": { "line": 2, "column": 18 } },
+          "text": "Local note",
+          "context": "ui_text",
+          "localized": false
+        }
+      ],
+      "expected": {
+        "diagnostics": [
+          {
+            "code": "hardcoded-visible-text",
+            "file": "apps/web/src/components/Checkout.tsx",
+            "range": { "start": { "line": 9, "column": 7 }, "end": { "line": 14, "column": 29 } },
+            "context": "ui_text",
+            "matchedLines": [{ "start": 10, "end": 13 }]
+          },
+          {
+            "code": "hardcoded-accessible-label",
+            "file": "apps/web/src/components/Checkout.tsx",
+            "range": { "start": { "line": 21, "column": 18 }, "end": { "line": 21, "column": 44 } },
+            "context": "accessible_label",
+            "matchedLines": [{ "start": 21, "end": 21 }]
+          }
+        ],
+        "unresolved": [
+          {
+            "code": "unresolved-text-context",
+            "file": "apps/web/src/components/Checkout.tsx",
+            "range": { "start": { "line": 40, "column": 31 }, "end": { "line": 40, "column": 52 } },
+            "context": "unknown",
+            "matchedLines": [{ "start": 40, "end": 40 }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "same-edit-repartitioned",
+      "changedFiles": [
+        {
+          "path": "apps/web/src/components/Checkout.tsx",
+          "lines": [
+            { "start": 10, "end": 13 },
+            { "start": 21, "end": 21 }
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "file": "apps/web/src/components/Checkout.tsx",
+          "range": { "start": { "line": 9, "column": 7 }, "end": { "line": 14, "column": 29 } },
+          "text": "Order summary\nConfirm details",
+          "context": "ui_text",
+          "localized": false
+        },
+        {
+          "file": "apps/web/src/components/Checkout.tsx",
+          "range": { "start": { "line": 21, "column": 18 }, "end": { "line": 21, "column": 44 } },
+          "text": "Continue to payment",
+          "context": "accessible_label",
+          "localized": false
+        }
+      ],
+      "expected": {
+        "diagnostics": [
+          {
+            "code": "hardcoded-visible-text",
+            "file": "apps/web/src/components/Checkout.tsx",
+            "range": { "start": { "line": 9, "column": 7 }, "end": { "line": 14, "column": 29 } },
+            "context": "ui_text",
+            "matchedLines": [{ "start": 10, "end": 13 }]
+          },
+          {
+            "code": "hardcoded-accessible-label",
+            "file": "apps/web/src/components/Checkout.tsx",
+            "range": { "start": { "line": 21, "column": 18 }, "end": { "line": 21, "column": 44 } },
+            "context": "accessible_label",
+            "matchedLines": [{ "start": 21, "end": 21 }]
+          }
+        ],
+        "unresolved": []
+      }
+    }
+  ]
+}
