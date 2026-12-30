@@ -11,7 +11,7 @@ import {
 import { MOCK_AGENT } from '@ctr/review';
 import type { createLocalSharedContext } from './shared-context.js';
 import type { createReviewInstructions } from './review-instructions.js';
-import { executeMockStage, executeObservedMockStage, type MockStageResult } from './mock-stage.js';
+import { executeMockStageSequence, type MockStageResult } from './mock-stage.js';
 import type { PreparedReview, ReviewWorkflowResult } from './types.js';
 import { reviewIdentity } from './activities.js';
 
@@ -247,7 +247,7 @@ export function createMockReviewExecutor(
             ) {
               throw new Error('Mock review shared context capture mismatch');
             }
-            ownedStage = (observed ? executeObservedMockStage : executeMockStage)(
+            ownedStage = executeMockStageSequence(
               {
                 tenantId: snapshot.tenantId,
                 repository: snapshot.repository,
@@ -260,6 +260,7 @@ export function createMockReviewExecutor(
               },
               execution.timeoutMs,
               executionSignal,
+              Boolean(observed),
             );
             const stage = await ownedStage;
             return stage.executionStatus === 'completed'
