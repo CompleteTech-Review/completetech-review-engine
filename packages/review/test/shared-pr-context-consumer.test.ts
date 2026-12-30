@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { consumeSharedPrContext } from '../src/shared-pr-context-consumer.js';
+import {
+  consumeSharedPrContext,
+  type TrustedSharedContextRequirementsLoader,
+} from '../src/shared-pr-context-consumer.js';
 import type { SharedPrContextArtifactRepository } from '../src/shared-pr-context-artifact.js';
 
 const id = '00000000-0000-0000-0000-000000000001';
@@ -204,5 +207,265 @@ describe('trusted shared context consumer', () => {
       capture: admittedCapture,
     });
     await expect(consumeSharedPrContext(reader, repo, request)).rejects.toThrow('run binding');
+  });
+
+  describe('optional linked-requirements loader', () => {
+    const sourceId = 'fixture-linked-requirements-v1';
+    const items = [
+      { id: 'REQ-2', text: 'Second requirement text.' },
+      { id: 'REQ-1', text: 'First requirement text.' },
+    ];
+    const sourceDigest = createHash('sha256').update(JSON.stringify(items)).digest('hex');
+    const sectionBinding = {
+      formatVersion: 1 as const,
+      tenantId: binding.tenantId,
+      runId: binding.runId,
+      snapshotId: binding.snapshotId,
+      headSha: binding.headSha,
+    };
+    const completeSection = (overrides: Record<string, unknown> = {}) => ({
+      ...sectionBinding,
+      status: 'complete',
+      sourceId,
+      sourceDigest,
+      items,
+      ...overrides,
+    });
+
+    it('includes validated requirements in budgeted hashed bytes and skips reloading on replay', async () => {
+      const reader = { read: vi.fn(async () => ({ binding, capture: admittedCapture })) };
+      const repo = repository();
+      const loader: TrustedSharedContextRequirementsLoader = {
+        load: vi.fn(async (receivedBinding) => {
+          expect(Object.isFrozen(receivedBinding)).toBe(true);
+          expect(receivedBinding).toEqual({
+            tenantId: binding.tenantId,
+            runId: binding.runId,
+            snapshotId: binding.snapshotId,
+            headSha: binding.headSha,
+          });
+          return completeSection();
+        }),
+      };
+
+      const first = await consumeSharedPrContext(reader, repo, request, undefined, loader);
+      const second = await consumeSharedPrContext(reader, repo, request, undefined, loader);
+
+      expect(second).toEqual(first);
+      expect(reader.read).toHaveBeenCalledTimes(2);
+      expect(loader.load).toHaveBeenCalledTimes(1);
+      expect(first.byteLength).toBe(Buffer.byteLength(first.encodedContext, 'utf8'));
+      expect(first.contextHash).toBe(
+        createHash('sha256').update(first.encodedContext, 'utf8').digest('hex'),
+      );
+
+      const body = JSON.parse(first.encodedContext.split('\n').slice(1).join('\n'));
+      expect(body.auxiliary.requirements).toEqual({
+        ...sectionBinding,
+        status: 'complete',
+        sourceId,
+        sourceDigest,
+        items: [
+          { id: 'REQ-1', text: 'First requirement text.' },
+          { id: 'REQ-2', text: 'Second requirement text.' },
+        ],
+      });
+      expect(body.auxiliary.symbols.status).toBe('partial');
+      expect(body.auxiliary.evidence.status).toBe('unknown');
+
+      // Omitting the loader on replay returns the already committed artifact without changing it.
+      const third = await consumeSharedPrContext(reader, repo, request);
+      expect(third).toEqual(first);
+      expect(reader.read).toHaveBeenCalledTimes(3);
+
+      // Revoking capture authority blocks replay without invoking the loader.
+      const denied = new Error('capture access denied');
+      reader.read.mockRejectedValueOnce(denied);
+      await expect(consumeSharedPrContext(reader, repo, request, undefined, loader)).rejects.toBe(
+        denied,
+      );
+      expect(loader.load).toHaveBeenCalledTimes(1);
+    });
+
+    it('never invokes the loader when capture authorization fails or binding mismatches', async () => {
+      const denied = new Error('capture access denied');
+      const reader = { read: vi.fn(async () => ({ binding, capture: admittedCapture })) };
+      const loader: TrustedSharedContextRequirementsLoader = {
+        load: vi.fn(async () => completeSection()),
+      };
+      const repo = repository();
+
+      reader.read.mockRejectedValueOnce(denied);
+      await expect(consumeSharedPrContext(reader, repo, request, undefined, loader)).rejects.toBe(
+        denied,
+      );
+      expect(loader.load).not.toHaveBeenCalled();
+
+      reader.read.mockResolvedValueOnce({
+        binding: { ...binding, runId: '00000000-0000-0000-0000-000000000002' },
+        capture: admittedCapture,
+      });
+      await expect(
+        consumeSharedPrContext(reader, repo, request, undefined, loader),
+      ).rejects.toThrow('run binding');
+      expect(loader.load).not.toHaveBeenCalled();
+    });
+
+    it('accepts an explicit unknown section from the loader with exact binding', async () => {
+      const reader = { read: vi.fn(async () => ({ binding, capture: admittedCapture })) };
+      const loader: TrustedSharedContextRequirementsLoader = {
+        load: vi.fn(async () => ({ ...sectionBinding, status: 'unknown' })),
+      };
+      const artifact = await consumeSharedPrContext(
+        reader,
+        repository(),
+        request,
+        undefined,
+        loader,
+      );
+      const body = JSON.parse(artifact.encodedContext.split('\n').slice(1).join('\n'));
+      expect(body.auxiliary.requirements).toEqual({ ...sectionBinding, status: 'unknown' });
+      expect(body.auxiliary.requirements).not.toHaveProperty('items');
+      expect(body.auxiliary.requirements).not.toHaveProperty('sourceId');
+      expect(body.auxiliary.requirements).not.toHaveProperty('sourceDigest');
+    });
+
+    it.each([
+      ['tenantId', { tenantId: '00000000-0000-0000-0000-000000000002' }],
+      ['runId', { runId: '00000000-0000-0000-0000-000000000002' }],
+      ['snapshotId', { snapshotId: '00000000-0000-0000-0000-000000000002' }],
+      ['headSha', { headSha: 'b'.repeat(40) }],
+      ['formatVersion', { formatVersion: 2 }],
+    ] as const)('rejects misbound %s without committing', async (_label, override) => {
+      const reader = { read: vi.fn(async () => ({ binding, capture: admittedCapture })) };
+      const repo = repository();
+      const badLoader: TrustedSharedContextRequirementsLoader = {
+        load: vi.fn(async () => completeSection(override)),
+      };
+      await expect(
+        consumeSharedPrContext(reader, repo, request, undefined, badLoader),
+      ).rejects.toThrow('requirements binding rejected');
+
+      // Repository remains uncommitted and accepts a valid subsequent attempt.
+      const goodLoader: TrustedSharedContextRequirementsLoader = {
+        load: vi.fn(async () => completeSection()),
+      };
+      const committed = await consumeSharedPrContext(reader, repo, request, undefined, goodLoader);
+      const body = JSON.parse(committed.encodedContext.split('\n').slice(1).join('\n'));
+      expect(body.auxiliary.requirements.status).toBe('complete');
+    });
+
+    it.each([
+      ['null value', null],
+      ['partial status', completeSection({ status: 'partial' })],
+      ['missing sourceId', { ...sectionBinding, status: 'complete', sourceDigest, items }],
+      ['blank sourceId', completeSection({ sourceId: '   ' })],
+      ['invalid sourceDigest', completeSection({ sourceDigest: 'not-a-sha256' })],
+      ['uppercase sourceDigest', completeSection({ sourceDigest: sourceDigest.toUpperCase() })],
+      ['extra key on complete', completeSection({ extra: true })],
+      ['extra key on unknown', { ...sectionBinding, status: 'unknown', items: [] }],
+      ['non-array items', completeSection({ items: 'bad' })],
+      [
+        'duplicate item id',
+        completeSection({
+          items: [
+            { id: 'REQ-1', text: 'One.' },
+            { id: 'REQ-1', text: 'Two.' },
+          ],
+        }),
+      ],
+    ])('rejects malformed load (%s) without committing', async (_label, payload) => {
+      const reader = { read: vi.fn(async () => ({ binding, capture: admittedCapture })) };
+      const repo = repository();
+      const badLoader: TrustedSharedContextRequirementsLoader = {
+        load: vi.fn(async () => payload),
+      };
+      await expect(
+        consumeSharedPrContext(reader, repo, request, undefined, badLoader),
+      ).rejects.toThrow();
+
+      // Nothing was committed; a subsequent omit-loader call still writes unknown.
+      const fallback = await consumeSharedPrContext(reader, repo, request);
+      const body = JSON.parse(fallback.encodedContext.split('\n').slice(1).join('\n'));
+      expect(body.auxiliary.requirements).toEqual({ ...sectionBinding, status: 'unknown' });
+    });
+
+    it('propagates unavailable loader failure without committing and permits retry', async () => {
+      const reader = { read: vi.fn(async () => ({ binding, capture: admittedCapture })) };
+      const repo = repository();
+      const unavailable = new Error('requirements source unavailable');
+      const loader: TrustedSharedContextRequirementsLoader = {
+        load: vi
+          .fn<TrustedSharedContextRequirementsLoader['load']>()
+          .mockRejectedValueOnce(unavailable)
+          .mockResolvedValueOnce(completeSection()),
+      };
+      await expect(consumeSharedPrContext(reader, repo, request, undefined, loader)).rejects.toBe(
+        unavailable,
+      );
+      const retried = await consumeSharedPrContext(reader, repo, request, undefined, loader);
+      expect(loader.load).toHaveBeenCalledTimes(2);
+      const body = JSON.parse(retried.encodedContext.split('\n').slice(1).join('\n'));
+      expect(body.auxiliary.requirements.status).toBe('complete');
+    });
+
+    it('stops after cancellation during requirements loading without committing', async () => {
+      const controller = new AbortController();
+      const reader = { read: vi.fn(async () => ({ binding, capture: admittedCapture })) };
+      const repo = repository();
+      const loader: TrustedSharedContextRequirementsLoader = {
+        load: vi.fn(async (_binding, signal) => {
+          expect(signal).toBe(controller.signal);
+          controller.abort(new Error('cancelled requirements'));
+          return completeSection();
+        }),
+      };
+      await expect(
+        consumeSharedPrContext(reader, repo, request, controller.signal, loader),
+      ).rejects.toThrow('cancelled requirements');
+
+      const fallback = await consumeSharedPrContext(reader, repo, request);
+      const body = JSON.parse(fallback.encodedContext.split('\n').slice(1).join('\n'));
+      expect(body.auxiliary.requirements.status).toBe('unknown');
+    });
+
+    it('rejects oversized requirements sections against the v1 byte budget without committing', async () => {
+      const reader = { read: vi.fn(async () => ({ binding, capture: admittedCapture })) };
+      const largeSection = completeSection({
+        items: [{ id: 'REQ-BIG', text: 'r'.repeat(1024) }],
+      });
+      const loader: TrustedSharedContextRequirementsLoader = {
+        load: vi.fn(async () => largeSection),
+      };
+      const baseline = await consumeSharedPrContext(reader, repository(), request);
+      const withRequirements = await consumeSharedPrContext(
+        reader,
+        repository(),
+        request,
+        undefined,
+        loader,
+      );
+      expect(withRequirements.byteLength).toBeGreaterThan(baseline.byteLength);
+
+      const repo = repository();
+      await expect(
+        consumeSharedPrContext(
+          reader,
+          repo,
+          { ...request, budgetBytes: withRequirements.byteLength - 1 },
+          undefined,
+          loader,
+        ),
+      ).rejects.toMatchObject({ reason: 'budget_exceeded' });
+
+      const exact = await consumeSharedPrContext(
+        reader,
+        repo,
+        { ...request, budgetBytes: withRequirements.byteLength },
+        undefined,
+        loader,
+      );
+      expect(exact).toEqual(withRequirements);
+    });
   });
 });
