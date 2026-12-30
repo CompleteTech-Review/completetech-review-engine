@@ -93,6 +93,11 @@ export async function runIndependentDualSmoke(input: SmokeInput) {
     ],
   };
   const pr = { title: input.pr.title, diff: input.pr.diff };
+  const readVote = (value: unknown): Vote | null => {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+    const vote = (value as { vote?: unknown }).vote;
+    return vote === 'agree' || vote === 'disagree' || vote === 'abstain' ? vote : null;
+  };
   const results = new Map<Tier, { vote: Vote } | null>();
   if (executionMode === 'concurrent') {
     const branches = ['deep', 'verifier'] as const;
@@ -100,7 +105,7 @@ export async function runIndependentDualSmoke(input: SmokeInput) {
       try {
         return Promise.resolve(input.turn({ tier, input: { ...pr } })).then((value) => ({
           raw: value,
-          vote: value.vote,
+          vote: readVote(value),
         }));
       } catch (error) {
         return Promise.reject(error);
@@ -121,7 +126,12 @@ export async function runIndependentDualSmoke(input: SmokeInput) {
       throw new Error('Shared result object is not allowed in concurrent mode');
     for (const [index, tier] of branches.entries()) {
       const outcome = settled[index];
-      results.set(tier, outcome?.status === 'fulfilled' ? { vote: outcome.value.vote } : null);
+      results.set(
+        tier,
+        outcome?.status === 'fulfilled' && outcome.value.vote !== null
+          ? { vote: outcome.value.vote }
+          : null,
+      );
     }
   } else {
     for (const tier of ['deep', 'verifier'] as const) {
@@ -129,8 +139,8 @@ export async function runIndependentDualSmoke(input: SmokeInput) {
       if (JSON.stringify(initial) !== JSON.stringify(current))
         throw new Error('Selections changed during smoke run');
       try {
-        const { vote } = await input.turn({ tier, input: { ...pr } });
-        results.set(tier, { vote });
+        const vote = readVote(await input.turn({ tier, input: { ...pr } }));
+        results.set(tier, vote === null ? null : { vote });
       } catch {
         results.set(tier, null);
       }
