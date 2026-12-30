@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-overlap",
+      "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "changedFiles": [
+        { "path": "src/checkout.ts", "lines": [{ "start": 10, "end": 13 }] },
+        { "path": "src/absent.ts", "lines": [{ "start": 2, "end": 2 }] }
+      ],
+      "reports": [
+        {
+          "testId": "checkout-total",
+          "format": "lcov",
+          "content": "SF:src/checkout.ts\nDA:10,1\nDA:11,1\nDA:13,0\nend_of_record\n"
+        },
+        {
+          "testId": "checkout-button",
+          "format": "cobertura-xml",
+          "content": "<coverage><packages><package><classes><class filename=\"src/checkout.ts\"><lines><line number=\"11\" hits=\"1\"/><line number=\"12\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+        }
+      ],
+      "expected": {
+        "memberships": [
+          { "path": "src/checkout.ts", "line": 10, "testId": "checkout-total" },
+          { "path": "src/checkout.ts", "line": 11, "testId": "checkout-total" },
+          { "path": "src/checkout.ts", "line": 11, "testId": "checkout-button" },
+          { "path": "src/checkout.ts", "line": 12, "testId": "checkout-button" }
+        ],
+        "uncovered": [{ "path": "src/checkout.ts", "line": 13, "testId": "checkout-total" }],
+        "unknown": [
+          {
+            "path": "src/checkout.ts",
+            "line": 10,
+            "testId": "checkout-button",
+            "reason": "not-instrumented"
+          },
+          {
+            "path": "src/checkout.ts",
+            "line": 12,
+            "testId": "checkout-total",
+            "reason": "not-instrumented"
+          },
+          {
+            "path": "src/checkout.ts",
+            "line": 13,
+            "testId": "checkout-button",
+            "reason": "not-instrumented"
+          },
+          {
+            "path": "src/absent.ts",
+            "line": 2,
+            "testId": "checkout-total",
+            "reason": "file-absent"
+          },
+          {
+            "path": "src/absent.ts",
+            "line": 2,
+            "testId": "checkout-button",
+            "reason": "file-absent"
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-clean-head",
+      "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "changedFiles": [{ "path": "src/checkout.ts", "lines": [{ "start": 20, "end": 21 }] }],
+      "reports": [
+        {
+          "testId": "checkout-regression",
+          "format": "lcov",
+          "content": "SF:src/checkout.ts\nDA:20,1\nDA:21,1\nend_of_record\n"
+        }
+      ],
+      "expected": {
+        "memberships": [
+          { "path": "src/checkout.ts", "line": 20, "testId": "checkout-regression" },
+          { "path": "src/checkout.ts", "line": 21, "testId": "checkout-regression" }
+        ],
+        "uncovered": [],
+        "unknown": []
+      }
+    },
+    {
+      "id": "clean-no-reports",
+      "head": "cccccccccccccccccccccccccccccccccccccccc",
+      "changedFiles": [{ "path": "src/docs.ts", "lines": [{ "start": 7, "end": 7 }] }],
+      "reports": [],
+      "expected": {
+        "memberships": [],
+        "uncovered": [],
+        "unknown": [{ "path": "src/docs.ts", "line": 7, "reason": "no-reports" }]
+      }
+    }
+  ]
+}
