@@ -1,0 +1,7 @@
+# M1 offline dispatch parity check
+
+This fixture establishes a small deterministic comparison before any M1 runner migration. It parses a pinned workflow with `WorkflowDocumentSchema`, invokes the same mock specialist inputs directly and through `dispatchWorkflowNode` with `createScannerSpecialistHandlers`, and compares the specialist findings, pinned head, evidence levels, policy outcome, and mapped dry-run check conclusion.
+
+The synthetic cases cover a clean review, a non-blocking advisory (`model_inferred`), and a blocking finding (`static_tool`). The workflow test also checks that the specialist receives the declared trigger dependency, the output reaches `finish`, and replaying a completed specialist node does not execute it again. A rejected specialist and a registry that contains only a changed manifest version both produce failed work without an accepted review output; the changed pin never invokes the specialist.
+
+This is offline unit evidence for deterministic dispatch parity on these synthetic inputs. It does not run the pre-Temporal M1 runner or Temporal, use the representative M1 corpus, or establish corpus equivalence. Before that claim can be made, the owner must provide the baseline runner and its versioned corpus/result, then run both paths over the same authorized cases and compare normalized findings, head identity, evidence levels, workflow outcome, and dry-run check conclusion. The actual migration and removal of the old runner remain open until those results and the issue's corpus acceptance criteria are reviewed.
