@@ -99,13 +99,14 @@ export function compareEslintCleanCodeDelta(
   };
   const before = normalize('before');
   const after = normalize('after');
+  if (before.error)
+    return Object.freeze({ status: 'unavailable', reason: `report_${before.error}` });
+  if (after.error) return Object.freeze({ status: 'unavailable', reason: `report_${after.error}` });
   const uncertain: Array<{
     side: 'before' | 'after';
     reason: string;
     result?: NormalizedJsonResult;
   }> = [];
-  if (before.error) uncertain.push({ side: 'before', reason: `report_${before.error}` });
-  if (after.error) uncertain.push({ side: 'after', reason: `report_${after.error}` });
   const scopedBefore = before.results.filter((result) => changedPaths.has(result.path));
   const scopedAfter = after.results.filter((result) => changedPaths.has(result.path));
   const existing: NormalizedJsonResult[] = [];

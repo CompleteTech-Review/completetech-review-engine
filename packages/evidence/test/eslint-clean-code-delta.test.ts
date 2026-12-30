@@ -64,6 +64,27 @@ describe('offline CleanCode ESLint delta', () => {
     });
   });
 
+  it('makes the comparison unavailable when either report fails normalization', () => {
+    const valid = report([{ ruleId: 'no-debugger', line: 11 }]);
+    const invalid = Buffer.from('not json');
+    expect(
+      compareEslintCleanCodeDelta(
+        input([], [{ ruleId: 'no-debugger', line: 11 }], {
+          before: { report: invalid, provenance },
+          after: { report: valid, provenance },
+        }),
+      ),
+    ).toEqual({ status: 'unavailable', reason: 'report_invalid_input' });
+    expect(
+      compareEslintCleanCodeDelta(
+        input([], [{ ruleId: 'no-debugger', line: 11 }], {
+          before: { report: report([]), provenance },
+          after: { report: invalid, provenance },
+        }),
+      ),
+    ).toEqual({ status: 'unavailable', reason: 'report_invalid_input' });
+  });
+
   it('does not compare reports with different selected configurations or versions', () => {
     const configurationMismatch = input([], [], { afterConfiguration: config('rules-v2') });
     expect(compareEslintCleanCodeDelta(configurationMismatch)).toEqual({

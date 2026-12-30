@@ -15,8 +15,8 @@ rules at one location remain separate and a shifted line can remain existing.
 An after diagnostic at a mapped line without a matching prior rule is newly
 observed. Diagnostics outside changed paths are ignored. Fatal parse diagnostics,
 missing locations and diagnostics whose lines lack correspondence remain in the
-`uncertain` result. A report that fails normalization also adds an uncertainty
-entry with its stable normalizer error code; no partial report is trusted.
+`uncertain` result. If either report fails normalization, the comparison is
+unavailable with `report_<normalizer error code>`; no partial report is trusted.
 
 This helper does not execute ESLint, inspect repository rules, choose or modify
 FrontendForge configuration, authenticate report bytes, or establish that the
