@@ -139,15 +139,19 @@ async function* openHeads(
   ports: OpenPrSweepPorts,
   installation: SweepInstallation,
   repositoryId: string,
-): AsyncGenerator<SweepHead> {
+): AsyncGenerator<SweepHead | { error: true }> {
   if (!ports.openHeadPage) {
     if (!ports.openHeads) throw new Error('Open-head page reader is unavailable');
     for await (const source of ports.openHeads(installation)) {
-      yield Object.freeze({
-        repositoryId: source.repositoryId,
-        pullNumber: source.pullNumber,
-        headSha: source.headSha,
-      });
+      try {
+        yield Object.freeze({
+          repositoryId: source.repositoryId,
+          pullNumber: source.pullNumber,
+          headSha: source.headSha,
+        });
+      } catch {
+        yield { error: true };
+      }
     }
     return;
   }
@@ -183,8 +187,11 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
           }
           const { installation, repositoryId } = entry;
           try {
-            const heads = repositoryId === '' ? ports.openHeads?.(installation) : undefined;
-            for await (const head of heads ?? openHeads(ports, installation, repositoryId)) {
+            for await (const head of openHeads(ports, installation, repositoryId)) {
+              if ('error' in head) {
+                result.failed++;
+                continue;
+              }
               try {
                 if (
                   !isUnpaddedBinding(head.repositoryId) ||

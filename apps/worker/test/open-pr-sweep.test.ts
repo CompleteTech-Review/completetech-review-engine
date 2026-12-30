@@ -19,7 +19,9 @@ function ports() {
     openHeads: async function* (_installation: SweepInstallation) {
       yield head;
     },
-    enqueue: vi.fn(async () => 'admitted' as const),
+    enqueue: vi.fn(
+      async (_installation: SweepInstallation, _head: SweepHead) => 'admitted' as const,
+    ),
   };
 }
 
@@ -93,6 +95,29 @@ describe('open PR sweep', () => {
     expect(await createOpenPrSweep(p).run()).toEqual({ admitted: 1, reused: 0, failed: 1 });
     expect(p.enqueue).toHaveBeenCalledOnce();
     expect(p.enqueue).toHaveBeenCalledWith(installation, head);
+  });
+
+  it('snapshots legacy head getters once before validation and enqueue', async () => {
+    const p = ports();
+    let repositoryReads = 0;
+    p.openHeads = async function* () {
+      yield {
+        get repositoryId(): string {
+          repositoryReads++;
+          return repositoryReads === 1 ? 'repo-a' : 'repo-swapped';
+        },
+        pullNumber: 3,
+        headSha: 'a'.repeat(40),
+      };
+      yield head;
+    };
+
+    expect(await createOpenPrSweep(p).run()).toEqual({ admitted: 2, reused: 0, failed: 0 });
+    expect(repositoryReads).toBe(1);
+    expect(p.enqueue).toHaveBeenNthCalledWith(1, installation, head);
+    expect(p.enqueue.mock.calls[0]?.[1]).not.toBe(head);
+    expect(Object.isFrozen(p.enqueue.mock.calls[0]?.[1])).toBe(true);
+    expect(p.enqueue).toHaveBeenCalledTimes(2);
   });
 
   it('rejects invalid installation bindings before looking up heads', async () => {
