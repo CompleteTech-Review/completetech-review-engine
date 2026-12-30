@@ -12,6 +12,32 @@ const approval = { tenant: 'tenant-a', ...identity };
 const success = (nodeId: string) => ({ nodeId, status: 'succeeded' as const });
 const ledger = { ...identity, records: [success('start'), success('fork'), success('alpha')] };
 const input = () => ({ tenant: 'tenant-a', approval, identity, documentBytes: bytes });
+const requiredSpecialists = [
+  { agent: 'alpha', manifestVersion: '1.2.3' },
+  { agent: 'beta', manifestVersion: '2.3.4' },
+];
+const specialistGraphBytes = (nodes = ['alpha', 'beta']) => {
+  const graph = JSON.parse(bytes.toString());
+  graph.nodes = graph.nodes.map((node: { id: string; [key: string]: unknown }) => {
+    if (!nodes.includes(node.id)) return node;
+    return {
+      id: node.id,
+      type: 'specialist_agent',
+      dependsOn: ['fork'],
+      config: {
+        agent: node.id,
+        manifestVersion: node.id === 'alpha' ? '1.2.3' : '2.3.4',
+        timeoutMs: 30_000,
+        maxCostMicrousd: 1_000,
+      },
+    };
+  });
+  return Buffer.from(JSON.stringify(graph));
+};
+const pinnedInput = (documentBytes: Uint8Array) => {
+  const pin = { ...identity, contentDigest: digest(documentBytes) };
+  return { ...input(), documentBytes, identity: pin, approval: { tenant: 'tenant-a', ...pin } };
+};
 
 describe('custom workflow smoke', () => {
   it.each(['clean', 'changed'])(
@@ -71,6 +97,114 @@ describe('custom workflow smoke', () => {
     expect(handler.mock.calls.map(([node]) => node.id)).toEqual(['beta', 'join', 'finish']);
     expect(result.outcome).toBe('succeeded');
     expect(ledger.records).toHaveLength(3);
+  });
+
+  it('checks required identities and manifest versions on the digest-pinned graph before dispatch', async () => {
+    const documentBytes = specialistGraphBytes();
+    const pin = pinnedInput(documentBytes);
+    const handler = vi.fn(async (_node: { id: string }) => 'succeeded' as const);
+    const result = await runCustomWorkflowSmoke({
+      ...pin,
+      requiredSpecialists,
+      fixture: 'clean',
+      handler,
+    });
+    expect(result.outcome).toBe('succeeded');
+    expect(handler.mock.calls.map(([node]) => node.id)).toContain('alpha');
+    expect(handler.mock.calls.map(([node]) => node.id)).toContain('beta');
+
+    handler.mockClear();
+    const missing = pinnedInput(specialistGraphBytes(['alpha']));
+    await expect(
+      runCustomWorkflowSmoke({ ...missing, requiredSpecialists, fixture: 'clean', handler }),
+    ).rejects.toThrow('Required specialist pin is missing or conflicting: beta');
+    expect(handler).not.toHaveBeenCalled();
+
+    const wrongVersionBytes = specialistGraphBytes().toString().replace('2.3.4', '2.3.5');
+    const wrongVersion = pinnedInput(Buffer.from(wrongVersionBytes));
+    await expect(
+      runCustomWorkflowSmoke({
+        ...wrongVersion,
+        requiredSpecialists,
+        fixture: 'clean',
+        handler,
+      }),
+    ).rejects.toThrow('Required specialist pin is missing or conflicting: beta');
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid sets and stale ledgers before dispatch, and preserves valid partial replay', async () => {
+    const documentBytes = specialistGraphBytes();
+    const pin = pinnedInput(documentBytes);
+    const handler = vi.fn(async (_node: { id: string }) => 'succeeded' as const);
+    for (const required of [
+      [],
+      [
+        { agent: 'alpha', manifestVersion: '1.2.3' },
+        { agent: 'alpha', manifestVersion: '1.2.3' },
+      ],
+      [{ agent: 'Bad Agent', manifestVersion: '1.2.3' }],
+      [{ agent: 'alpha', manifestVersion: 'latest' }],
+    ]) {
+      await expect(
+        runCustomWorkflowSmoke({
+          ...pin,
+          requiredSpecialists: required,
+          fixture: 'clean',
+          handler,
+        }),
+      ).rejects.toThrow();
+    }
+    await expect(
+      runCustomWorkflowSmoke({
+        ...pin,
+        requiredSpecialists,
+        ledger: { ...identity, records: [success('fork')] },
+        fixture: 'clean',
+        handler,
+      }),
+    ).rejects.toThrow();
+    expect(handler).not.toHaveBeenCalled();
+
+    const partialLedger = {
+      ...pin.identity,
+      records: [success('start'), success('fork'), success('alpha')],
+    };
+    const result = await runCustomWorkflowSmoke({
+      ...pin,
+      requiredSpecialists,
+      ledger: partialLedger,
+      fixture: 'clean',
+      handler,
+    });
+    expect(handler.mock.calls.map(([node]) => node.id)).toEqual(['beta', 'join', 'finish']);
+    expect(result.outcome).toBe('succeeded');
+  });
+
+  it('does not treat routing or arbitrator nodes as required specialist nodes', async () => {
+    const graph = JSON.parse(bytes.toString());
+    graph.nodes[2] = {
+      id: 'alpha',
+      type: 'arbitrator',
+      dependsOn: ['fork'],
+      config: {
+        agent: 'alpha',
+        manifestVersion: '1.2.3',
+        timeoutMs: 30_000,
+        maxCostMicrousd: 1_000,
+      },
+    };
+    const documentBytes = Buffer.from(JSON.stringify(graph));
+    const handler = vi.fn(async () => 'succeeded' as const);
+    await expect(
+      runCustomWorkflowSmoke({
+        ...pinnedInput(documentBytes),
+        requiredSpecialists: [requiredSpecialists[0]!],
+        fixture: 'clean',
+        handler,
+      }),
+    ).rejects.toThrow('Required specialist pin is missing or conflicting: alpha');
+    expect(handler).not.toHaveBeenCalled();
   });
 
   it('rejects each mismatched scope and pin before invoking a handler', async () => {
