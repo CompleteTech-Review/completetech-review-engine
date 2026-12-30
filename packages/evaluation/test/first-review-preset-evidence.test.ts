@@ -257,4 +257,36 @@ describe('first review preset evidence', () => {
       }),
     ).toThrow('Conflicting publication receipt');
   });
+
+  it('rejects proxied evidence objects and arrays, and symbol-keyed data', () => {
+    const r = receipt(9, [result('case')]);
+    const a = admission(r, r.results[0]!);
+    const p = publication(a, 'receipt', 120);
+    const input = {
+      receipts: [entry(r)],
+      admissions: [a],
+      publications: [p],
+      asOfMs: 500,
+      deadlineMs: 100,
+    };
+    const withSymbol = <T extends object>(value: T): T => {
+      Object.defineProperty(value, Symbol('extra'), { value: true });
+      return value;
+    };
+
+    expect(() => firstReviewPresetEvidence(new Proxy(input, {}))).toThrow();
+    expect(() => firstReviewPresetEvidence(withSymbol({ ...input }))).toThrow();
+    expect(() => firstReviewPresetEvidence({ ...input, admissions: new Proxy([a], {}) })).toThrow();
+    expect(() =>
+      firstReviewPresetEvidence({ ...input, receipts: new Proxy([entry(r)], {}) }),
+    ).toThrow();
+    expect(() =>
+      firstReviewPresetEvidence({ ...input, publications: new Proxy([p], {}) }),
+    ).toThrow();
+    expect(() => firstReviewPresetEvidence({ ...input, admissions: [new Proxy(a, {})] })).toThrow();
+    expect(() =>
+      firstReviewPresetEvidence({ ...input, admissions: [withSymbol({ ...a })] }),
+    ).toThrow();
+    expect(() => firstReviewPresetEvidence({ ...input, admissions: withSymbol([a]) })).toThrow();
+  });
 });
