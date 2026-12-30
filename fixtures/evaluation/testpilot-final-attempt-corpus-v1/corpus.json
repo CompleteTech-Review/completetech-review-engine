@@ -1,0 +1,500 @@
+{
+  "schemaVersion": "testpilot-final-attempt-corpus-v1",
+  "description": "Synthetic offline corpus exercising projectTestPilotRetryOutcomes when the same test changes outcome across retries across two suites sharing test names. Expected promotion labels and incomplete-history expectations are authored independently from the inputs.",
+  "cases": [
+    {
+      "id": "confirmed-failure-shared-suites",
+      "description": "Two suites share testId checkout-retry with shuffled attempts. suite-a ends failed after an earlier pass; suite-b ends passed after an earlier failure.",
+      "input": {
+        "scope": {
+          "installationId": 1001,
+          "repositoryId": 2001,
+          "headSha": "1111111111111111111111111111111111111111"
+        },
+        "findings": [
+          {
+            "id": "finding-confirmed-retry",
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "id": "finding-suite-b-recovered",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "1111111111111111111111111111111111111111",
+            "runId": "run-101",
+            "suiteId": "suite-a",
+            "testId": "checkout-retry",
+            "attemptId": "suite-a-attempt-2",
+            "attemptNumber": 2,
+            "attemptCount": 2,
+            "finalAttemptId": "suite-a-attempt-2",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "failed",
+            "matchedFindingId": "finding-confirmed-retry"
+          },
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "1111111111111111111111111111111111111111",
+            "runId": "run-101",
+            "suiteId": "suite-b",
+            "testId": "checkout-retry",
+            "attemptId": "suite-b-attempt-2",
+            "attemptNumber": 2,
+            "attemptCount": 2,
+            "finalAttemptId": "suite-b-attempt-2",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "passed",
+            "matchedFindingId": "finding-suite-b-recovered"
+          },
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "1111111111111111111111111111111111111111",
+            "runId": "run-101",
+            "suiteId": "suite-a",
+            "testId": "checkout-retry",
+            "attemptId": "suite-a-attempt-1",
+            "attemptNumber": 1,
+            "attemptCount": 2,
+            "finalAttemptId": "suite-a-attempt-2",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "passed",
+            "matchedFindingId": "finding-confirmed-retry"
+          },
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "1111111111111111111111111111111111111111",
+            "runId": "run-101",
+            "suiteId": "suite-b",
+            "testId": "checkout-retry",
+            "attemptId": "suite-b-attempt-1",
+            "attemptNumber": 1,
+            "attemptCount": 2,
+            "finalAttemptId": "suite-b-attempt-2",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "failed",
+            "matchedFindingId": "finding-suite-b-recovered"
+          }
+        ]
+      },
+      "expectedPromotions": [
+        {
+          "findingId": "finding-confirmed-retry",
+          "resultingLevel": "test_reproduced"
+        }
+      ]
+    },
+    {
+      "id": "failure-then-pass-shared-suites",
+      "description": "Two suites share testId token-refresh with shuffled attempts. Both end passed so the earlier failure must not promote.",
+      "input": {
+        "scope": {
+          "installationId": 1001,
+          "repositoryId": 2001,
+          "headSha": "2222222222222222222222222222222222222222"
+        },
+        "findings": [
+          {
+            "id": "finding-token-refresh",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "2222222222222222222222222222222222222222",
+            "runId": "run-102",
+            "suiteId": "suite-b",
+            "testId": "token-refresh",
+            "attemptId": "tb-2",
+            "attemptNumber": 2,
+            "attemptCount": 2,
+            "finalAttemptId": "tb-2",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "passed",
+            "matchedFindingId": null
+          },
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "2222222222222222222222222222222222222222",
+            "runId": "run-102",
+            "suiteId": "suite-a",
+            "testId": "token-refresh",
+            "attemptId": "ta-2",
+            "attemptNumber": 2,
+            "attemptCount": 2,
+            "finalAttemptId": "ta-2",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "passed",
+            "matchedFindingId": "finding-token-refresh"
+          },
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "2222222222222222222222222222222222222222",
+            "runId": "run-102",
+            "suiteId": "suite-a",
+            "testId": "token-refresh",
+            "attemptId": "ta-1",
+            "attemptNumber": 1,
+            "attemptCount": 2,
+            "finalAttemptId": "ta-2",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "failed",
+            "matchedFindingId": "finding-token-refresh"
+          },
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "2222222222222222222222222222222222222222",
+            "runId": "run-102",
+            "suiteId": "suite-b",
+            "testId": "token-refresh",
+            "attemptId": "tb-1",
+            "attemptNumber": 1,
+            "attemptCount": 2,
+            "finalAttemptId": "tb-2",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "passed",
+            "matchedFindingId": null
+          }
+        ]
+      },
+      "expectedPromotions": []
+    },
+    {
+      "id": "skipped-final-attempt",
+      "description": "Two suites share testId webhook-dispatch. suite-a fails attempt 1 and skips final attempt 2; suite-b passes.",
+      "input": {
+        "scope": {
+          "installationId": 1001,
+          "repositoryId": 2001,
+          "headSha": "3333333333333333333333333333333333333333"
+        },
+        "findings": [
+          {
+            "id": "finding-webhook-skipped",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "3333333333333333333333333333333333333333",
+            "runId": "run-103",
+            "suiteId": "suite-a",
+            "testId": "webhook-dispatch",
+            "attemptId": "wa-2",
+            "attemptNumber": 2,
+            "attemptCount": 2,
+            "finalAttemptId": "wa-2",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "skipped",
+            "matchedFindingId": "finding-webhook-skipped"
+          },
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "3333333333333333333333333333333333333333",
+            "runId": "run-103",
+            "suiteId": "suite-b",
+            "testId": "webhook-dispatch",
+            "attemptId": "wb-1",
+            "attemptNumber": 1,
+            "attemptCount": 1,
+            "finalAttemptId": "wb-1",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "passed",
+            "matchedFindingId": null
+          },
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "3333333333333333333333333333333333333333",
+            "runId": "run-103",
+            "suiteId": "suite-a",
+            "testId": "webhook-dispatch",
+            "attemptId": "wa-1",
+            "attemptNumber": 1,
+            "attemptCount": 2,
+            "finalAttemptId": "wa-2",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "failed",
+            "matchedFindingId": "finding-webhook-skipped"
+          }
+        ]
+      },
+      "expectedPromotions": []
+    },
+    {
+      "id": "coverage-context-only",
+      "description": "Coverage context record reports failed outcome for suite-a while suite-b passes the same testId. Context evidence must not promote.",
+      "input": {
+        "scope": {
+          "installationId": 1001,
+          "repositoryId": 2001,
+          "headSha": "4444444444444444444444444444444444444444"
+        },
+        "findings": [
+          {
+            "id": "finding-coverage-only",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "4444444444444444444444444444444444444444",
+            "runId": "run-104",
+            "suiteId": "suite-b",
+            "testId": "billing-guard",
+            "attemptId": "bb-1",
+            "attemptNumber": 1,
+            "attemptCount": 1,
+            "finalAttemptId": "bb-1",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "passed",
+            "matchedFindingId": null
+          },
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "4444444444444444444444444444444444444444",
+            "runId": "run-104",
+            "suiteId": "suite-a",
+            "testId": "billing-guard",
+            "attemptId": "ba-1",
+            "attemptNumber": 1,
+            "attemptCount": 1,
+            "finalAttemptId": "ba-1",
+            "kind": "coverage",
+            "tier": 1,
+            "source": "context",
+            "outcome": "failed",
+            "matchedFindingId": "finding-coverage-only"
+          }
+        ]
+      },
+      "expectedPromotions": []
+    },
+    {
+      "id": "clean-run",
+      "description": "Two suites share testId invoice-total and both pass with no failures.",
+      "input": {
+        "scope": {
+          "installationId": 1001,
+          "repositoryId": 2001,
+          "headSha": "5555555555555555555555555555555555555555"
+        },
+        "findings": [
+          {
+            "id": "finding-clean-run",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "5555555555555555555555555555555555555555",
+            "runId": "run-105",
+            "suiteId": "suite-a",
+            "testId": "invoice-total",
+            "attemptId": "ia-1",
+            "attemptNumber": 1,
+            "attemptCount": 1,
+            "finalAttemptId": "ia-1",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "passed",
+            "matchedFindingId": "finding-clean-run"
+          },
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "5555555555555555555555555555555555555555",
+            "runId": "run-105",
+            "suiteId": "suite-b",
+            "testId": "invoice-total",
+            "attemptId": "ib-1",
+            "attemptNumber": 1,
+            "attemptCount": 1,
+            "finalAttemptId": "ib-1",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "passed",
+            "matchedFindingId": null
+          }
+        ]
+      },
+      "expectedPromotions": []
+    }
+  ],
+  "incompleteCases": [
+    {
+      "id": "incomplete-missing-final-attempt",
+      "description": "Attempt 1 of 2 is present without the attested final attempt 2; projector must reject instead of returning a clean negative.",
+      "expectedError": "Incomplete retry attempt inventory",
+      "input": {
+        "scope": {
+          "installationId": 1001,
+          "repositoryId": 2001,
+          "headSha": "6666666666666666666666666666666666666666"
+        },
+        "findings": [
+          {
+            "id": "finding-incomplete-final",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "6666666666666666666666666666666666666666",
+            "runId": "run-201",
+            "suiteId": "suite-a",
+            "testId": "checkout-retry",
+            "attemptId": "inc-1",
+            "attemptNumber": 1,
+            "attemptCount": 2,
+            "finalAttemptId": "inc-2",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "passed",
+            "matchedFindingId": "finding-incomplete-final"
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-missing-earlier-attempt",
+      "description": "Final attempt 2 of 2 is present without attempt 1; projector must reject instead of promoting from a partial history.",
+      "expectedError": "Incomplete retry attempt inventory",
+      "input": {
+        "scope": {
+          "installationId": 1001,
+          "repositoryId": 2001,
+          "headSha": "7777777777777777777777777777777777777777"
+        },
+        "findings": [
+          {
+            "id": "finding-incomplete-earlier",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "7777777777777777777777777777777777777777",
+            "runId": "run-202",
+            "suiteId": "suite-a",
+            "testId": "checkout-retry",
+            "attemptId": "inc-2",
+            "attemptNumber": 2,
+            "attemptCount": 2,
+            "finalAttemptId": "inc-2",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "failed",
+            "matchedFindingId": "finding-incomplete-earlier"
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-inconsistent-final-marker",
+      "description": "Attempts disagree on finalAttemptId; projector must reject instead of selecting a terminal outcome.",
+      "expectedError": "Inconsistent final retry attempt marker",
+      "input": {
+        "scope": {
+          "installationId": 1001,
+          "repositoryId": 2001,
+          "headSha": "8888888888888888888888888888888888888888"
+        },
+        "findings": [
+          {
+            "id": "finding-inconsistent-marker",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "8888888888888888888888888888888888888888",
+            "runId": "run-203",
+            "suiteId": "suite-a",
+            "testId": "checkout-retry",
+            "attemptId": "m-1",
+            "attemptNumber": 1,
+            "attemptCount": 2,
+            "finalAttemptId": "m-2",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "failed",
+            "matchedFindingId": "finding-inconsistent-marker"
+          },
+          {
+            "installationId": 1001,
+            "repositoryId": 2001,
+            "headSha": "8888888888888888888888888888888888888888",
+            "runId": "run-203",
+            "suiteId": "suite-a",
+            "testId": "checkout-retry",
+            "attemptId": "m-2",
+            "attemptNumber": 2,
+            "attemptCount": 2,
+            "finalAttemptId": "m-1",
+            "kind": "test-runs",
+            "tier": 1,
+            "source": "test",
+            "outcome": "passed",
+            "matchedFindingId": "finding-inconsistent-marker"
+          }
+        ]
+      }
+    }
+  ]
+}
