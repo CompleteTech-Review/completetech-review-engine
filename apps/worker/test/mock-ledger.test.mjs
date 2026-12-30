@@ -12,6 +12,7 @@ import {
 import { startReviewExecutionFixture } from '../../../packages/db/test/support/review-execution-fixture.ts';
 import { prepareReview } from '../src/activities.js';
 import { createMockReviewExecutor } from '../src/mock-execution.js';
+import { inspectMockLedger } from '../../../packages/db/src/inspect-mock-ledger.ts';
 
 const enabled =
   process.env['DB_TESTS_REQUIRED'] === '1' || process.env['CTR_FIXTURE_TESTS'] === '1';
@@ -48,7 +49,7 @@ describe.skipIf(!enabled)('developer mock usage on the real worker', () => {
       [pullRequestId, tenantId, repositoryId],
     );
     await q.query(
-      `INSERT INTO ${t('usage_ledger_accounts')}(id,tenant_id,review_unit_balance,safety_reserve_units) VALUES($1,$2,10,0)`,
+      `INSERT INTO ${t('usage_ledger_accounts')}(id,tenant_id,review_unit_balance,safety_reserve_units) VALUES($1,$2,20,0)`,
       [accountId, tenantId],
     );
   }, 30000);
@@ -154,6 +155,97 @@ describe.skipIf(!enabled)('developer mock usage on the real worker', () => {
         [run.runId],
       ),
     ).rejects.toThrow();
+  }, 30000);
+  it('inspects only committed usage posted by distinct store executions', async () => {
+    const first = await seed();
+    const second = await seed();
+    const rolledBack = await seed();
+    const store = openReviewExecutionStore(fixture.database);
+    const requestFor = (run) => ({
+      tenantId,
+      runId: run.runId,
+      expectedHeadSha: run.prepared.headSha,
+      expectedRepository: 'fixture/repo',
+      expectedPullRequestNumber: 1,
+      configuration: run.configuration.execution,
+    });
+    const outcome = {
+      status: 'failed',
+      decision: 'incomplete',
+      result: null,
+      publication: null,
+      reason: 'execution_failed',
+    };
+
+    const firstReceipt = await store.run(requestFor(first), async () => outcome);
+    const inspector = await fixture.postgres.admin.connect();
+    await inspector.query(`SET search_path TO "${fixture.schema}"`);
+    let rollbacks = 0;
+    try {
+      const beforeReplay = await inspectMockLedger(inspector, first.runId);
+      const replay = await store.run(requestFor(first), async () => {
+        throw new Error('replay must not execute');
+      });
+      const secondReceipt = await store.run(requestFor(second), async () => outcome);
+      await expect(
+        store.run(requestFor(rolledBack), async () => {
+          rollbacks += 1;
+          throw new Error('rollback before receipt');
+        }),
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+      expect(rollbacks).toBe(1);
+
+      const firstRows = await inspectMockLedger(inspector, first.runId);
+      const secondRows = await inspectMockLedger(inspector, second.runId);
+      expect(replay).toMatchObject({ replayed: true, evidenceDigest: firstReceipt.evidenceDigest });
+      expect(firstRows).toEqual(beforeReplay);
+      expect(firstRows).toHaveLength(1);
+      expect(secondRows).toHaveLength(1);
+      for (const [rows, run, receipt] of [
+        [firstRows, first, firstReceipt],
+        [secondRows, second, secondReceipt],
+      ]) {
+        expect(rows[0]).toMatchObject({
+          tenant_id: tenantId,
+          review_run_id: run.runId,
+          reservation_id: expect.any(String),
+          kind: 'review',
+          units: '1.0000',
+          cost_micros: '0',
+          idempotency_key: `developer-mock-usage:${run.runId}`,
+          details: { execution_status: 'failed' },
+        });
+        expect(rows[0].id).toBeTruthy();
+        expect(receipt.replayed).toBe(false);
+      }
+      const links = await fixture.postgres.admin.query(
+        `SELECT id,review_run_id FROM ${fixture.table('usage_reservations')} WHERE id=ANY($1::uuid[])`,
+        [[firstRows[0].reservation_id, secondRows[0].reservation_id]],
+      );
+      expect(links.rows).toEqual(
+        expect.arrayContaining([
+          { id: firstRows[0].reservation_id, review_run_id: first.runId },
+          { id: secondRows[0].reservation_id, review_run_id: second.runId },
+        ]),
+      );
+      expect(firstRows[0].id).not.toBe(secondRows[0].id);
+      expect(firstRows[0].reservation_id).not.toBe(secondRows[0].reservation_id);
+      expect(await inspectMockLedger(inspector, randomUUID())).toEqual([]);
+      expect(await inspectMockLedger(inspector, rolledBack.runId)).toEqual([]);
+
+      const retryReceipt = await store.run(requestFor(rolledBack), async () => outcome);
+      expect(retryReceipt.replayed).toBe(false);
+      const retriedRows = await inspectMockLedger(inspector, rolledBack.runId);
+      expect(retriedRows).toHaveLength(1);
+      expect(retriedRows[0]).toMatchObject({
+        review_run_id: rolledBack.runId,
+        idempotency_key: `developer-mock-usage:${rolledBack.runId}`,
+        units: '1.0000',
+        cost_micros: '0',
+      });
+    } finally {
+      inspector.release();
+    }
   }, 30000);
   it('posts exactly one zero-cost event for an observed mock receipt and replay', async () => {
     const run = await seed();
