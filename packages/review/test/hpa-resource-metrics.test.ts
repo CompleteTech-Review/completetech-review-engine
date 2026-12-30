@@ -269,6 +269,18 @@ describe('offline HPA resource metrics review', () => {
     });
     expect(missing.observations[0]?.metricIndex).toBeUndefined();
 
+    const empty = assess(hpa({ metrics: [] }));
+    expect(empty.observations).toHaveLength(1);
+    expect(empty.observations[0]).toMatchObject({
+      code: 'metrics-omitted',
+      status: 'unknown',
+      headSha,
+      file: 'deploy/hpa.yaml',
+      line: 8,
+      evidenceLevel: 'model_inferred',
+    });
+    expect(empty.observations[0]?.metricIndex).toBeUndefined();
+
     const result = assess(
       hpa({
         metrics: [

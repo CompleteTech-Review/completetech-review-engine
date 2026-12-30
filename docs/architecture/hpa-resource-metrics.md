@@ -47,7 +47,7 @@ scoped to a metric entry) 0-based `metricIndex`, with `evidenceLevel` set to
 
 ### Unknown diagnostics (`status: 'unknown'`)
 
-- `metrics-omitted`: `spec.metrics` is omitted or `null`, so effective metrics
+- `metrics-omitted`: `spec.metrics` is omitted, `null`, or `[]`, so effective metrics
   depend on cluster defaulting.
 - `metrics-limit-exceeded`: `spec.metrics` has more than 100 entries.
 - `unsupported-metric-type`: a metric kind other than `Resource` (such as

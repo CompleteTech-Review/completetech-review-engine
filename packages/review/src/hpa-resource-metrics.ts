@@ -69,7 +69,7 @@ const advice: Record<
   'metrics-omitted': {
     status: 'unknown',
     explanation:
-      'spec.metrics is omitted or null; effective scaling metrics depend on cluster defaulting and cannot be determined offline.',
+      'spec.metrics is omitted, null, or empty; effective scaling metrics depend on cluster defaulting and cannot be determined offline.',
     recommendation:
       'Provide explicit spec.metrics entries or verify the effective default metrics in the deployment environment.',
   },
@@ -262,7 +262,11 @@ export function assessHpaResourceMetrics(input: unknown): {
     const spec = isPlainObject(manifest.spec) ? manifest.spec : {};
     const metrics = spec.metrics;
 
-    if (metrics === undefined || metrics === null) {
+    if (
+      metrics === undefined ||
+      metrics === null ||
+      (Array.isArray(metrics) && metrics.length === 0)
+    ) {
       add('metrics-omitted');
       continue;
     }
