@@ -16,8 +16,10 @@ preset name remain separate groups. Results are deterministic when input arrays 
 reordered.
 
 The report retains grouped quality metrics and incomplete runs, the full cost coverage
-and cost summary, and the complete `firstReview` breakdown (`sampleCount`, `pending`,
-`failed`, `late`, and sorted `durationsMs`). Cost coverage is independent of first-review
+and cost summary, `missingAdmissionCount`, and the complete `firstReview` breakdown
+(`sampleCount`, `pending`, `failed`, `late`, and sorted `durationsMs`). Admission coverage
+counts completed cases without matching admission evidence, including replays; incomplete
+runs do not contribute. Cost coverage is independent of first-review
 coverage: absent actual spend leaves cost unmeasured even when latency is known, and
 absent publication leaves first-review duration unavailable even when spend is known.
 A measured actual spend of zero remains zero. Missing values stay `null` or appear as
