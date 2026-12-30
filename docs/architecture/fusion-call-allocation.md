@@ -25,7 +25,7 @@ of candidate group ordering. Results are detached and frozen. Unknown risk keeps
 all calls dedicated. ShipReady's dedicated entry represents allocation only, not a
 claim that its deterministic policy is a model call.
 
-This module is not exported from the shared package entry point and is not wired
+This module is exported from the `@ctr/core` package entry point and is not wired
 into execution. A plan does not authorize or execute work, create prompts, preserve
 actual findings or usage attribution, or store results. Runtime integration,
 policy provenance, compatible-group decisions, execution and validation in live
