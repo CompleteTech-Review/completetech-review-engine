@@ -138,6 +138,27 @@ describe('Planner Release field readback', () => {
     ).toHaveLength(1);
   });
 
+  it('reports unusual observed text exactly without hiding other item results', () => {
+    const textInventory: ProjectInventory = {
+      ...inventory,
+      fields: [{ ...inventory.fields[0]!, type: 'text', options: [] }],
+    };
+    for (const observedText of ['M4 ', '', 'x'.repeat(257)]) {
+      const result = comparePlannerReleaseReadback(
+        { ...input, field: { name: 'Release', type: 'text', options: [] } },
+        milestones,
+        textInventory,
+        [row('item-1', observedText), row('item-2', 'M5')],
+      );
+      expect(result).toEqual({
+        complete: true,
+        verified: [{ itemId: 'item-2', expected: 'M5', observed: 'M5' }],
+        missing: [],
+        mismatches: [{ itemId: 'item-1', expected: 'M4', observed: observedText }],
+      });
+    }
+  });
+
   it('rejects duplicate item observations, stale field identities and unknown items', () => {
     expect(() =>
       comparePlannerReleaseReadback(input, milestones, inventory, [

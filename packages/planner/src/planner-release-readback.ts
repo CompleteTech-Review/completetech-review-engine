@@ -66,7 +66,6 @@ export function comparePlannerReleaseReadback(
 
     let value: string | readonly string[];
     if (typeof observation.value === 'string') {
-      if (!valid(observation.value)) throw new Error('invalid observed Release text');
       value = observation.value;
     } else if (
       Array.isArray(observation.value) &&
