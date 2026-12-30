@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -40,6 +41,117 @@ class RepositoryManifestTests(unittest.TestCase):
     def test_json_mirror_is_valid(self) -> None:
         mirror = load_manifest(ROOT / "planning" / "manifest.json")
         self.assertEqual(validate_manifest(mirror), [])
+
+
+class ManifestChangeControlContractTests(unittest.TestCase):
+    def test_planning_workflow_covers_pull_requests_and_validator_cycle_tests(self) -> None:
+        workflow = (ROOT / ".github" / "workflows" / "planning.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("pull_request:", workflow)
+        self.assertIn("'planning/**'", workflow)
+        self.assertIn("'.github/CODEOWNERS'", workflow)
+        self.assertIn("'docs/governance/manifest-change-control.md'", workflow)
+        self.assertIn("name: Validate planning manifest", workflow)
+        self.assertIn("run: python3 scripts/ctr_plan.py validate", workflow)
+        self.assertIn(
+            "run: python3 -m unittest discover -s scripts/tests -p 'test_ctr_plan.py' -v",
+            workflow,
+        )
+        self.assertTrue(issubclass(CycleTests, unittest.TestCase))
+        self.assertTrue(hasattr(CycleTests, "test_parent_cycle_fails"))
+        self.assertTrue(hasattr(CycleTests, "test_blocked_by_cycle_fails"))
+
+    def test_documented_planning_owner_is_effective_for_both_manifest_files(self) -> None:
+        codeowners = (ROOT / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
+        guide = (ROOT / "docs" / "governance" / "manifest-change-control.md").read_text(
+            encoding="utf-8"
+        )
+        rules = [
+            line.split()
+            for line in codeowners.splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+
+        def effective_owners(path: str) -> list[str]:
+            owners: list[str] = []
+            for pattern, *rule_owners in rules:
+                normalized = pattern.strip("/")
+                if pattern == "*" or normalized == "planning":
+                    if path.startswith("planning/"):
+                        owners = rule_owners
+            return owners
+
+        documented = re.search(r"`/planning/` rule is assigned to `([^`]+)`", guide)
+        self.assertIsNotNone(documented)
+        expected_owner = documented.group(1)
+        for path in ("planning/manifest.yaml", "planning/manifest.json"):
+            with self.subTest(path=path):
+                self.assertEqual(effective_owners(path), [expected_owner])
+
+    def test_approval_example_tracks_git_blob_content_across_commits(self) -> None:
+        guide = (ROOT / "docs" / "governance" / "manifest-change-control.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("approved manifest vN <sha12>", guide)
+        self.assertIn("git rev-parse <pr-head>:planning/manifest.yaml", guide)
+
+        with tempfile.TemporaryDirectory() as directory:
+            repository = Path(directory)
+            subprocess.run(["git", "init", "-q", str(repository)], check=True)
+            subprocess.run(
+                ["git", "-C", str(repository), "config", "user.name", "Test"], check=True
+            )
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(repository),
+                    "config",
+                    "user.email",
+                    "test@example.invalid",
+                ],
+                check=True,
+            )
+            manifest = repository / "planning" / "manifest.yaml"
+            manifest.parent.mkdir()
+            manifest.write_text("manifest:\n  version: v1\n", encoding="utf-8")
+
+            def commit(message: str) -> None:
+                subprocess.run(["git", "-C", str(repository), "add", "."], check=True)
+                subprocess.run(
+                    ["git", "-C", str(repository), "commit", "-qm", message], check=True
+                )
+
+            def blob_prefix() -> str:
+                result = subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(repository),
+                        "rev-parse",
+                        "HEAD:planning/manifest.yaml",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                return result.stdout.strip()[:12]
+
+            commit("initial approved manifest")
+            approved_prefix = blob_prefix()
+            self.assertRegex(approved_prefix, r"^[0-9a-f]{12}$")
+            approval = f"approved manifest v1 {approved_prefix}"
+            self.assertRegex(approval, r"^approved manifest v1 [0-9a-f]{12}$")
+
+            manifest.write_text("manifest:\n  version: v2\n", encoding="utf-8")
+            commit("edit manifest")
+            edited_prefix = blob_prefix()
+            self.assertNotEqual(edited_prefix, approved_prefix)
+
+            (repository / "README.md").write_text("unrelated change\n", encoding="utf-8")
+            commit("unrelated change")
+            self.assertEqual(blob_prefix(), edited_prefix)
 
 
 class ReferenceTests(unittest.TestCase):
