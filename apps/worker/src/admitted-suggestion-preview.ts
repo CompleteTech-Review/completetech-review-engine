@@ -110,7 +110,11 @@ export async function previewAdmittedSuggestions(
 ): Promise<DryRunPayload> {
   // Callers and readers may retain and mutate these objects while read() is pending.
   const admittedRequest = { ...request };
-  const reviewed = { ...review };
+  // Capture every value used by composition before the first asynchronous read.
+  // The caller can retain nested review data and candidate/range objects.
+  const reviewed = structuredClone(review);
+  const candidateSnapshot = structuredClone(candidates);
+  const rangeSnapshot = structuredClone(ranges);
   const key = {
     tenantId: admittedRequest.tenantId,
     runId: admittedRequest.runId,
@@ -138,7 +142,7 @@ export async function previewAdmittedSuggestions(
   // Save the validated observation before the next read can mutate an aliased value.
   const firstObservation = stable(first);
   const suggestions = new Map<number, { expected: string; replacement: string }>();
-  for (const item of candidates) {
+  for (const item of candidateSnapshot) {
     check(
       Number.isSafeInteger(item.findingIndex) &&
         item.findingIndex >= 0 &&
@@ -148,9 +152,8 @@ export async function previewAdmittedSuggestions(
     );
     suggestions.set(item.findingIndex, { expected: item.expected, replacement: item.replacement });
   }
-  const copiedRanges = ranges.map((range) => ({ ...range }));
   const second = await reader.read(key, signal);
   signal?.throwIfAborted();
   check(stable(second) === firstObservation);
-  return composeConsolidatedReview(reviewed, { snapshot, suggestions, ranges: copiedRanges });
+  return composeConsolidatedReview(reviewed, { snapshot, suggestions, ranges: rangeSnapshot });
 }
