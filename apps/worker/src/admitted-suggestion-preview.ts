@@ -108,27 +108,35 @@ export async function previewAdmittedSuggestions(
   ranges: readonly SuggestionRange[],
   signal?: AbortSignal,
 ): Promise<DryRunPayload> {
+  // Callers and readers may retain and mutate these objects while read() is pending.
+  const admittedRequest = { ...request };
+  const reviewed = { ...review };
   const key = {
-    tenantId: request.tenantId,
-    runId: request.runId,
-    expectedHeadSha: request.expectedHeadSha,
+    tenantId: admittedRequest.tenantId,
+    runId: admittedRequest.runId,
+    expectedHeadSha: admittedRequest.expectedHeadSha,
   };
   check(uuid.test(key.tenantId) && uuid.test(key.runId) && sha.test(key.expectedHeadSha));
-  check(typeof request.expectedRepository === 'string' && request.expectedRepository.length > 0);
   check(
-    Number.isSafeInteger(request.expectedPullRequestNumber) &&
-      request.expectedPullRequestNumber > 0,
+    typeof admittedRequest.expectedRepository === 'string' &&
+      admittedRequest.expectedRepository.length > 0,
   );
   check(
-    review.tenantId === request.tenantId &&
-      review.runId === request.runId &&
-      review.repository === request.expectedRepository &&
-      review.pullRequestNumber === request.expectedPullRequestNumber &&
-      review.headSha === request.expectedHeadSha,
+    Number.isSafeInteger(admittedRequest.expectedPullRequestNumber) &&
+      admittedRequest.expectedPullRequestNumber > 0,
+  );
+  check(
+    reviewed.tenantId === admittedRequest.tenantId &&
+      reviewed.runId === admittedRequest.runId &&
+      reviewed.repository === admittedRequest.expectedRepository &&
+      reviewed.pullRequestNumber === admittedRequest.expectedPullRequestNumber &&
+      reviewed.headSha === admittedRequest.expectedHeadSha,
   );
   const first = await reader.read(key, signal);
   signal?.throwIfAborted();
-  const snapshot = captureSnapshot(first, request);
+  const snapshot = captureSnapshot(first, admittedRequest);
+  // Save the validated observation before the next read can mutate an aliased value.
+  const firstObservation = stable(first);
   const suggestions = new Map<number, { expected: string; replacement: string }>();
   for (const item of candidates) {
     check(
@@ -143,6 +151,6 @@ export async function previewAdmittedSuggestions(
   const copiedRanges = ranges.map((range) => ({ ...range }));
   const second = await reader.read(key, signal);
   signal?.throwIfAborted();
-  check(stable(second) === stable(first));
-  return composeConsolidatedReview(review, { snapshot, suggestions, ranges: copiedRanges });
+  check(stable(second) === firstObservation);
+  return composeConsolidatedReview(reviewed, { snapshot, suggestions, ranges: copiedRanges });
 }
