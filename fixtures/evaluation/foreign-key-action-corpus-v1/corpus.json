@@ -1,0 +1,547 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "on-delete-only-change",
+      "description": "A retained foreign key changes ON DELETE from RESTRICT to CASCADE while ON UPDATE stays NO ACTION, with unsorted source references.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "constraint": "fk_account",
+            "columns": ["account_id"],
+            "referencedSchema": "app",
+            "referencedTable": "accounts",
+            "referencedColumns": ["id"],
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "constraint": "fk_account",
+            "columns": ["account_id"],
+            "referencedSchema": "app",
+            "referencedTable": "accounts",
+            "referencedColumns": ["id"],
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/002_orders.sql",
+          "line": 24
+        },
+        {
+          "path": "migrations/002_orders.sql",
+          "line": 9
+        },
+        {
+          "path": "migrations/001_accounts.sql",
+          "line": 12
+        }
+      ],
+      "expected": {
+        "outcome": "determinate",
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        },
+        "diagnostics": [
+          {
+            "code": "changed-on-delete-action",
+            "foreignKey": {
+              "schema": "app",
+              "table": "orders",
+              "constraint": "fk_account",
+              "columns": ["account_id"],
+              "referencedSchema": "app",
+              "referencedTable": "accounts",
+              "referencedColumns": ["id"]
+            },
+            "before": "RESTRICT",
+            "after": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001_accounts.sql",
+                "line": 12
+              },
+              {
+                "path": "migrations/002_orders.sql",
+                "line": 9
+              },
+              {
+                "path": "migrations/002_orders.sql",
+                "line": 24
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "on-update-only-change",
+      "description": "A retained composite foreign key changes ON UPDATE from RESTRICT to SET DEFAULT while ON DELETE stays NO ACTION.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "order_items",
+            "constraint": "fk_order_tenant",
+            "columns": ["tenant_id", "order_id"],
+            "referencedSchema": "app",
+            "referencedTable": "orders",
+            "referencedColumns": ["tenant_id", "id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "RESTRICT"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "order_items",
+            "constraint": "fk_order_tenant",
+            "columns": ["tenant_id", "order_id"],
+            "referencedSchema": "app",
+            "referencedTable": "orders",
+            "referencedColumns": ["tenant_id", "id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "SET DEFAULT"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/003_order_items.sql",
+          "line": 17
+        }
+      ],
+      "expected": {
+        "outcome": "determinate",
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        },
+        "diagnostics": [
+          {
+            "code": "changed-on-update-action",
+            "foreignKey": {
+              "schema": "app",
+              "table": "order_items",
+              "constraint": "fk_order_tenant",
+              "columns": ["tenant_id", "order_id"],
+              "referencedSchema": "app",
+              "referencedTable": "orders",
+              "referencedColumns": ["tenant_id", "id"]
+            },
+            "before": "RESTRICT",
+            "after": "SET DEFAULT",
+            "sources": [
+              {
+                "path": "migrations/003_order_items.sql",
+                "line": 17
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "simultaneous-on-delete-and-on-update",
+      "description": "A retained foreign key changes both ON DELETE and ON UPDATE in the same migration with unsorted source references.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "billing",
+            "table": "invoices",
+            "constraint": "fk_customer",
+            "columns": ["customer_id"],
+            "referencedSchema": "billing",
+            "referencedTable": "customers",
+            "referencedColumns": ["id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "billing",
+            "table": "invoices",
+            "constraint": "fk_customer",
+            "columns": ["customer_id"],
+            "referencedSchema": "billing",
+            "referencedTable": "customers",
+            "referencedColumns": ["id"],
+            "onDelete": "SET NULL",
+            "onUpdate": "CASCADE"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/004_invoices.sql",
+          "line": 30
+        },
+        {
+          "path": "migrations/004_invoices.sql",
+          "line": 14
+        }
+      ],
+      "expected": {
+        "outcome": "determinate",
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        },
+        "diagnostics": [
+          {
+            "code": "changed-on-delete-action",
+            "foreignKey": {
+              "schema": "billing",
+              "table": "invoices",
+              "constraint": "fk_customer",
+              "columns": ["customer_id"],
+              "referencedSchema": "billing",
+              "referencedTable": "customers",
+              "referencedColumns": ["id"]
+            },
+            "before": "NO ACTION",
+            "after": "SET NULL",
+            "sources": [
+              {
+                "path": "migrations/004_invoices.sql",
+                "line": 14
+              },
+              {
+                "path": "migrations/004_invoices.sql",
+                "line": 30
+              }
+            ]
+          },
+          {
+            "code": "changed-on-update-action",
+            "foreignKey": {
+              "schema": "billing",
+              "table": "invoices",
+              "constraint": "fk_customer",
+              "columns": ["customer_id"],
+              "referencedSchema": "billing",
+              "referencedTable": "customers",
+              "referencedColumns": ["id"]
+            },
+            "before": "NO ACTION",
+            "after": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/004_invoices.sql",
+                "line": 14
+              },
+              {
+                "path": "migrations/004_invoices.sql",
+                "line": 30
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "shared-constraint-name-across-schemas",
+      "description": "Two schema-qualified tables share the same table and constraint name; only alpha.subscriptions changes ON DELETE.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "beta",
+            "table": "subscriptions",
+            "constraint": "fk_owner",
+            "columns": ["owner_id"],
+            "referencedSchema": "beta",
+            "referencedTable": "users",
+            "referencedColumns": ["id"],
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION"
+          },
+          {
+            "schema": "alpha",
+            "table": "subscriptions",
+            "constraint": "fk_owner",
+            "columns": ["owner_id"],
+            "referencedSchema": "alpha",
+            "referencedTable": "users",
+            "referencedColumns": ["id"],
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "beta",
+            "table": "subscriptions",
+            "constraint": "fk_owner",
+            "columns": ["owner_id"],
+            "referencedSchema": "beta",
+            "referencedTable": "users",
+            "referencedColumns": ["id"],
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION"
+          },
+          {
+            "schema": "alpha",
+            "table": "subscriptions",
+            "constraint": "fk_owner",
+            "columns": ["owner_id"],
+            "referencedSchema": "alpha",
+            "referencedTable": "users",
+            "referencedColumns": ["id"],
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/005_subscriptions.sql",
+          "line": 22
+        }
+      ],
+      "expected": {
+        "outcome": "determinate",
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        },
+        "diagnostics": [
+          {
+            "code": "changed-on-delete-action",
+            "foreignKey": {
+              "schema": "alpha",
+              "table": "subscriptions",
+              "constraint": "fk_owner",
+              "columns": ["owner_id"],
+              "referencedSchema": "alpha",
+              "referencedTable": "users",
+              "referencedColumns": ["id"]
+            },
+            "before": "RESTRICT",
+            "after": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/005_subscriptions.sql",
+                "line": 22
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "unchanged-constraint-moved-line",
+      "description": "An unchanged constraint referenced at a different source line produces a clean comparison with no diagnostics.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "sessions",
+            "constraint": "fk_user",
+            "columns": ["user_id"],
+            "referencedSchema": "app",
+            "referencedTable": "users",
+            "referencedColumns": ["id"],
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "sessions",
+            "constraint": "fk_user",
+            "columns": ["user_id"],
+            "referencedSchema": "app",
+            "referencedTable": "users",
+            "referencedColumns": ["id"],
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/006_reorder_ddl.sql",
+          "line": 48
+        }
+      ],
+      "expected": {
+        "outcome": "determinate",
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        },
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "swapped-composite-key-order",
+      "description": "A composite foreign key keeps the same schema, table and constraint name but swaps column order, so the comparison is unknown rather than clean.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "enrollments",
+            "constraint": "fk_course_student",
+            "columns": ["course_id", "student_id"],
+            "referencedSchema": "app",
+            "referencedTable": "offerings",
+            "referencedColumns": ["course_id", "student_id"],
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "enrollments",
+            "constraint": "fk_course_student",
+            "columns": ["student_id", "course_id"],
+            "referencedSchema": "app",
+            "referencedTable": "offerings",
+            "referencedColumns": ["student_id", "course_id"],
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/007_enrollments.sql",
+          "line": 19
+        }
+      ],
+      "expected": {
+        "outcome": "unknown",
+        "reason": "conflicting identity"
+      }
+    },
+    {
+      "id": "incomplete-before-inventory",
+      "description": "The before snapshot is marked incomplete, so the comparison is unknown and must not be reported as clean.",
+      "before": {
+        "complete": false,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "payments",
+            "constraint": "fk_invoice",
+            "columns": ["invoice_id"],
+            "referencedSchema": "app",
+            "referencedTable": "invoices",
+            "referencedColumns": ["id"],
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "payments",
+            "constraint": "fk_invoice",
+            "columns": ["invoice_id"],
+            "referencedSchema": "app",
+            "referencedTable": "invoices",
+            "referencedColumns": ["id"],
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/008_payments.sql",
+          "line": 11
+        }
+      ],
+      "expected": {
+        "outcome": "unknown",
+        "reason": "incomplete inventory"
+      }
+    },
+    {
+      "id": "incomplete-after-inventory",
+      "description": "The after snapshot is marked incomplete, so the comparison is unknown and must not be reported as clean.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "refunds",
+            "constraint": "fk_payment",
+            "columns": ["payment_id"],
+            "referencedSchema": "app",
+            "referencedTable": "payments",
+            "referencedColumns": ["id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION"
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "refunds",
+            "constraint": "fk_payment",
+            "columns": ["payment_id"],
+            "referencedSchema": "app",
+            "referencedTable": "payments",
+            "referencedColumns": ["id"],
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/009_refunds.sql",
+          "line": 15
+        }
+      ],
+      "expected": {
+        "outcome": "unknown",
+        "reason": "incomplete inventory"
+      }
+    }
+  ]
+}
