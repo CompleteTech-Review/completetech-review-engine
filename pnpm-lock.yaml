@@ -168,6 +168,9 @@ importers:
       '@ctr/github-app':
         specifier: workspace:*
         version: link:../../packages/github-app
+      '@ctr/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@ctr/planner':
         specifier: workspace:*
         version: link:../../packages/planner
