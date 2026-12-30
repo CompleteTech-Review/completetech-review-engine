@@ -124,8 +124,8 @@ describe('scheduled redrive across confirmed history', () => {
         ...(history.get('review') ?? []),
         { attemptId: 'recovered', completedAt: 3_000_000, outcome: 'succeeded' },
       ]);
-      await tick(3_300_000, { review: [1, 0, 1, 0], planner: [1, 0, 0, 0] });
-      await tick(3_600_000, { review: [1, 0, 1, 0], planner: [1, 0, 0, 0] });
+      await tick(4_200_000, { review: [1, 0, 1, 0], planner: [1, 0, 0, 0] });
+      await tick(4_500_000, { review: [1, 0, 1, 0], planner: [1, 0, 0, 0] });
       expect(accepted).toHaveLength(2);
     } finally {
       await stop();
