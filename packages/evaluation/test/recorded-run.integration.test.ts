@@ -153,9 +153,14 @@ describe.skipIf(!enabled)('recorded persistence with owned PostgreSQL', () => {
       await expect(
         runRecordedEvaluation({ ...request, runId: failedRun }, fixture.database),
       ).rejects.toMatchObject({ reason: 'busy' });
-      await fixture.postgres.admin.query(
-        `UPDATE ${fixture.table('eval_runs')} SET lease_until=clock_timestamp()-interval '1 second' WHERE tenant_id=$1 AND run_id=$2 AND status='running'`,
+      const lease = await fixture.postgres.admin.query(
+        `SELECT GREATEST(0, ceil(extract(epoch FROM lease_until - clock_timestamp()) * 1000))::int AS remaining_ms
+         FROM ${fixture.table('eval_runs')} WHERE tenant_id=$1 AND run_id=$2 AND status='running'`,
         [tenantId, failedRun],
+      );
+      expect(lease.rowCount).toBe(1);
+      await new Promise((resolve) =>
+        setTimeout(resolve, Number(lease.rows[0]?.remaining_ms ?? 0) + 250),
       );
       const recovered = await runRecordedEvaluation(
         { ...request, runId: failedRun },
