@@ -144,7 +144,14 @@ export function projectPromtoolRuleEvidence(
       result.diagnostics.map((item: PromtoolRuleDiagnostic) => ({
         rule: item.rule,
         message: item.message,
-        ...(item.location === undefined ? {} : { location: { ...item.location } }),
+        ...(item.location === undefined
+          ? {}
+          : {
+              location: {
+                line: item.location.line,
+                ...(item.location.column === undefined ? {} : { column: item.location.column }),
+              },
+            }),
       })),
     );
     grouped.set(result.path, copies);

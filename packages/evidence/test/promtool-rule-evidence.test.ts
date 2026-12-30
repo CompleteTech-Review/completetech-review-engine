@@ -88,6 +88,28 @@ describe('promtool rule evidence projection', () => {
     ).toMatchObject({ status: 'conflict', diagnostics: [], evidenceLevel: 'model_inferred' });
   });
 
+  it('deduplicates equivalent diagnostic locations regardless of property order', () => {
+    const reordered = {
+      path: 'rules/api.yml',
+      diagnostics: [
+        {
+          rule: 'HighLatency',
+          message: 'synthetic rule error',
+          location: { column: 3, line: 8 },
+        },
+      ],
+    };
+    const result = project({
+      invocation: { ...invocation, files: [...invocation.files, reordered] },
+    });
+
+    expect(result.status).toBe('complete');
+    expect(result.files[0]).toMatchObject({
+      status: 'checked',
+      diagnostics: invocation.files[0]!.diagnostics,
+    });
+  });
+
   it('keeps same basenames distinct by full repository path', () => {
     const result = project({
       inventory: {
