@@ -80,7 +80,7 @@ const bindingSchema = z.strictObject({
   units: id,
 });
 
-const inputSchema = z.strictObject({
+const inputCoreSchema = z.strictObject({
   scope: scopeSchema,
   finding: findingSchema,
   reviewId: id,
@@ -88,7 +88,21 @@ const inputSchema = z.strictObject({
   selection: selectionSchema,
   baseline: revisionResultsSchema.optional(),
   current: revisionResultsSchema.optional(),
+});
+
+const inputSchema = inputCoreSchema.extend({
   binding: bindingSchema,
+});
+
+const attestationSchema = bindingSchema.omit({ units: true }).extend({
+  benchmark: id,
+  mode: jmhModeSchema,
+  params: paramsSchema.optional(),
+  units: id,
+});
+
+const strictInputSchema = inputCoreSchema.extend({
+  attestation: attestationSchema,
 });
 
 type JmhResult = z.infer<typeof jmhResultSchema>;
@@ -238,4 +252,41 @@ export function assessPerfLensJmhComparison(input: unknown) {
     card: result.card,
     summary: result.summary,
   };
+}
+
+/**
+ * Internal entry point for independently supplied JMH outcome attestations.
+ * The attestation must name the exact selected benchmark configuration before
+ * its outcome can be passed to the legacy comparison adapter.
+ */
+export function assessPerfLensJmhComparisonWithAttestation(input: unknown) {
+  const parsed = strictInputSchema.parse(input);
+  const selectionParams = parsed.selection.params ?? {};
+  const attestedParams = parsed.attestation.params ?? {};
+
+  if (
+    parsed.attestation.benchmark !== parsed.selection.benchmark ||
+    parsed.attestation.mode !== parsed.selection.mode ||
+    canonicalParamsKey(attestedParams) !== canonicalParamsKey(selectionParams) ||
+    parsed.attestation.units !== parsed.selection.units
+  ) {
+    throw new Error('PerfLens JMH attestation does not match selection');
+  }
+
+  const { attestation, ...core } = parsed;
+  return assessPerfLensJmhComparison({
+    ...core,
+    binding: {
+      baselineRevision: attestation.baselineRevision,
+      reviewId: attestation.reviewId,
+      headSha: attestation.headSha,
+      findingId: attestation.findingId,
+      outcome: attestation.outcome,
+      source: attestation.source,
+      evidenceRef: attestation.evidenceRef,
+      origin: attestation.origin,
+      tier: attestation.tier,
+      units: attestation.units,
+    },
+  });
 }
