@@ -1,0 +1,719 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-render",
+      "score": true,
+      "input": {
+        "completeNamespaces": ["blue", "green"],
+        "services": [
+          {
+            "path": "templates/services.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "catalog",
+              "namespace": "blue"
+            },
+            "ports": [
+              {
+                "name": "http",
+                "port": 8080,
+                "targetPort": 9000
+              }
+            ]
+          },
+          {
+            "path": "templates/services.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "catalog",
+              "namespace": "green"
+            },
+            "ports": [
+              {
+                "name": "http",
+                "port": 8081,
+                "targetPort": 9000
+              }
+            ]
+          }
+        ],
+        "ingresses": [
+          {
+            "path": "templates/ingress.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "networking.k8s.io/v1",
+              "kind": "Ingress",
+              "name": "blue-edge",
+              "namespace": "blue"
+            },
+            "spec": {
+              "rules": [
+                {
+                  "host": "blue.example.test",
+                  "http": {
+                    "paths": [
+                      {
+                        "path": "/named",
+                        "pathType": "Prefix",
+                        "backend": {
+                          "service": {
+                            "name": "catalog",
+                            "port": {
+                              "name": "http"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "path": "/numeric",
+                        "pathType": "Prefix",
+                        "backend": {
+                          "service": {
+                            "name": "catalog",
+                            "port": {
+                              "number": 8080
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "path": "/target-only",
+                        "pathType": "Prefix",
+                        "backend": {
+                          "service": {
+                            "name": "catalog",
+                            "port": {
+                              "number": 9000
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "path": "/missing",
+                        "pathType": "Prefix",
+                        "backend": {
+                          "service": {
+                            "name": "absent",
+                            "port": {
+                              "number": 80
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "path": "/resource",
+                        "pathType": "Prefix",
+                        "backend": {
+                          "resource": {
+                            "kind": "Storage",
+                            "name": "assets",
+                            "apiGroup": "example.test"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "path": "templates/ingress.yaml",
+            "resource": {
+              "documentIndex": 1,
+              "apiVersion": "networking.k8s.io/v1",
+              "kind": "Ingress",
+              "name": "green-edge",
+              "namespace": "green"
+            },
+            "spec": {
+              "defaultBackend": {
+                "service": {
+                  "name": "catalog",
+                  "port": {
+                    "number": 8081
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "labels": {
+        "observations": [
+          {
+            "namespace": "blue",
+            "name": "catalog",
+            "port": {
+              "name": "http"
+            },
+            "status": "resolved",
+            "route": {
+              "type": "path",
+              "host": "blue.example.test",
+              "path": "/named",
+              "pathType": "Prefix"
+            }
+          },
+          {
+            "namespace": "blue",
+            "name": "catalog",
+            "port": {
+              "number": 8080
+            },
+            "status": "resolved",
+            "route": {
+              "type": "path",
+              "host": "blue.example.test",
+              "path": "/numeric",
+              "pathType": "Prefix"
+            }
+          },
+          {
+            "namespace": "blue",
+            "name": "catalog",
+            "port": {
+              "number": 9000
+            },
+            "status": "missing-port",
+            "route": {
+              "type": "path",
+              "host": "blue.example.test",
+              "path": "/target-only",
+              "pathType": "Prefix"
+            }
+          },
+          {
+            "namespace": "blue",
+            "name": "absent",
+            "port": {
+              "number": 80
+            },
+            "status": "missing-service",
+            "route": {
+              "type": "path",
+              "host": "blue.example.test",
+              "path": "/missing",
+              "pathType": "Prefix"
+            }
+          },
+          {
+            "namespace": "green",
+            "name": "catalog",
+            "port": {
+              "number": 8081
+            },
+            "status": "resolved",
+            "route": {
+              "type": "default"
+            }
+          }
+        ],
+        "resourceDiagnostics": [
+          {
+            "code": "unsupported-resource-backend",
+            "namespace": "blue",
+            "route": {
+              "type": "path",
+              "host": "blue.example.test",
+              "path": "/resource",
+              "pathType": "Prefix"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-seeded-revision",
+      "score": true,
+      "input": {
+        "completeNamespaces": ["blue", "green"],
+        "services": [
+          {
+            "path": "templates/services.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "catalog",
+              "namespace": "blue"
+            },
+            "ports": [
+              {
+                "name": "http",
+                "port": 8080,
+                "targetPort": 9000
+              }
+            ]
+          },
+          {
+            "path": "templates/services.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "catalog",
+              "namespace": "green"
+            },
+            "ports": [
+              {
+                "name": "http",
+                "port": 8081,
+                "targetPort": 9000
+              }
+            ]
+          },
+          {
+            "path": "templates/services.yaml",
+            "resource": {
+              "documentIndex": 2,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "absent",
+              "namespace": "blue"
+            },
+            "ports": [
+              {
+                "port": 80
+              }
+            ]
+          }
+        ],
+        "ingresses": [
+          {
+            "path": "templates/ingress.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "networking.k8s.io/v1",
+              "kind": "Ingress",
+              "name": "blue-edge",
+              "namespace": "blue"
+            },
+            "spec": {
+              "rules": [
+                {
+                  "host": "blue.example.test",
+                  "http": {
+                    "paths": [
+                      {
+                        "path": "/named",
+                        "pathType": "Prefix",
+                        "backend": {
+                          "service": {
+                            "name": "catalog",
+                            "port": {
+                              "name": "http"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "path": "/numeric",
+                        "pathType": "Prefix",
+                        "backend": {
+                          "service": {
+                            "name": "catalog",
+                            "port": {
+                              "number": 8080
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "path": "/target-only",
+                        "pathType": "Prefix",
+                        "backend": {
+                          "service": {
+                            "name": "catalog",
+                            "port": {
+                              "number": 9000
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "path": "/missing",
+                        "pathType": "Prefix",
+                        "backend": {
+                          "service": {
+                            "name": "absent",
+                            "port": {
+                              "number": 80
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "path": "templates/ingress.yaml",
+            "resource": {
+              "documentIndex": 1,
+              "apiVersion": "networking.k8s.io/v1",
+              "kind": "Ingress",
+              "name": "green-edge",
+              "namespace": "green"
+            },
+            "spec": {
+              "defaultBackend": {
+                "service": {
+                  "name": "catalog",
+                  "port": {
+                    "number": 8081
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "labels": {
+        "observations": [
+          {
+            "namespace": "blue",
+            "name": "catalog",
+            "port": {
+              "name": "http"
+            },
+            "status": "resolved",
+            "route": {
+              "type": "path",
+              "host": "blue.example.test",
+              "path": "/named",
+              "pathType": "Prefix"
+            }
+          },
+          {
+            "namespace": "blue",
+            "name": "catalog",
+            "port": {
+              "number": 8080
+            },
+            "status": "resolved",
+            "route": {
+              "type": "path",
+              "host": "blue.example.test",
+              "path": "/numeric",
+              "pathType": "Prefix"
+            }
+          },
+          {
+            "namespace": "blue",
+            "name": "catalog",
+            "port": {
+              "number": 9000
+            },
+            "status": "missing-port",
+            "route": {
+              "type": "path",
+              "host": "blue.example.test",
+              "path": "/target-only",
+              "pathType": "Prefix"
+            }
+          },
+          {
+            "namespace": "blue",
+            "name": "absent",
+            "port": {
+              "number": 80
+            },
+            "status": "resolved",
+            "route": {
+              "type": "path",
+              "host": "blue.example.test",
+              "path": "/missing",
+              "pathType": "Prefix"
+            }
+          },
+          {
+            "namespace": "green",
+            "name": "catalog",
+            "port": {
+              "number": 8081
+            },
+            "status": "resolved",
+            "route": {
+              "type": "default"
+            }
+          }
+        ],
+        "resourceDiagnostics": []
+      }
+    },
+    {
+      "id": "independent-clean-changes",
+      "score": true,
+      "input": {
+        "completeNamespaces": ["blue", "green"],
+        "services": [
+          {
+            "path": "templates/services.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "frontend",
+              "namespace": "blue"
+            },
+            "ports": [
+              {
+                "name": "web",
+                "port": 3000,
+                "targetPort": "web"
+              }
+            ]
+          },
+          {
+            "path": "templates/services.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "worker",
+              "namespace": "green"
+            },
+            "ports": [
+              {
+                "port": 9090
+              }
+            ]
+          }
+        ],
+        "ingresses": [
+          {
+            "path": "templates/ingress.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "networking.k8s.io/v1",
+              "kind": "Ingress",
+              "name": "frontend-edge",
+              "namespace": "blue"
+            },
+            "spec": {
+              "defaultBackend": {
+                "service": {
+                  "name": "frontend",
+                  "port": {
+                    "name": "web"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "path": "templates/ingress.yaml",
+            "resource": {
+              "documentIndex": 1,
+              "apiVersion": "networking.k8s.io/v1",
+              "kind": "Ingress",
+              "name": "worker-edge",
+              "namespace": "green"
+            },
+            "spec": {
+              "rules": [
+                {
+                  "host": "jobs.example.test",
+                  "http": {
+                    "paths": [
+                      {
+                        "path": "/",
+                        "pathType": "Exact",
+                        "backend": {
+                          "service": {
+                            "name": "worker",
+                            "port": {
+                              "number": 9090
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "labels": {
+        "observations": [
+          {
+            "namespace": "blue",
+            "name": "frontend",
+            "port": {
+              "name": "web"
+            },
+            "status": "resolved",
+            "route": {
+              "type": "default"
+            }
+          },
+          {
+            "namespace": "green",
+            "name": "worker",
+            "port": {
+              "number": 9090
+            },
+            "status": "resolved",
+            "route": {
+              "type": "path",
+              "host": "jobs.example.test",
+              "path": "/",
+              "pathType": "Exact"
+            }
+          }
+        ],
+        "resourceDiagnostics": []
+      }
+    },
+    {
+      "id": "duplicate-service-identity",
+      "score": true,
+      "input": {
+        "completeNamespaces": ["blue"],
+        "services": [
+          {
+            "path": "templates/services.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "api",
+              "namespace": "blue"
+            },
+            "ports": [
+              {
+                "port": 80
+              }
+            ]
+          },
+          {
+            "path": "templates/services.yaml",
+            "resource": {
+              "documentIndex": 1,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "api",
+              "namespace": "blue"
+            },
+            "ports": [
+              {
+                "port": 80
+              }
+            ]
+          }
+        ],
+        "ingresses": [
+          {
+            "path": "templates/ingress.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "networking.k8s.io/v1",
+              "kind": "Ingress",
+              "name": "edge",
+              "namespace": "blue"
+            },
+            "spec": {
+              "rules": [
+                {
+                  "host": "api.example.test",
+                  "http": {
+                    "paths": [
+                      {
+                        "path": "/",
+                        "pathType": "Prefix",
+                        "backend": {
+                          "service": {
+                            "name": "api",
+                            "port": {
+                              "number": 80
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "labels": {
+        "observations": [
+          {
+            "namespace": "blue",
+            "name": "api",
+            "port": {
+              "number": 80
+            },
+            "status": "ambiguous-service",
+            "route": {
+              "type": "path",
+              "host": "api.example.test",
+              "path": "/",
+              "pathType": "Prefix"
+            }
+          }
+        ],
+        "resourceDiagnostics": []
+      }
+    },
+    {
+      "id": "partial-namespace-inventory",
+      "score": false,
+      "input": {
+        "completeNamespaces": ["blue"],
+        "services": [],
+        "ingresses": [
+          {
+            "path": "templates/ingress.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "networking.k8s.io/v1",
+              "kind": "Ingress",
+              "name": "edge",
+              "namespace": "green"
+            },
+            "spec": {
+              "defaultBackend": {
+                "service": {
+                  "name": "missing",
+                  "port": {
+                    "name": "http"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "labels": {
+        "observations": [
+          {
+            "namespace": "green",
+            "name": "missing",
+            "port": {
+              "name": "http"
+            },
+            "status": "unknown-external-dependency",
+            "route": {
+              "type": "default"
+            }
+          }
+        ],
+        "resourceDiagnostics": []
+      }
+    }
+  ]
+}
