@@ -166,14 +166,17 @@ class ReconcilerGraphDriftTests(unittest.TestCase):
 
         result = compare_issue_graph(manifest, capture)
         self.assertEqual(result["status"], "unverified")
-        self.assertEqual(len(result["ambiguous_bindings"]), 1)
-        self.assertEqual(result["ambiguous_bindings"][0]["kind"], "multiple_markers")
-        self.assertEqual(result["ambiguous_bindings"][0]["issue"], 5)
+        multiple_marker_bindings = [
+            entry for entry in result["ambiguous_bindings"] if entry["kind"] == "multiple_markers"
+        ]
+        self.assertEqual(len(multiple_marker_bindings), 1)
+        self.assertEqual(multiple_marker_bindings[0]["issue"], 5)
         self.assertEqual(
-            result["ambiguous_bindings"][0]["keys"],
+            multiple_marker_bindings[0]["keys"],
             ["CTR-E01-F01-T02", "CTR-E01-F01-T03"],
         )
         self.assertIn("CTR-E01-F01-T02", result["unmapped_manifest_keys"])
+        self.assertIn("CTR-E01-F01-T03", result["unmapped_manifest_keys"])
         self.assertNotIn("Conflicting secret body", json.dumps(result))
 
     def test_duplicate_key_across_issues_is_ambiguous(self):
@@ -199,6 +202,37 @@ class ReconcilerGraphDriftTests(unittest.TestCase):
         )
         self.assertIn("CTR-E01-F01-T01", result["unmapped_manifest_keys"])
         self.assertEqual(result["hierarchy"]["missing"], [])
+        self.assertEqual(result["dependencies"]["missing"], [])
+
+    def test_key_in_multi_marker_body_is_ambiguous_across_all_claimants(self):
+        manifest = {
+            "defaults": {
+                "org": "CompleteTech-Review",
+                "repo": "completetech-review-engine",
+                "project_title": "CompleteTech Review",
+            },
+            "items": [
+                {"key": "K1", "parent": None, "blocked_by": []},
+                {"key": "K2", "parent": None, "blocked_by": ["K1"]},
+            ],
+        }
+        capture = {
+            "complete": True,
+            "issues": [
+                _issue(1, body="<!-- ctr-key: K1 -->\n<!-- ctr-key: Kx -->", parent=None),
+                _issue(2, "K1", parent=None),
+                _issue(3, "K2", parent=None, blocked_by=[]),
+            ],
+        }
+
+        result = compare_issue_graph(manifest, capture)
+
+        self.assertEqual(result["status"], "unverified")
+        self.assertIn("K1", result["unmapped_manifest_keys"])
+        self.assertIn(
+            {"kind": "duplicate_key", "key": "K1", "issue": None, "issues": [1, 2], "keys": ["K1"]},
+            result["ambiguous_bindings"],
+        )
         self.assertEqual(result["dependencies"]["missing"], [])
 
     def test_duplicate_issue_number_is_ambiguous(self):

@@ -214,6 +214,7 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
     number_to_single_key: dict[int, str] = {}
     key_to_numbers: dict[str, list[int]] = defaultdict(list)
     issue_numbers_with_ambiguous_markers: set[int] = set()
+    multi_marker_numbers_by_key: dict[str, list[int]] = defaultdict(list)
 
     for number in sorted(unique_issues):
         issue = unique_issues[number]
@@ -221,6 +222,9 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
         keys = marker_keys(body)
         if len(keys) > 1:
             issue_numbers_with_ambiguous_markers.add(number)
+            for key in keys:
+                if key in manifest_keys:
+                    multi_marker_numbers_by_key[key].append(number)
             ambiguous_bindings.append(
                 {
                     "kind": "multiple_markers",
@@ -240,10 +244,26 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
 
     unambiguous_key_to_number: dict[str, int] = {}
     unambiguous_number_to_key: dict[int, str] = {}
-    ambiguous_manifest_keys: set[str] = set()
+    ambiguous_manifest_keys: set[str] = set(multi_marker_numbers_by_key)
+
+    # A key mentioned in a multi-marker body is ambiguous even when another
+    # issue carries that key alone. Keep all claimants out of the mapping.
+    for key in sorted(multi_marker_numbers_by_key):
+        numbers = sorted(set(multi_marker_numbers_by_key[key] + key_to_numbers.get(key, [])))
+        ambiguous_bindings.append(
+            {
+                "kind": "duplicate_key",
+                "key": key,
+                "issue": None,
+                "issues": numbers,
+                "keys": [key],
+            }
+        )
 
     for key in sorted(key_to_numbers):
         numbers = sorted(key_to_numbers[key])
+        if key in ambiguous_manifest_keys:
+            continue
         if len(numbers) > 1:
             ambiguous_manifest_keys.add(key)
             ambiguous_bindings.append(
