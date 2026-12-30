@@ -71,21 +71,32 @@ export type ReviewRetryPlan =
       readonly targetReviewId: number;
     };
 
-const validId = (value: number): boolean => Number.isSafeInteger(value) && value > 0;
-const validSha = (value: string): boolean => /^[a-f0-9]{40}$/i.test(value);
-const validKey = (value: string): boolean => PersistedIdempotencyKeySchema.safeParse(value).success;
+const validId = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+const validSha = (value: unknown): value is string =>
+  typeof value === 'string' && /^[a-f0-9]{40}$/i.test(value);
+const validKey = (value: unknown): value is string =>
+  typeof value === 'string' && PersistedIdempotencyKeySchema.safeParse(value).success;
 const validOpaqueText = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0;
+const validFiniteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
 
-function sameReceipt(receipt: ReviewWriteReceipt, input: ReviewRetryPlanInput): boolean {
+function sameCapturedReceipt(
+  receipt: ReviewWriteReceipt,
+  reviewKey: string,
+  writeKey: string,
+  normalizedHeadSha: string,
+  targetReviewId: number | undefined,
+): boolean {
   return (
-    receipt.reviewKey === input.reviewKey &&
-    receipt.writeKey === input.writeKey &&
+    receipt.reviewKey === reviewKey &&
+    receipt.writeKey === writeKey &&
     receipt.state === 'completed' &&
     validId(receipt.reviewId) &&
-    (!input.update || receipt.reviewId === input.update.targetReviewId) &&
+    (targetReviewId === undefined || receipt.reviewId === targetReviewId) &&
     validSha(receipt.headSha) &&
-    receipt.headSha.toLowerCase() === input.headSha.toLowerCase() &&
+    receipt.headSha.toLowerCase() === normalizedHeadSha &&
     validOpaqueText(receipt.bodyDigest)
   );
 }
@@ -95,77 +106,117 @@ function sameReceipt(receipt: ReviewWriteReceipt, input: ReviewRetryPlanInput): 
  * head facts and permission facts are caller supplied; this function does no I/O.
  */
 export function planReviewRetry(input: ReviewRetryPlanInput): ReviewRetryPlan {
+  if (!input || typeof input !== 'object')
+    throw new Error('Invalid or mismatched review write binding');
+
+  const reviewKey = input.reviewKey;
+  const writeKey = input.writeKey;
+  const headSha = input.headSha;
+  const currentHeadSha = input.currentHeadSha;
+  const authorized = input.authorized;
+  const now = input.now;
+  const rawObservation = input.observation;
+  const rawUpdate = input.update;
+
   if (
-    !input ||
-    typeof input.reviewKey !== 'string' ||
-    input.reviewKey.trim().length === 0 ||
-    !validKey(input.writeKey) ||
-    !validSha(input.headSha) ||
-    !validSha(input.currentHeadSha) ||
-    typeof input.authorized !== 'boolean' ||
-    !Number.isFinite(input.now) ||
-    !input.observation ||
-    input.observation.reviewKey !== input.reviewKey ||
-    input.observation.writeKey !== input.writeKey
+    !validOpaqueText(reviewKey) ||
+    !validKey(writeKey) ||
+    !validSha(headSha) ||
+    !validSha(currentHeadSha) ||
+    typeof authorized !== 'boolean' ||
+    !validFiniteNumber(now) ||
+    !rawObservation ||
+    typeof rawObservation !== 'object'
   )
     throw new Error('Invalid or mismatched review write binding');
 
-  const update = input.update;
-  if (
-    update !== undefined &&
-    (typeof update !== 'object' ||
-      update === null ||
-      !validId(update.targetReviewId) ||
-      !validKey(update.previousWriteKey) ||
-      update.previousWriteKey === input.writeKey)
-  ) {
-    throw new Error('A deliberate review update needs a distinct write key and existing review ID');
+  const observationReviewKey = rawObservation.reviewKey;
+  const observationWriteKey = rawObservation.writeKey;
+  const observationKind = rawObservation.kind;
+
+  if (observationReviewKey !== reviewKey || observationWriteKey !== writeKey)
+    throw new Error('Invalid or mismatched review write binding');
+
+  let targetReviewId: number | undefined;
+  if (rawUpdate !== undefined) {
+    if (typeof rawUpdate !== 'object' || rawUpdate === null) {
+      throw new Error(
+        'A deliberate review update needs a distinct write key and existing review ID',
+      );
+    }
+    const capturedTargetReviewId = rawUpdate.targetReviewId;
+    const previousWriteKey = rawUpdate.previousWriteKey;
+    if (
+      !validId(capturedTargetReviewId) ||
+      !validKey(previousWriteKey) ||
+      previousWriteKey === writeKey
+    ) {
+      throw new Error(
+        'A deliberate review update needs a distinct write key and existing review ID',
+      );
+    }
+    targetReviewId = capturedTargetReviewId;
   }
 
-  const observation = input.observation;
-  if (observation.kind === 'completed') {
-    if (!sameReceipt(observation.receipt, input))
+  const normalizedHeadSha = headSha.toLowerCase();
+
+  if (observationKind === 'completed') {
+    const rawReceipt = rawObservation.receipt;
+    if (!rawReceipt || typeof rawReceipt !== 'object')
       throw new Error('Mismatched review write receipt');
-    return { action: 'return-receipt', receipt: observation.receipt, dispatch: false };
+    const receipt: ReviewWriteReceipt = {
+      reviewKey: rawReceipt.reviewKey,
+      writeKey: rawReceipt.writeKey,
+      state: rawReceipt.state,
+      reviewId: rawReceipt.reviewId,
+      headSha: rawReceipt.headSha,
+      bodyDigest: rawReceipt.bodyDigest,
+    };
+    if (!sameCapturedReceipt(receipt, reviewKey, writeKey, normalizedHeadSha, targetReviewId))
+      throw new Error('Mismatched review write receipt');
+    return { action: 'return-receipt', receipt, dispatch: false };
   }
-  if (observation.kind === 'pending') return { action: 'reconcile', dispatch: false };
-  if (observation.kind === 'accepted') {
+  if (observationKind === 'pending') return { action: 'reconcile', dispatch: false };
+  if (observationKind === 'accepted') {
+    const reviewId = rawObservation.reviewId;
+    const acceptedHeadSha = rawObservation.headSha;
+    const bodyDigest = rawObservation.bodyDigest;
     if (
-      !validId(observation.reviewId) ||
-      (update !== undefined && observation.reviewId !== update.targetReviewId) ||
-      !validSha(observation.headSha) ||
-      observation.headSha.toLowerCase() !== input.headSha.toLowerCase() ||
-      !validOpaqueText(observation.bodyDigest)
+      !validId(reviewId) ||
+      (targetReviewId !== undefined && reviewId !== targetReviewId) ||
+      !validSha(acceptedHeadSha) ||
+      acceptedHeadSha.toLowerCase() !== normalizedHeadSha ||
+      !validOpaqueText(bodyDigest)
     )
       throw new Error('Mismatched accepted review observation');
     return {
       action: 'return-receipt',
       receipt: {
-        reviewKey: input.reviewKey,
-        writeKey: input.writeKey,
+        reviewKey,
+        writeKey,
         state: 'completed',
-        reviewId: observation.reviewId,
-        headSha: observation.headSha,
-        bodyDigest: observation.bodyDigest,
+        reviewId,
+        headSha: acceptedHeadSha,
+        bodyDigest,
       },
       dispatch: false,
     };
   }
-  if (observation.kind === 'unknown')
+  if (observationKind === 'unknown')
     return { action: 'defer', dispatch: false, reason: 'uncertain' };
-  if (observation.kind !== 'absent' || !Number.isFinite(observation.retryAfter))
-    throw new Error('Invalid review reconciliation observation');
-  if (input.currentHeadSha.toLowerCase() !== input.headSha.toLowerCase() || !input.authorized)
+  if (observationKind !== 'absent') throw new Error('Invalid review reconciliation observation');
+  const retryAfter = rawObservation.retryAfter;
+  if (!validFiniteNumber(retryAfter)) throw new Error('Invalid review reconciliation observation');
+  if (currentHeadSha.toLowerCase() !== normalizedHeadSha || !authorized)
     throw new Error('Stale head or denied review publication authority');
-  if (input.now < observation.retryAfter)
-    return { action: 'defer', dispatch: false, reason: 'retry-after' };
-  if (update)
+  if (now < retryAfter) return { action: 'defer', dispatch: false, reason: 'retry-after' };
+  if (targetReviewId !== undefined)
     return {
       action: 'update',
       dispatch: true,
-      reviewKey: input.reviewKey,
-      writeKey: input.writeKey,
-      targetReviewId: update.targetReviewId,
+      reviewKey,
+      writeKey,
+      targetReviewId,
     };
-  return { action: 'retry', dispatch: true, reviewKey: input.reviewKey, writeKey: input.writeKey };
+  return { action: 'retry', dispatch: true, reviewKey, writeKey };
 }
