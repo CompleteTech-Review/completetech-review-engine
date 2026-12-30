@@ -6,8 +6,10 @@ the usage refers to; file and line are locations and may change. A moved diagnos
 with the same failure code and reference remains preexisting and carries both the
 before and head diagnostics. A head missing reference or alias cycle that was not
 present for the same usage is reported as new, with its head location and failure
-reference. A changed theme or key is evaluated as a changed usage and a head failure
-is new.
+reference. A changed theme or key is evaluated as a changed usage: a head missing
+reference or alias cycle that was not present for the same usage is new. A head
+unknown theme or unknown reference is unresolved, as is a diagnostic whose state is
+unknown.
 
 Unknown themes and incomplete theme inventories are listed separately. Diagnostics
 whose head state is unknown are marked unresolved; neither uncertainty nor a
