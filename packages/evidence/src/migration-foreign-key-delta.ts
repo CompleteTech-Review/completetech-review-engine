@@ -66,7 +66,7 @@ function identity(value: ForeignKeyDefinition): ForeignKeyDefinition {
     throw new Error('invalid foreign key columns');
   const seenSource = new Set<string>();
   const seenTarget = new Set<string>();
-  const columns = value.sourceColumns.map((column, index) => {
+  const columns = Array.from(value.sourceColumns, (column, index) => {
     const sourceColumn = part(column);
     const targetColumn = part(value.targetColumns[index]);
     if (seenSource.has(sourceColumn) || seenTarget.has(targetColumn))
@@ -140,23 +140,21 @@ export function compareMigrationForeignKeys(input: MigrationForeignKeyInput): {
     input.sources.length > 100
   )
     throw new Error('invalid input');
-  const sources = input.sources
-    .map((source) => {
-      if (
-        !source ||
-        typeof source.path !== 'string' ||
-        source.path.length > 512 ||
-        !/^[A-Za-z0-9_./-]+$/.test(source.path) ||
-        source.path
-          .split('/')
-          .some((segment: string) => !segment || segment === '.' || segment === '..') ||
-        !Number.isSafeInteger(source.line) ||
-        source.line < 1
-      )
-        throw new Error('invalid source');
-      return { path: source.path, line: source.line };
-    })
-    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line));
+  const sources = Array.from(input.sources, (source) => {
+    if (
+      !source ||
+      typeof source.path !== 'string' ||
+      source.path.length > 512 ||
+      !/^[A-Za-z0-9_./-]+$/.test(source.path) ||
+      source.path
+        .split('/')
+        .some((segment: string) => !segment || segment === '.' || segment === '..') ||
+      !Number.isSafeInteger(source.line) ||
+      source.line < 1
+    )
+      throw new Error('invalid source');
+    return { path: source.path, line: source.line };
+  }).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line));
   for (let i = 1; i < sources.length; i++) {
     if (sources[i]!.path === sources[i - 1]!.path && sources[i]!.line === sources[i - 1]!.line)
       throw new Error('invalid source');

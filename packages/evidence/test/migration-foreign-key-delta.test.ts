@@ -20,6 +20,15 @@ const base = () => ({
 });
 
 describe('migration foreign key delta', () => {
+  it('rejects sparse source arrays', () => {
+    expect(() => compareMigrationForeignKeys({ ...base(), sources: new Array(1) })).toThrow(
+      'invalid source',
+    );
+    expect(() => compareMigrationForeignKeys({ ...base(), sources: new Array(2) })).toThrow(
+      'invalid source',
+    );
+  });
+
   it('reports a confirmed removal with source migration locations and static attribution', () => {
     expect(compareMigrationForeignKeys(base())).toEqual({
       conclusive: true,
@@ -86,6 +95,25 @@ describe('migration foreign key delta', () => {
           before: { complete: true, foreignKeys: [malformed] },
         }),
       ).toThrow();
+    }
+  });
+
+  it('rejects sparse source and target column arrays', () => {
+    const sparseSourceColumns = new Array<string>(2);
+    sparseSourceColumns[0] = 'tenant_id';
+    const sparseTargetColumns = new Array<string>(2);
+    sparseTargetColumns[0] = 'tenant_id';
+    for (const malformed of [
+      fk({ sourceColumns: new Array(1), targetColumns: new Array(1) }),
+      fk({ sourceColumns: sparseSourceColumns, targetColumns: ['tenant_id', 'id'] }),
+      fk({ sourceColumns: ['tenant_id', 'customer_id'], targetColumns: sparseTargetColumns }),
+    ]) {
+      expect(() =>
+        compareMigrationForeignKeys({
+          ...base(),
+          before: { complete: true, foreignKeys: [malformed] },
+        }),
+      ).toThrow('invalid foreign key');
     }
   });
 
