@@ -5,7 +5,11 @@ import * as activities from './activities.js';
 import { createMockCompletionActivity } from './mock-activity.js';
 import { openTenantDatabase } from '@ctr/db';
 import { createMockReviewExecutor, readMockWorkerConfiguration } from './mock-execution.js';
-import { runWithWorkerRuntimeTelemetry } from './runtime-telemetry.js';
+import {
+  createWorkerShutdownHandler,
+  runWorkerUnlessShutdownRequested,
+  runWithWorkerRuntimeTelemetry,
+} from './runtime-telemetry.js';
 import { reviewWorkerTaskQueue } from './task-routing.js';
 
 loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
@@ -61,9 +65,10 @@ try {
               }
             : activities,
         });
-        onShutdown(() => worker?.shutdown());
+        const shutdown = createWorkerShutdownHandler(worker);
+        onShutdown(shutdown.handler);
         console.info(`worker listening on task queue ${taskQueue}`);
-        await worker.run();
+        await runWorkerUnlessShutdownRequested(worker, shutdown.wasRequested);
       } finally {
         try {
           await connection?.close();

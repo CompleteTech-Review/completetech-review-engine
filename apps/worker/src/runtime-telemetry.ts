@@ -112,6 +112,29 @@ export interface WorkerRuntimeLifecycleDependencies {
   }) => Promise<void>;
 }
 
+/** Remember shutdown requests and only call Temporal shutdown after run has started. */
+export function createWorkerShutdownHandler(worker: { getState(): string; shutdown(): void }): {
+  handler: () => void;
+  wasRequested: () => boolean;
+} {
+  let requested = false;
+  return {
+    handler() {
+      requested = true;
+      if (worker.getState() === 'RUNNING') worker.shutdown();
+    },
+    wasRequested: () => requested,
+  };
+}
+
+/** Do not start a Temporal worker after an early signal has requested shutdown. */
+export async function runWorkerUnlessShutdownRequested(
+  worker: { run(): Promise<void> },
+  wasShutdownRequested: () => boolean,
+): Promise<void> {
+  if (!wasShutdownRequested()) await worker.run();
+}
+
 /**
  * Coordinate worker runtime telemetry startup, signal-driven shutdown, startup-failure
  * cleanup, and failure-isolated telemetry flush/shutdown.

@@ -15,6 +15,8 @@ import {
   beginSafeExecution,
   classifyExecutionError,
   classifyExecutionReceipt,
+  createWorkerShutdownHandler,
+  runWorkerUnlessShutdownRequested,
   runWithWorkerRuntimeTelemetry,
   shutdownWorkerRuntimeTelemetry,
   startWorkerRuntimeTelemetry,
@@ -610,7 +612,14 @@ describe('worker runtime telemetry lifecycle', () => {
 
   it('invokes shutdown immediately if a signal arrived before worker creation finished', async () => {
     const signals = new EventEmitter();
-    const workerShutdown = vi.fn();
+    let state = 'INITIALIZED';
+    const workerShutdown = vi.fn(() => {
+      if (state !== 'RUNNING') throw new Error('worker is not running');
+    });
+    const shutdown = createWorkerShutdownHandler({
+      getState: () => state,
+      shutdown: workerShutdown,
+    });
     const fakeTelemetry = {
       enabled: true,
       shutdown: async () => true,
@@ -623,10 +632,34 @@ describe('worker runtime telemetry lifecycle', () => {
         return fakeTelemetry;
       },
       run: async ({ onShutdown }) => {
-        onShutdown(workerShutdown);
+        onShutdown(shutdown.handler);
+        if (!shutdown.wasRequested()) state = 'RUNNING';
       },
     });
 
+    expect(shutdown.wasRequested()).toBe(true);
+    expect(workerShutdown).not.toHaveBeenCalled();
+    const workerRun = vi.fn(async () => undefined);
+    await runWorkerUnlessShutdownRequested({ run: workerRun }, shutdown.wasRequested);
+    expect(workerRun).not.toHaveBeenCalled();
+  });
+
+  it('calls Temporal shutdown only after the worker is running', () => {
+    let state = 'INITIALIZED';
+    const workerShutdown = vi.fn(() => {
+      if (state !== 'RUNNING') throw new Error('worker is not running');
+    });
+    const shutdown = createWorkerShutdownHandler({
+      getState: () => state,
+      shutdown: workerShutdown,
+    });
+
+    shutdown.handler();
+    expect(shutdown.wasRequested()).toBe(true);
+    expect(workerShutdown).not.toHaveBeenCalled();
+
+    state = 'RUNNING';
+    shutdown.handler();
     expect(workerShutdown).toHaveBeenCalledTimes(1);
   });
 
