@@ -140,12 +140,15 @@ with actionable `invalid_document` errors containing paths and messages. A false
 YAML; callers must parse it according to the restrictions above.
 
 This is an incomplete diagnostic: `complete` and `valid` are always false. The
-response lists unavailable tier mapping/model availability, independence,
-permissions, mandatory gates and budget policy checks. Positive per-node budget
-bounds are checked by the schema, but tenant budgets and execution semantics are
-not established by those bounds. The tier mapping store currently reads pinned
-mapping records, but the document has no mapping references and no trusted
-organization/repository/agent assignment and policy resolver is wired here.
+response lists unavailable tier mapping/model availability, independence and
+permissions. Mandatory gates and per-node cost ceilings can be checked when the
+server supplies a trusted tenant policy reader; otherwise both remain unavailable.
+Budget policy remains unavailable because the reader does not provide tenant or
+run budgets. Positive per-node budget bounds are checked by the schema, but tenant
+budgets and execution semantics are not established by those bounds. The tier
+mapping store currently reads pinned mapping records, but the document has no
+mapping references and no trusted organization/repository/agent assignment and
+policy resolver is wired here.
 Connectivity is structural graph connectivity, not a live provider connection.
 The result must not authorize persistence, activation, execution or publication;
 those paths need their own trusted, current admission checks. No workflow can be
