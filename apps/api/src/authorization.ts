@@ -83,16 +83,28 @@ export function registerAuthorization(app: FastifyInstance, options?: Authorizat
           );
           return false;
         }
-        const target = route.target(request);
+        const rawTarget = route.target(request);
+        const action = route.action;
+        const tenantId = rawTarget.tenantId;
+        const scope = rawTarget.scope;
+        const headSha = rawTarget.headSha;
         if (
-          !uuid.test(target.tenantId) ||
-          !['tenant', 'repository'].includes(target.scope) ||
+          typeof tenantId !== 'string' ||
+          !uuid.test(tenantId) ||
+          !['tenant', 'repository'].includes(scope) ||
           !['review', 'tech_writer', 'review_read', 'workflow_validate', 'session'].includes(
-            route.action,
+            action,
           ) ||
-          (target.headSha !== undefined && !/^[0-9a-f]{40}$/.test(target.headSha))
+          (headSha !== undefined &&
+            (typeof headSha !== 'string' || !/^[0-9a-f]{40}$/.test(headSha)))
         )
           throw new Error('Invalid authorization target');
+        const target = Object.freeze({
+          action,
+          tenantId,
+          scope,
+          ...(headSha !== undefined ? { headSha } : {}),
+        });
         const resolved = (await options.resolve?.(request, controller.signal)) ?? null;
         const principal = resolved && {
           tenantId: resolved.tenantId,
@@ -105,7 +117,7 @@ export function registerAuthorization(app: FastifyInstance, options?: Authorizat
             {
               id,
               actor: { status: 'unresolved' },
-              action: route.action,
+              action: target.action,
               scope: target.scope,
               reason: 'unauthenticated',
             },
@@ -122,9 +134,9 @@ export function registerAuthorization(app: FastifyInstance, options?: Authorizat
           !/^[A-Za-z0-9_.:@-]{1,128}$/.test(principal.actor.id) ||
           !Array.isArray(principal.actions) ||
           principal.actions.some(
-            (action) =>
+            (grantedAction) =>
               !['review', 'tech_writer', 'review_read', 'workflow_validate', 'session'].includes(
-                action,
+                grantedAction,
               ),
           )
         )
@@ -133,13 +145,13 @@ export function registerAuthorization(app: FastifyInstance, options?: Authorizat
         Object.freeze(principal.actions);
         Object.freeze(principal);
         const sameTenant = principal.tenantId === target.tenantId;
-        const allowed = sameTenant && principal.actions.includes(route.action);
+        const allowed = sameTenant && principal.actions.includes(target.action);
         await options.audit.writeTenant(
           {
             id,
             tenantId: principal.tenantId,
             actor: principal.actor,
-            action: route.action,
+            action: target.action,
             scope: target.scope,
             outcome: allowed ? 'allow' : 'deny',
             reason: !sameTenant ? 'tenant_mismatch' : allowed ? 'permitted' : 'access_denied',
