@@ -146,7 +146,8 @@ export function replayApiShieldJunit(input: {
       }
       evidence.push({
         ...input.scope,
-        id: `${reportId}:${caseIndex}`,
+        // The evaluator needs uniqueness only within this snapshot; report IDs can be 200 chars.
+        id: `junit-${evidence.length}`,
         tool,
         tier: item.report.tier,
         source: 'test',

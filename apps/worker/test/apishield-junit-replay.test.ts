@@ -94,6 +94,21 @@ describe('APIShield normalized JUnit replay', () => {
     expect(result.evaluation.findings[0]?.evidenceLevel).toBe('test_reproduced');
   });
 
+  it('accepts maximum-length report IDs and keeps linked evidence distinct', () => {
+    const longId = 'r'.repeat(200);
+    const normalized = makeReport(
+      `<testsuite>${'<testcase name="case"><failure/></testcase>'.repeat(11)}</testsuite>`,
+    );
+    const result = replayApiShieldJunit({
+      scope,
+      findings: [findings[0]!],
+      reports: [report(longId, normalized), report(`${longId.slice(0, 198)}:0`)],
+      links: [link(longId, 0), link(longId, 10), link(`${longId.slice(0, 198)}:0`, 0)],
+    });
+    expect(result.evaluation.findings[0]?.evidenceLevel).toBe('test_reproduced');
+    expect(result.unmatched).toHaveLength(9);
+  });
+
   it('keeps pass, skip, error and unmatched cases from raising finding evidence', () => {
     const normalized = makeReport(
       '<testsuite><testcase name="pass"/><testcase name="skip"><skipped/></testcase><testcase name="error"><error/></testcase><testcase name="failed"><failure/></testcase></testsuite>',
