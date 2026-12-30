@@ -116,21 +116,34 @@ export function validateDocImageTargets(input: {
       continue;
     }
 
-    // Probe bounded inventory paths through the same resolver to find its exact resolved target.
+    // The resolver always includes the source document, so test for a self-target before
+    // probing inventory candidates. Otherwise a self-reference can match the first unrelated
+    // inventory entry and inherit its kind.
     let target: DocImageAsset | undefined;
-    for (const candidate of assets.values()) {
-      const probeFiles =
-        candidate.path === link.sourcePath
-          ? [{ path: candidate.path }]
-          : [{ path: link.sourcePath }, { path: candidate.path }];
-      const probe = validateInternalDocLinks({ files: probeFiles, links: [link] });
-      if (
-        !probe.diagnostics.some(
-          ({ code }) => code === 'missing-file' || code === 'invalid-destination',
-        )
-      ) {
-        target = candidate;
-        break;
+    const sourceProbe = validateInternalDocLinks({
+      files: [{ path: link.sourcePath }],
+      links: [link],
+    });
+    const resolvesToSource = !sourceProbe.diagnostics.some(
+      ({ code }) => code === 'missing-file' || code === 'invalid-destination',
+    );
+    if (resolvesToSource) {
+      target = assets.get(link.sourcePath);
+    } else {
+      for (const candidate of assets.values()) {
+        if (candidate.path === link.sourcePath) continue;
+        const probe = validateInternalDocLinks({
+          files: [{ path: link.sourcePath }, { path: candidate.path }],
+          links: [link],
+        });
+        if (
+          !probe.diagnostics.some(
+            ({ code }) => code === 'missing-file' || code === 'invalid-destination',
+          )
+        ) {
+          target = candidate;
+          break;
+        }
       }
     }
     if (!target) {

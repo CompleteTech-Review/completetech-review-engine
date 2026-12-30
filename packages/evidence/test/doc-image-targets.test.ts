@@ -51,6 +51,29 @@ describe('documentation image targets', () => {
     ]);
   });
 
+  it('checks self-references against the source path regardless of inventory order', () => {
+    const laterPageInventory = {
+      complete: true,
+      files: [
+        { path: 'docs/images/plot.svg', kind: 'image' as const },
+        { path: 'docs/page.md', kind: 'other' as const },
+      ],
+    };
+    expect(
+      validateDocImageTargets({ inventory: laterPageInventory, links: [link('page.md')] })
+        .diagnostics,
+    ).toEqual([{ code: 'non-image-target', linkIndex: 0, sourcePath: 'docs/page.md', line: 8 }]);
+    expect(
+      validateDocImageTargets({
+        inventory: {
+          complete: true,
+          files: [{ path: 'docs/images/plot.svg', kind: 'image' }],
+        },
+        links: [link('page.md')],
+      }).diagnostics,
+    ).toEqual([{ code: 'missing-file', linkIndex: 0, sourcePath: 'docs/page.md', line: 8 }]);
+  });
+
   it('ignores external URLs and marks repository escapes invalid', () => {
     expect(
       run(['https://example.test/p.png', '//example.test/p.png', '../../outside.png']).diagnostics,
