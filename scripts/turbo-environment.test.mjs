@@ -1341,6 +1341,7 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     run(/cache miss/);
     run(/cache hit/);
     unlinkSync(pipelinePath);
+    copyFileSync(join(root, pipeline), pipelinePath);
 
     const testPilotPath = join(workspace, testPilot);
     const testPilotCorpus = JSON.parse(readFileSync(testPilotPath, 'utf8'));
