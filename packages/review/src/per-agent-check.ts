@@ -75,9 +75,24 @@ export function createPerAgentChecks(writer: PerAgentCheckWriter, options: PerAg
   let attempted = false;
   let uncertainAgentId: string | undefined;
   const created: CreatedAgentCheck[] = [];
+  const confirmedCheckIds = new Set<number>();
+  const snapshot = (entry: CreatedAgentCheck): CreatedAgentCheck =>
+    Object.freeze({
+      agentId: entry.agentId,
+      check: Object.freeze({
+        id: entry.check.id,
+        name: entry.check.name,
+        headSha: entry.check.headSha,
+        externalId: entry.check.externalId,
+        status: entry.check.status,
+        conclusion: entry.check.conclusion,
+        detailsUrl: entry.check.detailsUrl,
+      }),
+    });
+  const exposeCreated = (): readonly CreatedAgentCheck[] => Object.freeze(created.map(snapshot));
   return {
     get created(): readonly CreatedAgentCheck[] {
-      return [...created];
+      return exposeCreated();
     },
     get uncertainAgentId(): string | undefined {
       return uncertainAgentId;
@@ -108,10 +123,18 @@ export function createPerAgentChecks(writer: PerAgentCheckWriter, options: PerAg
             'per-agent check response does not match request',
           );
         }
-        created.push({ agentId, check });
+        if (confirmedCheckIds.has(check.id)) {
+          throw new CheckRunLifecycleError(
+            'response',
+            'per-agent check response reuses a confirmed check ID',
+          );
+        }
+        const confirmed = snapshot({ agentId, check });
+        confirmedCheckIds.add(confirmed.check.id);
+        created.push(confirmed);
         uncertainAgentId = undefined;
       }
-      return [...created];
+      return exposeCreated();
     },
   };
 }
