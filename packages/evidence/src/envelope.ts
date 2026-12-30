@@ -37,6 +37,15 @@ export interface KeyService {
   ): Promise<Uint8Array>;
 }
 
+/** Rewraps only the opaque data-key ciphertext; implementations must honor the supplied IDs. */
+export type RewrapOperation = (
+  wrapped: Uint8Array,
+  sourceKeyId: string,
+  destinationKeyId: string,
+  context: Readonly<Record<string, string>>,
+  signal?: AbortSignal,
+) => Promise<Uint8Array>;
+
 export class EnvelopeError extends Error {
   constructor(readonly reason: 'invalid_input' | 'unavailable' | 'cancelled') {
     super(`Evidence envelope ${reason}`);
@@ -97,6 +106,14 @@ function validKeyId(value: unknown): value is string {
       (character) => character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127,
     )
   );
+}
+
+function equalBytes(left: Uint8Array, right: Uint8Array): boolean {
+  if (left.byteLength !== right.byteLength) return false;
+  for (let index = 0; index < left.byteLength; index += 1) {
+    if (left[index] !== right[index]) return false;
+  }
+  return true;
 }
 
 function decodeBase64(value: unknown, minimum: number, maximum: number): Buffer {
@@ -247,5 +264,86 @@ export async function openEnvelope(
     ownedKey?.fill(0);
     if (suppliedKey instanceof Uint8Array) suppliedKey.fill(0);
     if (!returned) plaintext?.fill(0);
+  }
+}
+
+/**
+ * Verifies an envelope and changes only its wrapping key. The tenant and complete
+ * artifact binding are supplied by the trusted caller and authenticated on both reads.
+ */
+export async function rotateEnvelope(
+  bytes: Uint8Array,
+  expectedContext: EnvelopeContext,
+  approvedSourceKeyId: string,
+  approvedDestinationKeyId: string,
+  keys: KeyService,
+  rewrap: RewrapOperation,
+  signal?: AbortSignal,
+): Promise<Uint8Array> {
+  let originalPlaintext: Uint8Array | undefined;
+  let candidatePlaintext: Uint8Array | undefined;
+  try {
+    checkCancellation(signal);
+    const expected = copyContext(expectedContext);
+    if (
+      !(bytes instanceof Uint8Array) ||
+      bytes.byteLength < 1 ||
+      bytes.byteLength > MAX_ENVELOPE_BYTES ||
+      !validKeyId(approvedSourceKeyId) ||
+      !validKeyId(approvedDestinationKeyId) ||
+      approvedSourceKeyId === approvedDestinationKeyId ||
+      typeof rewrap !== 'function'
+    )
+      throw new EnvelopeError('invalid_input');
+
+    let document: unknown;
+    try {
+      document = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    } catch {
+      throw new EnvelopeError('invalid_input');
+    }
+    if (
+      !objectWithKeys(document, ENVELOPE_KEYS) ||
+      document.version !== 1 ||
+      document.keyId !== approvedSourceKeyId
+    )
+      throw new EnvelopeError('invalid_input');
+
+    originalPlaintext = await openEnvelope(bytes, expected, keys, signal);
+    checkCancellation(signal);
+    const sourceWrapped = decodeBase64(document.wrappedKey, 1, 8192);
+    const destinationWrapped = await rewrap(
+      sourceWrapped,
+      approvedSourceKeyId,
+      approvedDestinationKeyId,
+      keyContext(expected),
+      signal,
+    );
+    checkCancellation(signal);
+    if (
+      !(destinationWrapped instanceof Uint8Array) ||
+      destinationWrapped.byteLength < 1 ||
+      destinationWrapped.byteLength > 8192
+    )
+      throw new EnvelopeError('invalid_input');
+
+    const candidate = Buffer.from(
+      JSON.stringify({
+        ...document,
+        keyId: approvedDestinationKeyId,
+        wrappedKey: Buffer.from(destinationWrapped).toString('base64'),
+      }),
+    );
+    if (candidate.byteLength > MAX_ENVELOPE_BYTES) throw new EnvelopeError('invalid_input');
+    candidatePlaintext = await openEnvelope(candidate, expected, keys, signal);
+    checkCancellation(signal);
+    if (!equalBytes(candidatePlaintext, originalPlaintext))
+      throw new EnvelopeError('invalid_input');
+    return candidate;
+  } catch (error) {
+    throw safeError(error, signal);
+  } finally {
+    originalPlaintext?.fill(0);
+    candidatePlaintext?.fill(0);
   }
 }
