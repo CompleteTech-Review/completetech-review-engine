@@ -1,12 +1,57 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { openCommitSnapshotStore } from '../src/commit-snapshot-store.js';
-import { openReviewExecutionStore } from '../src/review-execution-store.js';
+import {
+  openReviewExecutionStore,
+  type ReviewExecutionOutcome,
+  type ReviewExecutionSnapshot,
+} from '../src/review-execution-store.js';
 import { startInstallationLifecycleFixture } from './support/installation-lifecycle-fixture.js';
 
 const enabled =
   process.env['DB_TESTS_REQUIRED'] === '1' || process.env['CTR_FIXTURE_TESTS'] === '1';
 const head = 'a'.repeat(40);
+
+function completed(snapshot: ReviewExecutionSnapshot): ReviewExecutionOutcome {
+  const runId = createHash('sha256')
+    .update(
+      [
+        snapshot.tenantId,
+        snapshot.repository.toLowerCase(),
+        snapshot.pullRequestNumber,
+        snapshot.headSha,
+      ].join(':'),
+    )
+    .digest('hex')
+    .slice(0, 32);
+  const identity = {
+    tenantId: snapshot.tenantId,
+    repository: snapshot.repository,
+    pullRequestNumber: snapshot.pullRequestNumber,
+    headSha: snapshot.headSha,
+    runId,
+  };
+  return {
+    status: 'completed',
+    decision: 'non_blocking',
+    result: {
+      ...identity,
+      execution: { status: 'completed', agent: { key: 'mock-reviewer', version: '1.0.0' } },
+      decision: { outcome: 'non_blocking' },
+      findings: [],
+    },
+    publication: {
+      ...identity,
+      dryRun: true,
+      writes: [],
+      summary: {
+        headSha: snapshot.headSha,
+        decisionOutcome: 'non_blocking',
+        checkConclusion: 'success',
+      },
+    },
+  };
+}
 
 describe.skipIf(!enabled)('removed repository admission and execution gates', () => {
   it('rejects a removed repository after scope reconciliation and preserves the retained repository', async () => {
@@ -18,8 +63,8 @@ describe.skipIf(!enabled)('removed repository admission and execution gates', ()
       const capture = {
         schemaVersion: 1 as const,
         app: 'review' as const,
-        installationId: '101',
-        repositoryId: githubRepositoryId,
+        installationId: 101,
+        repositoryId: Number(githubRepositoryId),
         owner,
         repo,
         pullNumber: 7,
@@ -145,12 +190,7 @@ describe.skipIf(!enabled)('removed repository admission and execution gates', ()
             timeoutMs: 1000,
           },
         },
-        async (snapshot) => ({
-          status: 'completed',
-          decision: 'non_blocking',
-          result: { repository: snapshot.repository },
-          publication: null,
-        }),
+        async (snapshot) => completed(snapshot),
       );
       expect(retainedExecution.outcome.status).toBe('completed');
       expect(retainedCapture.runId).toBeTruthy();
