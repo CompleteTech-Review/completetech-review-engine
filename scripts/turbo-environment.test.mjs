@@ -559,6 +559,7 @@ test('external review inputs each change the review test cache key', () => {
     const paths = [
       'docs/examples/workflow-adversarial-v1.json',
       'fixtures/evaluation/scale-architect-baseline-v1/corpus.json',
+      'fixtures/evaluation/supply-shield-baseline-v1/corpus.json',
       'docs/architecture/offline-finding-arbitration.md',
       'docs/evaluation/journey-wise-offline.md',
       'docs/examples/workflow-architecture-roadmap-v1.json',
