@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  compareBackupRetention,
-} from '../src/pgbackrest-retention-changes.js';
+import { compareBackupRetention } from '../src/pgbackrest-retention-changes.js';
 import type {
   BackupRetentionReviewInput,
   PgBackRestRetentionDeclaration,
