@@ -1,0 +1,156 @@
+import { createHash } from 'node:crypto';
+import {
+  resolveRepositoryPolicy,
+  type PolicyLayer,
+  type RepositoryPolicy,
+  type ResolvedPolicy,
+} from '@ctr/core';
+import type { BaseConfigClient, BaseConfigRequest, InstallationBinding } from '@ctr/github-app';
+import { parseRepositoryPolicyYaml } from './repository-policy-yaml.js';
+
+export const BASE_POLICY_PATH = '.github/multi-agent-review.yml' as const;
+
+const MAX_CONFIG_BYTES = 512 * 1024;
+const SHA_PATTERN = /^[0-9a-f]{40}$/;
+const SEGMENT_PATTERN = /^[A-Za-z0-9_.-]{1,100}$/;
+const INVALID_BRANCH_PATTERN = /[\p{Cc}\s\\]/u;
+
+export type BasePolicyBinding = Readonly<
+  InstallationBinding &
+    BaseConfigRequest & {
+      path: typeof BASE_POLICY_PATH;
+      blobSha: string;
+    }
+>;
+
+export type ResolveBasePolicyInput = Readonly<{
+  binding: InstallationBinding;
+  baseBranch: string;
+  baseSha: string;
+  inheritedLayers: readonly PolicyLayer[];
+  client: Pick<BaseConfigClient, 'read'>;
+  signal?: AbortSignal;
+}>;
+
+export type ResolvedBasePolicy = Readonly<{
+  binding: BasePolicyBinding;
+  configuration: RepositoryPolicy;
+  policy: ResolvedPolicy;
+}>;
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message);
+}
+
+function isPositiveSafeInteger(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) > 0;
+}
+
+function isValidSegment(value: unknown): value is string {
+  return (
+    typeof value === 'string' && SEGMENT_PATTERN.test(value) && value !== '.' && value !== '..'
+  );
+}
+
+function isValidBranch(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    Buffer.byteLength(value, 'utf8') <= 255 &&
+    !INVALID_BRANCH_PATTERN.test(value)
+  );
+}
+
+function computeBlobSha(content: string): { sha: string; byteLength: number; roundTrips: boolean } {
+  const bytes = Buffer.from(content, 'utf8');
+  return {
+    sha: createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex'),
+    byteLength: bytes.length,
+    roundTrips: bytes.toString('utf8') === content,
+  };
+}
+
+/**
+ * Load `.github/multi-agent-review.yml` from a pinned base branch and SHA using a
+ * caller-supplied `BaseConfigClient` reader, verify source identity and blob integrity,
+ * parse YAML with `parseRepositoryPolicyYaml`, and resolve the repository policy against
+ * inherited layers using the observed blob SHA for provenance.
+ *
+ * Errors are always rejected without falling back to default policy values.
+ * The existing instructions-only admission profile in `review-instructions.ts` is unchanged.
+ */
+export async function resolveBasePolicy(
+  input: ResolveBasePolicyInput,
+): Promise<ResolvedBasePolicy> {
+  assert(input && typeof input === 'object', 'Invalid base policy input');
+  const { binding, baseBranch, baseSha, inheritedLayers, client, signal } = input;
+  assert(!signal?.aborted, 'Base policy resolution cancelled');
+  assert(binding && typeof binding === 'object', 'Invalid installation binding');
+  assert(binding.app === 'review' || binding.app === 'planner', 'Invalid installation binding app');
+  assert(
+    isPositiveSafeInteger(binding.installationId) &&
+      isPositiveSafeInteger(binding.repositoryId) &&
+      isValidSegment(binding.owner) &&
+      isValidSegment(binding.repo),
+    'Invalid installation binding identity',
+  );
+  assert(isValidBranch(baseBranch), 'Invalid base branch');
+  assert(typeof baseSha === 'string' && SHA_PATTERN.test(baseSha), 'Invalid base SHA');
+  assert(Array.isArray(inheritedLayers), 'Invalid inherited policy layers');
+  assert(
+    client && typeof client === 'object' && typeof client.read === 'function',
+    'Invalid base config client',
+  );
+
+  const trustedBinding: InstallationBinding = Object.freeze({
+    app: binding.app,
+    installationId: binding.installationId,
+    repositoryId: binding.repositoryId,
+    owner: binding.owner,
+    repo: binding.repo,
+  });
+  const layers = [...inheritedLayers];
+
+  const source = await client.read({ baseBranch, baseSha }, signal);
+  assert(!signal?.aborted, 'Base policy resolution cancelled');
+  assert(source && typeof source === 'object', 'Invalid base policy source');
+  assert(
+    source.app === trustedBinding.app &&
+      source.installationId === trustedBinding.installationId &&
+      source.repositoryId === trustedBinding.repositoryId &&
+      source.owner === trustedBinding.owner &&
+      source.repo === trustedBinding.repo,
+    'Base policy source repository mismatch',
+  );
+  assert(
+    source.baseBranch === baseBranch && source.baseSha === baseSha,
+    'Base policy source base identity mismatch',
+  );
+  assert(source.path === BASE_POLICY_PATH, 'Base policy source path mismatch');
+  assert(
+    typeof source.blobSha === 'string' && SHA_PATTERN.test(source.blobSha),
+    'Invalid base policy blob SHA',
+  );
+  assert(typeof source.content === 'string', 'Invalid base policy content');
+
+  const blob = computeBlobSha(source.content);
+  assert(
+    blob.byteLength <= MAX_CONFIG_BYTES && blob.roundTrips && blob.sha === source.blobSha,
+    'Base policy blob integrity mismatch',
+  );
+
+  const configuration = parseRepositoryPolicyYaml(source.content);
+  const resolved = resolveRepositoryPolicy(configuration, source.blobSha, layers);
+
+  return Object.freeze({
+    binding: Object.freeze({
+      ...trustedBinding,
+      baseBranch,
+      baseSha,
+      path: BASE_POLICY_PATH,
+      blobSha: source.blobSha,
+    }),
+    configuration: resolved.configuration,
+    policy: resolved.policy,
+  });
+}
