@@ -22,9 +22,11 @@ const states = new Set(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED', 'DISMISSED
  * fetch a complete list, serialize publishers, or perform GitHub writes.
  */
 export function planStaleReviewDismissals(input: StaleReviewPlanInput): number[] {
+  const headSha = input.headSha;
+  const appBotId = input.appBotId;
   if (
-    !validSha(input.headSha) ||
-    !validId(input.appBotId) ||
+    !validSha(headSha) ||
+    !validId(appBotId) ||
     !Array.isArray(input.publishedReviewIds) ||
     !Array.isArray(input.reviews)
   ) {
@@ -38,24 +40,36 @@ export function planStaleReviewDismissals(input: StaleReviewPlanInput): number[]
   const seen = new Set<number>();
   const result: number[] = [];
   for (const review of input.reviews) {
+    if (!review) throw new Error('Invalid review observation');
+    let id: number;
+    let authorId: number;
+    let commitId: string;
+    let state: string;
+    try {
+      id = review.id;
+      authorId = review.authorId;
+      commitId = review.commitId;
+      state = review.state;
+    } catch {
+      throw new Error('Invalid review observation');
+    }
     if (
-      !review ||
-      !validId(review.id) ||
-      seen.has(review.id) ||
-      !validId(review.authorId) ||
-      !validSha(review.commitId) ||
-      !states.has(review.state)
+      !validId(id) ||
+      seen.has(id) ||
+      !validId(authorId) ||
+      !validSha(commitId) ||
+      !states.has(state)
     ) {
       throw new Error('Invalid review observation');
     }
-    seen.add(review.id);
+    seen.add(id);
     if (
-      published.has(review.id) &&
-      review.authorId === input.appBotId &&
-      review.commitId.toLowerCase() !== input.headSha.toLowerCase() &&
-      (review.state === 'APPROVED' || review.state === 'CHANGES_REQUESTED')
+      published.has(id) &&
+      authorId === appBotId &&
+      commitId.toLowerCase() !== headSha.toLowerCase() &&
+      (state === 'APPROVED' || state === 'CHANGES_REQUESTED')
     ) {
-      result.push(review.id);
+      result.push(id);
     }
   }
   return result;
