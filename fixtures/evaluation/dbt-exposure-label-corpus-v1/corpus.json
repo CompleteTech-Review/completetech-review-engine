@@ -1,0 +1,303 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-shared-upstream-missing-label",
+      "head": "seeded",
+      "input": {
+        "inventoryId": "inventory.exposure-demo",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.customer",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.crm.customer"] }
+          },
+          {
+            "unique_id": "model.analytics.left",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["model.analytics.customer"] }
+          },
+          {
+            "unique_id": "model.analytics.right",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["model.analytics.customer"] }
+          },
+          {
+            "unique_id": "model.analytics.mart",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["model.analytics.left", "model.analytics.right", "model.finance.customer"]
+            }
+          },
+          {
+            "unique_id": "model.finance.customer",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.crm.customer"] }
+          }
+        ],
+        "sources": [{ "unique_id": "source.crm.customer" }],
+        "exposures": [
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "exposureId": "exposure.analytics.dashboard",
+            "modelIds": ["model.analytics.mart", "model.analytics.not_in_manifest"]
+          },
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "exposureId": "exposure.finance.independent",
+            "modelIds": ["model.finance.customer"]
+          }
+        ],
+        "requiredLabelsBySource": [
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "sourceId": "source.crm.customer",
+            "labels": ["pii"]
+          }
+        ],
+        "observedLabelsByModel": [
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "modelId": "model.analytics.customer",
+            "labels": []
+          },
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "modelId": "model.analytics.left",
+            "labels": []
+          },
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "modelId": "model.analytics.right",
+            "labels": []
+          },
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "modelId": "model.analytics.mart",
+            "labels": []
+          },
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "modelId": "model.finance.customer",
+            "labels": ["pii"]
+          }
+        ]
+      },
+      "expected": {
+        "evidenceLevel": "model_inferred",
+        "exposures": [
+          {
+            "exposureId": "exposure.analytics.dashboard",
+            "affected": true,
+            "models": [
+              "model.analytics.customer",
+              "model.analytics.left",
+              "model.analytics.mart",
+              "model.analytics.right",
+              "model.finance.customer"
+            ],
+            "missingLabels": [
+              {
+                "modelId": "model.analytics.customer",
+                "label": "pii",
+                "sourceIds": ["source.crm.customer"]
+              },
+              {
+                "modelId": "model.analytics.left",
+                "label": "pii",
+                "sourceIds": ["source.crm.customer"]
+              },
+              {
+                "modelId": "model.analytics.mart",
+                "label": "pii",
+                "sourceIds": ["source.crm.customer"]
+              },
+              {
+                "modelId": "model.analytics.right",
+                "label": "pii",
+                "sourceIds": ["source.crm.customer"]
+              }
+            ],
+            "diagnostics": [
+              {
+                "code": "unresolved-node",
+                "exposureId": "exposure.analytics.dashboard",
+                "modelId": "model.analytics.not_in_manifest",
+                "nodeId": "model.analytics.not_in_manifest"
+              }
+            ]
+          },
+          {
+            "exposureId": "exposure.finance.independent",
+            "affected": false,
+            "models": ["model.finance.customer"],
+            "missingLabels": [],
+            "diagnostics": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-coverage-keeps-package-identities",
+      "head": "seeded-corrected",
+      "input": {
+        "inventoryId": "inventory.exposure-demo",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.customer",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.crm.customer"] }
+          },
+          {
+            "unique_id": "model.analytics.left",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["model.analytics.customer"] }
+          },
+          {
+            "unique_id": "model.analytics.right",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["model.analytics.customer"] }
+          },
+          {
+            "unique_id": "model.analytics.mart",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["model.analytics.left", "model.analytics.right", "model.finance.customer"]
+            }
+          },
+          {
+            "unique_id": "model.finance.customer",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.crm.customer"] }
+          }
+        ],
+        "sources": [{ "unique_id": "source.crm.customer" }],
+        "exposures": [
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "exposureId": "exposure.analytics.dashboard",
+            "modelIds": ["model.analytics.mart"]
+          },
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "exposureId": "exposure.finance.independent",
+            "modelIds": ["model.finance.customer"]
+          }
+        ],
+        "requiredLabelsBySource": [
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "sourceId": "source.crm.customer",
+            "labels": ["pii"]
+          }
+        ],
+        "observedLabelsByModel": [
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "modelId": "model.analytics.customer",
+            "labels": ["pii"]
+          },
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "modelId": "model.analytics.left",
+            "labels": ["pii"]
+          },
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "modelId": "model.analytics.right",
+            "labels": ["pii"]
+          },
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "modelId": "model.analytics.mart",
+            "labels": ["pii"]
+          },
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "modelId": "model.finance.customer",
+            "labels": ["pii"]
+          }
+        ]
+      },
+      "expected": {
+        "evidenceLevel": "model_inferred",
+        "exposures": [
+          {
+            "exposureId": "exposure.analytics.dashboard",
+            "affected": false,
+            "models": [
+              "model.analytics.customer",
+              "model.analytics.left",
+              "model.analytics.mart",
+              "model.analytics.right",
+              "model.finance.customer"
+            ],
+            "missingLabels": [],
+            "diagnostics": []
+          },
+          {
+            "exposureId": "exposure.finance.independent",
+            "affected": false,
+            "models": ["model.finance.customer"],
+            "missingLabels": [],
+            "diagnostics": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-classification-metadata",
+      "head": "inconclusive",
+      "input": {
+        "inventoryId": "inventory.exposure-demo",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.unreported",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.crm.customer"] }
+          }
+        ],
+        "sources": [{ "unique_id": "source.crm.customer" }],
+        "exposures": [
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "exposureId": "exposure.analytics.unreported",
+            "modelIds": ["model.analytics.unreported"]
+          }
+        ],
+        "requiredLabelsBySource": [
+          {
+            "inventoryId": "inventory.exposure-demo",
+            "sourceId": "source.crm.customer",
+            "labels": ["pii"]
+          }
+        ],
+        "observedLabelsByModel": []
+      },
+      "expected": {
+        "evidenceLevel": "model_inferred",
+        "exposures": [
+          {
+            "exposureId": "exposure.analytics.unreported",
+            "affected": true,
+            "models": ["model.analytics.unreported"],
+            "missingLabels": [
+              {
+                "modelId": "model.analytics.unreported",
+                "label": "pii",
+                "sourceIds": ["source.crm.customer"]
+              }
+            ],
+            "diagnostics": [
+              {
+                "code": "unknown-model-metadata",
+                "exposureId": "exposure.analytics.unreported",
+                "modelId": "model.analytics.unreported"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
