@@ -158,7 +158,9 @@
         "$TURBO_ROOT$/fixtures/evaluation/api-shield-baseline-v1/corpus.json",
         "$TURBO_ROOT$/fixtures/evaluation/access-first-baseline-v1/**",
         "$TURBO_ROOT$/fixtures/evaluation/locale-guard-baseline-v1/**",
+        "$TURBO_ROOT$/fixtures/evaluation/pipeline-guard-baseline-v1/**",
         "$TURBO_ROOT$/fixtures/evaluation/resilience-guard-baseline-v1/corpus.json",
+        "$TURBO_ROOT$/fixtures/evaluation/policy-audit-baseline-v1/**",
         "$TURBO_ROOT$/fixtures/evaluation/test-pilot-baseline-v1/corpus.json"
       ],
       "env": [

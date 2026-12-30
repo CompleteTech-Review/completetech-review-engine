@@ -54,6 +54,12 @@ export {
   type NormalizedToolJson,
   type NormalizedJsonResult,
 } from './json-normalizer.js';
+export {
+  compareEslintCleanCodeDelta,
+  type EslintLineCorrespondence,
+  type EslintCleanCodeDeltaInput,
+  type EslintCleanCodeDelta,
+} from './eslint-clean-code-delta.js';
 
 export {
   projectWorkflowArtifactMetadata,
@@ -126,6 +132,12 @@ export {
   type ArchUnitAssessment,
 } from './archunit.js';
 export { evaluateFrontendCi } from './frontend-forge-ci.js';
+export {
+  normalizeFrontendJestReport,
+  associateFrontendJestTests,
+  type FrontendJestProvenance,
+  type FrontendJestAssociation,
+} from './frontend-jest-reports.js';
 export {
   assessRaceWatchEvidence,
   type RaceWatchLevel,

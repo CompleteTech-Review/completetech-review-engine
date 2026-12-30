@@ -1,0 +1,7 @@
+# Migration foreign key validation
+
+`compareMigrationForeignKeyValidation` compares caller-normalized foreign key inventories before and after a migration. A constraint is matched by schema, table, and constraint name. Its binding must also retain the same ordered source columns, referenced schema and table, and ordered target columns. Only a `validated` to explicit `unvalidated` transition on that same identity and binding emits a validation-loss diagnostic. Revalidation, additions, drops, renames, and changed bindings do not.
+
+The caller supplies each inventory's completeness and safe migration source coordinates. Incomplete inventories return `conclusive: false` without inferred diagnostics. A matching constraint with unknown validation on either side produces a separate unknown-state diagnostic; unknown is never treated as unvalidated. Duplicate identities and malformed or excessive inputs are rejected. Diagnostics are deterministic, preserve sorted source references, contain normalized metadata rather than SQL, and carry a `static_tool` maximum evidence level.
+
+This helper is internal and offline. It does not parse or execute SQL, inspect a database, establish which database applied a migration, or prove that caller-provided inventories and source references are accurate. The caller must provide normalized metadata and an honest completeness claim; no shared export, tool execution, or CI evidence is implied.

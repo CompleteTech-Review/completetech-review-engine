@@ -1,0 +1,19 @@
+{
+  "id": "corrected-head",
+  "head": "corrected-seeded-revision",
+  "input": {
+    "observations": [
+      {
+        "name": "maple-core",
+        "version": "1.0.1",
+        "expression": "MIT WITH Classpath-exception-2.0"
+      },
+      { "name": "cedar-parser", "version": "2.4.2", "expression": "MIT" },
+      { "name": "birch-utils", "version": "3.0.1", "expression": "Apache-2.0 OR MIT" }
+    ],
+    "knownLicenses": ["MIT", "Apache-2.0", "BSD-3-Clause"],
+    "knownExceptions": ["Classpath-exception-2.0"],
+    "provenance": { "origin": "executed", "tool": "fictional-license-scan", "version": "1.0" }
+  },
+  "expected": []
+}
