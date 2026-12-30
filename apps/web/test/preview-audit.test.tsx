@@ -12,10 +12,10 @@ describe('audit preview', () => {
     expect(html).toContain('Example data only');
     expect(html).toContain('<h1>Audit and diagnostics preview</h1>');
     expect(html).toContain('href="/dashboard-preview"');
-    expect(html).toContain('href="#delivery-example-101"');
-    expect(html).toContain('id="delivery-example-101"');
-    expect(html).toContain('href="#run-example-201"');
-    expect(html).toContain('id="run-example-201"');
+    expect(html).toContain('href="#delivery-app-orchard-delivery-example-101-original"');
+    expect(html).toContain('id="delivery-app-orchard-delivery-example-101-original"');
+    expect(html).toContain('href="#run-run-example-201"');
+    expect(html).toContain('id="run-run-example-201"');
     expect(html).not.toContain('RAW_DETAILS_SENTINEL');
     expect(html).not.toContain('RAW_PAYLOAD_SENTINEL');
     expect(html).not.toMatch(/<button[^>]*>\s*(retry|export)/i);
@@ -31,7 +31,7 @@ describe('audit preview', () => {
     });
     expect(html).toContain('delivery-example-101');
     expect(html).toContain('run-example-201');
-    expect(html).not.toContain('delivery-example-102');
+    expect(html).not.toContain('app-harbor');
     expect(html).not.toContain('run-example-202');
   });
 
@@ -41,15 +41,15 @@ describe('audit preview', () => {
     ).toContain('delivery-example-101');
     expect(await render({ to: '2026-01-02T10:00:00.000Z' })).not.toContain('delivery-example-101');
     expect(await render({ from: '2026-01-02T10:00:00.001Z' })).not.toContain(
-      'delivery-example-101',
+      'event-example-1</td>',
     );
   });
 
   it('shows an empty result without unrelated detail sections', async () => {
-    const html = await render({ actor: 'alex', repository: 'harbor' });
+    const html = await render({ action: 'review.failed', repository: 'harbor' });
     expect(html).toContain('No example events match');
-    expect(html).not.toContain('id="delivery-example-101"');
-    expect(html).not.toContain('id="run-example-202"');
+    expect(html).not.toContain('id="delivery-app-orchard-delivery-example-101-original"');
+    expect(html).not.toContain('id="run-run-example-203"');
   });
 
   it.each([
@@ -62,7 +62,7 @@ describe('audit preview', () => {
   ])('rejects invalid or ambiguous filters %s', async (params) => {
     const html = await render(params);
     expect(html).toContain('Invalid filters');
-    expect(html).not.toContain('id="delivery-example-101"');
-    expect(html).not.toContain('id="run-example-202"');
+    expect(html).not.toContain('id="delivery-app-orchard-delivery-example-101-original"');
+    expect(html).not.toContain('id="run-run-example-203"');
   });
 });
