@@ -79,6 +79,26 @@ describe('ARIA relationship target inspection', () => {
     }
   });
 
+  it('preserves non-ASCII whitespace at the edges of ID reference tokens', () => {
+    const result = inspectAriaRelationshipTargets({
+      documents: [
+        document('non-ascii-whitespace', [
+          node('src/form.tsx', 1, {
+            treeScope: 'main',
+            ariaLabelledby: '\u00a0title title\u00a0',
+          }),
+          node('src/form.tsx', 2, { treeScope: 'main', id: '\u00a0title' }),
+          node('src/form.tsx', 3, { treeScope: 'main', id: 'title\u00a0' }),
+          node('src/form.tsx', 4, { treeScope: 'main', id: 'title' }),
+        ]),
+      ],
+    });
+    expect(result.results.map(({ token, status }) => [token, status])).toEqual([
+      ['\u00a0title', 'resolved'],
+      ['title\u00a0', 'resolved'],
+    ]);
+  });
+
   it('reports missing targets only from complete, non-dynamic inventories', () => {
     const result = inspectAriaRelationshipTargets({
       documents: [

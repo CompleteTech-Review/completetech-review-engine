@@ -155,10 +155,7 @@ export function inspectAriaRelationshipTargets(input: AriaRelationshipInput): {
         ['aria-describedby', node.ariaDescribedby, 'aria/describedby-target'],
       ] as const) {
         if (value === undefined) continue;
-        for (const token of value
-          .trim()
-          .split(/[\t\n\f\r ]+/)
-          .filter(Boolean)) {
+        for (const token of value.split(/[\t\n\f\r ]+/).filter(Boolean)) {
           if (++tokenCount > ARIA_RELATIONSHIP_MAX_TOKENS || token.length > 512)
             throw new Error('invalid normalized input');
           const count = ids.get(node.treeScope)?.get(token) ?? 0;
