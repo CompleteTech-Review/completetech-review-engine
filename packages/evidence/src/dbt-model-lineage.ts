@@ -102,8 +102,8 @@ export function projectDbtModelLineage(input: {
     throw invalid();
   const paths: DbtModelSourcePath[] = [];
   const diagnostics: DbtLineageDiagnostic[] = [];
-  let steps = 0;
   for (const modelId of [...input.changedModelIds].sort()) {
+    let steps = 0;
     const reportedCycles = new Set<string>();
     const emittedPaths = new Set<string>();
     const active = new Map<string, number>();
