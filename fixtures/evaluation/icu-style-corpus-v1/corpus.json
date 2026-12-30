@@ -1,0 +1,471 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "branch-currency-skeleton-changed",
+      "syntheticMessageBodies": [
+        "{payment, select, card {Card total {amount, number, ::currency/USD}} cash {Cash total {amount, number, ::currency/USD}} other {Total}}",
+        "{payment, select, card {Total carte {amount, number, ::currency/USD}} cash {Total especes {amount, number, ::currency/EUR}} other {Total}}"
+      ],
+      "input": {
+        "targetLocale": "fr-FR",
+        "requiredMessageIds": ["checkout.total"],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "source": [
+          {
+            "id": "checkout.total",
+            "location": { "file": "locales/en-US.json", "line": 12, "column": 3 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "payment",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "card",
+                    "arguments": [
+                      {
+                        "name": "amount",
+                        "kind": "number",
+                        "formatting": { "status": "available", "skeleton": "::currency/USD" }
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "cash",
+                    "arguments": [
+                      {
+                        "name": "amount",
+                        "kind": "number",
+                        "formatting": { "status": "available", "skeleton": "currency/USD" }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "checkout.total",
+            "location": { "file": "locales/fr-FR.json", "line": 18, "column": 3 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "payment",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "card",
+                    "arguments": [
+                      {
+                        "name": "amount",
+                        "kind": "number",
+                        "formatting": { "status": "available", "skeleton": "currency/USD" }
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "cash",
+                    "arguments": [
+                      {
+                        "name": "amount",
+                        "kind": "number",
+                        "formatting": { "status": "available", "skeleton": "currency/EUR" }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "format-skeleton-changed",
+          "messageId": "checkout.total",
+          "sourceLocation": { "file": "locales/en-US.json", "line": 12, "column": 3 },
+          "targetLocation": { "file": "locales/fr-FR.json", "line": 18, "column": 3 },
+          "argument": "amount",
+          "argumentKind": "number",
+          "path": ["payment", "cash"],
+          "sourceSkeleton": "currency/USD",
+          "targetSkeleton": "currency/EUR",
+          "sourceDefault": false,
+          "targetDefault": false
+        }
+      ],
+      "inconclusive": []
+    },
+    {
+      "id": "repeated-arguments-swapped-order",
+      "syntheticMessageBodies": [
+        "Rate {ratio, number, ::percent} over {ratio, number, ::integer} items",
+        "Sur {ratio, number, ::integer} articles, taux {ratio, number, ::percent}"
+      ],
+      "input": {
+        "targetLocale": "fr-FR",
+        "requiredMessageIds": ["invoice.summary"],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "source": [
+          {
+            "id": "invoice.summary",
+            "location": { "file": "locales/en-US.json", "line": 22, "column": 3 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "ratio",
+                "kind": "number",
+                "formatting": { "status": "available", "skeleton": "percent" }
+              },
+              {
+                "name": "ratio",
+                "kind": "number",
+                "formatting": { "status": "available", "skeleton": "integer" }
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "invoice.summary",
+            "location": { "file": "locales/fr-FR.json", "line": 26, "column": 3 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "ratio",
+                "kind": "number",
+                "formatting": { "status": "available", "skeleton": "integer" }
+              },
+              {
+                "name": "ratio",
+                "kind": "number",
+                "formatting": { "status": "available", "skeleton": "percent" }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [],
+      "inconclusive": []
+    },
+    {
+      "id": "corrected-head-restores-formatting",
+      "syntheticMessageBodies": [
+        "{payment, select, card {Card {amount, number, ::currency/USD}} cash {Cash {amount, number, ::currency/USD}} other {Done}} on {paidAt, date, short}",
+        "{payment, select, card {Carte {amount, number, ::currency/USD}} cash {Especes {amount, number, ::currency/USD}} other {Fait}} le {paidAt, date, short}"
+      ],
+      "input": {
+        "targetLocale": "fr-FR",
+        "requiredMessageIds": ["checkout.total"],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "source": [
+          {
+            "id": "checkout.total",
+            "location": { "file": "locales/en-US.json", "line": 12, "column": 3 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "payment",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "card",
+                    "arguments": [
+                      {
+                        "name": "amount",
+                        "kind": "number",
+                        "formatting": { "status": "available", "skeleton": "currency/USD" }
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "cash",
+                    "arguments": [
+                      {
+                        "name": "amount",
+                        "kind": "number",
+                        "formatting": { "status": "available", "skeleton": "currency/USD" }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "paidAt",
+                "kind": "date",
+                "formatting": { "status": "available", "style": "short" }
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "checkout.total",
+            "location": { "file": "locales/fr-FR.json", "line": 18, "column": 3 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "paidAt",
+                "kind": "date",
+                "formatting": { "status": "available", "style": "short" }
+              },
+              {
+                "name": "payment",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "cash",
+                    "arguments": [
+                      {
+                        "name": "amount",
+                        "kind": "number",
+                        "formatting": { "status": "available", "skeleton": "currency/USD" }
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "card",
+                    "arguments": [
+                      {
+                        "name": "amount",
+                        "kind": "number",
+                        "formatting": { "status": "available", "skeleton": "currency/USD" }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [],
+      "inconclusive": []
+    },
+    {
+      "id": "explicit-default-vs-unavailable-metadata",
+      "syntheticMessageBodies": [
+        "Discount {discount, number} issued {issuedAt, date}",
+        "Remise {discount, number, ::percent} emise {issuedAt, date}"
+      ],
+      "input": {
+        "targetLocale": "fr-FR",
+        "requiredMessageIds": ["receipt.summary"],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "source": [
+          {
+            "id": "receipt.summary",
+            "location": { "file": "locales/en-US.json", "line": 30, "column": 3 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "discount",
+                "kind": "number"
+              },
+              {
+                "name": "issuedAt",
+                "kind": "date",
+                "formatting": { "status": "unavailable", "reason": "parser-omitted-style" }
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "receipt.summary",
+            "location": { "file": "locales/fr-FR.json", "line": 34, "column": 3 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "discount",
+                "kind": "number",
+                "formatting": { "status": "available", "skeleton": "percent" }
+              },
+              {
+                "name": "issuedAt",
+                "kind": "date"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "format-skeleton-changed",
+          "messageId": "receipt.summary",
+          "sourceLocation": { "file": "locales/en-US.json", "line": 30, "column": 3 },
+          "targetLocation": { "file": "locales/fr-FR.json", "line": 34, "column": 3 },
+          "argument": "discount",
+          "argumentKind": "number",
+          "path": [],
+          "targetSkeleton": "percent",
+          "sourceDefault": true,
+          "targetDefault": false
+        }
+      ],
+      "inconclusive": [
+        {
+          "code": "format-metadata-unavailable",
+          "messageId": "receipt.summary",
+          "sourceLocation": { "file": "locales/en-US.json", "line": 30, "column": 3 },
+          "targetLocation": { "file": "locales/fr-FR.json", "line": 34, "column": 3 },
+          "argument": "issuedAt",
+          "argumentKind": "date",
+          "path": [],
+          "reason": "source-format-metadata-unavailable"
+        }
+      ]
+    },
+    {
+      "id": "unsupported-syntax-not-clean",
+      "syntheticMessageBodies": [
+        "Arrives in {days, number, decimal} days",
+        "Llega en {days, customext, approx} dias"
+      ],
+      "input": {
+        "targetLocale": "es-ES",
+        "requiredMessageIds": ["shipping.window"],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "source": [
+          {
+            "id": "shipping.window",
+            "location": { "file": "locales/en-US.json", "line": 42, "column": 3 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "days",
+                "kind": "number",
+                "formatting": { "status": "available", "style": "decimal" }
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "shipping.window",
+            "location": { "file": "locales/es-ES.json", "line": 46, "column": 3 },
+            "status": "unsupported",
+            "reason": "custom-icu-extension"
+          }
+        ]
+      },
+      "expected": [],
+      "inconclusive": [
+        {
+          "code": "unsupported-syntax",
+          "messageId": "shipping.window",
+          "sourceLocation": { "file": "locales/en-US.json", "line": 42, "column": 3 },
+          "targetLocation": { "file": "locales/es-ES.json", "line": 46, "column": 3 },
+          "reason": "custom-icu-extension"
+        }
+      ]
+    },
+    {
+      "id": "branch-time-style-changed",
+      "syntheticMessageBodies": [
+        "{stops, plural, one {Direct at {eta, time, short}} other {# stops, ETA {eta, time, short}}}",
+        "{stops, plural, one {Direkt um {eta, time, short}} other {# Halte, Ankunft {eta, time, medium}}}"
+      ],
+      "input": {
+        "targetLocale": "de-DE",
+        "requiredMessageIds": ["delivery.eta"],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "source": [
+          {
+            "id": "delivery.eta",
+            "location": { "file": "locales/en-US.json", "line": 54, "column": 3 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "stops",
+                "kind": "plural",
+                "branches": [
+                  {
+                    "selector": "one",
+                    "arguments": [
+                      {
+                        "name": "eta",
+                        "kind": "time",
+                        "formatting": { "status": "available", "style": "short" }
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "eta",
+                        "kind": "time",
+                        "formatting": { "status": "available", "style": "short" }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "delivery.eta",
+            "location": { "file": "locales/de-DE.json", "line": 58, "column": 3 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "stops",
+                "kind": "plural",
+                "branches": [
+                  {
+                    "selector": "one",
+                    "arguments": [
+                      {
+                        "name": "eta",
+                        "kind": "time",
+                        "formatting": { "status": "available", "style": "short" }
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "eta",
+                        "kind": "time",
+                        "formatting": { "status": "available", "style": "medium" }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "format-style-changed",
+          "messageId": "delivery.eta",
+          "sourceLocation": { "file": "locales/en-US.json", "line": 54, "column": 3 },
+          "targetLocation": { "file": "locales/de-DE.json", "line": 58, "column": 3 },
+          "argument": "eta",
+          "argumentKind": "time",
+          "path": ["stops", "other"],
+          "sourceStyle": "short",
+          "targetStyle": "medium",
+          "sourceDefault": false,
+          "targetDefault": false
+        }
+      ],
+      "inconclusive": []
+    }
+  ]
+}
