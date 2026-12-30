@@ -61,6 +61,12 @@ export {
   type ReconciledCheckAnnotations,
 } from './check-annotation-ingestion.js';
 export {
+  projectCheckAnnotationCounts,
+  type AnnotationCountingProjection,
+  type CountedCheckAnnotation,
+  type UncertainCheckAnnotation,
+} from './annotation-counting-projection.js';
+export {
   runToolPackReport,
   ToolPackRunnerError,
   type ValidatedToolPack,
