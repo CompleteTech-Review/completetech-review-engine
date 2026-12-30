@@ -23,7 +23,7 @@ The aggregate check is one app-owned check run named `CompleteTech Review` (`AGG
 - Live GitHub. All tests use synthetic keys and an in-memory or loopback transport. None shows that a real installation accepts these writes.
 - Durable send intent, leases, restart reconciliation, wiring into a worker or the pipeline, and serving the dashboard page behind authorization are separate work.
 - The offline [merge-group reporter](merge-group-check.md) reuses completed PR results. Runtime integration remains open.
-- The GitHub client supports annotation batches. This lifecycle does not send them.
+- The lifecycle sends annotations only when a caller passes a non-empty list; no worker or merge-group caller does so yet.
 - Per-agent creation is described below; subsequent lifecycle updates are separate work.
 
 ## Per-agent check creation
