@@ -1,0 +1,401 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "alert-routing-label-corpus-v1",
+  "lossCheckerVersion": "1.0.0",
+  "labelCheckerVersion": "1.0.0",
+  "scope": "Offline replay of fictional, caller-normalized Prometheus declarations. Static declaration evidence only; no parsing, PromQL evaluation, firing, routing delivery, or operational claims.",
+  "cases": [
+    {
+      "id": "routing-and-loss-changes",
+      "description": "One alert disappears, a retained alert loses team, and retained alerts change severity, including the same name in another file and group.",
+      "loss": {
+        "base": {
+          "status": "complete",
+          "rules": [
+            {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "LatencyHigh",
+              "file": "rules/api.yml",
+              "line": 3
+            },
+            {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "QueueFull",
+              "file": "rules/api.yml",
+              "line": 12
+            },
+            {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "DiskPressure",
+              "file": "rules/api.yml",
+              "line": 20
+            },
+            {
+              "ruleset": "prod",
+              "group": "database",
+              "kind": "alert",
+              "name": "DiskPressure",
+              "file": "rules/db.yml",
+              "line": 7
+            }
+          ]
+        },
+        "head": {
+          "status": "complete",
+          "rules": [
+            {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "LatencyHigh",
+              "file": "rules/api.yml",
+              "line": 3
+            },
+            {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "DiskPressure",
+              "file": "rules/api.yml",
+              "line": 20
+            },
+            {
+              "ruleset": "prod",
+              "group": "database",
+              "kind": "alert",
+              "name": "DiskPressure",
+              "file": "rules/db.yml",
+              "line": 7
+            }
+          ]
+        }
+      },
+      "labels": {
+        "routingKeys": ["team", "severity"],
+        "before": {
+          "complete": true,
+          "rules": [
+            {
+              "file": "rules/api.yml",
+              "group": "api",
+              "alert": "LatencyHigh",
+              "location": { "line": 3, "column": 1 },
+              "complete": true,
+              "labels": [
+                {
+                  "name": "team",
+                  "value": "payments-internal",
+                  "dynamic": false,
+                  "location": { "line": 5, "column": 3 }
+                },
+                {
+                  "name": "severity",
+                  "value": "warning",
+                  "dynamic": false,
+                  "location": { "line": 6, "column": 3 }
+                }
+              ]
+            },
+            {
+              "file": "rules/api.yml",
+              "group": "api",
+              "alert": "DiskPressure",
+              "location": { "line": 20, "column": 1 },
+              "complete": true,
+              "labels": [
+                {
+                  "name": "severity",
+                  "value": "warning",
+                  "dynamic": false,
+                  "location": { "line": 22, "column": 3 }
+                }
+              ]
+            },
+            {
+              "file": "rules/db.yml",
+              "group": "database",
+              "alert": "DiskPressure",
+              "location": { "line": 7, "column": 1 },
+              "complete": true,
+              "labels": [
+                {
+                  "name": "severity",
+                  "value": "warning",
+                  "dynamic": false,
+                  "location": { "line": 9, "column": 3 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "rules": [
+            {
+              "file": "rules/api.yml",
+              "group": "api",
+              "alert": "LatencyHigh",
+              "location": { "line": 3, "column": 1 },
+              "complete": true,
+              "labels": [
+                {
+                  "name": "severity",
+                  "value": "warning",
+                  "dynamic": false,
+                  "location": { "line": 6, "column": 3 }
+                }
+              ]
+            },
+            {
+              "file": "rules/api.yml",
+              "group": "api",
+              "alert": "DiskPressure",
+              "location": { "line": 20, "column": 1 },
+              "complete": true,
+              "labels": [
+                {
+                  "name": "severity",
+                  "value": "critical",
+                  "dynamic": false,
+                  "location": { "line": 22, "column": 3 }
+                }
+              ]
+            },
+            {
+              "file": "rules/db.yml",
+              "group": "database",
+              "alert": "DiskPressure",
+              "location": { "line": 7, "column": 1 },
+              "complete": true,
+              "labels": [
+                {
+                  "name": "severity",
+                  "value": "critical",
+                  "dynamic": false,
+                  "location": { "line": 9, "column": 3 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "source": "loss",
+          "code": "disappeared-alert",
+          "ruleset": "prod",
+          "group": "api",
+          "alert": "QueueFull"
+        },
+        {
+          "source": "labels",
+          "code": "removed-routing-label",
+          "file": "rules/api.yml",
+          "group": "api",
+          "alert": "LatencyHigh",
+          "label": "team"
+        },
+        {
+          "source": "labels",
+          "code": "changed-routing-label",
+          "file": "rules/api.yml",
+          "group": "api",
+          "alert": "DiskPressure",
+          "label": "severity"
+        },
+        {
+          "source": "labels",
+          "code": "changed-routing-label",
+          "file": "rules/db.yml",
+          "group": "database",
+          "alert": "DiskPressure",
+          "label": "severity"
+        }
+      ]
+    },
+    {
+      "id": "annotation-and-order-control",
+      "description": "Only an annotation changes and routing labels are reordered; neither is a routing observation.",
+      "loss": {
+        "base": {
+          "status": "complete",
+          "rules": [
+            {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "Healthy",
+              "file": "rules/api.yml",
+              "line": 30
+            }
+          ]
+        },
+        "head": {
+          "status": "complete",
+          "rules": [
+            {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "Healthy",
+              "file": "rules/api.yml",
+              "line": 30
+            }
+          ]
+        }
+      },
+      "labels": {
+        "routingKeys": ["team", "severity"],
+        "before": {
+          "complete": true,
+          "rules": [
+            {
+              "file": "rules/api.yml",
+              "group": "api",
+              "alert": "Healthy",
+              "location": { "line": 30, "column": 1 },
+              "complete": true,
+              "annotations": { "summary": "Old description" },
+              "labels": [
+                {
+                  "name": "team",
+                  "value": "platform",
+                  "dynamic": false,
+                  "location": { "line": 32, "column": 3 }
+                },
+                {
+                  "name": "severity",
+                  "value": "info",
+                  "dynamic": false,
+                  "location": { "line": 33, "column": 3 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "rules": [
+            {
+              "file": "rules/api.yml",
+              "group": "api",
+              "alert": "Healthy",
+              "location": { "line": 30, "column": 1 },
+              "complete": true,
+              "annotations": { "summary": "Updated description" },
+              "labels": [
+                {
+                  "name": "severity",
+                  "value": "info",
+                  "dynamic": false,
+                  "location": { "line": 33, "column": 3 }
+                },
+                {
+                  "name": "team",
+                  "value": "platform",
+                  "dynamic": false,
+                  "location": { "line": 32, "column": 3 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "repaired-revision",
+      "description": "The repaired alert and routing label values remain stable in the following revision.",
+      "loss": {
+        "base": {
+          "status": "complete",
+          "rules": [
+            {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "QueueFull",
+              "file": "rules/api.yml",
+              "line": 12
+            }
+          ]
+        },
+        "head": {
+          "status": "complete",
+          "rules": [
+            {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "QueueFull",
+              "file": "rules/api.yml",
+              "line": 12
+            }
+          ]
+        }
+      },
+      "labels": {
+        "routingKeys": ["team", "severity"],
+        "before": {
+          "complete": true,
+          "rules": [
+            {
+              "file": "rules/api.yml",
+              "group": "api",
+              "alert": "QueueFull",
+              "location": { "line": 12, "column": 1 },
+              "complete": true,
+              "labels": [
+                {
+                  "name": "team",
+                  "value": "payments",
+                  "dynamic": false,
+                  "location": { "line": 14, "column": 3 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "rules": [
+            {
+              "file": "rules/api.yml",
+              "group": "api",
+              "alert": "QueueFull",
+              "location": { "line": 12, "column": 1 },
+              "complete": true,
+              "labels": [
+                {
+                  "name": "team",
+                  "value": "payments",
+                  "dynamic": false,
+                  "location": { "line": 14, "column": 3 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unavailable-inventory",
+      "description": "Missing base and incomplete label extraction provide unavailable evidence, not clean controls.",
+      "loss": { "base": { "status": "omitted" }, "head": { "status": "complete", "rules": [] } },
+      "labels": {
+        "routingKeys": ["team", "severity"],
+        "before": { "complete": false, "rules": [] },
+        "after": { "complete": true, "rules": [] }
+      },
+      "expected": [],
+      "uncertainty": true
+    }
+  ]
+}
