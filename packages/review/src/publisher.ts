@@ -208,21 +208,30 @@ function renderSuggestion(
   if (lines.slice(first, position.line).join('\n') !== expected) return '';
 
   // Parse a prospective file in memory. The snapshot and worktree are read-only inputs.
-  if (/\.(?:[cm]?[jt]s|[jt]sx)$/u.test(position.path)) {
+  const isScript = /\.(?:[cm]?[jt]s|[jt]sx)$/u.test(position.path);
+  const isJson = position.path.endsWith('.json');
+  if (isScript || isJson) {
     const proposedLines = [
       ...lines.slice(0, first),
       ...(replacement === '' ? [] : replacement.split('\n')),
       ...lines.slice(position.line),
     ];
     if (hasFinalNewline && proposedLines.length > 0) proposedLines.push('');
+    const proposed = proposedLines.join('\n');
     try {
-      const diagnostics = ts.transpileModule(proposedLines.join('\n'), {
-        fileName: position.path,
-        compilerOptions: { jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ESNext },
-        reportDiagnostics: true,
-      }).diagnostics;
-      if (diagnostics?.some((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)) {
-        return '';
+      if (isScript) {
+        const diagnostics = ts.transpileModule(proposed, {
+          fileName: position.path,
+          compilerOptions: { jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ESNext },
+          reportDiagnostics: true,
+        }).diagnostics;
+        if (
+          diagnostics?.some((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)
+        ) {
+          return '';
+        }
+      } else {
+        JSON.parse(proposed);
       }
     } catch {
       return '';
