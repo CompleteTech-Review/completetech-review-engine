@@ -69,7 +69,7 @@ describe('offline Infra CI summary admission', () => {
 
     const incomplete = admitInfraCiSummary({ ...input, complete: false, associations: [] });
     expect(incomplete.card).toBe(
-      'CI evidence is available, but none reproduces this finding. The snapshot is incomplete.',
+      'CI evidence is available, but no result in the available records reproduces this finding. The snapshot is incomplete.',
     );
     expect(incomplete.summary).toBe(incomplete.card);
   });
