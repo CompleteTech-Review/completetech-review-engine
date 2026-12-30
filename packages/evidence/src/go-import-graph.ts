@@ -49,7 +49,7 @@ function validPath(value: unknown): value is string {
   );
 }
 
-function normalizeRevision(revision: GoImportRevision): ImportModule[] | undefined {
+export function normalizeGoImportRevision(revision: GoImportRevision): ImportModule[] | undefined {
   if (
     !revision ||
     typeof revision !== 'object' ||
@@ -113,8 +113,8 @@ export function compareGoImportCycles(input: {
   readonly head: GoImportRevision;
 }): GoImportCycleResult {
   if (!input || typeof input !== 'object') return inconclusive();
-  const base = normalizeRevision(input.base);
-  const head = normalizeRevision(input.head);
+  const base = normalizeGoImportRevision(input.base);
+  const head = normalizeGoImportRevision(input.head);
   if (!base || !head) return inconclusive();
   try {
     return { status: 'complete', ...compareImportCycles({ base, head }) };
