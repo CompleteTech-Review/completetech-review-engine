@@ -15,6 +15,17 @@ registered options. The service seals a round only after recording its complete
 question and option set. After sealing, additions and all edits or deletions are
 rejected. A completion record ends the interview; history is append-only.
 
+Later round registration may include trusted steered engagement additions. Each
+addition names its specialist and reason, a caller-selected steering rule, and an
+answer identified by round number, question number and option key. In the same
+tenant transaction that registers the next round, the store verifies that the
+answer belongs to an earlier sealed round of this interview and references an
+accepted observation. Existing engagements and reasons remain unchanged. Exact
+registration retries are idempotent; conflicting additions, unsupported answers,
+completed interviews and failed seals leave the transaction without partial
+engagement or round writes. The registration service supplies the steering rule;
+external rule execution and planner writes remain disabled.
+
 The trusted registration service must verify the live comment's issue, planner App,
 bot actor, exact body and its binding to the session before it seals the round.
 The database cannot independently observe GitHub or prove that registration's
