@@ -70,6 +70,9 @@ describe('workflow policy diagnostics', () => {
       expect(response.json().errors.map((issue: { code: string }) => issue.code)).not.toContain(
         'mandatory_gates_unavailable',
       );
+      expect(response.json().errors).toContainEqual(
+        expect.objectContaining({ code: 'budget_policy_unavailable' }),
+      );
     } finally {
       await h.app.close();
     }

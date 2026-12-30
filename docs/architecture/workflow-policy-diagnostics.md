@@ -15,7 +15,9 @@ aggregate spend.
 
 Missing readers, reader failures, malformed snapshots and snapshots for another
 tenant leave `mandatory_gates_unavailable` and `budget_policy_unavailable` in the
-response. Invalid documents do not invoke the reader and retain unavailable
-policy diagnostics. Policy is never accepted from request data. `valid` and
+response. A valid snapshot can resolve mandatory gate availability, but budget
+policy remains unavailable because the reader supplies no tenant or run budgets.
+Invalid documents do not invoke the reader and retain unavailable policy
+diagnostics. Policy is never accepted from request data. `valid` and
 `complete` remain false, and this route does not activate workflows or reserve
 budget.

@@ -96,6 +96,11 @@ export function registerWorkflowValidation(
           message:
             'Repository, human and publication permissions must be verified before activation.',
         },
+        {
+          code: 'budget_policy_unavailable',
+          path: [],
+          message: 'Tenant and run budget policy must be verified before activation.',
+        },
       );
       if (policy) {
         const presentTypes = new Set<string>(
@@ -128,18 +133,11 @@ export function registerWorkflowValidation(
           }
         }
       } else {
-        errors.push(
-          {
-            code: 'mandatory_gates_unavailable',
-            path: [],
-            message: 'Tenant mandatory gates must be verified before activation.',
-          },
-          {
-            code: 'budget_policy_unavailable',
-            path: [],
-            message: 'Tenant and run budget policy must be verified before activation.',
-          },
-        );
+        errors.push({
+          code: 'mandatory_gates_unavailable',
+          path: [],
+          message: 'Tenant mandatory gates must be verified before activation.',
+        });
       }
       return { valid: false, graphValid: result.success, complete: false, errors };
     },
