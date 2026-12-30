@@ -67,6 +67,8 @@ export function projectFrontendBuildAnnotations(input: {
   }
   if (input.coverage === 'complete' && selected.size === 0)
     throw new NormalizationError('invalid_input');
+  if (input.coverage === 'missing' && selected.size > 0)
+    throw new NormalizationError('invalid_input');
 
   const reconciled = reconcileCheckAnnotations(input.snapshot);
   const byRun = new Map(

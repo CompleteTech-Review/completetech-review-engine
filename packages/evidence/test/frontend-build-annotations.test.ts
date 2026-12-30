@@ -78,6 +78,29 @@ describe('frontend build annotation projection', () => {
     }
   });
 
+  it('rejects selected runs when coverage is missing but allows them when incomplete', () => {
+    const value = snapshot([run(11, 7, [annotation('src/a.ts', 4, 'Type error')])]);
+    const selectedRuns = [{ appId: 11, checkRunId: 7 }];
+    expect(() =>
+      projectFrontendBuildAnnotations({
+        snapshot: value,
+        selectedRuns,
+        changedFiles: [{ path: 'src/a.ts', lines: [{ start: 4, end: 4 }] }],
+        coverage: 'missing',
+      }),
+    ).toThrow();
+    const incomplete = projectFrontendBuildAnnotations({
+      snapshot: value,
+      selectedRuns,
+      changedFiles: [{ path: 'src/a.ts', lines: [{ start: 4, end: 4 }] }],
+      coverage: 'incomplete',
+    });
+    expect(incomplete.diagnostics.map(({ message, change }) => ({ message, change }))).toEqual([
+      { message: 'Type error', change: 'changed_line' },
+    ]);
+    expect(incomplete.card).toBe('Frontend build coverage is incomplete.');
+  });
+
   it('holds duplicate observations overlapping an upload unresolved', () => {
     const annotations = [annotation('src/a.ts', 4, 'same')];
     const value = snapshot(
