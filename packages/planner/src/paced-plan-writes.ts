@@ -1,5 +1,6 @@
 import {
   projectPartialWriteReceipt,
+  type Readback,
   type ReceiptBinding,
   type ReceiptEvidence,
   type PartialWriteReceipt,
@@ -9,9 +10,7 @@ import type { DiffEntry, ObjectKey } from './plan-object-diff.js';
 export type PacedWritePorts = Readonly<{
   persistEvidence: (evidence: ReceiptEvidence) => Promise<void>;
   write: (entry: DiffEntry) => Promise<void>;
-  readBack: (
-    key: ObjectKey,
-  ) => Promise<Readonly<{ key: ObjectKey; id: string; digest: string }> | null>;
+  readBack: (key: ObjectKey) => Promise<Readback | null>;
   clock: Readonly<{ now: () => number; waitUntil: (deadlineMs: number) => Promise<void> }>;
 }>;
 
@@ -20,6 +19,46 @@ export type PacedWriteResult = Readonly<{
   evidence: readonly ReceiptEvidence[];
   stoppedBecause: 'readback_unavailable' | 'readback_mismatch' | null;
 }>;
+
+function cloneBinding(binding: ReceiptBinding): ReceiptBinding {
+  if (!binding || typeof binding !== 'object') return binding;
+  return {
+    repository: binding.repository,
+    session: binding.session,
+    version: binding.version,
+    digest: binding.digest,
+  };
+}
+
+function cloneDiffEntry(entry: DiffEntry): DiffEntry {
+  if (!entry || typeof entry !== 'object') return entry;
+  if (entry.action === 'create') {
+    return { key: entry.key, digest: entry.digest, action: 'create' };
+  }
+  return { key: entry.key, digest: entry.digest, action: entry.action, id: entry.id };
+}
+
+function cloneReadback(observation: Readback | null): Readback | null {
+  if (!observation || typeof observation !== 'object') return observation;
+  return { key: observation.key, id: observation.id, digest: observation.digest };
+}
+
+function cloneEvidence(event: ReceiptEvidence): ReceiptEvidence {
+  if (!event || typeof event !== 'object') return event;
+  const binding = cloneBinding(event.binding);
+  if (event.type === 'begin_write') {
+    return { binding, type: 'begin_write', key: event.key, atMs: event.atMs };
+  }
+  if (event.type === 'read_back') {
+    return {
+      binding,
+      type: 'read_back',
+      key: event.key,
+      observation: cloneReadback(event.observation),
+    };
+  }
+  return { ...(event as object), binding } as ReceiptEvidence;
+}
 
 /** Drive an already approved diff through injected ports, stopping whenever readback is uncertain. */
 export async function driveProjectPartialWriteReceipt(
@@ -41,12 +80,23 @@ export async function driveProjectPartialWriteReceipt(
     notBefore < 0
   )
     throw new Error('invalid pacing deadline');
-  const evidence = [...input.evidence];
-  let receipt = projectPartialWriteReceipt(input.binding, input.plan, evidence);
+  const binding = cloneBinding(input.binding);
+  const plan = Array.isArray(input.plan) ? input.plan.map(cloneDiffEntry) : input.plan;
+  const evidence: ReceiptEvidence[] = Array.isArray(input.evidence)
+    ? input.evidence.map(cloneEvidence)
+    : (input.evidence as ReceiptEvidence[]);
+  let receipt = projectPartialWriteReceipt(binding, plan, evidence);
+  const { ports } = input;
+  const { clock } = ports;
+  const waitUntil = clock.waitUntil.bind(clock);
+  const now = clock.now.bind(clock);
+  const persistEvidence = ports.persistEvidence.bind(ports);
+  const write = ports.write.bind(ports);
+  const readBack = ports.readBack.bind(ports);
   let stoppedBecause: PacedWriteResult['stoppedBecause'] = null;
 
-  while (receipt.verified.length < input.plan.length) {
-    const entry = input.plan[receipt.verified.length]!;
+  while (receipt.verified.length < plan.length) {
+    const entry = plan[receipt.verified.length]!;
     const isPending = receipt.pending.length > 0;
     if (!isPending && entry.action !== 'no_op') {
       const previousStart = [...receipt.verified]
@@ -56,29 +106,29 @@ export async function driveProjectPartialWriteReceipt(
         notBefore,
         previousStart === null || previousStart === undefined ? 0 : previousStart + interval,
       );
-      await input.ports.clock.waitUntil(deadline);
-      const atMs = input.ports.clock.now();
+      await waitUntil(deadline);
+      const atMs = now();
       if (!Number.isSafeInteger(atMs) || atMs < deadline)
         throw new Error('clock did not reach write deadline');
       const beginWrite: ReceiptEvidence = {
-        binding: input.binding,
+        binding: cloneBinding(binding),
         type: 'begin_write',
         key: entry.key,
         atMs,
       };
-      await input.ports.persistEvidence(beginWrite);
+      await persistEvidence(cloneEvidence(beginWrite));
       evidence.push(beginWrite);
-      receipt = projectPartialWriteReceipt(input.binding, input.plan, evidence);
+      receipt = projectPartialWriteReceipt(binding, plan, evidence);
       try {
-        await input.ports.write(entry);
+        await write(cloneDiffEntry(entry));
       } catch {
         // A rejected write may have reached the remote system; readback decides whether it did.
       }
     }
 
-    let observation: Awaited<ReturnType<PacedWritePorts['readBack']>>;
+    let observation: Readback | null;
     try {
-      observation = await input.ports.readBack(entry.key);
+      observation = cloneReadback(await readBack(entry.key));
     } catch {
       observation = null;
       stoppedBecause = 'readback_unavailable';
@@ -93,18 +143,15 @@ export async function driveProjectPartialWriteReceipt(
       stoppedBecause = stoppedBecause ?? 'readback_mismatch';
       break;
     }
-    const readBack: ReceiptEvidence = {
-      binding: input.binding,
+    const readBackEvent: ReceiptEvidence = {
+      binding: cloneBinding(binding),
       type: 'read_back',
       key: entry.key,
       observation,
     };
-    const nextReceipt = projectPartialWriteReceipt(input.binding, input.plan, [
-      ...evidence,
-      readBack,
-    ]);
-    await input.ports.persistEvidence(readBack);
-    evidence.push(readBack);
+    const nextReceipt = projectPartialWriteReceipt(binding, plan, [...evidence, readBackEvent]);
+    await persistEvidence(cloneEvidence(readBackEvent));
+    evidence.push(readBackEvent);
     receipt = nextReceipt;
     if (receipt.pending.length || receipt.firstUnresolved?.entry.key === entry.key) {
       if (stoppedBecause === null) stoppedBecause = 'readback_mismatch';
@@ -112,5 +159,5 @@ export async function driveProjectPartialWriteReceipt(
     }
   }
 
-  return { receipt, evidence, stoppedBecause };
+  return { receipt, evidence: evidence.map(cloneEvidence), stoppedBecause };
 }
