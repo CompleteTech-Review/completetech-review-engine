@@ -1,0 +1,8 @@
+{
+  "title": "Prove scheduled native health recovery across probe cycles",
+  "summary": "Added a controlled scheduled probe test using the real Anthropic adapter and intercepted synthetic responses. It records healthy, failed incomplete-stream, and recovered observations for one exact revision while a second revision stays healthy. Ordinary admission follows each revision's current health and freshness, including rejection without a provider request while unhealthy. Stop during pending native work prevents later record changes.",
+  "tests": "Built runtime dependencies with `pnpm --filter @ctr/model-registry^... build`. `pnpm --filter @ctr/model-registry exec vitest run test/scheduled-native-health.test.ts --maxWorkers=1` passed (1 test). `pnpm --filter @ctr/model-registry lint` passed. `pnpm --filter @ctr/model-registry typecheck` passed. Prettier write completed for the three changed source and evidence files.",
+  "limits": [
+    "The test uses synthetic credentials, intercepted responses, and an in-memory registry. Live provider conformance, durable PostgreSQL behavior, and deployed schedule operation remain unproven and require their respective maintainers and deployment owners."
+  ]
+}
