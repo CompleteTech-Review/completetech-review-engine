@@ -91,14 +91,43 @@ export async function decideRecordedFallbackSubstitution(
   )
     return { outcome: 'incomplete', reason: 'invalid_input' };
 
+  // Snapshot every caller-owned value before the first await so an in-flight
+  // decision cannot be retargeted or have its eligibility policy changed.
+  let tenantId: string;
+  let runId: string;
+  let stage: string;
+  let decisionId: string;
+  let listReference: Readonly<FallbackListRevision>;
+  let snapshot: readonly FallbackModelSnapshot[];
+  let blockedProviders: FallbackSubstitutionConstraints['blockedProviders'];
+  let blockedModels: FallbackSubstitutionConstraints['blockedModels'];
+  let otherReviewerFingerprints: readonly string[];
+  try {
+    tenantId = input.tenantId;
+    runId = input.runId;
+    stage = input.stage;
+    decisionId = input.decisionId;
+    listReference = Object.freeze({ ...input.listReference });
+    snapshot = Object.freeze(
+      structuredClone(input.snapshot).map((item) =>
+        Object.freeze({ ...item, reference: snapshotModelReference(item.reference) }),
+      ),
+    );
+    blockedProviders = Object.freeze([...input.blockedProviders]);
+    blockedModels = Object.freeze(input.blockedModels.map(snapshotModelReference));
+    otherReviewerFingerprints = Object.freeze([...input.otherReviewerFingerprints]);
+  } catch {
+    return { outcome: 'incomplete', reason: 'invalid_input' };
+  }
+
   let list: VersionedFallbackList | null;
   try {
-    list = await port.readList(input.tenantId, Object.freeze({ ...input.listReference }));
+    list = await port.readList(tenantId, listReference);
   } catch {
     return { outcome: 'incomplete', reason: 'list_unavailable' };
   }
   if (!list) return { outcome: 'incomplete', reason: 'list_unavailable' };
-  if (list.id !== input.listReference.id || list.version !== input.listReference.version)
+  if (list.id !== listReference.id || list.version !== listReference.version)
     return { outcome: 'incomplete', reason: 'list_revision_mismatch' };
 
   let decision: ReturnType<typeof decideFallbackSubstitution>;
@@ -106,10 +135,10 @@ export async function decideRecordedFallbackSubstitution(
     const approved = list.members.map(snapshotModelReference);
     decision = decideFallbackSubstitution({
       approved,
-      snapshot: input.snapshot,
-      blockedProviders: input.blockedProviders,
-      blockedModels: input.blockedModels,
-      otherReviewerFingerprints: input.otherReviewerFingerprints,
+      snapshot,
+      blockedProviders,
+      blockedModels,
+      otherReviewerFingerprints,
     });
   } catch {
     return { outcome: 'incomplete', reason: 'invalid_input' };
@@ -118,10 +147,10 @@ export async function decideRecordedFallbackSubstitution(
     return { outcome: 'incomplete', reason: 'no_candidate', rejected: decision.rejected };
 
   const identity = Object.freeze({
-    tenantId: input.tenantId,
-    runId: input.runId,
-    stage: input.stage,
-    decisionId: input.decisionId,
+    tenantId,
+    runId,
+    stage,
+    decisionId,
   });
   const listPin = Object.freeze({ id: list.id, version: list.version });
   const receipt: FallbackDecisionReceipt = Object.freeze({

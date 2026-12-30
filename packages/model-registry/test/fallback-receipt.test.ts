@@ -133,4 +133,54 @@ describe('recorded fallback substitution', () => {
     });
     expect(g.stored).toBeUndefined();
   });
+
+  it('uses a frozen snapshot of identity, list pin, and policy while the list read is pending', async () => {
+    let release!: (value: typeof list) => void;
+    const pendingList = new Promise<typeof list>((resolve) => {
+      release = resolve;
+    });
+    let readTenant: string | undefined;
+    let readReference: { id: string; version: number } | undefined;
+    let receipt: FallbackDecisionReceipt | undefined;
+    const input = structuredClone(base);
+    const result = decideRecordedFallbackSubstitution(input, {
+      async readList(tenantId, reference) {
+        readTenant = tenantId;
+        readReference = reference;
+        return pendingList;
+      },
+      async compareAndRecord(value) {
+        receipt = value;
+        return 'recorded';
+      },
+    });
+
+    input.tenantId = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+    input.runId = 'changed-run';
+    input.stage = 'changed-stage';
+    input.decisionId = 'changed-decision';
+    input.listReference.version = 99;
+    input.snapshot[1]!.available = false;
+    input.blockedProviders.push('anthropic');
+    input.blockedModels.push(b);
+    input.otherReviewerFingerprints.splice(0, 1);
+    release(list);
+
+    await expect(result).resolves.toMatchObject({
+      outcome: 'substituted',
+      selected: b,
+      replay: 'recorded',
+      listPin: { id: list.id, version: list.version },
+    });
+    expect(readTenant).toBe(base.tenantId);
+    expect(readReference).toEqual(base.listReference);
+    expect(receipt).toMatchObject({
+      tenantId: base.tenantId,
+      runId: base.runId,
+      stage: base.stage,
+      decisionId: base.decisionId,
+      listPin: base.listReference,
+      selected: b,
+    });
+  });
 });
