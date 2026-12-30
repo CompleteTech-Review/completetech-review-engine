@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "staged-finite-shortened-requirement",
+      "description": "A finite setting remains at 900 seconds after its explicit maximum is shortened to 600.",
+      "settings": [
+        {
+          "environment": "prod",
+          "resource": "reviewCacheExpiry",
+          "expiry": { "state": "finite", "seconds": 900 },
+          "source": { "file": "deploy/prod-cache.yaml", "line": 18 }
+        }
+      ],
+      "requirements": [
+        {
+          "environment": "prod",
+          "resource": "reviewCacheExpiry",
+          "maxLifetime": { "state": "finite", "seconds": 600 },
+          "source": { "file": "policy/cache-policy.yaml", "line": 7 }
+        }
+      ],
+      "labels": {
+        "violations": [
+          { "environment": "prod", "resource": "reviewCacheExpiry", "reason": "over-limit" }
+        ],
+        "controls": [],
+        "unavailable": [],
+        "sourceAttribution": [
+          {
+            "environment": "prod",
+            "resource": "reviewCacheExpiry",
+            "setting": [{ "file": "deploy/prod-cache.yaml", "line": 18 }],
+            "requirement": [{ "file": "policy/cache-policy.yaml", "line": 7 }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "finite-equality-and-environment-scope",
+      "description": "The shared resource name has an equality control in staging and an over-limit setting in prod.",
+      "settings": [
+        {
+          "environment": "staging",
+          "resource": "reviewCacheExpiry",
+          "expiry": { "state": "finite", "seconds": 600 },
+          "source": { "file": "deploy/staging-cache.yaml", "line": 21 }
+        },
+        {
+          "environment": "prod",
+          "resource": "reviewCacheExpiry",
+          "expiry": { "state": "finite", "seconds": 900 },
+          "source": { "file": "deploy/prod-cache.yaml", "line": 24 }
+        }
+      ],
+      "requirements": [
+        {
+          "environment": "staging",
+          "resource": "reviewCacheExpiry",
+          "maxLifetime": { "state": "finite", "seconds": 600 },
+          "source": { "file": "policy/staging-policy.yaml", "line": 9 }
+        },
+        {
+          "environment": "prod",
+          "resource": "reviewCacheExpiry",
+          "maxLifetime": { "state": "finite", "seconds": 600 },
+          "source": { "file": "policy/prod-policy.yaml", "line": 9 }
+        }
+      ],
+      "labels": {
+        "violations": [
+          { "environment": "prod", "resource": "reviewCacheExpiry", "reason": "over-limit" }
+        ],
+        "controls": [
+          { "environment": "staging", "resource": "reviewCacheExpiry", "reason": "at-limit" }
+        ],
+        "unavailable": [],
+        "sourceAttribution": [
+          {
+            "environment": "prod",
+            "resource": "reviewCacheExpiry",
+            "setting": [{ "file": "deploy/prod-cache.yaml", "line": 24 }],
+            "requirement": [{ "file": "policy/prod-policy.yaml", "line": 9 }]
+          },
+          {
+            "environment": "staging",
+            "resource": "reviewCacheExpiry",
+            "setting": [{ "file": "deploy/staging-cache.yaml", "line": 21 }],
+            "requirement": [{ "file": "policy/staging-policy.yaml", "line": 9 }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "migration-disabled-expiry",
+      "description": "Expiry is explicitly disabled while the policy still sets a finite maximum lifetime.",
+      "settings": [
+        {
+          "environment": "canary",
+          "resource": "reviewCacheExpiry",
+          "expiry": { "state": "disabled" },
+          "source": { "file": "deploy/canary-cache.yaml", "line": 31 }
+        }
+      ],
+      "requirements": [
+        {
+          "environment": "canary",
+          "resource": "reviewCacheExpiry",
+          "maxLifetime": { "state": "finite", "seconds": 600 },
+          "source": { "file": "policy/canary-policy.yaml", "line": 12 }
+        }
+      ],
+      "labels": {
+        "violations": [
+          { "environment": "canary", "resource": "reviewCacheExpiry", "reason": "expiry-disabled" }
+        ],
+        "controls": [],
+        "unavailable": [],
+        "sourceAttribution": [
+          {
+            "environment": "canary",
+            "resource": "reviewCacheExpiry",
+            "setting": [{ "file": "deploy/canary-cache.yaml", "line": 31 }],
+            "requirement": [{ "file": "policy/canary-policy.yaml", "line": 12 }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "setting-absent",
+      "description": "A requirement exists but there is no setting evidence for this environment and resource.",
+      "settings": [],
+      "requirements": [
+        {
+          "environment": "prod",
+          "resource": "reviewCacheExpiry",
+          "maxLifetime": { "state": "finite", "seconds": 600 },
+          "source": { "file": "policy/prod-policy.yaml", "line": 17 }
+        }
+      ],
+      "labels": {
+        "violations": [],
+        "controls": [],
+        "unavailable": [
+          { "environment": "prod", "resource": "reviewCacheExpiry", "reason": "missing-setting" }
+        ],
+        "sourceAttribution": [
+          {
+            "environment": "prod",
+            "resource": "reviewCacheExpiry",
+            "setting": [],
+            "requirement": [{ "file": "policy/prod-policy.yaml", "line": 17 }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "policy-conflict",
+      "description": "Two explicit maximum lifetimes disagree, so this case cannot be scored as a runtime violation.",
+      "settings": [
+        {
+          "environment": "prod",
+          "resource": "reviewCacheExpiry",
+          "expiry": { "state": "finite", "seconds": 600 },
+          "source": { "file": "deploy/prod-cache.yaml", "line": 40 }
+        }
+      ],
+      "requirements": [
+        {
+          "environment": "prod",
+          "resource": "reviewCacheExpiry",
+          "maxLifetime": { "state": "finite", "seconds": 600 },
+          "source": { "file": "policy/base-policy.yaml", "line": 22 }
+        },
+        {
+          "environment": "prod",
+          "resource": "reviewCacheExpiry",
+          "maxLifetime": { "state": "finite", "seconds": 300 },
+          "source": { "file": "policy/override-policy.yaml", "line": 6 }
+        }
+      ],
+      "labels": {
+        "violations": [],
+        "controls": [],
+        "unavailable": [
+          {
+            "environment": "prod",
+            "resource": "reviewCacheExpiry",
+            "reason": "conflicting-requirements"
+          }
+        ],
+        "sourceAttribution": [
+          {
+            "environment": "prod",
+            "resource": "reviewCacheExpiry",
+            "setting": [{ "file": "deploy/prod-cache.yaml", "line": 40 }],
+            "requirement": [
+              { "file": "policy/base-policy.yaml", "line": 22 },
+              { "file": "policy/override-policy.yaml", "line": 6 }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
