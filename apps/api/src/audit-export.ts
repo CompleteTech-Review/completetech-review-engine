@@ -21,6 +21,7 @@ const ACTION = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){1,3}$/;
 const RESOURCE_ID = /^[A-Za-z0-9_.:@/-]{1,200}$/;
 const MAX_SCAN = 10_000;
 const MAX_OUTPUT = 1_000;
+type CapturedAuditRow = AuditExportEvent & { readonly timestamp: number };
 const timestamp = (value: unknown): number => {
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value))
     return NaN;
@@ -83,51 +84,71 @@ export async function exportTenantAudit(
         ...(actorId === undefined ? {} : { actorId }),
         ...(action === undefined ? {} : { action }),
       });
+      const pageEvents = page?.events;
+      const nextCursor = page?.nextCursor;
+      const pageLength = Array.isArray(pageEvents) ? pageEvents.length : -1;
       if (
         !page ||
-        !Array.isArray(page.events) ||
-        page.events.length > limit ||
-        (page.nextCursor !== null &&
-          (typeof page.nextCursor !== 'string' ||
-            !page.nextCursor ||
-            cursors.has(page.nextCursor) ||
-            page.events.length === 0))
+        !Array.isArray(pageEvents) ||
+        pageLength > limit ||
+        (nextCursor !== null &&
+          (typeof nextCursor !== 'string' ||
+            !nextCursor ||
+            cursors.has(nextCursor) ||
+            pageLength === 0))
       )
         throw new Error();
-      const pageTimestamps: number[] = [];
-      for (const event of page.events) {
-        const at = timestamp(event.occurredAt);
-        if (event.tenantId !== tenantId || !Number.isFinite(at)) throw new Error();
-        pageTimestamps.push(at);
+      const rows: CapturedAuditRow[] = [];
+      for (let index = 0; index < pageLength; index++) {
+        const event = pageEvents[index];
+        if (!event) throw new Error();
+        const id = event.id;
+        const rowTenantId = event.tenantId;
+        const actorValue = event.actor;
+        const actorType = actorValue.type;
+        const actorIdValue = actorValue.id;
+        const actorLogin = actorValue.login;
+        const actionValue = event.action;
+        const scope = event.scope;
+        const resourceValue = event.resource;
+        const resourceType = resourceValue.type;
+        const resourceId = resourceValue.id;
+        const headSha = event.headSha;
+        const requestId = event.requestId;
+        const occurredAt = event.occurredAt;
+        const at = timestamp(occurredAt);
+        if (rowTenantId !== tenantId || !Number.isFinite(at)) throw new Error();
+        rows.push({
+          id,
+          tenantId: rowTenantId,
+          actor: { type: actorType, id: actorIdValue, login: actorLogin },
+          action: actionValue,
+          scope,
+          resource: { type: resourceType, id: resourceId },
+          headSha,
+          requestId,
+          occurredAt,
+          timestamp: at,
+        });
       }
-      for (const [index, event] of page.events.entries()) {
-        const at = pageTimestamps[index]!;
+      for (const row of rows) {
         scanned++;
         if (
-          at >= from &&
-          at < to &&
-          (actorId === undefined || event.actor?.id === actorId) &&
-          (action === undefined || event.action === action) &&
+          row.timestamp >= from &&
+          row.timestamp < to &&
+          (actorId === undefined || row.actor.id === actorId) &&
+          (action === undefined || row.action === action) &&
           (repositoryId === undefined ||
-            (event.resource?.type === 'repository' && event.resource.id === repositoryId))
+            (row.resource.type === 'repository' && row.resource.id === repositoryId))
         ) {
           if (events.length === outputLimit) return { status: 'truncated', events };
-          events.push({
-            id: event.id,
-            tenantId: event.tenantId,
-            actor: { type: event.actor.type, id: event.actor.id, login: event.actor.login },
-            action: event.action,
-            scope: event.scope,
-            resource: { type: event.resource.type, id: event.resource.id },
-            headSha: event.headSha,
-            requestId: event.requestId,
-            occurredAt: event.occurredAt,
-          });
+          const { timestamp: _timestamp, ...projected } = row;
+          events.push(projected);
         }
       }
-      if (page.nextCursor === null) return { status: 'complete', events };
+      if (nextCursor === null) return { status: 'complete', events };
       if (scanned === scanLimit) return { status: 'truncated', events };
-      cursor = page.nextCursor;
+      cursor = nextCursor;
       cursors.add(cursor);
     }
   } catch {
