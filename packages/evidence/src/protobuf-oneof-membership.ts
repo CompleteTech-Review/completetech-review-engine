@@ -272,18 +272,17 @@ export function diffProtobufOneofMembership(input: {
       .sort((a, b) => a - b)) {
       const oldField = oldMessage.fields.get(number)!;
       const newField = newMessage.fields.get(number)!;
-      if (
-        oldField.type !== newField.type ||
-        oldField.unresolved ||
-        newField.unresolved ||
-        oldField.syntheticOptionalOneof ||
-        newField.syntheticOptionalOneof
-      )
-        continue;
+      if (oldField.type !== newField.type || oldField.unresolved || newField.unresolved) continue;
       const beforePeers = peers(oldMessage, number);
       const afterPeers = peers(newMessage, number);
-      const oldGroup = oldField.oneof === undefined ? null : [number, ...beforePeers];
-      const newGroup = newField.oneof === undefined ? null : [number, ...afterPeers];
+      const oldGroup =
+        oldField.oneof === undefined || oldField.syntheticOptionalOneof
+          ? null
+          : [number, ...beforePeers];
+      const newGroup =
+        newField.oneof === undefined || newField.syntheticOptionalOneof
+          ? null
+          : [number, ...afterPeers];
       if (JSON.stringify(oldGroup) === JSON.stringify(newGroup)) continue;
       diagnostics.push({
         code: 'changed-oneof-membership',

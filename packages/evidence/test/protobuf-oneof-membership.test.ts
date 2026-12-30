@@ -96,6 +96,40 @@ describe('protobuf oneof membership delta', () => {
     expect(diff(before, after).diagnostics).toEqual([]);
   });
 
+  it('reports a proto3 optional field entering an explicit oneof', () => {
+    const result = diff(
+      inventory([
+        message('acme.Msg', [
+          field(1, 'optional_1', { syntheticOptionalOneof: true }),
+          field(2, 'choice'),
+        ]),
+      ]),
+      inventory([message('acme.Msg', [field(1, 'choice'), field(2, 'choice')])]),
+    );
+
+    expect(result.diagnostics).toMatchObject([
+      { code: 'changed-oneof-membership', fieldNumber: 1, beforePeers: [], afterPeers: [2] },
+      { code: 'changed-oneof-membership', fieldNumber: 2, beforePeers: [], afterPeers: [1] },
+    ]);
+  });
+
+  it('reports a field leaving an explicit oneof for a proto3 optional synthetic oneof', () => {
+    const result = diff(
+      inventory([message('acme.Msg', [field(1, 'choice'), field(2, 'choice')])]),
+      inventory([
+        message('acme.Msg', [
+          field(1, 'optional_1', { syntheticOptionalOneof: true }),
+          field(2, 'choice'),
+        ]),
+      ]),
+    );
+
+    expect(result.diagnostics).toMatchObject([
+      { code: 'changed-oneof-membership', fieldNumber: 1, beforePeers: [2], afterPeers: [] },
+      { code: 'changed-oneof-membership', fieldNumber: 2, beforePeers: [1], afterPeers: [] },
+    ]);
+  });
+
   it('rejects duplicate field numbers and invalid oneof membership', () => {
     expect(() =>
       diff(inventory([message('acme.Msg', [field(1), field(1, 'choice')])]), inventory([])),
