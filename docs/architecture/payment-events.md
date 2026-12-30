@@ -140,6 +140,13 @@ its provider `github_marketplace`. `paymentProviderForChannel` and
 and a sink. It validates all local claims before any lookup or write. For each processor
 subscription id it writes one record keyed `stripe:subscription:<sub id>:<run id>`:
 
+At function entry it captures the validated run id, subscriptions, processor client, sink
+and optional abort signal. Those captured inputs define the entire invocation: replacing
+fields on a reused options object while a lookup or write is pending cannot change keys,
+record details, attribution, later dependencies or cancellation. Client methods are called
+with their original receiver. A retry is a new invocation and replays only when its
+original inputs produce records identical to those already stored.
+
 - `matched` when status and quantity agree. `unpaid` maps to `past_due`, `canceled` to
   `cancelled`, and `incomplete_expired` to `expired`. Local `pending_change` matches
   processor `active`. Known `incomplete` and `paused` statuses always mismatch.
