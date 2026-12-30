@@ -1,4 +1,5 @@
 import unittest
+import re
 
 from scripts.reconciler_snapshot import read_snapshot
 
@@ -54,6 +55,38 @@ class FakeGitHub:
 
 
 class ReconcilerSnapshotTests(unittest.TestCase):
+    def test_project_field_value_query_preserves_field_names(self):
+        gh = FakeGitHub()
+        original = gh.graphql
+
+        def projected(query, variables):
+            result = original(query, variables)
+            # Model GraphQL's inline-fragment projection for each value type.
+            nodes = []
+            for value_type, field_type, field_name, value_key, value in [
+                ("SingleSelect", "ProjectV2SingleSelectField", "Status", "name", "Done"),
+                ("Text", "ProjectV2Field", "Notes", "text", "Ready"),
+            ]:
+                selection = re.search(
+                    rf"\.\.\. on ProjectV2ItemField{value_type}Value\s*\{{([^\n]*)",
+                    query,
+                )
+                self.assertIsNotNone(selection)
+                fragments = re.findall(r"\.\.\. on (ProjectV2\w+)\s*\{\s*name\s*\}", selection.group(1))
+                self.assertIn("ProjectV2SingleSelectField", fragments)
+                self.assertIn("ProjectV2IterationField", fragments)
+                nodes.append({"__typename": f"ProjectV2ItemField{value_type}Value",
+                              value_key: value,
+                              "field": {"name": field_name} if field_type in fragments else {}})
+            result["data"]["organization"]["projectV2"]["items"]["nodes"][0]["fieldValues"]["nodes"] = nodes
+            return result
+
+        gh.graphql = projected
+        result = read_snapshot(**gh.args())
+        self.assertTrue(result["available"], result["reason"])
+        self.assertEqual(result["snapshot"]["project"]["items"][0]["fields"],
+                         {"Status": "Done", "Notes": "Ready"})
+
     def test_live_issue_overrules_stale_webhook_and_closure_is_not_acceptance(self):
         gh = FakeGitHub()
         gh.issues[10] = gh.issue(10, "closed", "<!-- ctr-key: CTR-A -->")

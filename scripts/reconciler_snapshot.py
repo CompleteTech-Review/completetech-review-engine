@@ -29,8 +29,8 @@ query($org: String!, $number: Int!, $cursor: String) {
           fieldValues(first: 20) {
             pageInfo { hasNextPage endCursor }
             nodes { __typename
-              ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2Field { name } } }
-              ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2Field { name } } }
+              ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2Field { name } ... on ProjectV2SingleSelectField { name } ... on ProjectV2IterationField { name } } }
+              ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2Field { name } ... on ProjectV2SingleSelectField { name } ... on ProjectV2IterationField { name } } }
             }
           }
         }
