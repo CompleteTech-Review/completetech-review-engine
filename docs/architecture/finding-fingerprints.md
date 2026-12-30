@@ -28,3 +28,11 @@ preview does not authenticate history, write to GitHub, persist receipts, reconc
 ambiguous outcomes, resolve GitHub threads, or coordinate concurrent publishers. The
 existing default dry-run path remains stateless. Live never-repost behavior requires a
 durable, scoped publication protocol and GitHub verification before activation.
+
+`projectPostedFingerprintHistory` is an opt-in offline projection of a caller-supplied
+complete batch of receipt observations. It accepts only confirmed inline posts; replayed
+identical receipt IDs collapse, while conflicting duplicates, scope mismatches, ambiguous
+outcomes and incomplete batches block projection. Summary entries, planned posts and
+definitive failures add no fingerprints. The projection does not authenticate receipts or
+prove completeness: its caller must authorize the source and guarantee that the batch
+covers the full relevant publication history before passing the result to the planner.
