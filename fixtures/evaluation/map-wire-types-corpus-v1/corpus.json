@@ -1,0 +1,430 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "changed-key-type",
+      "category": "determinate",
+      "input": {
+        "before": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.billing.v1.Invoice",
+              "fieldNumber": 4,
+              "entryName": "acme.billing.v1.Invoice.TotalsEntry",
+              "keyType": "string",
+              "valueType": { "kind": "scalar", "identity": "int32" },
+              "source": { "file": "proto/billing/invoice.proto", "line": 12 }
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.billing.v1.Invoice",
+              "fieldNumber": 4,
+              "entryName": "acme.billing.v1.Invoice.TotalsEntry",
+              "keyType": "uint64",
+              "valueType": { "kind": "scalar", "identity": "int32" },
+              "source": { "file": "proto/billing/invoice.proto", "line": 13 }
+            }
+          ]
+        }
+      },
+      "expectedStatus": "compared",
+      "expected": [
+        {
+          "code": "changed-map-key-type",
+          "fullName": "acme.billing.v1.Invoice",
+          "fieldNumber": 4,
+          "beforeType": "string",
+          "afterType": "uint64",
+          "beforeSource": { "file": "proto/billing/invoice.proto", "line": 12 },
+          "afterSource": { "file": "proto/billing/invoice.proto", "line": 13 },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "changed-scalar-value-type",
+      "category": "determinate",
+      "input": {
+        "before": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.catalog.v1.Catalog",
+              "fieldNumber": 2,
+              "entryName": "acme.catalog.v1.Catalog.WeightsEntry",
+              "keyType": "int64",
+              "valueType": { "kind": "scalar", "identity": "int32" },
+              "source": { "file": "proto/catalog/catalog.proto", "line": 20 }
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.catalog.v1.Catalog",
+              "fieldNumber": 2,
+              "entryName": "acme.catalog.v1.Catalog.WeightsEntry",
+              "keyType": "int64",
+              "valueType": { "kind": "scalar", "identity": "double" },
+              "source": { "file": "proto/catalog/catalog.proto", "line": 21 }
+            }
+          ]
+        }
+      },
+      "expectedStatus": "compared",
+      "expected": [
+        {
+          "code": "changed-map-value-type",
+          "fullName": "acme.catalog.v1.Catalog",
+          "fieldNumber": 2,
+          "beforeType": { "kind": "scalar", "identity": "int32" },
+          "afterType": { "kind": "scalar", "identity": "double" },
+          "beforeSource": { "file": "proto/catalog/catalog.proto", "line": 20 },
+          "afterSource": { "file": "proto/catalog/catalog.proto", "line": 21 },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "same-short-message-distinct-packages",
+      "category": "determinate",
+      "input": {
+        "before": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.orders.v1.OrderBook",
+              "fieldNumber": 6,
+              "entryName": "acme.orders.v1.OrderBook.EntriesEntry",
+              "keyType": "string",
+              "valueType": { "kind": "message", "identity": "alpha.v1.Record" },
+              "source": { "file": "proto/orders/book.proto", "line": 31 }
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.orders.v1.OrderBook",
+              "fieldNumber": 6,
+              "entryName": "acme.orders.v1.OrderBook.EntriesEntry",
+              "keyType": "string",
+              "valueType": { "kind": "message", "identity": "beta.v1.Record" },
+              "source": { "file": "proto/orders/book.proto", "line": 32 }
+            }
+          ]
+        }
+      },
+      "expectedStatus": "compared",
+      "expected": [
+        {
+          "code": "changed-map-value-type",
+          "fullName": "acme.orders.v1.OrderBook",
+          "fieldNumber": 6,
+          "beforeType": { "kind": "message", "identity": "alpha.v1.Record" },
+          "afterType": { "kind": "message", "identity": "beta.v1.Record" },
+          "beforeSource": { "file": "proto/orders/book.proto", "line": 31 },
+          "afterSource": { "file": "proto/orders/book.proto", "line": 32 },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "simultaneous-key-and-value-change",
+      "category": "determinate",
+      "input": {
+        "before": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.inventory.v1.Warehouse",
+              "fieldNumber": 3,
+              "entryName": "acme.inventory.v1.Warehouse.StockEntry",
+              "keyType": "string",
+              "valueType": { "kind": "scalar", "identity": "uint32" },
+              "source": { "file": "proto/inventory/warehouse.proto", "line": 15 }
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.inventory.v1.Warehouse",
+              "fieldNumber": 3,
+              "entryName": "acme.inventory.v1.Warehouse.StockEntry",
+              "keyType": "sint64",
+              "valueType": { "kind": "scalar", "identity": "bytes" },
+              "source": { "file": "proto/inventory/warehouse.proto", "line": 16 }
+            }
+          ]
+        }
+      },
+      "expectedStatus": "compared",
+      "expected": [
+        {
+          "code": "changed-map-key-type",
+          "fullName": "acme.inventory.v1.Warehouse",
+          "fieldNumber": 3,
+          "beforeType": "string",
+          "afterType": "sint64",
+          "beforeSource": { "file": "proto/inventory/warehouse.proto", "line": 15 },
+          "afterSource": { "file": "proto/inventory/warehouse.proto", "line": 16 },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "changed-map-value-type",
+          "fullName": "acme.inventory.v1.Warehouse",
+          "fieldNumber": 3,
+          "beforeType": { "kind": "scalar", "identity": "uint32" },
+          "afterType": { "kind": "scalar", "identity": "bytes" },
+          "beforeSource": { "file": "proto/inventory/warehouse.proto", "line": 15 },
+          "afterSource": { "file": "proto/inventory/warehouse.proto", "line": 16 },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "entry-rename-suppressed",
+      "category": "determinate",
+      "input": {
+        "before": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.profile.v1.Profile",
+              "fieldNumber": 5,
+              "entryName": "acme.profile.v1.Profile.LabelsEntry",
+              "keyType": "string",
+              "valueType": { "kind": "scalar", "identity": "string" },
+              "source": { "file": "proto/profile/profile.proto", "line": 18 }
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.profile.v1.Profile",
+              "fieldNumber": 5,
+              "entryName": "acme.profile.v1.Profile.RenamedLabelsEntry",
+              "keyType": "bool",
+              "valueType": { "kind": "scalar", "identity": "bytes" },
+              "source": { "file": "proto/profile/profile.proto", "line": 19 }
+            }
+          ]
+        }
+      },
+      "expectedStatus": "compared",
+      "expected": []
+    },
+    {
+      "id": "unrelated-field-numbers",
+      "category": "determinate",
+      "input": {
+        "before": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.metrics.v1.Snapshot",
+              "fieldNumber": 7,
+              "entryName": "acme.metrics.v1.Snapshot.CountersEntry",
+              "keyType": "string",
+              "valueType": { "kind": "scalar", "identity": "int64" },
+              "source": { "file": "proto/metrics/snapshot.proto", "line": 22 }
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.metrics.v1.Snapshot",
+              "fieldNumber": 8,
+              "entryName": "acme.metrics.v1.Snapshot.TotalsEntry",
+              "keyType": "uint64",
+              "valueType": { "kind": "scalar", "identity": "double" },
+              "source": { "file": "proto/metrics/snapshot.proto", "line": 24 }
+            }
+          ]
+        }
+      },
+      "expectedStatus": "compared",
+      "expected": []
+    },
+    {
+      "id": "unchanged-map-clean",
+      "category": "determinate",
+      "input": {
+        "before": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.accounts.v1.Account",
+              "fieldNumber": 1,
+              "entryName": "acme.accounts.v1.Account.MetadataEntry",
+              "keyType": "string",
+              "valueType": { "kind": "message", "identity": "acme.common.v1.Meta" },
+              "source": { "file": "proto/accounts/account.proto", "line": 8 }
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.accounts.v1.Account",
+              "fieldNumber": 1,
+              "entryName": "acme.accounts.v1.Account.MetadataEntry",
+              "keyType": "string",
+              "valueType": { "kind": "message", "identity": "acme.common.v1.Meta" },
+              "source": { "file": "proto/accounts/account.proto", "line": 8 }
+            }
+          ]
+        }
+      },
+      "expectedStatus": "compared",
+      "expected": []
+    },
+    {
+      "id": "incomplete-metadata-retains-deltas",
+      "category": "unknown",
+      "input": {
+        "before": {
+          "status": "incomplete",
+          "maps": [
+            {
+              "fullName": "acme.sync.v1.SyncState",
+              "fieldNumber": 9,
+              "entryName": "acme.sync.v1.SyncState.CursorsEntry",
+              "keyType": "string",
+              "valueType": { "kind": "scalar", "identity": "bytes" },
+              "source": { "file": "proto/sync/state.proto", "line": 40 }
+            }
+          ]
+        },
+        "after": {
+          "status": "unknown",
+          "maps": [
+            {
+              "fullName": "acme.sync.v1.SyncState",
+              "fieldNumber": 9,
+              "entryName": "acme.sync.v1.SyncState.CursorsEntry",
+              "keyType": "int64",
+              "valueType": { "kind": "scalar", "identity": "bytes" },
+              "source": { "file": "proto/sync/state.proto", "line": 41 }
+            }
+          ]
+        }
+      },
+      "expectedStatus": "inconclusive",
+      "expected": [
+        {
+          "code": "map-inventory-incomplete",
+          "side": "before",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "map-inventory-unknown",
+          "side": "after",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "changed-map-key-type",
+          "fullName": "acme.sync.v1.SyncState",
+          "fieldNumber": 9,
+          "beforeType": "string",
+          "afterType": "int64",
+          "beforeSource": { "file": "proto/sync/state.proto", "line": 40 },
+          "afterSource": { "file": "proto/sync/state.proto", "line": 41 },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    }
+  ],
+  "invalidCases": [
+    {
+      "id": "invalid-key-float",
+      "input": {
+        "before": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.invalid.v1.Container",
+              "fieldNumber": 1,
+              "entryName": "acme.invalid.v1.Container.ItemsEntry",
+              "keyType": "float",
+              "valueType": { "kind": "scalar", "identity": "string" }
+            }
+          ]
+        },
+        "after": { "status": "complete", "maps": [] }
+      },
+      "expectedError": "invalid normalized input"
+    },
+    {
+      "id": "invalid-key-bytes",
+      "input": {
+        "before": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.invalid.v1.Container",
+              "fieldNumber": 2,
+              "entryName": "acme.invalid.v1.Container.BlobsEntry",
+              "keyType": "bytes",
+              "valueType": { "kind": "scalar", "identity": "string" }
+            }
+          ]
+        },
+        "after": { "status": "complete", "maps": [] }
+      },
+      "expectedError": "invalid normalized input"
+    },
+    {
+      "id": "invalid-key-double",
+      "input": {
+        "before": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.invalid.v1.Container",
+              "fieldNumber": 3,
+              "entryName": "acme.invalid.v1.Container.DoublesEntry",
+              "keyType": "double",
+              "valueType": { "kind": "scalar", "identity": "int32" }
+            }
+          ]
+        },
+        "after": { "status": "complete", "maps": [] }
+      },
+      "expectedError": "invalid normalized input"
+    },
+    {
+      "id": "invalid-key-message",
+      "input": {
+        "before": {
+          "status": "complete",
+          "maps": [
+            {
+              "fullName": "acme.invalid.v1.Container",
+              "fieldNumber": 4,
+              "entryName": "acme.invalid.v1.Container.MessagesEntry",
+              "keyType": "acme.v1.Key",
+              "valueType": { "kind": "scalar", "identity": "int32" }
+            }
+          ]
+        },
+        "after": { "status": "complete", "maps": [] }
+      },
+      "expectedError": "invalid normalized input"
+    }
+  ]
+}
