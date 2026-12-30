@@ -1,0 +1,9 @@
+# Offline protobuf scalar presence comparison
+
+`diffProtobufFieldPresence` compares caller-normalized message inventories using the fully qualified message name and field number as identity. It reports `lost-explicit-scalar-presence` when a surviving singular scalar of the same type changes from explicit presence to implicit presence. This matters to source callers that distinguish an absent value from a value set to its scalar default, including zero, false, or an empty string. A field rename alone does not change the comparison.
+
+The input subset records syntax (`proto2` or `proto3`), scalar versus message kind, repetition, and oneof role (`none`, `real`, `synthetic_optional`, or `unknown`). Singular proto2 fields and message fields have explicit presence; proto3 scalar fields have explicit presence when they are in a real oneof or a proto3 optional synthetic oneof. Repeated fields are excluded. The comparator only emits a concern for a same-type scalar pair, so changes involving scalar type, message type, addition, or removal are outside this helper's scope.
+
+Unavailable syntax, unknown oneof roles, incomplete messages, and non-complete inventories produce `static_tool` notices and make the result inconclusive where they prevent a reliable comparison. Inputs are bounded to 1,000 messages and 10,000 fields and malformed normalized descriptors are rejected. Diagnostic order is deterministic by fully qualified message name, field number, then side notices.
+
+This is source compatibility evidence only. It does not claim wire incompatibility or overall source incompatibility, parse `.proto` files, resolve imports, infer descriptor facts, invoke `protoc`, or test generated callers. The caller must authenticate and bind inventories to the intended revisions; descriptor extraction quality and the impact on real callers remain outside the evidence produced here.
