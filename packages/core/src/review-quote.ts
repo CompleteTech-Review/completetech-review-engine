@@ -14,13 +14,15 @@ export function calculateSnapshotReviewUnitsV1(
   let additions = 0;
   let deletions = 0;
   for (const file of files) {
-    for (const value of [file.additions, file.deletions]) {
+    const fileAdditions = file.additions;
+    const fileDeletions = file.deletions;
+    for (const value of [fileAdditions, fileDeletions]) {
       if (!Number.isSafeInteger(value) || value < 0 || Object.is(value, -0)) {
         throw new RangeError('Diff counts must be nonnegative safe integers');
       }
     }
-    additions += file.additions;
-    deletions += file.deletions;
+    additions += fileAdditions;
+    deletions += fileDeletions;
     if (!Number.isSafeInteger(additions) || !Number.isSafeInteger(deletions)) {
       throw new RangeError('Diff counts exceed the safe integer range');
     }
