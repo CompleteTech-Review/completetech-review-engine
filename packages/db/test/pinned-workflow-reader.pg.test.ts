@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import type { WorkflowDocument } from '@ctr/core';
+import { replayWorkflowGraph } from '@ctr/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '../src/migrations.js';
 import { readPinnedWorkflow } from '../src/pinned-workflow-reader.js';
@@ -22,6 +23,21 @@ describe.skipIf(!enabled)('pinned workflow reader', () => {
     nodes: [
       { id: 'start', type: 'trigger', dependsOn: [], config: { event: 'pull_request' } },
       { id: 'end', type: 'finish', dependsOn: ['start'], config: {} },
+    ],
+  });
+  const pausedDocument = (version: number, successor: string): WorkflowDocument => ({
+    schemaVersion: 1,
+    key: 'review',
+    version,
+    nodes: [
+      { id: 'start', type: 'trigger', dependsOn: [], config: { event: 'pull_request' } },
+      {
+        id: successor,
+        type: 'routing',
+        dependsOn: ['start'],
+        config: { preset: successor },
+      },
+      { id: 'finish', type: 'finish', dependsOn: [successor], config: {} },
     ],
   });
   const digest = (doc: unknown) => createHash('sha256').update(JSON.stringify(doc)).digest('hex');
@@ -135,6 +151,38 @@ describe.skipIf(!enabled)('pinned workflow reader', () => {
     ])
       await expect(readPinnedWorkflow(database, bad)).rejects.toThrow();
     expect((await readPinnedWorkflow(database, pin)).document).toEqual(first);
+  });
+  it('replays a paused pin after a later version is inserted and isolates tenant identity', async () => {
+    const originalDocument = pausedDocument(20, 'original-review');
+    const originalPin = await insert(originalDocument);
+    const firstRead = await readPinnedWorkflow(database, originalPin);
+    const ledger = {
+      key: firstRead.document.key,
+      version: firstRead.document.version,
+      contentDigest: firstRead.contentDigest,
+      records: [{ nodeId: 'start', status: 'succeeded' as const }],
+    };
+
+    const laterDocument = pausedDocument(21, 'later-audit');
+    const laterPin = await insert(laterDocument);
+
+    // readPinnedWorkflow opens a fresh transaction for this resume read.
+    const resumed = await readPinnedWorkflow(database, originalPin);
+    expect(resumed.document).toEqual(originalDocument);
+    expect(replayWorkflowGraph(resumed.document, resumed.contentDigest, ledger)).toEqual({
+      ready: ['original-review'],
+      completed: ['start'],
+      waiting: ['finish'],
+      prevented: [],
+    });
+
+    const later = await readPinnedWorkflow(database, laterPin);
+    expect(() => replayWorkflowGraph(later.document, later.contentDigest, ledger)).toThrow(
+      'Workflow pin does not match completion ledger',
+    );
+    await expect(
+      readPinnedWorkflow(database, { ...originalPin, tenantId: other }),
+    ).rejects.toThrow();
   });
   it('keeps the original document key after a template rename', async () => {
     const pin = await insert(document(11));
