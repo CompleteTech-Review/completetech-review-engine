@@ -11,10 +11,16 @@ const provenance = (appId: number, checkRunId: number) => ({
   toolVersion: '5.9',
   tier: 0 as const,
 });
-const annotation = (path: string, line: number, message: string, level = 'failure') => ({
+const annotation = (
+  path: string,
+  line: number,
+  message: string,
+  level = 'failure',
+  endLine = line,
+) => ({
   path,
   start_line: line,
-  end_line: line,
+  end_line: endLine,
   message,
   annotation_level: level,
 });
@@ -58,6 +64,17 @@ describe('frontend build annotation projection', () => {
     ]);
     expect(result.card).toContain('1 frontend build diagnostic');
     expect(result.summary).toContain('1 frontend build diagnostic');
+  });
+
+  it('attributes a multiline annotation to changed lines anywhere in its range', () => {
+    const result = project(
+      snapshot([run(11, 7, [annotation('src/a.ts', 2, 'Type error', 'failure', 6)])]),
+    );
+    expect(result.diagnostics[0]).toMatchObject({
+      startLine: 2,
+      endLine: 6,
+      change: 'changed_line',
+    });
   });
 
   it('rejects mismatched heads and distinguishes missing or incomplete coverage', () => {

@@ -93,7 +93,11 @@ export function projectFrontendBuildAnnotations(input: {
         path: result.path,
         startLine: result.startLine,
         endLine: result.endLine,
-        change: matchChange(changedLines, result.path, result.startLine),
+        change: (changedLines.get(result.path) ?? []).some(
+          (range) => range.start <= result.endLine && range.end >= result.startLine,
+        )
+          ? 'changed_line'
+          : matchChange(changedLines, result.path, null),
         evidenceLevel: 'static_tool',
       });
     }
