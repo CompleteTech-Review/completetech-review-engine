@@ -8,8 +8,10 @@ flag or evidence and recomputing the independent receipt binding does not make i
 second evaluation.
 
 The matrix still validates receipt evidence through `groupedReceiptReport` and uses
-the existing `comparePrecision` policy unchanged. An invalid pair affects its own
-entry, while other keys retain their deterministic key order and comparison result.
+the existing `comparePrecision` policy unchanged. If any receipt fails grouped
+evidence validation, the matrix fails and returns no entries. Equal-run-ID pairs
+are isolated as `missing_evidence`; other keys retain their deterministic order and
+comparison result in that case.
 
 This is an offline identity check over caller supplied receipts. Distinct run IDs do
 not authenticate who created the receipts or prove that separate evaluations were
