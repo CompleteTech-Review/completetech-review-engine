@@ -80,7 +80,7 @@ def reconcile_dependent(
     desired["labels"] = desired_labels(item, effective_status, desired["priority"], known_labels)
     ops = diff_item(desired, live_labels=copy.deepcopy(observed_issue["labels"]), live_milestone_title=None, project=project, project_item=project_item)
     # Never infer permission to replace an unrecognized human status.
-    if live_status not in COMPUTED_STATUSES:
+    if live_status not in COMPUTED_STATUSES and live_status not in (None, ""):
         ops = [op for op in ops if not (op.get("kind") == "field" and op.get("field") == "Status")]
     ops = [op for op in ops if op.get("kind") == "labels" or (op.get("kind") == "field" and op.get("field") in ALLOWED_FIELDS)]
     enriched = []

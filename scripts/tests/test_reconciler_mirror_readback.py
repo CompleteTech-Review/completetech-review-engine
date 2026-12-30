@@ -81,6 +81,21 @@ class MirrorReadbackTests(unittest.TestCase):
         self.assertIn("status:in-progress", label_writes[-1]["labels"])
         self.assertNotIn("status:ready", label_writes[-1]["labels"])
 
+    def test_empty_status_is_written_with_matching_mirror_label(self):
+        for empty_status in (None, ""):
+            with self.subTest(status=empty_status):
+                fields = dict(self.fields, Status=empty_status)
+                store = Store(self.issue, fields)
+                result = self.run_reconcile(store)
+                self.assertEqual(result["status"], "verified")
+                self.assertEqual(store.fields["Status"], "Ready")
+                status_writes = [w for w in store.writes if w.get("field") == "Status"]
+                self.assertEqual(len(status_writes), 1)
+                self.assertEqual(status_writes[0]["to"], "Ready")
+                label_writes = [w for w in store.writes if w["kind"] == "labels"]
+                self.assertTrue(label_writes)
+                self.assertIn("status:ready", label_writes[-1]["labels"])
+
     def test_unrelated_labels_survive_mirror_update(self):
         store = Store(self.issue, self.fields)
         self.run_reconcile(store)
