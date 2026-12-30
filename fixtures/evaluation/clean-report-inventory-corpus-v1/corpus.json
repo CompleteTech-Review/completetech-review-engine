@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "clean-report-inventory-corpus-v1",
+  "cases": [
+    {
+      "id": "mixed-incomplete-replayed-unexpected-and-stale",
+      "expectations": [
+        { "artifactId": "clippy-v1", "toolName": "clippy", "toolVersion": "0.1.85" },
+        { "artifactId": "sonarcloud-v2", "toolName": "sonarcloud-import", "toolVersion": "10.6" },
+        { "artifactId": "golangci-v1", "toolName": "golangci-lint", "toolVersion": "1.64.8" }
+      ],
+      "deliveries": [
+        {
+          "artifactId": "clippy-v1",
+          "toolName": "clippy",
+          "toolVersion": "0.1.85",
+          "results": [{ "ruleId": "CL100", "message": "Avoid a needless clone" }]
+        },
+        {
+          "artifactId": "clippy-v1",
+          "toolName": "clippy",
+          "toolVersion": "0.1.85",
+          "results": [{ "ruleId": "CL101", "message": "Prefer a simpler expression" }]
+        },
+        {
+          "artifactId": "sonarcloud-v2",
+          "toolName": "sonarcloud-import",
+          "toolVersion": "10.6",
+          "head": "stale",
+          "results": [{ "ruleId": "SC220", "message": "Handle the nullable value" }]
+        },
+        {
+          "artifactId": "unlisted-artifact",
+          "toolName": "clippy",
+          "toolVersion": "0.1.85",
+          "results": []
+        },
+        {
+          "artifactId": "golangci-v1",
+          "toolName": "golangci-lint",
+          "toolVersion": "1.64.8",
+          "results": [{ "ruleId": "G001", "message": "Check the error result" }]
+        }
+      ],
+      "coverage": {
+        "complete": false,
+        "expectedCount": 3,
+        "admittedCount": 1,
+        "issues": ["duplicate", "mismatched", "unexpected"],
+        "missingArtifactIds": ["clippy-v1", "sonarcloud-v2"]
+      },
+      "expectedObservations": [{ "toolName": "golangci-lint", "ruleId": "G001" }]
+    },
+    {
+      "id": "repaired-mixed-tool-delivery-set",
+      "expectations": [
+        { "artifactId": "clippy-v1", "toolName": "clippy", "toolVersion": "0.1.85" },
+        { "artifactId": "sonarcloud-v2", "toolName": "sonarcloud-import", "toolVersion": "10.6" },
+        { "artifactId": "golangci-v1", "toolName": "golangci-lint", "toolVersion": "1.64.8" }
+      ],
+      "deliveries": [
+        {
+          "artifactId": "sonarcloud-v2",
+          "toolName": "sonarcloud-import",
+          "toolVersion": "10.6",
+          "results": [{ "ruleId": "SC220", "message": "Handle the nullable value" }]
+        },
+        {
+          "artifactId": "golangci-v1",
+          "toolName": "golangci-lint",
+          "toolVersion": "1.64.8",
+          "results": [{ "ruleId": "G001", "message": "Check the error result" }]
+        },
+        {
+          "artifactId": "clippy-v1",
+          "toolName": "clippy",
+          "toolVersion": "0.1.85",
+          "results": [{ "ruleId": "CL100", "message": "Avoid a needless clone" }]
+        }
+      ],
+      "coverage": {
+        "complete": true,
+        "expectedCount": 3,
+        "admittedCount": 3,
+        "issues": [],
+        "missingArtifactIds": []
+      },
+      "expectedObservations": [
+        { "toolName": "clippy", "ruleId": "CL100" },
+        { "toolName": "sonarcloud-import", "ruleId": "SC220" },
+        { "toolName": "golangci-lint", "ruleId": "G001" }
+      ]
+    },
+    {
+      "id": "complete-valid-empty-report",
+      "expectations": [
+        { "artifactId": "sonarqube-v3", "toolName": "sonarqube-import", "toolVersion": "10.7" }
+      ],
+      "deliveries": [
+        {
+          "artifactId": "sonarqube-v3",
+          "toolName": "sonarqube-import",
+          "toolVersion": "10.7",
+          "results": []
+        }
+      ],
+      "coverage": {
+        "complete": true,
+        "expectedCount": 1,
+        "admittedCount": 1,
+        "issues": [],
+        "missingArtifactIds": []
+      },
+      "expectedObservations": []
+    }
+  ]
+}
