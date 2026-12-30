@@ -1,0 +1,155 @@
+{
+  "version": "race-watch-baseline-v1",
+  "semantics": {
+    "scheduleBound": "Enumerate every interleaving of actor steps that preserves each actor's listed order. Steps are atomic. A read captures the current value; write stores the actor's previously captured value plus delta. add applies an indivisible delta. A blocked acquire cannot advance; a schedule deadlocks when no actor can advance and steps remain.",
+    "initialState": { "counter": 0 }
+  },
+  "cases": [
+    {
+      "id": "lost-update-seeded",
+      "kind": "defect",
+      "change": "Two workers increment one shared counter using separate reads and writes.",
+      "actors": [
+        {
+          "id": "worker-a",
+          "steps": [
+            { "op": "read", "key": "counter" },
+            { "op": "write", "key": "counter", "delta": 1 }
+          ]
+        },
+        {
+          "id": "worker-b",
+          "steps": [
+            { "op": "read", "key": "counter" },
+            { "op": "write", "key": "counter", "delta": 1 }
+          ]
+        }
+      ],
+      "expectedLabels": [
+        {
+          "findingType": "race-condition",
+          "location": "counter update",
+          "reason": "A legal interleaving lets both workers read 0 and then write 1, losing one increment."
+        }
+      ]
+    },
+    {
+      "id": "lost-update-corrected",
+      "kind": "corrected",
+      "change": "Each worker increments the shared counter with one atomic add.",
+      "actors": [
+        { "id": "worker-a", "steps": [{ "op": "add", "key": "counter", "delta": 1 }] },
+        { "id": "worker-b", "steps": [{ "op": "add", "key": "counter", "delta": 1 }] }
+      ],
+      "expectedLabels": []
+    },
+    {
+      "id": "lock-order-inversion-seeded",
+      "kind": "defect",
+      "change": "Two workers acquire the same pair of locks in opposite orders.",
+      "actors": [
+        {
+          "id": "worker-a",
+          "steps": [
+            { "op": "acquire", "lock": "left" },
+            { "op": "acquire", "lock": "right" },
+            { "op": "release", "lock": "right" },
+            { "op": "release", "lock": "left" }
+          ]
+        },
+        {
+          "id": "worker-b",
+          "steps": [
+            { "op": "acquire", "lock": "right" },
+            { "op": "acquire", "lock": "left" },
+            { "op": "release", "lock": "left" },
+            { "op": "release", "lock": "right" }
+          ]
+        }
+      ],
+      "expectedLabels": [
+        {
+          "findingType": "deadlock",
+          "location": "left/right lock acquisition",
+          "reason": "A can hold left while waiting for right as B holds right while waiting for left."
+        }
+      ]
+    },
+    {
+      "id": "lock-order-inversion-corrected",
+      "kind": "corrected",
+      "change": "Both workers acquire left before right and release both locks.",
+      "actors": [
+        {
+          "id": "worker-a",
+          "steps": [
+            { "op": "acquire", "lock": "left" },
+            { "op": "acquire", "lock": "right" },
+            { "op": "release", "lock": "right" },
+            { "op": "release", "lock": "left" }
+          ]
+        },
+        {
+          "id": "worker-b",
+          "steps": [
+            { "op": "acquire", "lock": "left" },
+            { "op": "acquire", "lock": "right" },
+            { "op": "release", "lock": "right" },
+            { "op": "release", "lock": "left" }
+          ]
+        }
+      ],
+      "expectedLabels": []
+    }
+  ],
+  "recordedResponses": [
+    {
+      "caseId": "lost-update-seeded",
+      "findings": [
+        {
+          "id": "recorded-lost-update",
+          "fingerprint": "race-watch:counter-update",
+          "agentId": "race-watch",
+          "title": "Concurrent increments can be lost",
+          "body": "Both workers can read the same value and overwrite one increment.",
+          "severity": "medium",
+          "evidenceLevel": "model_inferred",
+          "confidence": 0.84,
+          "file": "synthetic/counter.ts",
+          "status": "open",
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "findingType": "race-condition",
+          "concurrencyEvidence": "worker-a and worker-b each read counter before either write; both can write 1."
+        }
+      ]
+    },
+    {
+      "caseId": "lock-order-inversion-seeded",
+      "findings": []
+    },
+    {
+      "caseId": "lost-update-corrected",
+      "findings": [
+        {
+          "id": "recorded-spurious-lock",
+          "fingerprint": "race-watch:corrected-lock-order",
+          "agentId": "race-watch",
+          "title": "Possible lock deadlock",
+          "body": "The corrected sample might wait on both locks.",
+          "severity": "low",
+          "evidenceLevel": "model_inferred",
+          "confidence": 0.51,
+          "file": "synthetic/locks.ts",
+          "status": "open",
+          "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "findingType": "deadlock",
+          "concurrencyEvidence": "This deliberately spurious response asserts a cycle absent from the fixture schedules."
+        }
+      ]
+    },
+    {
+      "caseId": "lock-order-inversion-corrected",
+      "findings": []
+    }
+  ]
+}
