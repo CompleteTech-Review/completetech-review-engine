@@ -6,7 +6,7 @@ The caller must authenticate the delivery and current installation/repository bi
 
 ## Reporter lifetime
 
-Each reporter accepts 10,000 distinct installation, repository and group head combinations. It reserves a slot before the first write, even if the write later fails. Invalid inputs and duplicate attempts consume no extra slots. A full reporter rejects new groups before writing.
+Each reporter accepts 10,000 distinct installation, repository and group head combinations. After validating reuse eligibility, it rejects an already-aborted signal before reserving the group or a capacity slot. That known cancellation makes no writer call and leaves the group eligible for a later delivery. Once reserved, the duplicate guard remains in force even when cancellation or another failure occurs: queue, start or completion may have reached a writer, so the outcome is uncertain and requires reconciliation. Invalid inputs and duplicate attempts consume no extra slots. A full reporter rejects new groups before writing.
 
 For each authorized repository, keep a current reporter. After acquiring the group's durable lease, reconciling prior writes and recording intent, check capacity and dispatch without an intervening await.
 
