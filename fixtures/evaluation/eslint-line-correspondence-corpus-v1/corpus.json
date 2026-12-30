@@ -1,0 +1,288 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "eslint-line-correspondence-corpus-v1",
+  "tool": {
+    "toolName": "eslint",
+    "toolVersion": "10.0.0",
+    "tier": 0
+  },
+  "configuration": {
+    "before": {
+      "repositoryConfigRef": "eslint-rules-v1",
+      "platformConfigRef": "platform-eslint-v1",
+      "snapshot": {
+        "baseRepositoryId": "42",
+        "headRepositoryId": "42"
+      }
+    },
+    "after": {
+      "repositoryConfigRef": "eslint-rules-v1",
+      "platformConfigRef": "platform-eslint-v1",
+      "snapshot": {
+        "baseRepositoryId": "42",
+        "headRepositoryId": "42"
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "seeded-shift-plus-new-same-rule",
+      "beforeRevision": "eslint-corpus-seeded-before-v1",
+      "afterRevision": "eslint-corpus-seeded-after-v1",
+      "beforeRoot": "/corpus/seeded/before",
+      "afterRoot": "/corpus/seeded/after",
+      "changedFiles": [
+        {
+          "path": "src/a.ts",
+          "lines": [
+            {
+              "start": 30,
+              "end": 30
+            }
+          ]
+        }
+      ],
+      "lineCorrespondence": [
+        {
+          "path": "src/a.ts",
+          "beforeLine": 10,
+          "afterLine": 14
+        },
+        {
+          "path": "src/a.ts",
+          "beforeLine": 30,
+          "afterLine": 30
+        }
+      ],
+      "before": [
+        {
+          "path": "src/a.ts",
+          "messages": [
+            {
+              "ruleId": "no-console",
+              "severity": 2,
+              "message": "Unexpected console statement",
+              "line": 10
+            }
+          ],
+          "errorCount": 1,
+          "warningCount": 0
+        },
+        {
+          "path": "src/b.ts",
+          "messages": [
+            {
+              "ruleId": "no-console",
+              "severity": 2,
+              "message": "Unexpected console statement",
+              "line": 4
+            }
+          ],
+          "errorCount": 1,
+          "warningCount": 0
+        }
+      ],
+      "after": [
+        {
+          "path": "src/a.ts",
+          "messages": [
+            {
+              "ruleId": "no-console",
+              "severity": 2,
+              "message": "Unexpected console statement",
+              "line": 14
+            },
+            {
+              "ruleId": "no-console",
+              "severity": 2,
+              "message": "Unexpected console statement",
+              "line": 30
+            }
+          ],
+          "errorCount": 2,
+          "warningCount": 0
+        }
+      ],
+      "expected": [
+        {
+          "classification": "existing",
+          "path": "src/a.ts",
+          "ruleId": "no-console",
+          "startLine": 14,
+          "endLine": 14,
+          "change": "changed_file"
+        },
+        {
+          "classification": "newlyObserved",
+          "path": "src/a.ts",
+          "ruleId": "no-console",
+          "startLine": 30,
+          "endLine": 30,
+          "change": "changed_line"
+        }
+      ]
+    },
+    {
+      "id": "corrected-revision-old-violation-persists",
+      "beforeRevision": "eslint-corpus-corrected-before-v1",
+      "afterRevision": "eslint-corpus-corrected-after-v1",
+      "beforeRoot": "/corpus/corrected/before",
+      "afterRoot": "/corpus/corrected/after",
+      "changedFiles": [
+        {
+          "path": "src/repair.ts",
+          "lines": [
+            {
+              "start": 8,
+              "end": 8
+            },
+            {
+              "start": 15,
+              "end": 15
+            }
+          ]
+        }
+      ],
+      "lineCorrespondence": [
+        {
+          "path": "src/repair.ts",
+          "beforeLine": 6,
+          "afterLine": 8
+        },
+        {
+          "path": "src/repair.ts",
+          "beforeLine": 15,
+          "afterLine": 15
+        }
+      ],
+      "before": [
+        {
+          "path": "src/repair.ts",
+          "messages": [
+            {
+              "ruleId": "no-alert",
+              "severity": 2,
+              "message": "Unexpected alert",
+              "line": 6
+            }
+          ],
+          "errorCount": 1,
+          "warningCount": 0
+        }
+      ],
+      "after": [
+        {
+          "path": "src/repair.ts",
+          "messages": [
+            {
+              "ruleId": "no-alert",
+              "severity": 2,
+              "message": "Unexpected alert",
+              "line": 8
+            },
+            {
+              "ruleId": "no-debugger",
+              "severity": 2,
+              "message": "Unexpected debugger statement",
+              "line": 15
+            }
+          ],
+          "errorCount": 2,
+          "warningCount": 0
+        }
+      ],
+      "expected": [
+        {
+          "classification": "existing",
+          "path": "src/repair.ts",
+          "ruleId": "no-alert",
+          "startLine": 8,
+          "endLine": 8,
+          "change": "changed_line"
+        },
+        {
+          "classification": "newlyObserved",
+          "path": "src/repair.ts",
+          "ruleId": "no-debugger",
+          "startLine": 15,
+          "endLine": 15,
+          "change": "changed_line"
+        }
+      ]
+    },
+    {
+      "id": "independent-clean-revision",
+      "beforeRevision": "eslint-corpus-clean-before-v1",
+      "afterRevision": "eslint-corpus-clean-after-v1",
+      "beforeRoot": "/corpus/clean/before",
+      "afterRoot": "/corpus/clean/after",
+      "changedFiles": [
+        {
+          "path": "src/clean.ts",
+          "lines": [
+            {
+              "start": 1,
+              "end": 20
+            }
+          ]
+        }
+      ],
+      "lineCorrespondence": [],
+      "before": [],
+      "after": [
+        {
+          "path": "src/clean.ts",
+          "messages": [],
+          "errorCount": 0,
+          "warningCount": 0
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "incompatible-configuration-unavailable",
+      "beforeRevision": "eslint-corpus-mismatch-before-v1",
+      "afterRevision": "eslint-corpus-mismatch-after-v1",
+      "beforeRoot": "/corpus/mismatch/before",
+      "afterRoot": "/corpus/mismatch/after",
+      "afterConfiguration": {
+        "repositoryConfigRef": "eslint-rules-v2",
+        "platformConfigRef": "platform-eslint-v1",
+        "snapshot": {
+          "baseRepositoryId": "42",
+          "headRepositoryId": "42"
+        }
+      },
+      "changedFiles": [
+        {
+          "path": "src/config.ts",
+          "lines": [
+            {
+              "start": 3,
+              "end": 3
+            }
+          ]
+        }
+      ],
+      "lineCorrespondence": [],
+      "before": [],
+      "after": [
+        {
+          "path": "src/config.ts",
+          "messages": [
+            {
+              "ruleId": "no-eval",
+              "severity": 2,
+              "message": "Unexpected eval",
+              "line": 3
+            }
+          ],
+          "errorCount": 1,
+          "warningCount": 0
+        }
+      ],
+      "expected": [],
+      "unavailable": "configuration_mismatch"
+    }
+  ]
+}
