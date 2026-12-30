@@ -1,0 +1,43 @@
+{
+  "id": "lc-seeded-01",
+  "snapshotIdentity": "sha256:lc-seeded-01",
+  "inventory": {
+    "reviewedPackages": [
+      { "name": "orbit-core", "version": "1.0.0" },
+      { "name": "orbit-core", "version": "2.0.0" },
+      { "name": "quartz-util", "version": "4.2.0" }
+    ],
+    "scanRows": [
+      { "name": "orbit-core", "version": "1.0.0", "detectedLicenseExpression": "MIT" },
+      { "name": "orbit-core", "version": "2.0.0", "detectedLicenseExpression": "Mystery-License" },
+      { "name": "quartz-util", "version": "4.2.0", "detectedLicenseExpression": "Apache-2.0" }
+    ],
+    "knownLicenses": ["MIT", "Apache-2.0"],
+    "knownExceptions": [],
+    "provenance": { "origin": "executed", "tool": "synthetic-scanner", "version": "1.0" }
+  },
+  "policyOutcomes": [
+    {
+      "packageName": "orbit-core",
+      "packageVersion": "1.0.0",
+      "ruleId": "license.review",
+      "outcome": "matched"
+    },
+    {
+      "packageName": "quartz-util",
+      "packageVersion": "4.2.0",
+      "ruleId": "license.unknown-rule",
+      "outcome": "unmatched"
+    }
+  ],
+  "labels": {
+    "gaps": [{ "packageName": "orbit-core", "packageVersion": "2.0.0" }],
+    "unscored": [
+      {
+        "packageName": "quartz-util",
+        "packageVersion": "4.2.0",
+        "reason": "no explicit control mapping"
+      }
+    ]
+  }
+}
