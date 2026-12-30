@@ -1,0 +1,119 @@
+import unittest
+
+from scripts.reconciler_snapshot import read_snapshot
+
+
+class FakeGitHub:
+    def __init__(self):
+        self.issues = {
+            10: self.issue(10, "open", "<!-- ctr-key: CTR-A -->"),
+            11: self.issue(11, "open", "<!-- ctr-key: CTR-B -->"),
+        }
+        self.blockers = {10: [11]}
+        self.issue_reads = []
+        self.graphql_reads = []
+
+    @staticmethod
+    def issue(number, state, body=""):
+        return {
+            "number": number, "node_id": f"I_{number}", "state": state,
+            "title": f"Issue {number}", "body": body, "labels": [], "milestone": None,
+            "repository": {"id": 7, "owner": {"login": "acme"}, "name": "plan"},
+        }
+
+    def rest(self, path, params):
+        if path.endswith("/dependencies/blocked_by"):
+            number = int(path.split("/")[-3])
+            return [{"number": n} for n in self.blockers[number]]
+        number = int(path.rsplit("/", 1)[1])
+        self.issue_reads.append(number)
+        return self.issues[number]
+
+    def graphql(self, query, variables):
+        self.graphql_reads.append(variables.copy())
+        # A complete, normalized ProjectV2-shaped response.
+        return {"data": {"organization": {"projectV2": {
+            "id": "PVT_1", "number": 4, "title": "Planning",
+            "fields": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [
+                {"id": "F_STATUS", "name": "Status", "__typename": "ProjectV2SingleSelectField",
+                 "options": [{"id": "O_DONE", "name": "Done"}]}
+            ]},
+            "items": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [
+                {"id": "IT_10", "content": {"__typename": "Issue", "id": "I_10", "number": 10, "repository": {"id": 7, "nameWithOwner": "acme/plan"}},
+                 "fieldValues": {"pageInfo": {"hasNextPage": False}, "nodes": []}}
+            ]}
+        }}}}
+
+    def args(self):
+        return dict(
+            webhook={"repository": {"id": 7, "owner": {"login": "acme"}, "name": "plan"}, "issue": {"number": 10}},
+            rest_reader=self.rest, graphql_reader=self.graphql,
+            repository={"id": 7, "owner": "acme", "name": "plan"},
+            project={"id": "PVT_1", "number": 4, "title": "Planning"},
+        )
+
+
+class ReconcilerSnapshotTests(unittest.TestCase):
+    def test_live_issue_overrules_stale_webhook_and_closure_is_not_acceptance(self):
+        gh = FakeGitHub()
+        gh.issues[10] = gh.issue(10, "closed", "<!-- ctr-key: CTR-A -->")
+        gh.issues[10]["title"] = "Current title"
+        result = read_snapshot(**gh.args())
+        self.assertTrue(result["available"])
+        self.assertEqual(result["snapshot"]["issue"]["title"], "Current title")
+        self.assertEqual(result["snapshot"]["issue"]["state"], "closed")
+        self.assertEqual(result["snapshot"]["acceptance"], "unknown")
+        self.assertIn(10, gh.issue_reads)
+
+    def test_blocker_is_reread_on_each_call(self):
+        gh = FakeGitHub()
+        first = read_snapshot(**gh.args())
+        gh.issues[11] = gh.issue(11, "closed", "<!-- ctr-key: CTR-B -->")
+        second = read_snapshot(**gh.args())
+        self.assertEqual(first["snapshot"]["blockers"][0]["state"], "open")
+        self.assertEqual(second["snapshot"]["blockers"][0]["state"], "closed")
+        self.assertGreaterEqual(gh.issue_reads.count(11), 2)
+
+    def test_partial_pagination_is_unavailable(self):
+        gh = FakeGitHub()
+        original = gh.graphql
+        def partial(query, variables):
+            result = original(query, variables)
+            result["data"]["organization"]["projectV2"]["items"]["pageInfo"] = {
+                "hasNextPage": True, "endCursor": None
+            }
+            return result
+        gh.graphql = partial
+        result = read_snapshot(**gh.args())
+        self.assertFalse(result["available"])
+        self.assertIn("pagination", result["reason"].lower())
+
+    def test_foreign_webhook_identity_is_unavailable_without_reads(self):
+        gh = FakeGitHub()
+        args = gh.args()
+        args["webhook"]["repository"]["id"] = 999
+        result = read_snapshot(**args)
+        self.assertFalse(result["available"])
+        self.assertEqual(gh.issue_reads, [])
+        self.assertEqual(gh.graphql_reads, [])
+
+    def test_failed_authoritative_read_is_explicitly_unavailable(self):
+        gh = FakeGitHub()
+        def failed(*args, **kwargs):
+            raise RuntimeError("transport unavailable")
+        gh.graphql = failed
+        result = read_snapshot(**gh.args())
+        self.assertFalse(result["available"])
+        self.assertIsNone(result["snapshot"])
+        self.assertTrue(result["reason"])
+
+    def test_ambiguous_ctr_key_is_rejected(self):
+        gh = FakeGitHub()
+        gh.issues[10]["body"] = "<!-- ctr-key: CTR-A --><!-- ctr-key: CTR-X -->"
+        result = read_snapshot(**gh.args())
+        self.assertFalse(result["available"])
+        self.assertIn("marker", result["reason"].lower())
+
+
+if __name__ == "__main__":
+    unittest.main()
