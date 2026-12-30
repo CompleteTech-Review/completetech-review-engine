@@ -17,7 +17,7 @@ export interface DeliveryMetricsSink {
   record(app: App, outcome: DeliveryMetricOutcome, value: number): Promise<void>;
 }
 
-export interface DeliveryScheduleInput extends Omit<DeliverySweepInput, 'now'> {
+export interface DeliveryScheduleInput extends Omit<DeliverySweepInput, 'now' | 'readListing'> {
   clock: DeliveryScheduleClock;
   metrics: DeliveryMetricsSink;
 }
