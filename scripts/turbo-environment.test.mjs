@@ -1277,10 +1277,11 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     const fixture = 'fixtures/evaluation/locale-guard-baseline-v1/checkout-corrected.json';
     const resilience = 'fixtures/evaluation/resilience-guard-baseline-v1/corpus.json';
     const apiShield = 'fixtures/evaluation/api-shield-baseline-v1/corpus.json';
+    const specTrace = 'fixtures/evaluation/spec-trace-baseline-v1/feature-links-dropped.json';
     const accessFirst = 'fixtures/evaluation/access-first-baseline-v1/corpus.json';
     const pipeline = 'fixtures/evaluation/pipeline-guard-baseline-v1/docker-seeded.json';
     const testPilot = 'fixtures/evaluation/test-pilot-baseline-v1/corpus.json';
-    const fixtures = [fixture, resilience, apiShield, accessFirst, pipeline, testPilot];
+    const fixtures = [fixture, resilience, apiShield, specTrace, accessFirst, pipeline, testPilot];
     for (const file of fixtures) {
       mkdirSync(dirname(join(workspace, file)), { recursive: true });
     }
@@ -1383,6 +1384,16 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     run(/cache miss/);
     run(/cache hit/);
     unlinkSync(testPilotPath);
+    run(/cache miss/, 1);
+    copyFileSync(join(root, testPilot), testPilotPath);
+
+    const specTracePath = join(workspace, specTrace);
+    const specTraceOriginal = readFileSync(specTracePath, 'utf8');
+    run(/cache hit/);
+    writeFileSync(specTracePath, specTraceOriginal + '\n');
+    run(/cache miss/);
+    run(/cache hit/);
+    unlinkSync(specTracePath);
     run(/cache miss/, 1);
   } finally {
     rmSync(workspace, { recursive: true, force: true });

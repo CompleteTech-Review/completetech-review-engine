@@ -1,0 +1,29 @@
+{
+  "id": "partial-capture",
+  "input": {
+    "scenarios": [
+      {
+        "path": "features/retention.feature",
+        "line": 42,
+        "name": "retains an export through the grace period",
+        "references": [{ "kind": "project_requirement", "identifier": "north/roadmap/REQ-21" }]
+      }
+    ],
+    "linkedTargets": [],
+    "inventoryComplete": false
+  },
+  "expected": {
+    "resolved": [],
+    "ambiguous": [],
+    "missing": [
+      {
+        "path": "features/retention.feature",
+        "line": 42,
+        "scenario": "retains an export through the grace period",
+        "kind": "project_requirement",
+        "identifier": "north/roadmap/REQ-21",
+        "status": "unknown"
+      }
+    ]
+  }
+}
