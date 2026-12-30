@@ -1,0 +1,759 @@
+{
+  "version": "1.0.0",
+  "target": "checkAriaValueContracts",
+  "validatorVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "invalid-literal-button-haspopup",
+      "description": "Invalid aria-haspopup literal on button with distractor mappings for another tool and version.",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "inventoryVersion": "aria-token-inventory-v1",
+      "inventory": {
+        "version": "aria-token-inventory-v1",
+        "contracts": [
+          {
+            "attribute": "aria-haspopup",
+            "role": "button",
+            "kind": "token",
+            "allowedTokens": ["false", "true", "menu", "listbox", "tree", "grid", "dialog"],
+            "rule": "aria/value-token"
+          }
+        ]
+      },
+      "mappings": {
+        "version": "aria-token-map-v1",
+        "rules": [
+          {
+            "tool": "other-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/value-token",
+            "findingType": "semantics",
+            "wcag": ["1.3.1"]
+          },
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.0.0",
+            "rule": "aria/value-token",
+            "findingType": "semantics",
+            "wcag": ["2.4.6"]
+          },
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/value-token",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "value": { "kind": "literal", "text": "window" },
+          "location": {
+            "path": "src/components/menu-button.tsx",
+            "line": 14,
+            "column": 7,
+            "endLine": 14,
+            "endColumn": 28
+          }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "location": {
+            "path": "src/components/menu-button.tsx",
+            "line": 14,
+            "column": 7,
+            "endLine": 14,
+            "endColumn": 28
+          },
+          "status": "invalid",
+          "invalidTokens": ["window"],
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "invalid-member-in-token-list",
+      "description": "One invalid token among valid members in a whitespace-separated aria-relevant token list.",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "inventoryVersion": "aria-token-inventory-v1",
+      "inventory": {
+        "version": "aria-token-inventory-v1",
+        "contracts": [
+          {
+            "attribute": "aria-relevant",
+            "role": "status",
+            "kind": "token-list",
+            "allowedTokens": ["additions", "removals", "text", "all"],
+            "rule": "aria/relevant-tokens"
+          }
+        ]
+      },
+      "mappings": {
+        "version": "aria-token-map-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/relevant-tokens",
+            "findingType": "aria",
+            "wcag": ["4.1.2", "4.1.3"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "attribute": "aria-relevant",
+          "role": "status",
+          "value": { "kind": "literal", "text": "additions bogus text" },
+          "location": {
+            "path": "src/components/live-banner.tsx",
+            "line": 22,
+            "column": 5,
+            "endLine": 22,
+            "endColumn": 40
+          }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-relevant",
+          "role": "status",
+          "location": {
+            "path": "src/components/live-banner.tsx",
+            "line": 22,
+            "column": 5,
+            "endLine": 22,
+            "endColumn": 40
+          },
+          "status": "invalid",
+          "invalidTokens": ["bogus"],
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2", "4.1.3"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "token-permitted-on-other-role",
+      "description": "Token 'mixed' is permitted for aria-checked on checkbox but invalid on radio.",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "inventoryVersion": "aria-token-inventory-v1",
+      "inventory": {
+        "version": "aria-token-inventory-v1",
+        "contracts": [
+          {
+            "attribute": "aria-checked",
+            "role": "checkbox",
+            "kind": "token",
+            "allowedTokens": ["true", "false", "mixed"],
+            "rule": "aria/checked-token"
+          },
+          {
+            "attribute": "aria-checked",
+            "role": "radio",
+            "kind": "token",
+            "allowedTokens": ["true", "false"],
+            "rule": "aria/checked-token"
+          }
+        ]
+      },
+      "mappings": {
+        "version": "aria-token-map-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/checked-token",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "attribute": "aria-checked",
+          "role": "radio",
+          "value": { "kind": "literal", "text": "mixed" },
+          "location": {
+            "path": "src/components/plan-radio.tsx",
+            "line": 19,
+            "column": 9
+          }
+        },
+        {
+          "attribute": "aria-checked",
+          "role": "checkbox",
+          "value": { "kind": "literal", "text": "mixed" },
+          "location": {
+            "path": "src/components/select-all.tsx",
+            "line": 31,
+            "column": 9
+          }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-checked",
+          "role": "radio",
+          "location": {
+            "path": "src/components/plan-radio.tsx",
+            "line": 19,
+            "column": 9
+          },
+          "status": "invalid",
+          "invalidTokens": ["mixed"],
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        },
+        {
+          "attribute": "aria-checked",
+          "role": "checkbox",
+          "location": {
+            "path": "src/components/select-all.tsx",
+            "line": 31,
+            "column": 9
+          },
+          "status": "valid",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "dynamic-value-inconclusive",
+      "description": "Dynamic attribute expression stays inconclusive with reason dynamic_value.",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "inventoryVersion": "aria-token-inventory-v1",
+      "inventory": {
+        "version": "aria-token-inventory-v1",
+        "contracts": [
+          {
+            "attribute": "aria-expanded",
+            "role": "button",
+            "kind": "token",
+            "allowedTokens": ["true", "false"],
+            "rule": "aria/state-token"
+          }
+        ]
+      },
+      "mappings": {
+        "version": "aria-token-map-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/state-token",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "attribute": "aria-expanded",
+          "role": "button",
+          "value": { "kind": "dynamic" },
+          "location": {
+            "path": "src/components/accordion.tsx",
+            "line": 12,
+            "column": 7
+          }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-expanded",
+          "role": "button",
+          "location": {
+            "path": "src/components/accordion.tsx",
+            "line": 12,
+            "column": 7
+          },
+          "status": "inconclusive",
+          "reason": "dynamic_value",
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "unresolved-role-inconclusive",
+      "description": "Null role stays inconclusive with reason unresolved_role.",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "inventoryVersion": "aria-token-inventory-v1",
+      "inventory": {
+        "version": "aria-token-inventory-v1",
+        "contracts": [
+          {
+            "attribute": "aria-haspopup",
+            "role": "button",
+            "kind": "token",
+            "allowedTokens": ["false", "true", "menu", "dialog"],
+            "rule": "aria/value-token"
+          }
+        ]
+      },
+      "mappings": {
+        "version": "aria-token-map-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/value-token",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "attribute": "aria-haspopup",
+          "role": null,
+          "value": { "kind": "literal", "text": "menu" },
+          "location": {
+            "path": "src/components/trigger.tsx",
+            "line": 8,
+            "column": 5
+          }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-haspopup",
+          "role": null,
+          "location": {
+            "path": "src/components/trigger.tsx",
+            "line": 8,
+            "column": 5
+          },
+          "status": "inconclusive",
+          "reason": "unresolved_role",
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "unknown-contract-inconclusive",
+      "description": "Unsupported attribute/role pair stays inconclusive with reason unknown_contract.",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "inventoryVersion": "aria-token-inventory-v1",
+      "inventory": {
+        "version": "aria-token-inventory-v1",
+        "contracts": [
+          {
+            "attribute": "aria-haspopup",
+            "role": "button",
+            "kind": "token",
+            "allowedTokens": ["false", "true", "menu", "dialog"],
+            "rule": "aria/value-token"
+          }
+        ]
+      },
+      "mappings": {
+        "version": "aria-token-map-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/value-token",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "custom-widget",
+          "value": { "kind": "literal", "text": "menu" },
+          "location": {
+            "path": "src/components/custom-widget.tsx",
+            "line": 16,
+            "column": 4
+          }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "custom-widget",
+          "location": {
+            "path": "src/components/custom-widget.tsx",
+            "line": 16,
+            "column": 4
+          },
+          "status": "inconclusive",
+          "reason": "unknown_contract",
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "unmapped-tool-version-mismatch",
+      "description": "Executed tool version differs from the mapping version; finding stays visible without invented WCAG criteria.",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.2.0" },
+      "inventoryVersion": "aria-token-inventory-v1",
+      "inventory": {
+        "version": "aria-token-inventory-v1",
+        "contracts": [
+          {
+            "attribute": "aria-haspopup",
+            "role": "button",
+            "kind": "token",
+            "allowedTokens": ["false", "true", "menu", "dialog"],
+            "rule": "aria/value-token"
+          }
+        ]
+      },
+      "mappings": {
+        "version": "aria-token-map-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/value-token",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "value": { "kind": "literal", "text": "window" },
+          "location": {
+            "path": "src/components/versioned-menu.tsx",
+            "line": 27,
+            "column": 6
+          }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "location": {
+            "path": "src/components/versioned-menu.tsx",
+            "line": 27,
+            "column": 6
+          },
+          "status": "inconclusive",
+          "reason": "missing_wcag_mapping",
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "unmapped-missing-rule",
+      "description": "Observation with no matching rule mapping stays visible as inconclusive without invented WCAG criteria.",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "inventoryVersion": "aria-token-inventory-v1",
+      "inventory": {
+        "version": "aria-token-inventory-v1",
+        "contracts": [
+          {
+            "attribute": "aria-haspopup",
+            "role": "button",
+            "kind": "token",
+            "allowedTokens": ["false", "true", "menu", "dialog"],
+            "rule": "aria/value-token"
+          }
+        ]
+      },
+      "mappings": {
+        "version": "aria-token-map-v1",
+        "rules": []
+      },
+      "observations": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "value": { "kind": "literal", "text": "window" },
+          "location": {
+            "path": "src/components/unmapped-menu.tsx",
+            "line": 10,
+            "column": 3
+          }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "location": {
+            "path": "src/components/unmapped-menu.tsx",
+            "line": 10,
+            "column": 3
+          },
+          "status": "inconclusive",
+          "reason": "missing_wcag_mapping",
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "inventory-version-mismatch",
+      "description": "Expected inventory version does not match supplied inventory; stays inconclusive with reason version_mismatch.",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "inventoryVersion": "aria-token-inventory-old",
+      "inventory": {
+        "version": "aria-token-inventory-v1",
+        "contracts": [
+          {
+            "attribute": "aria-haspopup",
+            "role": "button",
+            "kind": "token",
+            "allowedTokens": ["false", "true", "menu", "dialog"],
+            "rule": "aria/value-token"
+          }
+        ]
+      },
+      "mappings": {
+        "version": "aria-token-map-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/value-token",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "value": { "kind": "literal", "text": "menu" },
+          "location": {
+            "path": "src/components/stale-inventory.tsx",
+            "line": 5,
+            "column": 2
+          }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "location": {
+            "path": "src/components/stale-inventory.tsx",
+            "line": 5,
+            "column": 2
+          },
+          "status": "inconclusive",
+          "reason": "version_mismatch",
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "corrected-controls",
+      "description": "Corrected token and token-list controls produce valid diagnostics with mapped Tier 0 WCAG associations.",
+      "provenance": { "status": "executed", "tool": "a11y-lint", "toolVersion": "5.1.0" },
+      "inventoryVersion": "aria-token-inventory-v1",
+      "inventory": {
+        "version": "aria-token-inventory-v1",
+        "contracts": [
+          {
+            "attribute": "aria-haspopup",
+            "role": "button",
+            "kind": "token",
+            "allowedTokens": ["false", "true", "menu", "listbox", "tree", "grid", "dialog"],
+            "rule": "aria/value-token"
+          },
+          {
+            "attribute": "aria-relevant",
+            "role": "status",
+            "kind": "token-list",
+            "allowedTokens": ["additions", "removals", "text", "all"],
+            "rule": "aria/relevant-tokens"
+          },
+          {
+            "attribute": "aria-checked",
+            "role": "radio",
+            "kind": "token",
+            "allowedTokens": ["true", "false"],
+            "rule": "aria/checked-token"
+          },
+          {
+            "attribute": "aria-expanded",
+            "role": "button",
+            "kind": "token",
+            "allowedTokens": ["true", "false"],
+            "rule": "aria/state-token"
+          }
+        ]
+      },
+      "mappings": {
+        "version": "aria-token-map-v1",
+        "rules": [
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/value-token",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          },
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/relevant-tokens",
+            "findingType": "aria",
+            "wcag": ["4.1.2", "4.1.3"]
+          },
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/checked-token",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          },
+          {
+            "tool": "a11y-lint",
+            "toolVersion": "5.1.0",
+            "rule": "aria/state-token",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "value": { "kind": "literal", "text": "menu" },
+          "location": {
+            "path": "src/components/menu-button.tsx",
+            "line": 14,
+            "column": 7,
+            "endLine": 14,
+            "endColumn": 26
+          }
+        },
+        {
+          "attribute": "aria-relevant",
+          "role": "status",
+          "value": { "kind": "literal", "text": "additions text" },
+          "location": {
+            "path": "src/components/live-banner.tsx",
+            "line": 22,
+            "column": 5,
+            "endLine": 22,
+            "endColumn": 34
+          }
+        },
+        {
+          "attribute": "aria-checked",
+          "role": "radio",
+          "value": { "kind": "literal", "text": "true" },
+          "location": {
+            "path": "src/components/plan-radio.tsx",
+            "line": 19,
+            "column": 9
+          }
+        },
+        {
+          "attribute": "aria-expanded",
+          "role": "button",
+          "value": { "kind": "literal", "text": "false" },
+          "location": {
+            "path": "src/components/accordion.tsx",
+            "line": 12,
+            "column": 7
+          }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "location": {
+            "path": "src/components/menu-button.tsx",
+            "line": 14,
+            "column": 7,
+            "endLine": 14,
+            "endColumn": 26
+          },
+          "status": "valid",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        },
+        {
+          "attribute": "aria-relevant",
+          "role": "status",
+          "location": {
+            "path": "src/components/live-banner.tsx",
+            "line": 22,
+            "column": 5,
+            "endLine": 22,
+            "endColumn": 34
+          },
+          "status": "valid",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2", "4.1.3"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        },
+        {
+          "attribute": "aria-checked",
+          "role": "radio",
+          "location": {
+            "path": "src/components/plan-radio.tsx",
+            "line": 19,
+            "column": 9
+          },
+          "status": "valid",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        },
+        {
+          "attribute": "aria-expanded",
+          "role": "button",
+          "location": {
+            "path": "src/components/accordion.tsx",
+            "line": 12,
+            "column": 7
+          },
+          "status": "valid",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    }
+  ]
+}
