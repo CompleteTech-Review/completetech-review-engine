@@ -69,6 +69,17 @@ export {
   type ToolPackPorts,
 } from './tool-pack-runner.js';
 export {
+  storeSupplySbom,
+  SupplySbomError,
+  SUPPLY_SBOM_MAX_BYTES,
+  type SupplySbomIdentity,
+  type SupplySbomExecutionInput,
+  type SupplySbomStoreInput,
+  type SupplySbomStorageAcknowledgment,
+  type SupplySbomPorts,
+  type SupplySbomReceipt,
+} from './supply-sbom.js';
+export {
   evaluateReleaseGuardCi,
   type ReleaseGuardScope,
   type ReleaseGuardTestIdentity,
