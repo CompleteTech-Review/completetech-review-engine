@@ -16,10 +16,15 @@ const REFERENCE = { modelId: MODEL, modelVersion: 1 } as const;
 
 afterEach(() => vi.unstubAllGlobals());
 
-function approved(): RegistrySelection {
+function approved(
+  modelId = MODEL,
+  modelAlias = ALIAS,
+  modelVersion = 1,
+  connectionId = CONNECTION,
+): RegistrySelection {
   return {
     connection: {
-      id: CONNECTION,
+      id: connectionId,
       version: 1,
       providerId: 'openai',
       endpointOrigin: 'https://api.openai.com',
@@ -29,11 +34,11 @@ function approved(): RegistrySelection {
       revoked: false,
     },
     model: {
-      id: MODEL,
-      version: 1,
-      connectionId: CONNECTION,
+      id: modelId,
+      version: modelVersion,
+      connectionId,
       connectionVersion: 1,
-      modelAlias: ALIAS,
+      modelAlias,
       capabilities: { streaming: true, structuredOutput: true },
       contextWindow: 4096,
       maxOutputTokens: 128,
@@ -44,7 +49,7 @@ function approved(): RegistrySelection {
     activationReview: {
       id: '40000000-0000-4000-8000-000000000001',
       tenantId: TENANT,
-      connectionId: CONNECTION,
+      connectionId,
       connectionVersion: 1,
       providerFingerprint: FINGERPRINT,
       contractVersion: CONTRACT.version,
@@ -100,7 +105,9 @@ function registry(initial = approved()) {
         requiresCredential: true,
         activationContract: CONTRACT,
         modelProfile: (alias) =>
-          alias === ALIAS ? { profile: 'synthetic-fixed-text/v1', modelId: ALIAS } : undefined,
+          alias === initial.model.modelAlias
+            ? { profile: 'synthetic-fixed-text/v1', modelId: alias }
+            : undefined,
         createAdapter: async (_connection, credential, _signal, context) => {
           if (credential !== KEY) throw new Error('synthetic credential unavailable');
           return new OpenAIProviderAdapter({
@@ -120,6 +127,7 @@ function registry(initial = approved()) {
     runtime,
     records,
     recordProbe,
+    readSelection: () => structuredClone(selection),
     revoke: () => {
       selection = {
         ...selection,
@@ -150,8 +158,8 @@ function message(text = 'ok', extra: Record<string, unknown> = {}) {
     ...extra,
   };
 }
-function stream(text = 'ok') {
-  const initial = message('', { status: 'in_progress', output: [], usage: null });
+function stream(text = 'ok', model = ALIAS) {
+  const initial = message('', { model, status: 'in_progress', output: [], usage: null });
   const index = { item_id: 'msg_owned', output_index: 0, content_index: 0 };
   const events = [
     { type: 'response.created', response: initial },
@@ -166,7 +174,7 @@ function stream(text = 'ok') {
     { type: 'response.output_text.done', ...index, text },
     { type: 'response.content_part.done', ...index, part: part(text) },
     { type: 'response.output_item.done', output_index: 0, item: item(text) },
-    { type: 'response.completed', response: message(text) },
+    { type: 'response.completed', response: message(text, { model }) },
   ];
   return events
     .map(
@@ -177,17 +185,22 @@ function stream(text = 'ok') {
 }
 type Phase = 'structured' | 'stream' | 'plain';
 function vendor(
-  respond: (phase: Phase) => Response = (phase) =>
+  respond: (phase: Phase, model: string, signal: AbortSignal) => Response | Promise<Response> = (
+    phase,
+    model,
+  ) =>
     phase === 'stream'
-      ? new Response(stream(), { headers: { 'content-type': 'text/event-stream' } })
-      : Response.json(message(phase === 'structured' ? '{"verdict":"ok"}' : 'ok')),
+      ? new Response(stream('ok', model), { headers: { 'content-type': 'text/event-stream' } })
+      : Response.json(message(phase === 'structured' ? '{"verdict":"ok"}' : 'ok', { model })),
 ) {
-  const requests: Phase[] = [];
+  const requests = [] as unknown as Phase[] & { models: string[] };
+  Object.defineProperty(requests, 'models', { value: [], enumerable: false });
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     expect(url).toBe('https://api.openai.com/v1/responses');
     expect(init.redirect).toBe('error');
     expect(new Headers(init.headers).get('authorization')).toBe(`Bearer ${KEY}`);
     const body = JSON.parse(String(init.body)) as {
+      model: string;
       stream?: boolean;
       text?: { format?: { type?: string } };
     };
@@ -197,7 +210,8 @@ function vendor(
         ? 'structured'
         : 'plain';
     requests.push(phase);
-    return respond(phase);
+    requests.models.push(body.model);
+    return respond(phase, body.model, init.signal as AbortSignal);
   });
   return requests;
 }
@@ -304,5 +318,129 @@ describe('OpenAI registry conformance and capability record', () => {
       reason: 'invocation_failed',
     });
     expect(state.recordProbe).toHaveBeenCalledOnce();
+  });
+
+  it('isolates a cancelled in-flight stream from an overlapping completed revision', async () => {
+    const cancelledSelection = approved(
+      '30000000-0000-4000-8000-000000000011',
+      ALIAS,
+      7,
+      '20000000-0000-4000-8000-000000000011',
+    );
+    const completedSelection = approved(
+      '30000000-0000-4000-8000-000000000012',
+      ALIAS,
+      3,
+      '20000000-0000-4000-8000-000000000012',
+    );
+    const cancelled = registry(cancelledSelection);
+    const completed = registry(completedSelection);
+    const cancelController = new AbortController();
+
+    let streamStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      streamStarted = resolve;
+    });
+    let resolveLate!: () => void;
+    let settleCancellation!: () => void;
+    const cancellationSettled = new Promise<void>((resolve) => {
+      settleCancellation = resolve;
+    });
+    let settleLate!: () => void;
+    const lateSettled = new Promise<void>((resolve) => {
+      settleLate = resolve;
+    });
+    let pulls = 0;
+    const blockedBody = () => {
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            if (pulls++ === 0) {
+              controller.enqueue(new TextEncoder().encode('event: response.created\ndata: '));
+              streamStarted();
+              return;
+            }
+            return new Promise<void>((resolve) => {
+              resolveLate = () => {
+                try {
+                  controller.enqueue(
+                    new TextEncoder().encode(
+                      stream('late private payload', cancelledSelection.model.modelAlias),
+                    ),
+                  );
+                } catch {
+                  // A cancelled consumer may already have closed the stream.
+                }
+                settleLate();
+                resolve();
+              };
+            });
+          },
+          cancel() {
+            settleCancellation();
+          },
+        }),
+        { headers: { 'content-type': 'text/event-stream' } },
+      );
+    };
+
+    let streams = 0;
+    const requests = vendor((phase, model) =>
+      phase === 'stream' && streams++ === 0
+        ? blockedBody()
+        : phase === 'stream'
+          ? new Response(stream('ok', model), { headers: { 'content-type': 'text/event-stream' } })
+          : Response.json(message(phase === 'structured' ? '{"verdict":"ok"}' : 'ok', { model })),
+    );
+
+    const cancelledProbe = cancelled.runtime.probeWithCompletion(
+      TENANT,
+      { modelId: cancelledSelection.model.id, modelVersion: cancelledSelection.model.version },
+      cancelController.signal,
+    );
+    await started;
+    const completedReceipt = await completed.runtime.probe(TENANT, {
+      modelId: completedSelection.model.id,
+      modelVersion: completedSelection.model.version,
+    });
+    cancelController.abort();
+
+    const cancellationError = await cancelledProbe.result.catch((error: unknown) => error);
+    expect(cancellationError).toMatchObject({ reason: 'cancelled' });
+    await cancelledProbe.completion;
+    await cancellationSettled;
+    resolveLate();
+    await lateSettled;
+
+    expect(requests).toEqual(['structured', 'stream', 'structured', 'stream']);
+    expect(requests.models).toEqual([
+      cancelledSelection.model.modelAlias,
+      cancelledSelection.model.modelAlias,
+      completedSelection.model.modelAlias,
+      completedSelection.model.modelAlias,
+    ]);
+    expect(cancelled.records).toEqual([]);
+    expect(cancelled.readSelection().model.health.status).toBe('unknown');
+    expect(completed.records).toEqual([
+      {
+        tenantId: TENANT,
+        input: {
+          modelId: completedSelection.model.id,
+          modelVersion: completedSelection.model.version,
+          id: completedReceipt.receiptId,
+          checkedAt: completedReceipt.checkedAt,
+          outcome: 'passed',
+          usage: { inputTokens: 4, outputTokens: 6 },
+        },
+      },
+    ]);
+    expect(completed.readSelection().model.health).toMatchObject({ status: 'healthy' });
+    const diagnostic = JSON.stringify(cancellationError);
+    expect(diagnostic.length).toBeLessThan(1_000);
+    expect(diagnostic).not.toContain('late private payload');
+    expect(JSON.stringify([cancelled.records, completed.records])).not.toContain(
+      'late private payload',
+    );
+    expect(JSON.stringify([cancelled.records, completed.records]).length).toBeLessThan(1_000);
   });
 });

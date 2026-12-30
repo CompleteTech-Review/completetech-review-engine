@@ -16,7 +16,13 @@ import {
 } from '@opentelemetry/sdk-metrics';
 import { type ReadableSpan } from '@opentelemetry/sdk-trace';
 import { describe, expect, it } from 'vitest';
-import { EXPORT_LIMITS, projectAttributes, projectMetrics, projectSpans } from '../src/privacy.js';
+import {
+  EXPORT_LIMITS,
+  projectAttributes,
+  projectDeliveryAttributes,
+  projectMetrics,
+  projectSpans,
+} from '../src/privacy.js';
 
 const canary = 'private-source-prompt-response-cookie-key-user-repository';
 const privateResource = resourceFromAttributes({
@@ -158,6 +164,18 @@ describe('telemetry export privacy projection', () => {
         'gen_ai.system': canary,
       }),
     ).toEqual({});
+  });
+
+  it('projects delivery labels from their dedicated app and outcome sets', () => {
+    expect(
+      projectDeliveryAttributes({ app: 'planner', outcome: 'accepted_requests', route: canary }),
+    ).toEqual({ app: 'planner', outcome: 'accepted_requests' });
+    expect(
+      projectDeliveryAttributes({ app: canary, outcome: 'accepted_requests', secret: canary }),
+    ).toEqual({ outcome: 'accepted_requests' });
+    expect(projectDeliveryAttributes({ app: 'review', outcome: canary })).toEqual({
+      app: 'review',
+    });
   });
 
   it('constructs spans without private resources, arbitrary text, events, links or tracestate', () => {
@@ -339,6 +357,54 @@ describe('telemetry export privacy projection', () => {
       min: 0,
       max: 2,
     });
+  });
+
+  it('projects delivery sweep histograms with bounded labels and fixed metadata', () => {
+    const delivery: HistogramMetricData = {
+      descriptor: {
+        name: 'ctr.delivery.sweep.total',
+        description: canary,
+        unit: canary,
+        valueType: ValueType.DOUBLE,
+      },
+      aggregationTemporality: AggregationTemporality.CUMULATIVE,
+      dataPointType: DataPointType.HISTOGRAM,
+      dataPoints: [
+        {
+          startTime: [100, 0],
+          endTime: [101, 0],
+          attributes: { app: 'review', outcome: 'observed_failures', 'ctr.tenant_id': canary },
+          value: {
+            buckets: { boundaries: [0, 1, 2], counts: [1, 0, 1, 0] },
+            count: 2,
+            sum: 2,
+          },
+        },
+        {
+          startTime: [100, 0],
+          endTime: [101, 0],
+          attributes: { app: canary, outcome: 'alert_conditions' },
+          value: { buckets: { boundaries: [0], counts: [1, 0] }, count: 1, sum: 0 },
+        },
+      ],
+    };
+    const output = projectMetrics(metrics([delivery]), privateResource);
+    expect(JSON.stringify(output)).not.toContain(canary);
+    const projected = output.scopeMetrics[0]?.metrics[0];
+    expect(projected?.descriptor).toEqual({
+      name: 'ctr.delivery.sweep.total',
+      description: 'Observed per-app delivery sweep totals',
+      unit: '{item}',
+      valueType: ValueType.DOUBLE,
+    });
+    expect(projected?.dataPoints.map((point) => point.attributes)).toEqual([
+      { app: 'review', outcome: 'observed_failures' },
+      { outcome: 'alert_conditions' },
+    ]);
+    expect(projected?.dataPoints.map((point) => point.value)).toEqual([
+      { buckets: { boundaries: [0, 1, 2], counts: [1, 0, 1, 0] }, count: 2, sum: 2 },
+      { buckets: { boundaries: [0], counts: [1, 0] }, count: 1, sum: 0 },
+    ]);
   });
 
   it('rejects nonfinite/negative scalars and malformed histogram values', () => {

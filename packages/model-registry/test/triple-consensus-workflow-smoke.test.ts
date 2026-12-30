@@ -19,6 +19,18 @@ const select = (): IndependentVoteSelection[] =>
 const clean = { title: 'No changes', diff: '' };
 const changed = { title: 'Guard input', diff: '+ if (!input) return null;' };
 
+type Vote = 'agree' | 'disagree' | 'abstain';
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 describe('triple consensus offline smoke', () => {
   it.each([clean, changed])(
     'runs three fresh concurrent turns on the pinned fixture',
@@ -143,5 +155,143 @@ describe('triple consensus offline smoke', () => {
       ).rejects.toThrow();
     }
     expect(turn).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['deep', 'verifier'],
+    ['deep', 'third'],
+    ['verifier', 'third'],
+  ] as const)('rejects a shared result object returned by %s and %s', async (first, second) => {
+    const deferred = Object.fromEntries(
+      tiers.map((tier) => [tier, createDeferred<{ vote: Vote } | null>()]),
+    ) as Record<(typeof tiers)[number], ReturnType<typeof createDeferred<{ vote: Vote } | null>>>;
+    const shared: { vote: Vote } = { vote: 'disagree' };
+    const run = runTripleConsensusSmoke({
+      document,
+      pr: clean,
+      select,
+      turn: ({ tier }) => deferred[tier].promise,
+    });
+
+    const other = tiers.find((tier) => tier !== first && tier !== second)!;
+    deferred[first].resolve(shared);
+    await Promise.resolve();
+    shared.vote = 'agree';
+    deferred[second].resolve(shared);
+    await Promise.resolve();
+    deferred[other].resolve({ vote: 'agree' });
+
+    await expect(run).rejects.toThrow('Shared result object is not allowed');
+  });
+  it('rejects a shared result pair even when the third branch has no vote', async () => {
+    const shared: { vote: Vote } = { vote: 'agree' };
+    await expect(
+      runTripleConsensusSmoke({
+        document,
+        pr: clean,
+        select,
+        turn: async ({ tier }) => (tier === 'third' ? null : shared),
+      }),
+    ).rejects.toThrow('Shared result object is not allowed');
+  });
+  it('rejects a single shared result object returned by all three turns', async () => {
+    const shared: { vote: Vote } = { vote: 'agree' };
+    await expect(
+      runTripleConsensusSmoke({
+        document,
+        pr: clean,
+        select,
+        turn: async () => shared,
+      }),
+    ).rejects.toThrow('Shared result object is not allowed');
+  });
+  it('accepts distinct result objects carrying identical valid votes in completion order', async () => {
+    const deferred = Object.fromEntries(
+      tiers.map((tier) => [tier, createDeferred<{ vote: Vote }>()]),
+    ) as Record<(typeof tiers)[number], ReturnType<typeof createDeferred<{ vote: Vote }>>>;
+    const run = runTripleConsensusSmoke({
+      document,
+      pr: changed,
+      select,
+      turn: ({ tier }) => deferred[tier].promise,
+    });
+
+    deferred.verifier.resolve({ vote: 'agree' });
+    await Promise.resolve();
+    deferred.third.resolve({ vote: 'agree' });
+    await Promise.resolve();
+    deferred.deep.resolve({ vote: 'agree' });
+
+    const result = await run;
+    expect(result.consensus?.outcome).toBe('accepted');
+    expect(result.graph.ready).toEqual([]);
+    expect(result.ledger.records.map(({ nodeId, status }) => [nodeId, status])).toEqual([
+      ['start', 'succeeded'],
+      ['parallel', 'succeeded'],
+      ['verifier', 'succeeded'],
+      ['third', 'succeeded'],
+      ['deep', 'succeeded'],
+      ['consensus', 'succeeded'],
+      ['finish', 'succeeded'],
+    ]);
+  });
+  it('captures each branch vote once at settlement', async () => {
+    const reads = new Map<string, number>();
+    const deferred = Object.fromEntries(
+      tiers.map((tier) => [tier, createDeferred<{ vote: Vote }>()]),
+    ) as Record<(typeof tiers)[number], ReturnType<typeof createDeferred<{ vote: Vote }>>>;
+    const makeResult = (tier: (typeof tiers)[number], initial: Vote) => {
+      reads.set(tier, 0);
+      return {
+        get vote(): Vote {
+          const count = (reads.get(tier) ?? 0) + 1;
+          reads.set(tier, count);
+          return count === 1 ? initial : 'disagree';
+        },
+      };
+    };
+    const run = runTripleConsensusSmoke({
+      document,
+      pr: clean,
+      select,
+      turn: ({ tier }) => deferred[tier].promise,
+    });
+
+    deferred.third.resolve(makeResult('third', 'agree'));
+    await Promise.resolve();
+    deferred.deep.resolve(makeResult('deep', 'agree'));
+    await Promise.resolve();
+    deferred.verifier.resolve(makeResult('verifier', 'agree'));
+
+    const result = await run;
+    expect(result.consensus?.outcome).toBe('accepted');
+    expect(Object.fromEntries(reads)).toEqual({ deep: 1, verifier: 1, third: 1 });
+  });
+  it('preserves out-of-order completion and prevents finish when a vote is missing', async () => {
+    const deferred = Object.fromEntries(
+      tiers.map((tier) => [tier, createDeferred<{ vote: Vote } | null>()]),
+    ) as Record<(typeof tiers)[number], ReturnType<typeof createDeferred<{ vote: Vote } | null>>>;
+    const run = runTripleConsensusSmoke({
+      document,
+      pr: changed,
+      select,
+      turn: ({ tier }) => deferred[tier].promise,
+    });
+
+    deferred.third.resolve({ vote: 'agree' });
+    await Promise.resolve();
+    deferred.deep.resolve(null);
+    await Promise.resolve();
+    deferred.verifier.resolve({ vote: 'agree' });
+
+    const result = await run;
+    expect(result.consensus).toBeNull();
+    expect(result.graph.prevented).toEqual(['consensus', 'finish']);
+    expect(result.ledger.records.map(({ nodeId, status }) => [nodeId, status])).toEqual([
+      ['start', 'succeeded'],
+      ['parallel', 'succeeded'],
+      ['third', 'succeeded'],
+      ['deep', 'failed'],
+      ['verifier', 'succeeded'],
+    ]);
   });
 });
