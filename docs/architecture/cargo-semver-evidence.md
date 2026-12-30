@@ -18,8 +18,10 @@ produce a unique match. Report text is bounded diagnostic content and is never
 used as proof.
 
 The card and summary distinguish an incomplete snapshot, no reports, a linked
-breaking observation, a linked passing check, and available but unrelated
-checks. The evaluator is offline: it does not authenticate the execution binding,
+breaking observation, linked passing checks (including duplicate compatible
+observations), ambiguous linked outcomes (including inconclusive observations),
+and available but unrelated checks. Incomplete snapshots cannot promote findings
+to `test_reproduced`. The evaluator is offline: it does not authenticate the execution binding,
 authorize links, establish snapshot completeness, or verify independent test
 reproduction. Trusted adapters must provide those facts. It does not run Cargo,
 activate sandboxing, ingest manifests, change the JUnit migration evaluator, or

@@ -212,12 +212,13 @@ export function evaluateCargoSemverEvidence(input: {
         ? ('absent' as const)
         : uniqueBreaking
           ? ('matching_failure' as const)
-          : linked.length === 1 && passing.length === 1
+          : linked.length > 0 && passing.length === linked.length
             ? ('passing_check' as const)
-            : breaking.length > 0
+            : breaking.length > 0 || linked.some((entry) => entry.outcome === 'inconclusive')
               ? ('ambiguous' as const)
               : ('unrelated_checks' as const);
     const evidenceLevel =
+      input.complete &&
       uniqueBreaking &&
       reproduced.has(finding.id) &&
       (finding.evidenceLevel === 'model_inferred' || finding.evidenceLevel === 'static_tool')
@@ -234,7 +235,7 @@ export function evaluateCargoSemverEvidence(input: {
         : results.some((result) => result.status === 'passing_check')
           ? 'Cargo semver checks passed for linked public items; unrelated checks may also be present.'
           : results.some((result) => result.status === 'ambiguous')
-            ? 'Linked Cargo semver results repeat or conflict; no unique match was made.'
+            ? 'Linked Cargo semver results are ambiguous; no unique match was made.'
             : 'Cargo semver evidence is available, but no linked compatibility failure was found.';
   return { card: message, summary: message, findings: results };
 }

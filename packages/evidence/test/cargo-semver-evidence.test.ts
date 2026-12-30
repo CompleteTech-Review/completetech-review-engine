@@ -66,6 +66,18 @@ describe('Cargo semver evidence', () => {
     ).toBe('runtime_verified');
   });
 
+  it('does not promote a finding from an incomplete snapshot', () => {
+    const result = evaluate({
+      complete: false,
+      independentlyReproducedFindingIds: [finding.id],
+    });
+    expect(result.findings[0]).toEqual({
+      evidenceLevel: 'model_inferred',
+      status: 'incomplete',
+      matches: [{ reportIndex: 0, observationIndex: 0 }],
+    });
+  });
+
   it('classifies passing and unrelated checks without promotion', () => {
     const passed = report(observation('compatible'));
     const other = report({ ...observation('breaking'), publicItem: 'widget::Client::close' });
@@ -84,6 +96,24 @@ describe('Cargo semver evidence', () => {
     expect(result.card).toContain('passed');
   });
 
+  it('classifies duplicate compatible links as passing checks', () => {
+    const result = evaluate({
+      reports: [report(observation('compatible')), report(observation('compatible'))],
+      authorizedLinks: [
+        { findingId: finding.id, reportIndex: 0, observationIndex: 0 },
+        { findingId: finding.id, reportIndex: 1, observationIndex: 0 },
+      ],
+    });
+    expect(result.findings[0]?.status).toBe('passing_check');
+    expect(result.card).toContain('passed');
+  });
+
+  it('classifies linked inconclusive observations as ambiguous', () => {
+    const result = evaluate({ reports: [report(observation('inconclusive'))] });
+    expect(result.findings[0]?.status).toBe('ambiguous');
+    expect(result.card).toContain('ambiguous');
+  });
+
   it('shows duplicate and conflicting linked failures as ambiguous in the card and summary', () => {
     const passing = report(observation('compatible'));
     const duplicate = evaluate({
@@ -95,7 +125,7 @@ describe('Cargo semver evidence', () => {
     });
     expect(duplicate.findings[0]?.status).toBe('ambiguous');
     expect(duplicate.card).toBe(
-      'Linked Cargo semver results repeat or conflict; no unique match was made.',
+      'Linked Cargo semver results are ambiguous; no unique match was made.',
     );
     expect(duplicate.summary).toBe(duplicate.card);
     const result = evaluate({
@@ -108,7 +138,7 @@ describe('Cargo semver evidence', () => {
     expect(result.findings[0]?.status).toBe('ambiguous');
     expect(result.findings[0]?.matches).toEqual([]);
     expect(result.card).toBe(
-      'Linked Cargo semver results repeat or conflict; no unique match was made.',
+      'Linked Cargo semver results are ambiguous; no unique match was made.',
     );
     expect(result.summary).toBe(result.card);
     expect(() =>
