@@ -149,4 +149,104 @@ describe('human workflow gate replay', () => {
       'does not match run and pinned node',
     );
   });
+
+  it('rejects a backwards eligible signal following a denied signal without mutating caller inputs', () => {
+    const ledger = structuredClone(readyLedger);
+    const ledgerBefore = structuredClone(ledger);
+    const deniedSignal = { ...signal, roleCheck: { ...signal.roleCheck, allowed: false } };
+
+    expect(() =>
+      replay(ledger, [{ at: 1000 }, { at: 1050, signal: deniedSignal }, { at: 1049, signal }]),
+    ).toThrow('Observation time precedes previous observation');
+    expect(ledger).toEqual(ledgerBefore);
+  });
+
+  it('rejects decreasing timestamps supplied with a restored pending state without mutating caller inputs', () => {
+    const started = replay();
+    const pendingSnapshot = structuredClone(started.state);
+    const ledger = structuredClone(readyLedger);
+    const snapshotBefore = structuredClone(pendingSnapshot);
+    const ledgerBefore = structuredClone(ledger);
+    const deniedSignal = { ...signal, roleCheck: { ...signal.roleCheck, allowed: false } };
+
+    expect(() =>
+      replay(
+        ledger,
+        [
+          { at: 1060, signal: deniedSignal },
+          { at: 1059, signal },
+        ],
+        pendingSnapshot,
+      ),
+    ).toThrow('Observation time precedes previous observation');
+    expect(pendingSnapshot).toEqual(snapshotBefore);
+    expect(ledger).toEqual(ledgerBefore);
+  });
+
+  it('permits equal-time duplicates in the same batch', () => {
+    const deniedSignal = { ...signal, roleCheck: { ...signal.roleCheck, allowed: false } };
+    const started = replay();
+
+    const deniedThenAllowed = replay(
+      readyLedger,
+      [
+        { at: 1050, signal: deniedSignal },
+        { at: 1050, signal },
+      ],
+      started.state,
+    );
+    expect(deniedThenAllowed.state.status).toBe('completed');
+    expect(deniedThenAllowed.ledger.records).toEqual([
+      ...readyLedger.records,
+      { nodeId: 'approve', status: 'succeeded' },
+    ]);
+
+    const duplicateAuthorized = replay(
+      readyLedger,
+      [
+        { at: 1050, signal },
+        { at: 1050, signal },
+      ],
+      started.state,
+    );
+    expect(duplicateAuthorized.state.status).toBe('completed');
+    expect(duplicateAuthorized.ledger.records).toEqual([
+      ...readyLedger.records,
+      { nodeId: 'approve', status: 'succeeded' },
+    ]);
+  });
+
+  it('keeps deadline precedence at the exact timeout boundary with equal timestamps', () => {
+    const started = replay();
+    const timedOut = replay(
+      readyLedger,
+      [
+        { at: 1100, signal },
+        { at: 1100, signal },
+      ],
+      started.state,
+    );
+    expect(timedOut.state).toMatchObject({ startedAt: 1000, deadline: 1100, status: 'incomplete' });
+    expect(timedOut.ledger.records).toEqual([
+      ...readyLedger.records,
+      { nodeId: 'approve', status: 'failed' },
+    ]);
+    expect(timedOut.graph.prevented).toContain('finish');
+    expect(timedOut.graph.completed).not.toContain('finish');
+  });
+
+  it('supports normal restoration with nondecreasing observations', () => {
+    const started = replay();
+    const restored = replay(
+      readyLedger,
+      [{ at: 1020 }, { at: 1020 }, { at: 1050, signal }],
+      structuredClone(started.state),
+    );
+    expect(restored.state).toMatchObject({ startedAt: 1000, deadline: 1100, status: 'completed' });
+    expect(restored.ledger.records).toEqual([
+      ...readyLedger.records,
+      { nodeId: 'approve', status: 'succeeded' },
+    ]);
+    expect(restored.graph.ready).toContain('finish');
+  });
 });

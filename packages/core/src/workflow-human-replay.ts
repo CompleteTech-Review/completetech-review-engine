@@ -82,8 +82,13 @@ export function replayHumanWorkflowGate(input: HumanWorkflowReplayInput): HumanW
   }
 
   let nextState = state;
+  let lastObservedAt: number | undefined;
   for (const observation of input.observations) {
+    if (lastObservedAt !== undefined && observation.at < lastObservedAt) {
+      throw new Error('Observation time precedes previous observation');
+    }
     nextState = transitionHumanGate(nextState, observation.at, observation.signal);
+    lastObservedAt = observation.at;
   }
 
   let ledger = input.ledger;

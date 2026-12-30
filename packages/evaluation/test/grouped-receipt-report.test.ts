@@ -168,6 +168,67 @@ describe('grouped receipt report', () => {
       costPerPrStatus: 'not_measured',
     });
   });
+  it('refuses non-string reference dimensions even when digests match', () => {
+    const referenceKeys = [
+      'agent',
+      'agentVersion',
+      'preset',
+      'presetVersion',
+      'model',
+      'modelVersion',
+    ] as const;
+    const invalidValues: readonly unknown[] = [1, true, ['v1']];
+
+    for (const key of referenceKeys) {
+      for (const value of invalidValues) {
+        const malformed = {
+          ...config,
+          [key]: value,
+        } as unknown as RecordedEvaluationConfiguration;
+        const r = receipt('20', [result('a', 1, 0, 0)], malformed);
+        expect(() => groupedReceiptReport([entry(r, malformed)])).toThrow(
+          'Invalid receipt binding',
+        );
+      }
+    }
+  });
+  it('accepts numeric-looking string reference dimensions and keeps replay deduplication and weighted counts stable', () => {
+    const numericStrings: RecordedEvaluationConfiguration = {
+      ...config,
+      agent: '101',
+      agentVersion: '1',
+      preset: '202',
+      presetVersion: '2',
+      model: '303',
+      modelVersion: '3',
+    };
+    const first = receipt('21', [result('a', 1, 0, 0)], numericStrings);
+    const second = receipt('22', [result('a', 0, 3, 1), result('b', 0, 1, 0)], numericStrings);
+    const replay = { ...second, replayed: true };
+    const report = groupedReceiptReport([
+      entry(first, numericStrings),
+      entry(second, numericStrings),
+      entry(replay, numericStrings),
+    ]);
+    expect(report.groups).toHaveLength(1);
+    expect(report.groups[0]).toMatchObject({
+      configuration: numericStrings,
+      completedRuns: 2,
+      completedCases: 3,
+      metrics: {
+        truePositives: 1,
+        falsePositives: 4,
+        falseNegatives: 1,
+        precision: 0.2,
+        recall: 0.5,
+        blockingPrecision: 0.2,
+        cleanCases: 1,
+        falseBlocks: 1,
+        falseBlockRate: 1,
+        inlineCommentsPerPr: 5 / 3,
+      },
+    });
+  });
   it('refuses configuration mismatches and conflicting receipts for one run', () => {
     const a = receipt('1', [result('a', 1, 0, 0)]);
     expect(() => groupedReceiptReport([entry(a, { ...config, presetVersion: '2' })])).toThrow();

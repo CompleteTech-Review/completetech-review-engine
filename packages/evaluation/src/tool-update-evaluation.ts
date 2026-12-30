@@ -42,18 +42,30 @@ export interface ToolUpdateResult {
 
 function matchingCaseInventory(baseline: EvaluationReceipt, candidate: EvaluationReceipt): boolean {
   if (baseline.results.length === 0 || candidate.results.length === 0) return false;
-  const cases = new Map<string, { expectedFindings: number; clean: boolean }>();
+  const cases = new Map<
+    string,
+    { caseDigest: string; headDigest: string; expectedFindings: number; clean: boolean }
+  >();
+  const isDigest = (value: unknown): value is string =>
+    typeof value === 'string' && /^[a-fA-F0-9]{64}$/.test(value);
   for (const item of baseline.results) {
     if (
       typeof item.caseId !== 'string' ||
       item.caseId.length === 0 ||
       cases.has(item.caseId) ||
+      !isDigest(item.caseDigest) ||
+      !isDigest(item.headDigest) ||
       !Number.isSafeInteger(item.expectedFindings) ||
       item.expectedFindings < 0 ||
       typeof item.clean !== 'boolean'
     )
       return false;
-    cases.set(item.caseId, { expectedFindings: item.expectedFindings, clean: item.clean });
+    cases.set(item.caseId, {
+      caseDigest: item.caseDigest,
+      headDigest: item.headDigest,
+      expectedFindings: item.expectedFindings,
+      clean: item.clean,
+    });
   }
   if (candidate.results.length !== cases.size) return false;
   const seen = new Set<string>();
@@ -62,9 +74,13 @@ function matchingCaseInventory(baseline: EvaluationReceipt, candidate: Evaluatio
     if (
       !expected ||
       seen.has(item.caseId) ||
+      !isDigest(item.caseDigest) ||
+      !isDigest(item.headDigest) ||
       !Number.isSafeInteger(item.expectedFindings) ||
       item.expectedFindings < 0 ||
       typeof item.clean !== 'boolean' ||
+      item.caseDigest !== expected.caseDigest ||
+      item.headDigest !== expected.headDigest ||
       item.expectedFindings !== expected.expectedFindings ||
       item.clean !== expected.clean
     )
