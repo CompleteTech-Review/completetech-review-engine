@@ -250,7 +250,16 @@ export function detectFeedbackAcceptanceDrops(request: FeedbackAlertRequest): Fe
     }
 
     const candidate = acceptanceDrop(previous, current, affectedFindingIds, options);
-    if (candidate !== null) candidates.push(candidate);
+    if (candidate !== null) {
+      candidates.push(
+        Object.freeze({
+          previous: Object.freeze({ ...candidate.previous }),
+          current: Object.freeze({ ...candidate.current }),
+          drop: candidate.drop,
+          findingIds: Object.freeze([...candidate.findingIds]),
+        }),
+      );
+    }
   }
 
   return Object.freeze({
