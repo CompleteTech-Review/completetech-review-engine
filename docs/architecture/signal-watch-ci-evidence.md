@@ -14,6 +14,16 @@ independently correlated to that finding. Test and runtime sources map to
 snapshot reports no CI evidence in both card and summary; an incomplete one
 reports uncertainty. A nonmatching result is not proof that CI evidence is absent.
 
+The package-private `assessSignalWatchEvidenceForTenant` helper accepts the
+trusted review tenant separately from collected observations. It validates every
+observation's tenant, including records after an initially matching record,
+before removing tenant metadata and delegating to the existing assessment API.
+Synthetic Grafana and Prometheus comparisons demonstrate that otherwise
+identical installation, repository, head and finding values cannot bridge
+tenants. Matching runtime observations still support `runtime_verified`. For an
+incomplete collection with unrelated records, both outputs limit the negative
+claim to the available records.
+
 The caller must independently authorize the scope and current head, verify CI
 origin, tool execution and outcome, establish the finding correlation and know
 whether all relevant CI sources were queried. Report-supplied IDs, outcomes and
