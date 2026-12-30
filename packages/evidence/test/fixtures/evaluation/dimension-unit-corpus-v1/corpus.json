@@ -1,0 +1,377 @@
+{
+  "version": 1,
+  "corpusId": "dimension-unit-corpus-v1",
+  "description": "Synthetic offline replay corpus measuring compareDesignTokenUnits independently of token type changes. Expected labels are hand-authored from the scenarios. Visual rendering and pixel-level claims are outside this replay.",
+  "cases": [
+    {
+      "id": "deep-alias-and-stable-theme",
+      "kind": "change",
+      "description": "A dimension token whose terminal unit changes three aliases away in the light theme, while the same token key stays stable in the dark theme.",
+      "input": {
+        "before": {
+          "themes": [
+            {
+              "name": "light",
+              "file": "tokens/light-before.json",
+              "complete": true,
+              "tokens": [
+                { "key": "space.panel", "alias": "space.section" },
+                { "key": "space.section", "alias": "space.grid" },
+                { "key": "space.grid", "alias": "space.unit" },
+                { "key": "space.unit", "type": "dimension", "unit": "px" }
+              ]
+            },
+            {
+              "name": "dark",
+              "file": "tokens/dark-before.json",
+              "complete": true,
+              "tokens": [
+                { "key": "space.panel", "alias": "space.section" },
+                { "key": "space.section", "alias": "space.grid" },
+                { "key": "space.grid", "alias": "space.unit" },
+                { "key": "space.unit", "type": "dimension", "unit": "px" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "themes": [
+            {
+              "name": "light",
+              "file": "tokens/light-after.json",
+              "complete": true,
+              "tokens": [
+                { "key": "space.panel", "alias": "space.section" },
+                { "key": "space.section", "alias": "space.grid" },
+                { "key": "space.grid", "alias": "space.unit" },
+                { "key": "space.unit", "type": "dimension", "unit": "rem" }
+              ]
+            },
+            {
+              "name": "dark",
+              "file": "tokens/dark-after.json",
+              "complete": true,
+              "tokens": [
+                { "key": "space.panel", "alias": "space.section" },
+                { "key": "space.section", "alias": "space.grid" },
+                { "key": "space.grid", "alias": "space.unit" },
+                { "key": "space.unit", "type": "dimension", "unit": "px" }
+              ]
+            }
+          ]
+        },
+        "usages": [
+          { "theme": "light", "file": "src/panel.css", "line": 12, "key": "space.panel" },
+          { "theme": "dark", "file": "src/panel.css", "line": 12, "key": "space.panel" }
+        ]
+      },
+      "expected": {
+        "changes": [
+          {
+            "code": "dimension-unit-changed",
+            "theme": "light",
+            "file": "src/panel.css",
+            "line": 12,
+            "key": "space.panel",
+            "beforeTheme": "light",
+            "beforeTerminalUnit": "px",
+            "afterTheme": "light",
+            "afterTerminalUnit": "rem"
+          }
+        ],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "theme-rename-explicit-mapping",
+      "kind": "change",
+      "description": "A renamed theme mapped explicitly with afterTheme where the terminal dimension unit changes from px to rem.",
+      "input": {
+        "before": {
+          "themes": [
+            {
+              "name": "classic",
+              "file": "tokens/classic.json",
+              "complete": true,
+              "tokens": [
+                { "key": "space.gutter", "alias": "space.gutter.base" },
+                { "key": "space.gutter.base", "type": "dimension", "unit": "px" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "themes": [
+            {
+              "name": "modern",
+              "file": "tokens/modern.json",
+              "complete": true,
+              "tokens": [
+                { "key": "space.gutter", "alias": "space.gutter.base" },
+                { "key": "space.gutter.base", "type": "dimension", "unit": "rem" }
+              ]
+            }
+          ]
+        },
+        "usages": [
+          {
+            "theme": "classic",
+            "afterTheme": "modern",
+            "file": "src/layout.css",
+            "line": 8,
+            "key": "space.gutter"
+          }
+        ]
+      },
+      "expected": {
+        "changes": [
+          {
+            "code": "dimension-unit-changed",
+            "theme": "classic",
+            "file": "src/layout.css",
+            "line": 8,
+            "key": "space.gutter",
+            "beforeTheme": "classic",
+            "beforeTerminalUnit": "px",
+            "afterTheme": "modern",
+            "afterTerminalUnit": "rem"
+          }
+        ],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "two-distinct-source-usages",
+      "kind": "change",
+      "description": "Two distinct source usages referencing the same aliased dimension token whose terminal unit changes from px to em.",
+      "input": {
+        "before": {
+          "themes": [
+            {
+              "name": "brand",
+              "file": "tokens/brand-before.json",
+              "complete": true,
+              "tokens": [
+                { "key": "radius.dialog", "alias": "radius.base" },
+                { "key": "radius.base", "type": "dimension", "unit": "px" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "themes": [
+            {
+              "name": "brand",
+              "file": "tokens/brand-after.json",
+              "complete": true,
+              "tokens": [
+                { "key": "radius.dialog", "alias": "radius.base" },
+                { "key": "radius.base", "type": "dimension", "unit": "em" }
+              ]
+            }
+          ]
+        },
+        "usages": [
+          { "theme": "brand", "file": "src/card.css", "line": 14, "key": "radius.dialog" },
+          { "theme": "brand", "file": "src/modal.css", "line": 29, "key": "radius.dialog" }
+        ]
+      },
+      "expected": {
+        "changes": [
+          {
+            "code": "dimension-unit-changed",
+            "theme": "brand",
+            "file": "src/card.css",
+            "line": 14,
+            "key": "radius.dialog",
+            "beforeTheme": "brand",
+            "beforeTerminalUnit": "px",
+            "afterTheme": "brand",
+            "afterTerminalUnit": "em"
+          },
+          {
+            "code": "dimension-unit-changed",
+            "theme": "brand",
+            "file": "src/modal.css",
+            "line": 29,
+            "key": "radius.dialog",
+            "beforeTheme": "brand",
+            "beforeTerminalUnit": "px",
+            "afterTheme": "brand",
+            "afterTerminalUnit": "em"
+          }
+        ],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "unit-preserving-retargeting",
+      "kind": "clean",
+      "description": "An alias token retargets to a different terminal key whose dimension unit remains px.",
+      "input": {
+        "before": {
+          "themes": [
+            {
+              "name": "light",
+              "file": "tokens/light-before.json",
+              "complete": true,
+              "tokens": [
+                { "key": "space.card", "alias": "space.legacy" },
+                { "key": "space.legacy", "type": "dimension", "unit": "px" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "themes": [
+            {
+              "name": "light",
+              "file": "tokens/light-after.json",
+              "complete": true,
+              "tokens": [
+                { "key": "space.card", "alias": "space.v2" },
+                { "key": "space.v2", "type": "dimension", "unit": "px" }
+              ]
+            }
+          ]
+        },
+        "usages": [{ "theme": "light", "file": "src/card.css", "line": 6, "key": "space.card" }]
+      },
+      "expected": {
+        "changes": [],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "corrected-revision",
+      "kind": "clean",
+      "description": "A corrected revision where the aliased dimension token resolves to the original rem unit again.",
+      "input": {
+        "before": {
+          "themes": [
+            {
+              "name": "light",
+              "file": "tokens/light-r1.json",
+              "complete": true,
+              "tokens": [
+                { "key": "space.header", "alias": "space.header.base" },
+                { "key": "space.header.base", "type": "dimension", "unit": "rem" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "themes": [
+            {
+              "name": "light",
+              "file": "tokens/light-r3.json",
+              "complete": true,
+              "tokens": [
+                { "key": "space.header", "alias": "space.header.base" },
+                { "key": "space.header.base", "type": "dimension", "unit": "rem" }
+              ]
+            }
+          ]
+        },
+        "usages": [{ "theme": "light", "file": "src/header.css", "line": 4, "key": "space.header" }]
+      },
+      "expected": {
+        "changes": [],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "incomplete-and-unresolved-chains",
+      "kind": "unknown",
+      "description": "Incomplete theme inventory, missing alias target and alias cycle are reported as unresolved rather than clean.",
+      "input": {
+        "before": {
+          "themes": [
+            {
+              "name": "partial",
+              "file": "tokens/partial-before.json",
+              "complete": false,
+              "tokens": [{ "key": "space.maybe", "type": "dimension", "unit": "px" }]
+            },
+            {
+              "name": "light",
+              "file": "tokens/light-before.json",
+              "complete": true,
+              "tokens": [
+                { "key": "space.broken", "type": "dimension", "unit": "px" },
+                { "key": "space.loop", "type": "dimension", "unit": "px" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "themes": [
+            {
+              "name": "partial",
+              "file": "tokens/partial-after.json",
+              "complete": false,
+              "tokens": [{ "key": "space.maybe", "type": "dimension", "unit": "rem" }]
+            },
+            {
+              "name": "light",
+              "file": "tokens/light-after.json",
+              "complete": true,
+              "tokens": [
+                { "key": "space.broken", "alias": "space.step" },
+                { "key": "space.step", "alias": "space.missing" },
+                { "key": "space.loop", "alias": "space.loopB" },
+                { "key": "space.loopB", "alias": "space.loop" }
+              ]
+            }
+          ]
+        },
+        "usages": [
+          { "theme": "partial", "file": "src/sidebar.css", "line": 3, "key": "space.maybe" },
+          { "theme": "light", "file": "src/footer.css", "line": 10, "key": "space.broken" },
+          { "theme": "light", "file": "src/drawer.css", "line": 18, "key": "space.loop" }
+        ]
+      },
+      "expected": {
+        "changes": [],
+        "unresolved": [
+          {
+            "code": "incomplete-theme",
+            "side": "before",
+            "theme": "partial",
+            "file": "src/sidebar.css",
+            "line": 3,
+            "key": "space.maybe",
+            "reference": "space.maybe"
+          },
+          {
+            "code": "incomplete-theme",
+            "side": "after",
+            "theme": "partial",
+            "file": "src/sidebar.css",
+            "line": 3,
+            "key": "space.maybe",
+            "reference": "space.maybe"
+          },
+          {
+            "code": "missing-reference",
+            "side": "after",
+            "theme": "light",
+            "file": "src/footer.css",
+            "line": 10,
+            "key": "space.broken",
+            "reference": "space.missing"
+          },
+          {
+            "code": "alias-cycle",
+            "side": "after",
+            "theme": "light",
+            "file": "src/drawer.css",
+            "line": 18,
+            "key": "space.loop",
+            "reference": "space.loop"
+          }
+        ]
+      }
+    }
+  ]
+}
