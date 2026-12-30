@@ -89,6 +89,9 @@ def _rest_pages(reader: Callable, path: str) -> list:
 def _normalize_issue(raw: Any, number: int, repository: dict) -> dict:
     if not isinstance(raw, dict) or raw.get("number") != number:
         raise SnapshotUnavailable("REST issue identity does not match requested issue")
+    node_id = raw.get("node_id")
+    if not isinstance(node_id, str) or not node_id.strip():
+        raise SnapshotUnavailable("REST issue has no valid node identity")
     repo = raw.get("repository") or {}
     owner = repo.get("owner") or {}
     if repo.get("id") != repository.get("id") or owner.get("login") != repository.get("owner") or repo.get("name") != repository.get("name"):
@@ -101,7 +104,7 @@ def _normalize_issue(raw: Any, number: int, repository: dict) -> dict:
     if not isinstance(labels, list):
         raise SnapshotUnavailable("REST issue labels are malformed")
     return {
-        "number": number, "node_id": raw.get("node_id"), "state": raw.get("state"),
+        "number": number, "node_id": node_id, "state": raw.get("state"),
         "title": raw.get("title"), "body": raw.get("body"),
         "labels": sorted(label["name"] for label in labels if isinstance(label, dict) and isinstance(label.get("name"), str)),
         "milestone": milestone.get("title") if isinstance(milestone, dict) else None,
@@ -140,9 +143,14 @@ def _project(reader: Callable, config: dict, repository: dict, target_number: in
         if board_identity is not None and identity != board_identity:
             raise SnapshotUnavailable("Project identity changed during pagination")
         board_identity = identity
-        field_page = board.get("fields") or {}
+        field_page = board.get("fields")
+        if not isinstance(field_page, dict):
+            raise SnapshotUnavailable("Project fields response is malformed")
         if fields is None:
-            if (field_page.get("pageInfo") or {}).get("hasNextPage"):
+            field_info = field_page.get("pageInfo")
+            if not isinstance(field_info, dict) or not isinstance(field_info.get("hasNextPage"), bool):
+                raise SnapshotUnavailable("Project field pagination metadata is malformed")
+            if field_info["hasNextPage"]:
                 raise SnapshotUnavailable("Project field pagination is incomplete")
             fields = {}
             for field in field_page.get("nodes") or []:
@@ -154,13 +162,17 @@ def _project(reader: Callable, config: dict, repository: dict, target_number: in
                         "type": "single_select" if field.get("__typename") == "ProjectV2SingleSelectField" else "text",
                         **({"options": field.get("options") or []} if field.get("__typename") == "ProjectV2SingleSelectField" else {}),
                     }
-        page = board.get("items") or {}
+        page = board.get("items")
+        if not isinstance(page, dict):
+            raise SnapshotUnavailable("Project items response is malformed")
         for row in page.get("nodes") or []:
             if not isinstance(row, dict):
                 raise SnapshotUnavailable("Project item page contains malformed item")
             items.append(row)
-        info = page.get("pageInfo") or {}
-        if not info.get("hasNextPage"):
+        info = page.get("pageInfo")
+        if not isinstance(info, dict) or not isinstance(info.get("hasNextPage"), bool):
+            raise SnapshotUnavailable("Project item pagination metadata is malformed")
+        if not info["hasNextPage"]:
             break
         next_cursor = info.get("endCursor")
         if not isinstance(next_cursor, str) or not next_cursor or next_cursor == cursor:
@@ -183,9 +195,13 @@ def _project(reader: Callable, config: dict, repository: dict, target_number: in
             or content_repo.get("nameWithOwner") != name_with_owner
         ):
             raise SnapshotUnavailable("Project contains an issue from a different repository")
-        values = row.get("fieldValues") or {}
-        value_info = values.get("pageInfo") or {}
-        if value_info.get("hasNextPage"):
+        values = row.get("fieldValues")
+        if not isinstance(values, dict):
+            raise SnapshotUnavailable("Project field values response is malformed")
+        value_info = values.get("pageInfo")
+        if not isinstance(value_info, dict) or not isinstance(value_info.get("hasNextPage"), bool):
+            raise SnapshotUnavailable("Project field value pagination metadata is malformed")
+        if value_info["hasNextPage"]:
             raise SnapshotUnavailable("Project field value pagination is incomplete")
         mapped = {}
         for value in values.get("nodes") or []:
@@ -198,7 +214,10 @@ def _project(reader: Callable, config: dict, repository: dict, target_number: in
         normalized = {"id": row.get("id"), "number": content.get("number"), "fields": mapped}
         normalized_items.append(normalized)
         if content.get("number") == target_number:
-            if content.get("id") != target_node_id:
+            content_id = content.get("id")
+            if not isinstance(content_id, str) or not content_id.strip():
+                raise SnapshotUnavailable("Project item has no valid issue node identity")
+            if content_id != target_node_id:
                 raise SnapshotUnavailable("Project item issue identity does not match current REST issue")
             matches.append(normalized)
     if len(matches) != 1:

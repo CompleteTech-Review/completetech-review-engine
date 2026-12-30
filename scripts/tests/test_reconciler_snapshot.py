@@ -101,6 +101,65 @@ class ReconcilerSnapshotTests(unittest.TestCase):
                 self.assertIsNone(result["snapshot"])
                 self.assertIn("repository", result["reason"])
 
+    def test_project_pagination_requires_boolean_has_next_page_everywhere(self):
+        for location in ("fields", "items", "fieldValues"):
+            for invalid in ("omitted", None, "false", 0):
+                with self.subTest(location=location, invalid=invalid):
+                    gh = FakeGitHub()
+                    original = gh.graphql
+
+                    def malformed_pagination(query, variables):
+                        result = original(query, variables)
+                        board = result["data"]["organization"]["projectV2"]
+                        page = board["items"] if location == "fieldValues" else board[location]
+                        if location == "fieldValues":
+                            page = page["nodes"][0]["fieldValues"]
+                        if invalid == "omitted":
+                            page.pop("pageInfo", None)
+                        elif invalid is None:
+                            page["pageInfo"] = None
+                        else:
+                            page["pageInfo"]["hasNextPage"] = invalid
+                        return result
+
+                    gh.graphql = malformed_pagination
+                    result = read_snapshot(**gh.args())
+                    self.assertFalse(result["available"])
+                    self.assertIsNone(result["snapshot"])
+                    self.assertIn("pagination", result["reason"].lower())
+
+    def test_issue_and_project_issue_node_ids_must_be_nonempty_strings(self):
+        for invalid in ("omitted", None, "", "  ", 17):
+            with self.subTest(source="REST", node_id=invalid):
+                gh = FakeGitHub()
+                if invalid == "omitted":
+                    del gh.issues[10]["node_id"]
+                else:
+                    gh.issues[10]["node_id"] = invalid
+                result = read_snapshot(**gh.args())
+                self.assertFalse(result["available"])
+                self.assertIsNone(result["snapshot"])
+                self.assertIn("node identity", result["reason"])
+
+            with self.subTest(source="Project", node_id=invalid):
+                gh = FakeGitHub()
+                original = gh.graphql
+
+                def malformed_content_id(query, variables):
+                    result = original(query, variables)
+                    content = result["data"]["organization"]["projectV2"]["items"]["nodes"][0]["content"]
+                    if invalid == "omitted":
+                        del content["id"]
+                    else:
+                        content["id"] = invalid
+                    return result
+
+                gh.graphql = malformed_content_id
+                result = read_snapshot(**gh.args())
+                self.assertFalse(result["available"])
+                self.assertIsNone(result["snapshot"])
+                self.assertIn("node identity", result["reason"])
+
     def test_project_field_value_query_preserves_field_names(self):
         gh = FakeGitHub()
         original = gh.graphql
