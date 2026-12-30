@@ -46,6 +46,7 @@ export async function executeWorkflowModelStep(
   input: WorkflowModelStepInput,
   execute: SyntheticTurnExecutor,
 ) {
+  const signal = input.signal;
   const started = Date.now();
   const parsed = WorkflowNodeSchema.parse(input.node);
   if (parsed.type !== 'model_turn') throw new Error('invalid_node');
@@ -58,7 +59,7 @@ export async function executeWorkflowModelStep(
   };
   if (!Number.isSafeInteger(input.deadline)) throw new Error('invalid_deadline');
   const deadline = Math.min(input.deadline, started + config.timeoutMs);
-  if (input.signal?.aborted) throw new Error('cancelled');
+  if (signal?.aborted) throw new Error('cancelled');
   if (Date.now() >= deadline) throw new Error('deadline_exceeded');
   const common = {
     binding,
@@ -72,7 +73,7 @@ export async function executeWorkflowModelStep(
       ? { ...common, mode: 'fresh' }
       : { ...common, mode: 'continued', prior: input.prior },
   );
-  if (input.signal?.aborted) throw new Error('cancelled');
+  if (signal?.aborted) throw new Error('cancelled');
   if (Date.now() >= deadline) throw new Error('deadline_exceeded');
 
   const controller = new AbortController();
@@ -84,7 +85,7 @@ export async function executeWorkflowModelStep(
         controller.abort();
         reject(new Error('cancelled'));
       };
-      input.signal?.addEventListener('abort', onAbort, { once: true });
+      signal?.addEventListener('abort', onAbort, { once: true });
       timer = setTimeout(
         () => {
           controller.abort();
@@ -92,7 +93,7 @@ export async function executeWorkflowModelStep(
         },
         Math.max(0, deadline - Date.now()),
       );
-      if (input.signal?.aborted) onAbort();
+      if (signal?.aborted) onAbort();
     });
     const request: SyntheticTurnRequest = Object.freeze({
       binding: Object.freeze({ ...binding }),
@@ -112,7 +113,7 @@ export async function executeWorkflowModelStep(
       }),
       cancellation,
     ]);
-    if (input.signal?.aborted) throw new Error('cancelled');
+    if (signal?.aborted) throw new Error('cancelled');
     if (Date.now() >= deadline) {
       controller.abort();
       throw new Error('deadline_exceeded');
@@ -131,7 +132,7 @@ export async function executeWorkflowModelStep(
       Buffer.byteLength(result.output) > 8_388_608
     )
       throw new Error('invalid_result');
-    if (input.signal?.aborted) throw new Error('cancelled');
+    if (signal?.aborted) throw new Error('cancelled');
     if (Date.now() >= deadline) {
       controller.abort();
       throw new Error('deadline_exceeded');
@@ -147,6 +148,6 @@ export async function executeWorkflowModelStep(
   } finally {
     if (Date.now() >= deadline) controller.abort();
     if (timer !== undefined) clearTimeout(timer);
-    if (onAbort) input.signal?.removeEventListener('abort', onAbort);
+    if (onAbort) signal?.removeEventListener('abort', onAbort);
   }
 }
