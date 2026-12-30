@@ -13,8 +13,18 @@ export interface EslintCleanCodeDeltaInput {
   /** Each selection is made from trusted snapshot identity and references. */
   readonly beforeConfiguration: ToolConfigSelectionInput;
   readonly afterConfiguration: ToolConfigSelectionInput;
-  readonly before: { readonly report: Uint8Array; readonly provenance: TrustedToolProvenance };
-  readonly after: { readonly report: Uint8Array; readonly provenance: TrustedToolProvenance };
+  readonly before: {
+    readonly report: Uint8Array;
+    readonly provenance: TrustedToolProvenance;
+    /** Trusted checkout root for absolute paths in this report. */
+    readonly repositoryRoot?: string;
+  };
+  readonly after: {
+    readonly report: Uint8Array;
+    readonly provenance: TrustedToolProvenance;
+    /** Trusted checkout root for absolute paths in this report. */
+    readonly repositoryRoot?: string;
+  };
   /** Head-side files whose diagnostics are in scope for this comparison. */
   readonly changedFiles: readonly ChangedFile[];
   /** Root used to make absolute ESLint report paths repository relative. */
@@ -86,11 +96,18 @@ export function compareEslintCleanCodeDelta(
     try {
       const report = input[side];
       return {
-        results: normalizeToolJson(report.report, report.provenance, [], {
-          format: 'eslint-json',
-          origin: 'caller_claimed',
-          ...(input.repositoryRoot === undefined ? {} : { repositoryRoot: input.repositoryRoot }),
-        }).results,
+        results: normalizeToolJson(
+          report.report,
+          report.provenance,
+          side === 'after' ? input.changedFiles : [],
+          {
+            format: 'eslint-json',
+            origin: 'caller_claimed',
+            ...((report.repositoryRoot ?? input.repositoryRoot) === undefined
+              ? {}
+              : { repositoryRoot: report.repositoryRoot ?? input.repositoryRoot }),
+          },
+        ).results,
         error: null,
       };
     } catch (error) {
@@ -112,10 +129,17 @@ export function compareEslintCleanCodeDelta(
   }> = [];
   const scopedBefore = before.results.filter((result) => changedPaths.has(result.path));
   const scopedAfter = after.results.filter((result) => changedPaths.has(result.path));
+  const beforeParseErrorPaths = new Set(
+    scopedBefore.filter((result) => result.status === 'error').map((result) => result.path),
+  );
   const existing: NormalizedJsonResult[] = [];
   const newlyObserved: NormalizedJsonResult[] = [];
   const consumed = new Set<number>();
   for (const current of scopedAfter) {
+    if (beforeParseErrorPaths.has(current.path)) {
+      uncertain.push({ side: 'after', reason: 'before_parse_error', result: current });
+      continue;
+    }
     if (current.status === 'error' || current.startLine === null || current.ruleId === null) {
       uncertain.push({
         side: 'after',

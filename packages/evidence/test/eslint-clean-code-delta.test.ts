@@ -61,6 +61,24 @@ describe('offline CleanCode ESLint delta', () => {
     });
   });
 
+  it('normalizes each report against its own trusted checkout root', () => {
+    const beforeRoot = '/work/base';
+    const afterRoot = '/work/head';
+    const absolute = (root: string, line: number) =>
+      Buffer.from(
+        JSON.stringify([
+          { ...file([{ ruleId: 'no-debugger', line }]), filePath: `${root}/src/a.ts` },
+        ]),
+      );
+    const result = compareEslintCleanCodeDelta(
+      input([{ ruleId: 'no-debugger', line: 10 }], [{ ruleId: 'no-debugger', line: 11 }], {
+        before: { report: absolute(beforeRoot, 10), provenance, repositoryRoot: beforeRoot },
+        after: { report: absolute(afterRoot, 11), provenance, repositoryRoot: afterRoot },
+      }),
+    );
+    expect(result).toMatchObject({ status: 'compared', existing: [{ path: 'src/a.ts' }] });
+  });
+
   it('makes reports with absolute paths unavailable when no repository root is supplied', () => {
     const absoluteReport = readFileSync(
       new URL('./fixtures/eslint-10.15.0-suppressed.json', import.meta.url),
@@ -81,9 +99,38 @@ describe('offline CleanCode ESLint delta', () => {
     );
     expect(result).toMatchObject({
       status: 'compared',
-      existing: [{ ruleId: 'no-debugger', startLine: 11 }],
+      existing: [{ ruleId: 'no-debugger', startLine: 11, change: 'changed_line' }],
       newlyObserved: [],
       uncertain: [],
+    });
+  });
+
+  it('keeps after diagnostics uncertain when the before file has a fatal parse error', () => {
+    const beforeParseError = Buffer.from(
+      JSON.stringify([
+        {
+          filePath: 'src/a.ts',
+          messages: [
+            { ruleId: null, severity: 2, message: 'Parsing error', line: 10, fatal: true },
+          ],
+          errorCount: 1,
+          warningCount: 0,
+          fatalErrorCount: 1,
+        },
+      ]),
+    );
+    const result = compareEslintCleanCodeDelta(
+      input([], [{ ruleId: 'no-debugger', line: 11 }], {
+        before: { report: beforeParseError, provenance },
+      }),
+    );
+    expect(result).toMatchObject({
+      status: 'compared',
+      newlyObserved: [],
+      uncertain: [
+        { side: 'after', reason: 'before_parse_error', result: { ruleId: 'no-debugger' } },
+        { side: 'before', reason: 'parse_error' },
+      ],
     });
   });
 
