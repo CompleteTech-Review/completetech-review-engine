@@ -230,4 +230,83 @@ describe('admitted suggestion preview', () => {
       ),
     ).rejects.toThrow();
   });
+
+  it.each(['admission IDs', 'document bytes with a recomputed hash'] as const)(
+    'rejects an aliased read that mutates the first observation: %s',
+    async (mutation) => {
+      const shared = admitted();
+      const mutable = shared as unknown as {
+        binding: { snapshotId: string };
+        capture: { snapshotId: string; document: string; contentHash: string };
+      };
+      const reader = {
+        read: vi
+          .fn()
+          .mockResolvedValueOnce(shared)
+          .mockImplementationOnce(async () => {
+            if (mutation === 'admission IDs') {
+              mutable.binding.snapshotId = '44444444-4444-4444-4444-444444444444';
+              mutable.capture.snapshotId = mutable.binding.snapshotId;
+            } else {
+              const document = JSON.parse(mutable.capture.document) as Record<string, unknown>;
+              document.diff = 'changed document bytes';
+              mutable.capture.document = JSON.stringify(document);
+              mutable.capture.contentHash = sha256(mutable.capture.document);
+            }
+            return shared;
+          }),
+        close: vi.fn(async () => {}),
+      } as unknown as AdmittedCaptureReader;
+
+      await expect(previewAdmittedSuggestions(reader, request, review, [], [])).rejects.toThrow();
+      expect(reader.read).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('keeps the request and reviewed identity captured before either read', async () => {
+    const mutableRequest = { ...request };
+    const mutableReview = { ...review };
+    const reader = {
+      read: vi
+        .fn()
+        .mockResolvedValueOnce(admitted())
+        .mockImplementationOnce(async () => {
+          mutableRequest.expectedHeadSha = 'c'.repeat(40);
+          mutableRequest.expectedRepository = 'other/repo';
+          mutableReview.headSha = 'c'.repeat(40);
+          mutableReview.repository = 'other/repo';
+          return admitted();
+        }),
+      close: vi.fn(async () => {}),
+    } as unknown as AdmittedCaptureReader;
+
+    const payload = await previewAdmittedSuggestions(reader, mutableRequest, mutableReview, [], []);
+    expect(payload.review.commit_id).toBe(head);
+    expect(payload.writes).toEqual([]);
+  });
+
+  it('rejects cancellation after the second read and returns no payload', async () => {
+    const controller = new AbortController();
+    let reads = 0;
+    const reader = {
+      read: vi.fn().mockImplementation(async () => {
+        reads += 1;
+        if (reads === 2) controller.abort();
+        return admitted();
+      }),
+      close: vi.fn(async () => {}),
+    } as unknown as AdmittedCaptureReader;
+    await expect(
+      previewAdmittedSuggestions(reader, request, review, [], [], controller.signal),
+    ).rejects.toThrow();
+    expect(reader.read).toHaveBeenCalledTimes(2);
+  });
+
+  it('accepts equivalent reads allocated separately and keeps the original commit', async () => {
+    const reader = fakeReader(admitted);
+    const payload = await previewAdmittedSuggestions(reader, request, review, [], []);
+    expect(payload.review.commit_id).toBe(head);
+    expect(payload.writes).toEqual([]);
+    expect(reader.read).toHaveBeenCalledTimes(2);
+  });
 });
