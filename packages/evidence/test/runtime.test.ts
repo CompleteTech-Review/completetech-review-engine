@@ -13,7 +13,12 @@ import {
 import { normalizeSarif, SARIF_MAX_BYTES } from '../src/sarif.js';
 import { selectIngest, selectedReport } from '../src/ingest-selection.js';
 import { runThreatPack } from '../src/threat-pack.js';
-import { runToolPackReport, ToolPackRunnerError } from '../src/tool-pack-runner.js';
+import { runSupplySnapshotBundle } from '../src/supply-snapshot.js';
+import {
+  runToolPackReport,
+  ToolPackRunnerError,
+  type ToolPackPorts,
+} from '../src/tool-pack-runner.js';
 
 type MetadataStore = EvidenceRuntimeOptions['metadata'];
 type Binding = Parameters<MetadataStore['find']>[0];
@@ -1465,6 +1470,228 @@ describe('threat pack roundtrip through encrypted evidence runtime', () => {
       });
     } finally {
       plaintext.fill(0);
+    }
+  });
+});
+
+describe('SupplyShield bundle roundtrip through encrypted evidence runtime', () => {
+  const syntheticSupplySarif = (toolId: string, version: string, ruleId: string, message: string) =>
+    Buffer.from(
+      JSON.stringify({
+        version: '2.1.0',
+        runs: [
+          {
+            tool: { driver: { name: toolId, version } },
+            results: [
+              {
+                ruleId,
+                level: 'warning',
+                message: { text: message },
+                locations: [
+                  {
+                    physicalLocation: {
+                      artifactLocation: { uri: 'src/supply.ts' },
+                      region: { startLine: 3 },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+  const snapshot = {
+    tenantId: binding.tenantId,
+    reviewRunId: binding.reviewRunId,
+    headSha: binding.headSha,
+    snapshotId: '44444444-4444-4444-8444-444444444444',
+    contentHash: 'b'.repeat(64),
+  };
+  const scannerBindings = {
+    'osv-scanner': { ...binding, artifactId: '55555555-5555-4555-8555-555555555555' },
+    'trivy-filesystem': { ...binding, artifactId: '66666666-6666-4666-8666-666666666666' },
+  };
+
+  function makeSupplyRequest(ingest: ToolPackPorts['ingest']) {
+    const request = {
+      reports: {
+        pack: {
+          schemaVersion: 1 as const,
+          tools: {
+            'osv-scanner': { version: '1.2.3', normalizer: 'sarif' as const },
+            'trivy-filesystem': { version: '4.5.6', normalizer: 'sarif' as const },
+          },
+        },
+        snapshot: { ...snapshot },
+        expiresAt,
+        changedFiles: [],
+        tools: [
+          {
+            toolId: 'osv-scanner',
+            version: '1.2.3',
+            configurationRef: 'osv-config-v1',
+            binding: { ...scannerBindings['osv-scanner'] },
+          },
+          {
+            toolId: 'trivy-filesystem',
+            version: '4.5.6',
+            configurationRef: 'trivy-config-v1',
+            binding: { ...scannerBindings['trivy-filesystem'] },
+          },
+        ],
+      },
+      sbom: {
+        binding: { ...binding, artifactId: '77777777-7777-4777-8777-777777777777' },
+        snapshot: { ...snapshot },
+        tool: 'syft' as const,
+        version: '1.9.0',
+        configurationRef: 'syft-config-v1',
+      },
+    };
+    const reports: Record<string, Buffer> = {
+      'osv-scanner': syntheticSupplySarif(
+        'osv-scanner',
+        '1.2.3',
+        'OSV001',
+        'Synthetic OSV result.',
+      ),
+      'trivy-filesystem': syntheticSupplySarif(
+        'trivy-filesystem',
+        '4.5.6',
+        'TRIVY001',
+        'Synthetic Trivy result.',
+      ),
+    };
+    const execute = vi.fn(async (input: { toolId: string }) => ({
+      status: 'succeeded' as const,
+      report: reports[input.toolId]!,
+    }));
+    const sbomBytes = Buffer.from('{"bomFormat":"CycloneDX","components":[]}');
+    const storedSboms: Array<{ bytes: Buffer; sha256: string }> = [];
+    const executeSbom = vi.fn(async (input: { identity: typeof request.sbom }) => ({
+      status: 'succeeded' as const,
+      identity: input.identity,
+      bytes: sbomBytes,
+    }));
+    const storeSbom = vi.fn(
+      async (input: { identity: typeof request.sbom; bytes: Uint8Array; sha256: string }) => {
+        storedSboms.push({ bytes: Buffer.from(input.bytes), sha256: input.sha256 });
+        return {
+          status: 'stored' as const,
+          identity: input.identity,
+          sha256: input.sha256,
+          byteLength: input.bytes.byteLength,
+        };
+      },
+    );
+    return {
+      request,
+      reports,
+      execute,
+      executeSbom,
+      storeSbom,
+      storedSboms,
+      ports: {
+        reports: { execute, ingest },
+        sbom: { execute: executeSbom, store: storeSbom },
+      },
+    };
+  }
+
+  it('stores distinct scanner evidence through the runtime, replays it, and acknowledges retained SBOM bytes', async () => {
+    const state = harness();
+    const s = makeSupplyRequest(state.runtime.ingest);
+    const result = await runSupplySnapshotBundle(s.request, s.ports);
+    expect(result.reports.map((item) => item.status)).toEqual(['succeeded', 'succeeded']);
+    expect(result.sbom).toMatchObject({ status: 'stored', receipt: { status: 'stored' } });
+    expect(s.storedSboms).toHaveLength(1);
+    expect(s.storedSboms[0]!.bytes).toEqual(
+      Buffer.from('{"bomFormat":"CycloneDX","components":[]}'),
+    );
+    expect(s.storedSboms[0]!.sha256).toBe(digest(s.storedSboms[0]!.bytes));
+    expect(state.objects.size).toBe(2);
+    expect(state.keyService.generate).toHaveBeenCalledTimes(2);
+
+    const expected = [
+      ['osv-scanner', '1.2.3', 'osv-config-v1', 'OSV001'],
+      ['trivy-filesystem', '4.5.6', 'trivy-config-v1', 'TRIVY001'],
+    ] as const;
+    for (const [toolId, version, configurationRef, ruleId] of expected) {
+      const toolBinding = scannerBindings[toolId];
+      const url = await state.runtime.issueDownload(toolBinding);
+      const plaintext = await state.runtime.download(url, toolBinding);
+      try {
+        expect(JSON.parse(Buffer.from(plaintext).toString())).toMatchObject({
+          source: 'static_tool',
+          evidenceLevel: 'static_tool',
+          tier: 0,
+          tool: { name: toolId, version },
+          toolPack: { toolId, version, normalizer: 'sarif', configurationRef, snapshot },
+          results: [{ ruleId }],
+        });
+      } finally {
+        plaintext.fill(0);
+      }
+    }
+
+    const firstStored = new Map(state.objects);
+    const replay = await runSupplySnapshotBundle(s.request, s.ports);
+    expect(replay.reports).toEqual(result.reports);
+    expect(replay.sbom.status).toBe('stored');
+    expect(state.keyService.generate).toHaveBeenCalledTimes(2);
+    expect(state.objects).toEqual(firstStored);
+  });
+
+  it('keeps the healthy scanner downloadable when its sibling report is malformed on fresh bindings', async () => {
+    const state = harness();
+    const s = makeSupplyRequest(state.runtime.ingest);
+    s.request.reports.tools[0]!.binding.artifactId = '88888888-8888-4888-8888-888888888888';
+    s.request.reports.tools[1]!.binding.artifactId = '99999999-9999-4999-8999-999999999999';
+    s.request.sbom.binding.artifactId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    s.execute.mockImplementation(async (input) => ({
+      status: 'succeeded' as const,
+      report: input.toolId === 'osv-scanner' ? Buffer.from('{malformed') : s.reports[input.toolId]!,
+    }));
+    const result = await runSupplySnapshotBundle(s.request, s.ports);
+    expect(result.reports).toMatchObject([
+      { toolId: 'osv-scanner', status: 'failed', reason: 'ingestion_failed' },
+      { toolId: 'trivy-filesystem', status: 'succeeded' },
+    ]);
+    await expect(
+      state.runtime.issueDownload(s.request.reports.tools[0]!.binding),
+    ).rejects.toMatchObject({
+      reason: 'denied',
+    });
+    const trivyBinding = s.request.reports.tools[1]!.binding;
+    const url = await state.runtime.issueDownload(trivyBinding);
+    const plaintext = await state.runtime.download(url, trivyBinding);
+    try {
+      expect(JSON.parse(Buffer.from(plaintext).toString())).toMatchObject({
+        tool: { name: 'trivy-filesystem', version: '4.5.6' },
+        evidenceLevel: 'static_tool',
+        toolPack: { configurationRef: 'trivy-config-v1', snapshot },
+      });
+    } finally {
+      plaintext.fill(0);
+    }
+  });
+
+  it('reports an SBOM storage mismatch independently of successful scanner evidence', async () => {
+    const state = harness();
+    const s = makeSupplyRequest(state.runtime.ingest);
+    s.storeSbom.mockImplementation(async (input) => ({
+      status: 'stored' as const,
+      identity: input.identity,
+      sha256: '0'.repeat(64),
+      byteLength: input.bytes.byteLength,
+    }));
+    const result = await runSupplySnapshotBundle(s.request, s.ports);
+    expect(result.reports.map((item) => item.status)).toEqual(['succeeded', 'succeeded']);
+    expect(result.sbom).toEqual({ status: 'failed', reason: 'storage_mismatch' });
+    for (const toolBinding of Object.values(scannerBindings)) {
+      const url = await state.runtime.issueDownload(toolBinding);
+      await expect(state.runtime.download(url, toolBinding)).resolves.toBeInstanceOf(Uint8Array);
     }
   });
 });

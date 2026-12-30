@@ -56,6 +56,12 @@ function validatePolicy(policy: RegressionPolicy): RegressionPolicy {
   return Object.freeze(copy);
 }
 
+const SHA256 = /^[0-9a-f]{64}$/;
+
+function isDigest(value: unknown): value is string {
+  return typeof value === 'string' && SHA256.test(value);
+}
+
 /** Offline per-identity comparison of trusted recorded receipts; no inference is run. */
 export function receiptRegressionReport(
   roster: readonly ReceiptRegressionPair[],
@@ -100,6 +106,10 @@ export function receiptRegressionReport(
           );
           return (
             candidateCase !== undefined &&
+            isDigest(baselineCase.caseDigest) &&
+            isDigest(baselineCase.headDigest) &&
+            candidateCase.caseDigest === baselineCase.caseDigest &&
+            candidateCase.headDigest === baselineCase.headDigest &&
             candidateCase.expectedFindings === baselineCase.expectedFindings &&
             candidateCase.clean === baselineCase.clean
           );
