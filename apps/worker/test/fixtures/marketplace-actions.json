@@ -1,0 +1,127 @@
+{
+  "synthetic": true,
+  "notice": "Synthetic normalized observations for offline replay tests. Not GitHub Marketplace wire payloads, real endpoints, or real catalog values.",
+  "scope": {
+    "subscriptionId": "synthetic-sub-001",
+    "tenantId": "synthetic-tenant-001",
+    "billingAccountId": "synthetic-billing-001"
+  },
+  "decoySubscription": {
+    "subscriptionId": "synthetic-sub-002",
+    "tenantId": "synthetic-tenant-002",
+    "billingAccountId": "synthetic-billing-002",
+    "plan": "pro",
+    "status": "active",
+    "scheduled": null
+  },
+  "planMappings": {
+    "synthetic-plan-pro": "pro",
+    "synthetic-plan-starter": "starter"
+  },
+  "steps": [
+    {
+      "id": "purchase",
+      "expectedOperation": "set",
+      "observation": {
+        "action": "purchased",
+        "deliveryId": "synthetic-delivery-01",
+        "subscriptionId": "synthetic-sub-001",
+        "effectiveAt": 1893456000000,
+        "planId": "synthetic-plan-pro"
+      },
+      "expectedRemote": {
+        "subscriptionId": "synthetic-sub-001",
+        "tenantId": "synthetic-tenant-001",
+        "billingAccountId": "synthetic-billing-001",
+        "plan": "pro",
+        "status": "active",
+        "scheduled": null
+      }
+    },
+    {
+      "id": "pending_downgrade",
+      "expectedOperation": "schedule",
+      "observation": {
+        "action": "pending_change",
+        "deliveryId": "synthetic-delivery-02",
+        "subscriptionId": "synthetic-sub-001",
+        "effectiveAt": 1896134400000,
+        "planId": "synthetic-plan-starter",
+        "changeId": "synthetic-change-01"
+      },
+      "expectedRemote": {
+        "subscriptionId": "synthetic-sub-001",
+        "tenantId": "synthetic-tenant-001",
+        "billingAccountId": "synthetic-billing-001",
+        "plan": "pro",
+        "status": "active",
+        "scheduled": {
+          "kind": "plan",
+          "plan": "starter",
+          "effectiveAt": 1896134400000
+        }
+      }
+    },
+    {
+      "id": "cancel_pending_downgrade",
+      "expectedOperation": "cancel_schedule",
+      "observation": {
+        "action": "pending_change_cancelled",
+        "deliveryId": "synthetic-delivery-03",
+        "subscriptionId": "synthetic-sub-001",
+        "changeId": "synthetic-change-01"
+      },
+      "expectedRemote": {
+        "subscriptionId": "synthetic-sub-001",
+        "tenantId": "synthetic-tenant-001",
+        "billingAccountId": "synthetic-billing-001",
+        "plan": "pro",
+        "status": "active",
+        "scheduled": null
+      }
+    },
+    {
+      "id": "effective_plan_change",
+      "expectedOperation": "set",
+      "observation": {
+        "action": "changed",
+        "deliveryId": "synthetic-delivery-04",
+        "subscriptionId": "synthetic-sub-001",
+        "effectiveAt": 1896134400000,
+        "planId": "synthetic-plan-starter"
+      },
+      "expectedRemote": {
+        "subscriptionId": "synthetic-sub-001",
+        "tenantId": "synthetic-tenant-001",
+        "billingAccountId": "synthetic-billing-001",
+        "plan": "starter",
+        "status": "active",
+        "scheduled": null
+      }
+    },
+    {
+      "id": "cancellation",
+      "expectedOperation": "end",
+      "observation": {
+        "action": "cancelled",
+        "deliveryId": "synthetic-delivery-05",
+        "subscriptionId": "synthetic-sub-001",
+        "effectiveAt": 1898553600000
+      },
+      "expectedRemote": {
+        "subscriptionId": "synthetic-sub-001",
+        "tenantId": "synthetic-tenant-001",
+        "billingAccountId": "synthetic-billing-001",
+        "plan": "starter",
+        "status": "cancelled",
+        "scheduled": null
+      }
+    }
+  ],
+  "mismatchedPendingChangeCancel": {
+    "action": "pending_change_cancelled",
+    "deliveryId": "synthetic-delivery-mismatch",
+    "subscriptionId": "synthetic-sub-001",
+    "changeId": "synthetic-change-wrong"
+  }
+}
