@@ -192,34 +192,38 @@ describe('open PR sweep', () => {
       },
     ],
     ['rejects', (error: Error) => Promise.reject(error)],
-  ])('hands off the original sweep result when the reporter %s', async (_mode, failReport) => {
-    vi.useFakeTimers();
-    try {
-      const p = ports();
-      p.enqueue.mockRejectedValueOnce(new Error('admission failed'));
-      const error = new Error('report delivery failed');
-      const report = vi
-        .fn<(result: SweepResult) => void | Promise<void>>()
-        .mockImplementationOnce(() => failReport(error));
-      const onReportError = vi.fn().mockResolvedValue(undefined);
-      const sweep = createOpenPrSweep(p);
-      const stop = sweep.schedule(100, report, onReportError);
+  ])(
+    'passes an independent sweep result to the fallback when the reporter %s',
+    async (_mode, failReport) => {
+      vi.useFakeTimers();
+      try {
+        const p = ports();
+        p.enqueue.mockRejectedValueOnce(new Error('admission failed'));
+        const error = new Error('report delivery failed');
+        const report = vi
+          .fn<(result: SweepResult) => void | Promise<void>>()
+          .mockImplementationOnce(() => failReport(error));
+        const onReportError = vi.fn().mockResolvedValue(undefined);
+        const sweep = createOpenPrSweep(p);
+        const stop = sweep.schedule(100, report, onReportError);
 
-      await vi.advanceTimersByTimeAsync(100);
-      const firstResult = report.mock.calls[0]?.[0];
-      expect(firstResult).toEqual({ admitted: 0, reused: 0, failed: 1 });
-      expect(onReportError).toHaveBeenCalledOnce();
-      expect(onReportError.mock.calls[0]?.[0]).toBe(firstResult);
-      expect(onReportError.mock.calls[0]?.[1]).toBe(error);
+        await vi.advanceTimersByTimeAsync(100);
+        const firstResult = report.mock.calls[0]?.[0];
+        expect(firstResult).toEqual({ admitted: 0, reused: 0, failed: 1 });
+        expect(onReportError).toHaveBeenCalledOnce();
+        expect(onReportError.mock.calls[0]?.[0]).toEqual(firstResult);
+        expect(onReportError.mock.calls[0]?.[0]).not.toBe(firstResult);
+        expect(onReportError.mock.calls[0]?.[1]).toBe(error);
 
-      await vi.advanceTimersByTimeAsync(100);
-      expect(report).toHaveBeenNthCalledWith(2, { admitted: 1, reused: 0, failed: 0 });
-      expect(onReportError).toHaveBeenCalledOnce();
-      stop();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+        await vi.advanceTimersByTimeAsync(100);
+        expect(report).toHaveBeenNthCalledWith(2, { admitted: 1, reused: 0, failed: 0 });
+        expect(onReportError).toHaveBeenCalledOnce();
+        stop();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('keeps a standalone process alive until the first scheduled report', async () => {
     const moduleUrl = new URL('../src/open-pr-sweep.ts', import.meta.url).href;
