@@ -12,6 +12,7 @@
 | [review-telemetry-dashboard.md](review-telemetry-dashboard.md) | Queue, agent-failure and false-positive dashboard and operator response steps    |
 | [runtime-slos.md](runtime-slos.md)                             | Engineering SLOs, telemetry limits and pending production and on-call evidence   |
 | [webhook-queue.md](webhook-queue.md)                           | Webhook queue deployment boundaries, alerts and recovery                         |
+| [publisher-queue-rehearsal.md](publisher-queue-rehearsal.md)     | Opt-in local Temporal rehearsal with separate orchestration, review and dry publisher queues |
 
 - [Persisted mock execution](persisted-mock-execution.md): explicit offline worker execution with immutable tenant-bound receipts.
 
