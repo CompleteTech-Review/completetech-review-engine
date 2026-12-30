@@ -6,10 +6,12 @@ import {
 } from '../src/framework-rule-selection.js';
 
 const platformRules: FrameworkRuleSetInventoryEntry = {
+  source: 'platform',
   configurationRef: 'platform-v1',
   ruleIds: ['react/hooks'],
 };
 const repositoryRules: FrameworkRuleSetInventoryEntry = {
+  source: 'repository',
   configurationRef: 'repo-v1',
   ruleIds: ['vue/component'],
 };
@@ -45,7 +47,7 @@ describe('framework lint rule selection', () => {
     const resolved = selectFrameworkLintRules({
       selection: forkSelection,
       inventory: [platformRules, repositoryRules],
-      execution: { configurationRef: 'platform-v1' },
+      execution: { source: 'platform', configurationRef: 'platform-v1' },
     });
     expect(resolved).toEqual({
       status: 'selected',
@@ -73,7 +75,7 @@ describe('framework lint rule selection', () => {
         platformConfigRef: 'platform-v1',
       },
       inventory: [platformRules, repositoryRules],
-      execution: { configurationRef: 'repo-v1' },
+      execution: { source: 'repository', configurationRef: 'repo-v1' },
     });
     expect(resolved).toMatchObject({
       status: 'selected',
@@ -86,7 +88,7 @@ describe('framework lint rule selection', () => {
     const base = {
       selection: forkSelection,
       inventory: [platformRules, repositoryRules],
-      execution: { configurationRef: 'platform-v1' },
+      execution: { source: 'platform' as const, configurationRef: 'platform-v1' },
     };
     expect(
       selectFrameworkLintRules({
@@ -102,19 +104,63 @@ describe('framework lint rule selection', () => {
       selectFrameworkLintRules({ ...base, inventory: [platformRules, platformRules] }),
     ).toEqual({ status: 'unavailable', reason: 'configuration_ambiguous' });
     expect(
-      selectFrameworkLintRules({ ...base, execution: { configurationRef: 'repo-v1' } }),
+      selectFrameworkLintRules({
+        ...base,
+        execution: { source: 'repository', configurationRef: 'repo-v1' },
+      }),
     ).toEqual({ status: 'unavailable', reason: 'execution_mismatch' });
-    expect(selectFrameworkLintRules({ ...base, execution: {} })).toEqual({
+    expect(selectFrameworkLintRules({ ...base, execution: { source: 'platform' } })).toEqual({
       status: 'unavailable',
       reason: 'execution_mismatch',
     });
+  });
+
+  it('keeps coinciding platform and repository references in separate namespaces', () => {
+    const platformDefault: FrameworkRuleSetInventoryEntry = {
+      source: 'platform',
+      configurationRef: 'default-v1',
+      ruleIds: ['react/hooks'],
+    };
+    const repositoryDefault: FrameworkRuleSetInventoryEntry = {
+      source: 'repository',
+      configurationRef: 'default-v1',
+      ruleIds: ['vue/component'],
+    };
+    const selection = { ...forkSelection, platformConfigRef: 'default-v1' };
+
+    expect(
+      selectFrameworkLintRules({
+        selection,
+        inventory: [platformDefault, repositoryDefault],
+        execution: { source: 'platform', configurationRef: 'default-v1' },
+      }),
+    ).toEqual({
+      status: 'selected',
+      source: 'platform',
+      configurationRef: 'default-v1',
+      ruleIds: ['react/hooks'],
+    });
+    expect(
+      selectFrameworkLintRules({
+        selection,
+        inventory: [repositoryDefault],
+        execution: { source: 'platform', configurationRef: 'default-v1' },
+      }),
+    ).toEqual({ status: 'unavailable', reason: 'configuration_missing' });
+    expect(
+      selectFrameworkLintRules({
+        selection,
+        inventory: [platformDefault],
+        execution: { source: 'repository', configurationRef: 'default-v1' },
+      }),
+    ).toEqual({ status: 'unavailable', reason: 'execution_mismatch' });
   });
 
   it('projects fatal parse errors through the real projector with changed-line attribution', () => {
     const resolved = selectFrameworkLintRules({
       selection: forkSelection,
       inventory: [platformRules],
-      execution: { configurationRef: 'platform-v1' },
+      execution: { source: 'platform', configurationRef: 'platform-v1' },
     });
     if (resolved.status !== 'selected') throw new Error('expected selected rules');
     const evidence = projectFrameworkLintEvidence(

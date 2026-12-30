@@ -2,11 +2,14 @@ import { selectToolConfigSource, type ToolConfigSelectionInput } from './tool-co
 
 /** A trusted, pre-reviewed inventory entry. Its rule IDs are supplied independently of the PR. */
 export interface FrameworkRuleSetInventoryEntry {
+  readonly source: 'platform' | 'repository';
   readonly configurationRef: string;
   readonly ruleIds: readonly string[];
 }
 
 export interface FrameworkLintExecutionFixture {
+  /** Namespace attested by the trusted execution fixture. */
+  readonly source: 'platform' | 'repository';
   /** Reference attested by the trusted execution fixture. */
   readonly configurationRef?: string;
 }
@@ -43,13 +46,17 @@ export function selectFrameworkLintRules(
   if (selected.status === 'unavailable') return selected;
 
   const matches = input.inventory.filter(
-    (entry) => entry.configurationRef === selected.configurationRef,
+    (entry) =>
+      entry.source === selected.source && entry.configurationRef === selected.configurationRef,
   );
   if (matches.length === 0)
     return Object.freeze({ status: 'unavailable', reason: 'configuration_missing' });
   if (matches.length !== 1)
     return Object.freeze({ status: 'unavailable', reason: 'configuration_ambiguous' });
-  if (input.execution?.configurationRef !== selected.configurationRef)
+  if (
+    input.execution?.source !== selected.source ||
+    input.execution?.configurationRef !== selected.configurationRef
+  )
     return Object.freeze({ status: 'unavailable', reason: 'execution_mismatch' });
 
   const ruleIds = matches[0]?.ruleIds;
