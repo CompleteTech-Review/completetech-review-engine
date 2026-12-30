@@ -205,9 +205,7 @@ function normalizeSnapshot(value: LoopProjectionSnapshot): Map<string, LoopProje
   return sites;
 }
 
-function normalizeInventories(
-  value: readonly DataSourceFieldInventory[],
-): Map<
+function normalizeInventories(value: readonly DataSourceFieldInventory[]): Map<
   string,
   {
     readonly complete: boolean;
@@ -282,6 +280,16 @@ export function compareLoopProjectionWidth(input: LoopProjectionWidthInput): {
     const current = after.get(key);
     if (!previous || !current) continue;
     if (previous.multiplicity !== 'repeated' || current.multiplicity !== 'repeated') continue;
+    if (previous.selection.kind === 'dynamic' && current.selection.kind === 'wildcard') {
+      diagnostics.push({
+        code: 'inconclusive',
+        reason: 'unknown-dynamic-select',
+        functionIdentity: current.functionIdentity,
+        siteIdentity: current.siteIdentity,
+        dataSourceIdentity: current.dataSourceIdentity,
+      });
+      continue;
+    }
     if (previous.selection.kind !== 'explicit') continue;
 
     if (current.selection.kind === 'dynamic') {

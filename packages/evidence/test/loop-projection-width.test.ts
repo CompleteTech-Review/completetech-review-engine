@@ -197,6 +197,25 @@ describe('loop projection width', () => {
     ]);
   });
 
+  it('returns inconclusive when a repeated dynamic selection becomes a wildcard', () => {
+    const result = compareLoopProjectionWidth({
+      before: snapshot([site('fn-1', 'query-1', 'orders', { kind: 'dynamic' })]),
+      after: snapshot([site('fn-1', 'query-1', 'orders', { kind: 'wildcard' })]),
+      fieldInventories: [inventory('orders', ['id', 'payload'])],
+    });
+
+    expect(result.status).toBe('inconclusive');
+    expect(result.diagnostics).toEqual([
+      {
+        code: 'inconclusive',
+        reason: 'unknown-dynamic-select',
+        functionIdentity: 'fn-1',
+        siteIdentity: 'query-1',
+        dataSourceIdentity: 'orders',
+      },
+    ]);
+  });
+
   it('returns inconclusive when schema inventory is missing or incomplete', () => {
     const missingSchema = compareLoopProjectionWidth({
       before: snapshot([site('fn-1', 'query-1', 'orders', { kind: 'explicit', fields: ['id'] })]),

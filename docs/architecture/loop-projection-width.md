@@ -38,6 +38,9 @@ paths, and unexpected `fields` on non-explicit selections are rejected.
 - Switching from `explicit` to `dynamic` produces an `inconclusive` diagnostic
   with reason `unknown-dynamic-select`, keeping unresolved dynamic selects
   distinct from confirmed widening.
+- Switching from `dynamic` to `wildcard` also produces an `inconclusive`
+  diagnostic with reason `unknown-dynamic-select`, because the prior field
+  coverage cannot be established.
 - Switching from `explicit` to `wildcard` requires a complete field inventory
   for the matching `dataSourceIdentity`. A missing inventory yields
   `missing-schema`; an incomplete inventory yields `incomplete-schema`.
