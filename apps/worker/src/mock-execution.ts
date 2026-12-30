@@ -8,10 +8,16 @@ import {
   type ObservedExecutionBinding,
   type createMockAgentBinding,
 } from '@ctr/db';
+import type { ExecutionOutcome, RuntimeMeasurements } from '@ctr/observability';
 import { MOCK_AGENT } from '@ctr/review';
 import type { createLocalSharedContext } from './shared-context.js';
 import type { createReviewInstructions } from './review-instructions.js';
 import { executeMockStageSequence, type MockStageResult } from './mock-stage.js';
+import {
+  beginSafeExecution,
+  classifyExecutionError,
+  classifyExecutionReceipt,
+} from './runtime-telemetry.js';
 import type { PreparedReview, ReviewWorkflowResult } from './types.js';
 import { reviewIdentity } from './activities.js';
 
@@ -122,6 +128,7 @@ export function createMockReviewExecutor(
   sharedContext?: ReturnType<typeof createLocalSharedContext>,
   observed?: ReturnType<typeof createMockAgentBinding>,
   instructions?: ReturnType<typeof createReviewInstructions>,
+  telemetry?: RuntimeMeasurements,
 ): MockReviewExecutor {
   const binding: ObservedExecutionBinding | undefined = observed && {
     bind: (queries, input) => observed.bind(queries, { ...input, executedAgent: MOCK_AGENT }),
@@ -150,157 +157,173 @@ export function createMockReviewExecutor(
       ) {
         throw new Error('Mock review trusted run binding rejected');
       }
-      let artifact: Awaited<ReturnType<NonNullable<typeof sharedContext>['load']>> | undefined;
-      let policy: Awaited<ReturnType<NonNullable<typeof instructions>['load']>> | undefined;
-      if (sharedContext) {
-        // Loading also checks capture authority. Failure here remains retryable: it
-        // cannot safely be turned into a terminal receipt before that check succeeds.
-        const contextStop = new AbortController();
-        const contextSignal = signal
-          ? AbortSignal.any([signal, contextStop.signal])
-          : contextStop.signal;
-        contextSignal.throwIfAborted();
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        let onAbort: (() => void) | undefined;
-        try {
-          const stopped = new Promise<never>((_resolve, reject) => {
-            onAbort = () => reject(contextSignal.reason);
-            contextSignal.addEventListener('abort', onAbort, { once: true });
-            timer = setTimeout(
-              () => contextStop.abort(new Error('Shared context load timed out')),
-              execution.timeoutMs,
-            );
-          });
-          artifact = await Promise.race([
-            sharedContext.load(tenantId, persisted.runId, headSha, contextSignal),
-            stopped,
-          ]);
+      const measurement = beginSafeExecution(telemetry);
+      let executionOutcome: ExecutionOutcome = 'failed';
+      try {
+        let artifact: Awaited<ReturnType<NonNullable<typeof sharedContext>['load']>> | undefined;
+        let policy: Awaited<ReturnType<NonNullable<typeof instructions>['load']>> | undefined;
+        if (sharedContext) {
+          // Loading also checks capture authority. Failure here remains retryable: it
+          // cannot safely be turned into a terminal receipt before that check succeeds.
+          const contextStop = new AbortController();
+          const contextSignal = signal
+            ? AbortSignal.any([signal, contextStop.signal])
+            : contextStop.signal;
           contextSignal.throwIfAborted();
-          if (instructions) {
-            policy = await Promise.race([
-              instructions.load(
-                {
-                  tenantId,
-                  runId: persisted.runId,
-                  expectedHeadSha: headSha,
-                  expectedRepository: persisted.repository,
-                  expectedPullRequestNumber: persisted.pullRequestNumber,
-                },
-                contextSignal,
-              ),
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          let onAbort: (() => void) | undefined;
+          try {
+            const stopped = new Promise<never>((_resolve, reject) => {
+              onAbort = () => reject(contextSignal.reason);
+              contextSignal.addEventListener('abort', onAbort, { once: true });
+              timer = setTimeout(
+                () => contextStop.abort(new Error('Shared context load timed out')),
+                execution.timeoutMs,
+              );
+            });
+            artifact = await Promise.race([
+              sharedContext.load(tenantId, persisted.runId, headSha, contextSignal),
               stopped,
             ]);
             contextSignal.throwIfAborted();
-            if (!policy) throw new Error('Review instructions unavailable');
-            policy = Object.freeze({ ...policy });
+            if (instructions) {
+              policy = await Promise.race([
+                instructions.load(
+                  {
+                    tenantId,
+                    runId: persisted.runId,
+                    expectedHeadSha: headSha,
+                    expectedRepository: persisted.repository,
+                    expectedPullRequestNumber: persisted.pullRequestNumber,
+                  },
+                  contextSignal,
+                ),
+                stopped,
+              ]);
+              contextSignal.throwIfAborted();
+              if (!policy) throw new Error('Review instructions unavailable');
+              policy = Object.freeze({ ...policy });
+            }
+          } finally {
+            if (timer) clearTimeout(timer);
+            if (onAbort) contextSignal.removeEventListener('abort', onAbort);
+            contextStop.abort();
           }
-        } finally {
-          if (timer) clearTimeout(timer);
-          if (onAbort) contextSignal.removeEventListener('abort', onAbort);
-          contextStop.abort();
         }
-      }
-      const contextFiles = artifact
-        ? (
-            JSON.parse(artifact.encodedContext.slice('ctr-shared-pr-context-v1\n'.length)) as {
-              headFiles: Array<{ filename: string; availability: string; content: string | null }>;
-            }
-          ).headFiles
-            .filter((file) => file.availability === 'head-only')
-            .map((file) => ({ path: file.filename, content: file.content }))
-        : undefined;
-      const stopping = new AbortController();
-      const executionSignal = signal ? AbortSignal.any([signal, stopping.signal]) : stopping.signal;
-      let ownedStage: Promise<MockStageResult> | undefined;
-      let receipt: ReviewExecutionReceipt;
-      try {
-        receipt = await store.run(
-          {
-            tenantId,
-            runId: persisted.runId,
-            expectedHeadSha: headSha,
-            expectedRepository: persisted.repository,
-            expectedPullRequestNumber: persisted.pullRequestNumber,
-            configuration: policy
-              ? {
-                  ...execution,
-                  repositoryConfig: { configId: policy.configId, digest: policy.digest },
-                }
-              : execution,
-            signal: executionSignal,
-          },
-          async (snapshot) => {
-            if (
-              snapshot.repository !== persisted.repository ||
-              snapshot.pullRequestNumber !== persisted.pullRequestNumber
-            ) {
-              throw new Error('Mock review trusted run binding rejected');
-            }
-            if (
-              contextFiles &&
-              (contextFiles.length !== snapshot.files.length ||
-                contextFiles.some(
-                  (file, index) =>
-                    file.path !== snapshot.files[index]?.path ||
-                    file.content !== snapshot.files[index]?.content,
-                ))
-            ) {
-              throw new Error('Mock review shared context capture mismatch');
-            }
-            ownedStage = executeMockStageSequence(
-              {
-                tenantId: snapshot.tenantId,
-                repository: snapshot.repository,
-                pullRequestNumber: snapshot.pullRequestNumber,
-                headSha: snapshot.headSha,
-                ...(policy?.customInstructions === undefined
-                  ? {}
-                  : { customInstructions: policy.customInstructions }),
-                files: contextFiles ? (contextFiles as typeof snapshot.files) : snapshot.files,
-              },
-              execution.timeoutMs,
-              executionSignal,
-              Boolean(observed),
-            );
-            const stage = await ownedStage;
-            return stage.executionStatus === 'completed'
-              ? {
-                  status: 'completed',
-                  decision: stage.decision,
-                  result: stage.evidence.result!,
-                  publication: stage.evidence.publication!,
-                  ...(observed ? { observations: stage.evidence.observations! } : {}),
-                }
-              : {
-                  status: stage.executionStatus,
-                  decision: 'incomplete',
-                  result: null,
-                  publication: null,
-                  ...(observed ? { observations: [] } : {}),
-                  reason:
-                    stage.executionStatus === 'failed'
-                      ? 'execution_failed'
-                      : stage.executionStatus === 'cancelled'
-                        ? 'execution_cancelled'
-                        : 'execution_timed_out',
-                };
-          },
-        );
-      } catch (error) {
-        // The checked database intentionally rejects cancellation before its callback
-        // settles. Retain and drain our own worker rather than changing that boundary.
-        stopping.abort();
+        const contextFiles = artifact
+          ? (
+              JSON.parse(artifact.encodedContext.slice('ctr-shared-pr-context-v1\n'.length)) as {
+                headFiles: Array<{
+                  filename: string;
+                  availability: string;
+                  content: string | null;
+                }>;
+              }
+            ).headFiles
+              .filter((file) => file.availability === 'head-only')
+              .map((file) => ({ path: file.filename, content: file.content }))
+          : undefined;
+        const stopping = new AbortController();
+        const executionSignal = signal
+          ? AbortSignal.any([signal, stopping.signal])
+          : stopping.signal;
+        let ownedStage: Promise<MockStageResult> | undefined;
+        let receipt: ReviewExecutionReceipt;
         try {
-          await ownedStage;
-        } catch {
-          /* Preserve the sanitized persistence error. */
+          receipt = await store.run(
+            {
+              tenantId,
+              runId: persisted.runId,
+              expectedHeadSha: headSha,
+              expectedRepository: persisted.repository,
+              expectedPullRequestNumber: persisted.pullRequestNumber,
+              configuration: policy
+                ? {
+                    ...execution,
+                    repositoryConfig: { configId: policy.configId, digest: policy.digest },
+                  }
+                : execution,
+              signal: executionSignal,
+            },
+            async (snapshot) => {
+              if (
+                snapshot.repository !== persisted.repository ||
+                snapshot.pullRequestNumber !== persisted.pullRequestNumber
+              ) {
+                throw new Error('Mock review trusted run binding rejected');
+              }
+              if (
+                contextFiles &&
+                (contextFiles.length !== snapshot.files.length ||
+                  contextFiles.some(
+                    (file, index) =>
+                      file.path !== snapshot.files[index]?.path ||
+                      file.content !== snapshot.files[index]?.content,
+                  ))
+              ) {
+                throw new Error('Mock review shared context capture mismatch');
+              }
+              ownedStage = executeMockStageSequence(
+                {
+                  tenantId: snapshot.tenantId,
+                  repository: snapshot.repository,
+                  pullRequestNumber: snapshot.pullRequestNumber,
+                  headSha: snapshot.headSha,
+                  ...(policy?.customInstructions === undefined
+                    ? {}
+                    : { customInstructions: policy.customInstructions }),
+                  files: contextFiles ? (contextFiles as typeof snapshot.files) : snapshot.files,
+                },
+                execution.timeoutMs,
+                executionSignal,
+                Boolean(observed),
+              );
+              const stage = await ownedStage;
+              return stage.executionStatus === 'completed'
+                ? {
+                    status: 'completed',
+                    decision: stage.decision,
+                    result: stage.evidence.result!,
+                    publication: stage.evidence.publication!,
+                    ...(observed ? { observations: stage.evidence.observations! } : {}),
+                  }
+                : {
+                    status: stage.executionStatus,
+                    decision: 'incomplete',
+                    result: null,
+                    publication: null,
+                    ...(observed ? { observations: [] } : {}),
+                    reason:
+                      stage.executionStatus === 'failed'
+                        ? 'execution_failed'
+                        : stage.executionStatus === 'cancelled'
+                          ? 'execution_cancelled'
+                          : 'execution_timed_out',
+                  };
+            },
+          );
+        } catch (error) {
+          // The checked database intentionally rejects cancellation before its callback
+          // settles. Retain and drain our own worker rather than changing that boundary.
+          stopping.abort();
+          try {
+            await ownedStage;
+          } catch {
+            /* Preserve the sanitized persistence error. */
+          }
+          throw error;
+        } finally {
+          // A late callback after an outer database failure cannot start new work.
+          stopping.abort();
         }
+        executionOutcome = classifyExecutionReceipt(receipt);
+        return projectMockReviewReceipt(reviewId, receipt);
+      } catch (error) {
+        executionOutcome = classifyExecutionError(error, signal);
         throw error;
       } finally {
-        // A late callback after an outer database failure cannot start new work.
-        stopping.abort();
+        measurement.finish(executionOutcome);
       }
-      return projectMockReviewReceipt(reviewId, receipt);
     },
   };
 }
