@@ -127,6 +127,29 @@ describe('discipline receipts', () => {
     ]);
   });
 
+  it('accepts ten completed runs across a 32-case corpus', () => {
+    const caseAssignments = Array.from({ length: 32 }, (_, index) => ({
+      caseId: `case-${index}`,
+      discipline: `discipline-${index % 4}`,
+    }));
+    const runs = Array.from({ length: 10 }, (_, runIndex) => {
+      const results = caseAssignments.map(({ caseId }) => result(caseId, true));
+      return receipt(String(runIndex + 20), results);
+    });
+
+    const report = disciplineReceipts({
+      corpus,
+      assignments: caseAssignments,
+      runs: runs.map((run) => ({
+        receipt: run,
+        configuration: run.configuration as RecordedConfiguration,
+      })),
+    });
+
+    expect(report.rows).toHaveLength(40);
+    expect(report.incompleteRuns).toEqual([]);
+  });
+
   it.each([
     [
       'conflicting run identity',

@@ -47,7 +47,8 @@ function reference(value: unknown): value is string {
 
 /** Offline composition of trusted recorded receipts and independently supplied discipline labels. */
 export function disciplineReceipts(input: DisciplineReceiptsInput): DisciplineReceiptsReport {
-  evaluationDocumentDigest(input);
+  evaluationDocumentDigest(input.corpus);
+  evaluationDocumentDigest(input.assignments);
   if (
     !input.corpus ||
     !reference(input.corpus.id) ||
