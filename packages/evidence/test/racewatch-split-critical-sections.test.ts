@@ -3,7 +3,7 @@ import { compareSplitCriticalSections } from '../src/racewatch-split-critical-se
 
 const access = (
   operationId: string,
-  kind: 'check' | 'update' | 'write' | 'read',
+  kind: 'check' | 'update' | 'write' | 'read' | 'atomic',
   sectionId: string,
   locks: readonly string[],
   line: number,
@@ -134,6 +134,24 @@ describe('RaceWatch split critical sections', () => {
     };
     expect(compare(full, revision(atomic as ReturnType<typeof pair>))).toMatchObject({
       status: 'inconclusive',
+    });
+
+    const atomicCheck = {
+      ...pair('new', ['mutex'], []),
+      check: access('check-1', 'atomic', 'new-check', ['mutex'], 10),
+    };
+    expect(compare(full, revision(atomicCheck as ReturnType<typeof pair>))).toMatchObject({
+      status: 'inconclusive',
+      diagnostics: [{ code: 'inconclusive' }],
+    });
+
+    const atomicUpdate = {
+      ...pair('new', ['mutex'], []),
+      update: access('update-1', 'atomic', 'new-update', [], 20),
+    };
+    expect(compare(full, revision(atomicUpdate as ReturnType<typeof pair>))).toMatchObject({
+      status: 'inconclusive',
+      diagnostics: [{ code: 'inconclusive' }],
     });
   });
 

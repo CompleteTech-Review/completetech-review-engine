@@ -138,8 +138,8 @@ function normalizeRevision(
     const check = normalizeAccess(pair.check);
     const update = normalizeAccess(pair.update);
     if (
-      check.kind !== 'check' ||
-      update.kind !== 'update' ||
+      (check.kind !== 'check' && check.kind !== 'atomic') ||
+      (update.kind !== 'update' && update.kind !== 'atomic') ||
       check.stateId !== pair.stateId ||
       update.stateId !== pair.stateId ||
       check.operationId === update.operationId
