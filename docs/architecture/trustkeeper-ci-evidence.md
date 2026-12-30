@@ -2,17 +2,29 @@
 
 `assessTrustKeeperCi` is a pure offline assessment boundary. It accepts an admitted
 installation, repository and head, a finding and independently verified correlations.
-The finding must have the admitted head; IDs are compared exactly. Only tier 1 or 2
-observations with the same scope and finding ID and a reproduced outcome can raise the finding to `test_reproduced` or `runtime_verified`. It retains
-stronger prior evidence and returns a message for both card and summary when no
-qualifying observation reproduced the finding, including when a matching run did not
-reproduce it. It does not persist or publish either string.
+The finding must have the admitted head; IDs are compared exactly. Only Tier 1 or 2
+observations with the same scope and finding ID and a reproduced outcome can raise
+the finding to `test_reproduced` or `runtime_verified`. It retains stronger prior
+evidence. Its three-argument behavior remains available to callers without snapshot
+completeness.
+
+`assessTrustKeeperCiSnapshot` accepts the same trusted scope and evidence with a list
+of findings and an explicit completeness assertion. For each finding and the review
+summary, a complete snapshot with no current-scope Tier 1 or 2 observations confirms
+that CI evidence is absent; an incomplete snapshot with no such observations reports
+unknown availability. When current-scope observations exist but none reproduces a
+finding, the card says evidence is available without reproduction. The summary reports
+whether any finding was reproduced. Tier 0 and records from another installation,
+repository or head cannot establish availability or promote a finding. Both paths
+reuse the same exact matching and evidence ranking behavior. The function does not
+persist or publish its results.
 
 The caller must independently authorize and verify the scope, execution source,
-outcome and finding correlation; a test failure, passing test, annotation, path match,
-or uploader-supplied finding ID alone does not establish reproduction. Never pass raw
-model or upload claims as correlations. The existing evidence upload admission has
-freshness and provisioning prerequisites, accepts SARIF only, and check annotations
-are static evidence. The companion Action, trusted correlation adapter and production
-review/card integration are not implemented by this boundary. Until those exist this
-function does not ingest customer CI or change published findings.
+outcome, finding correlation and snapshot completeness; a test failure, passing test,
+annotation, path match, or uploader-supplied finding ID alone does not establish
+reproduction. Never pass raw model or upload claims as correlations. The existing
+evidence upload admission has freshness and provisioning prerequisites, accepts SARIF
+only, and check annotations are static evidence. The companion Action, trusted
+correlation adapter and production review/card integration are not implemented by this
+boundary. Until those exist this function does not ingest customer CI or change
+published findings.
