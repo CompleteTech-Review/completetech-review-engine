@@ -40,6 +40,40 @@ export interface ToolUpdateResult {
   readonly changes: readonly ToolChange[];
 }
 
+function matchingCaseInventory(baseline: EvaluationReceipt, candidate: EvaluationReceipt): boolean {
+  if (baseline.results.length === 0 || candidate.results.length === 0) return false;
+  const cases = new Map<string, { expectedFindings: number; clean: boolean }>();
+  for (const item of baseline.results) {
+    if (
+      typeof item.caseId !== 'string' ||
+      item.caseId.length === 0 ||
+      cases.has(item.caseId) ||
+      !Number.isSafeInteger(item.expectedFindings) ||
+      item.expectedFindings < 0 ||
+      typeof item.clean !== 'boolean'
+    )
+      return false;
+    cases.set(item.caseId, { expectedFindings: item.expectedFindings, clean: item.clean });
+  }
+  if (candidate.results.length !== cases.size) return false;
+  const seen = new Set<string>();
+  for (const item of candidate.results) {
+    const expected = cases.get(item.caseId);
+    if (
+      !expected ||
+      seen.has(item.caseId) ||
+      !Number.isSafeInteger(item.expectedFindings) ||
+      item.expectedFindings < 0 ||
+      typeof item.clean !== 'boolean' ||
+      item.expectedFindings !== expected.expectedFindings ||
+      item.clean !== expected.clean
+    )
+      return false;
+    seen.add(item.caseId);
+  }
+  return seen.size === cases.size;
+}
+
 /** Compare supplied evidence offline; the caller authenticates and authorizes all inputs. */
 export function evaluateToolUpdate(input: ToolUpdateInput): ToolUpdateResult {
   const { before, after, evaluations, bindings, policy } = input;
@@ -87,6 +121,7 @@ export function evaluateToolUpdate(input: ToolUpdateInput): ToolUpdateResult {
           typeof candidate.runId === 'string' &&
           candidate.runId.trim().length > 0 &&
           baseline.runId !== candidate.runId &&
+          matchingCaseInventory(baseline, candidate) &&
           binding.baseline.inventoryDigest === beforeDigest &&
           binding.candidate.inventoryDigest === afterDigest &&
           binding.baseline.receiptDigest === evaluationDocumentDigest(baseline) &&
