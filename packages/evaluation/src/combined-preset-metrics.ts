@@ -20,6 +20,7 @@ export interface CombinedPresetMetricsReport {
   readonly version: 1;
   readonly groups: Array<
     BaselineCostEvidenceReport['groups'][number] & {
+      missingAdmissionCount: FirstReviewPresetEvidenceReport['groups'][number]['missingAdmissionCount'];
       firstReview: FirstReviewPresetEvidenceReport['groups'][number]['firstReview'];
     }
   >;
@@ -87,7 +88,11 @@ export function combinedPresetMetricsReport(
           JSON.stringify(reviewGroup.configurationDigests)
       )
         throw new Error('Inconsistent configuration digest coverage');
-      return { ...group, firstReview: reviewGroup.firstReview };
+      return {
+        ...group,
+        missingAdmissionCount: reviewGroup.missingAdmissionCount,
+        firstReview: reviewGroup.firstReview,
+      };
     }),
   };
 }
