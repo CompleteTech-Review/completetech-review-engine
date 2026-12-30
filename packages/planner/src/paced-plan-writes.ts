@@ -7,6 +7,7 @@ import {
 import type { DiffEntry, ObjectKey } from './plan-object-diff.js';
 
 export type PacedWritePorts = Readonly<{
+  persistEvidence: (evidence: ReceiptEvidence) => Promise<void>;
   write: (entry: DiffEntry) => Promise<void>;
   readBack: (
     key: ObjectKey,
@@ -59,7 +60,14 @@ export async function driveProjectPartialWriteReceipt(
       const atMs = input.ports.clock.now();
       if (!Number.isSafeInteger(atMs) || atMs < deadline)
         throw new Error('clock did not reach write deadline');
-      evidence.push({ binding: input.binding, type: 'begin_write', key: entry.key, atMs });
+      const beginWrite: ReceiptEvidence = {
+        binding: input.binding,
+        type: 'begin_write',
+        key: entry.key,
+        atMs,
+      };
+      await input.ports.persistEvidence(beginWrite);
+      evidence.push(beginWrite);
       receipt = projectPartialWriteReceipt(input.binding, input.plan, evidence);
       try {
         await input.ports.write(entry);

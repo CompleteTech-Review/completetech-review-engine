@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { driveProjectPartialWriteReceipt } from '../src/paced-plan-writes.js';
+import type { ReceiptEvidence } from '../src/partial-write-receipt.js';
 import type { DiffEntry } from '../src/plan-object-diff.js';
 
 const binding = { repository: 'repo', session: 'session', version: 1, digest: 'draft' };
@@ -14,6 +15,7 @@ function fixture(options: { now?: number; objects?: ReturnType<typeof object>[] 
   let now = options.now ?? 0;
   const objects = new Map((options.objects ?? []).map((item) => [item.key, item]));
   const waits: number[] = [];
+  const storedEvidence: ReceiptEvidence[] = [];
   const clock = {
     now: () => now,
     waitUntil: async (deadline: number) => {
@@ -22,6 +24,9 @@ function fixture(options: { now?: number; objects?: ReturnType<typeof object>[] 
     },
   };
   const readBack = vi.fn(async (key: DiffEntry['key']) => objects.get(key) ?? null);
+  const persistEvidence = vi.fn(async (item: ReceiptEvidence) => {
+    storedEvidence.push(item);
+  });
   const write = vi.fn(async (entry: DiffEntry) => {
     if (entry.action !== 'no_op') {
       objects.set(
@@ -30,7 +35,7 @@ function fixture(options: { now?: number; objects?: ReturnType<typeof object>[] 
       );
     }
   });
-  return { clock, readBack, write, waits, objects };
+  return { clock, persistEvidence, readBack, write, waits, objects, storedEvidence };
 }
 
 describe('paced plan writes', () => {
@@ -74,6 +79,43 @@ describe('paced plan writes', () => {
     });
     expect(restarted.receipt.firstUnresolved).toBeNull();
     expect(f.write).toHaveBeenCalledTimes(1);
+  });
+
+  it('persists begin_write before dispatch so a restart can reconcile an abandoned write', async () => {
+    const f = fixture();
+    let signalWriteStarted!: () => void;
+    let releaseWrite!: () => void;
+    const writeStarted = new Promise<void>((resolve) => {
+      signalWriteStarted = resolve;
+    });
+    const writeGate = new Promise<void>((resolve) => {
+      releaseWrite = resolve;
+    });
+    f.write.mockImplementationOnce(async (entry) => {
+      expect(f.storedEvidence).toHaveLength(1);
+      f.objects.set(entry.key, object(entry.key, '1', entry.digest));
+      signalWriteStarted();
+      await writeGate;
+    });
+
+    const abandonedRun = driveProjectPartialWriteReceipt({
+      binding,
+      plan: [plan[0]!],
+      evidence: [],
+      ports: f,
+    });
+    await writeStarted;
+    expect(f.persistEvidence).toHaveBeenCalledTimes(1);
+    const restarted = await driveProjectPartialWriteReceipt({
+      binding,
+      plan: [plan[0]!],
+      evidence: [...f.storedEvidence],
+      ports: f,
+    });
+    expect(restarted.receipt.firstUnresolved).toBeNull();
+    expect(f.write).toHaveBeenCalledTimes(1);
+    releaseWrite();
+    await abandonedRun;
   });
 
   it.each([

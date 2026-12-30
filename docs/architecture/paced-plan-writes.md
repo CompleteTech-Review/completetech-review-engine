@@ -1,17 +1,19 @@
 # Offline paced plan writes
 
 `driveProjectPartialWriteReceipt` drives an already approved, ordered diff using
-injected write, clock and readback ports. It starts from evidence validated by
+injected evidence persistence, write, clock and readback ports. It starts from evidence validated by
 `projectPartialWriteReceipt`, preserves that evidence, and returns both the
 updated evidence and its partial receipt projection. It does not authorize the
 plan or mutate Project state itself.
 
-For each create or update, the driver records `begin_write` before calling the
-write port. It then reads the object back and accepts it only when the stable
+For each create or update, the driver awaits `persistEvidence` with a
+`begin_write` record before calling the write port. The caller must make that
+operation durable before it resolves. A restart can then load the pending record
+even if the process stopped during the write. The driver then reads the object back and accepts it only when the stable
 key, expected digest and (for updates) existing ID match. A rejected or timed
 out write is treated as ambiguous: a matching readback resolves it, while a
 missing, failed or mismatched readback stops the run with the entry pending.
-On restart, the driver reads a pending entry before it can dispatch any new
+On restart, the driver reads a persisted pending entry before it can dispatch any new
 write, so a remotely accepted create is not issued twice. No-ops are also read
 back and must match before they count as verified.
 
