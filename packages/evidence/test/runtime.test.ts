@@ -457,9 +457,6 @@ describe('encrypted evidence runtime with unit-only storage ports', () => {
       };
     };
     const declared = schema.properties.tools.additionalProperties.properties.normalizer.enum;
-    const formats = ['junit', 'lcov', 'cobertura-xml', 'eslint-json', 'vitest-json'];
-    expect(declared.filter((format) => format !== 'sarif').sort()).toEqual([...formats].sort());
-
     const snapshot = {
       tenantId: binding.tenantId,
       reviewRunId: binding.reviewRunId,
@@ -580,6 +577,9 @@ describe('encrypted evidence runtime with unit-only storage ports', () => {
         },
       },
     ] as const;
+
+    const exercised = cases.map((testCase) => testCase.format).sort();
+    expect(exercised).toEqual(declared.filter((format) => format !== 'sarif').sort());
 
     for (const { toolId, format, report, expected } of cases) {
       const state = harness();
