@@ -187,6 +187,14 @@ export { createSnapshotRetrieval } from './snapshot-retrieval.js';
 
 export { buildPipelineGuardPrompt } from './pipeline-guard-prompt.js';
 export { createMergeGroupCheckReporter } from './merge-group-check.js';
+export { MergeGroupPublicationUncertainError } from './merge-group-check.js';
+export {
+  createMergeGroupReuseCoordinator,
+  type CompletedMergeGroupSource,
+  type MergeGroupComparison,
+  type MergeGroupDelivery,
+  type MergeGroupReuseResult,
+} from './merge-group-reuse.js';
 
 export { evaluateDocSmithCi, type DocSmithCiInput } from './docsmith-ci.js';
 export { projectVisualGuardEvidence, type VisualGuardEvidence } from './visualguard-evidence.js';
