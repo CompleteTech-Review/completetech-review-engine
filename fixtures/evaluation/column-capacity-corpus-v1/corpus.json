@@ -1,0 +1,255 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "cross-schema-growth-and-reduction",
+      "description": "The archive copy grows while the same table and column in app is narrowed.",
+      "before": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "app",
+            "table": "customers",
+            "column": "display_name",
+            "family": "character",
+            "length": 80,
+            "unit": "characters"
+          },
+          {
+            "schema": "archive",
+            "table": "customers",
+            "column": "display_name",
+            "family": "character",
+            "length": 40,
+            "unit": "characters"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "app",
+            "table": "customers",
+            "column": "display_name",
+            "family": "character",
+            "length": 24,
+            "unit": "characters"
+          },
+          {
+            "schema": "archive",
+            "table": "customers",
+            "column": "display_name",
+            "family": "character",
+            "length": 120,
+            "unit": "characters"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/041_customer_names.sql", "line": 17 }],
+      "labels": {
+        "reductions": [
+          {
+            "schema": "app",
+            "table": "customers",
+            "column": "display_name",
+            "previous": 80,
+            "next": 24,
+            "family": "character",
+            "unit": "characters",
+            "sources": [{ "path": "migrations/041_customer_names.sql", "line": 17 }]
+          }
+        ],
+        "incomparable": [],
+        "unknown": []
+      }
+    },
+    {
+      "id": "repaired-final-migration",
+      "description": "The final corrected migration restores the original bound after a draft narrowing was removed.",
+      "before": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "invoices",
+            "column": "memo",
+            "family": "character",
+            "length": 200,
+            "unit": "characters"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "invoices",
+            "column": "memo",
+            "family": "character",
+            "length": 200,
+            "unit": "characters"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/042_repair_invoice_memo.sql", "line": 9 }],
+      "labels": { "reductions": [], "incomparable": [], "unknown": [] }
+    },
+    {
+      "id": "equal-bounds",
+      "description": "An unchanged bound is not a capacity reduction.",
+      "before": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "app",
+            "table": "users",
+            "column": "handle",
+            "family": "character",
+            "length": 32,
+            "unit": "characters"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "app",
+            "table": "users",
+            "column": "handle",
+            "family": "character",
+            "length": 32,
+            "unit": "characters"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/043_user_handle.sql", "line": 6 }],
+      "labels": { "reductions": [], "incomparable": [], "unknown": [] }
+    },
+    {
+      "id": "changed-length-unit",
+      "description": "A smaller numeric bound measured in bytes cannot be compared to a character bound.",
+      "before": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "app",
+            "table": "users",
+            "column": "external_id",
+            "family": "character",
+            "length": 64,
+            "unit": "characters"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "app",
+            "table": "users",
+            "column": "external_id",
+            "family": "character",
+            "length": 16,
+            "unit": "bytes"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/044_external_id.sql", "line": 12 }],
+      "labels": {
+        "reductions": [],
+        "incomparable": [
+          {
+            "schema": "app",
+            "table": "users",
+            "column": "external_id",
+            "beforeFamily": "character",
+            "beforeUnit": "characters",
+            "afterFamily": "character",
+            "afterUnit": "bytes",
+            "sources": [{ "path": "migrations/044_external_id.sql", "line": 12 }]
+          }
+        ],
+        "unknown": []
+      }
+    },
+    {
+      "id": "unknown-bound",
+      "description": "A null resulting bound is unknown and is not scored as a reduction.",
+      "before": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "app",
+            "table": "profiles",
+            "column": "biography",
+            "family": "character",
+            "length": 500,
+            "unit": "characters"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "app",
+            "table": "profiles",
+            "column": "biography",
+            "family": "character",
+            "length": null,
+            "unit": "characters"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/045_profile_bio.sql", "line": 21 }],
+      "labels": {
+        "reductions": [],
+        "incomparable": [],
+        "unknown": [
+          {
+            "schema": "app",
+            "table": "profiles",
+            "column": "biography",
+            "side": "after",
+            "sources": [{ "path": "migrations/045_profile_bio.sql", "line": 21 }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-inventory",
+      "description": "A visible narrowing is withheld because the after inventory is incomplete.",
+      "before": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "column": "reference",
+            "family": "character",
+            "length": 48,
+            "unit": "characters"
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "columns": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "column": "reference",
+            "family": "character",
+            "length": 12,
+            "unit": "characters"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/046_order_reference.sql", "line": 15 }],
+      "labels": { "error": "incomplete inventory" }
+    }
+  ]
+}
