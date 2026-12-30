@@ -182,6 +182,32 @@ afterEach(async () => {
 });
 
 describe('fixed-origin Anthropic HTTP adapter', () => {
+  it('keeps cache observations out of public adapter results and aggregate billing usage', async () => {
+    await fixture((_request, response) =>
+      json(
+        response,
+        message('accepted', {
+          usage: {
+            input_tokens: 2,
+            cache_read_input_tokens: 5,
+            cache_creation_input_tokens: 3,
+            output_tokens: 3,
+          },
+        }),
+      ),
+    );
+    const result = await adapter().invoke(PLAIN);
+    expect(result).toEqual({
+      provider: 'anthropic',
+      model: MODEL,
+      text: 'accepted',
+      finishReason: 'stop',
+      usage: { inputTokens: 10, outputTokens: 3 },
+      output: undefined,
+    });
+    expect(result).not.toHaveProperty('cacheUsage');
+  });
+
   it.each([
     ['monthly spend cap', { error_code: 'enforced_spend_limit_reached' }, 'quota_exhausted', false],
     ['transient ramp limit', { error_code: 'unknown_ramp_limit' }, 'rate_limited', true],

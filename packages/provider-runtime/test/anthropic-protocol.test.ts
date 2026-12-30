@@ -185,6 +185,7 @@ describe('Anthropic response wire profile', () => {
       text: 'answer',
       finishReason: 'stop',
       usage: { inputTokens: 16, outputTokens: 2 },
+      cacheUsage: { cacheReadInputTokens: 5, cacheCreationInputTokens: 3 },
     });
   });
 
@@ -314,6 +315,7 @@ describe('Anthropic stream lifecycle', () => {
       text: 'answer two',
       finishReason: 'length',
       usage: { inputTokens: 12, outputTokens: 4 },
+      cacheUsage: { cacheCreationInputTokens: 3 },
     });
   });
 

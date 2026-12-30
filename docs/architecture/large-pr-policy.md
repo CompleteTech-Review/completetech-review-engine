@@ -46,10 +46,14 @@ caller-supplied limit. It checks the snapshot head against the mock review head,
 validates the counts, and applies the existing selector. Above the limit it
 returns a change-count summary explicitly marked `requiredReview: incomplete`;
 at or below the limit it runs the existing mock review using snapshot contents.
-Missing contents fail the mock review path. The summary is not a passing review
-or evidence that mandatory disciplines ran. This entrypoint does not load an
-admitted snapshot or base policy, authorize a trigger, audit a decision, publish
-or schedule a run. It accepts no trigger override.
+For an oversized snapshot, it can also run the mock review when the caller
+supplies an affirmative decision bound to the snapshot head. Decisions for a
+different head and values other than boolean `true` leave the snapshot in
+summary-only mode. Missing contents still permit a summary and fail full
+execution. The summary is not a passing review or evidence that mandatory
+disciplines ran. This entrypoint does not load an admitted snapshot or base
+policy, authorize a trigger, audit a decision, publish or schedule a run. The
+optional decision is a synthetic offline input only.
 
 The snapshot and policy owners must connect immutable admitted data and a trusted
 base-branch threshold to the production executor and define the actual summary
