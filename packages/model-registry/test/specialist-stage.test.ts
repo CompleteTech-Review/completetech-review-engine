@@ -467,6 +467,37 @@ describe('opt-in specialist stage', () => {
     });
     expect(respond).toHaveBeenCalledOnce();
 
+    const invalidResponses = [
+      '{"findings": [not-json]}',
+      JSON.stringify({ findings: [{ ...finding, confidence: 'high' }] }),
+      JSON.stringify({ findings: [{ ...finding, agentId: 'fictional-other-agent' }] }),
+      JSON.stringify({ findings: [{ ...finding, headSha: 'b'.repeat(40) }] }),
+      JSON.stringify({ findings: [finding, { ...finding, id: '2', confidence: 'uncertain' }] }),
+    ];
+    for (const [index, text] of invalidResponses.entries()) {
+      const rawText = `synthetic-invalid-response-${index}:${text}`;
+      respond.mockImplementationOnce(() => ({
+        outcome: 'success',
+        text: rawText,
+        usage: { inputTokens: 75, outputTokens: 20 },
+      }));
+      const result = await executeSpecialistStage(binding, request, { ...h.deps, runtime });
+      expect(result).toEqual({ status: 'failed', decision: 'incomplete' });
+      expect(JSON.stringify(result)).not.toContain(rawText);
+      expect(respond).toHaveBeenCalledTimes(index + 2);
+    }
+
+    respond.mockImplementationOnce(() => ({
+      outcome: 'success',
+      text: JSON.stringify({ findings: [finding] }),
+      usage: { inputTokens: 75, outputTokens: 20 },
+    }));
+    expect(await executeSpecialistStage(binding, request, { ...h.deps, runtime })).toMatchObject({
+      status: 'completed',
+      findings: [finding],
+    });
+    expect(respond).toHaveBeenCalledTimes(invalidResponses.length + 2);
+
     // Construct a capture that produced exactly the runtime limit before the
     // shared-prefix change. Newlines expand when the context is serialized twice.
     let diff = '\n'.repeat(150_000);
@@ -508,7 +539,7 @@ describe('opt-in specialist stage', () => {
     ).toMatchObject({
       status: 'completed',
     });
-    expect(respond).toHaveBeenCalledTimes(2);
+    expect(respond).toHaveBeenCalledTimes(invalidResponses.length + 3);
   });
   it('returns only token counts from a synthetic dependency response', async () => {
     const h = harness();
