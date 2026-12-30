@@ -51,7 +51,7 @@ The rehearsal also exercises four cases where a caller must refuse to act on
 - **Existing divergent view**: `compare_views` still populates `missing_views`
   when `complete` is `true` and names are unambiguous, even though
   `divergent_settings` is non-empty.
-- **Duplicate registry name**: `ambiguous_names` is non-empty, `status` is
+- **Duplicate name in the capture**: `ambiguous_names` is non-empty, `status` is
   `unverified`, and `missing_views` is empty.
 - **Incomplete discovery**: when `complete` is `false`, `status` is `unverified`
   and `missing_views` is empty.
@@ -61,6 +61,10 @@ The rehearsal also exercises four cases where a caller must refuse to act on
 
 In each case, the rehearsal refuses to add any view and leaves the capture
 untouched.
+
+A duplicate name in `planning/views.yaml` is a registry error: `compare_views`
+raises `ValueError` instead of returning a drift report. The planning drift tests
+cover this case.
 
 ## Scope and administrator readback
 

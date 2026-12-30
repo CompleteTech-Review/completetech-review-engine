@@ -232,7 +232,7 @@ class V2ViewRolloutRehearsalTests(unittest.TestCase):
         self.assertEqual(added, [])
         self.assertEqual(after, before)
 
-    def test_duplicate_registry_name_blocks_missing_list_authorization(self):
+    def test_duplicate_capture_name_blocks_missing_list_authorization(self):
         capture = self.base_capture()
         duplicate = copy.deepcopy(
             next(v for v in capture['views'] if v['name'] == 'Decomposition QA')
