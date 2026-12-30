@@ -179,6 +179,15 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
     running = true;
     const result: SweepResult = { admitted: 0, reused: 0, failed: 0 };
     try {
+      const pageReaderCount = [
+        ports.installationPage,
+        ports.repositoryPage,
+        ports.openHeadPage,
+      ].filter((reader) => reader !== undefined).length;
+      if (pageReaderCount !== 0 && pageReaderCount !== 3) {
+        result.failed++;
+        return result;
+      }
       try {
         for await (const entry of installations(ports)) {
           if ('error' in entry) {
