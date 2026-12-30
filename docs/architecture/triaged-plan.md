@@ -16,6 +16,6 @@ On valid joins, `buildTriagedPlan` returns:
 - `triage`: triage entries ordered by `issue:<id>` from `calculatePlanTriage`.
 - `criticalPath`: complete longest path or `incomplete` with `missingDurations` retained.
 - `taskMappings`: explicit `issueKey` to `taskKey` pairs sorted by `issueKey`.
-- `coverage`: full coverage diagnostics from `checkPlanCoverage`, retaining uncovered decided requirements, untraced tasks, specialist operational needs, and `eligibleForApproval`.
+- `coverage`: full coverage diagnostics from `checkPlanCoverage`, retaining uncovered decided requirements, untraced tasks, and `eligibleForApproval`.
 
 All outputs are deterministic and independent of input order. This helper verifies offline structural consistency only; it does not integrate generated proposals into the planner runtime, approve drafts, assign dates, or create GitHub objects.
