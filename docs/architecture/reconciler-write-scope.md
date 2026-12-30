@@ -15,10 +15,14 @@ any caller performs a mutation, using:
 The guard imports `FIELD_TO_DESIRED` and `MIRROR_PREFIXES` from
 `scripts/ctr_plan.py` so both share the exact same diff vocabulary:
 
-- `labels`: may add only labels declared in `taxonomy.labels`, may remove only
-  automation-owned mirror labels (`status:*`, `priority:*`), and keeps `add`,
-  `remove` and `labels` consistent while preserving existing non-mirror labels
-  reported on the observed issue.
+- `labels`: requires the observed issue binding to provide an explicit
+  `labels` list of non-empty strings (missing, `null` or malformed
+  observations are refused because the guard cannot confirm that existing human
+  labels survived; an observed empty list `[]` is accepted). May add only
+  labels declared in `taxonomy.labels`, may remove only automation-owned mirror
+  labels (`status:*`, `priority:*`), and keeps `add`, `remove` and `labels`
+  consistent with the observed list while preserving existing non-mirror labels
+  already present on the issue.
 - `milestone`: may set only a non-empty milestone title declared in
   `taxonomy.milestones` (removals are refused).
 - `add-to-project`: requires matching `project_id` and `project_number` (and

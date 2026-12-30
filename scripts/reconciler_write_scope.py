@@ -345,25 +345,21 @@ def _validate_labels_op(
             operation,
         )
 
-    observed_labels_raw = observed_issue.get("labels")
-    if observed_labels_raw is not None:
-        observed_labels = _check_string_list(observed_labels_raw)
-        if observed_labels is None:
-            return _refuse(
-                "invalid_label",
-                "observed issue labels must be a list of non-empty strings",
-                operation,
-            )
-        expected_final = (set(observed_labels) | add_set) - remove_set
-        if final_set != expected_final:
-            return _refuse(
-                "invalid_label",
-                "labels operation final list is inconsistent with observed labels, add and remove",
-                operation,
-            )
-        unknown_final = sorted(final_set - set(observed_labels) - known_labels)
-    else:
-        unknown_final = sorted(final_set - known_labels)
+    observed_labels = _check_string_list(observed_issue.get("labels"))
+    if observed_labels is None:
+        return _refuse(
+            "invalid_label",
+            "observed issue labels must be an explicit list of non-empty strings",
+            operation,
+        )
+    expected_final = (set(observed_labels) | add_set) - remove_set
+    if final_set != expected_final:
+        return _refuse(
+            "invalid_label",
+            "labels operation final list is inconsistent with observed labels, add and remove",
+            operation,
+        )
+    unknown_final = sorted(final_set - set(observed_labels) - known_labels)
     if unknown_final:
         return _refuse(
             "invalid_label",
