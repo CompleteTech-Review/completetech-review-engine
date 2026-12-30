@@ -494,6 +494,62 @@ describe('ICU exact selector parity', () => {
     ]);
   });
 
+  it('does not report a missing plural beneath an ambiguous target branch', () => {
+    const nestedPlural = () => ({
+      name: 'count',
+      kind: 'plural' as const,
+      branches: [
+        { selector: '=0', arguments: [] },
+        { selector: 'other', arguments: [] },
+      ],
+    });
+    const result = compareIcuExactSelectors({
+      targetLocale: 'fr-FR',
+      source: [
+        obs('invite', [
+          {
+            name: 'gender',
+            kind: 'select',
+            branches: [
+              { selector: 'female', arguments: [nestedPlural()] },
+              { selector: 'male', arguments: [] },
+            ],
+          },
+        ]),
+      ],
+      target: [
+        obs(
+          'invite',
+          [
+            {
+              name: 'gender',
+              kind: 'select',
+              branches: [
+                { selector: 'female', arguments: [nestedPlural()] },
+                { selector: 'female', arguments: [nestedPlural()] },
+                { selector: 'male', arguments: [] },
+              ],
+            },
+          ],
+          loc(2, 'messages/fr-FR.json'),
+        ),
+      ],
+    });
+
+    expect(result.status).toBe('inconclusive');
+    expect(result.diagnostics).toEqual([
+      {
+        code: 'ambiguous-nesting',
+        messageId: 'invite',
+        sourceLocation: loc(1, 'messages/source.json'),
+        targetLocation: loc(2, 'messages/fr-FR.json'),
+        argument: 'gender',
+        path: ['gender', 'female'],
+        reason: 'target-duplicate-enclosing-branch',
+      },
+    ]);
+  });
+
   it('reports absent parse coverage as inconclusive without emitting raw translation bodies', () => {
     const result = compareIcuExactSelectors({
       targetLocale: 'de-DE',

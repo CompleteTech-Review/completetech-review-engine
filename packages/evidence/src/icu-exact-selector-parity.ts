@@ -553,10 +553,10 @@ export function compareIcuExactSelectors(
       });
     }
 
-    const ambiguousContextKeys = new Set<string>();
+    const ambiguousPaths: (readonly string[])[] = [];
     for (const ambiguity of sourcePlurals.ambiguities) {
       inconclusive = true;
-      ambiguousContextKeys.add(ambiguity.contextKey);
+      ambiguousPaths.push(ambiguity.path);
       append({
         code: 'ambiguous-nesting',
         messageId,
@@ -569,7 +569,7 @@ export function compareIcuExactSelectors(
     }
     for (const ambiguity of targetPlurals.ambiguities) {
       inconclusive = true;
-      ambiguousContextKeys.add(ambiguity.contextKey);
+      ambiguousPaths.push(ambiguity.path);
       append({
         code: 'ambiguous-nesting',
         messageId,
@@ -586,7 +586,15 @@ export function compareIcuExactSelectors(
     );
 
     for (const sourceEntry of sortedSourceEntries) {
-      if (ambiguousContextKeys.has(sourceEntry.contextKey)) continue;
+      if (
+        ambiguousPaths.some(
+          (path) =>
+            path.length <= sourceEntry.path.length &&
+            path.every((segment, index) => segment === sourceEntry.path[index]),
+        )
+      ) {
+        continue;
+      }
 
       const targetEntry = targetPlurals.entries.get(sourceEntry.contextKey);
       if (!targetEntry) {
