@@ -64,7 +64,16 @@ describe('RaceWatch split critical sections', () => {
   it('does not report when an outer common lock remains held across the dependent update', () => {
     const result = compare(
       revision(pair('old', ['outer', 'inner'], ['outer', 'inner'])),
-      revision(pair('check-section', ['outer'], ['outer'])),
+      revision(
+        pair(
+          'check-section',
+          ['outer'],
+          ['outer'],
+          access('writer-1', 'write', 'writer-section', [], 30),
+          'between',
+          'update-section',
+        ),
+      ),
     );
     expect(result.diagnostics).toEqual([]);
   });

@@ -224,7 +224,12 @@ export function compareSplitCriticalSections(input: CompareSplitCriticalSections
       current.check.locks.filter((lock) => current.update.locks.includes(lock)),
     );
     const released = priorCommon.filter((lock) => !currentCommon.has(lock));
-    if (released.length === 0 || current.check.sectionId === current.update.sectionId) continue;
+    if (
+      released.length === 0 ||
+      currentCommon.size > 0 ||
+      current.check.sectionId === current.update.sectionId
+    )
+      continue;
     if (current.writers.some((writer) => writer.concurrent && writer.order === 'ambiguous'))
       return inconclusive();
 
