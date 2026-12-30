@@ -19,6 +19,7 @@ export type CheckRunCreate = Readonly<{
   status: 'queued';
   external_id: string;
   details_url: string;
+  output?: CheckRunOutput;
 }>;
 export type CheckRunUpdate =
   | Readonly<{ status: 'in_progress'; started_at: string; details_url: string }>
@@ -131,7 +132,31 @@ const text = (value: unknown, min: number, max: number): value is string =>
   codePoints(value) <= max &&
   !value.includes('\0');
 
-function validateCreate(request: CheckRunCreate): void {
+function projectOutput(output: unknown): CheckRunOutput {
+  if (!output || typeof output !== 'object' || Array.isArray(output)) return fail('request');
+  const candidate = output as Record<string, unknown>;
+  const projected = {
+    title: candidate.title,
+    summary: candidate.summary,
+    text: candidate.text,
+  };
+  if (
+    !text(projected.title, 1, 255) ||
+    !text(projected.summary, 1, MAX_OUTPUT) ||
+    !text(projected.text, 0, MAX_OUTPUT)
+  )
+    return fail('request');
+  return projected as CheckRunOutput;
+}
+
+function projectCreate(request: CheckRunCreate): {
+  name: string;
+  head_sha: string;
+  status: 'queued';
+  external_id: string;
+  details_url: string;
+  output?: CheckRunOutput;
+} {
   if (
     !request ||
     request.status !== 'queued' ||
@@ -141,7 +166,16 @@ function validateCreate(request: CheckRunCreate): void {
     !text(request.external_id, 1, 255) ||
     !httpsUrl(request.details_url)
   )
-    fail('request');
+    return fail('request');
+  const output = request.output === undefined ? undefined : projectOutput(request.output);
+  return {
+    name: request.name,
+    head_sha: request.head_sha,
+    status: request.status,
+    external_id: request.external_id,
+    details_url: request.details_url,
+    ...(output === undefined ? {} : { output }),
+  };
 }
 
 function validateUpdate(id: number, request: CheckRunUpdate): void {
@@ -498,20 +532,13 @@ export function createCheckRunClientInternal(
   return Object.freeze({
     async create(request: CheckRunCreate, signal?: AbortSignal): Promise<CheckRunMetadata> {
       if (closed) return fail('closed');
-      validateCreate(request);
-      const body = {
-        name: request.name,
-        head_sha: request.head_sha,
-        status: request.status,
-        external_id: request.external_id,
-        details_url: request.details_url,
-      };
-      const record = metadata(await write('POST', base, body, 201, signal), request.head_sha);
+      const body = projectCreate(request);
+      const record = metadata(await write('POST', base, body, 201, signal), body.head_sha);
       if (
-        record.name !== request.name ||
-        record.externalId !== request.external_id ||
-        record.status !== request.status ||
-        record.detailsUrl !== request.details_url
+        record.name !== body.name ||
+        record.externalId !== body.external_id ||
+        record.status !== body.status ||
+        record.detailsUrl !== body.details_url
       )
         return fail('response');
       return record;
