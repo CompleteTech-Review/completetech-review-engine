@@ -1,0 +1,226 @@
+{
+  "version": 1,
+  "corpusId": "vale-change-corpus-v1",
+  "description": "Synthetic hand-labeled DocSmith prose evidence cases; identifiers and paths are invented and contain no prose.",
+  "cases": [
+    {
+      "id": "same-observation-unchanged-revision",
+      "description": "The same synthetic rule observation is on an unchanged line in this revision.",
+      "execution": { "status": "completed", "tool": "vale", "toolVersion": "3.9.5" },
+      "input": {
+        "files": [{ "path": "docs/alpha.md", "status": "reviewed" }],
+        "changedFiles": [{ "path": "docs/alpha.md", "lines": [{ "start": 12, "end": 14 }] }],
+        "observations": [
+          { "check": "Synthetic.Term", "severity": "warning", "path": "docs/alpha.md", "line": 7 }
+        ]
+      },
+      "expected": {
+        "status": "findings",
+        "evidenceLevel": "static_tool",
+        "files": [
+          { "path": "docs/alpha.md", "status": "reviewed", "evidenceLevel": "static_tool" }
+        ],
+        "findings": [
+          {
+            "check": "Synthetic.Term",
+            "severity": "warning",
+            "path": "docs/alpha.md",
+            "line": 7,
+            "change": "changed_file"
+          }
+        ]
+      }
+    },
+    {
+      "id": "same-observation-changed-revision",
+      "description": "The identical observation moves onto a changed line in a later revision.",
+      "execution": { "status": "completed", "tool": "vale", "toolVersion": "3.9.5" },
+      "input": {
+        "files": [{ "path": "docs/alpha.md", "status": "reviewed" }],
+        "changedFiles": [{ "path": "docs/alpha.md", "lines": [{ "start": 7, "end": 7 }] }],
+        "observations": [
+          { "check": "Synthetic.Term", "severity": "warning", "path": "docs/alpha.md", "line": 7 }
+        ]
+      },
+      "expected": {
+        "status": "findings",
+        "evidenceLevel": "static_tool",
+        "files": [
+          { "path": "docs/alpha.md", "status": "reviewed", "evidenceLevel": "static_tool" }
+        ],
+        "findings": [
+          {
+            "check": "Synthetic.Term",
+            "severity": "warning",
+            "path": "docs/alpha.md",
+            "line": 7,
+            "change": "changed_line"
+          }
+        ]
+      }
+    },
+    {
+      "id": "identical-lines-one-file-corrected",
+      "description": "Two files carry the same observation identity except path; only the first file has a changed line.",
+      "execution": { "status": "completed", "tool": "vale", "toolVersion": "3.9.5" },
+      "input": {
+        "files": [
+          { "path": "docs/alpha.md", "status": "reviewed" },
+          { "path": "docs/beta.md", "status": "reviewed" }
+        ],
+        "changedFiles": [{ "path": "docs/alpha.md", "lines": [{ "start": 5, "end": 5 }] }],
+        "observations": [
+          { "check": "Synthetic.Term", "severity": "warning", "path": "docs/alpha.md", "line": 5 },
+          { "check": "Synthetic.Term", "severity": "warning", "path": "docs/beta.md", "line": 5 }
+        ]
+      },
+      "expected": {
+        "status": "findings",
+        "evidenceLevel": "static_tool",
+        "files": [
+          { "path": "docs/alpha.md", "status": "reviewed", "evidenceLevel": "static_tool" },
+          { "path": "docs/beta.md", "status": "reviewed", "evidenceLevel": "static_tool" }
+        ],
+        "findings": [
+          {
+            "check": "Synthetic.Term",
+            "severity": "warning",
+            "path": "docs/alpha.md",
+            "line": 5,
+            "change": "changed_line"
+          },
+          {
+            "check": "Synthetic.Term",
+            "severity": "warning",
+            "path": "docs/beta.md",
+            "line": 5,
+            "change": "unchanged_file"
+          }
+        ]
+      }
+    },
+    {
+      "id": "adjacent-ranges-mixed-severity",
+      "description": "Adjacent changed ranges classify their endpoint lines, and distinct severities remain distinct labels.",
+      "execution": { "status": "completed", "tool": "vale", "toolVersion": "3.9.5" },
+      "input": {
+        "files": [
+          { "path": "docs/gamma.md", "status": "reviewed" },
+          { "path": "docs/quiet.md", "status": "reviewed" }
+        ],
+        "changedFiles": [
+          {
+            "path": "docs/gamma.md",
+            "lines": [
+              { "start": 20, "end": 21 },
+              { "start": 22, "end": 23 }
+            ]
+          }
+        ],
+        "observations": [
+          {
+            "check": "Synthetic.Style",
+            "severity": "suggestion",
+            "path": "docs/gamma.md",
+            "line": 21
+          },
+          { "check": "Synthetic.Style", "severity": "error", "path": "docs/gamma.md", "line": 22 },
+          { "check": "Synthetic.Other", "severity": "warning", "path": "docs/gamma.md", "line": 24 }
+        ]
+      },
+      "expected": {
+        "status": "findings",
+        "evidenceLevel": "static_tool",
+        "files": [
+          { "path": "docs/gamma.md", "status": "reviewed", "evidenceLevel": "static_tool" },
+          { "path": "docs/quiet.md", "status": "reviewed", "evidenceLevel": "static_tool" }
+        ],
+        "findings": [
+          {
+            "check": "Synthetic.Style",
+            "severity": "suggestion",
+            "path": "docs/gamma.md",
+            "line": 21,
+            "change": "changed_line"
+          },
+          {
+            "check": "Synthetic.Style",
+            "severity": "error",
+            "path": "docs/gamma.md",
+            "line": 22,
+            "change": "changed_line"
+          },
+          {
+            "check": "Synthetic.Other",
+            "severity": "warning",
+            "path": "docs/gamma.md",
+            "line": 24,
+            "change": "changed_file"
+          }
+        ]
+      }
+    },
+    {
+      "id": "complete-clean-no-observations",
+      "description": "A fully reviewed file with no observations is clean complete coverage.",
+      "execution": { "status": "completed", "tool": "vale", "toolVersion": "3.9.5" },
+      "input": {
+        "files": [{ "path": "docs/quiet.md", "status": "reviewed" }],
+        "changedFiles": [],
+        "observations": []
+      },
+      "expected": {
+        "status": "clean",
+        "evidenceLevel": "static_tool",
+        "files": [
+          { "path": "docs/quiet.md", "status": "reviewed", "evidenceLevel": "static_tool" }
+        ],
+        "findings": []
+      }
+    },
+    {
+      "id": "partial-no-observations-skipped-file",
+      "description": "No visible observations with a skipped file remain incomplete, not clean.",
+      "execution": { "status": "completed", "tool": "vale", "toolVersion": "3.9.5" },
+      "input": {
+        "files": [
+          { "path": "docs/quiet.md", "status": "reviewed" },
+          { "path": "docs/skipped.md", "status": "skipped" }
+        ],
+        "changedFiles": [],
+        "observations": []
+      },
+      "expected": {
+        "status": "incomplete",
+        "evidenceLevel": null,
+        "files": [
+          { "path": "docs/quiet.md", "status": "reviewed", "evidenceLevel": "static_tool" },
+          { "path": "docs/skipped.md", "status": "skipped", "evidenceLevel": null }
+        ],
+        "findings": []
+      }
+    },
+    {
+      "id": "partial-no-observations-failed-file",
+      "description": "No visible observations with a failed file remain incomplete, not clean.",
+      "execution": { "status": "completed", "tool": "vale", "toolVersion": "3.9.5" },
+      "input": {
+        "files": [
+          { "path": "docs/quiet.md", "status": "reviewed" },
+          { "path": "docs/broken.md", "status": "failed" }
+        ],
+        "changedFiles": [],
+        "observations": []
+      },
+      "expected": {
+        "status": "incomplete",
+        "evidenceLevel": null,
+        "files": [
+          { "path": "docs/broken.md", "status": "failed", "evidenceLevel": null },
+          { "path": "docs/quiet.md", "status": "reviewed", "evidenceLevel": "static_tool" }
+        ],
+        "findings": []
+      }
+    }
+  ]
+}
