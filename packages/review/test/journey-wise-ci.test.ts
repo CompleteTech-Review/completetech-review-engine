@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateJourneyWiseCi } from '../src/journey-wise-ci.js';
+import { assessJourneyWiseCi, evaluateJourneyWiseCi } from '../src/journey-wise-ci.js';
 
 const scope = { installationId: 1, repositoryId: 2, headSha: 'a'.repeat(40) };
 const finding = { id: 'finding-1', evidenceLevel: 'model_inferred' as const };
@@ -95,6 +95,131 @@ describe('JourneyWise CI evidence evaluation', () => {
     ).toThrow();
     expect(() =>
       evaluateJourneyWiseCi({ ...input, scope: { ...scope, headSha: 'bad' } }),
+    ).toThrow();
+  });
+});
+
+describe('head-bound JourneyWise CI assessment', () => {
+  const previousHead = 'a'.repeat(40);
+  const nextHead = 'b'.repeat(40);
+  const headBoundInput = {
+    scope: { ...scope, headSha: nextHead },
+    finding: { ...finding, headSha: nextHead },
+    complete: true,
+    evidence: [{ ...evidence, headSha: nextHead }],
+  };
+
+  it('requires an independently supplied finding head and rejects retained findings across successive heads', () => {
+    expect(() => assessJourneyWiseCi({ ...headBoundInput, finding })).toThrow();
+    expect(() =>
+      assessJourneyWiseCi({
+        ...headBoundInput,
+        finding: { ...finding, headSha: 'bad' },
+      }),
+    ).toThrow();
+
+    // Same finding ID on successive heads: a retained finding from the previous head is rejected.
+    expect(() =>
+      assessJourneyWiseCi({
+        ...headBoundInput,
+        finding: { ...finding, headSha: previousHead },
+      }),
+    ).toThrow('JourneyWise CI finding head mismatch.');
+
+    // A finding from the new head cannot reuse evidence from the previous head.
+    expect(() =>
+      assessJourneyWiseCi({
+        ...headBoundInput,
+        evidence: [{ ...evidence, headSha: previousHead }],
+      }),
+    ).toThrow('JourneyWise CI evidence scope mismatch.');
+
+    // A finding and matching evidence both bound to the new head succeed.
+    expect(assessJourneyWiseCi(headBoundInput)).toEqual({
+      evidenceLevel: 'test_reproduced',
+      evidenceRefs: ['evidence-1'],
+      notice: 'Matching CI evidence was available.',
+      card: 'Matching CI evidence was available.',
+      summary: 'Matching CI evidence was available.',
+    });
+  });
+
+  it('keeps an observed screenshot alone at model_inferred with consistent card and summary notices', () => {
+    expect(
+      assessJourneyWiseCi({
+        ...headBoundInput,
+        evidence: [
+          {
+            ...evidence,
+            headSha: nextHead,
+            kind: 'screenshot',
+            outcome: 'observed',
+            evidenceRef: 'screenshot-1',
+          },
+        ],
+      }),
+    ).toEqual({
+      evidenceLevel: 'model_inferred',
+      evidenceRefs: ['screenshot-1'],
+      notice: 'Matching CI evidence was available.',
+      card: 'Matching CI evidence was available.',
+      summary: 'Matching CI evidence was available.',
+    });
+  });
+
+  it('raises to runtime_verified for a verified matching trace', () => {
+    expect(
+      assessJourneyWiseCi({
+        ...headBoundInput,
+        evidence: [
+          {
+            ...evidence,
+            headSha: nextHead,
+            kind: 'trace',
+            outcome: 'runtime_verified',
+            evidenceRef: 'trace-1',
+          },
+        ],
+      }),
+    ).toEqual({
+      evidenceLevel: 'runtime_verified',
+      evidenceRefs: ['trace-1'],
+      notice: 'Matching CI evidence was available.',
+      card: 'Matching CI evidence was available.',
+      summary: 'Matching CI evidence was available.',
+    });
+  });
+
+  it('distinguishes empty complete from incomplete snapshots in card and summary notices', () => {
+    expect(assessJourneyWiseCi({ ...headBoundInput, complete: true, evidence: [] })).toEqual({
+      evidenceLevel: 'model_inferred',
+      evidenceRefs: [],
+      notice: 'No CI evidence was available.',
+      card: 'No CI evidence was available.',
+      summary: 'No CI evidence was available.',
+    });
+    expect(assessJourneyWiseCi({ ...headBoundInput, complete: false, evidence: [] })).toEqual({
+      evidenceLevel: 'model_inferred',
+      evidenceRefs: [],
+      notice: 'CI evidence availability is unknown.',
+      card: 'CI evidence availability is unknown.',
+      summary: 'CI evidence availability is unknown.',
+    });
+  });
+
+  it('preserves caller input when rejecting invalid or mismatched head-bound input', () => {
+    const retained = {
+      ...headBoundInput,
+      finding: { ...finding, headSha: previousHead },
+    };
+    const before = structuredClone(retained);
+    expect(() => assessJourneyWiseCi(retained)).toThrow();
+    expect(retained).toEqual(before);
+    expect(() =>
+      assessJourneyWiseCi({
+        ...headBoundInput,
+        finding: { ...finding, headSha: nextHead, evidenceLevel: 'static_tool' },
+      }),
     ).toThrow();
   });
 });
