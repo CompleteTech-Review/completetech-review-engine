@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "release-condition-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline comparison of fictional, caller-normalized package inventories. No module resolution, package builds, or release publishing.",
+  "cases": [
+    {
+      "id": "condition-loss-with-shared-target",
+      "description": "Import and require share one packed target; require disappears while import and types remain.",
+      "input": {
+        "base": {
+          "packageName": "@fictional/runtime",
+          "inventoryComplete": true,
+          "targets": [
+            { "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" },
+            { "subpath": ".", "condition": "require", "targetPath": "./dist/index.js" },
+            { "subpath": ".", "condition": "types", "targetPath": "./dist/index.d.ts" }
+          ],
+          "packedFiles": ["dist/index.js", "dist/index.d.ts"]
+        },
+        "head": {
+          "packageName": "@fictional/runtime",
+          "inventoryComplete": true,
+          "targets": [
+            { "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" },
+            { "subpath": ".", "condition": "types", "targetPath": "./dist/index.d.ts" }
+          ],
+          "packedFiles": ["dist/index.js", "dist/index.d.ts"]
+        }
+      },
+      "expected": {
+        "diagnostics": [
+          {
+            "code": "missing-condition",
+            "packageName": "@fictional/runtime",
+            "subpath": ".",
+            "condition": "require"
+          }
+        ],
+        "preexistingOmissions": []
+      }
+    },
+    {
+      "id": "retained-condition-target-disappeared",
+      "description": "The require condition remains but its newly declared packed target is absent.",
+      "input": {
+        "base": {
+          "packageName": "fictional-server",
+          "inventoryComplete": true,
+          "targets": [
+            { "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" },
+            { "subpath": ".", "condition": "require", "targetPath": "./dist/old.cjs" }
+          ],
+          "packedFiles": ["dist/index.js", "dist/old.cjs"]
+        },
+        "head": {
+          "packageName": "fictional-server",
+          "inventoryComplete": true,
+          "targets": [
+            { "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" },
+            { "subpath": ".", "condition": "require", "targetPath": "./dist/new.cjs" }
+          ],
+          "packedFiles": ["dist/index.js"]
+        }
+      },
+      "expected": {
+        "diagnostics": [
+          {
+            "code": "missing-target",
+            "packageName": "fictional-server",
+            "subpath": ".",
+            "condition": "require",
+            "targetPath": "dist/new.cjs"
+          }
+        ],
+        "preexistingOmissions": []
+      }
+    },
+    {
+      "id": "same-subpath-distinct-packages",
+      "description": "The same subpath in two packages is independently compared; only the client package loses require.",
+      "input": {
+        "base": {
+          "packageName": "fictional-client",
+          "inventoryComplete": true,
+          "targets": [
+            { "subpath": "./feature", "condition": "import", "targetPath": "./dist/feature.js" },
+            { "subpath": "./feature", "condition": "require", "targetPath": "./dist/feature.cjs" }
+          ],
+          "packedFiles": ["dist/feature.js", "dist/feature.cjs"]
+        },
+        "head": {
+          "packageName": "fictional-client",
+          "inventoryComplete": true,
+          "targets": [
+            { "subpath": "./feature", "condition": "import", "targetPath": "./dist/feature.js" }
+          ],
+          "packedFiles": ["dist/feature.js"]
+        }
+      },
+      "expected": {
+        "diagnostics": [
+          {
+            "code": "missing-condition",
+            "packageName": "fictional-client",
+            "subpath": "./feature",
+            "condition": "require"
+          }
+        ],
+        "preexistingOmissions": []
+      }
+    },
+    {
+      "id": "same-subpath-other-package-control",
+      "description": "The same subpath and require condition in another package remain independent and retained.",
+      "input": {
+        "base": {
+          "packageName": "fictional-admin",
+          "inventoryComplete": true,
+          "targets": [
+            { "subpath": "./feature", "condition": "import", "targetPath": "./dist/feature.js" },
+            { "subpath": "./feature", "condition": "require", "targetPath": "./dist/feature.cjs" }
+          ],
+          "packedFiles": ["dist/feature.js", "dist/feature.cjs"]
+        },
+        "head": {
+          "packageName": "fictional-admin",
+          "inventoryComplete": true,
+          "targets": [
+            { "subpath": "./feature", "condition": "import", "targetPath": "./dist/feature.js" },
+            { "subpath": "./feature", "condition": "require", "targetPath": "./dist/feature.cjs" }
+          ],
+          "packedFiles": ["dist/feature.js", "dist/feature.cjs"]
+        }
+      },
+      "expected": { "diagnostics": [], "preexistingOmissions": [] }
+    },
+    {
+      "id": "preexisting-omission",
+      "description": "The retained head target was already absent from the base packed inventory.",
+      "input": {
+        "base": {
+          "packageName": "fictional-legacy",
+          "inventoryComplete": true,
+          "targets": [{ "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" }],
+          "packedFiles": []
+        },
+        "head": {
+          "packageName": "fictional-legacy",
+          "inventoryComplete": true,
+          "targets": [{ "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" }],
+          "packedFiles": []
+        }
+      },
+      "expected": {
+        "diagnostics": [],
+        "preexistingOmissions": [
+          {
+            "packageName": "fictional-legacy",
+            "subpath": ".",
+            "condition": "import",
+            "targetPath": "dist/index.js"
+          }
+        ]
+      }
+    },
+    {
+      "id": "repaired-preexisting-omission",
+      "description": "A target missing in base is present in head, so the repair is clean.",
+      "input": {
+        "base": {
+          "packageName": "fictional-legacy",
+          "inventoryComplete": true,
+          "targets": [{ "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" }],
+          "packedFiles": []
+        },
+        "head": {
+          "packageName": "fictional-legacy",
+          "inventoryComplete": true,
+          "targets": [{ "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" }],
+          "packedFiles": ["dist/index.js"]
+        }
+      },
+      "expected": { "diagnostics": [], "preexistingOmissions": [] }
+    },
+    {
+      "id": "unresolved-pattern-inconclusive",
+      "description": "An unresolved export pattern makes the comparison inconclusive and suppresses inferred condition loss.",
+      "input": {
+        "base": {
+          "packageName": "fictional-patterns",
+          "inventoryComplete": true,
+          "targets": [
+            { "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" },
+            {
+              "subpath": "./features",
+              "condition": "require",
+              "targetPath": null,
+              "unresolvedPattern": true
+            }
+          ],
+          "packedFiles": ["dist/index.js"]
+        },
+        "head": {
+          "packageName": "fictional-patterns",
+          "inventoryComplete": true,
+          "targets": [{ "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" }],
+          "packedFiles": ["dist/index.js"]
+        }
+      },
+      "expected": {
+        "diagnostics": [
+          {
+            "code": "unresolved-pattern",
+            "packageName": "fictional-patterns",
+            "side": "base",
+            "subpath": "./features",
+            "condition": "require"
+          }
+        ],
+        "preexistingOmissions": [],
+        "uncertainty": "inconclusive"
+      }
+    }
+  ]
+}
