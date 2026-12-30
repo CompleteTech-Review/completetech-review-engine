@@ -1,0 +1,55 @@
+{
+  "id": "seeded-revision-2401",
+  "source": {
+    "id": "review.notice",
+    "location": { "file": "messages/en.json", "line": 4 },
+    "status": "parsed",
+    "arguments": [
+      {
+        "name": "mode",
+        "kind": "select",
+        "branches": [
+          { "selector": "email", "arguments": [{ "name": "email", "kind": "argument" }] },
+          { "selector": "sms", "arguments": [{ "name": "phone", "kind": "argument" }] },
+          { "selector": "other", "arguments": [{ "name": "fallback", "kind": "argument" }] }
+        ]
+      }
+    ]
+  },
+  "target": {
+    "id": "review.notice",
+    "location": { "file": "messages/fr.json", "line": 9 },
+    "status": "parsed",
+    "arguments": [
+      {
+        "name": "mode",
+        "kind": "select",
+        "branches": [
+          { "selector": "email", "arguments": [{ "name": "phone", "kind": "argument" }] },
+          { "selector": "sms", "arguments": [{ "name": "email", "kind": "argument" }] },
+          { "selector": "other", "arguments": [{ "name": "fallback", "kind": "argument" }] }
+        ]
+      }
+    ]
+  },
+  "expected": [
+    {
+      "code": "misplaced-argument",
+      "messageId": "review.notice",
+      "selectorPath": ["select:mode"],
+      "targetSelector": "email",
+      "targetLocation": { "file": "messages/fr.json", "line": 9 },
+      "argument": "phone",
+      "kind": "argument"
+    },
+    {
+      "code": "misplaced-argument",
+      "messageId": "review.notice",
+      "selectorPath": ["select:mode"],
+      "targetSelector": "sms",
+      "targetLocation": { "file": "messages/fr.json", "line": 9 },
+      "argument": "email",
+      "kind": "argument"
+    }
+  ]
+}

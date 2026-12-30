@@ -1,0 +1,53 @@
+{
+  "id": "kind-swap-revision-2404",
+  "source": {
+    "id": "review.measurement",
+    "location": { "file": "messages/en.json", "line": 30 },
+    "status": "parsed",
+    "arguments": [
+      {
+        "name": "unit",
+        "kind": "select",
+        "branches": [
+          { "selector": "metric", "arguments": [{ "name": "value", "kind": "number" }] },
+          { "selector": "label", "arguments": [{ "name": "value", "kind": "date" }] }
+        ]
+      }
+    ]
+  },
+  "target": {
+    "id": "review.measurement",
+    "location": { "file": "messages/es.json", "line": 35 },
+    "status": "parsed",
+    "arguments": [
+      {
+        "name": "unit",
+        "kind": "select",
+        "branches": [
+          { "selector": "metric", "arguments": [{ "name": "value", "kind": "date" }] },
+          { "selector": "label", "arguments": [{ "name": "value", "kind": "number" }] }
+        ]
+      }
+    ]
+  },
+  "expected": [
+    {
+      "code": "misplaced-argument",
+      "messageId": "review.measurement",
+      "selectorPath": ["select:unit"],
+      "targetSelector": "label",
+      "targetLocation": { "file": "messages/es.json", "line": 35 },
+      "argument": "value",
+      "kind": "number"
+    },
+    {
+      "code": "misplaced-argument",
+      "messageId": "review.measurement",
+      "selectorPath": ["select:unit"],
+      "targetSelector": "metric",
+      "targetLocation": { "file": "messages/es.json", "line": 35 },
+      "argument": "value",
+      "kind": "date"
+    }
+  ]
+}

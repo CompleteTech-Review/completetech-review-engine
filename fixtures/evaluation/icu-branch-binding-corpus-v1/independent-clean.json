@@ -1,0 +1,59 @@
+{
+  "id": "independent-clean-revision-2403",
+  "source": {
+    "id": "review.summary",
+    "location": { "file": "messages/en.json", "line": 18 },
+    "status": "parsed",
+    "arguments": [
+      {
+        "name": "audience",
+        "kind": "select",
+        "branches": [
+          {
+            "selector": "staff",
+            "arguments": [
+              { "name": "name", "kind": "argument" },
+              { "name": "count", "kind": "number" }
+            ]
+          },
+          {
+            "selector": "public",
+            "arguments": [
+              { "name": "count", "kind": "number" },
+              { "name": "name", "kind": "argument" }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "target": {
+    "id": "review.summary",
+    "location": { "file": "messages/de.json", "line": 21 },
+    "status": "parsed",
+    "arguments": [
+      {
+        "name": "audience",
+        "kind": "select",
+        "branches": [
+          {
+            "selector": "public",
+            "arguments": [
+              { "name": "name", "kind": "argument" },
+              { "name": "count", "kind": "number" },
+              { "name": "count", "kind": "number" }
+            ]
+          },
+          {
+            "selector": "staff",
+            "arguments": [
+              { "name": "count", "kind": "number" },
+              { "name": "name", "kind": "argument" }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "expected": []
+}
