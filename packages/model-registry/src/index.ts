@@ -14,6 +14,16 @@ export { createAnthropicRegistryRuntime } from './anthropic-runtime.js';
 export { mountedCredentialResolver } from './mounted-credential.js';
 export { validateFallbackList, effectiveFallbackPriorities } from './fallback-list.js';
 export {
+  decideRecordedFallbackSubstitution,
+  type FallbackDecisionIdentity,
+  type FallbackDecisionReceipt,
+  type FallbackListRevision,
+  type FallbackReceiptPort,
+  type RecordedFallbackInput,
+  type RecordedFallbackResult,
+  type VersionedFallbackList,
+} from './fallback-receipt.js';
+export {
   executeSpecialistStage,
   type SpecialistStageDependencies,
   type SpecialistStageResult,
