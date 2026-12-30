@@ -50,8 +50,8 @@ describe.skipIf(!enabled)('spend cap audit rollback on owned PostgreSQL', () => 
     const tenantId = randomUUID();
     const tenantTable = (name: string) => `"${schema}"."${name}"`;
     await admin.query(
-      `INSERT INTO ${tenantTable('tenants')} (id, slug, name) VALUES ($1, $1, 'Cap rollback')`,
-      [tenantId],
+      `INSERT INTO ${tenantTable('tenants')} (id, slug, name) VALUES ($1, $2, 'Cap rollback')`,
+      [tenantId, tenantId],
     );
     const inserted = await admin.query<{ id: string }>(
       `INSERT INTO ${tenantTable('usage_ledger_accounts')}
