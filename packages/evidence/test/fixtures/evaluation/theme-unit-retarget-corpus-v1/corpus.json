@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "theme-unit-retarget-corpus-v1",
+  "scope": "Synthetic token declarations and consumers only; no rendering or model inference.",
+  "cases": [
+    {
+      "id": "paired-retarget-and-unit-edits",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button-gap", "alias": "gap-old-hop" },
+              { "key": "gap-old-hop", "alias": "gap-old" },
+              { "key": "gap-old", "type": "dimension", "unit": "rem" },
+              { "key": "panel-space", "alias": "panel-space-terminal" },
+              { "key": "panel-space-terminal", "type": "dimension", "unit": "px" },
+              { "key": "layout-space", "alias": "layout-hop" },
+              { "key": "layout-hop", "alias": "layout-old" },
+              { "key": "layout-old", "type": "dimension", "unit": "px" },
+              { "key": "stable-space", "type": "dimension", "unit": "px" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/dark.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button-gap", "alias": "gap-old-hop" },
+              { "key": "gap-old-hop", "alias": "gap-old" },
+              { "key": "gap-old", "type": "dimension", "unit": "rem" },
+              { "key": "panel-space", "alias": "panel-space-terminal" },
+              { "key": "panel-space-terminal", "type": "dimension", "unit": "px" },
+              { "key": "layout-space", "alias": "layout-hop" },
+              { "key": "layout-hop", "alias": "layout-old" },
+              { "key": "layout-old", "type": "dimension", "unit": "px" },
+              { "key": "stable-space", "type": "dimension", "unit": "px" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light-v2.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button-gap", "alias": "gap-new-hop" },
+              { "key": "gap-new-hop", "alias": "gap-new" },
+              { "key": "gap-new", "type": "dimension", "unit": "rem" },
+              { "key": "panel-space", "alias": "panel-space-terminal" },
+              { "key": "panel-space-terminal", "type": "dimension", "unit": "rem" },
+              { "key": "layout-space", "alias": "layout-hop" },
+              { "key": "layout-hop", "alias": "layout-new" },
+              { "key": "layout-new", "type": "dimension", "unit": "rem" },
+              { "key": "stable-space", "type": "dimension", "unit": "px" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/dark-v2.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button-gap", "alias": "gap-old-hop" },
+              { "key": "gap-old-hop", "alias": "gap-old" },
+              { "key": "gap-old", "type": "dimension", "unit": "rem" },
+              { "key": "panel-space", "alias": "panel-space-terminal" },
+              { "key": "panel-space-terminal", "type": "dimension", "unit": "px" },
+              { "key": "layout-space", "alias": "layout-hop" },
+              { "key": "layout-hop", "alias": "layout-old" },
+              { "key": "layout-old", "type": "dimension", "unit": "px" },
+              { "key": "stable-space", "type": "dimension", "unit": "px" }
+            ]
+          }
+        ]
+      },
+      "usages": [
+        { "theme": "light", "file": "src/card.css", "line": 10, "key": "button-gap" },
+        { "theme": "light", "file": "src/card.css", "line": 11, "key": "panel-space" },
+        { "theme": "light", "file": "src/card.css", "line": 12, "key": "layout-space" },
+        { "theme": "light", "file": "src/card.css", "line": 13, "key": "stable-space" },
+        { "theme": "dark", "file": "src/card.css", "line": 10, "key": "button-gap" },
+        { "theme": "dark", "file": "src/card.css", "line": 11, "key": "panel-space" },
+        { "theme": "dark", "file": "src/card.css", "line": 12, "key": "layout-space" },
+        { "theme": "dark", "file": "src/card.css", "line": 13, "key": "stable-space" }
+      ],
+      "expected": [
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 10,
+          "key": "button-gap",
+          "kind": "terminal-retargeted"
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 12,
+          "key": "layout-space",
+          "kind": "terminal-retargeted"
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 11,
+          "key": "panel-space",
+          "kind": "dimension-unit-changed"
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 12,
+          "key": "layout-space",
+          "kind": "dimension-unit-changed"
+        }
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "cycle-repaired-with-clean-head",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [
+              { "key": "cycle-consumer", "alias": "cycle-hop" },
+              { "key": "cycle-hop", "alias": "cycle-consumer" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light-v2.json",
+            "complete": true,
+            "tokens": [
+              { "key": "cycle-consumer", "alias": "cycle-hop" },
+              { "key": "cycle-hop", "type": "dimension", "unit": "px" }
+            ]
+          }
+        ]
+      },
+      "usages": [
+        { "theme": "light", "file": "src/repair.css", "line": 4, "key": "cycle-consumer" }
+      ],
+      "expected": [],
+      "unavailable": [
+        {
+          "theme": "light",
+          "file": "src/repair.css",
+          "line": 4,
+          "key": "cycle-consumer",
+          "kind": "unresolved-chain",
+          "side": "before",
+          "reason": "alias-cycle"
+        },
+        {
+          "theme": "light",
+          "file": "src/repair.css",
+          "line": 4,
+          "key": "cycle-consumer",
+          "kind": "alias-cycle",
+          "side": "before",
+          "reason": "alias-cycle"
+        }
+      ]
+    }
+  ]
+}
