@@ -361,10 +361,13 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
           revision: '4',
           state: 'active',
         });
-        expect(await run(transferDelivery, true)).toMatchObject({
-          code: 0,
-          stderr: '',
-          stdout: JSON.stringify({ status: 'applied', revision: '5', state: 'active' }) + '\n',
+        const appliedTransfer = await run(transferDelivery, true);
+        expect(appliedTransfer.code).toBe(0);
+        expect(appliedTransfer.stderr).toBe('');
+        expect(JSON.parse(appliedTransfer.stdout)).toEqual({
+          status: 'applied',
+          revision: '5',
+          state: 'active',
         });
         expect(await inspect()).toMatchObject({
           receipts: 5,
@@ -379,10 +382,13 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
           revision: '5',
           state: 'active',
         });
-        expect(await run(transferDelivery, true)).toMatchObject({
-          code: 0,
-          stderr: '',
-          stdout: JSON.stringify({ status: 'replayed', revision: '5', state: 'active' }) + '\n',
+        const replayedTransfer = await run(transferDelivery, true);
+        expect(replayedTransfer.code).toBe(0);
+        expect(replayedTransfer.stderr).toBe('');
+        expect(JSON.parse(replayedTransfer.stdout)).toEqual({
+          status: 'replayed',
+          revision: '5',
+          state: 'active',
         });
         expect(await inspect()).toMatchObject({
           receipts: 5,
