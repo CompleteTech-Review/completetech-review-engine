@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "markdown-reference-target-corpus-v1",
+  "validatorVersion": "1.0.0",
+  "scope": "Offline synthetic documentation trees; URL requests are excluded.",
+  "cases": [
+    {
+      "id": "relative-targets-and-document-scoped-labels",
+      "complete": true,
+      "uses": [
+        { "documentPath": "docs/a/guide.md", "line": 4, "label": "repeat" },
+        { "documentPath": "docs/a/guide.md", "line": 9, "label": "repeat" },
+        { "documentPath": "docs/a/guide.md", "line": 12, "label": "shared" },
+        { "documentPath": "docs/a/guide.md", "line": 15, "label": "clean" },
+        { "documentPath": "docs/b/guide.md", "line": 7, "label": "shared" }
+      ],
+      "definitions": [
+        {
+          "documentPath": "docs/a/guide.md",
+          "line": 30,
+          "label": "repeat",
+          "destination": "../removed.md"
+        },
+        {
+          "documentPath": "docs/a/guide.md",
+          "line": 31,
+          "label": "shared",
+          "destination": "../surviving.md#absent"
+        },
+        {
+          "documentPath": "docs/a/guide.md",
+          "line": 32,
+          "label": "clean",
+          "destination": "../surviving.md#ready"
+        },
+        {
+          "documentPath": "docs/b/guide.md",
+          "line": 40,
+          "label": "shared",
+          "destination": "../removed.md"
+        }
+      ],
+      "files": [
+        { "path": "docs/a/guide.md" },
+        { "path": "docs/b/guide.md" },
+        { "path": "docs/surviving.md", "anchors": ["ready"] }
+      ],
+      "expected": [
+        {
+          "code": "missing-file",
+          "documentPath": "docs/a/guide.md",
+          "line": 4,
+          "definitionDocumentPath": "docs/a/guide.md",
+          "definitionLine": 30
+        },
+        {
+          "code": "missing-file",
+          "documentPath": "docs/a/guide.md",
+          "line": 9,
+          "definitionDocumentPath": "docs/a/guide.md",
+          "definitionLine": 30
+        },
+        {
+          "code": "missing-anchor",
+          "documentPath": "docs/a/guide.md",
+          "line": 12,
+          "definitionDocumentPath": "docs/a/guide.md",
+          "definitionLine": 31
+        },
+        {
+          "code": "missing-file",
+          "documentPath": "docs/b/guide.md",
+          "line": 7,
+          "definitionDocumentPath": "docs/b/guide.md",
+          "definitionLine": 40
+        }
+      ],
+      "definitionCoordinates": [
+        {
+          "documentPath": "docs/a/guide.md",
+          "line": 4,
+          "definitionDocumentPath": "docs/a/guide.md",
+          "definitionLine": 30
+        },
+        {
+          "documentPath": "docs/a/guide.md",
+          "line": 9,
+          "definitionDocumentPath": "docs/a/guide.md",
+          "definitionLine": 30
+        },
+        {
+          "documentPath": "docs/a/guide.md",
+          "line": 12,
+          "definitionDocumentPath": "docs/a/guide.md",
+          "definitionLine": 31
+        },
+        {
+          "documentPath": "docs/b/guide.md",
+          "line": 7,
+          "definitionDocumentPath": "docs/b/guide.md",
+          "definitionLine": 40
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-and-missing-definitions",
+      "complete": true,
+      "uses": [
+        { "documentPath": "docs/ref.md", "line": 3, "label": "ambiguous" },
+        { "documentPath": "docs/ref.md", "line": 8, "label": "unknown" }
+      ],
+      "definitions": [
+        {
+          "documentPath": "docs/ref.md",
+          "line": 20,
+          "label": "ambiguous",
+          "destination": "does-not-exist.md"
+        },
+        {
+          "documentPath": "docs/ref.md",
+          "line": 21,
+          "label": "ambiguous",
+          "destination": "also-missing.md#fragment"
+        }
+      ],
+      "files": [{ "path": "docs/ref.md" }],
+      "expected": [
+        { "code": "ambiguous-definition", "documentPath": "docs/ref.md", "line": 3 },
+        { "code": "missing-definition", "documentPath": "docs/ref.md", "line": 8 }
+      ],
+      "definitionCoordinates": []
+    },
+    {
+      "id": "incomplete-inventory-does-not-check-targets",
+      "complete": false,
+      "uses": [
+        { "documentPath": "docs/partial.md", "line": 5, "label": "known" },
+        { "documentPath": "docs/partial.md", "line": 11, "label": "not-seen" }
+      ],
+      "definitions": [
+        {
+          "documentPath": "docs/partial.md",
+          "line": 25,
+          "label": "known",
+          "destination": "removed.md#unknown"
+        }
+      ],
+      "files": [{ "path": "docs/partial.md" }],
+      "expected": [
+        { "code": "incomplete-inventory", "documentPath": "docs/partial.md", "line": 11 }
+      ],
+      "definitionCoordinates": []
+    }
+  ]
+}
