@@ -1,0 +1,382 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "new-collection-uniqueness",
+      "projections": {
+        "itemBounds": {
+          "before": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "after": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "expected": [],
+          "expectedStatus": "complete"
+        },
+        "uniqueness": {
+          "before": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "after": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "uniqueItems": true
+              }
+            }
+          },
+          "expected": [
+            {
+              "path": ["values"],
+              "constraint": "collection",
+              "code": "added-unique-items"
+            }
+          ],
+          "expectedStatus": "complete"
+        }
+      }
+    },
+    {
+      "id": "tightened-numeric-item-bound",
+      "projections": {
+        "itemBounds": {
+          "before": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "after": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "maximum": 12
+                }
+              }
+            }
+          },
+          "expected": [
+            {
+              "path": ["values", "$item"],
+              "constraint": "items",
+              "code": "tightened-maximum"
+            }
+          ],
+          "expectedStatus": "complete"
+        },
+        "uniqueness": {
+          "before": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "after": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "expected": [],
+          "expectedStatus": "complete"
+        }
+      }
+    },
+    {
+      "id": "combined-collection-and-item-change",
+      "projections": {
+        "itemBounds": {
+          "before": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "after": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "maximum": 8
+                }
+              }
+            }
+          },
+          "expected": [
+            {
+              "path": ["values", "$item"],
+              "constraint": "items",
+              "code": "tightened-maximum"
+            }
+          ],
+          "expectedStatus": "complete"
+        },
+        "uniqueness": {
+          "before": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "after": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "uniqueItems": true
+              }
+            }
+          },
+          "expected": [
+            {
+              "path": ["values"],
+              "constraint": "collection",
+              "code": "added-unique-items"
+            }
+          ],
+          "expectedStatus": "complete"
+        }
+      }
+    },
+    {
+      "id": "relaxed-constraints",
+      "projections": {
+        "itemBounds": {
+          "before": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "maximum": 8
+                }
+              }
+            }
+          },
+          "after": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "maximum": 12
+                }
+              }
+            }
+          },
+          "expected": [],
+          "expectedStatus": "complete"
+        },
+        "uniqueness": {
+          "before": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "uniqueItems": true
+              }
+            }
+          },
+          "after": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "expected": [],
+          "expectedStatus": "complete"
+        }
+      }
+    },
+    {
+      "id": "corrected-input-no-delta",
+      "projections": {
+        "itemBounds": {
+          "before": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "maximum": 12
+                }
+              }
+            }
+          },
+          "after": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "maximum": 12
+                }
+              }
+            }
+          },
+          "expected": [],
+          "expectedStatus": "complete"
+        },
+        "uniqueness": {
+          "before": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "uniqueItems": true
+              }
+            }
+          },
+          "after": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "uniqueItems": true
+              }
+            }
+          },
+          "expected": [],
+          "expectedStatus": "complete"
+        }
+      }
+    },
+    {
+      "id": "unsupported-item-schemas",
+      "projections": {
+        "itemBounds": {
+          "before": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Amount"
+                }
+              }
+            }
+          },
+          "after": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Amount"
+                }
+              }
+            }
+          },
+          "expected": [],
+          "expectedStatus": "inconclusive"
+        },
+        "uniqueness": {
+          "before": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Amount"
+                }
+              }
+            }
+          },
+          "after": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Amount"
+                }
+              }
+            }
+          },
+          "expected": [],
+          "expectedStatus": "inconclusive"
+        }
+      }
+    }
+  ]
+}
