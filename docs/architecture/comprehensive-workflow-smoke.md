@@ -13,9 +13,11 @@ attempted, even if another fails.
 Each supplied specialist includes a pinned manifest version, per-node limits and
 an explicit list of required evidence identifiers. The injected offline handler
 returns available evidence identifiers; missing identifiers, exceptions and invalid
-returns fail that specialist. The limits are graph metadata, not enforced timeouts or
-cost accounting. The runner hashes the constructed JSON document for its replay
-ledger and uses `replayWorkflowGraph` before scheduling and after completion. The
+returns fail that specialist. The `maxCostMicrousd` ceiling is checked against
+measured fixture results only (`{ evidence, costMicrousd }`); `timeoutMs` is still
+not enforced, and the cost is simulated fixture accounting, not provider billing
+(see [comprehensive-cost-bound.md](comprehensive-cost-bound.md)). The runner hashes
+the constructed JSON document for its replay ledger and uses `replayWorkflowGraph` before scheduling and after completion. The
 hash pins the graph for this local run; evidence requirements and handler outputs
 are caller-supplied and are not attested by the graph digest. The trace records actual
 node starts, not completion order. A successful finish is a smoke outcome, not
