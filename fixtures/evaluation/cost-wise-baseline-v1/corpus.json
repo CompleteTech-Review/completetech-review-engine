@@ -1,0 +1,358 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "mixed-growth-and-reduction",
+      "provenance": {
+        "repository": "synthetic-cost-corpus",
+        "revision": "head-mixed-1"
+      },
+      "input": {
+        "rates": [
+          {
+            "model": "synth-alpha",
+            "revision": "rev-1",
+            "currency": "USD",
+            "tokensPerRate": "1000",
+            "inputMinor": "3",
+            "outputMinor": "11"
+          }
+        ],
+        "projections": [
+          {
+            "model": "synth-alpha",
+            "revision": "rev-1",
+            "before": { "input": "400", "output": "250" },
+            "after": { "input": "550", "output": "180" }
+          }
+        ]
+      },
+      "expected": {
+        "estimates": [
+          {
+            "model": "synth-alpha",
+            "revision": "rev-1",
+            "currency": "USD",
+            "denominator": "1000",
+            "added": {
+              "inputTokens": "150",
+              "outputTokens": "0",
+              "minorNumerator": "450"
+            },
+            "reduced": {
+              "inputTokens": "0",
+              "outputTokens": "70",
+              "minorNumerator": "770"
+            }
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "corrected-projection",
+      "provenance": {
+        "repository": "synthetic-cost-corpus",
+        "revision": "head-corrected-1"
+      },
+      "input": {
+        "rates": [
+          {
+            "model": "synth-alpha",
+            "revision": "rev-1",
+            "currency": "USD",
+            "tokensPerRate": "1000",
+            "inputMinor": "3",
+            "outputMinor": "11"
+          }
+        ],
+        "projections": [
+          {
+            "model": "synth-alpha",
+            "revision": "rev-1",
+            "before": { "input": "400", "output": "250" },
+            "after": { "input": "400", "output": "250" }
+          }
+        ]
+      },
+      "expected": {
+        "estimates": [
+          {
+            "model": "synth-alpha",
+            "revision": "rev-1",
+            "currency": "USD",
+            "denominator": "1000",
+            "added": {
+              "inputTokens": "0",
+              "outputTokens": "0",
+              "minorNumerator": "0"
+            },
+            "reduced": {
+              "inputTokens": "0",
+              "outputTokens": "0",
+              "minorNumerator": "0"
+            }
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "revision-switch-unpriced",
+      "provenance": {
+        "repository": "synthetic-cost-corpus",
+        "revision": "head-rev-switch-1"
+      },
+      "input": {
+        "rates": [
+          {
+            "model": "synth-beta",
+            "revision": "rev-1",
+            "currency": "EUR",
+            "tokensPerRate": "500",
+            "inputMinor": "4",
+            "outputMinor": "9"
+          }
+        ],
+        "projections": [
+          {
+            "model": "synth-beta",
+            "revision": "rev-2",
+            "before": { "input": "100", "output": "50" },
+            "after": { "input": "160", "output": "75" }
+          }
+        ]
+      },
+      "expected": {
+        "estimates": [],
+        "diagnostics": [
+          {
+            "code": "missing-price",
+            "model": "synth-beta",
+            "revision": "rev-2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unchanged-usage-unpriced",
+      "provenance": {
+        "repository": "synthetic-cost-corpus",
+        "revision": "head-unchanged-1"
+      },
+      "input": {
+        "rates": [],
+        "projections": [
+          {
+            "model": "synth-gamma",
+            "revision": "rev-1",
+            "before": { "input": "200", "output": "80" },
+            "after": { "input": "200", "output": "80" }
+          }
+        ]
+      },
+      "expected": {
+        "estimates": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "multi-currency-and-missing",
+      "provenance": {
+        "repository": "synthetic-cost-corpus",
+        "revision": "head-multi-1"
+      },
+      "input": {
+        "rates": [
+          {
+            "model": "synth-delta",
+            "revision": "rev-1",
+            "currency": "USD",
+            "tokensPerRate": "1000",
+            "inputMinor": "5",
+            "outputMinor": "12"
+          },
+          {
+            "model": "synth-epsilon",
+            "revision": "rev-2",
+            "currency": "GBP",
+            "tokensPerRate": "250",
+            "inputMinor": "7",
+            "outputMinor": "15"
+          }
+        ],
+        "projections": [
+          {
+            "model": "synth-delta",
+            "revision": "rev-1",
+            "before": { "input": "100", "output": "40" },
+            "after": { "input": "120", "output": "50" }
+          },
+          {
+            "model": "synth-epsilon",
+            "revision": "rev-2",
+            "before": { "input": "300", "output": "100" },
+            "after": { "input": "240", "output": "120" }
+          },
+          {
+            "model": "synth-zeta",
+            "revision": "rev-3",
+            "before": { "input": "10", "output": "20" },
+            "after": { "input": "10", "output": "35" }
+          }
+        ]
+      },
+      "expected": {
+        "estimates": [
+          {
+            "model": "synth-delta",
+            "revision": "rev-1",
+            "currency": "USD",
+            "denominator": "1000",
+            "added": {
+              "inputTokens": "20",
+              "outputTokens": "10",
+              "minorNumerator": "220"
+            },
+            "reduced": {
+              "inputTokens": "0",
+              "outputTokens": "0",
+              "minorNumerator": "0"
+            }
+          },
+          {
+            "model": "synth-epsilon",
+            "revision": "rev-2",
+            "currency": "GBP",
+            "denominator": "250",
+            "added": {
+              "inputTokens": "0",
+              "outputTokens": "20",
+              "minorNumerator": "300"
+            },
+            "reduced": {
+              "inputTokens": "60",
+              "outputTokens": "0",
+              "minorNumerator": "420"
+            }
+          }
+        ],
+        "diagnostics": [
+          {
+            "code": "missing-price",
+            "model": "synth-zeta",
+            "revision": "rev-3"
+          }
+        ]
+      }
+    },
+    {
+      "id": "zero-priced-vs-missing",
+      "provenance": {
+        "repository": "synthetic-cost-corpus",
+        "revision": "head-zero-vs-missing-1"
+      },
+      "input": {
+        "rates": [
+          {
+            "model": "synth-free",
+            "revision": "rev-1",
+            "currency": "USD",
+            "tokensPerRate": "100",
+            "inputMinor": "0",
+            "outputMinor": "0"
+          }
+        ],
+        "projections": [
+          {
+            "model": "synth-free",
+            "revision": "rev-1",
+            "before": { "input": "50", "output": "10" },
+            "after": { "input": "80", "output": "25" }
+          },
+          {
+            "model": "synth-unpriced",
+            "revision": "rev-1",
+            "before": { "input": "50", "output": "10" },
+            "after": { "input": "80", "output": "25" }
+          }
+        ]
+      },
+      "expected": {
+        "estimates": [
+          {
+            "model": "synth-free",
+            "revision": "rev-1",
+            "currency": "USD",
+            "denominator": "100",
+            "added": {
+              "inputTokens": "30",
+              "outputTokens": "15",
+              "minorNumerator": "0"
+            },
+            "reduced": {
+              "inputTokens": "0",
+              "outputTokens": "0",
+              "minorNumerator": "0"
+            }
+          }
+        ],
+        "diagnostics": [
+          {
+            "code": "missing-price",
+            "model": "synth-unpriced",
+            "revision": "rev-1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "large-exact-integer",
+      "provenance": {
+        "repository": "synthetic-cost-corpus",
+        "revision": "head-large-int-1"
+      },
+      "input": {
+        "rates": [
+          {
+            "model": "synth-huge",
+            "revision": "rev-1",
+            "currency": "JPY",
+            "tokensPerRate": "3",
+            "inputMinor": "2",
+            "outputMinor": "5"
+          }
+        ],
+        "projections": [
+          {
+            "model": "synth-huge",
+            "revision": "rev-1",
+            "before": { "input": "0", "output": "10" },
+            "after": { "input": "9007199254740993", "output": "7" }
+          }
+        ]
+      },
+      "expected": {
+        "estimates": [
+          {
+            "model": "synth-huge",
+            "revision": "rev-1",
+            "currency": "JPY",
+            "denominator": "3",
+            "added": {
+              "inputTokens": "9007199254740993",
+              "outputTokens": "0",
+              "minorNumerator": "18014398509481986"
+            },
+            "reduced": {
+              "inputTokens": "0",
+              "outputTokens": "3",
+              "minorNumerator": "15"
+            }
+          }
+        ],
+        "diagnostics": []
+      }
+    }
+  ]
+}
