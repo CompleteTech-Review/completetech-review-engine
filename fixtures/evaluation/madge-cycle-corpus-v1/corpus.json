@@ -1,0 +1,91 @@
+{
+  "version": "1.0.0",
+  "target": "compareMadgeCycleEvidence",
+  "adapterVersion": "1.0.0",
+  "validatorVersion": "1.0.0",
+  "toolVersion": "madge@8.0.0",
+  "baseRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "headRevision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "notes": "Fictional, hand-labeled decoded graph pairs for offline cycle-evidence evaluation. No graph extraction, repository execution, or Madge process.",
+  "cases": [
+    {
+      "id": "newly-closed-cycle",
+      "description": "A head-only reciprocal import closes a two-module cycle.",
+      "base": { "src/new/a.ts": ["src/new/b.ts"], "src/new/b.ts": [] },
+      "head": { "src/new/a.ts": ["src/new/b.ts"], "src/new/b.ts": ["src/new/a.ts"] },
+      "expected": { "new": [["src/new/a.ts", "src/new/b.ts"]], "existing": [] }
+    },
+    {
+      "id": "persistent-cycle-reordered-edges",
+      "description": "The same three-module cycle persists while adjacency keys and edge order change.",
+      "base": {
+        "src/persist/a.ts": ["src/persist/b.ts"],
+        "src/persist/b.ts": ["src/persist/c.ts"],
+        "src/persist/c.ts": ["src/persist/a.ts"]
+      },
+      "head": {
+        "src/persist/c.ts": ["src/persist/a.ts"],
+        "src/persist/b.ts": ["src/persist/c.ts"],
+        "src/persist/a.ts": ["src/persist/b.ts"]
+      },
+      "expected": {
+        "new": [],
+        "existing": [["src/persist/a.ts", "src/persist/b.ts", "src/persist/c.ts"]]
+      }
+    },
+    {
+      "id": "similar-filenames-distinct-components",
+      "description": "Two disjoint cycles contain similarly named files in different canonical directories.",
+      "base": {
+        "packages/alpha/src/index.ts": ["packages/alpha/src/helper.ts"],
+        "packages/alpha/src/helper.ts": [],
+        "packages/beta/src/index.ts": ["packages/beta/src/helper.ts"],
+        "packages/beta/src/helper.ts": []
+      },
+      "head": {
+        "packages/beta/src/helper.ts": ["packages/beta/src/index.ts"],
+        "packages/alpha/src/index.ts": ["packages/alpha/src/helper.ts"],
+        "packages/beta/src/index.ts": ["packages/beta/src/helper.ts"],
+        "packages/alpha/src/helper.ts": ["packages/alpha/src/index.ts"]
+      },
+      "expected": {
+        "new": [
+          ["packages/alpha/src/helper.ts", "packages/alpha/src/index.ts"],
+          ["packages/beta/src/helper.ts", "packages/beta/src/index.ts"]
+        ],
+        "existing": []
+      }
+    },
+    {
+      "id": "acyclic-correction",
+      "description": "A base cycle is corrected by removing its return edge in the head graph.",
+      "base": { "src/fix/a.ts": ["src/fix/b.ts"], "src/fix/b.ts": ["src/fix/a.ts"] },
+      "head": { "src/fix/a.ts": ["src/fix/b.ts"], "src/fix/b.ts": [] },
+      "expected": { "new": [], "existing": [] }
+    }
+  ],
+  "rejectedCases": [
+    {
+      "id": "stale-tool-pin",
+      "description": "A complete graph pair reports an old Madge version.",
+      "base": { "src/pin/a.ts": [], "src/pin/b.ts": [] },
+      "head": { "src/pin/a.ts": [], "src/pin/b.ts": [] },
+      "baseToolVersion": "madge@7.9.0",
+      "headToolVersion": "madge@8.0.0",
+      "baseRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "headRevision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "expectedError": "Madge tool version mismatch"
+    },
+    {
+      "id": "stale-revision-pin",
+      "description": "The head snapshot is bound to a revision other than the expected head.",
+      "base": { "src/pin/a.ts": [], "src/pin/b.ts": [] },
+      "head": { "src/pin/a.ts": [], "src/pin/b.ts": [] },
+      "baseToolVersion": "madge@8.0.0",
+      "headToolVersion": "madge@8.0.0",
+      "baseRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "headRevision": "cccccccccccccccccccccccccccccccccccccccc",
+      "expectedError": "Madge revision binding mismatch"
+    }
+  ]
+}
