@@ -99,6 +99,14 @@ function key(value: Identity): string {
   return JSON.stringify([value.schema, value.table, value.name]);
 }
 
+function mayBeIdentity(diagnostic: Insufficient, identity: Identity): boolean {
+  return (
+    (!diagnostic.schema || diagnostic.schema === identity.schema) &&
+    (!diagnostic.table || diagnostic.table === identity.table) &&
+    (!diagnostic.name || diagnostic.name === identity.name)
+  );
+}
+
 function inventory(
   value: CheckConstraintInventory,
   side: 'before' | 'after',
@@ -208,14 +216,15 @@ export function compareMigrationCheckConstraints(input: MigrationCheckConstraint
     }),
   );
   if (input.before.complete && input.after.complete) {
-    const unknownIdentity = [...before.invalid, ...after.invalid].some(
+    const unresolved = [...before.invalid, ...after.invalid].filter(
       (diagnostic) => diagnostic.reason === 'unresolved-identity',
     );
     const ids = [...new Set([...before.entries.keys(), ...after.entries.keys()])].sort();
     for (const id of ids) {
-      if (unknownIdentity) continue;
       const prior = before.entries.get(id);
       const next = after.entries.get(id);
+      const item = prior ?? next!;
+      if (unresolved.some((diagnostic) => mayBeIdentity(diagnostic, item))) continue;
       if (
         before.invalid.some(
           (diagnostic) => diagnostic.schema && key(diagnostic as Identity) === id,
@@ -224,7 +233,6 @@ export function compareMigrationCheckConstraints(input: MigrationCheckConstraint
       )
         continue;
       if (!prior || !next) {
-        const item = prior ?? next!;
         diagnostics.push({
           code: prior ? 'check-constraint-removed' : 'check-constraint-added',
           schema: item.schema,

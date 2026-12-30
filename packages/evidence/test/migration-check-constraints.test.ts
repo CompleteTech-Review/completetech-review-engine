@@ -88,6 +88,35 @@ describe('migration check constraint comparison', () => {
     ]);
   });
 
+  it('limits unresolved identities to named identities they could match', () => {
+    const input: MigrationCheckConstraintsInput = {
+      ...base(),
+      before: inv([
+        check('app', 'accounts', 'gone_ck', 'old'),
+        check('app', 'items', 'possibly_gone_ck', 'old'),
+        { schema: 'app', table: 'items' },
+      ]),
+      after: inv([]),
+    };
+    expect(compareMigrationCheckConstraints(input).diagnostics).toEqual([
+      {
+        code: 'check-constraint-insufficient-evidence',
+        side: 'before',
+        reason: 'unresolved-identity',
+        schema: 'app',
+        table: 'items',
+        sources: [source],
+      },
+      {
+        code: 'check-constraint-removed',
+        schema: 'app',
+        table: 'accounts',
+        name: 'gone_ck',
+        sources: [source],
+      },
+    ]);
+  });
+
   it('treats missing and incompatible fingerprints as insufficient evidence', () => {
     const input: MigrationCheckConstraintsInput = {
       ...base(),

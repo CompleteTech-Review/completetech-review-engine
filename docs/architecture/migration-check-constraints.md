@@ -10,8 +10,10 @@ removals.
 Both inventories must be complete before additions, removals or expression changes
 are confirmed. Missing fingerprints, incompatible normalization versions and
 contradictory duplicate identities produce insufficient-evidence diagnostics and
-block a conclusion for that identity. Identical duplicate records collapse. Output
-ordering and migration source coordinates are deterministic.
+block a conclusion for that identity. An unresolved identity blocks conclusions
+only for named identities matching every identity component that was supplied;
+unrelated identities can still be compared. Identical duplicate records collapse.
+Output ordering and migration source coordinates are deterministic.
 
 The helper does not parse SQL, connect to a database, evaluate expressions or
 assert that a change weakens enforcement. Its provenance ceiling is `static_tool`;
