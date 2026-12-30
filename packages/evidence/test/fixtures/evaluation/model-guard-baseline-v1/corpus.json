@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "required-field-became-optional",
+      "before": {
+        "type": "object",
+        "properties": { "accountId": { "type": "string" } },
+        "required": ["accountId"]
+      },
+      "after": {
+        "type": "object",
+        "properties": { "accountId": { "type": "string" } },
+        "required": []
+      },
+      "expected": [{ "fieldPath": "accountId", "changeKind": "required-became-optional" }]
+    },
+    {
+      "id": "corrected-revision-restores-contract",
+      "before": {
+        "type": "object",
+        "properties": {
+          "receiptId": { "type": "number" },
+          "total": { "type": "string" }
+        },
+        "required": ["receiptId"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "receiptId": { "type": "string" },
+          "total": { "type": "number" }
+        },
+        "required": ["receiptId", "total"]
+      },
+      "expected": [
+        { "fieldPath": "receiptId", "changeKind": "changed-primitive-type" },
+        { "fieldPath": "total", "changeKind": "changed-primitive-type" }
+      ]
+    },
+    {
+      "id": "multiple-contract-changes",
+      "before": {
+        "type": "object",
+        "properties": {
+          "customerId": { "type": "string" },
+          "retryCount": { "type": "integer" },
+          "status": { "type": "string" },
+          "traceId": { "type": "string" }
+        },
+        "required": ["customerId", "retryCount", "status", "traceId"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "customerId": { "type": "number" },
+          "retryCount": { "type": "number" },
+          "status": { "type": "string" }
+        },
+        "required": ["customerId", "retryCount"]
+      },
+      "expected": [
+        { "fieldPath": "customerId", "changeKind": "changed-primitive-type" },
+        { "fieldPath": "retryCount", "changeKind": "changed-primitive-type" },
+        { "fieldPath": "status", "changeKind": "required-became-optional" },
+        { "fieldPath": "traceId", "changeKind": "removed-required-property" }
+      ]
+    },
+    {
+      "id": "unchanged-contract",
+      "before": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean" }, "version": { "type": "integer" } },
+        "required": ["ok", "version"]
+      },
+      "after": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean" }, "version": { "type": "integer" } },
+        "required": ["ok", "version"]
+      },
+      "expected": []
+    },
+    {
+      "id": "unsupported-nested-schema",
+      "before": {
+        "type": "object",
+        "properties": { "payload": { "type": "string" } },
+        "required": ["payload"]
+      },
+      "after": {
+        "type": "object",
+        "properties": { "payload": { "type": "object", "properties": {} } },
+        "required": ["payload"]
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    }
+  ]
+}
