@@ -21,7 +21,7 @@ const nonEmptyTrimmedString = (max: number) =>
 const modelSchema = z
   .string()
   .min(1)
-  .max(200)
+  .max(211)
   .refine(
     (value) =>
       value === value.trim() &&
