@@ -46,14 +46,14 @@ function inMemoryStore(seed: Partial<Record<App, Map<number, DeliveryHistory>>> 
   return { store, histories };
 }
 
-function setup(histories: Partial<Record<App, Map<number, DeliveryHistory>>>) {
+function setup(histories: Partial<Record<App, Map<number, DeliveryHistory>>>, now = 1_100) {
   const store = inMemoryStore(histories);
   const sender: DeliveryRequestSender = { send: vi.fn(async () => 'acknowledged' as const) };
   let nextId = 0;
   const claimAndRedrive = createClaimAndRedrive({
     store: store.store,
     sender,
-    now: 1_100,
+    now,
     baseDelayMs: 100,
     maxDelayMs: 400,
     createRequestId: () => `request-${++nextId}`,
@@ -91,7 +91,7 @@ describe('claim and redrive adapter', () => {
       review: new Map([[8, initial]]),
       planner: new Map(),
     };
-    const s = setup(histories);
+    const s = setup(histories, 2_500);
     const original = s.store.withDeliveryLock.bind(s.store);
     let injected = false;
     s.store.withDeliveryLock = (app, id, operation) =>
