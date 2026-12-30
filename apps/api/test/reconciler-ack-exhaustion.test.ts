@@ -39,6 +39,29 @@ function input(outbox: LocalReconcilerOutbox, overrides: Record<string, unknown>
 }
 
 describe('malformed reconciler enqueue acknowledgments', () => {
+  it.each([null, false, '', 'enqueued '])(
+    'does not accept malformed acknowledgment %j as a duplicate',
+    async (malformed) => {
+      await withOutbox(async (path) => {
+        const outbox = new LocalReconcilerOutbox(path);
+        let calls = 0;
+        const port: ReconcilerEnqueueOncePort = {
+          async enqueueOnce(app, id, body) {
+            calls += 1;
+            if (calls === 1) return malformed as never;
+            return outbox.enqueueOnce(app, id, body);
+          },
+        };
+        expect(await receiveReconcilerDeliveryLocally(input(outbox, { port }))).toEqual({
+          kind: 'enqueued',
+          attempts: 2,
+        });
+        expect(calls).toBe(2);
+        outbox.close();
+      });
+    },
+  );
+
   it('retries an undefined response and accepts a later enqueue acknowledgment', async () => {
     await withOutbox(async (path) => {
       const outbox = new LocalReconcilerOutbox(path);
