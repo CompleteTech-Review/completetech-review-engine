@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "overlapping-lcov-cobertura",
+      "head": "1111111111111111111111111111111111111111",
+      "changedFiles": [
+        { "path": "src/changed.ts", "lines": [{ "start": 10, "end": 13 }] },
+        { "path": "src/absent.ts", "lines": [{ "start": 1, "end": 1 }] }
+      ],
+      "reports": [
+        {
+          "testId": "test-alpha",
+          "format": "lcov",
+          "content": "SF:src/changed.ts\nDA:10,1\nDA:11,0\nDA:13,0\nend_of_record\n"
+        },
+        {
+          "testId": "test-beta",
+          "format": "cobertura-xml",
+          "content": "<coverage><packages><package><classes><class filename=\"src/changed.ts\"><lines><line number=\"10\" hits=\"2\"/><line number=\"11\" hits=\"0\"/><line number=\"13\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+        }
+      ],
+      "expected": {
+        "coveredLines": 2,
+        "memberships": [
+          { "path": "src/changed.ts", "line": 10, "testId": "test-alpha" },
+          { "path": "src/changed.ts", "line": 10, "testId": "test-beta" },
+          { "path": "src/changed.ts", "line": 13, "testId": "test-beta" }
+        ],
+        "uncovered": [
+          { "path": "src/changed.ts", "line": 11, "testId": "test-alpha" },
+          { "path": "src/changed.ts", "line": 13, "testId": "test-alpha" },
+          { "path": "src/changed.ts", "line": 11, "testId": "test-beta" }
+        ],
+        "unknown": [
+          {
+            "path": "src/changed.ts",
+            "line": 12,
+            "testId": "test-alpha",
+            "reason": "not-instrumented"
+          },
+          {
+            "path": "src/changed.ts",
+            "line": 12,
+            "testId": "test-beta",
+            "reason": "not-instrumented"
+          },
+          { "path": "src/absent.ts", "line": 1, "testId": "test-alpha", "reason": "file-absent" },
+          { "path": "src/absent.ts", "line": 1, "testId": "test-beta", "reason": "file-absent" }
+        ]
+      }
+    }
+  ]
+}
