@@ -66,10 +66,24 @@ const groupIdentity = (corpusDigest: string, configuration: GroupedReceiptInput[
     configuration.modelVersion,
   ]);
 
-/** Validate the complete row collection before JSON conversion can normalize it. */
+/** Validate each row before JSON conversion can normalize it. */
 function snapshotRows<T>(rows: readonly T[]): T[] {
-  evaluationDocumentDigest(rows);
-  return JSON.parse(JSON.stringify(rows)) as T[];
+  const ownKeys = Reflect.ownKeys(rows);
+  const keys = Object.keys(rows);
+  if (
+    ownKeys.length !== rows.length + 1 ||
+    keys.length !== rows.length ||
+    keys.some((key, index) => key !== String(index))
+  )
+    throw new Error('Invalid baseline cost evidence rows');
+
+  return keys.map((key) => {
+    const descriptor = Object.getOwnPropertyDescriptor(rows, key);
+    if (!descriptor || !descriptor.enumerable || !('value' in descriptor))
+      throw new Error('Invalid baseline cost evidence row');
+    evaluationDocumentDigest(descriptor.value);
+    return JSON.parse(JSON.stringify(descriptor.value)) as T;
+  });
 }
 
 /**

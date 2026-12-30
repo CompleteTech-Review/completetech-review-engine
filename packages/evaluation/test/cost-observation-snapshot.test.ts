@@ -129,4 +129,61 @@ describe('cost observation snapshots', () => {
       costPerPrStatus: 'measured',
     });
   });
+
+  it('validates large mapping and observation collections row by row', () => {
+    const evaluations = Array.from({ length: 128 }, (_, runIndex) => {
+      const results = Array.from({ length: 8 }, (_, caseIndex) => ({
+        ...result,
+        caseId: `case-${caseIndex}`,
+      }));
+      const largeOutcome = {
+        status: 'completed' as const,
+        metrics: aggregateEvaluationScores(results),
+      };
+      const runId = `00000000-0000-4000-8000-${String(runIndex + 1).padStart(12, '0')}`;
+      const largeReceipt: EvaluationReceipt = {
+        ...receipt,
+        runId,
+        outcome: largeOutcome,
+        results,
+        evidenceDigest: evaluationDocumentDigest({ outcome: largeOutcome, results }),
+      };
+      return { receipt: largeReceipt, configuration: config };
+    });
+    const mappings = evaluations.flatMap(({ receipt: rowReceipt }) =>
+      rowReceipt.results.map((row, index) => ({
+        evaluationRunId: rowReceipt.runId,
+        caseId: row.caseId,
+        repository: 'example/repo',
+        pullRequestNumber: index + 1,
+        preset: config.preset,
+      })),
+    );
+    const observations = evaluations.flatMap(({ receipt: rowReceipt }) =>
+      rowReceipt.results.map((row) => ({
+        evaluationRunId: rowReceipt.runId,
+        caseId: row.caseId,
+        reviewRunId: `review-${rowReceipt.runId}-${row.caseId}`,
+        completedAt: '2026-01-02T03:04:05Z',
+        actualMicros: 0,
+      })),
+    );
+
+    const largeReport = baselineCostEvidenceReport({
+      evaluations,
+      mappings,
+      observations,
+    });
+
+    expect(largeReport.groups[0]).toMatchObject({
+      costCoverage: {
+        completedCases: 1024,
+        mappedCases: 1024,
+        observedCases: 1024,
+        complete: true,
+      },
+      costPerPr: { runs: 1024, totalActualMicros: 0 },
+      costPerPrStatus: 'measured',
+    });
+  });
 });
