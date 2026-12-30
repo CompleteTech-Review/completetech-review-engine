@@ -25,7 +25,7 @@ query($org: String!, $number: Int!, $cursor: String) {
       }
       items(first: 100, after: $cursor) {
         pageInfo { hasNextPage endCursor }
-        nodes { id content { __typename ... on Issue { id number repository { id nameWithOwner } } }
+        nodes { id content { __typename ... on Issue { id number repository { id databaseId nameWithOwner } } }
           fieldValues(first: 20) {
             pageInfo { hasNextPage endCursor }
             nodes { __typename
@@ -177,7 +177,7 @@ def _project(reader: Callable, config: dict, repository: dict, target_number: in
             continue
         content_repo = content.get("repository") or {}
         name_with_owner = f'{repository["owner"]}/{repository["name"]}'
-        if content_repo and (content_repo.get("id") != repository.get("id") or content_repo.get("nameWithOwner") != name_with_owner):
+        if content_repo and (content_repo.get("databaseId") != repository.get("id") or content_repo.get("nameWithOwner") != name_with_owner):
             raise SnapshotUnavailable("Project contains an issue from a different repository")
         values = row.get("fieldValues") or {}
         value_info = values.get("pageInfo") or {}

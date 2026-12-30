@@ -1,7 +1,7 @@
 import unittest
 import re
 
-from scripts.reconciler_snapshot import read_snapshot
+from scripts.reconciler_snapshot import PROJECT_QUERY, read_snapshot
 
 
 class FakeGitHub:
@@ -43,7 +43,7 @@ class FakeGitHub:
                  "options": [{"id": "O_DONE", "name": "Done"}]}
             ]},
             "items": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": [
-                {"id": "IT_10", "content": {"__typename": "Issue", "id": "I_10", "number": 10, "repository": {"id": 7, "nameWithOwner": "acme/plan"}},
+                {"id": "IT_10", "content": {"__typename": "Issue", "id": "I_10", "number": 10, "repository": {"id": "R_7", "databaseId": 7, "nameWithOwner": "acme/plan"}},
                  "fieldValues": {"pageInfo": {"hasNextPage": False}, "nodes": []}}
             ]}
         }}}}
@@ -58,6 +58,28 @@ class FakeGitHub:
 
 
 class ReconcilerSnapshotTests(unittest.TestCase):
+    def test_project_repository_identity_uses_database_id(self):
+        gh = FakeGitHub()
+        result = read_snapshot(**gh.args())
+        self.assertTrue(result["available"], result["reason"])
+        self.assertIn("repository { id databaseId nameWithOwner }", PROJECT_QUERY)
+
+    def test_project_repository_node_id_without_database_id_is_unavailable(self):
+        gh = FakeGitHub()
+        original = gh.graphql
+
+        def missing_database_id(query, variables):
+            result = original(query, variables)
+            result["data"]["organization"]["projectV2"]["items"]["nodes"][0]["content"]["repository"] = {
+                "id": "R_7", "nameWithOwner": "acme/plan"
+            }
+            return result
+
+        gh.graphql = missing_database_id
+        result = read_snapshot(**gh.args())
+        self.assertFalse(result["available"])
+        self.assertIn("different repository", result["reason"])
+
     def test_project_field_value_query_preserves_field_names(self):
         gh = FakeGitHub()
         original = gh.graphql
