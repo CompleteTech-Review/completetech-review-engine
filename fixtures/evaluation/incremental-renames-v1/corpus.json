@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "description": "Synthetic complete file diffs for the pinned incremental workflow preset.",
+  "cases": [
+    {
+      "id": "rename-selects-old-and-new-scopes",
+      "changes": [{ "path": "src/new/auth.ts", "previousPath": "src/old/auth.ts" }],
+      "agents": [
+        { "id": "old-auth", "paths": ["src/old/auth.ts"] },
+        { "id": "new-auth", "paths": ["src/new/auth.ts"] },
+        { "id": "unrelated", "paths": ["src/steady/health.ts"] }
+      ],
+      "findings": [
+        { "id": "open-auth", "status": "open" },
+        { "id": "open-health", "status": "open" },
+        { "id": "closed-legacy", "status": "closed" }
+      ],
+      "expectedSpecialists": ["new-auth", "old-auth"],
+      "expectedVerifications": ["open-auth", "open-health"]
+    },
+    {
+      "id": "several-renames-deduplicate-specialist",
+      "changes": [
+        { "path": "packages/new/a.ts", "previousPath": "packages/old/a.ts" },
+        { "path": "packages/new/b.ts", "previousPath": "packages/old/b.ts" },
+        { "path": "packages/new/c.ts", "previousPath": "packages/old/c.ts" }
+      ],
+      "agents": [
+        {
+          "id": "package-owner",
+          "paths": [
+            "packages/old/a.ts",
+            "packages/new/a.ts",
+            "packages/old/b.ts",
+            "packages/new/b.ts",
+            "packages/old/c.ts",
+            "packages/new/c.ts"
+          ]
+        },
+        { "id": "unrelated", "paths": ["packages/other/index.ts"] }
+      ],
+      "findings": [
+        { "id": "open-package-a", "status": "open" },
+        { "id": "open-package-b", "status": "open" },
+        { "id": "closed-package-c", "status": "closed" }
+      ],
+      "expectedSpecialists": ["package-owner"],
+      "expectedVerifications": ["open-package-a", "open-package-b"]
+    },
+    {
+      "id": "mixed-renames-preserve-independent-selections",
+      "changes": [
+        { "path": "app/new/view.tsx", "previousPath": "app/old/view.tsx" },
+        { "path": "lib/new/format.ts", "previousPath": "lib/old/format.ts" }
+      ],
+      "agents": [
+        { "id": "view-old", "paths": ["app/old/view.tsx"] },
+        { "id": "view-new", "paths": ["app/new/view.tsx"] },
+        { "id": "format-old", "paths": ["lib/old/format.ts"] },
+        { "id": "format-new", "paths": ["lib/new/format.ts"] },
+        { "id": "unrelated", "paths": ["lib/steady/parse.ts"] }
+      ],
+      "findings": [
+        { "id": "open-view", "status": "open" },
+        { "id": "closed-format", "status": "closed" },
+        { "id": "open-unrelated", "status": "open" }
+      ],
+      "expectedSpecialists": ["format-new", "format-old", "view-new", "view-old"],
+      "expectedVerifications": ["open-unrelated", "open-view"]
+    }
+  ]
+}
