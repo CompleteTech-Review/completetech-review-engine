@@ -268,6 +268,39 @@ describe('protobuf enum delta', () => {
     });
   });
 
+  it('continues other enum comparisons after reuse diagnostics are truncated', () => {
+    const before = inventory([
+      protoEnum(
+        'acme.v1.Aliases',
+        Array.from({ length: 101 }, (_, i) => enumVal(`BEFORE_${i}`, 1)),
+      ),
+      protoEnum('acme.v1.Zeta', [enumVal('Z_OLD', 1), enumVal('Z_KEEP', 2)]),
+    ]);
+    const after = inventory([
+      protoEnum(
+        'acme.v1.Aliases',
+        Array.from({ length: 101 }, (_, i) => enumVal(`AFTER_${i}`, 1)),
+      ),
+      protoEnum('acme.v1.Zeta', [enumVal('Z_KEEP', 2), enumVal('Z_NEW', 3)]),
+    ]);
+
+    const result = diff(before, after);
+    expect(result.status).toBe('inconclusive');
+    expect(result.diagnostics).toContainEqual({
+      code: 'removed-enum-value',
+      fullName: 'acme.v1.Zeta',
+      valueName: 'Z_OLD',
+      number: 1,
+      evidenceLevel: 'static_tool',
+    });
+    expect(result.additions).toContainEqual({
+      fullName: 'acme.v1.Zeta',
+      valueName: 'Z_NEW',
+      number: 3,
+      evidenceLevel: 'static_tool',
+    });
+  });
+
   it('supports negative signed 32-bit enum values and normalizes -0 to 0', () => {
     const before = inventory([
       protoEnum('acme.v1.Offset', [

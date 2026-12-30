@@ -303,9 +303,8 @@ export function diffProtobufEnums(input: {
   const diagnostics: ProtobufEnumDiagnostic[] = [];
   const additions: ProtobufEnumValueAddition[] = [];
   let inconclusive = false;
-  let reuseDiagnosticsTruncated = false;
   let reuseDiagnosticCount = 0;
-  let reuseTruncatedAt = '';
+  const reuseTruncatedEnums = new Set<string>();
 
   if (before.status !== 'complete') {
     inconclusive = true;
@@ -386,6 +385,7 @@ export function diffProtobufEnums(input: {
     }
 
     const newNames = [...newEnum.valuesByName.keys()].sort(compareStrings);
+    let enumReuseDiagnosticsTruncated = false;
     for (const valueName of newNames) {
       const newVal = newEnum.valuesByName.get(valueName)!;
       const oldSameName = oldEnum.valuesByName.get(valueName);
@@ -404,6 +404,7 @@ export function diffProtobufEnums(input: {
         ? oldSameName.number !== newVal.number
         : beforeComplete;
       if (!newlyAssignedNumber) continue;
+      if (enumReuseDiagnosticsTruncated) continue;
 
       const oldWithSameNumber = oldEnum.valuesByNumber.get(newVal.number);
       if (!oldWithSameNumber) continue;
@@ -417,8 +418,7 @@ export function diffProtobufEnums(input: {
         if (vacated) {
           if (reuseDiagnosticCount >= MAX_REUSE_DIAGNOSTICS) {
             inconclusive = true;
-            reuseDiagnosticsTruncated = true;
-            reuseTruncatedAt = fullName;
+            enumReuseDiagnosticsTruncated = true;
             break;
           }
           diagnostics.push({
@@ -434,15 +434,14 @@ export function diffProtobufEnums(input: {
           reuseDiagnosticCount++;
         }
       }
-      if (reuseDiagnosticsTruncated) break;
     }
-    if (reuseDiagnosticsTruncated) break;
+    if (enumReuseDiagnosticsTruncated) reuseTruncatedEnums.add(fullName);
   }
 
-  if (reuseDiagnosticsTruncated) {
+  for (const fullName of reuseTruncatedEnums) {
     diagnostics.push({
       code: 'reuse-diagnostics-truncated',
-      fullName: reuseTruncatedAt,
+      fullName,
       evidenceLevel: 'static_tool',
     });
   }
