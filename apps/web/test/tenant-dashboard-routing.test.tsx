@@ -12,7 +12,7 @@ const snapshot = {
   state: 'ready',
   servedAtMs: 1000,
   observedAtMs: 1000,
-  expiresAtMs: 121000,
+  expiresAtMs: 241000,
   repositories: [{ repositoryId, fullName: 'org/repo' }],
 };
 const firstReview = {
@@ -60,11 +60,16 @@ it('renders routing per review and clears stale details on refresh and denial', 
   vi.useFakeTimers();
   let response: unknown = { reviews: [firstReview, secondReview] };
   let denied = false;
+  const reviewResponseStatuses: number[] = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.endsWith('/auth/repositories')) return Response.json(snapshot);
     if (url.endsWith('/session')) return Response.json(session);
-    if (denied) return new Response(null, { status: 403 });
+    if (url.endsWith('/reviews') && denied) {
+      reviewResponseStatuses.push(403);
+      return new Response(null, { status: 403 });
+    }
+    if (url.endsWith('/reviews')) reviewResponseStatuses.push(200);
     return Response.json(response);
   });
   vi.stubGlobal('fetch', fetcher);
@@ -162,6 +167,7 @@ it('renders routing per review and clears stale details on refresh and denial', 
   await act(async () => {
     await vi.advanceTimersByTimeAsync(15_000);
   });
+  expect(reviewResponseStatuses.at(-1)).toBe(403);
   expect(node.textContent).toContain('We couldn’t verify your current access. Please try again.');
   expect(node.textContent).not.toContain('High risk changes need security review.');
   expect(node.textContent).not.toContain('A focused API and test pass is sufficient.');
