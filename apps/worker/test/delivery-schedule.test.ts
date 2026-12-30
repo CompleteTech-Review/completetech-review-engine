@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { App, Delivery } from '@ctr/github-app';
-import { startDeliverySchedule } from '../src/delivery-schedule.js';
+import { startDeliverySchedule, type DeliveryScheduleInput } from '../src/delivery-schedule.js';
+
+type ScheduleExposesReadListing = 'readListing' extends keyof DeliveryScheduleInput ? true : false;
+const scheduleDoesNotExposeReadListing: ScheduleExposesReadListing extends false ? true : never =
+  true;
+void scheduleDoesNotExposeReadListing;
 
 const item: Delivery = {
   id: 12345,
