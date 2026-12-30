@@ -108,14 +108,14 @@ describe.skipIf(!enabled)('installation target rename with restricted PostgreSQL
       ownerId: '43',
     }));
     const currentBinding = await store.read();
-    await expect(
+    expect(() =>
       store.apply({
         deliveryId: randomUUID(),
         expectedRevision: currentBinding.revision,
         expectedBinding: currentBinding,
         observation: fixture.observation({ repositories: changedOwner }),
       }),
-    ).rejects.toMatchObject({ reason: 'unavailable' });
+    ).toThrow('Installation control database invalid_input');
     expect(await readRows()).toEqual(expectedRows);
     expect((await store.read()).revision).toBe('2');
   });
