@@ -7,7 +7,9 @@ import {
 
 const head = 'a'.repeat(40);
 const old = 'b'.repeat(40);
-type MutableBinding = { -readonly [Key in keyof AuthorizedStaleReviewBinding]: AuthorizedStaleReviewBinding[Key] };
+type MutableBinding = {
+  -readonly [Key in keyof AuthorizedStaleReviewBinding]: AuthorizedStaleReviewBinding[Key];
+};
 const binding = () => ({
   installationId: 1,
   repositoryId: 2,
