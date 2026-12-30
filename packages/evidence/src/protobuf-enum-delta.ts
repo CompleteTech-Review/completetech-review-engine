@@ -400,7 +400,9 @@ export function diffProtobufEnums(input: {
         });
       }
 
-      const newlyAssignedNumber = !oldSameName || oldSameName.number !== newVal.number;
+      const newlyAssignedNumber = oldSameName
+        ? oldSameName.number !== newVal.number
+        : beforeComplete;
       if (!newlyAssignedNumber) continue;
 
       const oldWithSameNumber = oldEnum.valuesByNumber.get(newVal.number);

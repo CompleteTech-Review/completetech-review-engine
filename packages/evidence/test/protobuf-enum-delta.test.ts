@@ -436,6 +436,35 @@ describe('protobuf enum delta', () => {
     ]);
   });
 
+  it('suppresses reuse inferred from an absent name in an incomplete baseline', () => {
+    const beforeByInventory = inventory(
+      [protoEnum('acme.v1.Kind', [enumVal('KIND_A', 1)])],
+      'incomplete',
+    );
+    const beforeByEnum = inventory([
+      protoEnum('acme.v1.Kind', [enumVal('KIND_A', 1)], { incomplete: true }),
+    ]);
+    const after = inventory([
+      protoEnum('acme.v1.Kind', [enumVal('KIND_A', 2), enumVal('KIND_B', 1)]),
+    ]);
+
+    for (const before of [beforeByInventory, beforeByEnum]) {
+      const result = diff(before, after);
+      expect(result.status).toBe('inconclusive');
+      expect(result.diagnostics).toContainEqual({
+        code: 'changed-enum-value-number',
+        fullName: 'acme.v1.Kind',
+        valueName: 'KIND_A',
+        beforeNumber: 1,
+        afterNumber: 2,
+        evidenceLevel: 'static_tool',
+      });
+      expect(
+        result.diagnostics.some((diagnostic) => diagnostic.code === 'reused-enum-number'),
+      ).toBe(false);
+    }
+  });
+
   it('rejects duplicate names, malformed numbers, bad sources, and oversized inputs without echoing them', () => {
     const badInputs: unknown[] = [
       null,
