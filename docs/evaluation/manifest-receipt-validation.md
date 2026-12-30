@@ -4,9 +4,11 @@
 recorded-reference receipt with the same checks as `groupedReceiptReport` before
 evaluating any pair. Receipt evidence digests are checked against retained case
 results, completed metrics are recomputed from those results, and one run ID
-cannot identify conflicting receipt contents. Reusing an identical receipt is
-valid and counted once by the validator. Results are sorted by case ID for the
-evidence digest, so a valid permutation of case order remains valid.
+cannot identify conflicting receipt contents. The receipt validator counts an
+identical receipt once, but each manifest matrix pair must use distinct run IDs;
+a pair that reuses one run ID is reported as `missing_evidence`. Results are
+sorted by case ID for the evidence digest, so a valid permutation of case order
+remains valid.
 
 The independent matrix binding still has to match the canonical digest of each
 receipt, but that outer match alone is insufficient: a caller that rebuilds an
