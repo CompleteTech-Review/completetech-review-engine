@@ -1,0 +1,43 @@
+{
+  "id": "corrected-clean-links",
+  "input": {
+    "scenarios": [
+      {
+        "path": "features/checkout.feature",
+        "line": 18,
+        "name": "applies the documented discount",
+        "references": [
+          { "kind": "issue", "identifier": "north/shop#43" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-18" }
+        ]
+      }
+    ],
+    "linkedTargets": [
+      { "kind": "issue", "identifier": "north/shop#43" },
+      { "kind": "project_requirement", "identifier": "north/roadmap/REQ-18" }
+    ],
+    "inventoryComplete": true
+  },
+  "expected": {
+    "resolved": [
+      {
+        "path": "features/checkout.feature",
+        "line": 18,
+        "scenario": "applies the documented discount",
+        "kind": "issue",
+        "identifier": "north/shop#43",
+        "evidenceLevel": "model_inferred"
+      },
+      {
+        "path": "features/checkout.feature",
+        "line": 18,
+        "scenario": "applies the documented discount",
+        "kind": "project_requirement",
+        "identifier": "north/roadmap/REQ-18",
+        "evidenceLevel": "model_inferred"
+      }
+    ],
+    "ambiguous": [],
+    "missing": []
+  }
+}

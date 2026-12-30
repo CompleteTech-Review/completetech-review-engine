@@ -1,0 +1,29 @@
+{
+  "id": "renamed-requirement",
+  "input": {
+    "scenarios": [
+      {
+        "path": "features/refunds.feature",
+        "line": 31,
+        "name": "refunds use the revised retention window",
+        "references": [{ "kind": "project_requirement", "identifier": "north/roadmap/REQ-18" }]
+      }
+    ],
+    "linkedTargets": [{ "kind": "project_requirement", "identifier": "north/roadmap/REQ-12" }],
+    "inventoryComplete": true
+  },
+  "expected": {
+    "resolved": [],
+    "ambiguous": [],
+    "missing": [
+      {
+        "path": "features/refunds.feature",
+        "line": 31,
+        "scenario": "refunds use the revised retention window",
+        "kind": "project_requirement",
+        "identifier": "north/roadmap/REQ-18",
+        "status": "missing"
+      }
+    ]
+  }
+}
