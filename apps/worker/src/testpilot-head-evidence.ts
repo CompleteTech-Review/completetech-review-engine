@@ -28,6 +28,11 @@ const CHECK_STATUSES = new Set<CheckRun['status']>([
   'requested',
   'pending',
 ]);
+const validCheckText = (value: unknown, max: number): value is string =>
+  typeof value === 'string' &&
+  value.length >= 1 &&
+  Array.from(value).length <= max &&
+  !value.includes('\0');
 type Inventory = Readonly<{
   installationId: number;
   repositoryId: number;
@@ -129,17 +134,10 @@ export async function assembleTestpilotHeadEvidence(
             ids.has(run.id as number) ||
             !Number.isSafeInteger(run.appId) ||
             (run.appId as number) < 1 ||
-            typeof run.name !== 'string' ||
-            run.name.length < 1 ||
-            run.name.length > 255 ||
+            !validCheckText(run.name, 255) ||
             typeof run.status !== 'string' ||
             !CHECK_STATUSES.has(run.status as CheckRun['status']) ||
-            !(
-              run.conclusion === null ||
-              (typeof run.conclusion === 'string' &&
-                run.conclusion.length >= 1 &&
-                run.conclusion.length <= 63)
-            ) ||
+            !(run.conclusion === null || validCheckText(run.conclusion, 63)) ||
             (run.status === 'completed') !== (run.conclusion !== null)
           )
             return { status: 'unavailable', reason: 'invalid_data' } as const;

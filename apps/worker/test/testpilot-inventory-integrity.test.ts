@@ -47,6 +47,19 @@ describe('TestPilot check inventory integrity', () => {
     expect(result.checks).toEqual({ status: 'available', runs: [] });
   });
 
+  it('accepts names up to 255 Unicode code points', async () => {
+    const result = await assemble([{ ...run, name: '😀'.repeat(200) }]);
+    expect(result.checks.status).toBe('available');
+  });
+
+  it.each([
+    ['name', { ...run, name: 'ci\0test' }],
+    ['conclusion', { ...run, conclusion: 'fail\0ure' }],
+  ])('rejects NUL in the check %s', async (_field, invalidRun) => {
+    const result = await assemble([invalidRun]);
+    expect(result.checks).toEqual({ status: 'unavailable', reason: 'invalid_data' });
+  });
+
   it('retains pending and failed runs without treating check success as line coverage', async () => {
     const result = await assemble([
       { ...run, status: 'pending', conclusion: null },
