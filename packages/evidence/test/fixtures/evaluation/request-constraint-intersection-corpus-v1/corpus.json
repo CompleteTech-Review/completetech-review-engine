@@ -1,0 +1,368 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "checkout-both-directions-tighten",
+      "evidence": "available",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/checkout": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "quantity": { "type": "integer", "minimum": 0, "maximum": 100 },
+                        "reference": { "type": "string", "minLength": 1, "maxLength": 40 }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "get": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "quantity": { "type": "integer", "minimum": 1, "maximum": 20 },
+                        "reference": { "type": "string", "minLength": 2, "maxLength": 30 }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/checkout": {
+            "get": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "quantity": { "type": "integer", "minimum": 0, "maximum": 25 },
+                        "reference": { "type": "string", "minLength": 1, "maxLength": 35 }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "quantity": { "type": "integer", "minimum": 5, "maximum": 90 },
+                        "reference": { "type": "string", "minLength": 3, "maxLength": 24 }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedNumber": [
+        {
+          "code": "tightened-request-number-limit",
+          "path": "/checkout",
+          "method": "post",
+          "property": "quantity",
+          "limit": "minimum",
+          "value": 5,
+          "exclusive": false,
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "tightened-request-number-limit",
+          "path": "/checkout",
+          "method": "post",
+          "property": "quantity",
+          "limit": "maximum",
+          "value": 90,
+          "exclusive": false,
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "expectedString": [
+        {
+          "code": "increased-min-length",
+          "path": "/checkout",
+          "method": "post",
+          "mediaType": "application/json",
+          "property": "reference",
+          "beforeLimit": 1,
+          "afterLimit": 3,
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "decreased-max-length",
+          "path": "/checkout",
+          "method": "post",
+          "mediaType": "application/json",
+          "property": "reference",
+          "beforeLimit": 40,
+          "afterLimit": 24,
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "checkout-exclusive-minimum-tightens",
+      "evidence": "available",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/checkout": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "quantity": { "type": "integer", "minimum": 1 } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/checkout": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "quantity": { "type": "integer", "exclusiveMinimum": 1 } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedNumber": [
+        {
+          "code": "tightened-request-number-limit",
+          "path": "/checkout",
+          "method": "post",
+          "property": "quantity",
+          "limit": "minimum",
+          "value": 1,
+          "exclusive": true,
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "expectedString": []
+    },
+    {
+      "id": "checkout-optional-bounds-become-explicit",
+      "evidence": "available",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/checkout": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "quantity": { "type": "integer" },
+                        "reference": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/checkout": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "quantity": { "type": "integer", "minimum": 0, "maximum": 10 },
+                        "reference": { "type": "string", "minLength": 2, "maxLength": 20 }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedNumber": [
+        {
+          "code": "new-request-number-limit",
+          "path": "/checkout",
+          "method": "post",
+          "property": "quantity",
+          "limit": "minimum",
+          "value": 0,
+          "exclusive": false,
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "new-request-number-limit",
+          "path": "/checkout",
+          "method": "post",
+          "property": "quantity",
+          "limit": "maximum",
+          "value": 10,
+          "exclusive": false,
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "expectedString": [
+        {
+          "code": "increased-min-length",
+          "path": "/checkout",
+          "method": "post",
+          "mediaType": "application/json",
+          "property": "reference",
+          "beforeLimit": 0,
+          "afterLimit": 2,
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "decreased-max-length",
+          "path": "/checkout",
+          "method": "post",
+          "mediaType": "application/json",
+          "property": "reference",
+          "beforeLimit": null,
+          "afterLimit": 20,
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "checkout-get-bounds-widen-clean-control",
+      "evidence": "available",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/checkout": {
+            "get": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "quantity": { "type": "integer", "minimum": 2, "maximum": 10 },
+                        "reference": { "type": "string", "minLength": 3, "maxLength": 20 }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/checkout": {
+            "get": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "quantity": { "type": "integer", "minimum": 1, "maximum": 12 },
+                        "reference": { "type": "string", "minLength": 2, "maxLength": 24 }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedNumber": [],
+      "expectedString": []
+    },
+    {
+      "id": "checkout-unresolved-schema-unavailable",
+      "evidence": "unavailable",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/checkout": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "quantity": { "type": "integer", "minimum": 0 },
+                        "reference": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/checkout": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "$ref": "#/components/schemas/CheckoutRequest" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedNumber": [{ "code": "inconclusive" }],
+      "expectedString": [{ "code": "inconclusive" }]
+    }
+  ]
+}
