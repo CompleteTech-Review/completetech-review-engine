@@ -1,5 +1,6 @@
 import { createAgentManifestRegistry } from '../../../packages/db/src/agent-manifest-registry.ts';
 import { createMockAgentBinding } from '../../../packages/db/src/mock-agent-binding.ts';
+import { openReviewExecutionStore } from '../../../packages/db/src/review-execution-store.ts';
 import { observedManifest } from './support/observed-manifest.mjs';
 import { randomUUID } from 'node:crypto';
 import process from 'node:process';
@@ -243,6 +244,76 @@ describe.skipIf(!enabled)('developer mock usage on the real worker', () => {
     );
     expect(retained.rows).toEqual([{ units: '1.0000', cost_micros: '0' }]);
   }, 30000);
+
+  it.each([
+    { status: 'failed', reason: 'execution_failed', runStatus: 'failed' },
+    { status: 'incomplete', reason: 'execution_incomplete', runStatus: 'blocked' },
+    { status: 'cancelled', reason: 'execution_cancelled', runStatus: 'cancelled' },
+  ])(
+    'commits and replays the $status terminal outcome with one ledger event',
+    async (terminal) => {
+      const run = await seed();
+      const store = openReviewExecutionStore(fixture.database);
+      const request = {
+        tenantId,
+        runId: run.runId,
+        expectedHeadSha: run.prepared.headSha,
+        expectedRepository: 'fixture/repo',
+        expectedPullRequestNumber: 1,
+        configuration: run.configuration.execution,
+      };
+      let executions = 0;
+      const operation = async () => {
+        executions += 1;
+        return {
+          status: terminal.status,
+          decision: 'incomplete',
+          result: null,
+          publication: null,
+          reason: terminal.reason,
+        };
+      };
+
+      const first = await store.run(request, operation);
+      const replay = await store.run(request, operation);
+      expect(first.replayed).toBe(false);
+      expect(replay).toMatchObject({ replayed: true, evidenceDigest: first.evidenceDigest });
+      expect(replay.outcome).toMatchObject({ status: terminal.status, reason: terminal.reason });
+      expect(executions).toBe(1);
+
+      const retained = await fixture.postgres.admin.query(
+        `SELECT r.status, e.outcome->>'reason' AS receipt_reason, e.evidence_digest,
+              u.tenant_id, u.review_run_id, u.reservation_id, u.kind,
+              u.units::text, u.cost_micros::text, u.details,
+              c.review_run_id AS reservation_run
+       FROM ${fixture.table('review_runs')} r
+       JOIN ${fixture.table('review_execution_evidence')} e ON e.review_run_id=r.id
+       JOIN ${fixture.table('usage_events')} u ON u.review_run_id=r.id
+       JOIN ${fixture.table('usage_reservations')} c ON c.id=u.reservation_id
+       WHERE r.tenant_id=$1 AND r.id=$2`,
+        [tenantId, run.runId],
+      );
+      expect(retained.rows).toHaveLength(1);
+      expect(retained.rows[0]).toMatchObject({
+        status: terminal.runStatus,
+        receipt_reason: terminal.reason,
+        evidence_digest: first.evidenceDigest,
+        tenant_id: tenantId,
+        review_run_id: run.runId,
+        reservation_run: run.runId,
+        kind: 'review',
+        units: '1.0000',
+        cost_micros: '0',
+        details: {
+          contract: 'developer-mock-v1',
+          execution_status: terminal.status,
+          evidence_digest: first.evidenceDigest,
+        },
+      });
+      expect(retained.rows[0].reservation_id).toBeTruthy();
+    },
+    30000,
+  );
 
   it('rejects missing reservations and rolls back aborted execution', async () => {
     const missing = await seed(false);
