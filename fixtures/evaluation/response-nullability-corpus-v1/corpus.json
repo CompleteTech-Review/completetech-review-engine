@@ -1,0 +1,474 @@
+{
+  "version": 1,
+  "scope": "synthetic decoded OpenAPI 3.0 response property comparisons",
+  "cases": [
+    {
+      "id": "widening-omitted-to-true-and-false-to-true",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "note": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "nullable": false
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "note": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "count": {
+                            "type": "integer",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "widened-response-nullability",
+          "path": "/orders",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "property": "count",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "widened-response-nullability",
+          "path": "/orders",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "property": "note",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "narrowing-unchanged-and-type-substitution",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/profile": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "tightened": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "steady": {
+                            "type": "boolean",
+                            "nullable": true
+                          },
+                          "changedType": {
+                            "type": "integer",
+                            "nullable": false
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/profile": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "tightened": {
+                            "type": "string",
+                            "nullable": false
+                          },
+                          "steady": {
+                            "type": "boolean",
+                            "nullable": true
+                          },
+                          "changedType": {
+                            "type": "number",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "same-property-two-methods-and-statuses",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": "string",
+                            "nullable": false
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": "string",
+                            "nullable": false
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "201": {
+                  "description": "Created",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": "string",
+                            "nullable": false
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": "string",
+                            "nullable": false
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "201": {
+                  "description": "Created",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "widened-response-nullability",
+          "path": "/items",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "property": "value",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "widened-response-nullability",
+          "path": "/items",
+          "method": "post",
+          "status": "201",
+          "mediaType": "application/json",
+          "property": "value",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "nearby-other-status-does-not-match-label",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "nullable": false
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Accepted",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "nullable": false
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "nullable": false
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "Accepted",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "widened-response-nullability",
+          "path": "/jobs",
+          "method": "get",
+          "status": "202",
+          "mediaType": "application/json",
+          "property": "state",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "unsupported-openapi-31-union",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/values": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": "string",
+                            "nullable": false
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/values": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "type": ["string", "null"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    }
+  ]
+}
