@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "profile": "budget-optimized-smoke-v1",
+  "provenance": "independently-authored-synthetic",
+  "cases": [
+    {
+      "id": "low-risk-no-escalation",
+      "router": {
+        "selected": ["clean-code", "test-pilot", "data-guard"],
+        "mandatory": ["data-guard"],
+        "groups": [["clean-code", "test-pilot"]]
+      },
+      "escalation": { "required": false, "agent": null },
+      "budget": { "remaining": 2, "callCost": 1 },
+      "expected": {
+        "calls": ["fusion:clean-code+test-pilot", "dedicated:data-guard"],
+        "missing": [],
+        "remaining": 0
+      }
+    },
+    {
+      "id": "conditional-escalation-funded",
+      "router": {
+        "selected": ["clean-code", "test-pilot", "data-guard"],
+        "mandatory": ["data-guard"],
+        "groups": [["clean-code", "test-pilot"]]
+      },
+      "escalation": { "required": true, "agent": "api-shield" },
+      "budget": { "remaining": 3, "callCost": 1 },
+      "expected": {
+        "calls": ["fusion:clean-code+test-pilot", "dedicated:data-guard", "dedicated:api-shield"],
+        "missing": [],
+        "remaining": 0
+      }
+    },
+    {
+      "id": "conditional-escalation-budget-exhausted",
+      "router": {
+        "selected": ["clean-code", "test-pilot", "data-guard"],
+        "mandatory": ["data-guard"],
+        "groups": [["clean-code", "test-pilot"]]
+      },
+      "escalation": { "required": true, "agent": "threat-sentinel" },
+      "budget": { "remaining": 1, "callCost": 1 },
+      "expected": {
+        "calls": ["fusion:clean-code+test-pilot"],
+        "missing": ["data-guard", "threat-sentinel"],
+        "remaining": 0
+      }
+    }
+  ]
+}
