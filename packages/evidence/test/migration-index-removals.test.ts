@@ -117,6 +117,19 @@ describe('migration ordinary index removals', () => {
     expect(compareMigrationIndexRemovals(input).diagnostics).toEqual([]);
   });
 
+  it('counts unique and primary indexes as retaining after-side coverage', () => {
+    for (const retainedIndex of [
+      { ...index('app', 'accounts', 'uq_email', ['email']), unique: true },
+      { ...index('app', 'accounts', 'pk_email', ['email']), primary: true },
+    ]) {
+      const input: MigrationIndexRemovalsInput = {
+        ...base(),
+        after: inv([table('app', 'accounts')], [retainedIndex]),
+      };
+      expect(compareMigrationIndexRemovals(input).diagnostics).toEqual([]);
+    }
+  });
+
   it('returns inconclusive diagnostics for incomplete inventories and unsupported index shapes', () => {
     let input: MigrationIndexRemovalsInput = {
       ...base(),

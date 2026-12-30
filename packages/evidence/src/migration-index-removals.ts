@@ -129,8 +129,8 @@ function inventory(
   for (const index of value.indexes) {
     if (!index || typeof index !== 'object' || Array.isArray(index))
       throw new Error('invalid index');
-    // Unique indexes and primary-key backing indexes are deliberately outside this comparison.
-    if (index.unique === true || index.primary === true) continue;
+    // Unique and primary indexes are not removal candidates, but still retain coverage after.
+    if (side === 'before' && (index.unique === true || index.primary === true)) continue;
     const schema = text(index.schema) ? index.schema : undefined;
     const table = text(index.table) ? index.table : undefined;
     const context = { ...(schema ? { schema } : {}), ...(table ? { table } : {}) };
