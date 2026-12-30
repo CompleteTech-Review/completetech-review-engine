@@ -59,7 +59,12 @@ export function evaluateCargoSemverEvidence(input: {
   readonly findings: readonly {
     readonly evidenceLevel: CargoSemverFinding['evidenceLevel'];
     readonly status:
-      'matching_failure' | 'passing_check' | 'unrelated_checks' | 'incomplete' | 'absent';
+      | 'matching_failure'
+      | 'passing_check'
+      | 'ambiguous'
+      | 'unrelated_checks'
+      | 'incomplete'
+      | 'absent';
     readonly matches: readonly {
       readonly reportIndex: number;
       readonly observationIndex: number;
@@ -209,7 +214,9 @@ export function evaluateCargoSemverEvidence(input: {
           ? ('matching_failure' as const)
           : linked.length === 1 && passing.length === 1
             ? ('passing_check' as const)
-            : ('unrelated_checks' as const);
+            : breaking.length > 0
+              ? ('ambiguous' as const)
+              : ('unrelated_checks' as const);
     const evidenceLevel =
       uniqueBreaking &&
       reproduced.has(finding.id) &&
@@ -226,6 +233,8 @@ export function evaluateCargoSemverEvidence(input: {
         ? 'Cargo semver evidence includes matching compatibility failures; static checks do not establish runtime reproduction.'
         : results.some((result) => result.status === 'passing_check')
           ? 'Cargo semver checks passed for linked public items; unrelated checks may also be present.'
-          : 'Cargo semver evidence is available, but no linked compatibility failure was found.';
+          : results.some((result) => result.status === 'ambiguous')
+            ? 'Linked Cargo semver results repeat or conflict; no unique match was made.'
+            : 'Cargo semver evidence is available, but no linked compatibility failure was found.';
   return { card: message, summary: message, findings: results };
 }

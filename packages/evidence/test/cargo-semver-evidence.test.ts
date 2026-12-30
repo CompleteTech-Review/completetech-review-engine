@@ -84,7 +84,7 @@ describe('Cargo semver evidence', () => {
     expect(result.card).toContain('passed');
   });
 
-  it('treats duplicate and conflicting linked outcomes as ambiguous', () => {
+  it('shows duplicate and conflicting linked failures as ambiguous in the card and summary', () => {
     const passing = report(observation('compatible'));
     const duplicate = evaluate({
       reports: [report(), report()],
@@ -93,7 +93,11 @@ describe('Cargo semver evidence', () => {
         { findingId: finding.id, reportIndex: 1, observationIndex: 0 },
       ],
     });
-    expect(duplicate.findings[0]?.status).toBe('unrelated_checks');
+    expect(duplicate.findings[0]?.status).toBe('ambiguous');
+    expect(duplicate.card).toBe(
+      'Linked Cargo semver results repeat or conflict; no unique match was made.',
+    );
+    expect(duplicate.summary).toBe(duplicate.card);
     const result = evaluate({
       reports: [report(), passing],
       authorizedLinks: [
@@ -101,8 +105,12 @@ describe('Cargo semver evidence', () => {
         { findingId: finding.id, reportIndex: 1, observationIndex: 0 },
       ],
     });
-    expect(result.findings[0]?.status).toBe('unrelated_checks');
+    expect(result.findings[0]?.status).toBe('ambiguous');
     expect(result.findings[0]?.matches).toEqual([]);
+    expect(result.card).toBe(
+      'Linked Cargo semver results repeat or conflict; no unique match was made.',
+    );
+    expect(result.summary).toBe(result.card);
     expect(() =>
       evaluate({
         authorizedLinks: [
