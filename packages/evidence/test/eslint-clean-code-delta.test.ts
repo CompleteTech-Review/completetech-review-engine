@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import { compareEslintCleanCodeDelta } from '../src/eslint-clean-code-delta.js';
+
+const same = { baseRepositoryId: '42', headRepositoryId: '42' };
+const fork = { baseRepositoryId: '42', headRepositoryId: '43' };
+const provenance = { toolName: 'eslint', toolVersion: '10.0.0', tier: 0 as const };
+const file = (messages: readonly { ruleId: string | null; line: number; message?: string }[]) => ({
+  filePath: 'src/a.ts',
+  messages: messages.map((message) => ({
+    severity: 2,
+    message: message.message ?? 'lint',
+    ...message,
+  })),
+  errorCount: messages.length,
+  warningCount: 0,
+});
+const report = (messages: Parameters<typeof file>[0]) =>
+  Buffer.from(JSON.stringify([file(messages)]));
+const config = (ref = 'rules-v1') => ({
+  snapshot: same,
+  repositoryConfigRef: ref,
+  platformConfigRef: 'platform-v1',
+});
+const input = (
+  before: Parameters<typeof file>[0],
+  after: Parameters<typeof file>[0],
+  extra = {},
+) => ({
+  beforeConfiguration: config(),
+  afterConfiguration: config(),
+  before: { report: report(before), provenance },
+  after: { report: report(after), provenance },
+  changedFiles: [{ path: 'src/a.ts', lines: [{ start: 11, end: 11 }] }],
+  lineCorrespondence: [{ path: 'src/a.ts', beforeLine: 10, afterLine: 11 }],
+  ...extra,
+});
+
+describe('offline CleanCode ESLint delta', () => {
+  it('uses explicit shifted line correspondence to separate existing and new diagnostics', () => {
+    const result = compareEslintCleanCodeDelta(
+      input([{ ruleId: 'no-debugger', line: 10 }], [{ ruleId: 'no-debugger', line: 11 }]),
+    );
+    expect(result).toMatchObject({
+      status: 'compared',
+      existing: [{ ruleId: 'no-debugger', startLine: 11 }],
+      newlyObserved: [],
+      uncertain: [],
+    });
+  });
+
+  it('keeps two rules at one mapped location distinct', () => {
+    const result = compareEslintCleanCodeDelta(
+      input(
+        [{ ruleId: 'no-debugger', line: 10 }],
+        [
+          { ruleId: 'no-debugger', line: 11 },
+          { ruleId: 'no-alert', line: 11 },
+        ],
+      ),
+    );
+    expect(result).toMatchObject({
+      existing: [{ ruleId: 'no-debugger' }],
+      newlyObserved: [{ ruleId: 'no-alert' }],
+    });
+  });
+
+  it('does not compare reports with different selected configurations or versions', () => {
+    const configurationMismatch = input([], [], { afterConfiguration: config('rules-v2') });
+    expect(compareEslintCleanCodeDelta(configurationMismatch)).toEqual({
+      status: 'unavailable',
+      reason: 'configuration_mismatch',
+    });
+    const versionMismatch = input([], [], {
+      after: { report: report([]), provenance: { ...provenance, toolVersion: '10.1.0' } },
+    });
+    expect(compareEslintCleanCodeDelta(versionMismatch)).toEqual({
+      status: 'unavailable',
+      reason: 'tool_version_mismatch',
+    });
+  });
+
+  it('keeps fatal parse diagnostics and absent line mappings visible as uncertain', () => {
+    const fatal = [{ ruleId: null, line: 11, message: 'Parsing error' }];
+    const parseError = Buffer.from(
+      JSON.stringify([
+        {
+          filePath: 'src/a.ts',
+          messages: [
+            { ...file(fatal).messages[0], fatal: true },
+            ...file([{ ruleId: 'no-debugger', line: 11 }]).messages,
+          ],
+          errorCount: 2,
+          warningCount: 0,
+          fatalErrorCount: 1,
+        },
+      ]),
+    );
+    const result = compareEslintCleanCodeDelta(
+      input([], [{ ruleId: 'no-debugger', line: 11 }], {
+        after: { report: parseError, provenance },
+        lineCorrespondence: [],
+      }),
+    );
+    expect(result).toMatchObject({
+      status: 'compared',
+      newlyObserved: [],
+      uncertain: [
+        { side: 'after', reason: 'parse_error', result: { status: 'error' } },
+        { side: 'after', reason: 'unmapped_line', result: { ruleId: 'no-debugger' } },
+      ],
+    });
+  });
+
+  it('requires trusted platform configuration on forks and reports unavailable platform config', () => {
+    const forkConfig = {
+      snapshot: fork,
+      repositoryConfigRef: 'attacker-rules',
+      platformConfigRef: 'platform-v1',
+    };
+    expect(
+      compareEslintCleanCodeDelta(
+        input([], [], { beforeConfiguration: forkConfig, afterConfiguration: forkConfig }),
+      ),
+    ).toMatchObject({
+      status: 'compared',
+      configuration: { source: 'platform', configurationRef: 'platform-v1' },
+    });
+    const unavailable = { snapshot: fork, repositoryConfigRef: 'attacker-rules' };
+    expect(
+      compareEslintCleanCodeDelta(
+        input([], [], { beforeConfiguration: unavailable, afterConfiguration: unavailable }),
+      ),
+    ).toEqual({ status: 'unavailable', reason: 'platform_config_unavailable' });
+  });
+});
