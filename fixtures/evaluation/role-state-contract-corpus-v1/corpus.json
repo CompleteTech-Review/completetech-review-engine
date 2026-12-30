@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "mapping": {
+    "version": "accessfirst-role-state-v1",
+    "roles": [
+      {
+        "role": "switch",
+        "required": [{ "name": "aria-checked", "wcag": ["4.1.2"] }],
+        "prohibited": [{ "name": "aria-pressed", "wcag": ["4.1.2"] }]
+      },
+      {
+        "role": "button",
+        "required": [],
+        "prohibited": []
+      }
+    ]
+  },
+  "elements": [
+    {
+      "role": "switch",
+      "location": { "path": "src/widgets.tsx", "line": 20, "column": 5 },
+      "observedAttributes": ["aria-pressed"],
+      "attributesComplete": true
+    },
+    {
+      "role": "button",
+      "location": { "path": "src/widgets.tsx", "line": 20, "column": 40 },
+      "observedAttributes": [],
+      "attributesComplete": true
+    },
+    {
+      "role": "switch",
+      "location": { "path": "src/widgets.tsx", "line": 21, "column": 5 },
+      "observedAttributes": ["aria-pressed"],
+      "attributesComplete": false
+    },
+    {
+      "role": "mystery-widget",
+      "location": { "path": "src/widgets.tsx", "line": 22, "column": 5 },
+      "observedAttributes": [],
+      "attributesComplete": true
+    }
+  ],
+  "expected": [
+    {
+      "code": "missing_required_attribute",
+      "role": "switch",
+      "attribute": "aria-checked",
+      "location": { "path": "src/widgets.tsx", "line": 20, "column": 5 },
+      "wcag": ["4.1.2"],
+      "evidenceLevel": "static_tool",
+      "evidence": { "source": "static_tool", "tier": 0 }
+    },
+    {
+      "code": "prohibited_attribute",
+      "role": "switch",
+      "attribute": "aria-pressed",
+      "location": { "path": "src/widgets.tsx", "line": 20, "column": 5 },
+      "wcag": ["4.1.2"],
+      "evidenceLevel": "static_tool",
+      "evidence": { "source": "static_tool", "tier": 0 }
+    },
+    {
+      "code": "prohibited_attribute",
+      "role": "switch",
+      "attribute": "aria-pressed",
+      "location": { "path": "src/widgets.tsx", "line": 21, "column": 5 },
+      "wcag": ["4.1.2"],
+      "evidenceLevel": "static_tool",
+      "evidence": { "source": "static_tool", "tier": 0 }
+    },
+    {
+      "code": "unknown_role",
+      "role": "mystery-widget",
+      "location": { "path": "src/widgets.tsx", "line": 22, "column": 5 },
+      "wcag": [],
+      "evidenceLevel": "static_tool",
+      "evidence": { "source": "static_tool", "tier": 0 }
+    }
+  ],
+  "expectedStatus": "incomplete",
+  "expectedIncompleteElements": 2
+}
