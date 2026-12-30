@@ -114,6 +114,40 @@ describe('ICU select branch argument placement', () => {
     ]);
   });
 
+  it('does not report an argument as moved when it remains nested in its source branch', () => {
+    const source = parsed('nested-presence', [
+      select([
+        branch('male', arg('name')),
+        branch('female', select([branch('a', arg('name')), branch('b')], 'status')),
+      ]),
+    ]);
+    const target = parsed('nested-presence', [
+      select([
+        branch('male'),
+        branch('female', arg('name'), select([branch('a'), branch('b')], 'status')),
+      ]),
+    ]);
+
+    expect(compareIcuBranchArguments({ source, target }).diagnostics).toEqual([]);
+  });
+
+  it('keeps repeated argument names harmless when one occurrence remains nested', () => {
+    const source = parsed('nested-repeat', [
+      select([
+        branch('one', arg('x')),
+        branch('other', select([branch('a'), branch('b')], 'nested')),
+      ]),
+    ]);
+    const target = parsed('nested-repeat', [
+      select([
+        branch('one', select([branch('a', arg('x')), branch('b')], 'nested')),
+        branch('other', arg('x'), select([branch('a'), branch('b')], 'nested')),
+      ]),
+    ]);
+
+    expect(compareIcuBranchArguments({ source, target }).diagnostics).toEqual([]);
+  });
+
   it('does not compare locale-specific plural categories as select keys', () => {
     const source = parsed('plural', [
       {

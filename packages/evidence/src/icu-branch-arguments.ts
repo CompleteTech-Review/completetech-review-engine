@@ -99,7 +99,7 @@ function collectSelects(
       out.set(key, branches);
       for (const branch of arg.branches) {
         if (branches.has(branch.selector)) duplicates.add(key);
-        const branchArgs = signatures(branch.arguments);
+        const branchArgs = allSignatures(branch.arguments);
         branches.set(branch.selector, branchArgs);
         collectSelects(
           branch.arguments,
