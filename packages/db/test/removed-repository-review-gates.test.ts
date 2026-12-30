@@ -177,6 +177,7 @@ describe.skipIf(!enabled)('removed repository admission and execution gates', ()
         name: 'SnapshotAdmissionError',
         reason: 'missing_binding',
       });
+      let removedExecutionInvoked = false;
       await expect(
         execution.run(
           {
@@ -193,10 +194,12 @@ describe.skipIf(!enabled)('removed repository admission and execution gates', ()
             },
           },
           async () => {
+            removedExecutionInvoked = true;
             throw new Error('removed capture must not reach execution');
           },
         ),
       ).rejects.toMatchObject({ reason: 'unavailable' });
+      expect(removedExecutionInvoked).toBe(false);
 
       const retainedFresh = await admit(retained.id, retained.github_repo_id, retained.full_name);
       const retainedExecution = await execution.run(
