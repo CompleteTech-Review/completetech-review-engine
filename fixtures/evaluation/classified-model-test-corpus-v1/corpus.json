@@ -1,0 +1,463 @@
+{
+  "version": "1.0.0",
+  "target": "compareDbtTestCoverageLoss",
+  "validatorVersion": "1.0.0",
+  "notes": "Synthetic, offline normalized dbt manifest pairs for DataSteward dbt-test-coverage-loss evaluation. Contains no SQL, row data, warehouse credentials, or live dbt execution.",
+  "cases": [
+    {
+      "id": "direct-test-removed",
+      "description": "Preserves an explicitly classified model while removing its only direct test.",
+      "input": {
+        "before": {
+          "nodes": [
+            {
+              "unique_id": "model.shop.customer_pii",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": []
+              }
+            },
+            {
+              "unique_id": "test.shop.customer_pii_not_null",
+              "resource_type": "test",
+              "depends_on": {
+                "nodes": ["model.shop.customer_pii"]
+              }
+            }
+          ],
+          "sources": []
+        },
+        "after": {
+          "nodes": [
+            {
+              "unique_id": "model.shop.customer_pii",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": []
+              }
+            }
+          ],
+          "sources": []
+        },
+        "classifiedModelIds": ["model.shop.customer_pii"]
+      },
+      "expected": {
+        "models": [
+          {
+            "model_id": "model.shop.customer_pii",
+            "removed_test_ids": ["test.shop.customer_pii_not_null"],
+            "remaining_test_ids": [],
+            "loses_all_tests": true,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "test-redirected-to-other-model",
+      "description": "Redirects a direct test from a classified model to a different classified model.",
+      "input": {
+        "before": {
+          "nodes": [
+            {
+              "unique_id": "model.shop.orders_pii",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": []
+              }
+            },
+            {
+              "unique_id": "model.shop.orders_summary",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": []
+              }
+            },
+            {
+              "unique_id": "test.shop.orders_shared",
+              "resource_type": "test",
+              "depends_on": {
+                "nodes": ["model.shop.orders_pii"]
+              }
+            }
+          ],
+          "sources": []
+        },
+        "after": {
+          "nodes": [
+            {
+              "unique_id": "model.shop.orders_pii",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": []
+              }
+            },
+            {
+              "unique_id": "model.shop.orders_summary",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": []
+              }
+            },
+            {
+              "unique_id": "test.shop.orders_shared",
+              "resource_type": "test",
+              "depends_on": {
+                "nodes": ["model.shop.orders_summary"]
+              }
+            }
+          ],
+          "sources": []
+        },
+        "classifiedModelIds": ["model.shop.orders_pii", "model.shop.orders_summary"]
+      },
+      "expected": {
+        "models": [
+          {
+            "model_id": "model.shop.orders_pii",
+            "removed_test_ids": ["test.shop.orders_shared"],
+            "remaining_test_ids": [],
+            "loses_all_tests": true,
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "model_id": "model.shop.orders_summary",
+            "removed_test_ids": [],
+            "remaining_test_ids": ["test.shop.orders_shared"],
+            "loses_all_tests": false,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "substitute-test-retained",
+      "description": "Clean replacement case that removes one test while retaining a substitute test on the classified model.",
+      "input": {
+        "before": {
+          "nodes": [
+            {
+              "unique_id": "model.shop.account_profile",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": []
+              }
+            },
+            {
+              "unique_id": "test.shop.account_profile_old",
+              "resource_type": "test",
+              "depends_on": {
+                "nodes": ["model.shop.account_profile"]
+              }
+            },
+            {
+              "unique_id": "test.shop.account_profile_substitute",
+              "resource_type": "test",
+              "depends_on": {
+                "nodes": ["model.shop.account_profile"]
+              }
+            }
+          ],
+          "sources": []
+        },
+        "after": {
+          "nodes": [
+            {
+              "unique_id": "model.shop.account_profile",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": []
+              }
+            },
+            {
+              "unique_id": "test.shop.account_profile_substitute",
+              "resource_type": "test",
+              "depends_on": {
+                "nodes": ["model.shop.account_profile"]
+              }
+            }
+          ],
+          "sources": []
+        },
+        "classifiedModelIds": ["model.shop.account_profile"]
+      },
+      "expected": {
+        "models": [
+          {
+            "model_id": "model.shop.account_profile",
+            "removed_test_ids": ["test.shop.account_profile_old"],
+            "remaining_test_ids": ["test.shop.account_profile_substitute"],
+            "loses_all_tests": false,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "removed-classified-model",
+      "description": "Removes one classified model from the after manifest while leaving another classified model covered.",
+      "input": {
+        "before": {
+          "nodes": [
+            {
+              "unique_id": "model.shop.active_events",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": []
+              }
+            },
+            {
+              "unique_id": "model.shop.legacy_events",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": []
+              }
+            },
+            {
+              "unique_id": "test.shop.active_events_pk",
+              "resource_type": "test",
+              "depends_on": {
+                "nodes": ["model.shop.active_events"]
+              }
+            },
+            {
+              "unique_id": "test.shop.legacy_events_pk",
+              "resource_type": "test",
+              "depends_on": {
+                "nodes": ["model.shop.legacy_events"]
+              }
+            }
+          ],
+          "sources": []
+        },
+        "after": {
+          "nodes": [
+            {
+              "unique_id": "model.shop.active_events",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": []
+              }
+            },
+            {
+              "unique_id": "test.shop.active_events_pk",
+              "resource_type": "test",
+              "depends_on": {
+                "nodes": ["model.shop.active_events"]
+              }
+            }
+          ],
+          "sources": []
+        },
+        "classifiedModelIds": ["model.shop.active_events", "model.shop.legacy_events"]
+      },
+      "expected": {
+        "models": [
+          {
+            "model_id": "model.shop.active_events",
+            "removed_test_ids": [],
+            "remaining_test_ids": ["test.shop.active_events_pk"],
+            "loses_all_tests": false,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unresolved-test-dependency",
+      "description": "Reports an unresolved dependency referenced by a direct test while resolving declared sources.",
+      "input": {
+        "before": {
+          "nodes": [
+            {
+              "unique_id": "model.shop.billing_ledger",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": ["source.shop.raw_ledger"]
+              }
+            },
+            {
+              "unique_id": "test.shop.billing_ledger_refs",
+              "resource_type": "test",
+              "depends_on": {
+                "nodes": ["model.shop.billing_ledger", "model.shop.missing_dim"]
+              }
+            }
+          ],
+          "sources": [
+            {
+              "unique_id": "source.shop.raw_ledger",
+              "resource_type": "source"
+            }
+          ]
+        },
+        "after": {
+          "nodes": [
+            {
+              "unique_id": "model.shop.billing_ledger",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": ["source.shop.raw_ledger"]
+              }
+            },
+            {
+              "unique_id": "test.shop.billing_ledger_refs",
+              "resource_type": "test",
+              "depends_on": {
+                "nodes": ["model.shop.billing_ledger", "model.shop.missing_dim"]
+              }
+            }
+          ],
+          "sources": [
+            {
+              "unique_id": "source.shop.raw_ledger",
+              "resource_type": "source"
+            }
+          ]
+        },
+        "classifiedModelIds": ["model.shop.billing_ledger"]
+      },
+      "expected": {
+        "models": [
+          {
+            "model_id": "model.shop.billing_ledger",
+            "removed_test_ids": [],
+            "remaining_test_ids": ["test.shop.billing_ledger_refs"],
+            "loses_all_tests": false,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "diagnostics": [
+          {
+            "side": "before",
+            "code": "unresolved-node",
+            "model_id": "model.shop.billing_ledger",
+            "node_id": "model.shop.missing_dim"
+          },
+          {
+            "side": "after",
+            "code": "unresolved-node",
+            "model_id": "model.shop.billing_ledger",
+            "node_id": "model.shop.missing_dim"
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-dependency-inventory",
+      "description": "Keeps tests with missing depends_on inventories as incomplete-input diagnostics distinct from confirmed coverage losses.",
+      "input": {
+        "before": {
+          "nodes": [
+            {
+              "unique_id": "model.shop.consent_log",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": []
+              }
+            },
+            {
+              "unique_id": "test.shop.consent_log_known",
+              "resource_type": "test",
+              "depends_on": {
+                "nodes": ["model.shop.consent_log"]
+              }
+            },
+            {
+              "unique_id": "test.shop.consent_log_incomplete",
+              "resource_type": "test"
+            }
+          ],
+          "sources": []
+        },
+        "after": {
+          "nodes": [
+            {
+              "unique_id": "model.shop.consent_log",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": []
+              }
+            },
+            {
+              "unique_id": "test.shop.consent_log_known",
+              "resource_type": "test",
+              "depends_on": {
+                "nodes": ["model.shop.consent_log"]
+              }
+            },
+            {
+              "unique_id": "test.shop.consent_log_incomplete",
+              "resource_type": "test"
+            }
+          ],
+          "sources": []
+        },
+        "classifiedModelIds": ["model.shop.consent_log"]
+      },
+      "expected": {
+        "models": [
+          {
+            "model_id": "model.shop.consent_log",
+            "removed_test_ids": [],
+            "remaining_test_ids": ["test.shop.consent_log_known"],
+            "loses_all_tests": false,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "diagnostics": [
+          {
+            "side": "before",
+            "code": "incomplete-input",
+            "model_id": "model.shop.consent_log",
+            "node_id": "test.shop.consent_log_incomplete"
+          },
+          {
+            "side": "after",
+            "code": "incomplete-input",
+            "model_id": "model.shop.consent_log",
+            "node_id": "test.shop.consent_log_incomplete"
+          }
+        ]
+      }
+    }
+  ],
+  "rejectedCases": [
+    {
+      "id": "duplicate-classified-model-id",
+      "description": "Rejects duplicate classified model identifiers.",
+      "input": {
+        "before": {
+          "nodes": [
+            {
+              "unique_id": "model.shop.customer_pii",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": []
+              }
+            }
+          ],
+          "sources": []
+        },
+        "after": {
+          "nodes": [
+            {
+              "unique_id": "model.shop.customer_pii",
+              "resource_type": "model",
+              "depends_on": {
+                "nodes": []
+              }
+            }
+          ],
+          "sources": []
+        },
+        "classifiedModelIds": ["model.shop.customer_pii", "model.shop.customer_pii"]
+      },
+      "expectedError": "invalid dbt test coverage input"
+    }
+  ]
+}
