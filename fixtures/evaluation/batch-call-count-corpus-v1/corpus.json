@@ -1,0 +1,262 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "repeated-site-moved-lines-extra-call",
+      "description": "A repeated access moves down the file; an item count just above both batch capacities adds one projected call after the reduction.",
+      "itemCount": 11,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-load",
+            "siteIdentity": "query-orders",
+            "functionName": "loadOrders",
+            "file": "src/orders.ts",
+            "line": 18,
+            "multiplicity": "repeated",
+            "batchSize": 6
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-load",
+            "siteIdentity": "query-orders",
+            "functionName": "loadOrders",
+            "file": "src/orders.ts",
+            "line": 47,
+            "multiplicity": "repeated",
+            "batchSize": 5
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "batch-calls-increased",
+          "functionIdentity": "fn-load",
+          "siteIdentity": "query-orders",
+          "functionName": "loadOrders",
+          "before": { "file": "src/orders.ts", "line": 18, "batchSize": 6, "calls": 2 },
+          "after": { "file": "src/orders.ts", "line": 47, "batchSize": 5, "calls": 3 },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "two-functions-share-site-name",
+      "description": "Two functions have the same display name and site name; both stable function/site identities independently gain a projected call.",
+      "itemCount": 11,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-primary",
+            "siteIdentity": "query",
+            "functionName": "loadItems",
+            "file": "src/items.ts",
+            "line": 12,
+            "multiplicity": "repeated",
+            "batchSize": 6
+          },
+          {
+            "functionIdentity": "fn-secondary",
+            "siteIdentity": "query",
+            "functionName": "loadItems",
+            "file": "src/items.ts",
+            "line": 31,
+            "multiplicity": "repeated",
+            "batchSize": 6
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-primary",
+            "siteIdentity": "query",
+            "functionName": "loadItems",
+            "file": "src/items.ts",
+            "line": 20,
+            "multiplicity": "repeated",
+            "batchSize": 5
+          },
+          {
+            "functionIdentity": "fn-secondary",
+            "siteIdentity": "query",
+            "functionName": "loadItems",
+            "file": "src/items.ts",
+            "line": 39,
+            "multiplicity": "repeated",
+            "batchSize": 5
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "batch-calls-increased",
+          "functionIdentity": "fn-primary",
+          "siteIdentity": "query",
+          "functionName": "loadItems",
+          "before": { "file": "src/items.ts", "line": 12, "batchSize": 6, "calls": 2 },
+          "after": { "file": "src/items.ts", "line": 20, "batchSize": 5, "calls": 3 },
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "batch-calls-increased",
+          "functionIdentity": "fn-secondary",
+          "siteIdentity": "query",
+          "functionName": "loadItems",
+          "before": { "file": "src/items.ts", "line": 31, "batchSize": 6, "calls": 2 },
+          "after": { "file": "src/items.ts", "line": 39, "batchSize": 5, "calls": 3 },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "smaller-batch-same-ceiling",
+      "description": "The batch size falls from six to five, but ten items still require two projected calls.",
+      "itemCount": 10,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-round",
+            "siteIdentity": "query",
+            "functionName": "loadItems",
+            "file": "src/items.ts",
+            "line": 8,
+            "multiplicity": "repeated",
+            "batchSize": 6
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-round",
+            "siteIdentity": "query",
+            "functionName": "loadItems",
+            "file": "src/items.ts",
+            "line": 8,
+            "multiplicity": "repeated",
+            "batchSize": 5
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "single-read-batch-reduction",
+      "description": "A single read is excluded even though its explicit batch size falls and the arithmetic would increase.",
+      "itemCount": 11,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-once",
+            "siteIdentity": "query",
+            "functionName": "loadOnce",
+            "file": "src/once.ts",
+            "line": 6,
+            "multiplicity": "single",
+            "batchSize": 6
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-once",
+            "siteIdentity": "query",
+            "functionName": "loadOnce",
+            "file": "src/once.ts",
+            "line": 9,
+            "multiplicity": "single",
+            "batchSize": 5
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "unresolved-batch-size",
+      "description": "A repeated matched site has no resolved before batch size, so comparison evidence is unavailable.",
+      "itemCount": 11,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-unknown",
+            "siteIdentity": "query",
+            "functionName": "loadUnknown",
+            "file": "src/unknown.ts",
+            "line": 4,
+            "multiplicity": "repeated",
+            "batchSize": null
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-unknown",
+            "siteIdentity": "query",
+            "functionName": "loadUnknown",
+            "file": "src/unknown.ts",
+            "line": 15,
+            "multiplicity": "repeated",
+            "batchSize": 5
+          }
+        ]
+      },
+      "expectedStatus": "inconclusive",
+      "expected": [{ "code": "inconclusive" }]
+    },
+    {
+      "id": "unknown-item-count",
+      "description": "Known repeated-site batch sizes cannot be compared when the shared item count is unavailable.",
+      "itemCount": null,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-count",
+            "siteIdentity": "query",
+            "functionName": "loadCount",
+            "file": "src/count.ts",
+            "line": 3,
+            "multiplicity": "repeated",
+            "batchSize": 6
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-count",
+            "siteIdentity": "query",
+            "functionName": "loadCount",
+            "file": "src/count.ts",
+            "line": 14,
+            "multiplicity": "repeated",
+            "batchSize": 5
+          }
+        ]
+      },
+      "expectedStatus": "inconclusive",
+      "expected": [{ "code": "inconclusive" }]
+    }
+  ]
+}
