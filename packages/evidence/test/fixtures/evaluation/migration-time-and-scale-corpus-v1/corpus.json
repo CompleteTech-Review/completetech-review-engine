@@ -1,0 +1,330 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "ledger-integral-and-time-truncation",
+      "description": "Total decimal precision rises while integral capacity shrinks; timestamp fractional precision is truncated.",
+      "before": {
+        "complete": true,
+        "decimalColumns": [
+          {
+            "schema": "ledger",
+            "table": "entries",
+            "column": "amount",
+            "type": "fixed-decimal",
+            "precision": 12,
+            "scale": 2
+          }
+        ],
+        "temporalColumns": [
+          {
+            "schema": "ledger",
+            "table": "entries",
+            "column": "recorded_at",
+            "family": "timestamp",
+            "timeZone": "with-time-zone",
+            "precision": 6
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "decimalColumns": [
+          {
+            "schema": "ledger",
+            "table": "entries",
+            "column": "amount",
+            "type": "fixed-decimal",
+            "precision": 16,
+            "scale": 8
+          }
+        ],
+        "temporalColumns": [
+          {
+            "schema": "ledger",
+            "table": "entries",
+            "column": "recorded_at",
+            "family": "timestamp",
+            "timeZone": "with-time-zone",
+            "precision": 3
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/021_ledger.sql", "line": 18 }],
+      "labels": [
+        {
+          "kind": "reduced-decimal-integral-capacity",
+          "schema": "ledger",
+          "table": "entries",
+          "column": "amount"
+        },
+        {
+          "kind": "reduced-time-precision",
+          "schema": "ledger",
+          "table": "entries",
+          "column": "recorded_at"
+        }
+      ],
+      "availability": "measured"
+    },
+    {
+      "id": "fractional-scale-loss",
+      "description": "Scale falls while integral capacity widens, isolating fractional capacity loss.",
+      "before": {
+        "complete": true,
+        "decimalColumns": [
+          {
+            "schema": "billing",
+            "table": "invoices",
+            "column": "tax",
+            "type": "fixed-decimal",
+            "precision": 10,
+            "scale": 4
+          }
+        ],
+        "temporalColumns": []
+      },
+      "after": {
+        "complete": true,
+        "decimalColumns": [
+          {
+            "schema": "billing",
+            "table": "invoices",
+            "column": "tax",
+            "type": "fixed-decimal",
+            "precision": 12,
+            "scale": 2
+          }
+        ],
+        "temporalColumns": []
+      },
+      "sources": [{ "path": "migrations/022_tax.sql", "line": 7 }],
+      "labels": [
+        {
+          "kind": "reduced-decimal-scale",
+          "schema": "billing",
+          "table": "invoices",
+          "column": "tax"
+        }
+      ],
+      "availability": "measured"
+    },
+    {
+      "id": "same-name-different-schemas",
+      "description": "Repeated column names remain independently identified by schema; only alpha loses temporal precision.",
+      "before": {
+        "complete": true,
+        "decimalColumns": [
+          {
+            "schema": "alpha",
+            "table": "events",
+            "column": "amount",
+            "type": "fixed-decimal",
+            "precision": 8,
+            "scale": 2
+          },
+          {
+            "schema": "beta",
+            "table": "events",
+            "column": "amount",
+            "type": "fixed-decimal",
+            "precision": 8,
+            "scale": 2
+          }
+        ],
+        "temporalColumns": [
+          {
+            "schema": "alpha",
+            "table": "events",
+            "column": "occurred_at",
+            "family": "timestamp",
+            "timeZone": "without-time-zone",
+            "precision": 6
+          },
+          {
+            "schema": "beta",
+            "table": "events",
+            "column": "occurred_at",
+            "family": "timestamp",
+            "timeZone": "without-time-zone",
+            "precision": 6
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "decimalColumns": [
+          {
+            "schema": "alpha",
+            "table": "events",
+            "column": "amount",
+            "type": "fixed-decimal",
+            "precision": 12,
+            "scale": 2
+          },
+          {
+            "schema": "beta",
+            "table": "events",
+            "column": "amount",
+            "type": "fixed-decimal",
+            "precision": 12,
+            "scale": 2
+          }
+        ],
+        "temporalColumns": [
+          {
+            "schema": "alpha",
+            "table": "events",
+            "column": "occurred_at",
+            "family": "timestamp",
+            "timeZone": "without-time-zone",
+            "precision": 3
+          },
+          {
+            "schema": "beta",
+            "table": "events",
+            "column": "occurred_at",
+            "family": "timestamp",
+            "timeZone": "without-time-zone",
+            "precision": 6
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/023_events.sql", "line": 11 }],
+      "labels": [
+        {
+          "kind": "reduced-time-precision",
+          "schema": "alpha",
+          "table": "events",
+          "column": "occurred_at"
+        }
+      ],
+      "availability": "measured"
+    },
+    {
+      "id": "safe-widening-control",
+      "description": "Decimal and temporal capacities widen without a loss observation.",
+      "before": {
+        "complete": true,
+        "decimalColumns": [
+          {
+            "schema": "app",
+            "table": "measurements",
+            "column": "value",
+            "type": "fixed-decimal",
+            "precision": 8,
+            "scale": 2
+          }
+        ],
+        "temporalColumns": [
+          {
+            "schema": "app",
+            "table": "measurements",
+            "column": "captured_at",
+            "family": "timestamp",
+            "timeZone": "with-time-zone",
+            "precision": 3
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "decimalColumns": [
+          {
+            "schema": "app",
+            "table": "measurements",
+            "column": "value",
+            "type": "fixed-decimal",
+            "precision": 12,
+            "scale": 4
+          }
+        ],
+        "temporalColumns": [
+          {
+            "schema": "app",
+            "table": "measurements",
+            "column": "captured_at",
+            "family": "timestamp",
+            "timeZone": "with-time-zone",
+            "precision": 6
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/024_measurements.sql", "line": 9 }],
+      "labels": [],
+      "availability": "clean-control"
+    },
+    {
+      "id": "time-zone-semantics-change",
+      "description": "Equal precision with changed time-zone semantics is incomparable and excluded from successful comparison metrics.",
+      "before": {
+        "complete": true,
+        "decimalColumns": [],
+        "temporalColumns": [
+          {
+            "schema": "app",
+            "table": "events",
+            "column": "occurred_at",
+            "family": "timestamp",
+            "timeZone": "with-time-zone",
+            "precision": 6
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "decimalColumns": [],
+        "temporalColumns": [
+          {
+            "schema": "app",
+            "table": "events",
+            "column": "occurred_at",
+            "family": "timestamp",
+            "timeZone": "without-time-zone",
+            "precision": 6
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/025_timezone.sql", "line": 4 }],
+      "labels": [],
+      "availability": "unavailable",
+      "unavailableReason": "Temporal semantics differ; precision loss is not comparable."
+    },
+    {
+      "id": "unresolved-dialect-defaults",
+      "description": "Unspecified fractional-second defaults stay unknown on both sides.",
+      "before": {
+        "complete": true,
+        "decimalColumns": [],
+        "temporalColumns": [
+          {
+            "schema": "app",
+            "table": "events",
+            "column": "created_at",
+            "family": "timestamp",
+            "timeZone": "with-time-zone",
+            "precision": null
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "decimalColumns": [],
+        "temporalColumns": [
+          {
+            "schema": "app",
+            "table": "events",
+            "column": "created_at",
+            "family": "timestamp",
+            "timeZone": "with-time-zone",
+            "precision": null
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/026_defaults.sql", "line": 3 }],
+      "labels": [],
+      "availability": "unavailable",
+      "unavailableReason": "The dialect's effective default precision is unresolved."
+    }
+  ]
+}
