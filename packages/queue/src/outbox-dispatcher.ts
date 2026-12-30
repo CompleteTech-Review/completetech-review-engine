@@ -133,6 +133,7 @@ export class OutboxDispatcher {
   async dispatchOnce(
     options: { reference?: Reference; signal?: AbortSignal } = {},
   ): Promise<OutboxDispatchResult> {
+    const targetedReference = options.reference ? { ...options.reference } : undefined;
     const result: OutboxDispatchResult = {
       claimed: 0,
       queued: 0,
@@ -158,9 +159,9 @@ export class OutboxDispatcher {
         leases = await this.store.claim(
           {
             owner: randomUUID(),
-            limit: options.reference ? 1 : this.options.batchSize,
+            limit: targetedReference ? 1 : this.options.batchSize,
             leaseMs: this.options.leaseMs,
-            ...(options.reference ? { reference: options.reference } : {}),
+            ...(targetedReference ? { reference: { ...targetedReference } } : {}),
           },
           signal,
         );
@@ -168,11 +169,26 @@ export class OutboxDispatcher {
         this.observe('claim', 'unavailable', claimStarted, 'store');
         return { ...result, unavailable: true };
       }
-      result.claimed = leases.length;
+      const claimedLeases = leases.map((lease) => ({
+        ...lease,
+        reference: { ...lease.reference },
+      }));
+      result.claimed = claimedLeases.length;
       // The store is trusted server code; enforce its batch bound before sends.
-      if (leases.length > (options.reference ? 1 : this.options.batchSize)) {
+      if (claimedLeases.length > (targetedReference ? 1 : this.options.batchSize)) {
         this.observe('claim', 'failed', claimStarted, 'store');
-        return { ...result, recoverable: leases.length, unavailable: true };
+        return { ...result, recoverable: claimedLeases.length, unavailable: true };
+      }
+      if (
+        targetedReference &&
+        claimedLeases.some(
+          ({ reference }) =>
+            reference.version !== targetedReference.version ||
+            reference.id !== targetedReference.id,
+        )
+      ) {
+        this.observe('claim', 'failed', claimStarted, 'store');
+        return { ...result, recoverable: claimedLeases.length, unavailable: true };
       }
       if (leases.unavailable) result.unavailable = true;
       this.observe(
@@ -183,15 +199,15 @@ export class OutboxDispatcher {
       );
       let next = 0;
       const worker = async () => {
-        while (next < leases.length) {
-          const lease = leases[next++]!;
+        while (next < claimedLeases.length) {
+          const lease = claimedLeases[next++]!;
           if (signal.aborted) {
             result.recoverable++;
             continue;
           }
           const sendStarted = performance.now();
           try {
-            await this.queue.send(lease.reference, signal);
+            await this.queue.send({ ...lease.reference }, signal);
             this.observe('send', 'ok', sendStarted);
           } catch (error) {
             const outcome =
@@ -236,7 +252,7 @@ export class OutboxDispatcher {
           }
         }
       };
-      await Promise.all(Array.from({ length: Math.min(workers, leases.length) }, worker));
+      await Promise.all(Array.from({ length: Math.min(workers, claimedLeases.length) }, worker));
       return result;
     } finally {
       this.activeWorkers -= workers;
