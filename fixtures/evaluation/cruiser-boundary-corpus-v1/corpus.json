@@ -1,0 +1,545 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-shared-edge-and-repair",
+      "base": {
+        "report": {
+          "repositoryFiles": [
+            "packages/core/a.ts",
+            "packages/db/b.ts",
+            "packages/ui/c.ts",
+            "packages/util/d.ts"
+          ],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": [
+                {
+                  "kind": "local",
+                  "resolved": "packages/db/b.ts"
+                }
+              ]
+            },
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            },
+            {
+              "source": "packages/ui/c.ts",
+              "dependencies": [
+                {
+                  "kind": "local",
+                  "resolved": "packages/util/d.ts"
+                }
+              ]
+            },
+            {
+              "source": "packages/util/d.ts",
+              "dependencies": []
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": [
+          {
+            "rule": "no-core-db",
+            "source": "packages/core/a.ts",
+            "target": "packages/db/b.ts"
+          },
+          {
+            "rule": "no-ui-util",
+            "source": "packages/ui/c.ts",
+            "target": "packages/util/d.ts"
+          }
+        ]
+      },
+      "head": {
+        "report": {
+          "repositoryFiles": [
+            "packages/core/a.ts",
+            "packages/db/b.ts",
+            "packages/ui/c.ts",
+            "packages/util/d.ts"
+          ],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": [
+                {
+                  "kind": "local",
+                  "resolved": "packages/db/b.ts"
+                },
+                {
+                  "kind": "external",
+                  "resolved": "node_modules/third-party/index.js"
+                }
+              ]
+            },
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            },
+            {
+              "source": "packages/ui/c.ts",
+              "dependencies": []
+            },
+            {
+              "source": "packages/util/d.ts",
+              "dependencies": []
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": [
+          {
+            "rule": "no-core-db",
+            "source": "packages/core/a.ts",
+            "target": "packages/db/b.ts"
+          },
+          {
+            "rule": "no-db-import-from-core",
+            "source": "packages/core/a.ts",
+            "target": "packages/db/b.ts"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "new",
+          "rule": "no-db-import-from-core",
+          "source": "packages/core/a.ts",
+          "target": "packages/db/b.ts"
+        },
+        {
+          "status": "persistent",
+          "rule": "no-core-db",
+          "source": "packages/core/a.ts",
+          "target": "packages/db/b.ts"
+        }
+      ]
+    },
+    {
+      "id": "corrected-seeded-boundaries",
+      "base": {
+        "report": {
+          "repositoryFiles": [
+            "packages/core/a.ts",
+            "packages/db/b.ts",
+            "packages/ui/c.ts",
+            "packages/util/d.ts"
+          ],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": [
+                {
+                  "kind": "local",
+                  "resolved": "packages/db/b.ts"
+                }
+              ]
+            },
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            },
+            {
+              "source": "packages/ui/c.ts",
+              "dependencies": [
+                {
+                  "kind": "local",
+                  "resolved": "packages/util/d.ts"
+                }
+              ]
+            },
+            {
+              "source": "packages/util/d.ts",
+              "dependencies": []
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": [
+          {
+            "rule": "no-core-db",
+            "source": "packages/core/a.ts",
+            "target": "packages/db/b.ts"
+          },
+          {
+            "rule": "no-ui-util",
+            "source": "packages/ui/c.ts",
+            "target": "packages/util/d.ts"
+          }
+        ]
+      },
+      "head": {
+        "report": {
+          "repositoryFiles": [
+            "packages/core/a.ts",
+            "packages/db/b.ts",
+            "packages/ui/c.ts",
+            "packages/util/d.ts"
+          ],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": []
+            },
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            },
+            {
+              "source": "packages/ui/c.ts",
+              "dependencies": []
+            },
+            {
+              "source": "packages/util/d.ts",
+              "dependencies": []
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": []
+      },
+      "expected": []
+    },
+    {
+      "id": "reordered-modules-stable-labels",
+      "base": {
+        "report": {
+          "repositoryFiles": ["packages/core/a.ts", "packages/db/b.ts"],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": [
+                {
+                  "kind": "local",
+                  "resolved": "packages/db/b.ts"
+                }
+              ]
+            },
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": []
+      },
+      "head": {
+        "report": {
+          "repositoryFiles": ["packages/db/b.ts", "packages/core/a.ts"],
+          "modules": [
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            },
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": [
+                {
+                  "kind": "local",
+                  "resolved": "packages/db/b.ts"
+                }
+              ]
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": [
+          {
+            "rule": "core-layer-only",
+            "source": "packages/core/a.ts",
+            "target": "packages/db/b.ts"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "new",
+          "rule": "core-layer-only",
+          "source": "packages/core/a.ts",
+          "target": "packages/db/b.ts"
+        }
+      ]
+    },
+    {
+      "id": "independent-clean-revisions",
+      "base": {
+        "report": {
+          "repositoryFiles": ["packages/core/a.ts", "packages/db/b.ts"],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": []
+            },
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": []
+      },
+      "head": {
+        "report": {
+          "repositoryFiles": ["packages/core/a.ts", "packages/db/b.ts"],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": [
+                {
+                  "kind": "external",
+                  "resolved": "node_modules/third-party/index.js"
+                }
+              ]
+            },
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": []
+      },
+      "expected": []
+    },
+    {
+      "id": "clean-head-with-persistent-debt",
+      "base": {
+        "report": {
+          "repositoryFiles": ["packages/core/a.ts", "packages/db/b.ts"],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": [
+                {
+                  "kind": "local",
+                  "resolved": "packages/db/b.ts"
+                }
+              ]
+            },
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": [
+          {
+            "rule": "legacy-boundary",
+            "source": "packages/core/a.ts",
+            "target": "packages/db/b.ts"
+          }
+        ]
+      },
+      "head": {
+        "report": {
+          "repositoryFiles": ["packages/core/a.ts", "packages/db/b.ts"],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": [
+                {
+                  "kind": "local",
+                  "resolved": "packages/db/b.ts"
+                }
+              ]
+            },
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": [
+          {
+            "rule": "legacy-boundary",
+            "source": "packages/core/a.ts",
+            "target": "packages/db/b.ts"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "persistent",
+          "rule": "legacy-boundary",
+          "source": "packages/core/a.ts",
+          "target": "packages/db/b.ts"
+        }
+      ]
+    },
+    {
+      "id": "missing-local-target-base",
+      "base": {
+        "report": {
+          "repositoryFiles": ["packages/core/a.ts"],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": [
+                {
+                  "kind": "local",
+                  "resolved": "packages/db/b.ts"
+                }
+              ]
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": [
+          {
+            "rule": "missing-edge",
+            "source": "packages/core/a.ts",
+            "target": "packages/db/b.ts"
+          }
+        ]
+      },
+      "head": {
+        "report": {
+          "repositoryFiles": ["packages/core/a.ts", "packages/db/b.ts"],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": []
+            },
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": []
+      },
+      "expected": []
+    },
+    {
+      "id": "missing-local-target-head",
+      "base": {
+        "report": {
+          "repositoryFiles": ["packages/core/a.ts", "packages/db/b.ts"],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": []
+            },
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": []
+      },
+      "head": {
+        "report": {
+          "repositoryFiles": ["packages/core/a.ts"],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": [
+                {
+                  "kind": "local",
+                  "resolved": "packages/db/b.ts"
+                }
+              ]
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": [
+          {
+            "rule": "missing-edge",
+            "source": "packages/core/a.ts",
+            "target": "packages/db/b.ts"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "extraction-gap-base",
+      "base": {
+        "report": {
+          "repositoryFiles": ["packages/core/a.ts", "packages/db/b.ts"],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": []
+            },
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            }
+          ],
+          "extractionComplete": false
+        },
+        "violations": []
+      },
+      "head": {
+        "report": {
+          "repositoryFiles": ["packages/core/a.ts", "packages/db/b.ts"],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": []
+            },
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": []
+      },
+      "expected": []
+    },
+    {
+      "id": "extraction-gap-head",
+      "base": {
+        "report": {
+          "repositoryFiles": ["packages/core/a.ts", "packages/db/b.ts"],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": []
+            },
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            }
+          ],
+          "extractionComplete": true
+        },
+        "violations": []
+      },
+      "head": {
+        "report": {
+          "repositoryFiles": ["packages/core/a.ts", "packages/db/b.ts"],
+          "modules": [
+            {
+              "source": "packages/core/a.ts",
+              "dependencies": []
+            },
+            {
+              "source": "packages/db/b.ts",
+              "dependencies": []
+            }
+          ],
+          "extractionComplete": false
+        },
+        "violations": []
+      },
+      "expected": []
+    }
+  ]
+}
