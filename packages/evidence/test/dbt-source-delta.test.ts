@@ -118,4 +118,36 @@ describe('dbt model source delta projection', () => {
     });
     expect(result.diagnostics).toHaveLength(1);
   });
+
+  it('keeps a later model complete when an earlier model exhausts its traversal budget', () => {
+    const branches = Array.from({ length: 3000 }, (_, i) => `model.pkg.branch-${i}`);
+    const sharedSources = ['source.pkg.one', 'source.pkg.two', 'source.pkg.three'];
+    const largeGraph = [
+      model('model.pkg.expensive', branches),
+      ...branches.map((id) => model(id, sharedSources)),
+    ];
+    const before = manifest(
+      [...largeGraph, model('model.pkg.later')],
+      sharedSources.map(source).concat(source('source.pkg.added')),
+    );
+    const after = manifest(
+      [...largeGraph, model('model.pkg.later', ['source.pkg.added'])],
+      sharedSources.map(source).concat(source('source.pkg.added')),
+    );
+
+    const result = project(before, after, ['model.pkg.expensive', 'model.pkg.later']);
+
+    expect(
+      result.diagnostics.filter((diagnostic) => diagnostic.model_id === 'model.pkg.expensive'),
+    ).toEqual([
+      expect.objectContaining({ side: 'before', code: 'traversal-limit' }),
+      expect.objectContaining({ side: 'after', code: 'traversal-limit' }),
+    ]);
+    expect(result.diagnostics.some((diagnostic) => diagnostic.model_id === 'model.pkg.later')).toBe(
+      false,
+    );
+    expect(result.models.find((entry) => entry.model_id === 'model.pkg.later')?.added).toEqual([
+      expect.objectContaining({ source_id: 'source.pkg.added' }),
+    ]);
+  });
 });
