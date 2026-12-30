@@ -62,13 +62,58 @@ export interface ResumePinnedWorkflowNodeInput {
 export async function resumePinnedWorkflowNode(
   input: ResumePinnedWorkflowNodeInput,
 ): Promise<WorkflowNodeDispatchResult> {
-  const { selection, runId, snapshot } = input;
+  const selection = {
+    tenantId: input.selection.tenantId,
+    versionId: input.selection.versionId,
+    templateKey: input.selection.templateKey,
+    expectedDigest: input.selection.expectedDigest,
+  };
+  const runId = input.runId;
+  const snapshotInput = input.snapshot;
+  const snapshot = {
+    ledger: {
+      tenantId: snapshotInput?.ledger?.tenantId,
+      runId: snapshotInput?.ledger?.runId,
+      versionId: snapshotInput?.ledger?.versionId,
+      ledger: snapshotInput?.ledger?.ledger
+        ? {
+            key: snapshotInput.ledger.ledger.key,
+            version: snapshotInput.ledger.ledger.version,
+            contentDigest: snapshotInput.ledger.ledger.contentDigest,
+            records: snapshotInput.ledger.ledger.records?.map((record) => ({
+              nodeId: record.nodeId,
+              status: record.status,
+            })),
+          }
+        : undefined,
+    },
+    outputs: {
+      tenantId: snapshotInput?.outputs?.tenantId,
+      runId: snapshotInput?.outputs?.runId,
+      versionId: snapshotInput?.outputs?.versionId,
+      values: snapshotInput?.outputs?.values,
+    },
+  } as PinnedNodeCompletionSnapshot;
+  const outputValues = snapshot.outputs.values;
+  const outputEntries =
+    outputValues && typeof outputValues === 'object'
+      ? Object.keys(outputValues).map((key) => [key, outputValues[key]] as const)
+      : [];
+  const nodeId = input.nodeId;
+  const event = input.event
+    ? { type: input.event.type, admitted: input.event.admitted }
+    : input.event;
+  const copyOutput = input.copyOutput;
+  const router = input.router;
+  const handlers = input.handlers;
   if (typeof runId !== 'string' || runId.length === 0 || runId.trim() !== runId) {
     throw new Error('Invalid run id');
   }
   if (
     !snapshot ||
     !snapshot.ledger ||
+    !snapshot.ledger.ledger ||
+    !Array.isArray(snapshot.ledger.ledger.records) ||
     !snapshot.outputs ||
     snapshot.outputs.values === null ||
     typeof snapshot.outputs.values !== 'object'
@@ -87,6 +132,47 @@ export async function resumePinnedWorkflowNode(
   }
 
   const pinned = await readPinnedWorkflow(input.database, selection);
+  const currentValues = snapshotInput.outputs.values;
+  const outputDrifted =
+    currentValues !== outputValues ||
+    (currentValues &&
+      typeof currentValues === 'object' &&
+      (Object.keys(currentValues).length !== outputEntries.length ||
+        outputEntries.some(
+          ([key, value]) => !Object.hasOwn(currentValues, key) || currentValues[key] !== value,
+        )));
+  const currentLedger = snapshotInput.ledger.ledger;
+  const ledgerDrifted =
+    !currentLedger ||
+    currentLedger.key !== snapshot.ledger.ledger?.key ||
+    currentLedger.version !== snapshot.ledger.ledger?.version ||
+    currentLedger.contentDigest !== snapshot.ledger.ledger?.contentDigest ||
+    currentLedger.records.length !== snapshot.ledger.ledger?.records?.length ||
+    currentLedger.records.some(
+      (record, index) =>
+        record.nodeId !== snapshot.ledger.ledger?.records?.[index]?.nodeId ||
+        record.status !== snapshot.ledger.ledger?.records?.[index]?.status,
+    );
+  if (
+    input.selection.tenantId !== selection.tenantId ||
+    input.selection.versionId !== selection.versionId ||
+    input.selection.templateKey !== selection.templateKey ||
+    input.selection.expectedDigest !== selection.expectedDigest ||
+    input.runId !== runId ||
+    input.nodeId !== nodeId ||
+    input.event?.type !== event?.type ||
+    input.event?.admitted !== event?.admitted ||
+    snapshotInput.ledger.tenantId !== snapshot.ledger.tenantId ||
+    snapshotInput.ledger.runId !== snapshot.ledger.runId ||
+    snapshotInput.ledger.versionId !== snapshot.ledger.versionId ||
+    snapshotInput.outputs.tenantId !== snapshot.outputs.tenantId ||
+    snapshotInput.outputs.runId !== snapshot.outputs.runId ||
+    snapshotInput.outputs.versionId !== snapshot.outputs.versionId ||
+    outputDrifted ||
+    ledgerDrifted
+  ) {
+    throw new Error('Resume inputs changed during pinned workflow lookup');
+  }
   if (
     pinned.versionId !== selection.versionId ||
     pinned.contentDigest !== selection.expectedDigest ||
@@ -107,11 +193,11 @@ export async function resumePinnedWorkflowNode(
     document: pinned.document,
     contentDigest: pinned.contentDigest,
     ledger,
-    nodeId: input.nodeId,
-    event: input.event,
-    outputs: snapshot.outputs.values,
-    copyOutput: input.copyOutput,
-    ...(input.router !== undefined ? { router: input.router } : {}),
-    ...(input.handlers !== undefined ? { handlers: input.handlers } : {}),
+    nodeId,
+    event,
+    outputs: Object.fromEntries(outputEntries),
+    copyOutput,
+    ...(router !== undefined ? { router } : {}),
+    ...(handlers !== undefined ? { handlers } : {}),
   });
 }

@@ -3,9 +3,8 @@ import type { App, Delivery } from '@ctr/github-app';
 import { startDeliverySchedule, type DeliveryScheduleInput } from '../src/delivery-schedule.js';
 
 type ScheduleExposesReadListing = 'readListing' extends keyof DeliveryScheduleInput ? true : false;
-const scheduleDoesNotExposeReadListing: ScheduleExposesReadListing extends false ? true : never =
-  true;
-void scheduleDoesNotExposeReadListing;
+const scheduleExposesReadListing: ScheduleExposesReadListing extends true ? true : never = true;
+void scheduleExposesReadListing;
 
 const item: Delivery = {
   id: 12345,

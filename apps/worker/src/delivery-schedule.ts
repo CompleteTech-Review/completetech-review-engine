@@ -4,6 +4,7 @@ import {
   type DeliverySweepInput,
   type DeliverySweepTotals,
 } from './delivery-sweep.js';
+import type { DeliveryListingReader } from './delivery-observations.js';
 
 export interface DeliveryScheduleClock {
   now(): number;
@@ -20,6 +21,8 @@ export interface DeliveryMetricsSink {
 export interface DeliveryScheduleInput extends Omit<DeliverySweepInput, 'now' | 'readListing'> {
   clock: DeliveryScheduleClock;
   metrics: DeliveryMetricsSink;
+  /** Optional completeness-aware listing reader, used instead of `list` when supplied. */
+  readListing?: DeliveryListingReader;
 }
 
 const fields: ReadonlyArray<readonly [DeliveryMetricOutcome, keyof DeliverySweepTotals]> = [
@@ -40,6 +43,14 @@ export function startDeliverySchedule(input: DeliveryScheduleInput): () => Promi
       const totals = await sweepDeliveries({
         now,
         list: (requested) => (requested === app ? input.list(requested) : Promise.resolve([])),
+        ...(input.readListing
+          ? {
+              readListing: (requested: App) =>
+                requested === app
+                  ? input.readListing!(requested)
+                  : Promise.resolve({ deliveries: [], complete: true }),
+            }
+          : {}),
         sink: input.sink,
         readHistory: (requested, deliveryId) => input.readHistory(requested, deliveryId),
         claimAndRedrive: (requested, deliveryId) => input.claimAndRedrive(requested, deliveryId),

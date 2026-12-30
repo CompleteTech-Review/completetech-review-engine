@@ -1,4 +1,4 @@
-import type { CheckConclusion } from '@ctr/core';
+import { presentReviewQuote, type CheckConclusion, type ReviewUnitCalculationV1 } from '@ctr/core';
 import { boundCheckOutputText } from './check-output-bounds.js';
 import {
   AGGREGATE_CHECK_NAME,
@@ -98,7 +98,16 @@ export type CheckRunCreateRequest = Readonly<{
   status: 'queued';
   external_id: string;
   details_url: string;
+  output?: CheckRunOutput;
 }>;
+
+/** Pre-run quote bound to the exact run, head SHA and caller-supplied automatic line limit. */
+export interface QueuedReviewEstimate {
+  readonly runId: string;
+  readonly headSha: string;
+  readonly quote: ReviewUnitCalculationV1;
+  readonly maxChangedLinesAuto: number;
+}
 
 export type CheckRunUpdateRequest =
   | Readonly<{ status: 'in_progress'; started_at: string; details_url: string }>
@@ -140,6 +149,8 @@ export interface AggregateCheckOptions {
   readonly dashboardOrigin: string;
   /** Resume a check already created for this run, for example after a worker restart. */
   readonly existing?: Readonly<{ id: number; status: CheckRunStatus }>;
+  /** Optional estimate rendered into the initial queued check output. */
+  readonly queuedEstimate?: QueuedReviewEstimate;
   readonly now?: () => Date;
 }
 
@@ -176,6 +187,47 @@ export interface AggregateCheckLifecycle {
  * writes because GitHub may have accepted the request. The caller owns durable send
  * intent and reconciliation across restarts and must supply only reconciled state.
  */
+function validateQueuedEstimate(
+  estimate: QueuedReviewEstimate,
+  runId: string,
+  headSha: string,
+): CheckRunOutput {
+  if (!estimate || typeof estimate !== 'object') {
+    throw new CheckRunLifecycleError('configuration', 'queued review estimate must be an object');
+  }
+  if (estimate.runId !== runId || estimate.headSha !== headSha) {
+    throw new CheckRunLifecycleError(
+      'configuration',
+      'queued review estimate does not match the run and head',
+    );
+  }
+  const quote = estimate.quote;
+  if (!quote || typeof quote !== 'object') {
+    throw new CheckRunLifecycleError('configuration', 'queued review quote must be an object');
+  }
+  const snapshot: ReviewUnitCalculationV1 = {
+    formulaVersion: quote.formulaVersion,
+    additions: quote.additions,
+    deletions: quote.deletions,
+    presetDepthFactor: quote.presetDepthFactor,
+    reviewUnits: quote.reviewUnits,
+  };
+  let output: CheckRunOutput;
+  try {
+    output = presentReviewQuote(snapshot, estimate.maxChangedLinesAuto);
+  } catch (error) {
+    throw new CheckRunLifecycleError(
+      'configuration',
+      error instanceof Error ? error.message : 'queued review estimate is invalid',
+    );
+  }
+  return Object.freeze({
+    title: output.title,
+    summary: output.summary,
+    text: output.text,
+  });
+}
+
 export function createAggregateCheckLifecycle(
   writer: CheckRunWriter,
   options: AggregateCheckOptions,
@@ -187,6 +239,10 @@ export function createAggregateCheckLifecycle(
   const detailsUrl = dashboardRunUrl(options.dashboardOrigin, runId);
   const headSha = options.headSha;
   const externalId = `run:${runId}`;
+  const queuedOutput =
+    options.queuedEstimate === undefined
+      ? undefined
+      : validateQueuedEstimate(options.queuedEstimate, runId, headSha);
   const now = options.now ?? (() => new Date());
   function timestamp(): string {
     let value: string;
@@ -329,6 +385,7 @@ export function createAggregateCheckLifecycle(
           status: 'queued',
           external_id: externalId,
           details_url: detailsUrl,
+          ...(queuedOutput === undefined ? {} : { output: { ...queuedOutput } }),
         }),
         signal,
       );
