@@ -337,6 +337,7 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
         await transition('removed', 'active', '3', 1, false);
         // A transfer signal does not itself change scope; only a successful
         // authoritative listing can remove the old installation's binding.
+        // Restore 301 so this transfer proves reconciliation removes an existing binding.
         repositoryIds = [301, 302];
         await transition('added', 'active', '4', 2, false);
         repositoryIds = [302];
