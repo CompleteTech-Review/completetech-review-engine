@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "id": "shipready-environment-binding-v1",
+  "provenance": "independently-labeled-synthetic",
+  "now": 10000,
+  "maxObservationAgeMs": 1000,
+  "cases": [
+    {
+      "id": "seeded-swapped-r17",
+      "revision": "seeded-r17",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "artifactDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "environments": [
+        {
+          "name": "staging",
+          "installationId": 101,
+          "repositoryId": 201,
+          "response": "self",
+          "status": "healthy",
+          "observedAt": 10000,
+          "label": "healthy",
+          "inventory": "present"
+        },
+        {
+          "name": "production",
+          "installationId": 102,
+          "repositoryId": 202,
+          "response": "staging",
+          "status": "unhealthy",
+          "observedAt": 10000,
+          "label": null,
+          "inventory": "missing"
+        }
+      ]
+    },
+    {
+      "id": "seeded-stale-r17",
+      "revision": "seeded-r17",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "artifactDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "environments": [
+        {
+          "name": "staging",
+          "installationId": 101,
+          "repositoryId": 201,
+          "response": "self",
+          "status": "healthy",
+          "observedAt": 10000,
+          "label": "healthy",
+          "inventory": "present"
+        },
+        {
+          "name": "production",
+          "installationId": 102,
+          "repositoryId": 202,
+          "response": "self",
+          "status": "unhealthy",
+          "observedAt": 8000,
+          "label": null,
+          "inventory": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "seeded-reader-failed-r17",
+      "revision": "seeded-r17",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "artifactDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "environments": [
+        {
+          "name": "staging",
+          "installationId": 101,
+          "repositoryId": 201,
+          "response": "self",
+          "status": "healthy",
+          "observedAt": 10000,
+          "label": "healthy",
+          "inventory": "present"
+        },
+        {
+          "name": "production",
+          "installationId": 102,
+          "repositoryId": 202,
+          "response": "failure",
+          "status": "unhealthy",
+          "observedAt": 10000,
+          "label": null,
+          "inventory": "present"
+        }
+      ]
+    },
+    {
+      "id": "corrected-r18",
+      "revision": "corrected-r18",
+      "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+      "artifactDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "environments": [
+        {
+          "name": "staging",
+          "installationId": 101,
+          "repositoryId": 201,
+          "response": "self",
+          "status": "healthy",
+          "observedAt": 10000,
+          "label": "healthy",
+          "inventory": "present"
+        },
+        {
+          "name": "production",
+          "installationId": 102,
+          "repositoryId": 202,
+          "response": "self",
+          "status": "unhealthy",
+          "observedAt": 10000,
+          "label": "unhealthy",
+          "inventory": "missing"
+        }
+      ]
+    },
+    {
+      "id": "independent-clean-r19",
+      "revision": "clean-r19",
+      "headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "artifactDigest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "environments": [
+        {
+          "name": "staging",
+          "installationId": 101,
+          "repositoryId": 201,
+          "response": "self",
+          "status": "healthy",
+          "observedAt": 10000,
+          "label": "healthy",
+          "inventory": "present"
+        },
+        {
+          "name": "production",
+          "installationId": 102,
+          "repositoryId": 202,
+          "response": "self",
+          "status": "healthy",
+          "observedAt": 10000,
+          "label": "healthy",
+          "inventory": "present"
+        }
+      ]
+    }
+  ]
+}
