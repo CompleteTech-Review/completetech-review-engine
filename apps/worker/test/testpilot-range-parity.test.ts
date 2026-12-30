@@ -36,6 +36,7 @@ const fileFixtures: readonly FileFixture[] = [
       [1, 2],
       [3, 4],
       [7, 7],
+      [9, 9],
     ],
   },
   {
@@ -174,6 +175,7 @@ describe('TestPilot head evidence range parity', () => {
         0,
       ),
     );
+    expect(expected[1]).toContainEqual({ line: 9, kind: 'not_instrumented', testIds: [] });
     expect(forward.coverage.files.map((file) => file.path)).toEqual(
       fileFixtures.map((file) => file.path),
     );
