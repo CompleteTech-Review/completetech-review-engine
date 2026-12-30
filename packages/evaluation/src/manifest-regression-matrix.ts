@@ -100,10 +100,14 @@ export function evaluateManifestRegressionMatrix(
   // to at most 2,000 receipts, below groupedReceiptReport's input limit.
   try {
     groupedReceiptReport(
-      input.evaluations.flatMap(({ baseline, candidate }) => [
-        { receipt: baseline, configuration: baseline.configuration },
-        { receipt: candidate, configuration: candidate.configuration },
-      ]),
+      input.evaluations.flatMap(({ baseline, candidate }) =>
+        baseline?.runId === candidate?.runId
+          ? [{ receipt: baseline, configuration: baseline.configuration }]
+          : [
+              { receipt: baseline, configuration: baseline.configuration },
+              { receipt: candidate, configuration: candidate.configuration },
+            ],
+      ),
     );
   } catch {
     return failed();
@@ -174,6 +178,7 @@ export function evaluateManifestRegressionMatrix(
         const baseline = pair.baseline;
         const current = pair.candidate;
         if (
+          baseline.runId === current.runId ||
           binding.agentId !== change.agentId ||
           binding.baselineVersion !== change.baselineVersion ||
           binding.candidateVersion !== change.candidateVersion ||
