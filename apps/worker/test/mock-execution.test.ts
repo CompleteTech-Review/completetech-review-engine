@@ -190,6 +190,23 @@ describe('mock executor and persistence boundary (mocked store unit seam)', () =
     expect(load).toHaveBeenCalledWith(tenantId, runId, headSha, expect.any(AbortSignal));
   }, 15000);
 
+  it('runs the controlled observed sequence in one persisted review and returns its final stage', async () => {
+    seam.run.mockImplementation(async (_request, operation) => {
+      const outcome = await operation(snapshot);
+      expect(outcome).toMatchObject({ status: 'completed', decision: 'non_blocking' });
+      expect(outcome.observations).toEqual([]);
+      return receipt(outcome);
+    });
+    const result = await createMockReviewExecutor(
+      configuration(),
+      database,
+      undefined,
+      {} as never,
+    ).execute(await prepareReview(binding));
+    expect(result).toMatchObject({ status: 'completed', decision: 'non_blocking' });
+    expect(seam.run).toHaveBeenCalledTimes(1);
+  }, 15000);
+
   it('rejects context files that do not match the independently checked snapshot', async () => {
     const load = vi.fn(async () => ({
       formatVersion: 1 as const,

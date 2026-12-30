@@ -1,0 +1,151 @@
+{
+  "version": "perf-lens-baseline-v1",
+  "metric": "cyclomatic-complexity",
+  "measurementVersion": "synthetic-normalized-v1",
+  "before": [
+    {
+      "identity": "src/checkout.ts#submit",
+      "name": "submit",
+      "file": "src/checkout.ts",
+      "line": 12,
+      "value": 5
+    },
+    {
+      "identity": "src/cache.ts#lookup",
+      "name": "lookup",
+      "file": "src/cache.ts",
+      "line": 8,
+      "value": 4
+    },
+    {
+      "identity": "src/format.ts#render",
+      "name": "render",
+      "file": "src/format.ts",
+      "line": 20,
+      "value": 9
+    },
+    {
+      "identity": "src/legacy.ts#retire",
+      "name": "retire",
+      "file": "src/legacy.ts",
+      "line": 3,
+      "value": 2
+    },
+    {
+      "identity": "src/jobs/primary.ts#run",
+      "name": "run",
+      "file": "src/jobs/primary.ts",
+      "line": 4,
+      "value": 3
+    },
+    {
+      "identity": "src/jobs/secondary.ts#run",
+      "name": "run",
+      "file": "src/jobs/secondary.ts",
+      "line": 7,
+      "value": 6
+    }
+  ],
+  "after": [
+    {
+      "identity": "src/checkout.ts#submit",
+      "name": "submit",
+      "file": "src/checkout.ts",
+      "line": 47,
+      "value": 8
+    },
+    {
+      "identity": "src/cache.ts#lookup",
+      "name": "lookup",
+      "file": "src/cache.ts",
+      "line": 8,
+      "value": 4
+    },
+    {
+      "identity": "src/format.ts#render",
+      "name": "render",
+      "file": "src/format.ts",
+      "line": 24,
+      "value": 5
+    },
+    {
+      "identity": "src/jobs/primary.ts#run",
+      "name": "run",
+      "file": "src/jobs/primary.ts",
+      "line": 4,
+      "value": 5
+    },
+    {
+      "identity": "src/jobs/secondary.ts#run",
+      "name": "run",
+      "file": "src/jobs/secondary.ts",
+      "line": 7,
+      "value": 6
+    },
+    {
+      "identity": "src/queue.ts#enqueue",
+      "name": "enqueue",
+      "file": "src/queue.ts",
+      "line": 11,
+      "value": 4
+    }
+  ],
+  "expected": [
+    {
+      "identity": "src/cache.ts#lookup",
+      "label": "unchanged",
+      "before": 4,
+      "after": 4,
+      "change": 0
+    },
+    {
+      "identity": "src/checkout.ts#submit",
+      "label": "increased",
+      "before": 5,
+      "after": 8,
+      "change": 3
+    },
+    {
+      "identity": "src/format.ts#render",
+      "label": "decreased",
+      "before": 9,
+      "after": 5,
+      "change": -4
+    },
+    {
+      "identity": "src/jobs/primary.ts#run",
+      "label": "increased",
+      "before": 3,
+      "after": 5,
+      "change": 2
+    },
+    {
+      "identity": "src/jobs/secondary.ts#run",
+      "label": "unchanged",
+      "before": 6,
+      "after": 6,
+      "change": 0
+    },
+    {
+      "identity": "src/legacy.ts#retire",
+      "label": "missing",
+      "before": 2,
+      "after": null,
+      "change": null
+    },
+    {
+      "identity": "src/queue.ts#enqueue",
+      "label": "new",
+      "before": null,
+      "after": 4,
+      "change": null
+    }
+  ],
+  "expectedIncreaseScore": {
+    "truePositives": 2,
+    "predictedIncreases": 2,
+    "labeledIncreases": 2,
+    "precision": 1,
+    "recall": 1
+  }
+}
