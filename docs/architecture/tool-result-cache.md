@@ -13,7 +13,13 @@ control boundary for untrusted callers.
 
 The caller supplies a nonnegative safe integer budget in output bytes. Empty and
 oversized results are refused without evicting existing entries; failed and thrown
-executions are not stored. Accepted data is copied on insertion and retrieval.
+executions are not stored. The budget charges exactly the bytes in the supplied
+`Uint8Array` view, including for `Buffer` slices with nonzero offsets. Insertion
+copies that view's underlying byte range directly and does not consume a custom
+iterator. The detached copy is validated before replacement or eviction, so an
+oversized refusal leaves the existing entries and their LRU order intact. Accepted
+data is copied on insertion and retrieval, so later changes to the caller's backing
+array cannot change retained bytes.
 At capacity, least recently used entries are removed in access order, with the
 oldest first. Replacement refreshes recency and does not count as an eviction.
 Each lookup records a hit or miss and each capacity eviction is attributed to the
