@@ -1,0 +1,7 @@
+# Velero schedule pause comparison
+
+`reviewVeleroSchedulePauses` compares two caller-normalized Velero schedule snapshots and a caller-provided list of protected workloads. Schedule identity is namespace and name. Workloads are explicitly namespace-scoped (namespace and name) or cluster-scoped (name); identical names in different namespaces or scopes are distinct.
+
+The helper considers a workload only when a schedule explicitly lists it with complete membership observed at the matching revision. A finding requires a previously active schedule to be paused in the later revision. A complete, active later schedule explicitly listing that exact workload preserves coverage, including when several schedules overlap or one schedule resumes. Unknown activation, unknown or incomplete membership, stale membership revisions, or incomplete snapshots prevent an uncovered conclusion and produce deterministic diagnostic codes. A pre-existing pause alone is not a newly lost schedule.
+
+Inputs are bounded to 1,000 protected workloads and schedules per snapshot, and 10,000 total membership references. Inputs must be normalized and use identifier strings accepted by the helper. It does not interpret Velero selectors, defaults, or workload discovery, and relies on callers to authenticate observations and completeness claims. Results are `model_inferred` configuration evidence only; they do not establish that a backup or restore completed or that data is recoverable. The helper does not contact a cluster or read credentials.
