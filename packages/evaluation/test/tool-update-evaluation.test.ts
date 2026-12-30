@@ -15,12 +15,33 @@ const configuration = {
   perCaseTimeoutMs: 10000,
   totalTimeoutMs: 60000,
 } as const;
-function receipt(id: string, precision: number): EvaluationReceipt {
+function receipt(id: string, precision: number, caseIds = ['case-a']): EvaluationReceipt {
+  const truePositives = precision * 10;
+  const falsePositives = 10 - truePositives;
   return {
     runId: id,
     baselineRunId: null,
     epoch: '1',
-    results: [],
+    results: caseIds.map((caseId) => ({
+      caseId,
+      caseDigest: 'c'.repeat(64),
+      headDigest: 'e'.repeat(64),
+      resultDigest: 'f'.repeat(64),
+      status: 'completed',
+      truePositives,
+      falsePositives,
+      falseNegatives: 10 - truePositives,
+      blockingTruePositives: truePositives,
+      blockingFalsePositives: falsePositives,
+      expectedFindings: 10,
+      actualFindings: truePositives + falsePositives,
+      clean: false,
+      falseBlock: false,
+      inlineComments: truePositives + falsePositives,
+      elapsedMs: 10,
+      inputTokens: 1,
+      outputTokens: 1,
+    })),
     evidenceDigest: 'd'.repeat(64),
     replayed: false,
     corpusDigest: 'a'.repeat(64),
@@ -72,6 +93,23 @@ function setup() {
     },
   }));
   return { before, after, evaluations, bindings, policy };
+}
+function rebind(s: ReturnType<typeof setup>, evaluations: ToolEvaluation[]) {
+  return {
+    ...s,
+    evaluations,
+    bindings: evaluations.map(({ toolId, baseline, candidate }) => ({
+      toolId,
+      baseline: {
+        inventoryDigest: evaluationDocumentDigest(s.before),
+        receiptDigest: evaluationDocumentDigest(baseline),
+      },
+      candidate: {
+        inventoryDigest: evaluationDocumentDigest(s.after),
+        receiptDigest: evaluationDocumentDigest(candidate),
+      },
+    })),
+  };
 }
 describe('tool update evaluation', () => {
   it('compares every changed tool in deterministic order including additions and removals at the threshold', () => {
@@ -183,5 +221,65 @@ describe('tool update evaluation', () => {
       );
       expect(evaluateToolUpdate({ ...s, evaluations, bindings }).status).not.toBe('passed');
     }
+  });
+  it('requires nonempty unique case inventories with identical identities and expected metadata', () => {
+    const s = setup();
+    const baseline = {
+      ...s.evaluations[0]!.baseline,
+      results: [
+        ...s.evaluations[0]!.baseline.results,
+        { ...s.evaluations[0]!.baseline.results[0]!, caseId: 'case-b' },
+      ],
+    };
+    const candidate = s.evaluations[0]!.candidate;
+    const cases = baseline.results;
+    const mutations: EvaluationReceipt[] = [
+      { ...candidate, results: [] },
+      { ...candidate, results: [cases[0]!, cases[0]!] },
+      { ...candidate, results: [cases[0]!] },
+      { ...candidate, results: [cases[0]!, { ...cases[1]!, caseId: 'substituted' }] },
+      { ...candidate, results: [cases[0]!, { ...cases[1]!, caseId: 'relabeled' }] },
+      {
+        ...candidate,
+        results: [{ ...cases[0]!, expectedFindings: 9 }, cases[1]!],
+      },
+      { ...candidate, results: [{ ...cases[0]!, clean: true }, cases[1]!] },
+    ];
+    for (const changedCandidate of mutations) {
+      const evaluations = s.evaluations.map((pair, index) =>
+        index === 0 ? { ...pair, baseline, candidate: changedCandidate } : pair,
+      );
+      const result = evaluateToolUpdate(rebind(s, evaluations));
+      expect(result.changes.find(({ toolId }) => toolId === 'alpha')?.comparison).toBeNull();
+      expect(result.status).toBe('failed');
+    }
+    const duplicateBaseline = { ...baseline, results: [cases[0]!, cases[0]!] };
+    const evaluations = s.evaluations.map((pair, index) =>
+      index === 0 ? { ...pair, baseline: duplicateBaseline } : pair,
+    );
+    expect(evaluateToolUpdate(rebind(s, evaluations)).status).toBe('failed');
+  });
+  it('compares case inventories by identity regardless of order and isolates a bad tool', () => {
+    const s = setup();
+    const makeCase = (caseId: string) => ({ ...s.evaluations[0]!.baseline.results[0]!, caseId });
+    const evaluations = s.evaluations.map((pair, index) => {
+      const baseline = { ...pair.baseline, results: [makeCase('one'), makeCase('two')] };
+      const candidate = {
+        ...pair.candidate,
+        results: [makeCase('two'), makeCase('one')],
+      };
+      return index === 0
+        ? { ...pair, baseline, candidate: { ...candidate, results: [] } }
+        : { ...pair, baseline, candidate };
+    });
+    const result = evaluateToolUpdate(rebind(s, evaluations));
+    expect(result.status).toBe('failed');
+    expect(result.changes.find(({ toolId }) => toolId === 'alpha')?.comparison).toBeNull();
+    expect(result.changes.find(({ toolId }) => toolId === 'beta')?.comparison?.status).toBe(
+      'passed',
+    );
+    expect(result.changes.find(({ toolId }) => toolId === 'added')?.comparison?.status).toBe(
+      'passed',
+    );
   });
 });
