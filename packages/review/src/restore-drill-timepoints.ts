@@ -98,12 +98,25 @@ function elapsedMilliseconds(
   end: string | null | undefined,
 ): number | null {
   if (start === null || start === undefined || end === null || end === undefined) return null;
-  const startMs = Date.parse(start);
-  const endMs = Date.parse(end);
+  const startMs = parseMillisecondTimepoint(start);
+  const endMs = parseMillisecondTimepoint(end);
+  if (startMs === null || endMs === null) return null;
   const elapsed = endMs - startMs;
-  return Number.isSafeInteger(startMs) && Number.isSafeInteger(endMs) && elapsed >= 0
-    ? elapsed
-    : null;
+  return Number.isSafeInteger(elapsed) && elapsed >= 0 ? elapsed : null;
+}
+
+function parseMillisecondTimepoint(timestamp: string): number | null {
+  const fractionalSeconds = timestamp.match(/\.(\d+)(?=Z$|[+-]\d{2}:\d{2}$)/u)?.[1];
+  if (
+    fractionalSeconds !== undefined &&
+    fractionalSeconds.length > 3 &&
+    /[1-9]/u.test(fractionalSeconds.slice(3))
+  ) {
+    return null;
+  }
+
+  const milliseconds = Date.parse(timestamp);
+  return Number.isSafeInteger(milliseconds) ? milliseconds : null;
 }
 
 function compareObjective(
