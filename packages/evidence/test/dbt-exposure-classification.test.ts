@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { projectDbtExposureClassification } from '../src/dbt-exposure-classification.js';
+
+const model = (unique_id: string, nodes: string[] = []) => ({
+  unique_id,
+  resource_type: 'model',
+  depends_on: { nodes },
+});
+const source = (unique_id: string) => ({ unique_id });
+const project = (input: object) => projectDbtExposureClassification(input as never);
+
+const base = {
+  inventoryId: 'inventory.a',
+  nodes: [
+    model('model.pkg.upstream', ['source.pkg.customer']),
+    model('model.pkg.left', ['model.pkg.upstream']),
+    model('model.pkg.right', ['model.pkg.upstream']),
+    model('model.pkg.downstream', ['model.pkg.left', 'model.pkg.right']),
+  ],
+  sources: [source('source.pkg.customer')],
+  requiredLabelsBySource: [
+    { inventoryId: 'inventory.a', sourceId: 'source.pkg.customer', labels: ['pii'] },
+  ],
+  observedLabelsByModel: [
+    { inventoryId: 'inventory.a', modelId: 'model.pkg.upstream', labels: [] },
+    { inventoryId: 'inventory.a', modelId: 'model.pkg.left', labels: [] },
+    { inventoryId: 'inventory.a', modelId: 'model.pkg.right', labels: [] },
+    { inventoryId: 'inventory.a', modelId: 'model.pkg.downstream', labels: [] },
+  ],
+};
+
+describe('dbt exposure classification', () => {
+  it('deduplicates a shared model while retaining distinct exposures and provenance', () => {
+    const result = project({
+      ...base,
+      exposures: [
+        {
+          inventoryId: 'inventory.a',
+          exposureId: 'exposure.pkg.one',
+          modelIds: ['model.pkg.downstream'],
+        },
+        {
+          inventoryId: 'inventory.a',
+          exposureId: 'exposure.pkg.two',
+          modelIds: ['model.pkg.downstream'],
+        },
+      ],
+    });
+    expect(result.exposures.map((exposure) => exposure.exposureId)).toEqual([
+      'exposure.pkg.one',
+      'exposure.pkg.two',
+    ]);
+    expect(result.exposures[0]?.models.map((entry) => entry.modelId)).toEqual([
+      'model.pkg.downstream',
+      'model.pkg.left',
+      'model.pkg.right',
+      'model.pkg.upstream',
+    ]);
+    expect(result.exposures[0]?.models[1]?.missingLabels).toEqual([
+      { label: 'pii', sourceIds: ['source.pkg.customer'] },
+    ]);
+    expect(result.exposures[0]?.affected).toBe(true);
+  });
+
+  it('reports a fully covered upstream chain as clean', () => {
+    const result = project({
+      ...base,
+      observedLabelsByModel: base.observedLabelsByModel.map((record) => ({
+        ...record,
+        labels: ['pii'],
+      })),
+      exposures: [
+        {
+          inventoryId: 'inventory.a',
+          exposureId: 'exposure.pkg.report',
+          modelIds: ['model.pkg.downstream'],
+        },
+      ],
+    });
+    expect(result.exposures[0]?.affected).toBe(false);
+    expect(result.exposures[0]?.models.every((entry) => entry.clean)).toBe(true);
+  });
+
+  it('preserves unknown model, cycle, and incomplete classification uncertainty', () => {
+    const result = project({
+      inventoryId: 'i',
+      nodes: [
+        model('model.x.a', ['model.x.b']),
+        model('model.x.b', ['model.x.a']),
+        model('model.x.unknown', []),
+      ],
+      sources: [],
+      exposures: [
+        {
+          inventoryId: 'i',
+          exposureId: 'exposure.x.app',
+          modelIds: ['model.x.a', 'model.x.unknown', 'model.x.missing'],
+        },
+      ],
+      requiredLabelsBySource: [],
+      observedLabelsByModel: [{ inventoryId: 'i', modelId: 'model.x.a', labels: [] }],
+    });
+    expect(result.exposures[0]?.affected).toBe(true);
+    expect(result.exposures[0]?.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'cycle',
+      'cycle',
+      'unknown-model-metadata',
+      'unresolved-node',
+      'unknown-model-metadata',
+    ]);
+  });
+
+  it('rejects exposure metadata bound to a different inventory', () => {
+    expect(() =>
+      project({
+        ...base,
+        exposures: [
+          {
+            inventoryId: 'other',
+            exposureId: 'exposure.pkg.report',
+            modelIds: ['model.pkg.downstream'],
+          },
+        ],
+      }),
+    ).toThrow();
+  });
+});
