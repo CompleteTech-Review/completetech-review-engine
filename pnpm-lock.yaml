@@ -62,6 +62,9 @@ importers:
       '@ctr/evidence':
         specifier: workspace:*
         version: link:../../packages/evidence
+      '@ctr/model-registry':
+        specifier: workspace:*
+        version: link:../../packages/model-registry
       '@ctr/observability':
         specifier: workspace:*
         version: link:../../packages/observability

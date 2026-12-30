@@ -1,4 +1,8 @@
 import { WORKFLOW_NODE_TYPES, WorkflowDocumentSchema } from '@ctr/core';
+import {
+  checkWorkflowPresetIndependence,
+  type WorkflowIndependenceSnapshot,
+} from './workflow-tier-independence.js';
 import type { FastifyInstance } from 'fastify';
 
 const GATE_NODE_TYPES = new Set(['budget', 'consensus', 'human']);
@@ -10,6 +14,8 @@ export interface WorkflowTenantPolicySnapshot {
   readonly nodeCostCeilingsMicrousd: Readonly<Record<string, number>>;
   /** A present array, including an empty one, is a complete trusted inventory. */
   readonly availableModelTurns?: readonly WorkflowModelTurnPin[];
+  /** Complete trusted pools resolved for exact workflow versions and presets. */
+  readonly workflowIndependence?: WorkflowIndependenceSnapshot;
 }
 
 export interface WorkflowModelTurnPin {
@@ -43,26 +49,27 @@ function isPolicySnapshot(value: unknown, tenantId: string): value is WorkflowTe
     ([id, ceiling]) => id.length > 0 && Number.isSafeInteger(ceiling) && (ceiling as number) >= 0,
   );
   if (!validCeilings) return false;
-  if (!Object.hasOwn(candidate, 'availableModelTurns')) return true;
-  if (!Array.isArray(candidate.availableModelTurns)) return false;
-  const pins = candidate.availableModelTurns;
-  const keys = new Set<string>();
-  for (const pin of pins) {
-    if (typeof pin !== 'object' || pin === null || Array.isArray(pin)) return false;
-    const entry = pin as Record<string, unknown>;
-    if (
-      Object.keys(entry).length !== 3 ||
-      typeof entry.provider !== 'string' ||
-      typeof entry.model !== 'string' ||
-      typeof entry.modelRevision !== 'string' ||
-      !entry.provider ||
-      !entry.model ||
-      !entry.modelRevision
-    )
-      return false;
-    const key = JSON.stringify([entry.provider, entry.model, entry.modelRevision]);
-    if (keys.has(key)) return false;
-    keys.add(key);
+  if (Object.hasOwn(candidate, 'availableModelTurns')) {
+    if (!Array.isArray(candidate.availableModelTurns)) return false;
+    const pins = candidate.availableModelTurns;
+    const keys = new Set<string>();
+    for (const pin of pins) {
+      if (typeof pin !== 'object' || pin === null || Array.isArray(pin)) return false;
+      const entry = pin as Record<string, unknown>;
+      if (
+        Object.keys(entry).length !== 3 ||
+        typeof entry.provider !== 'string' ||
+        typeof entry.model !== 'string' ||
+        typeof entry.modelRevision !== 'string' ||
+        !entry.provider ||
+        !entry.model ||
+        !entry.modelRevision
+      )
+        return false;
+      const key = JSON.stringify([entry.provider, entry.model, entry.modelRevision]);
+      if (keys.has(key)) return false;
+      keys.add(key);
+    }
   }
   return true;
 }
@@ -125,12 +132,16 @@ export function registerWorkflowValidation(
           message:
             'Tenant tier mappings and model availability must be resolved before activation.',
         },
-        {
-          code: 'independence_unavailable',
-          path: [],
-          message:
-            'Reviewer independence must be verified against resolved assignments before activation.',
-        },
+        ...(!policy || !result.success || !policy.workflowIndependence
+          ? [
+              {
+                code: 'independence_unavailable',
+                path: [],
+                message:
+                  'Reviewer independence must be verified against resolved assignments before activation.',
+              },
+            ]
+          : []),
         {
           code: 'permissions_unavailable',
           path: [],
@@ -165,6 +176,37 @@ export function registerWorkflowValidation(
             });
         }
         if (result.success) {
+          let sawRoutingNode = false;
+          let independenceUnavailable = false;
+          for (const [index, node] of result.data.nodes.entries()) {
+            if (node.type !== 'routing') continue;
+            sawRoutingNode = true;
+            if (!policy.workflowIndependence) {
+              independenceUnavailable = true;
+              continue;
+            }
+            const independence = checkWorkflowPresetIndependence(
+              policy.workflowIndependence,
+              tenantId,
+              result.data.key,
+              result.data.version,
+              node.config.preset,
+            );
+            if (independence.status === 'unavailable') independenceUnavailable = true;
+            if (independence.status === 'conflict')
+              errors.push({
+                code: 'independence_conflict',
+                path: ['nodes', String(index), 'config', 'preset'],
+                message: `Routing node ${node.id} resolves to reviewer pools that do not satisfy the preset independence requirement.`,
+              });
+          }
+          if (!sawRoutingNode || independenceUnavailable)
+            errors.push({
+              code: 'independence_unavailable',
+              path: [],
+              message:
+                'Reviewer independence must be verified against resolved assignments before activation.',
+            });
           if (hasCompleteModelInventory(policy)) {
             const availablePins = new Set(
               policy.availableModelTurns.map((pin) =>

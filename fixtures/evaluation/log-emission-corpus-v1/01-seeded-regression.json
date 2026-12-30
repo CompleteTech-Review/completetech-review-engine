@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "id": "seeded-regression",
+  "before": {
+    "complete": true,
+    "contract": {
+      "version": "signal-log-contract-1.0.0",
+      "events": [
+        {
+          "name": "request",
+          "fields": [{ "name": "status", "type": "string", "required": true, "nullable": false }]
+        },
+        {
+          "name": "worker",
+          "fields": [{ "name": "status", "type": "string", "required": true, "nullable": false }]
+        }
+      ]
+    }
+  },
+  "after": {
+    "complete": true,
+    "contract": {
+      "version": "signal-log-contract-2.0.0",
+      "events": [
+        {
+          "name": "request",
+          "fields": [{ "name": "status", "type": "number", "required": true, "nullable": false }]
+        },
+        {
+          "name": "worker",
+          "fields": [{ "name": "status", "type": "string", "required": true, "nullable": false }]
+        }
+      ]
+    }
+  },
+  "events": [
+    {
+      "type": "request",
+      "location": { "path": "src/http.ts", "line": 12 },
+      "fields": [
+        { "name": "status", "value": { "kind": "known", "value": "ok" } },
+        { "name": "legacyTag", "value": { "kind": "known", "value": "synthetic" } }
+      ]
+    },
+    {
+      "type": "request",
+      "location": { "path": "src/http.ts", "line": 28 },
+      "fields": [
+        { "name": "status", "value": { "kind": "known", "value": "ok" } },
+        { "name": "legacyTag", "value": { "kind": "known", "value": "synthetic" } }
+      ]
+    },
+    {
+      "type": "worker",
+      "location": { "path": "src/http.ts", "line": 28 },
+      "fields": [{ "name": "status", "value": { "kind": "known", "value": "ready" } }]
+    }
+  ],
+  "expected": {
+    "newFailures": [
+      {
+        "code": "type-mismatch",
+        "event": "request",
+        "field": "status",
+        "location": { "path": "src/http.ts", "line": 12 }
+      },
+      {
+        "code": "type-mismatch",
+        "event": "request",
+        "field": "status",
+        "location": { "path": "src/http.ts", "line": 28 }
+      }
+    ],
+    "persistentFailures": [
+      {
+        "code": "extra-field",
+        "event": "request",
+        "field": "legacyTag",
+        "location": { "path": "src/http.ts", "line": 12 }
+      },
+      {
+        "code": "extra-field",
+        "event": "request",
+        "field": "legacyTag",
+        "location": { "path": "src/http.ts", "line": 28 }
+      }
+    ],
+    "inconclusive": []
+  }
+}

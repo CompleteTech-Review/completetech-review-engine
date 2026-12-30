@@ -28,6 +28,7 @@
     "@ctr/core": "workspace:*",
     "@ctr/db": "workspace:*",
     "@ctr/evidence": "workspace:*",
+    "@ctr/model-registry": "workspace:*",
     "@ctr/observability": "workspace:*",
     "@ctr/queue": "workspace:*",
     "@fastify/rate-limit": "^11.3.1",
