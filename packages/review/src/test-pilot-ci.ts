@@ -5,7 +5,7 @@ const Scope = z.strictObject({
   repositoryId: z.number().int().positive().safe(),
   headSha: z.string().regex(/^[a-f0-9]{40}$/u),
 });
-const Id = z.string().min(1).max(200);
+const Id = z.string().min(1).max(200).regex(/\S/u);
 const Level = z.enum(['model_inferred', 'static_tool', 'test_reproduced', 'runtime_verified']);
 const Input = z.strictObject({
   scope: Scope,
