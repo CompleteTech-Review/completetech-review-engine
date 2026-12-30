@@ -1,0 +1,377 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "added-and-removed-companions",
+      "description": "A retained object removes one obligation and adds another.",
+      "before": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "promo": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "dependentRequired": {
+          "promo": ["reason"]
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "promo": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "dependentRequired": {
+          "card": ["address"]
+        }
+      },
+      "labels": {
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "findings": [
+          {
+            "path": [],
+            "trigger": "card",
+            "companion": "address",
+            "direction": "added"
+          },
+          {
+            "path": [],
+            "trigger": "promo",
+            "companion": "reason",
+            "direction": "removed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "nested-and-literal-dotted-paths",
+      "description": "A nested path and a literal dotted property remain distinct.",
+      "before": {
+        "type": "object",
+        "properties": {
+          "billing.info": {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string"
+              },
+              "b": {
+                "type": "string"
+              }
+            }
+          },
+          "billing": {
+            "type": "object",
+            "properties": {
+              "info": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  },
+                  "b": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "billing.info": {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string"
+              },
+              "b": {
+                "type": "string"
+              }
+            },
+            "dependentRequired": {
+              "a": ["b"]
+            }
+          },
+          "billing": {
+            "type": "object",
+            "properties": {
+              "info": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  },
+                  "b": {
+                    "type": "string"
+                  }
+                },
+                "dependentRequired": {
+                  "a": ["b"]
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": {
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "findings": [
+          {
+            "path": ["billing", "info"],
+            "trigger": "a",
+            "companion": "b",
+            "direction": "added"
+          },
+          {
+            "path": ["billing.info"],
+            "trigger": "a",
+            "companion": "b",
+            "direction": "added"
+          }
+        ]
+      }
+    },
+    {
+      "id": "self-reference-is-tautological",
+      "description": "A trigger requiring itself adds no effective companion.",
+      "before": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          }
+        },
+        "dependentRequired": {
+          "token": ["token"]
+        }
+      },
+      "labels": {
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "findings": []
+      }
+    },
+    {
+      "id": "reordered-array-and-trigger-keys",
+      "description": "Reordering trigger keys and companion arrays does not change obligations.",
+      "before": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          },
+          "c": {
+            "type": "string"
+          },
+          "d": {
+            "type": "string"
+          }
+        },
+        "dependentRequired": {
+          "c": ["b", "a"],
+          "a": ["d", "c"]
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "d": {
+            "type": "string"
+          },
+          "c": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          },
+          "a": {
+            "type": "string"
+          }
+        },
+        "dependentRequired": {
+          "a": ["c", "d"],
+          "c": ["a", "b"]
+        }
+      },
+      "labels": {
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "findings": []
+      }
+    },
+    {
+      "id": "already-unconditionally-required",
+      "description": "A companion required in either revision is not a conditional finding.",
+      "before": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          },
+          "c": {
+            "type": "string"
+          }
+        },
+        "required": ["b"],
+        "dependentRequired": {
+          "a": ["b"]
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          },
+          "c": {
+            "type": "string"
+          }
+        },
+        "dependentRequired": {
+          "a": ["b", "c"]
+        }
+      },
+      "labels": {
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "findings": [
+          {
+            "path": [],
+            "trigger": "a",
+            "companion": "c",
+            "direction": "added"
+          }
+        ]
+      }
+    },
+    {
+      "id": "external-reference-with-partial-candidate",
+      "description": "A candidate beside an unsupported external reference produces no partial findings.",
+      "before": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          },
+          "remote": {
+            "type": "string"
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          },
+          "remote": {
+            "type": "string"
+          }
+        },
+        "dependentRequired": {
+          "a": ["b"]
+        },
+        "$ref": "https://schemas.example.test/remote.json"
+      },
+      "labels": {
+        "status": "inconclusive",
+        "evidenceLevel": "model_inferred",
+        "findings": []
+      }
+    },
+    {
+      "id": "undeclared-trigger-with-partial-candidate",
+      "description": "A candidate beside an undeclared trigger produces no partial findings.",
+      "before": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          },
+          "c": {
+            "type": "string"
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          },
+          "c": {
+            "type": "string"
+          }
+        },
+        "dependentRequired": {
+          "a": ["b"],
+          "missing": ["c"]
+        }
+      },
+      "labels": {
+        "status": "inconclusive",
+        "evidenceLevel": "model_inferred",
+        "findings": []
+      }
+    }
+  ]
+}
