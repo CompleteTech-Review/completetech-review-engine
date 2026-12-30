@@ -23,9 +23,117 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 
 @dataclass(frozen=True)
 class MirrorReadbackPorts:
-    """Injected one-operation writer and complete affected-value readback."""
+    """Injected one-operation writer and target-bound complete readback.
+
+    ``readback(op)`` must return a mapping with ``complete: True`` and the
+    independently observed identity of the affected target:
+
+    - For ``kind == "labels"``: ``org``, ``repo``, and ``issue`` (positive
+      int) matching ``op``, plus ``labels`` as a list of unique non-empty
+      strings.
+    - For ``kind == "field"``: ``project_id``, ``project_number`` (positive
+      int), and ``project_item_id`` matching ``op``, plus ``fields`` mapping
+      containing the written field name with its observed string value.
+
+    Optional corroborating identity keys (``key``, ``org``, ``repo``,
+    ``issue``, ``number``, ``project_id``, ``project_number``,
+    ``project_item_id``, ``project_title``, or a nested ``target`` mapping)
+    must agree with ``op`` when present. Responses with ``ambiguous: True``
+    or multi-item envelopes (``items``, ``issues``, ``results``, ``matches``)
+    are rejected without recording a receipt.
+    """
     write: Callable[[dict[str, Any]], None]
     readback: Callable[[dict[str, Any]], dict[str, Any]]
+
+
+_LABEL_REQUIRED_IDENTITY = ("org", "repo", "issue")
+_FIELD_REQUIRED_IDENTITY = ("project_id", "project_number", "project_item_id")
+_INT_IDENTITY_KEYS = frozenset({"issue", "number", "project_number"})
+_OPTIONAL_IDENTITY_KEYS = (
+    "key",
+    "org",
+    "repo",
+    "issue",
+    "number",
+    "project_id",
+    "project_number",
+    "project_item_id",
+    "project_title",
+)
+_AMBIGUOUS_ENVELOPE_KEYS = ("items", "issues", "results", "matches")
+
+
+def _is_nonempty_str(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _is_positive_int(value: Any) -> bool:
+    return type(value) is int and value > 0
+
+
+def _is_valid_labels(value: Any) -> bool:
+    if not isinstance(value, list):
+        return False
+    if any(not _is_nonempty_str(label) for label in value):
+        return False
+    return len(value) == len(set(value))
+
+
+def _check_identity_mapping(op: dict[str, Any], mapping: dict[str, Any], required: tuple[str, ...]) -> str | None:
+    for name in required:
+        if name not in mapping or mapping.get(name) is None:
+            return "readback_uncertain"
+        observed = mapping.get(name)
+        expected = op.get(name)
+        if name in _INT_IDENTITY_KEYS:
+            if not _is_positive_int(observed):
+                return "readback_uncertain"
+            if observed != expected:
+                return "readback_target_mismatch"
+        else:
+            if not _is_nonempty_str(observed):
+                return "readback_uncertain"
+            if observed != expected:
+                return "readback_target_mismatch"
+    for name in _OPTIONAL_IDENTITY_KEYS:
+        if name in required or name not in mapping or mapping.get(name) is None:
+            continue
+        expected_key = "issue" if name == "number" else name
+        if expected_key not in op:
+            continue
+        observed = mapping.get(name)
+        expected = op.get(expected_key)
+        if name in _INT_IDENTITY_KEYS:
+            if not _is_positive_int(observed):
+                return "readback_uncertain"
+            if observed != expected:
+                return "readback_target_mismatch"
+        else:
+            if not _is_nonempty_str(observed):
+                return "readback_uncertain"
+            if observed != expected:
+                return "readback_target_mismatch"
+    return None
+
+
+def _confirm_readback_target(op: dict[str, Any], after: Any) -> str | None:
+    """Confirm that ``after`` unambiguously identifies the scoped operation target."""
+    if not isinstance(after, dict) or after.get("complete") is not True:
+        return "readback_uncertain"
+    if after.get("ambiguous") is True:
+        return "readback_uncertain"
+    if any(key in after for key in _AMBIGUOUS_ENVELOPE_KEYS):
+        return "readback_uncertain"
+    required = _LABEL_REQUIRED_IDENTITY if op["kind"] == "labels" else _FIELD_REQUIRED_IDENTITY
+    reason = _check_identity_mapping(op, after, required)
+    if reason is not None:
+        return reason
+    if "target" in after:
+        nested = after.get("target")
+        if not isinstance(nested, dict):
+            return "readback_uncertain"
+        return _check_identity_mapping(op, nested, ())
+    return None
 
 
 def _bound(value: Any) -> Any:
@@ -64,7 +172,8 @@ def reconcile_dependent(
     """Reconcile readiness, its note, computed status and mirror labels for one item.
 
     Observations must be complete and bound. A refused scope, uncertain planner
-    result, write exception or incomplete/mismatched readback stops the sequence.
+    result, write exception, incomplete/ambiguous/mismatched readback, or
+    readback identifying a different target stops the sequence without a receipt.
     """
     if not isinstance(item, dict) or not isinstance(observed_issue, dict) or not isinstance(project_item, dict):
         return _out("unresolved", "invalid_observation")
@@ -121,19 +230,27 @@ def reconcile_dependent(
             after = ports.readback(copy.deepcopy(op))
         except Exception:
             return _out("unresolved", "readback_uncertain")
-        if not isinstance(after, dict) or after.get("complete") is not True:
-            return _out("unresolved", "readback_uncertain")
+        target_error = _confirm_readback_target(op, after)
+        if target_error is not None:
+            return _out("unresolved", target_error)
         if op["kind"] == "labels":
             got = after.get("labels")
             expected = op["labels"]
-            if not isinstance(got, list) or set(got) != set(expected):
+            if not _is_valid_labels(got):
+                return _out("unresolved", "readback_uncertain")
+            if set(got) != set(expected):
                 return _out("unresolved", "readback_mismatch")
             result_value: Any = sorted(got)
             field_name = "labels"
         else:
             field_name = op["field"]
-            got = after.get("fields", {}).get(field_name) if isinstance(after.get("fields"), dict) else object()
+            fields_after = after.get("fields")
+            if not isinstance(fields_after, dict) or field_name not in fields_after:
+                return _out("unresolved", "readback_uncertain")
+            got = fields_after[field_name]
             expected = op["to"]
+            if not isinstance(got, str):
+                return _out("unresolved", "readback_uncertain")
             if got != expected:
                 return _out("unresolved", "readback_mismatch")
             result_value = got
