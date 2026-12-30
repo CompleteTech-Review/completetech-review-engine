@@ -161,13 +161,17 @@ export async function runToolPackReport(
   }
   check();
   if (!result || result.status !== 'succeeded') throw new ToolPackRunnerError('execution_failed');
-  if (
-    !(result.report instanceof Uint8Array) ||
-    result.report.byteLength === 0 ||
-    result.report.byteLength > maxReportBytes
-  )
+  let report: Uint8Array;
+  let bytes: Uint8Array;
+  try {
+    report = result.report;
+    if (!(report instanceof Uint8Array)) throw new ToolPackRunnerError('invalid_report');
+    bytes = new Uint8Array(report.buffer, report.byteOffset, report.byteLength).slice();
+  } catch {
     throw new ToolPackRunnerError('invalid_report');
-  const bytes = Uint8Array.from(result.report);
+  }
+  if (bytes.byteLength === 0 || bytes.byteLength > maxReportBytes)
+    throw new ToolPackRunnerError('invalid_report');
   const provenance = { toolName: toolId, toolVersion: selectedVersion, tier: 0 as const };
   const common = { binding: artifact, expiresAt, provenance, toolPack: receipt };
   const { repositoryRoot } = result;
