@@ -1,0 +1,9 @@
+# Offline workflow completion checkpoint
+
+`commitWorkflowNodeCompletion` checkpoints one `dispatchWorkflowNode` result from a `PinnedNodeCompletionSnapshot`. It checks tenant, run and pinned version bindings, then checks the snapshot ledger's graph key, version and digest. Replay establishes that the recorded node was ready in this predecessor revision; replay of the proposed ledger verifies the appended record and its dependencies.
+
+Unavailable and already completed dispatch results return without calling storage. Executed results produce a detached ledger and output map. A successful record gets a detached copy of its output; a failed record is retained without a node output. Copy failures happen before storage is called. The injected port receives the expected predecessor and both next values in one compare-and-commit request. It must atomically reject a stale predecessor. A conflict is returned as such, and an exception from the port is reported as `acknowledgement_unknown`; the helper never retries or repeats dispatch side effects.
+
+The port must scope its atomic compare-and-commit to tenant, run and pinned version and compare the complete expected ledger revision. Callers still authenticate and authorize the tenant, establish that the snapshot and outputs came from trusted storage, coordinate dispatch side effects, and reconcile uncertain acknowledgments by reading storage before deciding what to do. The operation is offline and does not provide a database adapter, migration, Temporal integration, or side-effect retry policy.
+
+`apps/worker/test/workflow-completion-commit.test.ts` covers successful resume, failed handler retention, no-write outcomes, copy failure, competing commits from one revision, uncertain acknowledgment, and stale or mismatched snapshot rejection.
