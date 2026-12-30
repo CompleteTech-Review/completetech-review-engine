@@ -1,0 +1,362 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "icu-exact-number-corpus-v1",
+  "description": "Fictional parsed FormatJS observations for exact numeric plural selector parity.",
+  "targetLocale": "qaa-QM",
+  "cases": [
+    {
+      "id": "cardinal-exact-selector-disappears-category-stays",
+      "source": [
+        {
+          "id": "cart.items",
+          "location": { "file": "source.json", "line": 10, "column": 2 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "count",
+              "kind": "plural",
+              "branches": [
+                { "selector": "=0", "arguments": [] },
+                { "selector": "one", "arguments": [{ "name": "count", "kind": "number" }] },
+                { "selector": "other", "arguments": [{ "name": "count", "kind": "number" }] }
+              ]
+            }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "id": "cart.items",
+          "location": { "file": "qaa.json", "line": 10, "column": 2 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "count",
+              "kind": "plural",
+              "branches": [
+                { "selector": "one", "arguments": [{ "name": "count", "kind": "number" }] },
+                { "selector": "other", "arguments": [{ "name": "count", "kind": "number" }] }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "code": "missing-exact-selector",
+          "messageId": "cart.items",
+          "sourceLocation": { "file": "source.json", "line": 10, "column": 2 },
+          "targetLocation": { "file": "qaa.json", "line": 10, "column": 2 },
+          "argument": "count",
+          "argumentKind": "plural",
+          "selector": "=0",
+          "path": ["count"]
+        }
+      ]
+    },
+    {
+      "id": "ordinal-decimal-exact-selector-disappears",
+      "source": [
+        {
+          "id": "rank.score",
+          "location": { "file": "source.json", "line": 20, "column": 4 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "rank",
+              "kind": "selectordinal",
+              "branches": [
+                { "selector": "=1.5", "arguments": [] },
+                { "selector": "one", "arguments": [] },
+                { "selector": "other", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "id": "rank.score",
+          "location": { "file": "qaa.json", "line": 21, "column": 4 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "rank",
+              "kind": "selectordinal",
+              "branches": [
+                { "selector": "other", "arguments": [] },
+                { "selector": "one", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "code": "missing-exact-selector",
+          "messageId": "rank.score",
+          "sourceLocation": { "file": "source.json", "line": 20, "column": 4 },
+          "targetLocation": { "file": "qaa.json", "line": 21, "column": 4 },
+          "argument": "rank",
+          "argumentKind": "selectordinal",
+          "selector": "=1.5",
+          "path": ["rank"]
+        }
+      ]
+    },
+    {
+      "id": "same-argument-independent-outer-branches",
+      "source": [
+        {
+          "id": "greeting.count",
+          "location": { "file": "source.json", "line": 30, "column": 1 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "audience",
+              "kind": "select",
+              "branches": [
+                {
+                  "selector": "formal",
+                  "arguments": [
+                    {
+                      "name": "count",
+                      "kind": "plural",
+                      "branches": [
+                        { "selector": "=0.5", "arguments": [] },
+                        { "selector": "one", "arguments": [] },
+                        { "selector": "other", "arguments": [] }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "selector": "casual",
+                  "arguments": [
+                    {
+                      "name": "count",
+                      "kind": "plural",
+                      "branches": [
+                        { "selector": "=2", "arguments": [] },
+                        { "selector": "one", "arguments": [] },
+                        { "selector": "other", "arguments": [] }
+                      ]
+                    }
+                  ]
+                },
+                { "selector": "other", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "id": "greeting.count",
+          "location": { "file": "qaa.json", "line": 31, "column": 1 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "audience",
+              "kind": "select",
+              "branches": [
+                { "selector": "other", "arguments": [] },
+                {
+                  "selector": "casual",
+                  "arguments": [
+                    {
+                      "name": "count",
+                      "kind": "plural",
+                      "branches": [
+                        { "selector": "other", "arguments": [] },
+                        { "selector": "one", "arguments": [] }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "selector": "formal",
+                  "arguments": [
+                    {
+                      "name": "count",
+                      "kind": "plural",
+                      "branches": [
+                        { "selector": "=0.5", "arguments": [] },
+                        { "selector": "other", "arguments": [] },
+                        { "selector": "one", "arguments": [] }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "code": "missing-exact-selector",
+          "messageId": "greeting.count",
+          "sourceLocation": { "file": "source.json", "line": 30, "column": 1 },
+          "targetLocation": { "file": "qaa.json", "line": 31, "column": 1 },
+          "argument": "count",
+          "argumentKind": "plural",
+          "selector": "=2",
+          "path": ["audience", "casual", "count"]
+        }
+      ]
+    },
+    {
+      "id": "reordered-selectors-are-clean",
+      "source": [
+        {
+          "id": "invoice.total",
+          "location": { "file": "source.json", "line": 40, "column": 3 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "total",
+              "kind": "plural",
+              "branches": [
+                { "selector": "=0", "arguments": [] },
+                { "selector": "=1.25", "arguments": [] },
+                { "selector": "one", "arguments": [] },
+                { "selector": "other", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "id": "invoice.total",
+          "location": { "file": "qaa.json", "line": 41, "column": 3 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "total",
+              "kind": "plural",
+              "branches": [
+                { "selector": "other", "arguments": [] },
+                { "selector": "one", "arguments": [] },
+                { "selector": "=1.25", "arguments": [] },
+                { "selector": "=0", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "corrected-translation-restores-exact-selector",
+      "source": [
+        {
+          "id": "mail.unread",
+          "location": { "file": "source.json", "line": 50, "column": 2 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "n",
+              "kind": "plural",
+              "branches": [
+                { "selector": "=0", "arguments": [] },
+                { "selector": "one", "arguments": [] },
+                { "selector": "other", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "id": "mail.unread",
+          "location": { "file": "qaa.json", "line": 51, "column": 2 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "n",
+              "kind": "plural",
+              "branches": [
+                { "selector": "other", "arguments": [] },
+                { "selector": "=0", "arguments": [] },
+                { "selector": "one", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "added-target-exact-selector-is-allowed",
+      "source": [
+        {
+          "id": "alerts.count",
+          "location": { "file": "source.json", "line": 60, "column": 2 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "n",
+              "kind": "plural",
+              "branches": [
+                { "selector": "=0.25", "arguments": [] },
+                { "selector": "one", "arguments": [] },
+                { "selector": "other", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "target": [
+        {
+          "id": "alerts.count",
+          "location": { "file": "qaa.json", "line": 61, "column": 2 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "n",
+              "kind": "plural",
+              "branches": [
+                { "selector": "=7", "arguments": [] },
+                { "selector": "other", "arguments": [] },
+                { "selector": "=0.25", "arguments": [] },
+                { "selector": "one", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "missing-message-is-unavailable-case",
+      "source": [
+        {
+          "id": "empty.state",
+          "location": { "file": "source.json", "line": 70, "column": 1 },
+          "status": "parsed",
+          "arguments": [
+            {
+              "name": "n",
+              "kind": "plural",
+              "branches": [
+                { "selector": "=0", "arguments": [] },
+                { "selector": "other", "arguments": [] }
+              ]
+            }
+          ]
+        }
+      ],
+      "target": [],
+      "expected": [
+        {
+          "code": "missing-target-message",
+          "messageId": "empty.state",
+          "sourceLocation": { "file": "source.json", "line": 70, "column": 1 }
+        }
+      ],
+      "unavailable": "No target observation exists, so selector parity cannot be evaluated for this message."
+    }
+  ]
+}
