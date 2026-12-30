@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "interpolation-formatter-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline parity checks over decoded synthetic translation trees. No runtime formatter calls or external corpus data.",
+  "cases": [
+    {
+      "id": "missing-date-among-repeated-variable-formats",
+      "description": "Repeated occurrences keep distinct formatter labels; only the date formatter is lost.",
+      "input": {
+        "file": "locales/fr.json",
+        "source": { "schedule,primary!": "{{value, date}} / {{value, number}} / {{value, date}}" },
+        "target": { "schedule,primary!": "{{value, number}}" },
+        "requiredKeys": [["schedule,primary!"]],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "interpolation": { "prefix": "{{", "suffix": "}}" }
+      },
+      "expected": {
+        "diagnostics": [
+          {
+            "code": "missing-formatter",
+            "path": ["schedule,primary!"],
+            "variable": "value",
+            "escaping": "escaped",
+            "formatter": "date"
+          }
+        ]
+      }
+    },
+    {
+      "id": "formatter-added-to-plain-interpolation",
+      "description": "Adding a date formatter to a previously plain variable is attributed as added.",
+      "input": {
+        "file": "locales/de.json",
+        "source": { "receipt.total?": "Summe {{amount}}" },
+        "target": { "receipt.total?": "{{amount, number}} · Gesamt" },
+        "requiredKeys": [["receipt.total?"]],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "interpolation": { "prefix": "{{", "suffix": "}}" }
+      },
+      "expected": {
+        "diagnostics": [
+          {
+            "code": "missing-formatter",
+            "path": ["receipt.total?"],
+            "variable": "amount",
+            "escaping": "escaped"
+          },
+          {
+            "code": "added-formatter",
+            "path": ["receipt.total?"],
+            "variable": "amount",
+            "escaping": "escaped",
+            "formatter": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "formatters-exchanged-between-variables",
+      "description": "Formatter names exchanged between variables produce independent missing and added labels.",
+      "input": {
+        "file": "locales/ja.json",
+        "source": { "exchange#1": "{{start, date}} {{end, number}}" },
+        "target": { "exchange#1": "{{end, date}} {{start, number}}" },
+        "requiredKeys": [["exchange#1"]],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "interpolation": { "prefix": "{{", "suffix": "}}" }
+      },
+      "expected": {
+        "diagnostics": [
+          {
+            "code": "missing-formatter",
+            "path": ["exchange#1"],
+            "variable": "end",
+            "escaping": "escaped",
+            "formatter": "number"
+          },
+          {
+            "code": "added-formatter",
+            "path": ["exchange#1"],
+            "variable": "end",
+            "escaping": "escaped",
+            "formatter": "date"
+          },
+          {
+            "code": "missing-formatter",
+            "path": ["exchange#1"],
+            "variable": "start",
+            "escaping": "escaped",
+            "formatter": "date"
+          },
+          {
+            "code": "added-formatter",
+            "path": ["exchange#1"],
+            "variable": "start",
+            "escaping": "escaped",
+            "formatter": "number"
+          }
+        ]
+      }
+    },
+    {
+      "id": "reordered-placeholders-and-punctuation",
+      "description": "Reordering placeholders and changing punctuation or prose leaves formatter labels unchanged.",
+      "input": {
+        "file": "locales/it.json",
+        "source": {
+          "dialog.confirm (v2)!": "{{person}}: {{when, date}}, total {{amount, number}}."
+        },
+        "target": {
+          "dialog.confirm (v2)!": "Totale: {{amount, number}}! {{when, date}} — {{person}}"
+        },
+        "requiredKeys": [["dialog.confirm (v2)!"]],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "interpolation": { "prefix": "{{", "suffix": "}}" }
+      },
+      "expected": { "diagnostics": [] }
+    },
+    {
+      "id": "incomplete-target-tree-unknown-key",
+      "description": "A missing target key in an incomplete tree remains unknown rather than a confirmed omission.",
+      "input": {
+        "file": "locales/es.json",
+        "source": { "summary": "{{count, number}}" },
+        "target": {},
+        "requiredKeys": [["summary"]],
+        "sourceComplete": true,
+        "targetComplete": false,
+        "interpolation": { "prefix": "{{", "suffix": "}}" }
+      },
+      "expected": { "diagnostics": [{ "code": "unknown-key", "path": ["summary"] }] }
+    },
+    {
+      "id": "incomplete-source-tree-unknown-key",
+      "description": "A missing source key in an incomplete tree remains unknown.",
+      "input": {
+        "file": "locales/pt.json",
+        "source": {},
+        "target": { "summary": "{{count}}" },
+        "requiredKeys": [["summary"]],
+        "sourceComplete": false,
+        "targetComplete": true,
+        "interpolation": { "prefix": "{{", "suffix": "}}" }
+      },
+      "expected": { "diagnostics": [{ "code": "unknown-key", "path": ["summary"] }] }
+    },
+    {
+      "id": "unsupported-syntax-is-inconclusive",
+      "description": "Formatter options are unsupported and produce no translated text in diagnostics.",
+      "input": {
+        "file": "locales/nl.json",
+        "source": {
+          "message!": "PRIVATE_SOURCE_TEXT {{amount, number(minimumFractionDigits: 2)}}"
+        },
+        "target": { "message!": "PRIVATE_TRANSLATION_TEXT {{amount, number}}" },
+        "requiredKeys": [["message!"]],
+        "sourceComplete": true,
+        "targetComplete": true,
+        "interpolation": { "prefix": "{{", "suffix": "}}" }
+      },
+      "expected": {
+        "diagnostics": [{ "code": "unsupported-syntax", "path": ["message!"] }],
+        "status": "inconclusive"
+      }
+    }
+  ]
+}
