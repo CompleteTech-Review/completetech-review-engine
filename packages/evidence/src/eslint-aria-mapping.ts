@@ -1,4 +1,8 @@
-import { mapAriaRuleEvidence, type AriaRuleMapping } from './aria-rule-evidence.js';
+import {
+  ARIA_RULE_EVIDENCE_MAX_ITEMS,
+  mapAriaRuleEvidence,
+  type AriaRuleMapping,
+} from './aria-rule-evidence.js';
 import type { ChangedFile } from './changed-lines.js';
 import { normalizeToolJson } from './json-normalizer.js';
 import { assertProvenance, NormalizationError, type TrustedToolProvenance } from './sarif.js';
@@ -66,6 +70,17 @@ export function mapExecutedEslintAriaEvidence(
       result.status === 'diagnostic' && result.ruleId !== null && result.startLine !== null,
   );
   const unlocatableResults = normalized.results.length - located.length;
+  if (located.length > ARIA_RULE_EVIDENCE_MAX_ITEMS) {
+    return {
+      status: 'incomplete',
+      reason: 'too_many_results',
+      mappingVersion: input.mappings.version,
+      diagnostics: [],
+      unlocatableResults,
+      evidenceLevel: 'static_tool',
+      tier: 0,
+    };
+  }
   const mapped = mapAriaRuleEvidence(
     {
       status: 'executed',

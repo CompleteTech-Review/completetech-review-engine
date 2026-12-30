@@ -101,6 +101,31 @@ describe('executed ESLint AccessFirst mapping', () => {
     });
   });
 
+  it('returns incomplete coverage when located diagnostics exceed the mapper limit', () => {
+    const tooMany = [
+      {
+        filePath: '/checkout/src/page.tsx',
+        messages: Array.from({ length: 1001 }, () => ({
+          ruleId: 'jsx-a11y/alt-text',
+          severity: 2,
+          message: 'Image needs text alternative',
+          line: 5,
+          column: 3,
+        })),
+        errorCount: 1001,
+        warningCount: 0,
+      },
+    ];
+    expect(run(tooMany)).toMatchObject({
+      status: 'incomplete',
+      reason: 'too_many_results',
+      diagnostics: [],
+      unlocatableResults: 0,
+      evidenceLevel: 'static_tool',
+      tier: 0,
+    });
+  });
+
   it('uses caller provenance and rejects non ESLint or non Tier 0 attestations', () => {
     const forged = report();
     Object.assign(forged[0]!, {
