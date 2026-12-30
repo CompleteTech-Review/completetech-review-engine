@@ -13,6 +13,7 @@ export interface CustomWorkflowSmokeInput<Fixture> {
   approval: SmokeDocumentIdentity & { tenant: string };
   identity: SmokeDocumentIdentity;
   documentBytes: Uint8Array;
+  requiredSpecialists?: Array<{ agent: string; manifestVersion: string }>;
   ledger?: WorkflowCompletionLedger;
   fixture: Fixture;
   handler: (node: WorkflowNode, fixture: Fixture) => Promise<'succeeded' | 'failed'>;
@@ -44,6 +45,34 @@ export async function runCustomWorkflowSmoke<Fixture>(input: CustomWorkflowSmoke
   }
   if (graph.nodes.some((node) => node.type === 'publisher')) {
     throw new Error('Publication is outside the smoke runner');
+  }
+  if (input.requiredSpecialists !== undefined) {
+    const required = input.requiredSpecialists;
+    if (required.length === 0) throw new Error('Required specialists must not be empty');
+    const pins = new Map<string, string>();
+    for (const specialist of required) {
+      if (
+        !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(specialist.agent) ||
+        !/^\d+\.\d+\.\d+$/.test(specialist.manifestVersion) ||
+        pins.has(specialist.agent)
+      ) {
+        throw new Error('Invalid required specialist set');
+      }
+      pins.set(specialist.agent, specialist.manifestVersion);
+    }
+    const graphPins = new Map<string, Set<string>>();
+    for (const node of graph.nodes) {
+      if (node.type !== 'specialist_agent') continue;
+      const versions = graphPins.get(node.config.agent) ?? new Set<string>();
+      versions.add(node.config.manifestVersion);
+      graphPins.set(node.config.agent, versions);
+    }
+    for (const [agent, manifestVersion] of pins) {
+      const versions = graphPins.get(agent);
+      if (!versions?.has(manifestVersion) || versions.size !== 1) {
+        throw new Error(`Required specialist pin is missing or conflicting: ${agent}`);
+      }
+    }
   }
   const history: WorkflowCompletionLedger = input.ledger
     ? structuredClone(input.ledger)
