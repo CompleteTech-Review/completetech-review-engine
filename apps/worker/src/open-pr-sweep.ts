@@ -232,7 +232,7 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
         throw new Error('Invalid sweep interval');
       let scheduledRun = false;
       const timer = setInterval(() => {
-        if (scheduledRun) return;
+        if (running || scheduledRun) return;
         scheduledRun = true;
         void (async () => {
           try {
