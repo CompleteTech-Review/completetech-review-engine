@@ -60,6 +60,45 @@ describe('Helm lifecycle container port references', () => {
     ]);
   });
 
+  it('reports a hook changed from a resolved name to a different unresolved name', () => {
+    const result = findHelmContainerPortReferenceRegressions(
+      input(
+        document({ portName: 'http', hookPort: 'http' }),
+        document({ portName: 'http', hookPort: 'metrics' }),
+      ),
+    );
+    expect(result.findings).toEqual([
+      expect.objectContaining({ hook: 'postStart.httpGet', portName: 'metrics' }),
+    ]);
+  });
+
+  it('does not report a hook changed from one unresolved name to another', () => {
+    const before = {
+      ...document({}),
+      containers: [
+        {
+          name: 'server',
+          ports: [
+            { name: 'http', containerPort: 8080 },
+            { name: 'old', containerPort: 8081 },
+          ],
+          lifecycle: { postStart: { httpGet: { port: 'broken' } } },
+        },
+      ],
+    };
+    const after = {
+      ...document({}),
+      containers: [
+        {
+          name: 'server',
+          ports: [{ name: 'http', containerPort: 8080 }],
+          lifecycle: { postStart: { httpGet: { port: 'old' } } },
+        },
+      ],
+    };
+    expect(findHelmContainerPortReferenceRegressions(input(before, after)).findings).toEqual([]);
+  });
+
   it('does not resolve a reference from another container or namespace', () => {
     const base = document({});
     const after = {

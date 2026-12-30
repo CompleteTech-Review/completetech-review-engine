@@ -177,12 +177,15 @@ export function findHelmContainerPortReferenceRegressions(input: {
     input.before.completeness === 'complete' && input.after.completeness === 'complete';
   const findings = complete
     ? after.references
-        .filter(
-          (reference) =>
+        .filter((reference) => {
+          const previous = prior.get(reference.key);
+          return (
             typeof reference.port === 'string' &&
             !reference.declared.has(reference.port) &&
-            prior.get(reference.key)?.declared.has(reference.port),
-        )
+            previous !== undefined &&
+            (typeof previous.port === 'number' || previous.declared.has(previous.port))
+          );
+        })
         .map(({ declared: _declared, port, ...reference }) => ({
           ...reference,
           portName: port as string,
