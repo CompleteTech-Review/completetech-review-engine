@@ -12,6 +12,7 @@
 | [review-telemetry-dashboard.md](review-telemetry-dashboard.md) | Queue, agent-failure and false-positive dashboard and operator response steps    |
 | [runtime-slos.md](runtime-slos.md)                             | Engineering SLOs, telemetry limits and pending production and on-call evidence   |
 | [webhook-queue.md](webhook-queue.md)                           | Webhook queue deployment boundaries, alerts and recovery                         |
+| [worker-overlapping-measurements.md](worker-overlapping-measurements.md) | Local evidence for overlapping worker execution telemetry measurements           |
 
 - [Persisted mock execution](persisted-mock-execution.md): explicit offline worker execution with immutable tenant-bound receipts.
 
