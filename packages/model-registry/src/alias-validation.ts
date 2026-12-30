@@ -4,7 +4,7 @@ const alias = z.string().regex(/^[a-z0-9][a-z0-9._/-]{0,63}$/);
 const model = z
   .string()
   .min(1)
-  .max(200)
+  .max(211)
   .refine(
     (value) =>
       value === value.trim() &&

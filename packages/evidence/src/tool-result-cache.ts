@@ -86,7 +86,9 @@ export class MemoryToolResultStore implements ToolResultStore {
       output.byteLength > this.budget
     )
       return false;
-    const copy = Uint8Array.from(output);
+    // Snapshot the byte view itself; Uint8Array.from would consume an overridden iterator.
+    const copy = new Uint8Array(output.buffer, output.byteOffset, output.byteLength).slice();
+    if (copy.byteLength === 0 || copy.byteLength > this.budget) return false;
     const id = encode(key);
     const previous = this.entries.get(id);
     if (previous) {

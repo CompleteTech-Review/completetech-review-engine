@@ -1,0 +1,7 @@
+# JourneyWise state reachability comparison
+
+`compareJourneyStateReachability` compares two caller-normalized state graphs. A state identity is the pair of exact `flowId` and state `id`; edges never cross flow boundaries. Callers supply the entry states and the required destinations independently of the graphs, so the comparator does not infer business requirements from implementation state declarations.
+
+For every same-flow entry and required destination, the comparator reports a destination only when it was reachable in the before graph and is unreachable in the after graph. Traversal is iterative, cycle-safe, bounded, and independent of declaration order. Findings include source locations for the before entry and destination states. Duplicate state identities, edges, or references and malformed locations are rejected.
+
+Both inventories must be complete, all edges must resolve, and all supplied entries and destinations must exist in both graphs. Otherwise the result is `inconclusive` with no delta findings. The graphs, requirements, and source locations are caller-provided; this helper does not establish that they cover a real application or its business requirements. Findings are capped at `model_inferred`: it does not execute a browser, assert actual user outcomes, authenticate extraction, or prove tests or CI execution. It is independent of the analytics event schema comparator and is not connected to the JourneyWise runtime or manifest.
