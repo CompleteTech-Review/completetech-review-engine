@@ -238,9 +238,9 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
           try {
             const result = await run();
             try {
-              await report(result);
+              await report({ ...result });
             } catch (error) {
-              await onReportError(result, error);
+              await onReportError({ ...result }, error);
             }
           } catch {
             try {
