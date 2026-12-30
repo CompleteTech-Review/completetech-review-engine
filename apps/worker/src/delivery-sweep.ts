@@ -1,7 +1,9 @@
 import type { App } from '@ctr/github-app';
 import {
   observeDeliveries,
+  observeDeliveriesWithCompleteness,
   type DeliveryLister,
+  type DeliveryListingReader,
   type DeliveryStatusSink,
 } from './delivery-observations.js';
 import { decideDeliveryRedrive, type ConfirmedDeliveryAttempt } from './delivery-redrive-policy.js';
@@ -19,6 +21,8 @@ export interface DeliveryAlert {
 
 export interface DeliverySweepInput {
   list: DeliveryLister;
+  /** Optional completeness-aware listing reader; when supplied, it is used instead of `list`. */
+  readListing?: DeliveryListingReader;
   sink: DeliveryStatusSink;
   /** Returns complete authoritative evidence, or null when it is unavailable. */
   readHistory(app: App, deliveryId: number): Promise<DeliveryHistory | null>;
@@ -40,7 +44,9 @@ export interface DeliverySweepTotals {
 
 /** Processes only the bounded snapshot; no observation is treated as attempt history. */
 export async function sweepDeliveries(input: DeliverySweepInput): Promise<DeliverySweepTotals> {
-  const observations = await observeDeliveries(input.list, input.sink);
+  const observations = input.readListing
+    ? await observeDeliveriesWithCompleteness(input.readListing, input.sink)
+    : await observeDeliveries(input.list, input.sink);
   const totals: DeliverySweepTotals = {
     observedFailures: 0,
     acceptedRequests: 0,
@@ -49,7 +55,7 @@ export async function sweepDeliveries(input: DeliverySweepInput): Promise<Delive
   };
   for (const app of ['review', 'planner'] as const) {
     const result = observations[app];
-    if (result.read === 'failed') totals.unavailableWork++;
+    if (result.read === 'failed' || result.read === 'truncated') totals.unavailableWork++;
     totals.unavailableWork += result.sinkFailed;
     const ids = new Set(result.unsuccessful.map((observation) => observation.id));
     totals.observedFailures += ids.size;
