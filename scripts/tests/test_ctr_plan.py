@@ -56,9 +56,9 @@ class ManifestChangeControlContractTests(unittest.TestCase):
             "run: python3 -m unittest discover -s scripts/tests -p 'test_ctr_plan.py' -v",
             workflow,
         )
-        self.assertIn("class CycleTests(unittest.TestCase):", Path(__file__).read_text())
-        self.assertIn("def test_parent_cycle_fails", Path(__file__).read_text())
-        self.assertIn("def test_blocked_by_cycle_fails", Path(__file__).read_text())
+        self.assertTrue(issubclass(CycleTests, unittest.TestCase))
+        self.assertTrue(hasattr(CycleTests, "test_parent_cycle_fails"))
+        self.assertTrue(hasattr(CycleTests, "test_blocked_by_cycle_fails"))
 
     def test_documented_planning_owner_is_effective_for_both_manifest_files(self) -> None:
         codeowners = (ROOT / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
