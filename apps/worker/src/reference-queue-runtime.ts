@@ -12,6 +12,7 @@ import { createQueueOrchestrator } from './queue-orchestrator.js';
 import { readReferenceConfiguration } from './reference-configuration.js';
 import { createPlannerQueueDispatch } from './planner-queue-dispatch.js';
 import { openTemporalHandoff } from './temporal-handoff.js';
+import { resolveWorkerDatabaseReferences } from './database-references.js';
 
 interface ReferenceRuntimePorts {
   readonly openDatabase: typeof openTenantDatabase;
@@ -29,7 +30,11 @@ export async function openReferenceQueueRuntimeInternal(
   operation: 'consume' | 'cancel',
   ports: ReferenceRuntimePorts,
 ) {
-  const config = readReferenceConfiguration(environment);
+  const resolved = await resolveWorkerDatabaseReferences(environment, [
+    'CTR_SNAPSHOT_TENANT_DATABASE_URL',
+    'CTR_QUEUE_METADATA_DATABASE_URL',
+  ]);
+  const config = readReferenceConfiguration(resolved);
   const plannerEndpoint =
     operation === 'consume' ? environment['CTR_QUEUE_SYNTHETIC_PLANNER_ENDPOINT'] : undefined;
   let database: TenantDatabase | undefined;
