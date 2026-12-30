@@ -1,0 +1,16 @@
+# Specialist stage shared-prefix contention
+
+`packages/model-registry/test/specialist-prefix-contention.test.ts` exercises concurrent `executeSpecialistStage` calls for different specialist agents starting against the same cold `SharedPrContextArtifactRepository`. It uses controlled promise barriers and an in-memory atomic `getOrCreate` fake to deterministically overlap creation and consumption without timers, external models, or real storage.
+
+## Covered behaviors
+
+- **Atomic single creation and byte-exact prefix reuse:** Two overlapping calls (`alpha-agent` and `beta-agent`) trigger one `requirementsLoader.load` call and one in-flight `create` call (`maxConcurrentCreates === 1`). While creation is paused on a barrier, committed artifact count remains `0`, distinguishing loader calls from committed artifacts. Once committed, both `preflightInputTokens` estimates and both `runtime.invoke` calls receive the exact committed UTF-8 prefix bytes, verified against `byteLength` and SHA-256 `contextHash`, while keeping distinct specialist instruction messages (`messages[2]`).
+- **Independent per-stage budgets:** Each stage carries its own `maxInputTokens` and `maxOutputTokens` bounds. Both preflight and invocation receive each stage's own limit, and a preflight overrun on one overlapping stage fails that stage as incomplete without affecting the surviving stage.
+- **Waiter cancellation during creation:** Aborting a waiting stage while creation is in flight returns `cancelled` (`decision: 'incomplete'`) for the waiter without cancelling the shared creator, committing early, or calling preflight/model invocation. When the creator's barrier releases, the surviving stage commits once and completes with the committed prefix bytes.
+- **Different-head reuse rejection:** A stage bound to a different `headSha` for the same `(tenantId, runId)` joins the in-flight creation (and is retried after commit) without creating a second artifact. `readArtifact` rejects the mismatch with `binding_mismatch`, returning `failed` (`decision: 'incomplete'`) with no preflight or model invocation, while the surviving stage completes normally.
+- **Invalid bindings and loader/commit distinction:** Mismatched request bindings fail before `reader.read`; stale `reader.read` bindings fail before `requirementsLoader.load`; stale `requirementsLoader.load` bindings increment loader calls while leaving committed artifact count at `0` so a subsequent valid attempt can retry, commit, and complete. None of the invalid attempts invoke a model.
+- **Late and cross-agent result isolation:** When a second stage is cancelled while in `runtime.invoke`, its late promise resolution (carrying a finding forged with the surviving agent's `agentId`) cannot mutate either stage's returned result. An uncancelled response carrying the other agent's `agentId` is rejected as `failed` (`decision: 'incomplete'`).
+
+## Offline limits
+
+These tests use only synthetic manifests, a fake `TrustedSharedContextReader`, a synthetic `requirementsLoader`, an in-memory atomic `SharedPrContextArtifactRepository` fake, and mock preflight/invocation functions. They do not exercise a real database-backed or distributed repository implementation, live provider prompt-caching telemetry, production authorization services, or worker orchestration. Those remain open under #343, #789, and #871.
