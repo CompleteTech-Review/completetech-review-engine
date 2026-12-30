@@ -44,6 +44,16 @@ scheduler's `onReportError`; retrying the whole report would count it twice, so
 that handler should retry delivery separately. Metric exporter failures are handled
 by runtime telemetry health, not by the alert callback.
 
+`apps/worker/test/open-pr-recovery-sequence.test.ts` runs the coordinator and
+public reporter together under fake timers. Its in-memory admission map uses
+`reviewRunProcessingKey()` and is preloaded as if a webhook had admitted one
+head; it also races webhook admission with a sweep while that PR advances to a
+new head. The controlled sequence checks per-head atomic reuse, counts from new
+admissions only, an incomplete inventory reset, a reuse-only reset, two positive
+sweeps, actual alert calls and a rejected alert handed to `onReportError` once
+without replaying the report. It does not use real timers, a database, external
+inventory or scheduler activation.
+
 This adapter is process-local, starts with no prior sweep, and does not deduplicate
 or coordinate across processes. It requires one ordered reporting stream and must
 not be used to assert continuity across restarts, missed reports or competing
