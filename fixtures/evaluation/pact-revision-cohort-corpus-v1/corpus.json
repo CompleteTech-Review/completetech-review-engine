@@ -1,0 +1,259 @@
+{
+  "version": 1,
+  "scope": {
+    "installationId": 71,
+    "repositoryId": 82,
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "cases": [
+    {
+      "id": "mismatch-on-first-interaction",
+      "findings": [
+        { "id": "finding-alpha", "evidenceLevel": "static_tool" },
+        { "id": "finding-beta", "evidenceLevel": "static_tool" }
+      ],
+      "associations": [
+        {
+          "findingId": "finding-alpha",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r1",
+          "interactionId": "get-item"
+        },
+        {
+          "findingId": "finding-beta",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r1",
+          "interactionId": "list-items"
+        }
+      ],
+      "results": [
+        {
+          "id": "r1-get-item",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r1",
+          "interactionId": "get-item",
+          "description": "retrieve catalog data",
+          "status": "response_mismatch"
+        },
+        {
+          "id": "r1-list-items",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r1",
+          "interactionId": "list-items",
+          "description": "list catalog data",
+          "status": "passed"
+        }
+      ],
+      "expectedRecords": [
+        {
+          "id": "r1-get-item",
+          "classification": "verified_response_mismatch",
+          "matchedFindingId": "finding-alpha"
+        },
+        { "id": "r1-list-items", "classification": "passed", "matchedFindingId": "finding-beta" }
+      ],
+      "expectedFindings": [
+        { "id": "finding-alpha", "evidenceLevel": "test_reproduced" },
+        { "id": "finding-beta", "evidenceLevel": "static_tool" }
+      ]
+    },
+    {
+      "id": "mismatch-moves-on-successive-revision",
+      "findings": [
+        { "id": "finding-alpha", "evidenceLevel": "static_tool" },
+        { "id": "finding-beta", "evidenceLevel": "static_tool" }
+      ],
+      "associations": [
+        {
+          "findingId": "finding-alpha",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r2",
+          "interactionId": "get-item"
+        },
+        {
+          "findingId": "finding-beta",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r2",
+          "interactionId": "list-items"
+        }
+      ],
+      "results": [
+        {
+          "id": "r2-get-item",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r2",
+          "interactionId": "get-item",
+          "description": "retrieve catalog data",
+          "status": "passed"
+        },
+        {
+          "id": "r2-list-items",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r2",
+          "interactionId": "list-items",
+          "description": "list catalog data",
+          "status": "response_mismatch"
+        }
+      ],
+      "expectedRecords": [
+        { "id": "r2-get-item", "classification": "passed", "matchedFindingId": "finding-alpha" },
+        {
+          "id": "r2-list-items",
+          "classification": "verified_response_mismatch",
+          "matchedFindingId": "finding-beta"
+        }
+      ],
+      "expectedFindings": [
+        { "id": "finding-alpha", "evidenceLevel": "static_tool" },
+        { "id": "finding-beta", "evidenceLevel": "test_reproduced" }
+      ]
+    },
+    {
+      "id": "old-failure-followed-by-clean-revision",
+      "findings": [{ "id": "finding-old", "evidenceLevel": "static_tool" }],
+      "associations": [
+        {
+          "findingId": "finding-old",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r-old",
+          "interactionId": "get-item"
+        }
+      ],
+      "results": [
+        {
+          "id": "old-mismatch",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r-old",
+          "interactionId": "get-item",
+          "description": "retrieve catalog data",
+          "status": "response_mismatch"
+        },
+        {
+          "id": "new-clean",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r-clean",
+          "interactionId": "get-item",
+          "description": "retrieve catalog data",
+          "status": "passed"
+        }
+      ],
+      "expectedRecords": [
+        {
+          "id": "old-mismatch",
+          "classification": "verified_response_mismatch",
+          "matchedFindingId": "finding-old"
+        },
+        { "id": "new-clean", "classification": "passed", "matchedFindingId": null }
+      ],
+      "expectedFindings": [{ "id": "finding-old", "evidenceLevel": "test_reproduced" }]
+    },
+    {
+      "id": "same-description-distinct-consumers",
+      "findings": [{ "id": "finding-web", "evidenceLevel": "static_tool" }],
+      "associations": [
+        {
+          "findingId": "finding-web",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r3",
+          "interactionId": "get-item"
+        }
+      ],
+      "results": [
+        {
+          "id": "web-mismatch",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r3",
+          "interactionId": "get-item",
+          "description": "retrieve catalog data",
+          "status": "response_mismatch"
+        },
+        {
+          "id": "mobile-mismatch",
+          "consumer": "mobile",
+          "provider": "catalog",
+          "contractRevision": "r3",
+          "interactionId": "get-item",
+          "description": "retrieve catalog data",
+          "status": "response_mismatch"
+        }
+      ],
+      "expectedRecords": [
+        {
+          "id": "web-mismatch",
+          "classification": "verified_response_mismatch",
+          "matchedFindingId": "finding-web"
+        },
+        {
+          "id": "mobile-mismatch",
+          "classification": "unrelated_failed_contract",
+          "matchedFindingId": null
+        }
+      ],
+      "expectedFindings": [{ "id": "finding-web", "evidenceLevel": "test_reproduced" }]
+    },
+    {
+      "id": "pending-and-setup-failure-do-not-promote",
+      "findings": [
+        { "id": "finding-pending", "evidenceLevel": "static_tool" },
+        { "id": "finding-setup", "evidenceLevel": "static_tool" }
+      ],
+      "associations": [
+        {
+          "findingId": "finding-pending",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r4",
+          "interactionId": "get-item"
+        },
+        {
+          "findingId": "finding-setup",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r4",
+          "interactionId": "list-items"
+        }
+      ],
+      "results": [
+        {
+          "id": "pending-get",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r4",
+          "interactionId": "get-item",
+          "description": "retrieve catalog data",
+          "status": "pending"
+        },
+        {
+          "id": "setup-list",
+          "consumer": "storefront",
+          "provider": "catalog",
+          "contractRevision": "r4",
+          "interactionId": "list-items",
+          "description": "list catalog data",
+          "status": "setup_failure"
+        }
+      ],
+      "expectedRecords": [
+        { "id": "pending-get", "classification": "pending", "matchedFindingId": null },
+        { "id": "setup-list", "classification": "setup_failure", "matchedFindingId": null }
+      ],
+      "expectedFindings": [
+        { "id": "finding-pending", "evidenceLevel": "static_tool" },
+        { "id": "finding-setup", "evidenceLevel": "static_tool" }
+      ]
+    }
+  ]
+}
