@@ -71,6 +71,14 @@ export type WorkflowBudgetResult = {
   stages: StageResult[];
 };
 
+function denseArray(value: unknown, name: string): unknown[] {
+  if (!Array.isArray(value)) throw new Error(`${name} must be an array`);
+  for (let index = 0; index < value.length; index += 1) {
+    if (!Object.hasOwn(value, index)) throw new Error(`${name} must not contain holes`);
+  }
+  return value;
+}
+
 function record(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Error('expected an object');
@@ -82,10 +90,10 @@ function record(value: unknown): Record<string, unknown> {
 export function decideWorkflowBudgetStop(input: unknown): WorkflowBudgetResult {
   const data = record(input);
   const gate = SpendGateDecisionSchema.parse(data.gate);
-  if (!Array.isArray(data.stages)) throw new Error('stages must be an array');
+  const stageValues = denseArray(data.stages, 'stages');
   const ids = new Set<string>();
   const findings: Finding[] = [];
-  const stages: StageResult[] = data.stages.map((value: unknown) => {
+  const stages: StageResult[] = stageValues.map((value: unknown) => {
     const stage = record(value);
     if (typeof stage.id !== 'string' || stage.id.trim().length === 0 || ids.has(stage.id)) {
       throw new Error('stage IDs must be nonempty and unique');
@@ -97,13 +105,14 @@ export function decideWorkflowBudgetStop(input: unknown): WorkflowBudgetResult {
     ) {
       throw new Error('stage requirement and status must be explicit');
     }
-    if (
-      !Array.isArray(stage.findings) ||
-      (stage.status === 'pending' && stage.findings.length > 0)
-    ) {
+    if (!Array.isArray(stage.findings)) {
       throw new Error('only completed stages may contain findings');
     }
-    findings.push(...stage.findings.map(parseFinding));
+    const stageFindings = denseArray(stage.findings, 'findings');
+    if (stage.status === 'pending' && stageFindings.length > 0) {
+      throw new Error('only completed stages may contain findings');
+    }
+    findings.push(...stageFindings.map(parseFinding));
     return {
       id: stage.id,
       required: stage.required,
