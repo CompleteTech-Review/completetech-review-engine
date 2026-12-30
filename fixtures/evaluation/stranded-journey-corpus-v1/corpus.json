@@ -1,0 +1,316 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "last-exit-lost",
+      "description": "A reachable two-state cycle becomes stranded when its final terminal exit is removed.",
+      "previous": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "loop-a" },
+              { "id": "loop-b" },
+              { "id": "done", "terminal": "success" }
+            ],
+            "edges": [
+              { "from": "start", "to": "loop-a" },
+              { "from": "loop-a", "to": "loop-b" },
+              { "from": "loop-b", "to": "loop-a" },
+              { "from": "loop-b", "to": "done" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "loop-a" },
+              { "id": "loop-b" },
+              { "id": "done", "terminal": "success" }
+            ],
+            "edges": [
+              { "from": "start", "to": "loop-a" },
+              { "from": "loop-a", "to": "loop-b" },
+              { "from": "loop-b", "to": "loop-a" }
+            ]
+          }
+        ]
+      },
+      "expected": [{ "flowId": "checkout", "stateIds": ["loop-a", "loop-b"] }]
+    },
+    {
+      "id": "indirect-recovery",
+      "description": "A cycle keeps an indirect route through a recovery state to a terminal.",
+      "previous": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "loop-a" },
+              { "id": "loop-b" },
+              { "id": "recover" },
+              { "id": "done", "terminal": "success" }
+            ],
+            "edges": [
+              { "from": "start", "to": "loop-a" },
+              { "from": "loop-a", "to": "loop-b" },
+              { "from": "loop-b", "to": "loop-a" },
+              { "from": "loop-b", "to": "recover" },
+              { "from": "recover", "to": "done" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "loop-a" },
+              { "id": "loop-b" },
+              { "id": "recover" },
+              { "id": "done", "terminal": "success" }
+            ],
+            "edges": [
+              { "from": "start", "to": "loop-a" },
+              { "from": "loop-a", "to": "loop-b" },
+              { "from": "loop-b", "to": "loop-a" },
+              { "from": "loop-b", "to": "recover" },
+              { "from": "recover", "to": "done" }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "unreachable-ring",
+      "description": "A disconnected cycle cannot be entered from the explicit journey start.",
+      "previous": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "done", "terminal": "success" },
+              { "id": "ring-a" },
+              { "id": "ring-b" }
+            ],
+            "edges": [
+              { "from": "start", "to": "done" },
+              { "from": "ring-a", "to": "ring-b" },
+              { "from": "ring-b", "to": "ring-a" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "done", "terminal": "success" },
+              { "id": "ring-a" },
+              { "id": "ring-b" }
+            ],
+            "edges": [
+              { "from": "start", "to": "done" },
+              { "from": "ring-a", "to": "ring-b" },
+              { "from": "ring-b", "to": "ring-a" }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "pre-existing-trap",
+      "description": "A trapped component present in both revisions is not newly reported.",
+      "previous": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "loop" },
+              { "id": "done", "terminal": "success" }
+            ],
+            "edges": [
+              { "from": "start", "to": "loop" },
+              { "from": "loop", "to": "loop" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "loop" },
+              { "id": "done", "terminal": "success" }
+            ],
+            "edges": [
+              { "from": "start", "to": "loop" },
+              { "from": "loop", "to": "loop" }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "flow-scoped-state-identities",
+      "description": "Two flows reuse every state ID; only checkout loses its terminal exit.",
+      "previous": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "loop" },
+              { "id": "done", "terminal": "success" }
+            ],
+            "edges": [
+              { "from": "start", "to": "loop" },
+              { "from": "loop", "to": "loop" },
+              { "from": "loop", "to": "done" }
+            ]
+          },
+          {
+            "id": "settings",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "loop" },
+              { "id": "done", "terminal": "success" }
+            ],
+            "edges": [
+              { "from": "start", "to": "loop" },
+              { "from": "loop", "to": "loop" },
+              { "from": "loop", "to": "done" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "checkout",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "loop" },
+              { "id": "done", "terminal": "success" }
+            ],
+            "edges": [
+              { "from": "start", "to": "loop" },
+              { "from": "loop", "to": "loop" }
+            ]
+          },
+          {
+            "id": "settings",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "loop" },
+              { "id": "done", "terminal": "success" }
+            ],
+            "edges": [
+              { "from": "start", "to": "loop" },
+              { "from": "loop", "to": "loop" },
+              { "from": "loop", "to": "done" }
+            ]
+          }
+        ]
+      },
+      "expected": [{ "flowId": "checkout", "stateIds": ["loop"] }]
+    },
+    {
+      "id": "unavailable-and-clean-inventory",
+      "description": "An incomplete flow remains unavailable while a separate complete path is clean.",
+      "previous": {
+        "flows": [
+          {
+            "id": "unavailable",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "loop" },
+              { "id": "done", "terminal": "success" }
+            ],
+            "edges": [
+              { "from": "start", "to": "loop" },
+              { "from": "loop", "to": "loop" },
+              { "from": "loop", "to": "done" }
+            ]
+          },
+          {
+            "id": "clean",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [{ "id": "start" }, { "id": "done", "terminal": "success" }],
+            "edges": [{ "from": "start", "to": "done" }]
+          }
+        ]
+      },
+      "head": {
+        "flows": [
+          {
+            "id": "unavailable",
+            "status": "incomplete",
+            "startStateId": "start",
+            "states": [
+              { "id": "start" },
+              { "id": "loop" },
+              { "id": "done", "terminal": "success" }
+            ],
+            "edges": [
+              { "from": "start", "to": "loop" },
+              { "from": "loop", "to": "loop" }
+            ]
+          },
+          {
+            "id": "clean",
+            "status": "complete",
+            "startStateId": "start",
+            "states": [{ "id": "start" }, { "id": "done", "terminal": "success" }],
+            "edges": [{ "from": "start", "to": "done" }]
+          }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
