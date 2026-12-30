@@ -1,0 +1,737 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "independent-path-method-status-matches",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["open"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "400": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["bad"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["queued"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/accounts": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["active"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["open", "pending"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "400": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["bad", "invalid"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["queued", "accepted"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/accounts": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["active", "suspended"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "expanded-response-enum",
+            "path": "/accounts",
+            "method": "get",
+            "status": "200",
+            "property": "state",
+            "addedValues": ["suspended"],
+            "addedCount": 1,
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "expanded-response-enum",
+            "path": "/orders",
+            "method": "get",
+            "status": "200",
+            "property": "state",
+            "addedValues": ["pending"],
+            "addedCount": 1,
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "expanded-response-enum",
+            "path": "/orders",
+            "method": "get",
+            "status": "400",
+            "property": "state",
+            "addedValues": ["invalid"],
+            "addedCount": 1,
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "expanded-response-enum",
+            "path": "/orders",
+            "method": "post",
+            "status": "200",
+            "property": "state",
+            "addedValues": ["accepted"],
+            "addedCount": 1,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "multiple-properties-multiple-values-one-response",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/invoices": {
+            "patch": {
+              "responses": {
+                "202": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["draft"]
+                          },
+                          "delivery": {
+                            "type": "string",
+                            "enum": ["email"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/invoices": {
+            "patch": {
+              "responses": {
+                "202": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["draft", "queued", "approved"]
+                          },
+                          "delivery": {
+                            "type": "string",
+                            "enum": ["email", "webhook", "sms"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "expanded-response-enum",
+            "path": "/invoices",
+            "method": "patch",
+            "status": "202",
+            "property": "delivery",
+            "addedValues": ["sms", "webhook"],
+            "addedCount": 2,
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "expanded-response-enum",
+            "path": "/invoices",
+            "method": "patch",
+            "status": "202",
+            "property": "state",
+            "addedValues": ["approved", "queued"],
+            "addedCount": 2,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unchanged-enum-order-permutation",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["queued", "running", "done"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["done", "queued", "running"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "narrowing-only",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["queued", "running", "done"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["queued", "done"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "narrowing-with-one-new-value",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["queued", "running", "done"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["queued", "paused"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "expanded-response-enum",
+            "path": "/jobs",
+            "method": "get",
+            "status": "200",
+            "property": "state",
+            "addedValues": ["paused"],
+            "addedCount": 1,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "new-property-and-new-status-excluded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["queued"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["queued"]
+                          },
+                          "detail": {
+                            "type": "string",
+                            "enum": ["brief", "full"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "201": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["created", "accepted"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "changed-method-path-and-status-do-not-cross-match",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["old"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["old", "new"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/tasks": {
+            "get": {
+              "responses": {
+                "201": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["old", "new"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unsupported-retained-schema-unknown",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["queued"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Synthetic response",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["queued", "paused"],
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          {
+            "code": "inconclusive"
+          }
+        ]
+      }
+    }
+  ]
+}
