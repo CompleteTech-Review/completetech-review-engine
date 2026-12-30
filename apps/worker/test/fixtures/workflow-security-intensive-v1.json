@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "key": "fixture-security-intensive",
+  "version": 1,
+  "nodes": [
+    { "id": "start", "type": "trigger", "dependsOn": [], "config": { "event": "pull_request" } },
+    {
+      "id": "route",
+      "type": "routing",
+      "dependsOn": ["start"],
+      "config": { "preset": "fixture-security-intensive" }
+    },
+    {
+      "id": "semgrep",
+      "type": "shared_scanner",
+      "dependsOn": ["route"],
+      "config": {
+        "scanner": "fixture-semgrep",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "codeql",
+      "type": "shared_scanner",
+      "dependsOn": ["route"],
+      "config": {
+        "scanner": "fixture-codeql",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "threat-sentinel-deep",
+      "type": "specialist_agent",
+      "dependsOn": ["semgrep", "codeql"],
+      "config": {
+        "agent": "fixture-threat-sentinel",
+        "manifestVersion": "1.0.0",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    {
+      "id": "threat-sentinel-verifier",
+      "type": "specialist_agent",
+      "dependsOn": ["threat-sentinel-deep"],
+      "config": {
+        "agent": "fixture-threat-sentinel-verifier",
+        "manifestVersion": "1.0.0",
+        "timeoutMs": 30000,
+        "maxCostMicrousd": 100000
+      }
+    },
+    { "id": "finish", "type": "finish", "dependsOn": ["threat-sentinel-verifier"], "config": {} }
+  ]
+}
