@@ -138,4 +138,24 @@ describe('API contract case binding', () => {
     ).toThrow();
     expect(() => bindApiContractCases({ ...input, annotation: 'finding-1' } as never)).toThrow();
   });
+
+  it('rejects snapshots with more than 2000 cases across reports', () => {
+    const cases = Array.from({ length: 1001 }, (_, index) => ({
+      id: `case-${index}`,
+      outcome: 'passed' as const,
+    }));
+    const oversized = {
+      ...input,
+      snapshot: {
+        ...input.snapshot,
+        reports: [
+          { id: 'run-large-1', tool: 'schemathesis' as const, cases },
+          { id: 'run-large-2', tool: 'pact' as const, cases },
+        ],
+      },
+      associations: [],
+    };
+
+    expect(() => bindApiContractCases(oversized)).toThrow('Snapshot exceeds 2000 total cases');
+  });
 });

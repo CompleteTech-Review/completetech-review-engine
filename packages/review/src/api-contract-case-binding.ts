@@ -52,6 +52,11 @@ function sameScope(a: z.infer<typeof Scope>, b: z.infer<typeof Scope>) {
 /** Join normalized test outcomes to independently authorized finding associations. */
 export function bindApiContractCases(input: z.input<typeof Input>) {
   const value = Input.parse(input);
+  const caseCount = value.snapshot.reports.reduce(
+    (total, report) => total + report.cases.length,
+    0,
+  );
+  if (caseCount > 2000) throw new TypeError('Snapshot exceeds 2000 total cases');
   if (
     !sameScope(value.scope, value.inventory.scope) ||
     !sameScope(value.scope, value.snapshot.scope)
