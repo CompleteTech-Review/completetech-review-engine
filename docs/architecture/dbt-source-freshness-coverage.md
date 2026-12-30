@@ -1,0 +1,7 @@
+# dbt source freshness coverage loss
+
+`compareDbtSourceFreshnessCoverage` combines caller decoded freshness and dbt lineage inventories from base and head. Sources, models, and dependencies are matched by stable `unique_id`. It reports a model/source pair only when the pair is reachable in both complete manifests, the source has at least one configured threshold in base, and resolved head metadata explicitly removes every configured threshold. A removed dependency, newly introduced source relationship, a remaining warn or error threshold, or unavailable freshness metadata cannot produce a finding.
+
+Each retained pair is emitted once. Its `node_ids` witness is the shortest head path; ties use lexicographic ID order, so input ordering does not affect results. A model with any lineage uncertainty in either manifest is omitted, following the reachability helper's conservative behavior.
+
+The helper reuses source freshness validation (including its 5,000 source limit, effective threshold rules, and duplicate identity rejection) and lineage validation (including its 5,000 combined node/source limit, 20,000 edge limit, 10,000 traversal-step bound, and graph diagnostics). All output is `model_inferred`. This is an offline comparison of caller-decoded manifest data: it does not run dbt, inspect SQL, establish execution or query success, or resolve inherited freshness settings. The caller must provide effective freshness metadata; incomplete or ambiguous identities are rejected or suppressed by the underlying validators.
