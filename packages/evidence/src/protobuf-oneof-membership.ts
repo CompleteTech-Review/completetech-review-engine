@@ -263,6 +263,8 @@ export function diffProtobufOneofMembership(input: {
       }
     }
     if (
+      oldMessage.incomplete ||
+      newMessage.incomplete ||
       [...oldMessage.fields.values()].some((field) => field.unresolved) ||
       [...newMessage.fields.values()].some((field) => field.unresolved)
     )

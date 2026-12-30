@@ -172,4 +172,40 @@ describe('protobuf oneof membership delta', () => {
     expect(uncertain.diagnostics.map((item) => item.code)).toContain('incomplete-message');
     expect(uncertain.diagnostics.map((item) => item.code)).toContain('unresolved-field');
   });
+
+  it('suppresses peer comparisons when either message inventory is incomplete', () => {
+    for (const incompleteSide of ['before', 'after'] as const) {
+      const before = inventory([
+        message(
+          'acme.Msg',
+          incompleteSide === 'before'
+            ? [field(1, 'choice')]
+            : [field(1, 'choice'), field(2, 'choice')],
+          incompleteSide === 'before' ? { incomplete: true } : {},
+        ),
+      ]);
+      const after = inventory([
+        message(
+          'acme.Msg',
+          incompleteSide === 'after'
+            ? [field(1, 'choice')]
+            : [field(1, 'choice'), field(2, 'choice')],
+          incompleteSide === 'after' ? { incomplete: true } : {},
+        ),
+      ]);
+
+      const result = diff(before, after);
+
+      expect(result.status).toBe('inconclusive');
+      expect(result.diagnostics).toContainEqual({
+        code: 'incomplete-message',
+        fullName: 'acme.Msg',
+        side: incompleteSide,
+        evidenceLevel: 'static_tool',
+      });
+      expect(result.diagnostics.some((item) => item.code === 'changed-oneof-membership')).toBe(
+        false,
+      );
+    }
+  });
 });
