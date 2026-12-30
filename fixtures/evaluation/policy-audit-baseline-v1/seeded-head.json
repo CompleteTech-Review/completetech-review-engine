@@ -1,0 +1,41 @@
+{
+  "id": "seeded-head",
+  "head": "seeded",
+  "input": {
+    "observations": [
+      {
+        "name": "maple-core",
+        "version": "1.0.0",
+        "expression": "(MIT OR Apache-2.0) AND BSD-3-Clause"
+      },
+      { "name": "maple-core", "version": "1.0.0", "expression": "MIT WITH Vendor-exception" },
+      { "name": "cedar-parser", "version": "2.4.1", "expression": "Acme-Source-1" },
+      { "name": "birch-utils", "version": "3.0.0", "expression": "MIT / Apache-2.0" }
+    ],
+    "knownLicenses": ["MIT", "Apache-2.0", "BSD-3-Clause"],
+    "knownExceptions": ["Classpath-exception-2.0"],
+    "provenance": { "origin": "executed", "tool": "fictional-license-scan", "version": "1.0" }
+  },
+  "expected": [
+    {
+      "observation": 1,
+      "packageName": "maple-core",
+      "packageVersion": "1.0.0",
+      "code": "unknown-exception",
+      "identifier": "Vendor-exception"
+    },
+    {
+      "observation": 2,
+      "packageName": "cedar-parser",
+      "packageVersion": "2.4.1",
+      "code": "unknown-license",
+      "identifier": "Acme-Source-1"
+    },
+    {
+      "observation": 3,
+      "packageName": "birch-utils",
+      "packageVersion": "3.0.0",
+      "code": "unsupported-syntax"
+    }
+  ]
+}
