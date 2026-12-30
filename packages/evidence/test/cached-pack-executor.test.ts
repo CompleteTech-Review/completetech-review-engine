@@ -62,6 +62,14 @@ function harness(executor: ToolPackPorts['execute'], maxBytes = 1024 * 1024) {
   return { store, digests, run, ingested, ingest };
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 describe('cached tool pack executor', () => {
   it('shares self-contained bytes across run bindings and ingests each invocation', async () => {
     const execute = vi.fn(async () => ({ status: 'succeeded' as const, report }));
@@ -109,6 +117,88 @@ describe('cached tool pack executor', () => {
     });
     expect(h.ingest).not.toHaveBeenCalled();
     expect(h.store.bytesUsed).toBe(0);
+  });
+
+  it('keeps a successful sibling when the cancelled overlapping miss settles last', async () => {
+    const cancelledGate = deferred<void>();
+    const successfulGate = deferred<void>();
+    const cancelledReport = new TextEncoder().encode('cancelled sibling bytes');
+    const successfulReport = new TextEncoder().encode('successful sibling bytes');
+    const controller = new AbortController();
+    const execute = vi
+      .fn()
+      .mockImplementationOnce(async () => {
+        await cancelledGate.promise;
+        return { status: 'succeeded' as const, report: cancelledReport };
+      })
+      .mockImplementationOnce(async () => {
+        await successfulGate.promise;
+        return { status: 'succeeded' as const, report: successfulReport };
+      });
+    const h = harness(execute);
+    const cancelled = request();
+    const successful = request({ artifactId: '66666666-6666-6666-6666-666666666666' });
+
+    const cancelledRun = h.run(cancelled, controller.signal);
+    const successfulRun = h.run(successful);
+    successfulGate.resolve();
+    await successfulRun;
+    controller.abort();
+    cancelledGate.resolve();
+    await expect(cancelledRun).rejects.toMatchObject({ reason: 'cancelled' });
+
+    const third = request({ artifactId: '77777777-7777-7777-7777-777777777777' });
+    await h.run(third);
+
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(h.ingested.map(({ binding }) => binding)).toEqual([successful.binding, third.binding]);
+    expect(h.ingested.map(({ report: ingestedReport }) => ingestedReport?.bytes)).toEqual([
+      successfulReport,
+      successfulReport,
+    ]);
+    expect(h.store.bytesUsed).toBe(successfulReport.byteLength);
+    expect(h.store.metrics('eslint')).toEqual({ hits: 1, misses: 2, evictions: 0 });
+  });
+
+  it('does not let a cancelled overlapping miss seed the cache when it settles first', async () => {
+    const cancelledGate = deferred<void>();
+    const successfulGate = deferred<void>();
+    const cancelledReport = new TextEncoder().encode('cancelled sibling bytes');
+    const successfulReport = new TextEncoder().encode('successful sibling bytes');
+    const controller = new AbortController();
+    const execute = vi
+      .fn()
+      .mockImplementationOnce(async () => {
+        await cancelledGate.promise;
+        return { status: 'succeeded' as const, report: cancelledReport };
+      })
+      .mockImplementationOnce(async () => {
+        await successfulGate.promise;
+        return { status: 'succeeded' as const, report: successfulReport };
+      });
+    const h = harness(execute);
+    const cancelled = request();
+    const successful = request({ artifactId: '66666666-6666-6666-6666-666666666666' });
+
+    const cancelledRun = h.run(cancelled, controller.signal);
+    const successfulRun = h.run(successful);
+    controller.abort();
+    cancelledGate.resolve();
+    await expect(cancelledRun).rejects.toMatchObject({ reason: 'cancelled' });
+    successfulGate.resolve();
+    await successfulRun;
+
+    const third = request({ artifactId: '77777777-7777-7777-7777-777777777777' });
+    await h.run(third);
+
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(h.ingested.map(({ binding }) => binding)).toEqual([successful.binding, third.binding]);
+    expect(h.ingested.map(({ report: ingestedReport }) => ingestedReport?.bytes)).toEqual([
+      successfulReport,
+      successfulReport,
+    ]);
+    expect(h.store.bytesUsed).toBe(successfulReport.byteLength);
+    expect(h.store.metrics('eslint')).toEqual({ hits: 1, misses: 2, evictions: 0 });
   });
 
   it('lets the runner reject cached bytes above the current invocation limit', async () => {

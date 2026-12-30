@@ -11,14 +11,17 @@ provide order-independent classification and vote evaluation.
 
 The package-local `runIndependentDualSmoke` validates the fixture and its exact
 branch topology, then requires exactly the deep and verifier selections from a
-trusted caller. It checks the explicit vendor pair before either turn and again
-before the second turn; a changed pair aborts the run even if independently valid.
+trusted caller. Sequential mode checks the explicit vendor pair before either
+turn and again after the final callback settles, immediately before graph replay
+and consensus; a changed pair aborts the run even if independently valid. The
+canonical tier-sorted snapshot makes reversal of the same pair harmless.
+Concurrent mode checks the pair after both callbacks settle.
 Each synthetic callback receives a separate copy of the same small PR input, never
-the other callback's finding. Callbacks run sequentially; the completion order option
-simulates either order of recorded completions, not concurrent execution. Graph
-replay prevents consensus and finish on failed required work. The consensus operation
-retains disagreement and evaluates a synthetic finding; acceptance is not merge
-approval. Run the smoke with
+the other callback's finding. Sequential callbacks run one at a time; the completion
+order option simulates either order of recorded completions, not concurrent execution.
+Graph replay prevents consensus and finish on failed required work. The consensus
+operation retains disagreement and evaluates a synthetic finding; acceptance is not
+merge approval. Run the smoke with
 `pnpm --filter @ctr/model-registry exec vitest run test/dual-preset.test.ts --maxWorkers=1`.
 
 This is offline fixture evidence, not an interpreter, a real provider call or the

@@ -72,9 +72,12 @@ export function groupedReceiptReport(inputs: readonly GroupedReceiptInput[]): Gr
     const hash = /^[0-9a-f]{64}$/;
     if (
       c.mode !== 'recorded-reference-v1' ||
-      !['agent', 'agentVersion', 'preset', 'presetVersion', 'model', 'modelVersion'].every((k) =>
-        ref.test(c[k as keyof RecordedEvaluationConfiguration] as string),
-      ) ||
+      !(
+        ['agent', 'agentVersion', 'preset', 'presetVersion', 'model', 'modelVersion'] as const
+      ).every((k) => {
+        const value: unknown = c[k];
+        return typeof value === 'string' && ref.test(value);
+      }) ||
       !Number.isSafeInteger(c.perCaseTimeoutMs) ||
       c.perCaseTimeoutMs < 1 ||
       c.perCaseTimeoutMs > 10000 ||
