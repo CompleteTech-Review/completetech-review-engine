@@ -92,18 +92,36 @@ export async function recheckStaleReviewDismissals(
     return replan('uncertain_inventory');
   }
   if (!observed || typeof observed !== 'object') return replan('uncertain_inventory');
+  let observedInstallationId: number;
+  let observedRepositoryId: number;
+  let observedPullRequestNumber: number;
+  let observedAppBotId: number;
+  let observedHeadSha: string;
+  let complete: boolean;
+  let observedReviews: readonly StaleReviewObservation[];
+  try {
+    observedInstallationId = observed.installationId;
+    observedRepositoryId = observed.repositoryId;
+    observedPullRequestNumber = observed.pullRequestNumber;
+    observedAppBotId = observed.appBotId;
+    observedHeadSha = observed.headSha;
+    complete = observed.complete;
+    observedReviews = observed.reviews;
+  } catch {
+    return replan('uncertain_inventory');
+  }
   if (
-    observed.installationId !== installationId ||
-    observed.repositoryId !== repositoryId ||
-    observed.pullRequestNumber !== pullRequestNumber ||
-    observed.appBotId !== appBotId ||
-    observed.complete !== true ||
-    !validSha(observed.headSha) ||
-    !Array.isArray(observed.reviews)
+    observedInstallationId !== installationId ||
+    observedRepositoryId !== repositoryId ||
+    observedPullRequestNumber !== pullRequestNumber ||
+    observedAppBotId !== appBotId ||
+    complete !== true ||
+    !validSha(observedHeadSha) ||
+    !Array.isArray(observedReviews)
   ) {
     return replan('uncertain_inventory');
   }
-  if (observed.headSha.toLowerCase() !== expectedHeadSha.toLowerCase()) {
+  if (observedHeadSha.toLowerCase() !== expectedHeadSha.toLowerCase()) {
     return replan('head_changed');
   }
 
@@ -112,7 +130,7 @@ export async function recheckStaleReviewDismissals(
       headSha: expectedHeadSha,
       appBotId,
       publishedReviewIds: [...selected],
-      reviews: observed.reviews,
+      reviews: observedReviews,
     });
     return { status: 'ready', reviewIds: stillEligible.filter((id) => selected.has(id)) };
   } catch {
