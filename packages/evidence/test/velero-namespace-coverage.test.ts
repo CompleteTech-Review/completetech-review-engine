@@ -82,6 +82,58 @@ describe('reviewVeleroNamespaceCoverage', () => {
     expect(report.conflicts).toHaveLength(1);
   });
 
+  it('keeps exclude-mode conflicts uncertain beside another schedule exclusion', () => {
+    const report = reviewVeleroNamespaceCoverage({
+      requiredNamespaces: [required('payments')],
+      schedules: [
+        schedule({ selectionMode: 'exclude', includedNamespaces: [], excludedNamespaces: [] }),
+        schedule({
+          selectionMode: 'exclude',
+          includedNamespaces: [],
+          excludedNamespaces: ['other-ns'],
+        }),
+        schedule({
+          name: 'other',
+          includedNamespaces: [],
+          excludedNamespaces: ['payments'],
+        }),
+      ],
+    });
+
+    expect(report.assessments[0]).toMatchObject({
+      status: 'unknown',
+      excludedSchedules: [
+        { clusterId: 'cluster-a', revision: 'rev-1', namespace: 'velero', name: 'other' },
+      ],
+      unknownSchedules: [
+        { clusterId: 'cluster-a', revision: 'rev-1', namespace: 'velero', name: 'daily' },
+      ],
+    });
+  });
+
+  it('keeps explicitly excluded namespaces unknown for unsupported or incomplete extraction', () => {
+    const report = reviewVeleroNamespaceCoverage({
+      requiredNamespaces: [required('payments')],
+      schedules: [
+        schedule({ selectionMode: 'unsupported', excludedNamespaces: ['payments'] }),
+        schedule({
+          name: 'partial',
+          extractionComplete: false,
+          excludedNamespaces: ['payments'],
+        }),
+      ],
+    });
+
+    expect(report.assessments[0]).toMatchObject({
+      status: 'unknown',
+      excludedSchedules: [],
+      unknownSchedules: [
+        { clusterId: 'cluster-a', revision: 'rev-1', namespace: 'velero', name: 'daily' },
+        { clusterId: 'cluster-a', revision: 'rev-1', namespace: 'velero', name: 'partial' },
+      ],
+    });
+  });
+
   it('keeps partial extraction and unsupported selection modes unknown', () => {
     const report = reviewVeleroNamespaceCoverage({
       requiredNamespaces: [required('payments')],

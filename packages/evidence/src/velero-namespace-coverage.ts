@@ -226,13 +226,10 @@ export function reviewVeleroNamespaceCoverage(
         reasons: reasons.sort(compareText),
         evidenceLevel: 'model_inferred',
       });
-      const mentioned = new Set(records.flatMap((r) => [...r.included, ...r.excluded]));
       for (const req of sameScopeRequirements) {
-        if (
-          mentioned.has(req.namespace) ||
-          records.some((r) => r.mode === 'unsupported' || !r.complete)
-        )
-          push(uncertain, scopeKey(req), first.coordinate);
+        // A conflicting schedule identity cannot establish either selection or
+        // exclusion. Keep every requirement in its scope uncertain.
+        push(uncertain, scopeKey(req), first.coordinate);
       }
       continue;
     }
@@ -241,10 +238,9 @@ export function reviewVeleroNamespaceCoverage(
       const key = scopeKey(req);
       const isIncluded = first.included.includes(req.namespace);
       const isExcluded = first.excluded.includes(req.namespace);
-      if (isIncluded && isExcluded) push(uncertain, key, first.coordinate);
+      if (first.mode === 'unsupported' || !first.complete) push(uncertain, key, first.coordinate);
+      else if (isIncluded && isExcluded) push(uncertain, key, first.coordinate);
       else if (isExcluded) push(excluded, key, first.coordinate);
-      else if (first.mode === 'unsupported' || !first.complete)
-        push(uncertain, key, first.coordinate);
       else if (first.mode === 'include' && isIncluded) push(selected, key, first.coordinate);
       else if (first.mode === 'exclude' && isIncluded) push(selected, key, first.coordinate);
       else if (first.mode === 'exclude') push(uncertain, key, first.coordinate);
