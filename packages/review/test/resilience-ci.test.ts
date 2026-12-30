@@ -68,7 +68,7 @@ describe('ResilienceGuard CI evidence', () => {
     ).toBe('runtime_verified');
   });
 
-  it('keeps setup failures, interrupted runs, passing and unlinked failures from promotion', () => {
+  it('keeps setup failures, interrupted runs and passing checks from promotion', () => {
     const statuses = [
       ['setup_failed', 'test'],
       ['interrupted', 'test'],
@@ -87,16 +87,41 @@ describe('ResilienceGuard CI evidence', () => {
     const result = assessResilienceGuardCi({
       ...input,
       experiments: [{ ...experiment, checks }],
-      links: checks.map((item, index) => ({
+      links: checks.map((item) => ({
         experimentId: experiment.experimentId,
         checkId: item.checkId,
-        findingId: index === 5 ? finding.id : 'another-finding',
+        findingId: finding.id,
       })),
     });
     expect(result).toMatchObject({ evidenceLevel: 'static_tool', evidenceRefs: [] });
     expect(result.card).toMatch(/setup failure/i);
     expect(result.card).toMatch(/interrupted run/i);
     expect(result.card).toMatch(/passing check/i);
+    expect(result.summary).toBe(result.card);
+  });
+
+  it("doesn't attribute another finding's setup failure to a supported finding", () => {
+    const setupFailure = {
+      ...check,
+      checkId: 'check-setup-failure',
+      status: 'setup_failed' as const,
+      evidenceRef: 'ref-setup-failure',
+    };
+    const result = assessResilienceGuardCi({
+      ...input,
+      experiments: [{ ...experiment, checks: [check, setupFailure] }],
+      links: [
+        { experimentId: experiment.experimentId, checkId: check.checkId, findingId: finding.id },
+        {
+          experimentId: experiment.experimentId,
+          checkId: setupFailure.checkId,
+          findingId: 'another-finding',
+        },
+      ],
+    });
+
+    expect(result.evidenceLevel).toBe('test_reproduced');
+    expect(result.card).toBe('Matching CI evidence supports this finding.');
     expect(result.summary).toBe(result.card);
   });
 

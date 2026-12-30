@@ -104,11 +104,10 @@ export function assessResilienceGuardCi(input: unknown) {
     if (EVIDENCE_RANK[candidate] > EVIDENCE_RANK[evidenceLevel]) evidenceLevel = candidate;
   }
 
-  const checks = experiments.flatMap((experiment) => experiment.checks);
   const counts = {
-    setupFailures: checks.filter((check) => check.status === 'setup_failed').length,
-    interrupted: checks.filter((check) => check.status === 'interrupted').length,
-    passed: checks.filter((check) => check.status === 'passed').length,
+    setupFailures: mappedChecks.filter((check) => check.status === 'setup_failed').length,
+    interrupted: mappedChecks.filter((check) => check.status === 'interrupted').length,
+    passed: mappedChecks.filter((check) => check.status === 'passed').length,
   };
   const detail = [
     counts.setupFailures ? `${counts.setupFailures} setup failure(s)` : '',
@@ -118,7 +117,7 @@ export function assessResilienceGuardCi(input: unknown) {
   const statusDetail = detail.length ? ` ${detail.join(', ')} do not verify a reproduction.` : '';
   const message = !discoveryComplete
     ? `CI evidence availability is unknown because experiment discovery is incomplete.${statusDetail}`
-    : checks.length === 0
+    : experiments.every((experiment) => experiment.checks.length === 0)
       ? 'No CI evidence is available for this review.'
       : matched.length === 0
         ? `CI evidence is available, but none supports this finding.${statusDetail}`
