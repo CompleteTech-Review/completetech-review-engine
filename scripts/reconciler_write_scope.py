@@ -655,6 +655,33 @@ def evaluate_write_scope(
             operation,
         )
 
+    # Project mutations target these identities directly, so each must bind to
+    # exactly one observed issue in the designated repository. Issue-number
+    # uniqueness alone does not protect two different rows sharing a target.
+    target_field = {
+        "add-to-project": "node_id",
+        "field": "project_item_id",
+    }.get(kind)
+    if target_field is not None:
+        target_id = observed_issue.get(target_field)
+        if _is_nonempty_str(target_id):
+            target_claimants = [
+                obs_key
+                for obs_key, obs in observed_issues.items()
+                if isinstance(obs, dict)
+                and obs.get("org") == context["org"]
+                and obs.get("repo") == context["repo"]
+                and _is_positive_int(obs.get("number"))
+                and _is_nonempty_str(obs.get(target_field))
+                and obs.get(target_field) == target_id
+            ]
+            if len(target_claimants) > 1:
+                return _refuse(
+                    "ambiguous_project_target",
+                    f"observed {target_field} is bound to multiple issue keys",
+                    operation,
+                )
+
     refusal: ScopeDecision | None
     if kind == "labels":
         refusal = _validate_labels_op(operation, context, observed_issue)
