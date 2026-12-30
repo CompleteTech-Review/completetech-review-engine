@@ -10,6 +10,15 @@ rejected replacement leaves a valid ordinary comment intact. This includes failu
 reading the optional suggestion map, its lookup method or the candidate fields.
 An unprovable position stays in the summary.
 
+The worker's `previewAdmittedSuggestions` adapter is an internal, opt-in path into that
+composer. Its caller supplies review candidates and ranges plus the expected tenant, run,
+repository, pull request and head identities; it cannot supply snapshot files, blobs or
+diff text. The adapter obtains those fields only from `AdmittedCaptureReader`, checks the
+capture and document against the complete binding and review identity, then reads the
+admission again and requires an identical result before composing. An unavailable,
+revoked or changed admission fails closed. The adapter performs no writes and does not
+activate a worker path.
+
 For JavaScript and TypeScript extensions, TypeScript's in-memory transpilation diagnostics
 screen the prospective file for syntax errors. This is not type checking, execution, or
 proof of correctness. Plain text is accepted without a syntax check; other extensions are
