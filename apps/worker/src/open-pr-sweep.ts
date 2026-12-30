@@ -61,6 +61,22 @@ function continuation(next: unknown, seen: Set<string>): string | null {
   return next;
 }
 
+function snapshotPageRows<TRaw, TRow>(
+  rawRows: unknown,
+  own: (row: TRaw) => TRow,
+): (TRow | { error: true })[] {
+  if (!Array.isArray(rawRows)) throw new Error('Invalid page container');
+  const rows: (TRow | { error: true })[] = [];
+  for (let index = 0; index < rawRows.length; index++) {
+    try {
+      rows.push(own(rawRows[index] as TRaw));
+    } catch {
+      rows.push({ error: true });
+    }
+  }
+  return rows;
+}
+
 async function* installations(ports: OpenPrSweepPorts): AsyncGenerator<
   | {
       installation: SweepInstallation;
@@ -92,17 +108,22 @@ async function* installations(ports: OpenPrSweepPorts): AsyncGenerator<
   const installationCursors = new Set<string>();
   do {
     const page = await ports.installationPage(after);
-    const rows = page.installations.map((row) => ({
-      tenantId: row.tenantId,
-      installationId: row.installationId,
-    }));
+    const rawInstallations = page.installations;
     const next = continuation(page.next, installationCursors);
-    for (const row of rows) {
-      const installation = Object.freeze(row);
+    const rows = snapshotPageRows<SweepInstallation, SweepInstallation>(rawInstallations, (row) => {
+      const installation = Object.freeze({
+        tenantId: row.tenantId,
+        installationId: row.installationId,
+      });
       if (
         !isUnpaddedBinding(installation.tenantId) ||
         !isUnpaddedBinding(installation.installationId)
-      ) {
+      )
+        throw new Error('Invalid sweep binding');
+      return installation;
+    });
+    for (const installation of rows) {
+      if ('error' in installation) {
         yield { error: true };
         continue;
       }
@@ -112,14 +133,20 @@ async function* installations(ports: OpenPrSweepPorts): AsyncGenerator<
         do {
           const repositoryPage = await ports.repositoryPage(installation, repositoryAfter);
           const scope = repositoryPage.installationId;
-          const repositories = repositoryPage.repositories.map(
-            (repository) => repository.repositoryId,
-          );
+          const rawRepositories = repositoryPage.repositories;
           const repositoryNext = continuation(repositoryPage.next, repositoryCursors);
           if (scope !== installation.installationId)
             throw new Error('Inconsistent repository page');
+          const repositories = snapshotPageRows<{ readonly repositoryId: string }, string>(
+            rawRepositories,
+            (repository) => {
+              const repositoryId = repository.repositoryId;
+              if (!isUnpaddedBinding(repositoryId)) throw new Error('Invalid sweep binding');
+              return repositoryId;
+            },
+          );
           for (const repositoryId of repositories) {
-            if (!isUnpaddedBinding(repositoryId)) {
+            if (typeof repositoryId !== 'string') {
               yield { error: true };
               continue;
             }
@@ -160,13 +187,17 @@ async function* openHeads(
   do {
     const page = await ports.openHeadPage(installation, repositoryId, after);
     const scope = page.repositoryId;
-    const rows = page.heads.map((head) => ({
-      pullNumber: head.pullNumber,
-      headSha: head.headSha,
-    }));
+    const rawHeads = page.heads;
     const next = continuation(page.next, cursors);
     if (scope !== repositoryId) throw new Error('Inconsistent open-head page');
-    for (const row of rows) yield Object.freeze({ repositoryId, ...row });
+    const rows = snapshotPageRows<Omit<SweepHead, 'repositoryId'>, SweepHead>(rawHeads, (head) =>
+      Object.freeze({
+        repositoryId,
+        pullNumber: head.pullNumber,
+        headSha: head.headSha,
+      }),
+    );
+    for (const row of rows) yield row;
     after = next;
   } while (after !== null);
 }
