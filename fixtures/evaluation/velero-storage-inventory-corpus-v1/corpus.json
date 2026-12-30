@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "velero-storage-inventory-corpus-v1",
+  "cases": [
+    {
+      "id": "seeded-r17",
+      "revision": "r17",
+      "inventory": {
+        "revision": "r17",
+        "complete": true,
+        "locations": [{ "namespace": "team-b", "name": "archive", "defaultStatus": "not-default" }]
+      },
+      "schedules": [
+        {
+          "namespace": "team-a",
+          "name": "nightly",
+          "revision": "r17",
+          "paused": true,
+          "storageLocationName": "archive"
+        },
+        {
+          "namespace": "team-b",
+          "name": "nightly",
+          "revision": "r17",
+          "paused": false,
+          "storageLocationName": "archive"
+        }
+      ],
+      "expected": [
+        {
+          "schedule": { "namespace": "team-a", "name": "nightly" },
+          "status": "missing",
+          "paused": true,
+          "location": { "namespace": "team-a", "name": "archive" },
+          "reason": "location-not-in-complete-inventory"
+        },
+        {
+          "schedule": { "namespace": "team-b", "name": "nightly" },
+          "status": "observed",
+          "paused": false,
+          "location": { "namespace": "team-b", "name": "archive" }
+        }
+      ]
+    },
+    {
+      "id": "corrected-r18",
+      "revision": "r18",
+      "inventory": {
+        "revision": "r18",
+        "complete": true,
+        "locations": [
+          { "namespace": "team-a", "name": "archive", "defaultStatus": "not-default" },
+          { "namespace": "team-b", "name": "archive", "defaultStatus": "not-default" }
+        ]
+      },
+      "schedules": [
+        {
+          "namespace": "team-a",
+          "name": "nightly",
+          "revision": "r18",
+          "paused": true,
+          "storageLocationName": "archive"
+        },
+        {
+          "namespace": "team-b",
+          "name": "nightly",
+          "revision": "r18",
+          "paused": false,
+          "storageLocationName": "archive"
+        }
+      ],
+      "expected": [
+        {
+          "schedule": { "namespace": "team-a", "name": "nightly" },
+          "status": "observed",
+          "paused": true,
+          "location": { "namespace": "team-a", "name": "archive" }
+        },
+        {
+          "schedule": { "namespace": "team-b", "name": "nightly" },
+          "status": "observed",
+          "paused": false,
+          "location": { "namespace": "team-b", "name": "archive" }
+        }
+      ]
+    },
+    {
+      "id": "independent-clean-r31",
+      "revision": "r31",
+      "inventory": {
+        "revision": "r31",
+        "complete": true,
+        "locations": [{ "namespace": "ops", "name": "coldstore", "defaultStatus": "not-default" }]
+      },
+      "schedules": [
+        {
+          "namespace": "ops",
+          "name": "weekly",
+          "revision": "r31",
+          "paused": false,
+          "storageLocationName": "coldstore"
+        }
+      ],
+      "expected": [
+        {
+          "schedule": { "namespace": "ops", "name": "weekly" },
+          "status": "observed",
+          "paused": false,
+          "location": { "namespace": "ops", "name": "coldstore" }
+        }
+      ]
+    },
+    {
+      "id": "partial-discovery-r41",
+      "revision": "r41",
+      "inventory": {
+        "revision": "r41",
+        "complete": false,
+        "locations": [{ "namespace": "team-b", "name": "archive", "defaultStatus": "not-default" }]
+      },
+      "schedules": [
+        {
+          "namespace": "team-a",
+          "name": "nightly",
+          "revision": "r41",
+          "paused": true,
+          "storageLocationName": "archive"
+        }
+      ],
+      "expected": [
+        {
+          "schedule": { "namespace": "team-a", "name": "nightly" },
+          "status": "unknown",
+          "paused": true,
+          "location": { "namespace": "team-a", "name": "archive" },
+          "reason": "incomplete-inventory"
+        }
+      ],
+      "unscored": "partial discovery cannot confirm a missing binding"
+    },
+    {
+      "id": "inventory-unavailable-r42",
+      "revision": "r42",
+      "schedules": [
+        {
+          "namespace": "team-a",
+          "name": "nightly",
+          "revision": "r42",
+          "paused": false,
+          "storageLocationName": "archive"
+        }
+      ],
+      "expected": [
+        {
+          "schedule": { "namespace": "team-a", "name": "nightly" },
+          "status": "unknown",
+          "paused": false,
+          "location": { "namespace": "team-a", "name": "archive" },
+          "reason": "inventory-unavailable"
+        }
+      ],
+      "unscored": "no inventory cannot confirm a binding state"
+    },
+    {
+      "id": "revision-mismatch-r43",
+      "revision": "r43",
+      "inventory": { "revision": "r44", "complete": true, "locations": [] },
+      "schedules": [
+        {
+          "namespace": "team-a",
+          "name": "nightly",
+          "revision": "r43",
+          "paused": true,
+          "storageLocationName": "archive"
+        }
+      ],
+      "expected": [
+        {
+          "schedule": { "namespace": "team-a", "name": "nightly" },
+          "status": "unknown",
+          "paused": true,
+          "location": { "namespace": "team-a", "name": "archive" },
+          "reason": "revision-mismatch"
+        }
+      ],
+      "unscored": "inventory revision does not match the requested revision"
+    }
+  ]
+}
