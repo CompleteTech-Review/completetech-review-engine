@@ -83,6 +83,14 @@ export {
   type SpecTraceCiReport,
 } from './spectrace-ci.js';
 export {
+  correlateRequirementTraceLinks,
+  REQUIREMENT_TRACE_LINKS_VERSION,
+  type RequirementTraceTargetKind,
+  type RequirementTraceReference,
+  type RequirementTraceScenario,
+  type AuthorizedRequirementTraceTarget,
+} from './requirement-trace-links.js';
+export {
   assessArchUnitEvidence,
   type ArchUnitSnapshot,
   type ArchUnitAssessment,

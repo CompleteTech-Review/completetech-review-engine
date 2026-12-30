@@ -5,6 +5,27 @@ import {
 } from './shared-pr-context-artifact.js';
 import { observeSymbolFile, SymbolFileError } from './symbol-file-observer.js';
 
+const SHA256 = /^[0-9a-f]{64}$/;
+const REQUIREMENTS_UNKNOWN_KEYS = [
+  'formatVersion',
+  'status',
+  'tenantId',
+  'runId',
+  'snapshotId',
+  'headSha',
+] as const;
+const REQUIREMENTS_COMPLETE_KEYS = [
+  'formatVersion',
+  'status',
+  'tenantId',
+  'runId',
+  'snapshotId',
+  'headSha',
+  'sourceId',
+  'sourceDigest',
+  'items',
+] as const;
+
 /** This interface must be implemented by the admitted-capture reader, not request data. */
 export interface TrustedSharedContextReader {
   read(
@@ -16,12 +37,91 @@ export interface TrustedSharedContextReader {
   }>;
 }
 
+/** Optional server-composed loader for the v1 linked-requirements section. */
+export interface TrustedSharedContextRequirementsLoader {
+  load(
+    binding: Readonly<{
+      tenantId: string;
+      runId: string;
+      snapshotId: string;
+      headSha: string;
+    }>,
+    signal?: AbortSignal,
+  ): Promise<unknown>;
+}
+
+function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
+  const keys = Object.keys(value);
+  return keys.length === expected.length && keys.every((key) => expected.includes(key));
+}
+
+function isValidText(value: unknown, maxBytes: number): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim().length > 0 &&
+    Buffer.byteLength(value, 'utf8') <= maxBytes &&
+    !value.includes(String.fromCharCode(0)) &&
+    !/[\uD800-\uDFFF]/u.test(value)
+  );
+}
+
+function validateRequirementsSection(
+  raw: unknown,
+  expectedBinding: {
+    formatVersion: 1;
+    tenantId: string;
+    runId: string;
+    snapshotId: string;
+    headSha: string;
+  },
+) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('Shared context requirements section rejected');
+  }
+  const section = raw as Record<string, unknown>;
+  if (
+    section.formatVersion !== expectedBinding.formatVersion ||
+    section.tenantId !== expectedBinding.tenantId ||
+    section.runId !== expectedBinding.runId ||
+    section.snapshotId !== expectedBinding.snapshotId ||
+    section.headSha !== expectedBinding.headSha
+  ) {
+    throw new Error('Shared context requirements binding rejected');
+  }
+  if (section.status === 'unknown') {
+    if (!hasExactKeys(section, REQUIREMENTS_UNKNOWN_KEYS)) {
+      throw new Error('Shared context requirements section rejected');
+    }
+    return { ...expectedBinding, status: 'unknown' as const };
+  }
+  if (section.status !== 'complete' || !hasExactKeys(section, REQUIREMENTS_COMPLETE_KEYS)) {
+    throw new Error('Shared context requirements section rejected');
+  }
+  if (
+    !isValidText(section.sourceId, 256) ||
+    typeof section.sourceDigest !== 'string' ||
+    !SHA256.test(section.sourceDigest) ||
+    !Array.isArray(section.items) ||
+    section.items.length > 1000
+  ) {
+    throw new Error('Shared context requirements section rejected');
+  }
+  return {
+    ...expectedBinding,
+    status: 'complete' as const,
+    sourceId: section.sourceId,
+    sourceDigest: section.sourceDigest,
+    items: section.items,
+  };
+}
+
 /** Resolve a run's immutable context, rechecking capture authority on every use. */
 export async function consumeSharedPrContext(
   reader: TrustedSharedContextReader,
   repository: SharedPrContextArtifactRepository,
   request: { tenantId: string; runId: string; expectedHeadSha: string; budgetBytes: number },
   signal?: AbortSignal,
+  requirementsLoader?: TrustedSharedContextRequirementsLoader,
 ) {
   signal?.throwIfAborted();
   const admitted = await reader.read(
@@ -49,12 +149,27 @@ export async function consumeSharedPrContext(
         files: Array<{ filename: string; status: string; content: string | null }>;
       };
       const sectionBinding = {
-        formatVersion: 1,
+        formatVersion: 1 as const,
         tenantId: binding.tenantId,
         runId: binding.runId,
         snapshotId: binding.snapshotId,
         headSha: binding.headSha,
       };
+      const requirements = requirementsLoader
+        ? validateRequirementsSection(
+            await requirementsLoader.load(
+              Object.freeze({
+                tenantId: binding.tenantId,
+                runId: binding.runId,
+                snapshotId: binding.snapshotId,
+                headSha: binding.headSha,
+              }),
+              signal,
+            ),
+            sectionBinding,
+          )
+        : { ...sectionBinding, status: 'unknown' as const };
+      signal?.throwIfAborted();
       const items: Array<{
         id: string;
         file: string;
@@ -114,7 +229,7 @@ export async function consumeSharedPrContext(
             sourceDigest: capture.contentHash,
             items,
           },
-          requirements: { ...sectionBinding, status: 'unknown' },
+          requirements,
           evidence: { ...sectionBinding, status: 'unknown' },
         },
       };
