@@ -13,7 +13,7 @@ export interface OfflineLargePrSnapshot {
   }[];
 }
 
-/** A trusted full-review decision associated with one reviewed head. */
+/** A caller-supplied full-review decision for one head. It is synthetic input and authorizes nothing; see docs/architecture/large-pr-policy.md. */
 export interface OfflineLargePrFullReviewDecision {
   readonly headSha: string;
   readonly approved: boolean;

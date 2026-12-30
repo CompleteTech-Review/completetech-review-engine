@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { executeOfflineLargePrReview } from '../src/large-pr-offline.js';
 
@@ -11,6 +12,13 @@ const review = { tenantId: 'tenant', repository: 'org/repo', pullRequestNumber: 
 const decision = { headSha, approved: true };
 
 describe('offline large PR full-review trigger', () => {
+  it('documents that the caller-supplied decision carries no authority', async () => {
+    const source = await readFile(new URL('../src/large-pr-offline.ts', import.meta.url), 'utf8');
+    expect(source).toContain(
+      '/** A caller-supplied full-review decision for one head. It is synthetic input and authorizes nothing; see docs/architecture/large-pr-policy.md. */',
+    );
+  });
+
   it('keeps an oversized snapshot summary-only without an affirmative decision', async () => {
     const result = await executeOfflineLargePrReview(snapshot, review, 10);
     expect(result.mode).toBe('summary-only');
