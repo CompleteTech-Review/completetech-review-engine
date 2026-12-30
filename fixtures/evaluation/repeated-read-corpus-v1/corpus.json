@@ -1,0 +1,367 @@
+{
+  "version": 1,
+  "corpusId": "repeated-read-corpus-v1",
+  "description": "Caller-normalized before and after read-site inventories for offline evaluation of compareLoopQueryRowLimits.",
+  "cases": [
+    {
+      "id": "limit-removed-reused-site-name",
+      "description": "Removes a finite row limit from a repeated read in loadOrders while loadInvoices reuses the same siteIdentity unchanged.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-orders",
+            "siteIdentity": "list-query",
+            "functionName": "loadOrders",
+            "file": "src/orders.ts",
+            "line": 12,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 50 }
+          },
+          {
+            "functionIdentity": "fn-invoices",
+            "siteIdentity": "list-query",
+            "functionName": "loadInvoices",
+            "file": "src/invoices.ts",
+            "line": 20,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 50 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-orders",
+            "siteIdentity": "list-query",
+            "functionName": "loadOrders",
+            "file": "src/orders.ts",
+            "line": 18,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "unbounded" }
+          },
+          {
+            "functionIdentity": "fn-invoices",
+            "siteIdentity": "list-query",
+            "functionName": "loadInvoices",
+            "file": "src/invoices.ts",
+            "line": 20,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 50 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cap-increased-reused-site-name",
+      "description": "Raises a finite row cap in loadUsers while loadAudit reuses the same siteIdentity unchanged.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-users",
+            "siteIdentity": "list-query",
+            "functionName": "loadUsers",
+            "file": "src/users.ts",
+            "line": 30,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 100 }
+          },
+          {
+            "functionIdentity": "fn-audit",
+            "siteIdentity": "list-query",
+            "functionName": "loadAudit",
+            "file": "src/audit.ts",
+            "line": 14,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 100 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-users",
+            "siteIdentity": "list-query",
+            "functionName": "loadUsers",
+            "file": "src/users.ts",
+            "line": 32,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 500 }
+          },
+          {
+            "functionIdentity": "fn-audit",
+            "siteIdentity": "list-query",
+            "functionName": "loadAudit",
+            "file": "src/audit.ts",
+            "line": 14,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 100 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "moved-read-limit-removed",
+      "description": "Moves a repeated read to another file and line number while removing its finite row limit.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-batch",
+            "siteIdentity": "batch-fetch",
+            "functionName": "loadBatch",
+            "file": "src/legacy/batch.ts",
+            "line": 9,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 20 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-batch",
+            "siteIdentity": "batch-fetch",
+            "functionName": "loadBatch",
+            "file": "src/perf/batch.ts",
+            "line": 44,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "unbounded" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "decreased-limit-clean",
+      "description": "Tightens a finite row limit on a repeated read.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-reports",
+            "siteIdentity": "page-read",
+            "functionName": "loadReports",
+            "file": "src/reports.ts",
+            "line": 16,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 100 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-reports",
+            "siteIdentity": "page-read",
+            "functionName": "loadReports",
+            "file": "src/reports.ts",
+            "line": 16,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 25 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "no-longer-repeated-clean",
+      "description": "Changes a read from repeated to single so removing its row limit does not regress repeated reads.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-catalog",
+            "siteIdentity": "item-read",
+            "functionName": "loadCatalog",
+            "file": "src/catalog.ts",
+            "line": 22,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 10 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-catalog",
+            "siteIdentity": "item-read",
+            "functionName": "loadCatalog",
+            "file": "src/catalog.ts",
+            "line": 25,
+            "multiplicity": "single",
+            "effectiveLimit": { "kind": "unbounded" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-revision-clean",
+      "description": "Restores the finite row limit on loadOrders in a corrected revision while keeping loadInvoices unchanged.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-orders",
+            "siteIdentity": "list-query",
+            "functionName": "loadOrders",
+            "file": "src/orders.ts",
+            "line": 12,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 50 }
+          },
+          {
+            "functionIdentity": "fn-invoices",
+            "siteIdentity": "list-query",
+            "functionName": "loadInvoices",
+            "file": "src/invoices.ts",
+            "line": 20,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 50 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-orders",
+            "siteIdentity": "list-query",
+            "functionName": "loadOrders",
+            "file": "src/orders.ts",
+            "line": 18,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 50 }
+          },
+          {
+            "functionIdentity": "fn-invoices",
+            "siteIdentity": "list-query",
+            "functionName": "loadInvoices",
+            "file": "src/invoices.ts",
+            "line": 20,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 50 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "independent-clean-changes",
+      "description": "Contains unrelated clean edits: an unbounded single read and an unchanged repeated read.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-single",
+            "siteIdentity": "detail-read",
+            "functionName": "loadOne",
+            "file": "src/detail.ts",
+            "line": 7,
+            "multiplicity": "single",
+            "effectiveLimit": { "kind": "finite", "maxRows": 1 }
+          },
+          {
+            "functionIdentity": "fn-metrics",
+            "siteIdentity": "summary-read",
+            "functionName": "loadMetrics",
+            "file": "src/metrics.ts",
+            "line": 19,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 40 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-single",
+            "siteIdentity": "detail-read",
+            "functionName": "loadOne",
+            "file": "src/detail.ts",
+            "line": 9,
+            "multiplicity": "single",
+            "effectiveLimit": { "kind": "unbounded" }
+          },
+          {
+            "functionIdentity": "fn-metrics",
+            "siteIdentity": "summary-read",
+            "functionName": "loadMetrics",
+            "file": "src/metrics.ts",
+            "line": 21,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 40 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-before-inconclusive",
+      "description": "Before snapshot is incomplete, so comparison must return inconclusive.",
+      "before": {
+        "complete": false,
+        "sites": [
+          {
+            "functionIdentity": "fn-partial-a",
+            "siteIdentity": "scan",
+            "functionName": "scanA",
+            "file": "src/partial-a.ts",
+            "line": 5,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 10 }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-partial-a",
+            "siteIdentity": "scan",
+            "functionName": "scanA",
+            "file": "src/partial-a.ts",
+            "line": 5,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "unbounded" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-after-inconclusive",
+      "description": "After snapshot is incomplete, so comparison must return inconclusive.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-partial-b",
+            "siteIdentity": "scan",
+            "functionName": "scanB",
+            "file": "src/partial-b.ts",
+            "line": 8,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 10 }
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "sites": [
+          {
+            "functionIdentity": "fn-partial-b",
+            "siteIdentity": "scan",
+            "functionName": "scanB",
+            "file": "src/partial-b.ts",
+            "line": 8,
+            "multiplicity": "repeated",
+            "effectiveLimit": { "kind": "finite", "maxRows": 200 }
+          }
+        ]
+      }
+    }
+  ]
+}
