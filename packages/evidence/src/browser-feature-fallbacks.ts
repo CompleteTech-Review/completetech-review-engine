@@ -106,9 +106,11 @@ export function checkBrowserFeatureFallbacks(
   }
   if (requirementCount * Math.max(1, input.targets.length) > 10000) return invalid();
 
+  const targets = uniqueTargets(input.targets);
+  const targetCount = Math.max(1, targets.length);
   const primaryCheck = checkBrowserSupport({
     usages: input.usages,
-    targets: uniqueTargets(input.targets),
+    targets,
     ...(input.table === undefined ? {} : { table: input.table }),
   });
   const revisionMatches =
@@ -117,7 +119,6 @@ export function checkBrowserFeatureFallbacks(
 
   let primaryOffset = 0;
   const usages = input.usages.map((usage) => {
-    const targetCount = Math.max(1, input.targets.length);
     const primary = primaryCheck.diagnostics.slice(primaryOffset, primaryOffset + targetCount);
     primaryOffset += targetCount;
     const paths: BrowserFeatureFallbackPathResult[] = [];
@@ -125,11 +126,10 @@ export function checkBrowserFeatureFallbacks(
     for (const path of usage.fallbackPaths) {
       const checked = checkBrowserSupport({
         usages: path.requirements,
-        targets: uniqueTargets(input.targets),
+        targets,
         ...(input.table === undefined ? {} : { table: input.table }),
       });
       const diagnostics = checked.diagnostics;
-      const targets = uniqueTargets(input.targets);
       for (const target of targets.length ? targets : [null]) {
         const targetDiagnostics = diagnostics.filter(
           (item) =>
@@ -160,11 +160,10 @@ export function checkBrowserFeatureFallbacks(
     const supportedPaths = paths.filter((path) => path.status === 'supported');
     const incompatiblePaths = paths.filter((path) => path.status === 'incompatible');
     const unresolvedPaths = paths.filter((path) => path.status === 'unresolved');
-    const pathsByTargetCount = Math.max(1, uniqueTargets(input.targets).length);
     const everyPathIncompatible =
       usage.fallbackPaths.length > 0 &&
       Array.from({ length: usage.fallbackPaths.length }, (_, index) =>
-        paths.slice(index * pathsByTargetCount, (index + 1) * pathsByTargetCount),
+        paths.slice(index * targetCount, (index + 1) * targetCount),
       ).every(
         (perTarget) =>
           perTarget.length > 0 && perTarget.every((path) => path.status === 'incompatible'),

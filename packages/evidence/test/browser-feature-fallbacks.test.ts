@@ -128,6 +128,22 @@ describe('browser feature fallbacks', () => {
     expect(result.usages[0]?.everyPathIncompatible).toBe(false);
   });
 
+  it('keeps primary diagnostics with their usages when targets repeat', () => {
+    const result = run({
+      usages: [
+        { feature: 'css.primary', source: source('src/a.css', 1), fallbackPaths: [] },
+        { feature: 'css.base', source: source('src/b.css', 2), fallbackPaths: [] },
+      ],
+      targets: [alpha, alpha],
+      table,
+    });
+
+    expect(result.usages.map((usage) => usage.primary)).toMatchObject([
+      [{ feature: 'css.primary', source: source('src/a.css', 1), status: 'unsupported' }],
+      [{ feature: 'css.base', source: source('src/b.css', 2), status: 'supported' }],
+    ]);
+  });
+
   it('preserves primary risk and marks fallback support unresolved for a stale table revision', () => {
     const result = run({
       usages: [
