@@ -22,12 +22,17 @@ const specialistSchema = z.strictObject({
 });
 export type Specialist = z.infer<typeof specialistSchema>;
 
+const measuredResultSchema = z.strictObject({
+  evidence: z.array(z.string()),
+  costMicrousd: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+});
+
 /** Offline fixture runner; callers supply the already resolved required set and synthetic handler. */
 export async function runComprehensiveSmoke(
   input: unknown,
   applicable: Specialist[],
   mandatory: Specialist[],
-  handler: (specialist: Specialist) => Promise<string[]>,
+  handler: (specialist: Specialist) => Promise<unknown>,
 ) {
   const template = WorkflowDocumentSchema.parse(input);
   const start = template.nodes.find((n) => n.id === 'start');
@@ -100,9 +105,11 @@ export async function runComprehensiveSmoke(
       batch.map(async (agent) => {
         trace.push(`agent-${agent.agent}`);
         try {
-          const available = z
-            .array(z.string())
-            .parse(await handler({ ...agent, evidence: [...agent.evidence] }));
+          const pinnedCeiling = agent.maxCostMicrousd;
+          const result = await handler({ ...agent, evidence: [...agent.evidence] });
+          const measured = Array.isArray(result) ? null : measuredResultSchema.parse(result);
+          if (measured && measured.costMicrousd > pinnedCeiling) return 'failed' as const;
+          const available = measured ? measured.evidence : z.array(z.string()).parse(result);
           return agent.evidence.every((item) => available.includes(item))
             ? ('succeeded' as const)
             : ('failed' as const);
