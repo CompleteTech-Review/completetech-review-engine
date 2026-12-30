@@ -68,6 +68,15 @@ unsupported, not a passing conformance case. Registry conformance records must
 identify the exact tested profile and provenance rather than upgrading a protocol
 test into a live-provider result. #248, #856 and unmet #320/#321 outcomes stay open.
 
+The Anthropic and OpenAI registry conformance suites now verify this limitation
+at the registry boundary. Synthetic structured tool items and streamed tool items
+must produce failed probe records and leave the exact model revision unhealthy;
+ordinary calls remain denied until a passing text-only probe is recorded. These
+tests prove fail-closed handling and diagnostic normalization in the owned
+adapter/runtime composition. They do not add tool invocation, prove vendor
+behavior, activate either provider, or resolve the live verification, terms,
+retention, and availability decisions above.
+
 ## Consequences and rollback
 
 Implementation and protocol testing can proceed without fabricating external
