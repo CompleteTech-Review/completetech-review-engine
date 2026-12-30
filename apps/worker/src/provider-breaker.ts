@@ -37,52 +37,61 @@ function validText(value: unknown): value is string {
 export function decideProviderBreakerRetry(
   input: ProviderBreakerRetryInput,
 ): ProviderBreakerRetryDecision {
-  const { breaker } = input;
+  const retry = input.retry;
+  const breaker = input.breaker;
+  if (!breaker) {
+    throw new Error('Invalid provider breaker input');
+  }
+  const tenantId = breaker.tenantId;
+  const providerRevision = breaker.providerRevision;
+  const threshold = breaker.threshold;
+  const failures = breaker.failures;
   if (
-    !breaker ||
-    !validText(breaker.tenantId) ||
-    !validText(breaker.providerRevision) ||
-    !Number.isSafeInteger(breaker.threshold) ||
-    breaker.threshold < 1 ||
-    !Array.isArray(breaker.failures)
+    !validText(tenantId) ||
+    !validText(providerRevision) ||
+    !Number.isSafeInteger(threshold) ||
+    threshold < 1 ||
+    !Array.isArray(failures)
   ) {
     throw new Error('Invalid provider breaker input');
   }
 
-  const attempts = new Map<string, ConfirmedProviderFailure>();
+  const attempts = new Map<string, number>();
   let previousSequence = 0;
-  for (const failure of breaker.failures) {
+  for (const failure of failures) {
+    if (!failure) {
+      throw new Error('Invalid provider failure evidence');
+    }
+    const attemptId = failure.attemptId;
+    const failureTenantId = failure.tenantId;
+    const failureProviderRevision = failure.providerRevision;
+    const sequence = failure.sequence;
     if (
-      !failure ||
-      !validText(failure.attemptId) ||
-      failure.tenantId !== breaker.tenantId ||
-      failure.providerRevision !== breaker.providerRevision ||
-      !Number.isSafeInteger(failure.sequence) ||
-      failure.sequence < 1
+      !validText(attemptId) ||
+      failureTenantId !== tenantId ||
+      failureProviderRevision !== providerRevision ||
+      !Number.isSafeInteger(sequence) ||
+      sequence < 1
     ) {
       throw new Error('Invalid provider failure evidence');
     }
 
-    const previous = attempts.get(failure.attemptId);
-    if (previous) {
-      if (
-        previous.tenantId !== failure.tenantId ||
-        previous.providerRevision !== failure.providerRevision ||
-        previous.sequence !== failure.sequence
-      ) {
+    const previousSequenceForAttempt = attempts.get(attemptId);
+    if (previousSequenceForAttempt !== undefined) {
+      if (previousSequenceForAttempt !== sequence) {
         throw new Error('Conflicting provider failure evidence');
       }
       continue;
     }
-    if (failure.sequence <= previousSequence) {
+    if (sequence <= previousSequence) {
       throw new Error('Provider failure window is not ordered');
     }
-    previousSequence = failure.sequence;
-    attempts.set(failure.attemptId, failure);
+    previousSequence = sequence;
+    attempts.set(attemptId, sequence);
   }
 
-  const decision = decideStageRetry(input.retry);
-  if (decision.kind === 'retry' && attempts.size >= breaker.threshold) {
+  const decision = decideStageRetry(retry);
+  if (decision.kind === 'retry' && attempts.size >= threshold) {
     return { kind: 'breaker_open' };
   }
   return decision;
