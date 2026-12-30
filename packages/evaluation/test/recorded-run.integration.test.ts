@@ -145,10 +145,58 @@ describe.skipIf(!enabled)('recorded persistence with owned PostgreSQL', () => {
         runRecordedEvaluation({ ...request, runId: failedRun }, failingDatabase),
       ).rejects.toMatchObject({ reason: 'unavailable' });
       const pending = await fixture.postgres.admin.query(
-        `SELECT status FROM ${fixture.table('eval_runs')} WHERE tenant_id=$1 AND run_id=$2`,
+        `SELECT status,lease_epoch FROM ${fixture.table('eval_runs')} WHERE tenant_id=$1 AND run_id=$2`,
         [tenantId, failedRun],
       );
       expect(pending.rows[0]?.status).toBe('running');
+      expect(pending.rows[0]?.lease_epoch).toBe('1');
+      await expect(
+        runRecordedEvaluation({ ...request, runId: failedRun }, fixture.database),
+      ).rejects.toMatchObject({ reason: 'busy' });
+      await fixture.postgres.admin.query(
+        `UPDATE ${fixture.table('eval_runs')} SET lease_until=clock_timestamp()-interval '1 second' WHERE tenant_id=$1 AND run_id=$2 AND status='running'`,
+        [tenantId, failedRun],
+      );
+      const recovered = await runRecordedEvaluation(
+        { ...request, runId: failedRun },
+        fixture.database,
+      );
+      expect(recovered.outcome.status).toBe('completed');
+      expect(recovered.epoch).toBe('2');
+      expect(recovered.replayed).toBe(false);
+      await expect(
+        store.finish({
+          tenantId,
+          runId: failedRun,
+          epoch: pending.rows[0]!.lease_epoch,
+          outcome: recovered.outcome,
+          results: recovered.results,
+        }),
+      ).rejects.toMatchObject({ reason: 'stale_lease' });
+      const recoveredRetry = await runRecordedEvaluation(
+        { ...request, runId: failedRun },
+        fixture.database,
+      );
+      expect(recoveredRetry.replayed).toBe(true);
+      expect(recoveredRetry.evidenceDigest).toBe(recovered.evidenceDigest);
+      const recoveredRead = await store.read({ tenantId, runId: failedRun });
+      expect(recoveredRead?.evidenceDigest).toBe(recovered.evidenceDigest);
+      expect(await store.read({ tenantId: other, runId: failedRun })).toBeUndefined();
+      const recoveredResults = await fixture.postgres.admin.query(
+        `SELECT case_id FROM ${fixture.table('eval_results')} WHERE tenant_id=$1 AND run_id=$2 ORDER BY case_id`,
+        [tenantId, failedRun],
+      );
+      expect(recoveredResults.rows).toEqual([{ case_id: item.id }]);
+      const terminalBeforeTenantRead = await fixture.postgres.admin.query(
+        `SELECT status,lease_epoch,outcome,evidence_digest,completed_at FROM ${fixture.table('eval_runs')} WHERE tenant_id=$1 AND run_id=$2`,
+        [tenantId, failedRun],
+      );
+      await store.read({ tenantId: other, runId: failedRun });
+      const terminalAfterTenantRead = await fixture.postgres.admin.query(
+        `SELECT status,lease_epoch,outcome,evidence_digest,completed_at FROM ${fixture.table('eval_runs')} WHERE tenant_id=$1 AND run_id=$2`,
+        [tenantId, failedRun],
+      );
+      expect(terminalAfterTenantRead.rows).toEqual(terminalBeforeTenantRead.rows);
       const storedResults = await fixture.postgres.admin.query(
         `SELECT result FROM ${fixture.table('eval_results')} WHERE tenant_id=$1 AND run_id=$2`,
         [tenantId, runId],
