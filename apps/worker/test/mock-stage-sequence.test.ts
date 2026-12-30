@@ -117,6 +117,8 @@ describe('executeMockStageSequence', () => {
     stages.observed.mockReturnValue(lastStage.promise);
 
     const execution = executeMockStageSequence(input, 1_000, new AbortController().signal, true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stages.observed).toHaveBeenCalledTimes(1);
     vi.setSystemTime(11_001);
     lastStage.resolve(result());
     const actual = await execution;
@@ -133,6 +135,8 @@ describe('executeMockStageSequence', () => {
     stages.observed.mockReturnValue(lastStage.promise);
 
     const execution = executeMockStageSequence(input, 1_000, controller.signal, true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stages.observed).toHaveBeenCalledTimes(1);
     controller.abort();
     lastStage.resolve(result());
     const actual = await execution;
