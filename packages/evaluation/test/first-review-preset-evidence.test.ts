@@ -206,4 +206,55 @@ describe('first review preset evidence', () => {
       }),
     ).toThrow();
   });
+
+  it('rejects padded, blank, numeric and structured receipt IDs, including beside a valid retry', () => {
+    const r = receipt(7, [result('case')]);
+    const a = admission(r, r.results[0]!);
+    const valid = publication(a, 'valid-receipt', 120);
+    const invalidIds: unknown[] = [' padded ', '   ', 42, { id: 'receipt' }];
+
+    for (const receiptId of invalidIds) {
+      expect(() =>
+        firstReviewPresetEvidence({
+          receipts: [entry(r)],
+          admissions: [a],
+          publications: [valid, { ...valid, receiptId } as unknown as typeof valid],
+          asOfMs: 500,
+          deadlineMs: 100,
+        }),
+      ).toThrow('Invalid or unbound verified publication');
+    }
+  });
+
+  it('deduplicates exact retries, rejects conflicting retry times, and keeps case times independent', () => {
+    const r = receipt(8, [result('first'), result('second')]);
+    const [firstCase, secondCase] = r.results;
+    const firstAdmission = admission(r, firstCase!);
+    const secondAdmission = admission(r, secondCase!);
+    const firstRetry = publication(firstAdmission, 'same-receipt', 180);
+    const secondRetry = publication(secondAdmission, 'same-receipt', 160);
+    const report = firstReviewPresetEvidence({
+      receipts: [entry(r)],
+      admissions: [firstAdmission, secondAdmission],
+      publications: [
+        firstRetry,
+        firstRetry,
+        publication(firstAdmission, 'later-receipt', 220),
+        secondRetry,
+      ],
+      asOfMs: 500,
+      deadlineMs: 100,
+    });
+    expect(report.groups[0]?.firstReview.durationsMs).toEqual([60, 80]);
+
+    expect(() =>
+      firstReviewPresetEvidence({
+        receipts: [entry(r)],
+        admissions: [firstAdmission, secondAdmission],
+        publications: [firstRetry, { ...firstRetry, publishedAtMs: 181 }],
+        asOfMs: 500,
+        deadlineMs: 100,
+      }),
+    ).toThrow('Conflicting publication receipt');
+  });
 });
