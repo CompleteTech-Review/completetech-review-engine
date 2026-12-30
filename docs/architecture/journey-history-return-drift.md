@@ -1,0 +1,5 @@
+# Journey history return drift
+
+`compareJourneyHistoryReturnDrift` compares caller-normalized transition inventories and explicit return paths. Each path names its flow, a distinct entry identity, the originating state, the nested child state, and the back action. A finding is emitted only when the before inventory contains the exact child/back-action/origin return and the after inventory no longer does. This preserves origin identity when several paths share a child and action, and reports an alternate after destination when one is present.
+
+The comparison does not infer browser history, execute UI code, or decide whether caller supplied identities represent real user journeys. It ignores transitions unrelated to the declared round trips. Incomplete transition or path inventories produce an inconclusive result without delta findings. Inputs are bounded and deterministically ordered; evidence is capped at `model_inferred`. A complete result means only that the supplied inventories were compared successfully.
