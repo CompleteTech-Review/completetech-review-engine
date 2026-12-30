@@ -1,7 +1,7 @@
 /** Offline parity checks for ordinary ICU select branches in parsed FormatJS messages. */
 
 import {
-  compareFormatJsPlaceholders,
+  findUnsupportedFormatJsMessages,
   FORMATJS_PARITY_LIMITS,
   type FormatJsMessageObservation,
   type FormatJsSourceLocation,
@@ -233,7 +233,7 @@ export function compareIcuSelectBranchParity(
     input.requiredMessageIds.length > FORMATJS_PARITY_LIMITS.maxRequiredMessageIds
   )
     throw new Error('resource limit');
-  const placeholderValidation = compareFormatJsPlaceholders(input);
+  const unsupportedMessages = findUnsupportedFormatJsMessages(input);
   const source = validateInventory(input.source);
   const target = validateInventory(input.target);
   const diagnostics: IcuSelectBranchDiagnostic[] = [];
@@ -279,17 +279,15 @@ export function compareIcuSelectBranchParity(
       });
       continue;
     }
-    const unsupported = placeholderValidation.diagnostics.find(
-      (diagnostic) => diagnostic.messageId === id && diagnostic.code === 'unsupported-syntax',
-    );
-    if (unsupported) {
+    if (unsupportedMessages.has(id)) {
       inconclusive = true;
+      const reason = unsupportedMessages.get(id);
       add({
         code: 'unsupported-syntax',
         messageId: id,
         sourceLocation: s.location,
         targetLocation: t.location,
-        ...(unsupported.reason !== undefined ? { reason: unsupported.reason } : {}),
+        ...(reason !== undefined ? { reason } : {}),
       });
       continue;
     }

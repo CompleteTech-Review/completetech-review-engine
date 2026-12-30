@@ -34,6 +34,44 @@ const base = (
 });
 
 describe('ICU ordinary select branch parity', () => {
+  it('checks select branches when unrelated placeholder differences exceed the global diagnostic limit', () => {
+    const source = Array.from({ length: 11 }, (_, index) =>
+      obs(`message-${index}`, [
+        select([{ selector: 'other', arguments: [{ name: 'branchOnly', kind: 'argument' }] }]),
+        ...Array.from({ length: 999 }, (_, argument) => ({
+          name: `source-${argument}`,
+          kind: 'argument',
+        })),
+      ]),
+    );
+    const target = Array.from({ length: 11 }, (_, index) =>
+      obs(
+        `message-${index}`,
+        [
+          select([{ selector: 'other', arguments: [] }]),
+          ...Array.from({ length: 999 }, (_, argument) => ({
+            name: `target-${argument}`,
+            kind: 'argument',
+          })),
+        ],
+        'fr.json',
+      ),
+    );
+
+    const result = compareIcuSelectBranchParity({
+      targetLocale: 'fr-FR',
+      source,
+      target,
+      requiredMessageIds: source.map(({ id }) => id),
+      sourceComplete: true,
+      targetComplete: true,
+    });
+
+    expect(result.status).toBe('checked');
+    expect(result.diagnostics).toHaveLength(11);
+    expect(result.diagnostics.every(({ code }) => code === 'missing-branch-argument')).toBe(true);
+  });
+
   it('finds swapped branch arguments even when global argument sets match', () => {
     const result = compareIcuSelectBranchParity(
       base(
