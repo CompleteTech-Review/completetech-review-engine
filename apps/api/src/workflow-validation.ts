@@ -1,6 +1,8 @@
 import { WORKFLOW_NODE_TYPES, WorkflowDocumentSchema } from '@ctr/core';
 import type { FastifyInstance } from 'fastify';
 
+const GATE_NODE_TYPES = new Set(['budget', 'consensus', 'human']);
+
 export interface WorkflowTenantPolicySnapshot {
   readonly tenantId: string;
   readonly requiredGateTypes: readonly string[];
@@ -124,6 +126,32 @@ export function registerWorkflowValidation(
             });
         }
         if (result.success) {
+          const nodesById = new Map(result.data.nodes.map((node) => [node.id, node]));
+          for (const publisher of result.data.nodes) {
+            if (publisher.type !== 'publisher') continue;
+            const ancestors = new Set<string>();
+            const pending = [...publisher.dependsOn];
+            while (pending.length > 0) {
+              const id = pending.pop()!;
+              if (ancestors.has(id)) continue;
+              ancestors.add(id);
+              pending.push(...nodesById.get(id)!.dependsOn);
+            }
+            for (const type of policy.requiredGateTypes) {
+              const gatesOfType = result.data.nodes.filter((node) => node.type === type);
+              if (
+                GATE_NODE_TYPES.has(type) &&
+                gatesOfType.length > 0 &&
+                !gatesOfType.some((node) => ancestors.has(node.id))
+              ) {
+                errors.push({
+                  code: 'required_gate_not_before_publisher',
+                  path: ['nodes', String(result.data.nodes.indexOf(publisher)), 'dependsOn'],
+                  message: `Required ${type} gate is not an ancestor of publisher ${publisher.id}.`,
+                });
+              }
+            }
+          }
           for (const node of result.data.nodes) {
             const ceiling = policy.nodeCostCeilingsMicrousd[node.id];
             const declaredCost =

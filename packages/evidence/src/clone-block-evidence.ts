@@ -17,13 +17,13 @@ export interface ClonePair {
   readonly first: CloneBlock;
   readonly second: CloneBlock;
 }
-interface MatchedBlock extends CloneBlock {
+export interface MatchedCloneBlock extends CloneBlock {
   readonly overlapsChangedLines: boolean;
 }
-interface CloneDiagnostic {
+export interface CloneBlockDiagnostic {
   readonly code: 'duplicate-block';
-  readonly first: MatchedBlock;
-  readonly second: MatchedBlock;
+  readonly first: MatchedCloneBlock;
+  readonly second: MatchedCloneBlock;
 }
 export const CLONE_BLOCK_MAX_PAIRS = 2000;
 
@@ -68,7 +68,7 @@ export function correlateCloneBlocks(
   readonly source: 'model' | 'static_tool';
   readonly evidenceLevel: 'model_inferred' | 'static_tool';
   readonly tool: { readonly name: string; readonly version: string; readonly tier: 0 };
-  readonly diagnostics: readonly CloneDiagnostic[];
+  readonly diagnostics: readonly CloneBlockDiagnostic[];
 } {
   if (!Array.isArray(pairs)) throw new NormalizationError('invalid_input');
   const count = pairs.length;
@@ -80,7 +80,7 @@ export function correlateCloneBlocks(
     throw new NormalizationError('invalid_provenance');
   const tool = { name: provenance.toolName, version: provenance.toolVersion, tier: 0 as const };
   const index = indexChangedLines(changedFiles);
-  const unique = new Map<string, CloneDiagnostic>();
+  const unique = new Map<string, CloneBlockDiagnostic>();
   for (let i = 0; i < count; i++) {
     if (!Object.hasOwn(pairs, i)) throw new NormalizationError('invalid_input');
     const pair = pairs[i];
