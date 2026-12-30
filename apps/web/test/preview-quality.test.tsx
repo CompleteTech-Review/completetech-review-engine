@@ -38,6 +38,48 @@ describe('quality preview', () => {
     expect(html).not.toContain('Infinity');
   });
 
+  it('shows accessible per-agent series with separate attribution and ordered observations', () => {
+    const document = new JSDOM(html).window.document;
+    const tables = [...document.querySelectorAll('table')];
+    const securityV1 = tables.find((table) =>
+      table.caption?.textContent?.includes(
+        'Agent security-reviewer, Preset Standard, Provider Northstar, Model Atlas, Revision 1',
+      ),
+    );
+    const qualityV1 = tables.find((table) =>
+      table.caption?.textContent?.includes(
+        'Agent quality-reviewer, Preset Standard, Provider Northstar, Model Atlas, Revision 1',
+      ),
+    );
+    const incomplete = tables.find((table) =>
+      table.caption?.textContent?.includes('Preset Unavailable, Provider Unavailable'),
+    );
+
+    expect(document.querySelector('#agent-series')?.textContent).toBe('Per-agent precision series');
+    expect(securityV1).toBeDefined();
+    expect(qualityV1).toBeDefined();
+    expect(tables.some((table) => table.caption?.textContent?.includes('Revision 2'))).toBe(true);
+    expect(incomplete?.caption?.textContent).toContain('Model Atlas, Revision Unavailable');
+    expect(
+      [...(securityV1?.querySelectorAll('tbody tr') ?? [])].map(
+        (row) => row.querySelector('th')?.textContent,
+      ),
+    ).toEqual(['2026-02-01T00:00:00Z']);
+    expect(qualityV1?.textContent).toContain('2026-01-01T00:00:00Z');
+    expect(qualityV1?.textContent).toContain('2026-02-01T00:00:00Z');
+    expect(qualityV1?.textContent?.indexOf('2026-01-01')).toBeLessThan(
+      qualityV1?.textContent?.indexOf('2026-02-01') ?? -1,
+    );
+    expect(qualityV1?.querySelector('thead')?.textContent).toContain('Accepted');
+    expect(qualityV1?.querySelector('thead')?.textContent).toContain('Rejected');
+    expect(qualityV1?.querySelector('thead')?.textContent).toContain('Undetermined');
+    expect(
+      [
+        ...((securityV1?.querySelectorAll('tbody tr') ?? [])[0]?.querySelectorAll('th, td') ?? []),
+      ].map((cell) => cell.textContent),
+    ).toEqual(['2026-02-01T00:00:00Z', '0', '0', '2', 'Unavailable']);
+  });
+
   it('links each observation to its matching fictional results', () => {
     const document = new JSDOM(html).window.document;
     const reports: Record<string, string[]> = {
