@@ -30,6 +30,11 @@ sets top-level `status: 'inconclusive'`, emits `inventory-unknown`,
 removals, additions, or reuse claims that depend on the missing side.
 
 Each revision permits at most 1,000 unique enums and 10,000 total enum values.
+At most 10,000 `reused-enum-number` pair diagnostics are emitted per comparison;
+if another pair would exceed that limit, the result includes
+`reuse-diagnostics-truncated` for the affected enum and has
+`status: 'inconclusive'`. This bounds diagnostic expansion for large alias
+groups while making the omitted pairs explicit.
 Signed 32-bit integer values (`-2147483648..2147483647`) are supported and `-0`
 is normalized to `0`. Duplicate enum names, duplicate symbolic value names
 within an enum, sparse arrays, non-integer or out-of-range numbers, malformed

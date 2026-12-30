@@ -244,6 +244,30 @@ describe('protobuf enum delta', () => {
     ]);
   });
 
+  it('bounds reuse diagnostics and marks an oversized alias comparison inconclusive', () => {
+    const before = inventory([
+      protoEnum(
+        'acme.v1.Aliases',
+        Array.from({ length: 101 }, (_, i) => enumVal(`BEFORE_${i}`, 1)),
+      ),
+    ]);
+    const after = inventory([
+      protoEnum(
+        'acme.v1.Aliases',
+        Array.from({ length: 101 }, (_, i) => enumVal(`AFTER_${i}`, 1)),
+      ),
+    ]);
+
+    const result = diff(before, after);
+    expect(result.status).toBe('inconclusive');
+    expect(result.diagnostics.filter((d) => d.code === 'reused-enum-number')).toHaveLength(10_000);
+    expect(result.diagnostics.at(-1)).toEqual({
+      code: 'reuse-diagnostics-truncated',
+      fullName: 'acme.v1.Aliases',
+      evidenceLevel: 'static_tool',
+    });
+  });
+
   it('supports negative signed 32-bit enum values and normalizes -0 to 0', () => {
     const before = inventory([
       protoEnum('acme.v1.Offset', [

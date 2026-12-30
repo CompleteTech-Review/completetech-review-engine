@@ -63,6 +63,11 @@ export type ProtobufEnumDiagnostic =
       readonly side: 'before' | 'after';
       readonly source?: ProtobufSourceRef;
       readonly evidenceLevel: 'static_tool';
+    }
+  | {
+      readonly code: 'reuse-diagnostics-truncated';
+      readonly fullName: string;
+      readonly evidenceLevel: 'static_tool';
     };
 
 export interface ProtobufEnumValueAddition {
@@ -95,6 +100,7 @@ interface NormalizedEnumInventory {
 
 const MAX_ENUMS = 1000;
 const MAX_ENUM_VALUES = 10000;
+const MAX_REUSE_DIAGNOSTICS = 10000;
 const MIN_ENUM_NUMBER = -2147483648;
 const MAX_ENUM_NUMBER = 2147483647;
 
@@ -109,6 +115,7 @@ const DIAGNOSTIC_CODE_RANK: Record<ProtobufEnumDiagnostic['code'], number> = {
   'removed-enum-value': 3,
   'changed-enum-value-number': 4,
   'reused-enum-number': 5,
+  'reuse-diagnostics-truncated': 6,
 };
 
 const invalid = (): never => {
@@ -238,6 +245,8 @@ function diagnosticSortKey(d: ProtobufEnumDiagnostic): string {
       return `0|${d.side}`;
     case 'incomplete-enum':
       return `1|${d.fullName}|${DIAGNOSTIC_CODE_RANK[d.code]}|${d.side}`;
+    case 'reuse-diagnostics-truncated':
+      return `1|${d.fullName}|${DIAGNOSTIC_CODE_RANK[d.code]}`;
     case 'removed-enum-value':
       return `1|${d.fullName}|${DIAGNOSTIC_CODE_RANK[d.code]}|${d.valueName}|${d.number}`;
     case 'changed-enum-value-number':
@@ -294,6 +303,9 @@ export function diffProtobufEnums(input: {
   const diagnostics: ProtobufEnumDiagnostic[] = [];
   const additions: ProtobufEnumValueAddition[] = [];
   let inconclusive = false;
+  let reuseDiagnosticsTruncated = false;
+  let reuseDiagnosticCount = 0;
+  let reuseTruncatedAt = '';
 
   if (before.status !== 'complete') {
     inconclusive = true;
@@ -401,6 +413,12 @@ export function diffProtobufEnums(input: {
           (newForOld !== undefined && newForOld.number !== oldVal.number) ||
           (newForOld === undefined && afterComplete);
         if (vacated) {
+          if (reuseDiagnosticCount >= MAX_REUSE_DIAGNOSTICS) {
+            inconclusive = true;
+            reuseDiagnosticsTruncated = true;
+            reuseTruncatedAt = fullName;
+            break;
+          }
           diagnostics.push({
             code: 'reused-enum-number',
             fullName,
@@ -411,9 +429,20 @@ export function diffProtobufEnums(input: {
             ...(newVal.source ? { afterSource: newVal.source } : {}),
             evidenceLevel: 'static_tool',
           });
+          reuseDiagnosticCount++;
         }
       }
+      if (reuseDiagnosticsTruncated) break;
     }
+    if (reuseDiagnosticsTruncated) break;
+  }
+
+  if (reuseDiagnosticsTruncated) {
+    diagnostics.push({
+      code: 'reuse-diagnostics-truncated',
+      fullName: reuseTruncatedAt,
+      evidenceLevel: 'static_tool',
+    });
   }
 
   diagnostics.sort(compareDiagnostics);
