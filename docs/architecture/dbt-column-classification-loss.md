@@ -1,0 +1,9 @@
+# dbt column classification loss
+
+`compareDbtColumnClassificationLoss` compares two caller supplied, decoded dbt model inventories. Models match only by exact `uniqueId`, and columns match only by exact column name within that model. Classification identifiers are already normalized by the caller and are compared as sets; declaration order and repeated identifiers do not affect the result.
+
+Both inventories must declare complete coverage before the helper reports any removed assignment. An absent head model is not retained and produces no column loss. For retained models, a base column missing from head is reported as `column-missing`, with no classification identifiers disclosed. A retained column whose model metadata extraction is unavailable is reported as `metadata-unavailable`. An extracted empty classification list is known metadata and causes each base assignment to be reported as removed. Duplicate model or column coordinates and malformed or over-limit input are rejected.
+
+The helper returns only model IDs, column names, classification IDs and comparison status. It does not read SQL or data values, execute dbt, select or rank classifications, traverse lineage, or make governance decisions. Callers are responsible for supplying complete inventories, correctly normalized classification identifiers and trustworthy extraction state. The output is `model_inferred`: it describes supplied metadata and does not prove that tests, dbt, warehouse access or CI ran.
+
+Inputs are capped at 5,000 models per inventory, 20,000 columns and 20,000 classification declarations across both inventories. Model and classification IDs are limited to 512 characters and the supported identifier syntax; column names are limited to 512 characters. This is a bounded internal helper in `@ctr/evidence` and does not change package exports.
