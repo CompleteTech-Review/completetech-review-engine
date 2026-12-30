@@ -1,0 +1,89 @@
+{
+  "id": "translation-cycle-seeded",
+  "input": {
+    "keys": [
+      { "locale": "en", "namespace": "common", "keyPath": ["loop", "start"] },
+      { "locale": "en", "namespace": "checkout", "keyPath": ["loop", "middle"] },
+      { "locale": "en", "namespace": "common", "keyPath": ["self"] },
+      { "locale": "en", "namespace": "checkout", "keyPath": ["diamond", "root"] },
+      { "locale": "en", "namespace": "common", "keyPath": ["diamond", "left"] },
+      { "locale": "en", "namespace": "checkout", "keyPath": ["diamond", "right"] },
+      { "locale": "en", "namespace": "common", "keyPath": ["diamond", "end"] },
+      { "locale": "fr", "namespace": "common", "keyPath": ["loop", "start"] },
+      { "locale": "fr", "namespace": "checkout", "keyPath": ["loop", "middle"] },
+      { "locale": "fr", "namespace": "common", "keyPath": ["self"] },
+      { "locale": "fr", "namespace": "checkout", "keyPath": ["diamond", "root"] },
+      { "locale": "fr", "namespace": "common", "keyPath": ["diamond", "left"] },
+      { "locale": "fr", "namespace": "checkout", "keyPath": ["diamond", "right"] },
+      { "locale": "fr", "namespace": "common", "keyPath": ["diamond", "end"] }
+    ],
+    "edges": [
+      {
+        "from": { "locale": "en", "namespace": "common", "keyPath": ["loop", "start"] },
+        "to": { "locale": "en", "namespace": "checkout", "keyPath": ["loop", "middle"] }
+      },
+      {
+        "from": { "locale": "en", "namespace": "checkout", "keyPath": ["loop", "middle"] },
+        "to": { "locale": "en", "namespace": "common", "keyPath": ["loop", "start"] }
+      },
+      {
+        "from": { "locale": "en", "namespace": "common", "keyPath": ["self"] },
+        "to": { "locale": "en", "namespace": "common", "keyPath": ["self"] }
+      },
+      {
+        "from": { "locale": "en", "namespace": "checkout", "keyPath": ["diamond", "root"] },
+        "to": { "locale": "en", "namespace": "common", "keyPath": ["diamond", "left"] }
+      },
+      {
+        "from": { "locale": "en", "namespace": "checkout", "keyPath": ["diamond", "root"] },
+        "to": { "locale": "en", "namespace": "checkout", "keyPath": ["diamond", "right"] }
+      },
+      {
+        "from": { "locale": "en", "namespace": "common", "keyPath": ["diamond", "left"] },
+        "to": { "locale": "en", "namespace": "common", "keyPath": ["diamond", "end"] }
+      },
+      {
+        "from": { "locale": "en", "namespace": "checkout", "keyPath": ["diamond", "right"] },
+        "to": { "locale": "en", "namespace": "common", "keyPath": ["diamond", "end"] }
+      },
+      {
+        "from": { "locale": "fr", "namespace": "common", "keyPath": ["loop", "start"] },
+        "to": { "locale": "fr", "namespace": "checkout", "keyPath": ["loop", "middle"] }
+      },
+      {
+        "from": { "locale": "fr", "namespace": "checkout", "keyPath": ["loop", "middle"] },
+        "to": { "locale": "fr", "namespace": "common", "keyPath": ["diamond", "end"] }
+      },
+      {
+        "from": { "locale": "fr", "namespace": "common", "keyPath": ["self"] },
+        "to": { "locale": "fr", "namespace": "common", "keyPath": ["diamond", "end"] }
+      },
+      {
+        "from": { "locale": "fr", "namespace": "checkout", "keyPath": ["diamond", "root"] },
+        "to": { "locale": "fr", "namespace": "common", "keyPath": ["diamond", "left"] }
+      },
+      {
+        "from": { "locale": "fr", "namespace": "checkout", "keyPath": ["diamond", "root"] },
+        "to": { "locale": "fr", "namespace": "checkout", "keyPath": ["diamond", "right"] }
+      },
+      {
+        "from": { "locale": "fr", "namespace": "common", "keyPath": ["diamond", "left"] },
+        "to": { "locale": "fr", "namespace": "common", "keyPath": ["diamond", "end"] }
+      },
+      {
+        "from": { "locale": "fr", "namespace": "checkout", "keyPath": ["diamond", "right"] },
+        "to": { "locale": "fr", "namespace": "common", "keyPath": ["diamond", "end"] }
+      }
+    ],
+    "complete": true
+  },
+  "expected": [
+    {
+      "keys": [
+        { "locale": "en", "namespace": "checkout", "keyPath": ["loop", "middle"] },
+        { "locale": "en", "namespace": "common", "keyPath": ["loop", "start"] }
+      ]
+    },
+    { "keys": [{ "locale": "en", "namespace": "common", "keyPath": ["self"] }] }
+  ]
+}
