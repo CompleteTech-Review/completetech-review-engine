@@ -90,8 +90,13 @@ creation after admitted capture authorization and receives the frozen
 `{ tenantId, runId, snapshotId, headSha }` binding and `AbortSignal`. Returned
 sections must match `formatVersion: 1` and that exact binding; `complete`
 sections must provide a non-empty `sourceId` (at most 256 UTF-8 bytes), a
-lowercase SHA-256 `sourceDigest`, and valid `items` (at most 1000). The section
-is included in normal v1 byte budgeting and SHA-256 hashing. Malformed,
+lowercase SHA-256 `sourceDigest`, and valid `items` (at most 1000). Each item
+must have exactly `id` and `text`, a unique non-empty ID (at most 256 UTF-8
+bytes), and non-empty text (at most 16,384 UTF-8 bytes). Sparse arrays and
+unexpected item fields are rejected. The consumer copies each validated item
+before symbol observation, so later changes to the loader's objects or array
+cannot alter the first artifact. The section is included in normal v1 byte
+budgeting and SHA-256 hashing. Malformed,
 misbound, unavailable, cancelled, or over-budget loads fail before commit and
 leave the key absent rather than recording false completeness. Replay still
 reauthorizes the admitted capture and returns the exact committed bytes without
