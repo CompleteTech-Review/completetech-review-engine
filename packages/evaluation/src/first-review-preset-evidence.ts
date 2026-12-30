@@ -111,6 +111,7 @@ export function firstReviewPresetEvidence(
       run.receipt.configurationDigest !== a.configurationDigest ||
       run.cases.get(a.caseId) !== a.headDigest ||
       !safeTime(a.admittedAtMs) ||
+      a.admittedAtMs > input.asOfMs ||
       (a.failedAtMs !== null && (!safeTime(a.failedAtMs) || a.failedAtMs < a.admittedAtMs)) ||
       admissionsByKey.has(bindingKey)
     )
