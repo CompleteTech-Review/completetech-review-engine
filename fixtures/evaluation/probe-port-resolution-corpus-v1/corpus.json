@@ -1,0 +1,276 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "sibling-port-does-not-resolve",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/api.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "kind": "Pod",
+                "name": "api",
+                "namespace": "demo",
+                "containers": [
+                  {
+                    "name": "app",
+                    "ports": [],
+                    "readinessProbe": { "httpGet": { "port": "web" } }
+                  },
+                  { "name": "proxy", "ports": [{ "name": "web", "containerPort": 9090 }] }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "templatePath": "templates/api.yaml",
+          "documentIndex": 0,
+          "workloadKind": "Pod",
+          "workloadName": "api",
+          "container": "app",
+          "probeKind": "readiness",
+          "target": "web",
+          "status": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "corrected-own-container-port",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/api.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "kind": "Pod",
+                "name": "api",
+                "namespace": "demo",
+                "containers": [
+                  {
+                    "name": "app",
+                    "ports": [{ "name": "web", "containerPort": 8080 }],
+                    "readinessProbe": { "httpGet": { "port": "web" } }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "duplicate-port-name-ambiguous",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/worker.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "kind": "Deployment",
+                "name": "worker",
+                "containers": [
+                  {
+                    "name": "main",
+                    "ports": [
+                      { "name": "health", "containerPort": 8081 },
+                      { "name": "health", "containerPort": 8082 }
+                    ],
+                    "livenessProbe": { "tcpSocket": { "port": "health" } }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "templatePath": "templates/worker.yaml",
+          "documentIndex": 0,
+          "workloadKind": "Deployment",
+          "workloadName": "worker",
+          "container": "main",
+          "probeKind": "liveness",
+          "target": "health",
+          "status": "ambiguous"
+        }
+      ]
+    },
+    {
+      "id": "absent-port-inventory",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/legacy.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "kind": "Pod",
+                "name": "legacy",
+                "containers": [
+                  { "name": "app", "startupProbe": { "httpGet": { "port": "admin" } } }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "templatePath": "templates/legacy.yaml",
+          "documentIndex": 0,
+          "workloadKind": "Pod",
+          "workloadName": "legacy",
+          "container": "app",
+          "probeKind": "startup",
+          "target": "admin",
+          "status": "missing"
+        }
+      ]
+    },
+    {
+      "id": "explicit-empty-inventory",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/empty.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "kind": "Pod",
+                "name": "empty",
+                "containers": [
+                  {
+                    "name": "app",
+                    "ports": [],
+                    "readinessProbe": { "tcpSocket": { "port": "health" } }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "templatePath": "templates/empty.yaml",
+          "documentIndex": 0,
+          "workloadKind": "Pod",
+          "workloadName": "empty",
+          "container": "app",
+          "probeKind": "readiness",
+          "target": "health",
+          "status": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "probe-kind-and-document-identities",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/multi.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "kind": "Pod",
+                "name": "multi",
+                "containers": [
+                  {
+                    "name": "app",
+                    "ports": [],
+                    "readinessProbe": { "httpGet": { "port": "ready" } }
+                  }
+                ]
+              }
+            },
+            {
+              "documentIndex": 1,
+              "workload": {
+                "kind": "Pod",
+                "name": "multi",
+                "containers": [
+                  {
+                    "name": "app",
+                    "ports": [],
+                    "livenessProbe": { "tcpSocket": { "port": "live" } },
+                    "startupProbe": { "httpGet": { "port": "boot" } }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "templatePath": "templates/multi.yaml",
+          "documentIndex": 0,
+          "workloadKind": "Pod",
+          "workloadName": "multi",
+          "container": "app",
+          "probeKind": "readiness",
+          "target": "ready",
+          "status": "unknown"
+        },
+        {
+          "templatePath": "templates/multi.yaml",
+          "documentIndex": 1,
+          "workloadKind": "Pod",
+          "workloadName": "multi",
+          "container": "app",
+          "probeKind": "liveness",
+          "target": "live",
+          "status": "unknown"
+        },
+        {
+          "templatePath": "templates/multi.yaml",
+          "documentIndex": 1,
+          "workloadKind": "Pod",
+          "workloadName": "multi",
+          "container": "app",
+          "probeKind": "startup",
+          "target": "boot",
+          "status": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "failed-render-unavailable",
+      "completeness": "failed",
+      "templates": [
+        {
+          "path": "templates/broken.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "kind": "Pod",
+                "name": "broken",
+                "containers": [
+                  { "name": "app", "ports": [], "readinessProbe": { "httpGet": { "port": "web" } } }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "expected": [],
+      "unavailable": "failed"
+    }
+  ]
+}
