@@ -96,6 +96,87 @@ describe('ICU ordinary select branch parity', () => {
     ]);
   });
 
+  it('reports a select present on only one side without marking the comparison inconclusive', () => {
+    const source = obs('notice', [
+      select([
+        { selector: 'admin', arguments: [{ name: 'role', kind: 'argument' }] },
+        { selector: 'other', arguments: [{ name: 'name', kind: 'argument' }] },
+      ]),
+    ]);
+    const absent = compareIcuSelectBranchParity(base(source, obs('notice', [], 'fr.json')));
+    expect(absent).toMatchObject({ status: 'checked' });
+    expect(absent.diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'missing-select',
+        selectorPath: ['audience'],
+        sourceLocation: loc('en.json', 1),
+        targetLocation: loc('fr.json', 1),
+      }),
+    ]);
+
+    const added = compareIcuSelectBranchParity(base(obs('notice', []), source));
+    expect(added.status).toBe('checked');
+    expect(added.diagnostics.map((d) => [d.code, d.selectorPath])).toEqual([
+      ['added-select', ['audience']],
+    ]);
+
+    const renamed = compareIcuSelectBranchParity(
+      base(
+        source,
+        obs('notice', [
+          {
+            name: 'persona',
+            kind: 'select',
+            branches: [
+              { selector: 'admin', arguments: [{ name: 'role', kind: 'argument' }] },
+              { selector: 'other', arguments: [{ name: 'name', kind: 'argument' }] },
+            ],
+          },
+        ]),
+      ),
+    );
+    expect(renamed.status).toBe('checked');
+    expect(renamed.diagnostics.map((d) => [d.code, d.selectorPath])).toEqual([
+      ['missing-select', ['audience']],
+      ['added-select', ['persona']],
+    ]);
+  });
+
+  it('reports a select added inside a plural branch as a select mismatch', () => {
+    const nested = select([{ selector: 'other', arguments: [] }]);
+    const result = compareIcuSelectBranchParity(
+      base(
+        obs('notice', [
+          {
+            name: 'count',
+            kind: 'plural',
+            branches: [
+              { selector: 'few', arguments: [] },
+              { selector: 'other', arguments: [] },
+            ],
+          },
+        ]),
+        obs('notice', [
+          {
+            name: 'count',
+            kind: 'plural',
+            branches: [
+              { selector: 'few', arguments: [nested] },
+              { selector: 'other', arguments: [] },
+            ],
+          },
+        ]),
+      ),
+    );
+    expect(result.status).toBe('checked');
+    expect(result.diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'added-select',
+        selectorPath: ['count', 'few', 'audience'],
+      }),
+    ]);
+  });
+
   it('allows branch reordering and locale-specific plural categories', () => {
     const make = (order: string[], plural: string[]) =>
       obs('notice', [

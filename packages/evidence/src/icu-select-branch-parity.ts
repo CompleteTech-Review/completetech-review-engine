@@ -26,6 +26,8 @@ export type IcuSelectBranchDiagnosticCode =
   | 'syntax-unavailable'
   | 'unsupported-syntax'
   | 'ambiguous-select'
+  | 'missing-select'
+  | 'added-select'
   | 'missing-other-branch'
   | 'missing-select-branch'
   | 'added-select-branch'
@@ -259,7 +261,17 @@ export function compareIcuSelectBranchParity(
       const b = right[0]?.arg;
       const ab = a?.branches;
       const bb = b?.branches;
-      if (!a || !b || !ab || !bb) {
+      if (!a || !b) {
+        add({
+          code: a ? 'missing-select' : 'added-select',
+          messageId: id,
+          sourceLocation: s.location,
+          targetLocation: t.location,
+          selectorPath: path,
+        });
+        continue;
+      }
+      if (!ab || !bb) {
         inconclusive = true;
         add({
           code: 'unsupported-syntax',

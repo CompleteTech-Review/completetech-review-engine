@@ -22,6 +22,10 @@ ambiguous and produce `ambiguous-select` with an `inconclusive` result. Unsuppor
 or unavailable observations and absent messages in incomplete inventories are also
 inconclusive. Complete inventories report missing messages directly. Diagnostics
 are deterministic and include source and target locations but no message bodies.
+When a select exists at a path on only one side, the checker reports
+`missing-select` or `added-select` at that path and keeps the result checked. A
+select node whose branch data is unavailable is reported as unsupported syntax and
+makes the result inconclusive.
 
 The input contract and resource limits reuse `FORMATJS_PARITY_LIMITS`. Inputs are
 bounded parsed observations; no parser, translation service, CLDR lookup, or runtime
