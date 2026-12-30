@@ -180,6 +180,7 @@ describe.skipIf(!enabled)('developer mock usage on the real worker', () => {
     const firstReceipt = await store.run(requestFor(first), async () => outcome);
     const inspector = await fixture.postgres.admin.connect();
     await inspector.query(`SET search_path TO "${fixture.schema}"`);
+    let rollbacks = 0;
     try {
       const beforeReplay = await inspectMockLedger(inspector, first.runId);
       const replay = await store.run(requestFor(first), async () => {
@@ -188,9 +189,11 @@ describe.skipIf(!enabled)('developer mock usage on the real worker', () => {
       const secondReceipt = await store.run(requestFor(second), async () => outcome);
       await expect(
         store.run(requestFor(rolledBack), async () => {
+          rollbacks += 1;
           throw new Error('rollback before receipt');
         }),
-      ).rejects.toThrow('rollback before receipt');
+      ).rejects.toMatchObject({ reason: 'unavailable' });
+      expect(rollbacks).toBe(1);
 
       const firstRows = await inspectMockLedger(inspector, first.runId);
       const secondRows = await inspectMockLedger(inspector, second.runId);
