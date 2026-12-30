@@ -27,9 +27,11 @@ The guard imports `FIELD_TO_DESIRED` and `MIRROR_PREFIXES` from
   `taxonomy.milestones` (removals are refused).
 - `add-to-project`: requires matching `project_id` and `project_number` (and
   `project_title` if provided) against the trusted Project identity, plus a
-  matching observed `node_id`.
+  matching observed `node_id` that is uniquely bound among observed issues in
+  the designated repository.
 - `field`: requires matching trusted Project identity and observed
-  `project_item_id`, allows only the five fields in `FIELD_TO_DESIRED`
+  `project_item_id` that is uniquely bound among observed issues in the
+  designated repository, allows only the five fields in `FIELD_TO_DESIRED`
   (`Status`, `Readiness`, `Readiness Note`, `Priority`, `Level`), forbids `null`
   values, and checks single-select values against `taxonomy.fields`.
 
@@ -46,7 +48,8 @@ bounded `affected` identity dictionary (`key`, `org`, `repo`, `issue`,
 `project_id`, `project_number`, `project_item_id`, `kind`, `field`).
 
 Unknown operations, unexpected keys, unrelated fields (such as `Size`), unbound
-or ambiguous issues, mismatched organization/repository/Project/item targets,
+or ambiguous issue-number and Project-target bindings, mismatched
+organization/repository/Project/item targets,
 unknown manifest keys, and state or acceptance writes (`state`, `close`,
 `reopen`, `acceptance`, `approve`, `Claim Status`) are all refused.
 

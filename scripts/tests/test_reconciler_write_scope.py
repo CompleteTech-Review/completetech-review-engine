@@ -638,6 +638,153 @@ class ReconcilerWriteScopeTests(unittest.TestCase):
         self.assertFalse(decision.allowed)
         self.assertEqual(decision.reason_code, "ambiguous_issue_binding")
 
+    def test_project_operations_require_unique_target_bindings(self) -> None:
+        add_op = {
+            "key": "CTR-E01-F04-T04",
+            "org": "CompleteTech-Review",
+            "repo": "completetech-review",
+            "issue": 862,
+            "kind": "add-to-project",
+            "project_id": self.project.node_id,
+            "project_number": self.project.number,
+            "issue_node_id": "I_kwDOExample862",
+        }
+        field_op = {
+            "key": "CTR-E01-F04-T04",
+            "org": "CompleteTech-Review",
+            "repo": "completetech-review",
+            "issue": 862,
+            "kind": "field",
+            "project_id": self.project.node_id,
+            "project_number": self.project.number,
+            "project_item_id": "PVTI_lADOExample862",
+            "field": "Status",
+            "from": "Backlog",
+            "to": "Ready",
+        }
+
+        for kind, op, identity_field, shared_identity in (
+            ("add-to-project", add_op, "node_id", "I_kwDOExample862"),
+            ("field", field_op, "project_item_id", "PVTI_lADOExample862"),
+        ):
+            for reversed_order in (False, True):
+                with self.subTest(kind=kind, reversed_order=reversed_order):
+                    first = copy.deepcopy(self.observed["CTR-E01-F04-T04"])
+                    second = copy.deepcopy(self.observed["CTR-E01-F04-T05"])
+                    second[identity_field] = shared_identity
+                    entries = [
+                        ("CTR-E01-F04-T04", first),
+                        ("CTR-E01-F04-T05", second),
+                    ]
+                    if reversed_order:
+                        entries.reverse()
+                    observed = dict(entries)
+                    operation = dict(op)
+                    decision = evaluate_write_scope(
+                        self.manifest, self.project, observed, operation
+                    )
+                    self.assertFalse(decision.allowed)
+                    self.assertEqual(decision.reason_code, "ambiguous_project_target")
+                    self.assertIsNone(decision.operation)
+                    self.assertFalse(decision.to_audit_record()["allowed"])
+
+    def test_mixed_batch_refuses_shared_targets_and_allows_independent_targets(self) -> None:
+        self.manifest["items"].append(
+            {"key": "CTR-E01-F04-T06", "level": "Task", "milestone": "M1"}
+        )
+        observed = copy.deepcopy(self.observed)
+        observed["CTR-E01-F04-T05"]["node_id"] = "I_kwDOExample862"
+        observed["CTR-E01-F04-T05"]["project_item_id"] = "PVTI_lADOExample862"
+        observed["CTR-E01-F04-T05"]["labels"] = []
+        observed["CTR-E01-F04-T06"] = {
+            "org": "CompleteTech-Review",
+            "repo": "completetech-review",
+            "number": 864,
+            "node_id": "I_kwDOExample864",
+            "project_item_id": "PVTI_lADOExample864",
+            "labels": [],
+        }
+        operations = [
+            {
+                "key": "CTR-E01-F04-T06",
+                "org": "CompleteTech-Review",
+                "repo": "completetech-review",
+                "issue": 864,
+                "kind": "add-to-project",
+                "project_id": self.project.node_id,
+                "project_number": self.project.number,
+                "issue_node_id": "I_kwDOExample864",
+            },
+            {
+                "key": "CTR-E01-F04-T05",
+                "org": "CompleteTech-Review",
+                "repo": "completetech-review",
+                "issue": 863,
+                "kind": "field",
+                "project_id": self.project.node_id,
+                "project_number": self.project.number,
+                "project_item_id": "PVTI_lADOExample862",
+                "field": "Status",
+                "from": "Backlog", "to": "Ready",
+            },
+            {
+                "key": "CTR-E01-F04-T04",
+                "org": "CompleteTech-Review",
+                "repo": "completetech-review",
+                "issue": 862,
+                "kind": "field",
+                "project_id": self.project.node_id,
+                "project_number": self.project.number,
+                "project_item_id": "PVTI_lADOExample862",
+                "field": "Status",
+                "from": "Backlog", "to": "Ready",
+            },
+            {
+                "key": "CTR-E01-F04-T06",
+                "org": "CompleteTech-Review",
+                "repo": "completetech-review",
+                "issue": 864,
+                "kind": "field",
+                "project_id": self.project.node_id,
+                "project_number": self.project.number,
+                "project_item_id": "PVTI_lADOExample864",
+                "field": "Status",
+                "from": "Backlog", "to": "Ready",
+            },
+            {
+                "key": "CTR-E01-F04-T04",
+                "org": "CompleteTech-Review",
+                "repo": "completetech-review",
+                "issue": 862,
+                "kind": "milestone",
+                "from": None,
+                "to": "M1 MVP",
+            },
+            {
+                "key": "CTR-E01-F04-T05",
+                "org": "CompleteTech-Review",
+                "repo": "completetech-review",
+                "issue": 863,
+                "kind": "labels",
+                "add": ["status:ready"],
+                "remove": [],
+                "labels": ["status:ready"],
+            },
+        ]
+
+        result = filter_proposed_operations(
+            self.manifest, self.project, observed, operations
+        )
+        self.assertEqual(
+            [op["kind"] for op in result["allowed"]],
+            ["add-to-project", "field", "milestone", "labels"],
+        )
+        self.assertEqual(len(result["refused"]), 2)
+        self.assertEqual(
+            [record["reason_code"] for record in result["refused"]],
+            ["ambiguous_project_target", "ambiguous_project_target"],
+        )
+
     def test_reject_unknown_operation_and_state_or_acceptance_writes(self) -> None:
         for bad_kind in ("close", "reopen", "state", "acceptance", "approve"):
             with self.subTest(kind=bad_kind):
