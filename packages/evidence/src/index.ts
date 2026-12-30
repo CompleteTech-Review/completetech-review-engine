@@ -35,6 +35,7 @@ export {
   type CoverageOptions,
 } from './coverage.js';
 export { type ChangedFile, type ChangeMatch, type LineRange } from './changed-lines.js';
+export { correlateJscpdReportPairs } from './jscpd-report-pairs.js';
 export {
   normalizeToolJson,
   type ToolJsonFormat,
