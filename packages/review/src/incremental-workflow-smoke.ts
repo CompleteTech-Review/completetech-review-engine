@@ -84,17 +84,20 @@ export async function runIncrementalWorkflowSmoke(
         const verified: Verification[] = [];
         for (const request of plan.verifications) {
           const response = await handlers.verify({ ...request });
+          const findingId = response?.findingId;
+          const headSha = response?.headSha;
+          const responseStatus = response?.status;
           if (
             !response ||
-            response.findingId !== request.findingId ||
-            response.headSha !== request.headSha ||
-            (response.status !== 'open' && response.status !== 'closed')
+            findingId !== request.findingId ||
+            headSha !== request.headSha ||
+            (responseStatus !== 'open' && responseStatus !== 'closed')
           )
             throw new Error('Invalid verification response');
           verified.push({
-            findingId: request.findingId,
-            headSha: request.headSha,
-            status: response.status,
+            findingId,
+            headSha,
+            status: responseStatus,
           });
         }
         verifications = verified;
