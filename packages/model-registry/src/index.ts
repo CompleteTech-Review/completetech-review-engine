@@ -50,3 +50,14 @@ export {
 export { validateIndependentVotes } from './independence.js';
 export type { IndependentVoteSelection, IndependentVendorPair } from './independence.js';
 export { validateIndependentPools, type IndependentTierPool } from './independence.js';
+export {
+  validateProbeRequirementBatch,
+  type ProbeRequirementBatchInput,
+  type ProbeRequirementBatchResult,
+} from './probe-requirement-batch.js';
+export {
+  checkProbeRequirements,
+  type ProbeRequirementCapability,
+  type ProbeRequirementObservation,
+  type ProbeRequirementTarget,
+} from './probe-requirements.js';
