@@ -109,6 +109,12 @@ export {
 } from './archunit.js';
 export { evaluateFrontendCi } from './frontend-forge-ci.js';
 export {
+  normalizeFrontendJestReport,
+  associateFrontendJestTests,
+  type FrontendJestProvenance,
+  type FrontendJestAssociation,
+} from './frontend-jest-reports.js';
+export {
   assessRaceWatchEvidence,
   type RaceWatchLevel,
   type RaceWatchObservation,
