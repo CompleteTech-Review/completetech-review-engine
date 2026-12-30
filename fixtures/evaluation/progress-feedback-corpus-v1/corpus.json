@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "progress-feedback-corpus-v1",
+  "agentId": "journeywise",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic offline before and after inventories for pending UI progress feedback. No runtime UI inspection is performed.",
+  "cases": [
+    {
+      "id": "checkout-submit-last-indicator-removed",
+      "description": "The checkout submit spinner disappears while submit remains disabled.",
+      "before": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "checkout",
+            "stepId": "submit",
+            "source": { "path": "src/checkout/Submit.tsx", "line": 10 },
+            "loadingIndicators": ["spinner"],
+            "progressFeedback": [],
+            "disabledRepeatActions": ["submit"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "checkout",
+            "stepId": "submit",
+            "source": { "path": "src/checkout/Submit.tsx", "line": 14 },
+            "loadingIndicators": [],
+            "progressFeedback": [],
+            "disabledRepeatActions": ["submit"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "checkout-submit-last-indicator-removed",
+          "code": "lost-progress-feedback",
+          "flowId": "checkout",
+          "stepId": "submit",
+          "source": { "path": "src/checkout/Submit.tsx", "line": 14 }
+        }
+      ]
+    },
+    {
+      "id": "signup-submit-same-step-independent-flow",
+      "description": "The signup submit progress signal disappears; its step name also exists in checkout.",
+      "before": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "signup",
+            "stepId": "submit",
+            "source": { "path": "src/signup/Create.tsx", "line": 20 },
+            "loadingIndicators": [],
+            "progressFeedback": ["step-progress"],
+            "disabledRepeatActions": []
+          },
+          {
+            "flowId": "checkout",
+            "stepId": "submit",
+            "source": { "path": "src/checkout/Pay.tsx", "line": 8 },
+            "loadingIndicators": ["spinner"],
+            "progressFeedback": [],
+            "disabledRepeatActions": []
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "signup",
+            "stepId": "submit",
+            "source": { "path": "src/signup/Create.tsx", "line": 24 },
+            "loadingIndicators": [],
+            "progressFeedback": [],
+            "disabledRepeatActions": []
+          },
+          {
+            "flowId": "checkout",
+            "stepId": "submit",
+            "source": { "path": "src/checkout/Pay.tsx", "line": 8 },
+            "loadingIndicators": ["spinner"],
+            "progressFeedback": [],
+            "disabledRepeatActions": []
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "signup-submit-same-step-independent-flow",
+          "code": "lost-progress-feedback",
+          "flowId": "signup",
+          "stepId": "submit",
+          "source": { "path": "src/signup/Create.tsx", "line": 24 }
+        }
+      ]
+    },
+    {
+      "id": "spinner-replaced-by-visible-message",
+      "description": "A loading message replaces the spinner and keeps feedback visible.",
+      "before": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "billing",
+            "stepId": "save",
+            "source": { "path": "src/billing/Save.tsx", "line": 30 },
+            "loadingIndicators": ["spinner"],
+            "progressFeedback": [],
+            "disabledRepeatActions": ["save"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "billing",
+            "stepId": "save",
+            "source": { "path": "src/billing/Save.tsx", "line": 34 },
+            "loadingIndicators": ["loading-message"],
+            "progressFeedback": [],
+            "disabledRepeatActions": ["save"]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "repaired-head-preserves-visible-feedback",
+      "description": "A repaired head restores a visible progress bar for a previously unobserved state.",
+      "before": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "profile",
+            "stepId": "verify",
+            "source": { "path": "src/profile/Verify.tsx", "line": 12 },
+            "loadingIndicators": [],
+            "progressFeedback": [],
+            "disabledRepeatActions": []
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "profile",
+            "stepId": "verify",
+            "source": { "path": "src/profile/Verify.tsx", "line": 16 },
+            "loadingIndicators": [],
+            "progressFeedback": ["progress-bar"],
+            "disabledRepeatActions": []
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "repeat-action-change-is-separate",
+      "description": "The last progress signal disappears as retry becomes enabled while submit stays disabled.",
+      "before": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "settings",
+            "stepId": "update",
+            "source": { "path": "src/settings/Update.tsx", "line": 40 },
+            "loadingIndicators": [],
+            "progressFeedback": ["percentage"],
+            "disabledRepeatActions": ["retry", "submit"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "settings",
+            "stepId": "update",
+            "source": { "path": "src/settings/Update.tsx", "line": 47 },
+            "loadingIndicators": [],
+            "progressFeedback": [],
+            "disabledRepeatActions": ["submit"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "repeat-action-change-is-separate",
+          "code": "lost-progress-feedback",
+          "flowId": "settings",
+          "stepId": "update",
+          "source": { "path": "src/settings/Update.tsx", "line": 47 }
+        }
+      ]
+    },
+    {
+      "id": "unknown-dynamic-presentation",
+      "description": "The inventory cannot establish whether dynamic presentation still exposes feedback.",
+      "before": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "editor",
+            "stepId": "publish",
+            "source": { "path": "src/editor/Publish.tsx", "line": 5 },
+            "loadingIndicators": ["spinner"],
+            "progressFeedback": [],
+            "disabledRepeatActions": ["publish"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "editor",
+            "stepId": "publish",
+            "source": { "path": "src/editor/Publish.tsx", "line": 9 },
+            "dynamicPresentation": "unknown",
+            "loadingIndicators": [],
+            "progressFeedback": [],
+            "disabledRepeatActions": ["publish"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "unknown-dynamic-presentation",
+          "code": "inconclusive",
+          "reason": "unknown-dynamic-presentation",
+          "flowId": "editor",
+          "stepId": "publish",
+          "source": { "path": "src/editor/Publish.tsx", "line": 9 },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "partial-inventory",
+      "description": "A partial after inventory cannot support a complete loss assessment.",
+      "before": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "import",
+            "stepId": "process",
+            "source": { "path": "src/import/Process.tsx", "line": 2 },
+            "loadingIndicators": ["spinner"],
+            "progressFeedback": [],
+            "disabledRepeatActions": []
+          }
+        ]
+      },
+      "after": { "complete": false, "states": [] },
+      "expected": [
+        {
+          "caseId": "partial-inventory",
+          "code": "inconclusive",
+          "reason": "incomplete-inventory",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    }
+  ]
+}
