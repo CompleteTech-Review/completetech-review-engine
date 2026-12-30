@@ -14,8 +14,9 @@ corresponding branch compares its direct required argument names, so moving an
 argument between branches is reported even when the message-wide argument sets
 remain equal. `other` is required for each ordinary select. Nested selects are
 checked recursively with the full selector path. Plural and ordinal branch labels
-are traversed only to locate nested ordinary selects; their category rules remain
-with the CLDR checker.
+are traversed only to locate nested ordinary selects, and nested selects are
+compared only under category labels present on both sides. One-sided plural or
+ordinal categories are left to the CLDR checker, which owns their category rules.
 
 Repeated select nodes at the same path, or repeated branch labels, make pairing
 ambiguous and produce `ambiguous-select` with an `inconclusive` result. Unsupported

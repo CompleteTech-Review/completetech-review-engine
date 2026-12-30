@@ -177,6 +177,38 @@ describe('ICU ordinary select branch parity', () => {
     ]);
   });
 
+  it('compares nested selects only under plural categories shared by both sides', () => {
+    const nested = () =>
+      select([
+        { selector: 'admin', arguments: [] },
+        { selector: 'other', arguments: [] },
+      ]);
+    for (const kind of ['plural', 'selectordinal'] as const) {
+      const result = compareIcuSelectBranchParity(
+        base(
+          obs('notice', [
+            {
+              name: 'count',
+              kind,
+              branches: [
+                { selector: 'one', arguments: [nested()] },
+                { selector: 'other', arguments: [nested()] },
+              ],
+            },
+          ]),
+          obs('notice', [
+            {
+              name: 'count',
+              kind,
+              branches: [{ selector: 'other', arguments: [nested()] }],
+            },
+          ]),
+        ),
+      );
+      expect(result).toMatchObject({ status: 'checked', diagnostics: [] });
+    }
+  });
+
   it('allows branch reordering and locale-specific plural categories', () => {
     const make = (order: string[], plural: string[]) =>
       obs('notice', [

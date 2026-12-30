@@ -142,6 +142,72 @@ function collectSelects(args: readonly Arg[], prefix: readonly string[], out: Se
   }
 }
 
+function collectPairedSelects(
+  source: readonly Arg[],
+  target: readonly Arg[],
+  prefix: readonly string[],
+  sourceOut: SelectNode[],
+  targetOut: SelectNode[],
+): void {
+  const targetByName = new Map(target.map((arg) => [arg.name, arg]));
+  const sourceByName = new Map(source.map((arg) => [arg.name, arg]));
+  for (const sourceArg of source) {
+    const targetArg = targetByName.get(sourceArg.name);
+    if (!targetArg) {
+      collectSelects([sourceArg], prefix, sourceOut);
+      continue;
+    }
+    if (targetArg.kind !== sourceArg.kind) {
+      collectSelects([sourceArg], prefix, sourceOut);
+      collectSelects([targetArg], prefix, targetOut);
+      continue;
+    }
+    const path = [...prefix, sourceArg.name];
+    if (sourceArg.kind === 'select' && targetArg.kind === 'select') {
+      sourceOut.push({ arg: sourceArg, path });
+      targetOut.push({ arg: targetArg, path });
+      const targetBranches = new Map((targetArg.branches ?? []).map((b) => [b.selector, b]));
+      const sourceBranches = new Map((sourceArg.branches ?? []).map((b) => [b.selector, b]));
+      for (const branch of sourceArg.branches ?? []) {
+        const paired = targetBranches.get(branch.selector);
+        if (paired) {
+          collectPairedSelects(
+            branch.arguments,
+            paired.arguments,
+            [...path, branch.selector],
+            sourceOut,
+            targetOut,
+          );
+        } else collectSelects(branch.arguments, [...path, branch.selector], sourceOut);
+      }
+      for (const branch of targetArg.branches ?? [])
+        if (!sourceBranches.has(branch.selector))
+          collectSelects(branch.arguments, [...path, branch.selector], targetOut);
+    } else if (
+      (sourceArg.kind === 'plural' || sourceArg.kind === 'selectordinal') &&
+      (targetArg.kind === 'plural' || targetArg.kind === 'selectordinal')
+    ) {
+      const targetBranches = new Map((targetArg.branches ?? []).map((b) => [b.selector, b]));
+      for (const branch of sourceArg.branches ?? []) {
+        const paired = targetBranches.get(branch.selector);
+        if (paired)
+          collectPairedSelects(
+            branch.arguments,
+            paired.arguments,
+            [...path, branch.selector],
+            sourceOut,
+            targetOut,
+          );
+      }
+    } else {
+      collectSelects([sourceArg], prefix, sourceOut);
+      collectSelects([targetArg], prefix, targetOut);
+    }
+  }
+  for (const targetArg of target)
+    if (!sourceByName.has(targetArg.name)) collectSelects([targetArg], prefix, targetOut);
+}
+
 function directNames(branch: Branch): Set<string> {
   return new Set(branch.arguments.map((arg) => arg.name));
 }
@@ -229,8 +295,7 @@ export function compareIcuSelectBranchParity(
     }
     const ss: SelectNode[] = [];
     const ts: SelectNode[] = [];
-    collectSelects(s.arguments ?? [], [], ss);
-    collectSelects(t.arguments ?? [], [], ts);
+    collectPairedSelects(s.arguments ?? [], t.arguments ?? [], [], ss, ts);
     const group = (nodes: SelectNode[]) => {
       const m = new Map<string, SelectNode[]>();
       for (const node of nodes) {
