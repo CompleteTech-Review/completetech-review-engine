@@ -15,8 +15,24 @@ type Session = {
   name: string;
   current: string;
   approved?: { version: string; binding: string };
+  receipt?: Receipt;
   drafts: readonly Draft[];
 };
+
+type ReceiptIdentity = {
+  sessionId: string;
+  version: string;
+  binding: string;
+};
+
+type Receipt =
+  | (ReceiptIdentity & {
+      state: 'complete';
+      recordedObjects: number;
+      readyCount: number;
+      destination: string;
+    })
+  | (ReceiptIdentity & { state: 'partial' });
 
 const firstDraft: Draft = {
   version: '1',
@@ -39,6 +55,15 @@ const sessions: readonly Session[] = [
     name: 'Draft history',
     current: '2',
     approved: { version: '1', binding: 'example-binding-v1' },
+    receipt: {
+      sessionId: 'history',
+      version: '1',
+      binding: 'example-binding-v1',
+      state: 'complete',
+      recordedObjects: 3,
+      readyCount: 2,
+      destination: '/dashboard-preview/planning?session=history&version=1#requirements',
+    },
     drafts: [
       firstDraft,
       {
@@ -74,6 +99,50 @@ const sessions: readonly Session[] = [
     current: '1',
     drafts: [{ ...firstDraft, verifier: undefined }],
   },
+  {
+    id: 'partial',
+    name: 'Partial receipt',
+    current: '1',
+    drafts: [{ ...firstDraft, version: '1', binding: 'partial-binding-v1' }],
+    receipt: {
+      sessionId: 'partial',
+      version: '1',
+      binding: 'partial-binding-v1',
+      state: 'partial',
+    },
+  },
+  {
+    id: 'conflicting',
+    name: 'Conflicting receipt',
+    current: '1',
+    approved: { version: '1', binding: 'example-binding-v1' },
+    drafts: [firstDraft],
+    receipt: {
+      sessionId: 'history',
+      version: '1',
+      binding: 'example-binding-v1',
+      state: 'complete',
+      recordedObjects: 3,
+      readyCount: 2,
+      destination: '/dashboard-preview/planning?session=history&version=1#requirements',
+    },
+  },
+  {
+    id: 'stale',
+    name: 'Stale receipt',
+    current: '1',
+    approved: { version: '1', binding: 'example-binding-v1' },
+    drafts: [firstDraft],
+    receipt: {
+      sessionId: 'stale',
+      version: '1',
+      binding: 'older-example-binding',
+      state: 'complete',
+      recordedObjects: 7,
+      readyCount: 5,
+      destination: '/dashboard-preview/planning?session=stale&version=1#requirements',
+    },
+  },
 ];
 
 export function DraftHistory({
@@ -91,6 +160,15 @@ export function DraftHistory({
   );
   const isApproved = (draft: Draft) =>
     session?.approved?.version === draft.version && session.approved.binding === draft.binding;
+
+  const receipt = session?.receipt;
+  const receiptMatchesIdentity =
+    receipt !== undefined &&
+    !!selected &&
+    receipt.sessionId === session?.id &&
+    receipt.version === selected.version;
+  const receiptMatchesBinding =
+    receipt !== undefined && !!selected && receipt.binding === selected.binding;
 
   return (
     <>
@@ -113,7 +191,7 @@ export function DraftHistory({
       ) : (
         <>
           <h2>{session.name}</h2>
-          <p>Audience: example team · Write access: not checked · Receipt: none</p>
+          <p>Audience: example team · Write access: not checked · Read-only receipt preview</p>
           <p>
             Current draft: version {session.current} (
             {isApproved(session.drafts.find((draft) => draft.version === session.current)!)
@@ -185,6 +263,33 @@ export function DraftHistory({
                 </p>
               ) : (
                 <p>No verifier result recorded for this draft</p>
+              )}
+              <h3>Receipt preview</h3>
+              {!receipt ? (
+                <p>Receipt evidence unavailable for this draft.</p>
+              ) : receipt.state === 'partial' && receiptMatchesIdentity && receiptMatchesBinding ? (
+                <p>Partial progress recorded; no successful receipt is available.</p>
+              ) : !receiptMatchesIdentity ? (
+                <p>Receipt evidence conflicts with the selected session or version.</p>
+              ) : !receiptMatchesBinding ? (
+                <p>Receipt evidence is stale for this content binding.</p>
+              ) : !isApproved(selected) ? (
+                <p>Receipt evidence unavailable: the selected version is not approved.</p>
+              ) : receipt.state !== 'complete' ? (
+                <p>Partial progress recorded; no successful receipt is available.</p>
+              ) : (
+                <div>
+                  <p>Recorded receipt: complete</p>
+                  <p>
+                    {receipt.recordedObjects} recorded objects · {receipt.readyCount} ready
+                  </p>
+                  <Link
+                    href={receipt.destination}
+                    aria-label={`Open example project for version ${selected.version}`}
+                  >
+                    Open example project
+                  </Link>
+                </div>
               )}
             </article>
           )}
