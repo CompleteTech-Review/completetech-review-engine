@@ -26,3 +26,5 @@
 - [Planner issue form setup](planner-form-setup.md) shows how to add the three scope questions through a reviewed repository change.
 
 - [Customer support and status page readiness](support-readiness.md): owner decisions and launch evidence still needed for support and status.
+
+- [Provider outage replay test](provider-outage-replay.md): offline restart and retry evidence and its boundaries.
