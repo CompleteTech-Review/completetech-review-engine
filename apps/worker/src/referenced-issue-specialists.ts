@@ -87,6 +87,12 @@ export async function evaluateReferencedIssueSpecialists(input: ReferencedIssueR
   if (!Number.isSafeInteger(input.maxReadAgeMs) || input.maxReadAgeMs < 0)
     throw new Error('invalid Specialists read age bound');
 
+  const projectId = input.projectId;
+  const fieldId = input.fieldId;
+  const binding = { ...input.binding };
+  const maxReadAgeMs = input.maxReadAgeMs;
+  const explicitNow = input.now;
+
   const issues = new Set<number>();
   for (const group of [
     input.associations.referencedIssueNumbers,
@@ -100,15 +106,16 @@ export async function evaluateReferencedIssueSpecialists(input: ReferencedIssueR
     }
   }
 
-  const itemIds: string[] = [];
+  const issueItems: Array<{ issueNumber: number; itemId: string }> = [];
   const itemIdSet = new Set<string>();
   for (const issueNumber of issues) {
     const itemId = input.associations.itemByIssue.get(issueNumber);
     if (!validString(itemId) || itemIdSet.has(itemId))
       throw new Error('missing or ambiguous Project item association');
     itemIdSet.add(itemId);
-    itemIds.push(itemId);
+    issueItems.push({ issueNumber, itemId });
   }
+  const itemIds = issueItems.map(({ itemId }) => itemId);
 
   const mapping = new Map<string, string>();
   const specialistIds = new Set<string>();
@@ -126,24 +133,24 @@ export async function evaluateReferencedIssueSpecialists(input: ReferencedIssueR
   }
 
   const observation = await input.reader.readSpecialistsField({
-    projectId: input.projectId,
-    fieldId: input.fieldId,
+    projectId,
+    fieldId,
     itemIds,
   });
   if (
     !observation ||
-    observation.projectId !== input.projectId ||
-    observation.fieldId !== input.fieldId ||
+    observation.projectId !== projectId ||
+    observation.fieldId !== fieldId ||
     observation.complete !== true
   )
     throw new Error('incomplete or mismatched Specialists field observation');
   const observedAt = Date.parse(observation.observedAt);
-  const now = input.now ?? Date.now();
+  const now = explicitNow ?? Date.now();
   if (
     !Number.isFinite(observedAt) ||
     !Number.isFinite(now) ||
     observedAt > now ||
-    now - observedAt > input.maxReadAgeMs
+    now - observedAt > maxReadAgeMs
   )
     throw new Error('stale Specialists field observation');
   if (!Array.isArray(observation.items) || observation.items.length !== itemIdSet.size)
@@ -169,22 +176,19 @@ export async function evaluateReferencedIssueSpecialists(input: ReferencedIssueR
   if (observedByItem.size !== itemIdSet.size)
     throw new Error('incomplete Specialists item observations');
 
-  const issueObservations = [...issues]
-    .sort((a, b) => a - b)
-    .map((issueNumber) => {
-      const itemId = input.associations.itemByIssue.get(issueNumber)!;
-      const optionIds = observedByItem.get(itemId)!;
-      const resolved = optionIds.map((optionId) => {
-        const specialistId = mapping.get(optionId);
-        if (!specialistId) throw new Error(`unknown Specialists option ID: ${optionId}`);
-        return specialistId;
-      });
-      return { issueNumber, specialistIds: [...new Set(resolved)].sort() };
+  const issueObservations = issueItems.map(({ issueNumber, itemId }) => {
+    const optionIds = observedByItem.get(itemId)!;
+    const resolved = optionIds.map((optionId) => {
+      const specialistId = mapping.get(optionId);
+      if (!specialistId) throw new Error(`unknown Specialists option ID: ${optionId}`);
+      return specialistId;
     });
+    return { issueNumber, specialistIds: [...new Set(resolved)].sort() };
+  });
 
   return evaluateRoutingFloor({
     ...input.floor,
-    reviewScope: input.binding,
-    linkedIssueObservation: { scope: input.binding, issues: issueObservations },
+    reviewScope: binding,
+    linkedIssueObservation: { scope: binding, issues: issueObservations },
   });
 }
