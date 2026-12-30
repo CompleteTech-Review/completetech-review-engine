@@ -2,16 +2,53 @@ import { AgentStages, type AgentStagesData } from './agent-stages';
 import { FusionMemberCards, type FusionMemberRecordView } from './fusion-member-cards';
 import { ReviewOutcomes, reviewOutcomesFixture } from './review-outcomes';
 import { ReviewSummary } from './review-summary';
-import { StageGraph, type Stage } from './stage-graph';
+import { StageGraph } from './stage-graph';
+import { projectReviewStages } from './stage-projection';
+import type { WorkflowCompletionLedger, WorkflowDocument } from '@ctr/core';
 import styles from './stage-graph.module.css';
 
-const stages: Stage[] = [
-  { id: 'trigger', name: 'Trigger', dependsOn: [], status: 'completed' },
-  { id: 'security', name: 'Security', dependsOn: ['trigger'], status: 'running' },
-  { id: 'quality', name: 'Quality', dependsOn: ['trigger'], status: 'completed' },
-  { id: 'verify', name: 'Verify', dependsOn: ['security', 'quality'], status: 'blocked' },
-  { id: 'publish', name: 'Publish', dependsOn: ['verify'], status: 'pending' },
-];
+const workflow: WorkflowDocument = {
+  schemaVersion: 1,
+  key: 'fictional-review',
+  version: 1,
+  nodes: [
+    { id: 'trigger', type: 'trigger', dependsOn: [], config: { event: 'pull_request' } },
+    { id: 'security', type: 'routing', dependsOn: ['trigger'], config: { preset: 'standard' } },
+    { id: 'quality', type: 'routing', dependsOn: ['trigger'], config: { preset: 'standard' } },
+    {
+      id: 'verify',
+      type: 'consensus',
+      dependsOn: ['security', 'quality'],
+      config: { strategy: 'all' },
+    },
+    {
+      id: 'publish',
+      type: 'publisher',
+      dependsOn: ['verify'],
+      config: { channel: 'github', mode: 'dry_run', timeoutMs: 1000 },
+    },
+    { id: 'finish', type: 'finish', dependsOn: ['publish'], config: {} },
+  ],
+};
+const workflowDigest = 'c'.repeat(64);
+const ledger: WorkflowCompletionLedger = {
+  key: workflow.key,
+  version: workflow.version,
+  contentDigest: workflowDigest,
+  records: [
+    { nodeId: 'trigger', status: 'succeeded' },
+    { nodeId: 'security', status: 'failed' },
+  ],
+};
+const stageProjection = projectReviewStages(workflow, workflowDigest, ledger, [
+  {
+    nodeId: 'quality',
+    key: workflow.key,
+    version: workflow.version,
+    contentDigest: workflowDigest,
+    status: 'running',
+  },
+]);
 
 const agents: AgentStagesData[] = [
   {
@@ -65,7 +102,7 @@ export default function ReviewPage() {
       <h1>Pull request review preview</h1>
       <p>Example data only. This preview does not connect to GitHub or represent your access.</p>
       <ReviewSummary />
-      <StageGraph stages={stages} />
+      <StageGraph stages={stageProjection.stages} available={stageProjection.available} />
       <section aria-label="Agent timelines">
         <h2>Agent timelines</h2>
         {agents.map((agent) => (
