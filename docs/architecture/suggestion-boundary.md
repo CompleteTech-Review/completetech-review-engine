@@ -5,10 +5,18 @@ The dry-run review composer accepts explicit replacement candidates by finding o
 comment range. The diff resolver requires the repository, pull request and head labels to
 match the review, validates blob hashes and diff lines, and requires the entire range to
 lie in one hunk. The composer compares the expected whole lines with the content retained
-by that validation and screens the replacement before rendering suggestion markup. A
-rejected replacement leaves a valid ordinary comment intact. This includes failures
-reading the optional suggestion map, its lookup method or the candidate fields.
-An unprovable position stays in the summary.
+by that validation, validates each candidate individually, and then screens the selected
+inline suggestions per file as a set. Overlapping ranges (identical or partial) in the
+same file are omitted conservatively, and non-overlapping edits for the same file are
+applied together from bottom to top against the retained snapshot content and re-checked
+with the existing syntax rules. If the combined prospective file fails syntax screening,
+the conflicting suggestion markup is omitted while ordinary comments, noise ranking,
+counts, and unrelated files remain intact. Unselected findings beyond the noise budget
+do not interfere with selected suggestions. Optional candidate accessors (`suggestions`,
+`get`, `expected`, and `replacement`) are read once per call or selected occurrence and
+their captured values are reused. A rejected replacement leaves a valid ordinary comment
+intact. This includes failures reading the optional suggestion map, its lookup method or
+the candidate fields. An unprovable position stays in the summary.
 
 The worker's `previewAdmittedSuggestions` adapter is an internal, opt-in path into that
 composer. Its caller supplies review candidates and ranges plus the expected tenant, run,

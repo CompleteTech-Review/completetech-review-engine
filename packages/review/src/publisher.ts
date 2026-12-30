@@ -169,21 +169,90 @@ interface BudgetedFindings {
   readonly budget: NoiseBudget;
 }
 
-function renderSuggestion(
+interface PreparedSuggestion {
+  readonly index: number;
+  readonly path: string;
+  readonly first: number;
+  readonly end: number;
+  readonly replacement: string;
+  readonly lines: readonly string[];
+  readonly hasFinalNewline: boolean;
+}
+
+function hasValidSuggestionSyntax(path: string, proposed: string): boolean {
+  // Parse a prospective file in memory. The snapshot and worktree are read-only inputs.
+  const isScript = /\.(?:[cm]?[jt]s|[jt]sx)$/u.test(path);
+  const isJson = path.endsWith('.json');
+  if (isScript || isJson) {
+    try {
+      if (isScript) {
+        const diagnostics = ts.transpileModule(proposed, {
+          fileName: path,
+          compilerOptions: { jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ESNext },
+          reportDiagnostics: true,
+        }).diagnostics;
+        if (
+          diagnostics?.some((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)
+        ) {
+          return false;
+        }
+      } else {
+        JSON.parse(proposed);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return path.endsWith('.txt');
+}
+
+function applySuggestionEdits(
+  lines: readonly string[],
+  hasFinalNewline: boolean,
+  edits: readonly PreparedSuggestion[],
+): string {
+  const proposedLines = [...lines];
+  const sorted = [...edits].sort((left, right) => right.first - left.first);
+  for (const edit of sorted) {
+    proposedLines.splice(
+      edit.first,
+      edit.end - edit.first,
+      ...(edit.replacement === '' ? [] : edit.replacement.split('\n')),
+    );
+  }
+  if (hasFinalNewline && proposedLines.length > 0) proposedLines.push('');
+  return proposedLines.join('\n');
+}
+
+function readSuggestionGetter(
   context: DiffPositionContext | undefined,
+): ((index: number) => Suggestion | undefined) | undefined {
+  try {
+    const suggestions = context?.suggestions;
+    if (!suggestions) return undefined;
+    const get = suggestions.get;
+    return typeof get === 'function' ? get.bind(suggestions) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function prepareSuggestion(
+  getCandidate: (index: number) => Suggestion | undefined,
   index: number,
   position: DiffPosition,
   contentFor: (path: string) => string | null,
-): string {
-  if (position.side !== 'RIGHT') return '';
+): PreparedSuggestion | null {
+  if (position.side !== 'RIGHT') return null;
   let expected: string;
   let replacement: string;
   try {
-    const candidate = context?.suggestions?.get(index);
-    if (!candidate) return '';
+    const candidate = getCandidate(index);
+    if (!candidate) return null;
     ({ expected, replacement } = candidate);
   } catch {
-    return '';
+    return null;
   }
   if (
     typeof expected !== 'string' ||
@@ -195,52 +264,97 @@ function renderSuggestion(
     /\p{Cc}/u.test(replacement.replaceAll('\n', '')) ||
     sanitizePublishedText(replacement, { maxLength: 4096 }) !== replacement
   ) {
-    return '';
+    return null;
   }
 
   const content = contentFor(position.path);
-  if (typeof content !== 'string' || content.includes('\r')) return '';
+  if (typeof content !== 'string' || content.includes('\r')) return null;
 
   const lines = content.split('\n');
   const hasFinalNewline = content.endsWith('\n');
   if (hasFinalNewline) lines.pop();
   const first = (position.start_line ?? position.line) - 1;
-  if (lines.slice(first, position.line).join('\n') !== expected) return '';
+  const end = position.line;
+  if (lines.slice(first, end).join('\n') !== expected) return null;
 
-  // Parse a prospective file in memory. The snapshot and worktree are read-only inputs.
-  const isScript = /\.(?:[cm]?[jt]s|[jt]sx)$/u.test(position.path);
-  const isJson = position.path.endsWith('.json');
-  if (isScript || isJson) {
-    const proposedLines = [
-      ...lines.slice(0, first),
-      ...(replacement === '' ? [] : replacement.split('\n')),
-      ...lines.slice(position.line),
-    ];
-    if (hasFinalNewline && proposedLines.length > 0) proposedLines.push('');
-    const proposed = proposedLines.join('\n');
-    try {
-      if (isScript) {
-        const diagnostics = ts.transpileModule(proposed, {
-          fileName: position.path,
-          compilerOptions: { jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ESNext },
-          reportDiagnostics: true,
-        }).diagnostics;
-        if (
-          diagnostics?.some((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)
-        ) {
-          return '';
-        }
-      } else {
-        JSON.parse(proposed);
-      }
-    } catch {
-      return '';
-    }
-  } else if (!position.path.endsWith('.txt')) {
-    return '';
+  const prepared: PreparedSuggestion = {
+    index,
+    path: position.path,
+    first,
+    end,
+    replacement,
+    lines,
+    hasFinalNewline,
+  };
+  if (
+    !hasValidSuggestionSyntax(
+      position.path,
+      applySuggestionEdits(lines, hasFinalNewline, [prepared]),
+    )
+  ) {
+    return null;
   }
 
+  return prepared;
+}
+
+function formatSuggestion(replacement: string): string {
   return '\n\n```suggestion\n' + (replacement === '' ? '' : replacement + '\n') + '```';
+}
+
+function renderSuggestions(
+  selected: readonly { readonly index: number; readonly position: DiffPosition | null }[],
+  context: DiffPositionContext | undefined,
+  contentFor: (path: string) => string | null,
+): Map<number, string> {
+  const rendered = new Map<number, string>();
+  if (!selected.some(({ position }) => position?.side === 'RIGHT')) return rendered;
+  const getCandidate = readSuggestionGetter(context);
+  if (!getCandidate) return rendered;
+
+  const byFile = new Map<string, PreparedSuggestion[]>();
+  for (const { index, position } of selected) {
+    if (!position) continue;
+    const prepared = prepareSuggestion(getCandidate, index, position, contentFor);
+    if (!prepared) continue;
+    const group = byFile.get(prepared.path);
+    if (group) {
+      group.push(prepared);
+    } else {
+      byFile.set(prepared.path, [prepared]);
+    }
+  }
+
+  for (const [path, edits] of byFile) {
+    const overlapping = new Set<number>();
+    for (let leftIndex = 0; leftIndex < edits.length; leftIndex++) {
+      for (let rightIndex = leftIndex + 1; rightIndex < edits.length; rightIndex++) {
+        const left = edits[leftIndex]!;
+        const right = edits[rightIndex]!;
+        if (left.first < right.end && right.first < left.end) {
+          overlapping.add(left.index);
+          overlapping.add(right.index);
+        }
+      }
+    }
+
+    const nonOverlapping = edits.filter((edit) => !overlapping.has(edit.index));
+    if (nonOverlapping.length === 0) continue;
+
+    if (nonOverlapping.length > 1) {
+      const sample = nonOverlapping[0]!;
+      const combined = applySuggestionEdits(sample.lines, sample.hasFinalNewline, nonOverlapping);
+      if (!hasValidSuggestionSyntax(path, combined)) {
+        continue;
+      }
+    }
+
+    for (const edit of nonOverlapping) {
+      rendered.set(edit.index, formatSuggestion(edit.replacement));
+    }
+  }
+
+  return rendered;
 }
 
 function snapshotFindings(findings: readonly Finding[]): Finding[] {
@@ -445,10 +559,11 @@ function selectNoiseBudget(
   ).slice(0, maxInlineComments);
   const selectedIndexes = new Set(selected.map(({ index }) => index));
   const fingerprints = selected.map(({ finding }) => finding.fingerprint);
+  const suggestions = renderSuggestions(selected, context, resolve.contentFor);
   const inline = selected.map(({ finding, index, position }) => {
     const title = sanitizePublishedText(finding.title, { maxLength: 500 });
     const text = sanitizePublishedText(finding.body);
-    const suffix = renderSuggestion(context, index, position!, resolve.contentFor);
+    const suffix = suggestions.get(index) ?? '';
     return {
       finding,
       comment: {
