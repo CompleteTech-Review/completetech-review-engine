@@ -1,0 +1,266 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "restic-source-corpus-v1",
+  "agentId": "recovery-guard",
+  "checkerVersion": "1.0.0",
+  "scope": "Fictional caller-normalized required host paths and restic job inventories; configuration evidence only, with no filesystem traversal, backup commands, or recovery claims.",
+  "cases": [
+    {
+      "id": "new-exclusion",
+      "description": "An enabled head job newly excludes a required path previously covered by the same job.",
+      "input": {
+        "requiredSources": [{ "hostId": "host-a", "path": "/srv/payments" }],
+        "base": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-a",
+              "jobId": "nightly",
+              "status": "enabled",
+              "includes": ["/srv"],
+              "excludes": []
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-a",
+              "jobId": "nightly",
+              "status": "enabled",
+              "includes": ["/srv"],
+              "excludes": [{ "kind": "literal", "path": "/srv/payments" }]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "hostId": "host-a",
+          "path": "/srv/payments",
+          "kind": "newly-excluded",
+          "baseCoveringJobs": ["host-a/nightly"],
+          "headCoveringJobs": [],
+          "headExcludedJobs": ["host-a/nightly"],
+          "headDisabledJobs": [],
+          "headUnknownJobs": [],
+          "headConflictingJobs": [],
+          "uncertaintyReasons": []
+        }
+      ]
+    },
+    {
+      "id": "last-covering-job-disabled",
+      "description": "The only previously covering job is disabled in a complete head inventory.",
+      "input": {
+        "requiredSources": [{ "hostId": "host-a", "path": "/srv/database" }],
+        "base": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-a",
+              "jobId": "database",
+              "status": "enabled",
+              "includes": ["/srv/database"],
+              "excludes": []
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-a",
+              "jobId": "database",
+              "status": "disabled",
+              "includes": ["/srv/database"],
+              "excludes": []
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "hostId": "host-a",
+          "path": "/srv/database",
+          "kind": "disabled-only",
+          "baseCoveringJobs": ["host-a/database"],
+          "headCoveringJobs": [],
+          "headExcludedJobs": [],
+          "headDisabledJobs": ["host-a/database"],
+          "headUnknownJobs": [],
+          "headConflictingJobs": [],
+          "uncertaintyReasons": []
+        }
+      ]
+    },
+    {
+      "id": "alternate-job-preserves-coverage",
+      "description": "One job excludes the path but an alternate enabled job still covers it, so there is no regression.",
+      "input": {
+        "requiredSources": [{ "hostId": "host-a", "path": "/srv/orders" }],
+        "base": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-a",
+              "jobId": "primary",
+              "status": "enabled",
+              "includes": ["/srv/orders"],
+              "excludes": []
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-a",
+              "jobId": "primary",
+              "status": "enabled",
+              "includes": ["/srv/orders"],
+              "excludes": [{ "kind": "literal", "path": "/srv/orders" }]
+            },
+            {
+              "hostId": "host-a",
+              "jobId": "alternate",
+              "status": "enabled",
+              "includes": ["/srv/orders"],
+              "excludes": []
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "restored-source",
+      "description": "A restored enabled head job covers the required path, producing no regression.",
+      "input": {
+        "requiredSources": [{ "hostId": "host-b", "path": "/var/lib/app" }],
+        "base": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-b",
+              "jobId": "nightly",
+              "status": "enabled",
+              "includes": ["/var/lib"],
+              "excludes": []
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-b",
+              "jobId": "restored",
+              "status": "enabled",
+              "includes": ["/var/lib/app"],
+              "excludes": []
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "similar-prefix-other-host",
+      "description": "A similarly prefixed path is excluded on another host; host and exact path must both match.",
+      "input": {
+        "requiredSources": [
+          { "hostId": "host-a", "path": "/srv/app" },
+          { "hostId": "host-b", "path": "/srv/app-data" }
+        ],
+        "base": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-a",
+              "jobId": "app",
+              "status": "enabled",
+              "includes": ["/srv/app"],
+              "excludes": []
+            },
+            {
+              "hostId": "host-b",
+              "jobId": "data",
+              "status": "enabled",
+              "includes": ["/srv/app-data"],
+              "excludes": []
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-a",
+              "jobId": "app",
+              "status": "enabled",
+              "includes": ["/srv/app"],
+              "excludes": []
+            },
+            {
+              "hostId": "host-b",
+              "jobId": "data",
+              "status": "enabled",
+              "includes": ["/srv/app-data"],
+              "excludes": [{ "kind": "literal", "path": "/srv/app-data" }]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "hostId": "host-b",
+          "path": "/srv/app-data",
+          "kind": "newly-excluded",
+          "baseCoveringJobs": ["host-b/data"],
+          "headCoveringJobs": [],
+          "headExcludedJobs": ["host-b/data"],
+          "headDisabledJobs": [],
+          "headUnknownJobs": [],
+          "headConflictingJobs": [],
+          "uncertaintyReasons": []
+        }
+      ]
+    },
+    {
+      "id": "incomplete-head-inventory",
+      "description": "A formerly covered path has no observed head job, but the incomplete inventory makes the outcome unavailable rather than a proven loss.",
+      "input": {
+        "requiredSources": [{ "hostId": "host-c", "path": "/opt/service/data" }],
+        "base": {
+          "inventoryComplete": true,
+          "jobs": [
+            {
+              "hostId": "host-c",
+              "jobId": "service",
+              "status": "enabled",
+              "includes": ["/opt/service/data"],
+              "excludes": []
+            }
+          ]
+        },
+        "head": { "inventoryComplete": false, "jobs": [] }
+      },
+      "expected": [
+        {
+          "hostId": "host-c",
+          "path": "/opt/service/data",
+          "kind": "uncertain",
+          "baseCoveringJobs": ["host-c/service"],
+          "headCoveringJobs": [],
+          "headExcludedJobs": [],
+          "headDisabledJobs": [],
+          "headUnknownJobs": [],
+          "headConflictingJobs": [],
+          "uncertaintyReasons": ["incomplete-inventory"]
+        }
+      ]
+    }
+  ]
+}
