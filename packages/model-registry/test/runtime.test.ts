@@ -25,8 +25,10 @@ import {
 } from '../src/runtime.js';
 import { createAnthropicRegistryRuntime } from '../src/anthropic-runtime.js';
 import { runRegistryOperator } from '../src/operator-command.js';
+import { tenantCredentialResolver } from '../src/tenant-credential.js';
 
 const TENANT = '10000000-0000-4000-8000-000000000001';
+const OTHER_TENANT = '10000000-0000-4000-8000-000000000002';
 const CONNECTION = '20000000-0000-4000-8000-000000000001';
 const MODEL = '30000000-0000-4000-8000-000000000001';
 const REFERENCE = { modelId: MODEL, modelVersion: 3 } as const;
@@ -147,6 +149,116 @@ function harness(initial: RegistrySelection | undefined = selection(), timeoutMs
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+describe('tenant credential resolution', () => {
+  it('passes tenant and pinned connection identity to the trusted lookup without legacy fallback', async () => {
+    const h = harness();
+    const legacy = vi.fn(async () => SECRET);
+    const lookup = vi.fn(async (request) => {
+      expect(request).toMatchObject({
+        tenantId: TENANT,
+        connectionId: CONNECTION,
+        connectionVersion: 2,
+        reference: 'vault://synthetic/mock',
+      });
+      return SECRET;
+    });
+    const runtime = new RegistryRuntime({
+      store: h.store,
+      providers: [h.binding],
+      resolveCredential: legacy,
+      resolveTenantCredential: tenantCredentialResolver({ resolveOwnedConnection: lookup }),
+    });
+    await runtime.invoke(TENANT, REFERENCE, PLAIN);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(legacy).not.toHaveBeenCalled();
+    expect(h.createAdapter).toHaveBeenCalledTimes(1);
+  });
+
+  it('denies a tenant mismatch for a shared reference before adapter creation', async () => {
+    const h = harness();
+    const runtime = new RegistryRuntime({
+      store: h.store,
+      providers: [h.binding],
+      resolveCredential: h.resolveCredential,
+      resolveTenantCredential: tenantCredentialResolver({
+        resolveOwnedConnection: async () => undefined,
+      }),
+    });
+    await expect(runtime.invoke(OTHER_TENANT, REFERENCE, PLAIN)).rejects.toMatchObject({
+      reason: 'credentials_unavailable',
+    });
+    expect(h.createAdapter).not.toHaveBeenCalled();
+    expect(h.invoke).not.toHaveBeenCalled();
+  });
+
+  it('times out a pending tenant lookup without constructing an adapter', async () => {
+    vi.useFakeTimers();
+    const h = harness(selection(), 100);
+    const entered = deferred<void>();
+    const runtime = new RegistryRuntime({
+      store: h.store,
+      providers: [h.binding],
+      resolveCredential: h.resolveCredential,
+      resolveTenantCredential: () => {
+        entered.resolve();
+        return new Promise<string>(() => {});
+      },
+      timeoutMs: 100,
+    });
+    const result = runtime.invoke(TENANT, REFERENCE, PLAIN);
+    const assertion = expect(result).rejects.toMatchObject({ reason: 'timeout' });
+    await entered.promise;
+    await vi.advanceTimersByTimeAsync(100);
+    await assertion;
+    expect(h.createAdapter).not.toHaveBeenCalled();
+    expect(h.invoke).not.toHaveBeenCalled();
+  });
+
+  it.each(['changed connection version', 'revocation during lookup'] as const)(
+    'blocks adapter creation after %s',
+    async (change) => {
+      const h = harness();
+      const runtime = new RegistryRuntime({
+        store: h.store,
+        providers: [h.binding],
+        resolveCredential: h.resolveCredential,
+        resolveTenantCredential: async () => {
+          const next = selection();
+          if (change === 'changed connection version') {
+            h.setSelection({
+              ...next,
+              connection: { ...next.connection, version: 3 },
+              model: { ...next.model, connectionVersion: 3 },
+            });
+          } else {
+            h.setSelection({ ...next, connection: { ...next.connection, revoked: true } });
+          }
+          return SECRET;
+        },
+      });
+      await expect(runtime.invoke(TENANT, REFERENCE, PLAIN)).rejects.toBeInstanceOf(
+        RegistryRuntimeError,
+      );
+      expect(h.createAdapter).not.toHaveBeenCalled();
+      expect(h.invoke).not.toHaveBeenCalled();
+    },
+  );
+
+  it('sanitizes adapter creation failures after tenant lookup', async () => {
+    const h = harness();
+    h.createAdapter.mockRejectedValueOnce(new Error(SECRET));
+    const runtime = new RegistryRuntime({
+      store: h.store,
+      providers: [h.binding],
+      resolveCredential: h.resolveCredential,
+      resolveTenantCredential: async () => SECRET,
+    });
+    const result = await runtime.invoke(TENANT, REFERENCE, PLAIN).catch((error: unknown) => error);
+    expect(String(result)).not.toContain(SECRET);
+    expect(result).toMatchObject({ reason: 'invocation_failed' });
+  });
 });
 
 describe('registry-backed invocation admission', () => {

@@ -62,10 +62,21 @@ export interface RegistryProviderCallContext {
   readonly authorize: (signal: AbortSignal) => Promise<void>;
 }
 
+/** Trusted tenant-scoped lookup; implementations must verify ownership before reading. */
+export interface TenantCredentialRequest {
+  readonly tenantId: string;
+  readonly connectionId: string;
+  readonly connectionVersion: number;
+  readonly reference: string;
+  readonly signal: AbortSignal;
+}
+
 export interface RegistryRuntimeOptions {
   readonly store: ModelRegistryStore;
   readonly providers: readonly ApprovedRegistryProvider[];
   readonly resolveCredential: (reference: string, signal: AbortSignal) => Promise<string>;
+  /** When present, this is the exclusive credential path for every invocation and probe. */
+  readonly resolveTenantCredential?: (request: TenantCredentialRequest) => Promise<string>;
   /** Bounded operation deadline, including registry reads and credential resolution. */
   readonly timeoutMs?: number;
 }
@@ -347,38 +358,62 @@ export class RegistryRuntime {
       await this.authorize(tenantId, current, currentProvider, signal);
       this.active(signal);
       try {
-        credential = await this.options.resolveCredential(
-          selection.connection.vaultReference,
-          signal,
-        );
+        credential = this.options.resolveTenantCredential
+          ? await this.options.resolveTenantCredential({
+              tenantId,
+              connectionId: selection.connection.id,
+              connectionVersion: selection.connection.version,
+              reference: selection.connection.vaultReference,
+              signal,
+            })
+          : await this.options.resolveCredential(selection.connection.vaultReference, signal);
       } catch {
         this.active(signal);
         throw new RegistryRuntimeError('credentials_unavailable');
       }
       if (typeof credential !== 'string' || credential.length < 1 || credential.length > 16_384)
         throw new RegistryRuntimeError('credentials_unavailable');
+      if (this.options.resolveTenantCredential) {
+        // Tenant lookups can await an external vault. Re-admit before adapter access.
+        const afterLookup = await this.load(
+          tenantId,
+          reference,
+          signal,
+          requireHealth,
+          ...tracking,
+        );
+        await this.authorize(tenantId, afterLookup, this.binding(afterLookup), signal);
+        if (this.definition(afterLookup) !== this.definition(selection))
+          throw new RegistryRuntimeError('unavailable');
+      }
     }
     this.active(signal);
-    const adapter = await provider.createAdapter(
-      selection.connection,
-      credential,
-      signal,
-      Object.freeze({
-        tenantId,
-        reference: Object.freeze({ ...reference }),
-        authorize: async (networkSignal: AbortSignal) => {
-          const combined = AbortSignal.any([signal, networkSignal]);
-          const current = await this.load(
-            tenantId,
-            reference,
-            combined,
-            requireHealth,
-            ...tracking,
-          );
-          await this.authorize(tenantId, current, this.binding(current), combined);
-        },
-      }),
-    );
+    let adapter: ProviderAdapter;
+    try {
+      adapter = await provider.createAdapter(
+        selection.connection,
+        credential,
+        signal,
+        Object.freeze({
+          tenantId,
+          reference: Object.freeze({ ...reference }),
+          authorize: async (networkSignal: AbortSignal) => {
+            const combined = AbortSignal.any([signal, networkSignal]);
+            const current = await this.load(
+              tenantId,
+              reference,
+              combined,
+              requireHealth,
+              ...tracking,
+            );
+            await this.authorize(tenantId, current, this.binding(current), combined);
+          },
+        }),
+      );
+    } catch {
+      this.active(signal);
+      throw new RegistryRuntimeError('invocation_failed');
+    }
     this.active(signal);
     if (
       adapter.provider !== provider.providerId ||
