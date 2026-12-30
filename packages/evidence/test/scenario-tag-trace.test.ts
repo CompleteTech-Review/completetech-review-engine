@@ -126,6 +126,33 @@ describe('scenario tag trace', () => {
     ).toThrow('Invalid scenario tag trace input');
   });
 
+  it('rejects excessive ambiguous candidate expansion', () => {
+    const path = 'features/ambiguous.feature';
+    const scenarios = Array.from({ length: 101 }, (_, index) => ({
+      name: `scenario ${index}`,
+      location: { path, line: index + 2 },
+      tags: [],
+    }));
+    const references = Array.from({ length: 101 }, (_, index) => ({
+      kind: 'issue' as const,
+      identifier: `acme/app#${index}`,
+    }));
+    expect(() =>
+      correlateScenarioTagTrace({
+        features: [
+          {
+            location: { path, line: 1 },
+            tags: [{ name: '@ambiguous', location: { path, line: 1 } }],
+            scenarios,
+          },
+        ],
+        tagMappings: [{ tag: '@ambiguous', references }],
+        linkedTargets: [],
+        inventoryComplete: true,
+      }),
+    ).toThrow('Invalid scenario tag trace input');
+  });
+
   it('rejects oversized and malformed normalized input', () => {
     expect(() =>
       correlateScenarioTagTrace({

@@ -76,6 +76,7 @@ export function correlateScenarioTagTrace(input: {
   let expandedTagCount = 0;
   let scenarioGroupCount = 0;
   let referenceCount = 0;
+  let ambiguousCandidateCount = 0;
   const mappings = new Map<string, Map<string, RequirementTraceReference>>();
   for (const mapping of input.tagMappings) {
     if (
@@ -183,13 +184,17 @@ export function correlateScenarioTagTrace(input: {
             tagLocation: tag.location,
           });
         } else if (candidates.size > 1) {
+          if ((ambiguousCandidateCount += candidates.size) > LIMIT)
+            throw new Error('Invalid scenario tag trace input');
           ambiguousMappings.push({
             path: location.path,
             line: location.line,
             scenario: scenario.name,
             tag: tag.name,
             tagLocation: tag.location,
-            candidates: [...candidates.values()].sort((a, b) => compare(refKey(a), refKey(b))),
+            candidates: [...candidates.entries()]
+              .sort(([a], [b]) => compare(a, b))
+              .map(([, reference]) => reference),
           });
         } else {
           const reference = candidates.values().next().value as RequirementTraceReference;
