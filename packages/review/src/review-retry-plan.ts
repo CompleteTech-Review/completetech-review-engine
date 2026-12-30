@@ -74,6 +74,8 @@ export type ReviewRetryPlan =
 const validId = (value: number): boolean => Number.isSafeInteger(value) && value > 0;
 const validSha = (value: string): boolean => /^[a-f0-9]{40}$/i.test(value);
 const validKey = (value: string): boolean => PersistedIdempotencyKeySchema.safeParse(value).success;
+const validOpaqueText = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0;
 
 function sameReceipt(receipt: ReviewWriteReceipt, input: ReviewRetryPlanInput): boolean {
   return (
@@ -84,8 +86,7 @@ function sameReceipt(receipt: ReviewWriteReceipt, input: ReviewRetryPlanInput): 
     (!input.update || receipt.reviewId === input.update.targetReviewId) &&
     validSha(receipt.headSha) &&
     receipt.headSha.toLowerCase() === input.headSha.toLowerCase() &&
-    typeof receipt.bodyDigest === 'string' &&
-    receipt.bodyDigest.length > 0
+    validOpaqueText(receipt.bodyDigest)
   );
 }
 
@@ -97,7 +98,7 @@ export function planReviewRetry(input: ReviewRetryPlanInput): ReviewRetryPlan {
   if (
     !input ||
     typeof input.reviewKey !== 'string' ||
-    input.reviewKey.length === 0 ||
+    input.reviewKey.trim().length === 0 ||
     !validKey(input.writeKey) ||
     !validSha(input.headSha) ||
     !validSha(input.currentHeadSha) ||
@@ -111,8 +112,10 @@ export function planReviewRetry(input: ReviewRetryPlanInput): ReviewRetryPlan {
 
   const update = input.update;
   if (
-    update &&
-    (!validId(update.targetReviewId) ||
+    update !== undefined &&
+    (typeof update !== 'object' ||
+      update === null ||
+      !validId(update.targetReviewId) ||
       !validKey(update.previousWriteKey) ||
       update.previousWriteKey === input.writeKey)
   ) {
@@ -132,8 +135,7 @@ export function planReviewRetry(input: ReviewRetryPlanInput): ReviewRetryPlan {
       (update !== undefined && observation.reviewId !== update.targetReviewId) ||
       !validSha(observation.headSha) ||
       observation.headSha.toLowerCase() !== input.headSha.toLowerCase() ||
-      typeof observation.bodyDigest !== 'string' ||
-      observation.bodyDigest.length === 0
+      !validOpaqueText(observation.bodyDigest)
     )
       throw new Error('Mismatched accepted review observation');
     return {
