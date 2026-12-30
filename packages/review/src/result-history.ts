@@ -30,9 +30,10 @@ export function projectResultHistory(input: ResultHistoryInput): {
   history: (HistoricalResult & { stale: boolean })[];
   conclusion: ResultOutcome;
 } {
+  const headSha = input?.headSha;
   if (
     !input ||
-    !sha(input.headSha) ||
+    !sha(headSha) ||
     !Array.isArray(input.requiredAgents) ||
     input.requiredAgents.length === 0 ||
     input.requiredAgents.length > 256 ||
@@ -41,43 +42,53 @@ export function projectResultHistory(input: ResultHistoryInput): {
     throw new Error('Invalid result history');
   }
   const required = new Set<string>();
-  for (const agent of input.requiredAgents) {
+  for (let index = 0; index < input.requiredAgents.length; index += 1) {
+    const agent = input.requiredAgents[index];
     if (!identifier(agent) || required.has(agent)) throw new Error('Invalid result history');
     required.add(agent);
   }
   const ids = new Set<string>();
   const current = new Map<string, ResultOutcome>();
   const history: (HistoricalResult & { stale: boolean })[] = [];
-  for (const result of input.results) {
+  for (let index = 0; index < input.results.length; index += 1) {
+    const result = input.results[index];
+    const id = result?.id;
+    const agentId = result?.agentId;
+    const resultHeadSha = result?.headSha;
+    const outcome = result?.outcome;
     if (
       !result ||
-      !identifier(result.id) ||
-      ids.has(result.id) ||
-      !identifier(result.agentId) ||
-      !sha(result.headSha) ||
-      result.headSha.length !== input.headSha.length ||
-      !['blocking', 'non_blocking', 'incomplete'].includes(result.outcome)
+      !identifier(id) ||
+      ids.has(id) ||
+      !identifier(agentId) ||
+      !sha(resultHeadSha) ||
+      resultHeadSha.length !== headSha.length ||
+      !['blocking', 'non_blocking', 'incomplete'].includes(outcome)
     ) {
       throw new Error('Invalid result history');
     }
-    ids.add(result.id);
-    const stale = result.headSha !== input.headSha;
+    ids.add(id);
+    const stale = resultHeadSha !== headSha;
     if (!stale) {
-      if (current.has(result.agentId)) throw new Error('Ambiguous current results');
-      current.set(result.agentId, result.outcome);
+      if (current.has(agentId)) throw new Error('Ambiguous current results');
+      current.set(agentId, outcome);
     }
     history.push({
-      id: result.id,
-      agentId: result.agentId,
-      headSha: result.headSha,
-      outcome: result.outcome,
+      id,
+      agentId,
+      headSha: resultHeadSha,
+      outcome,
       stale,
     });
   }
-  const incomplete = [...required].some(
-    (agent) => !current.has(agent) || current.get(agent) === 'incomplete',
-  );
-  const blocking = [...current.values()].includes('blocking');
+  let incomplete = false;
+  for (const agent of required) {
+    if (!current.has(agent) || current.get(agent) === 'incomplete') incomplete = true;
+  }
+  let blocking = false;
+  for (const outcome of current.values()) {
+    if (outcome === 'blocking') blocking = true;
+  }
   return {
     history,
     conclusion: incomplete ? 'incomplete' : blocking ? 'blocking' : 'non_blocking',
