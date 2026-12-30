@@ -235,13 +235,40 @@ export function checkNestedRetryAmplification(
   }
 
   if (hasUnbounded) {
+    let finiteProduct = 1n;
+    let finiteFirstExceedingLayerIndex: number | null = null;
+    let finiteExceedingProduct: bigint | null = null;
+
+    for (let i = 0; i < firstUnboundedIndex!; i++) {
+      finiteProduct *= BigInt(input.layers[i]!.policy.maxAttempts!);
+      if (finiteFirstExceedingLayerIndex === null && finiteProduct > budget) {
+        finiteFirstExceedingLayerIndex = i;
+        finiteExceedingProduct = finiteProduct;
+      }
+    }
+
+    if (finiteFirstExceedingLayerIndex !== null && finiteExceedingProduct !== null) {
+      emit(
+        'budget-exceeded',
+        input.layers
+          .slice(0, finiteFirstExceedingLayerIndex + 1)
+          .map((layer) => layer.policy.source!),
+        'Cumulative retry limit may exceed the declared total attempt budget at this layer.',
+        {
+          layerIndex: finiteFirstExceedingLayerIndex,
+          maxPossibleAttempts: finiteExceedingProduct.toString(),
+          totalAttemptBudget,
+        },
+      );
+    }
+
     return {
       checkerVersion: NESTED_RETRY_AMPLIFICATION_VERSION,
       evidenceLevel: 'static_tool',
       status: 'potential-excess',
       totalAttemptBudget,
       maxPossibleAttempts: null,
-      firstExceedingLayerIndex: firstUnboundedIndex,
+      firstExceedingLayerIndex: finiteFirstExceedingLayerIndex ?? firstUnboundedIndex,
       diagnostics,
     };
   }

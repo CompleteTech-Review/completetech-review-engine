@@ -41,7 +41,10 @@ never claim excess attempts occurred at runtime.
 
 For a fully bound chain containing an unbounded (`null`) layer, the checker emits
 `unbounded-retry`, sets `maxPossibleAttempts` to `null`, reports `potential-excess`,
-and sets `firstExceedingLayerIndex` to the first unbounded layer.
+and reports the first unbounded layer as `firstExceedingLayerIndex` unless a finite
+prefix already exceeds the budget. In that case it also emits `budget-exceeded` for
+the first finite layer whose cumulative product exceeds the budget, including the
+finite source prefix and exact product, and reports that earlier layer index.
 
 ## Incomplete or mixed chains
 

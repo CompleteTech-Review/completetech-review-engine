@@ -116,6 +116,30 @@ describe('offline nested retry amplification check', () => {
     });
   });
 
+  it('reports a finite layer that already exceeds budget before an unbounded layer', () => {
+    const result = checkNestedRetryAmplification({
+      totalAttemptBudget: 2,
+      layers: [makeLayer(baseSource, 5, true), makeLayer(middleSource, null)],
+    });
+
+    expect(result.status).toBe('potential-excess');
+    expect(result.maxPossibleAttempts).toBeNull();
+    expect(result.firstExceedingLayerIndex).toBe(0);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'unbounded-retry',
+      'budget-exceeded',
+    ]);
+    expect(result.diagnostics[1]).toMatchObject({
+      code: 'budget-exceeded',
+      layerIndex: 0,
+      sources: [baseSource],
+      maxPossibleAttempts: '5',
+      totalAttemptBudget: '2',
+      evidenceLevel: 'static_tool',
+      checkerVersion: NESTED_RETRY_AMPLIFICATION_VERSION,
+    });
+  });
+
   it('handles very large finite limits with overflow-safe BigInt arithmetic', () => {
     const huge = Number.MAX_SAFE_INTEGER;
     const expectedProduct = (BigInt(huge) * BigInt(huge) * 2n).toString();
