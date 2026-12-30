@@ -93,4 +93,58 @@ describe('ModelGuard CI assessment', () => {
       expect(result.summary).toContain(expected);
     }
   });
+  it('rejects blank evidence references and keeps opaque references exact across declared tools', () => {
+    for (const blank of ['', ' ', '\t\n', '\u00a0']) {
+      expect(() =>
+        assessModelGuardCi({ ...input(), evidence: [{ ...observation, evidenceRef: blank }] }),
+      ).toThrow();
+    }
+    for (const tool of ['promptfoo', 'deepeval', 'garak'] as const) {
+      const unpadded = { ...observation, tool, evidenceRef: 'report-1' };
+      const padded = { ...observation, tool, evidenceRef: 'report-1 ' };
+      expect(assessModelGuardCi({ ...input(), evidence: [unpadded, padded] })).toMatchObject({
+        evidenceLevel: 'test_reproduced',
+        evidenceRefs: ['report-1', 'report-1 '],
+      });
+      expect(assessModelGuardCi({ ...input(), evidence: [padded, unpadded] })).toMatchObject({
+        evidenceLevel: 'test_reproduced',
+        evidenceRefs: ['report-1', 'report-1 '],
+      });
+    }
+    const exactDuplicate = { ...observation, evidenceRef: ' report-1 ' };
+    expect(
+      assessModelGuardCi({ ...input(), evidence: [exactDuplicate, exactDuplicate] }),
+    ).toMatchObject({
+      evidenceLevel: 'test_reproduced',
+      evidenceRefs: [' report-1 '],
+    });
+    expect(
+      assessModelGuardCi({
+        ...input(),
+        evidence: [
+          { ...observation, findingId: 'other', evidenceRef: ' other-ref ' },
+          { ...observation, outcome: 'passed', evidenceRef: ' passed-ref ' },
+          { ...observation, outcome: 'inconclusive', evidenceRef: ' inconclusive-ref ' },
+        ],
+      }),
+    ).toMatchObject({
+      evidenceLevel: 'model_inferred',
+      evidenceRefs: [],
+    });
+    const exactLimit = ` ${'r'.repeat(198)} `;
+    expect(exactLimit).toHaveLength(200);
+    expect(
+      assessModelGuardCi({ ...input(), evidence: [{ ...observation, evidenceRef: exactLimit }] }),
+    ).toMatchObject({
+      evidenceLevel: 'test_reproduced',
+      evidenceRefs: [exactLimit],
+    });
+    for (const overLimit of [` ${'r'.repeat(200)}`, `${'r'.repeat(200)} `]) {
+      expect(overLimit).toHaveLength(201);
+      expect(overLimit.trim()).toHaveLength(200);
+      expect(() =>
+        assessModelGuardCi({ ...input(), evidence: [{ ...observation, evidenceRef: overLimit }] }),
+      ).toThrow();
+    }
+  });
 });
