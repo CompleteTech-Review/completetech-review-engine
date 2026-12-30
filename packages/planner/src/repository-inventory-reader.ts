@@ -41,6 +41,14 @@ export type RepositoryInventorySnapshot = InventorySnapshot &
 const DEFAULT_MAX_PAGES = 100;
 const MAX_NODES_PER_STREAM = 500;
 
+const STREAM_KEY_PATTERNS = {
+  label: /^label:\s*\S/,
+  issue: /^issue:\s*\S/,
+  milestone: /^milestone:\s*\S/,
+} as const;
+
+type DiffableStream = keyof typeof STREAM_KEY_PATTERNS;
+
 function validIdentity(value: unknown): value is string {
   return (
     typeof value === 'string' && value.length > 0 && value.length <= 256 && value.trim() === value
@@ -51,11 +59,42 @@ function checkActive(signal?: AbortSignal): void {
   if (signal?.aborted) throw signal.reason ?? new Error('Repository inventory read cancelled');
 }
 
+function parseObject(object: unknown, stream: DiffableStream): InventoryObject {
+  if (!object || typeof object !== 'object') {
+    throw new Error('invalid repository inventory object');
+  }
+  const { key, digest, id } = object as Partial<Record<keyof InventoryObject, unknown>>;
+  if (
+    typeof key !== 'string' ||
+    typeof digest !== 'string' ||
+    digest.length === 0 ||
+    !validIdentity(id)
+  ) {
+    throw new Error('invalid repository inventory object');
+  }
+  if (!STREAM_KEY_PATTERNS[stream].test(key)) {
+    throw new Error(`invalid repository inventory object for ${stream} stream`);
+  }
+  return { key: key as InventoryObject['key'], digest, id };
+}
+
+function parseIssueType(type: unknown): Readonly<{ id: string; name: string }> {
+  if (!type || typeof type !== 'object') {
+    throw new Error('invalid issue type reference');
+  }
+  const { id, name } = type as Partial<Record<'id' | 'name', unknown>>;
+  if (!validIdentity(id) || !validIdentity(name)) {
+    throw new Error('invalid issue type reference');
+  }
+  return { id, name };
+}
+
 async function collectPages<T>(
   repository: string,
   maxPages: number,
   signal: AbortSignal | undefined,
   fetchPage: (after: string | null) => Promise<RepositoryInventoryPage<T>>,
+  parseNode: (node: unknown) => T,
 ): Promise<T[]> {
   const nodes: T[] = [];
   const cursors = new Set<string>();
@@ -64,37 +103,30 @@ async function collectPages<T>(
     checkActive(signal);
     const page = await fetchPage(after);
     checkActive(signal);
+    if (!page || typeof page !== 'object') {
+      throw new Error('invalid or mismatched repository inventory page');
+    }
+    const { repository: pageRepository, nodes: pageNodes, hasNextPage, endCursor } = page;
     if (
-      !page ||
-      page.repository !== repository ||
-      !Array.isArray(page.nodes) ||
-      typeof page.hasNextPage !== 'boolean' ||
-      (page.endCursor !== null && !validIdentity(page.endCursor))
+      pageRepository !== repository ||
+      !Array.isArray(pageNodes) ||
+      typeof hasNextPage !== 'boolean' ||
+      (endCursor !== null && !validIdentity(endCursor))
     ) {
       throw new Error('invalid or mismatched repository inventory page');
     }
-    if (nodes.length + page.nodes.length > MAX_NODES_PER_STREAM)
+    if (nodes.length + pageNodes.length > MAX_NODES_PER_STREAM)
       throw new Error('repository inventory is oversized');
-    nodes.push(...page.nodes);
-    if (!page.hasNextPage) return nodes;
-    if (page.endCursor === null || cursors.has(page.endCursor) || page.endCursor === after)
+    for (let index = 0; index < pageNodes.length; index += 1) {
+      nodes.push(parseNode(pageNodes[index]));
+    }
+    if (!hasNextPage) return nodes;
+    if (endCursor === null || cursors.has(endCursor) || endCursor === after)
       throw new Error('repeated or missing repository inventory cursor');
-    cursors.add(page.endCursor);
-    after = page.endCursor;
+    cursors.add(endCursor);
+    after = endCursor;
   }
   throw new Error('repository inventory pagination exceeded its page bound');
-}
-
-function validObject(object: unknown): object is InventoryObject {
-  if (!object || typeof object !== 'object') return false;
-  const candidate = object as Partial<InventoryObject>;
-  return (
-    typeof candidate.key === 'string' &&
-    /^(?:label|issue|milestone):\s*\S/.test(candidate.key) &&
-    typeof candidate.digest === 'string' &&
-    candidate.digest.length > 0 &&
-    validIdentity(candidate.id)
-  );
 }
 
 /** Reads complete bounded repository reference and diffable-object streams without writes. */
@@ -111,17 +143,33 @@ export async function readRepositoryInventory(
   const { signal } = options;
 
   const [labels, issues, milestones, issueTypes] = await Promise.all([
-    collectPages(repository, maxPages, signal, (after) =>
-      source.readLabels(repository, after, signal),
+    collectPages(
+      repository,
+      maxPages,
+      signal,
+      (after) => source.readLabels(repository, after, signal),
+      (node) => parseObject(node, 'label'),
     ),
-    collectPages(repository, maxPages, signal, (after) =>
-      source.readIssues(repository, after, signal),
+    collectPages(
+      repository,
+      maxPages,
+      signal,
+      (after) => source.readIssues(repository, after, signal),
+      (node) => parseObject(node, 'issue'),
     ),
-    collectPages(repository, maxPages, signal, (after) =>
-      source.readMilestones(repository, after, signal),
+    collectPages(
+      repository,
+      maxPages,
+      signal,
+      (after) => source.readMilestones(repository, after, signal),
+      (node) => parseObject(node, 'milestone'),
     ),
-    collectPages(repository, maxPages, signal, (after) =>
-      source.readIssueTypes(repository, after, signal),
+    collectPages(
+      repository,
+      maxPages,
+      signal,
+      (after) => source.readIssueTypes(repository, after, signal),
+      parseIssueType,
     ),
   ]);
 
@@ -129,7 +177,6 @@ export async function readRepositoryInventory(
   const keys = new Set<string>();
   const ids = new Set<string>();
   for (const object of objects) {
-    if (!validObject(object)) throw new Error('invalid repository inventory object');
     if (keys.has(object.key)) throw new Error('duplicate inventory key');
     if (ids.has(object.id)) throw new Error('duplicate inventory identity');
     keys.add(object.key);
@@ -138,8 +185,6 @@ export async function readRepositoryInventory(
 
   const typeIds = new Set<string>();
   for (const type of issueTypes) {
-    if (!type || !validIdentity(type.id) || !validIdentity(type.name))
-      throw new Error('invalid issue type reference');
     if (typeIds.has(type.id)) throw new Error('ambiguous issue type identity');
     typeIds.add(type.id);
   }

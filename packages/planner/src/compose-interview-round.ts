@@ -33,63 +33,74 @@ function prose(value: string): string {
   return value;
 }
 
+const optionLabels: readonly OptionLabel[] = [
+  'Recommended',
+  'Standard practice',
+  'Caution',
+  'Not sure',
+];
+
 /** Compose caller-selected questions; the caller owns session and number allocation. */
 export function composeInterviewRound(
   engagedSpecialists: readonly string[],
   input: readonly RoundQuestion[],
 ): ComposedInterviewRound {
-  if (!Array.isArray(input) || input.length < 1 || input.length > 3)
-    throw new Error('Expected one to three questions');
+  if (!Array.isArray(input)) throw new Error('Expected one to three questions');
+  const questionCount = input.length;
+  if (questionCount < 1 || questionCount > 3) throw new Error('Expected one to three questions');
   const engaged = new Set(engagedSpecialists);
   const numbers = new Set<number>();
   const optionMap: Record<number, Readonly<Record<string, RoundOption>>> = {};
   const questions: Question[] = [];
   const sections: string[] = [];
-  for (const item of input) {
-    if (
-      !Number.isInteger(item.number) ||
-      item.number < 1 ||
-      item.number > 999 ||
-      numbers.has(item.number)
-    )
+  const exampleChoices: string[] = [];
+  for (let index = 0; index < questionCount; index += 1) {
+    if (!Object.hasOwn(input, index)) throw new Error('Expected one to three questions');
+    const item = input[index];
+    if (!item || typeof item !== 'object')
       throw new Error('Expected unique question numbers from 1 to 999');
-    numbers.add(item.number);
+    const number = item.number;
+    if (!Number.isInteger(number) || number < 1 || number > 999 || numbers.has(number))
+      throw new Error('Expected unique question numbers from 1 to 999');
+    numbers.add(number);
     const specialistId = prose(item.specialistId);
     if (!engaged.has(specialistId)) throw new Error('Question specialist is not engaged');
     const prompt = prose(item.prompt);
     const why = prose(item.whyItMatters);
-    if (!Array.isArray(item.options) || item.options.length !== 4)
+    const rawOptions = item.options;
+    if (!Array.isArray(rawOptions) || rawOptions.length !== 4)
       throw new Error('Expected four options');
     const options: Record<string, RoundOption> = {};
     const labels = new Set<OptionLabel>();
     const lines: string[] = [];
-    for (const option of item.options) {
-      if (!/^[A-Z]$/u.test(option.key) || Object.hasOwn(options, option.key))
+    for (let optionIndex = 0; optionIndex < 4; optionIndex += 1) {
+      if (!Object.hasOwn(rawOptions, optionIndex)) throw new Error('Expected four options');
+      const option = rawOptions[optionIndex];
+      if (!option || typeof option !== 'object')
         throw new Error('Expected unique uppercase option keys');
-      if (
-        !['Recommended', 'Standard practice', 'Caution', 'Not sure'].includes(option.label) ||
-        labels.has(option.label)
-      )
+      const key = option.key;
+      if (typeof key !== 'string' || !/^[A-Z]$/u.test(key) || Object.hasOwn(options, key))
+        throw new Error('Expected unique uppercase option keys');
+      const label = option.label;
+      if (!optionLabels.includes(label) || labels.has(label))
         throw new Error('Expected each option label once');
-      labels.add(option.label);
+      labels.add(label);
       const text = prose(option.text);
       const reason = prose(option.reason);
-      if (option.label === 'Not sure' && text !== 'Not sure')
-        throw new Error('Expected Not sure option');
-      options[option.key] = Object.freeze({ key: option.key, label: option.label, text, reason });
-      lines.push(`- ${item.number}${option.key}: ${text} (${option.label}) - ${reason}`);
+      if (label === 'Not sure' && text !== 'Not sure') throw new Error('Expected Not sure option');
+      options[key] = Object.freeze({ key, label, text, reason });
+      lines.push(`- ${number}${key}: ${text} (${label}) - ${reason}`);
+      if (optionIndex === 0) exampleChoices.push(`${number}${key}`);
     }
-    optionMap[item.number] = Object.freeze(options);
-    questions.push(Object.freeze({ number: item.number, specialistId, prompt }));
+    optionMap[number] = Object.freeze(options);
+    questions.push(Object.freeze({ number, specialistId, prompt }));
     sections.push(
-      [
-        `Question ${item.number} (${specialistId}): ${prompt}`,
-        `Why it matters: ${why}`,
-        ...lines,
-      ].join('\n'),
+      [`Question ${number} (${specialistId}): ${prompt}`, `Why it matters: ${why}`, ...lines].join(
+        '\n',
+      ),
     );
   }
-  const example = input.map((item) => `${item.number}${item.options[0]!.key}`).join(' ');
+  const example = exampleChoices.join(' ');
   return Object.freeze({
     questions: Object.freeze(questions),
     optionMap: Object.freeze(optionMap),
