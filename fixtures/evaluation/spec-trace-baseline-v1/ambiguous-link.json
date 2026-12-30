@@ -1,0 +1,35 @@
+{
+  "id": "ambiguous-link",
+  "input": {
+    "scenarios": [
+      {
+        "path": "features/permissions.feature",
+        "line": 24,
+        "name": "limits an editor to their workspace",
+        "references": [{ "kind": "issue", "identifier": "north/access#77" }]
+      }
+    ],
+    "linkedTargets": [
+      { "kind": "issue", "identifier": "north/access#77", "source": "issue-link" },
+      { "kind": "issue", "identifier": "north/access#77", "source": "project-field" }
+    ],
+    "inventoryComplete": true
+  },
+  "expected": {
+    "resolved": [],
+    "ambiguous": [
+      {
+        "path": "features/permissions.feature",
+        "line": 24,
+        "scenario": "limits an editor to their workspace",
+        "kind": "issue",
+        "identifier": "north/access#77",
+        "candidates": [
+          { "kind": "issue", "identifier": "north/access#77", "source": "issue-link" },
+          { "kind": "issue", "identifier": "north/access#77", "source": "project-field" }
+        ]
+      }
+    ],
+    "missing": []
+  }
+}

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { assessPlatformMatrixCoverage } from '../src/platform-matrix-coverage.js';
 
@@ -39,6 +40,44 @@ function makeAssociation(overrides: Record<string, unknown> = {}) {
 }
 
 describe('assessPlatformMatrixCoverage', () => {
+  it('keeps the existing matrix contract as the only Playwright projection', () => {
+    for (const path of [
+      '../src/platform-playwright-projects.ts',
+      './platform-playwright-projects.test.ts',
+      '../../../docs/architecture/platform-playwright-projects.md',
+    ]) {
+      expect(existsSync(new URL(path, import.meta.url))).toBe(false);
+    }
+    const result = assessPlatformMatrixCoverage({
+      scope,
+      finding,
+      expectedProjects: ['webkit'],
+      complete: true,
+      associations: [makeAssociation()],
+      results: [
+        makeResult({ project: 'webkit', kind: 'build', status: 'failed' }),
+        makeResult({ project: 'webkit', status: 'passed' }),
+      ],
+    });
+    expect(result.ignoredBuildFailures).toBe(1);
+    expect(result.evidenceLevel).toBe('static_tool');
+  });
+
+  it('bounds evidence when the same test is associated with several findings', () => {
+    const result = assessPlatformMatrixCoverage({
+      scope,
+      finding,
+      expectedProjects: ['webkit'],
+      complete: true,
+      associations: [makeAssociation(), makeAssociation({ findingId: 'other' })],
+      results: Array.from({ length: 600 }, (_, i) =>
+        makeResult({ project: 'webkit', status: 'failed', evidenceRef: `ref-${i}` }),
+      ),
+    });
+    expect(result.evidenceLevel).toBe('test_reproduced');
+    expect(result.evidenceRefs).toHaveLength(600);
+  });
+
   it('promotes a finding only on a confirmed reproduction bound to scope, project and testId', () => {
     const result = assessPlatformMatrixCoverage({
       scope,
