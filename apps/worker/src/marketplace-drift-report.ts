@@ -115,16 +115,17 @@ export async function marketplaceDriftReport(options: {
   readonly marketplace: Reader;
   readonly local: Reader;
 }): Promise<DriftReport> {
-  if (!validId(options.runId)) throw new Error('Invalid run id');
+  const { runId, marketplace: marketplaceReader, local: localReader } = options;
+  if (!validId(runId)) throw new Error('Invalid run id');
   let marketplace: Subscription[];
   let local: Subscription[];
   try {
-    marketplace = await readAll(options.marketplace);
+    marketplace = await readAll(marketplaceReader);
   } catch {
     return { kind: 'unavailable', source: 'marketplace' };
   }
   try {
-    local = await readAll(options.local);
+    local = await readAll(localReader);
   } catch {
     return { kind: 'unavailable', source: 'local' };
   }
@@ -168,7 +169,7 @@ export async function marketplaceDriftReport(options: {
       ? { subscriptionId }
       : { subscriptionId, tenantId: claim.tenantId, billingAccountId: claim.billingAccountId };
     const id = createHash('sha256')
-      .update(JSON.stringify(['marketplace-drift-v1', options.runId, subscriptionId]))
+      .update(JSON.stringify(['marketplace-drift-v1', runId, subscriptionId]))
       .digest('hex');
     proposals.push({ id, reason, scope, differences, quarantine: !ambiguous, alert: true });
   }
