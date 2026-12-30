@@ -302,6 +302,79 @@ describe('ICU ordinary select branch parity', () => {
     );
   });
 
+  it('retains selects nested under repeated argument names on either side', () => {
+    const audience = (includeRole: boolean) =>
+      select([
+        {
+          selector: 'other',
+          arguments: includeRole ? [{ name: 'role', kind: 'argument' }] : [],
+        },
+      ]);
+    const repeatedTarget = compareIcuSelectBranchParity(
+      base(
+        obs('notice', [audience(true)]),
+        obs('notice', [audience(false), audience(true)], 'fr.json'),
+      ),
+    );
+    expect(repeatedTarget.status).toBe('inconclusive');
+    expect(repeatedTarget.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'ambiguous-select',
+        selectorPath: ['audience'],
+      }),
+    );
+
+    const repeatedSource = compareIcuSelectBranchParity(
+      base(
+        obs('notice', [audience(false), audience(true)]),
+        obs('notice', [audience(true)], 'fr.json'),
+      ),
+    );
+    expect(repeatedSource.status).toBe('inconclusive');
+    expect(repeatedSource.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'ambiguous-select',
+        selectorPath: ['audience'],
+      }),
+    );
+  });
+
+  it('retains nested selects under repeated plural argument names', () => {
+    const count = (withSelect: boolean, withRole = false) => ({
+      name: 'count',
+      kind: 'plural',
+      branches: [
+        {
+          selector: 'other',
+          arguments: withSelect
+            ? [
+                select([
+                  {
+                    selector: 'other',
+                    arguments: withRole ? [{ name: 'role', kind: 'argument' }] : [],
+                  },
+                ]),
+              ]
+            : [],
+        },
+      ],
+    });
+    const result = compareIcuSelectBranchParity(
+      base(
+        obs('notice', [count(true, true)]),
+        obs('notice', [count(true), count(true, true)], 'fr.json'),
+      ),
+    );
+
+    expect(result.status).toBe('inconclusive');
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'ambiguous-select',
+        selectorPath: ['count', 'other', 'audience'],
+      }),
+    );
+  });
+
   it('treats partial inventories and unsupported observations as inconclusive', () => {
     const missing = compareIcuSelectBranchParity({
       ...base(obs('notice', []), obs('notice', [])),

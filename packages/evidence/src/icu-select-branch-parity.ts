@@ -149,10 +149,22 @@ function collectPairedSelects(
   sourceOut: SelectNode[],
   targetOut: SelectNode[],
 ): void {
-  const targetByName = new Map(target.map((arg) => [arg.name, arg]));
-  const sourceByName = new Map(source.map((arg) => [arg.name, arg]));
-  for (const sourceArg of source) {
-    const targetArg = targetByName.get(sourceArg.name);
+  const groupByName = (args: readonly Arg[]): Map<string, Arg[]> => {
+    const grouped = new Map<string, Arg[]>();
+    for (const arg of args) grouped.set(arg.name, [...(grouped.get(arg.name) ?? []), arg]);
+    return grouped;
+  };
+  const sourceByName = groupByName(source);
+  const targetByName = groupByName(target);
+  for (const [name, sourceArgs] of sourceByName) {
+    const targetArgs = targetByName.get(name) ?? [];
+    if (sourceArgs.length > 1 || targetArgs.length > 1) {
+      for (const arg of sourceArgs) collectSelects([arg], prefix, sourceOut);
+      for (const arg of targetArgs) collectSelects([arg], prefix, targetOut);
+      continue;
+    }
+    const sourceArg = sourceArgs[0]!;
+    const targetArg = targetArgs[0];
     if (!targetArg) {
       collectSelects([sourceArg], prefix, sourceOut);
       continue;
@@ -204,8 +216,9 @@ function collectPairedSelects(
       collectSelects([targetArg], prefix, targetOut);
     }
   }
-  for (const targetArg of target)
-    if (!sourceByName.has(targetArg.name)) collectSelects([targetArg], prefix, targetOut);
+  for (const [name, targetArgs] of targetByName)
+    if (!sourceByName.has(name))
+      for (const targetArg of targetArgs) collectSelects([targetArg], prefix, targetOut);
 }
 
 function directNames(branch: Branch): Set<string> {
