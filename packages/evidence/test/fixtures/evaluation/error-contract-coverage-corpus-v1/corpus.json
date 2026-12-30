@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "swapped-ids-do-not-transfer-error-observations",
+      "description": "Two methods swap operation IDs while each loses its own explicit error response.",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "operationId": "listOrders",
+              "responses": { "200": { "description": "OK" }, "404": { "description": "Missing" } }
+            },
+            "post": {
+              "operationId": "createOrder",
+              "responses": {
+                "201": { "description": "Created" },
+                "409": { "description": "Conflict" }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "operationId": "createOrder",
+              "responses": { "200": { "description": "OK" }, "409": { "description": "Conflict" } }
+            },
+            "post": {
+              "operationId": "listOrders",
+              "responses": {
+                "201": { "description": "Created" },
+                "404": { "description": "Missing" }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "operationIds": [
+          {
+            "code": "changed-operation-id",
+            "path": "/orders",
+            "method": "get",
+            "previousOperationId": "listOrders",
+            "operationId": "createOrder",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "changed-operation-id",
+            "path": "/orders",
+            "method": "post",
+            "previousOperationId": "createOrder",
+            "operationId": "listOrders",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "errorResponses": [
+          {
+            "code": "removed-error-response-declaration",
+            "path": "/orders",
+            "method": "get",
+            "status": "404",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "lost-error-response-documentation",
+            "path": "/orders",
+            "method": "get",
+            "status": "404",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "removed-error-response-declaration",
+            "path": "/orders",
+            "method": "post",
+            "status": "409",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "lost-error-response-documentation",
+            "path": "/orders",
+            "method": "post",
+            "status": "409",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "explicit-error-removed-with-default-coverage",
+      "description": "The exact server error declaration disappears but default remains applicable.",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders/{id}": {
+            "get": {
+              "operationId": "readOrder",
+              "responses": { "500": { "description": "Failure" } }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders/{id}": {
+            "get": {
+              "operationId": "readOrder",
+              "responses": { "default": { "description": "Any response" } }
+            }
+          }
+        }
+      },
+      "expected": {
+        "operationIds": [],
+        "errorResponses": [
+          {
+            "code": "removed-error-response-declaration",
+            "path": "/orders/{id}",
+            "method": "get",
+            "status": "500",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "last-applicable-error-fallback-removed",
+      "description": "An explicit client error and its only class fallback are both absent afterward.",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/customers": {
+            "get": {
+              "operationId": "listCustomers",
+              "responses": {
+                "200": { "description": "OK" },
+                "404": { "description": "Missing" },
+                "4XX": { "description": "Client failure" }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/customers": {
+            "get": {
+              "operationId": "listCustomers",
+              "responses": { "200": { "description": "OK" } }
+            }
+          }
+        }
+      },
+      "expected": {
+        "operationIds": [],
+        "errorResponses": [
+          {
+            "code": "removed-error-response-declaration",
+            "path": "/customers",
+            "method": "get",
+            "status": "404",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "lost-error-response-documentation",
+            "path": "/customers",
+            "method": "get",
+            "status": "404",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unrelated-success-response-edit",
+      "description": "Only the description of a successful response changes.",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/health": {
+            "get": { "operationId": "health", "responses": { "200": { "description": "Healthy" } } }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/health": {
+            "get": {
+              "operationId": "health",
+              "responses": { "200": { "description": "Operational" } }
+            }
+          }
+        }
+      },
+      "expected": { "operationIds": [], "errorResponses": [] }
+    },
+    {
+      "id": "restored-error-declarations",
+      "description": "A corrected head restores the exact declaration and stable operation ID.",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/payments": {
+            "post": {
+              "operationId": "submitPayment",
+              "responses": {
+                "201": { "description": "Created" },
+                "402": { "description": "Payment required" }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/payments": {
+            "post": {
+              "operationId": "submitPayment",
+              "responses": {
+                "201": { "description": "Created" },
+                "402": { "description": "Payment required" }
+              }
+            }
+          }
+        }
+      },
+      "expected": { "operationIds": [], "errorResponses": [] }
+    },
+    {
+      "id": "unsupported-response-reference-unavailable",
+      "description": "A response reference prevents offline classification.",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "get": {
+              "operationId": "getReport",
+              "responses": { "500": { "$ref": "#/components/responses/Failure" } }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": { "/reports": { "get": { "operationId": "getReport", "responses": {} } } }
+      },
+      "expected": {
+        "operationIds": [],
+        "errorResponses": [{ "code": "inconclusive" }],
+        "unavailable": true
+      }
+    }
+  ]
+}
