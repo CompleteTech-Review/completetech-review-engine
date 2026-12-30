@@ -1,4 +1,5 @@
 import type { NormalizedJunit } from './junit.js';
+import type { NormalizedToolJson } from './json-normalizer.js';
 import { NormalizationError } from './sarif.js';
 import type { AnnotationScope } from './check-annotation-ingestion.js';
 
@@ -7,10 +8,12 @@ interface Finding {
   readonly id: string;
   readonly evidenceLevel: Level;
 }
-interface Report extends AnnotationScope {
+interface ReportScope extends AnnotationScope {
   readonly id: string;
-  readonly evidence: NormalizedJunit;
 }
+type Report =
+  | (ReportScope & { readonly evidence: NormalizedJunit })
+  | (ReportScope & { readonly evidence: NormalizedToolJson });
 interface Match {
   readonly findingId: string;
   readonly reportId: string;
@@ -23,8 +26,7 @@ const nonblankId = (value: unknown): value is string =>
 /**
  * Pure projection of an authoritative, complete snapshot. The caller must authorize
  * and verify the scope and execution, and independently attest each finding/test
- * relationship. A path, name, or failing status alone cannot establish that match.
- * This is not an upload endpoint, a provenance authority, or a dashboard view.
+ * relationship. This is not an upload endpoint, a provenance authority, or a dashboard view.
  */
 export function evaluateFrontendCi(input: {
   readonly scope: AnnotationScope;
@@ -54,6 +56,9 @@ export function evaluateFrontendCi(input: {
     throw new NormalizationError('invalid_input');
   const reports = new Map<string, Report>();
   for (const report of input.reports) {
+    const evidence = report?.evidence;
+    const isJunit = evidence?.format === 'junit-xml';
+    const isVitest = evidence?.format === 'vitest-json';
     if (
       !report ||
       !nonblankId(report.id) ||
@@ -61,11 +66,15 @@ export function evaluateFrontendCi(input: {
       report.installationId !== scope.installationId ||
       report.repositoryId !== scope.repositoryId ||
       report.headSha !== scope.headSha ||
-      report.evidence?.format !== 'junit-xml' ||
-      report.evidence.source !== 'test' ||
-      report.evidence.evidenceLevel !== 'test_reproduced' ||
-      (report.evidence.tier !== 1 && report.evidence.tier !== 2) ||
-      !Array.isArray(report.evidence.testCases)
+      (!isJunit && !isVitest) ||
+      evidence.source !== 'test' ||
+      evidence.evidenceLevel !== 'test_reproduced' ||
+      (evidence.tier !== 1 && evidence.tier !== 2) ||
+      (isJunit && !Array.isArray(evidence.testCases)) ||
+      (isVitest &&
+        (evidence.origin !== 'executed' ||
+          evidence.tool?.name !== 'vitest' ||
+          !Array.isArray(evidence.results)))
     )
       throw new NormalizationError('invalid_provenance');
     reports.set(report.id, report);
@@ -94,11 +103,21 @@ export function evaluateFrontendCi(input: {
       throw new NormalizationError('invalid_input');
     const finding = findings.get(match.findingId);
     const report = reports.get(match.reportId);
-    if (!finding || !report || match.testCaseIndex >= report.evidence.testCases.length)
-      throw new NormalizationError('invalid_input');
-    const test = report.evidence.testCases[match.testCaseIndex];
+    if (!finding || !report) throw new NormalizationError('invalid_input');
+    const evidence = report.evidence;
+    const failed =
+      evidence.format === 'junit-xml'
+        ? match.testCaseIndex < evidence.testCases.length &&
+          ['failed', 'error'].includes(evidence.testCases[match.testCaseIndex]!.status)
+        : match.testCaseIndex < evidence.results.length &&
+          evidence.results[match.testCaseIndex]!.status === 'failed';
     if (
-      (test?.status === 'failed' || test?.status === 'error') &&
+      match.testCaseIndex >=
+      (evidence.format === 'junit-xml' ? evidence.testCases.length : evidence.results.length)
+    )
+      throw new NormalizationError('invalid_input');
+    if (
+      failed &&
       (finding.evidenceLevel === 'model_inferred' || finding.evidenceLevel === 'static_tool')
     )
       findings.set(finding.id, { ...finding, evidenceLevel: 'test_reproduced' });
