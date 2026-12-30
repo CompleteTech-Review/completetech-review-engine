@@ -526,6 +526,7 @@ describe('recorded matrix replay handoff', () => {
       const record = await buildRecord(item, configA, 'eval(input);', 4, { positioned: true });
       expect(record.publication.review.comments).toHaveLength(1);
       const comment = record.publication.review.comments[0]!;
+      const clean = await buildRecord(cases[0]!, configA, 'export const ok = 1;', 4);
       const publication =
         mutation === 'location'
           ? {
@@ -550,7 +551,7 @@ describe('recorded matrix replay handoff', () => {
             corpus,
             configuration: configA,
             runtimeProvenance,
-            records: [{ ...record, publication }],
+            records: [clean, { ...record, publication }],
           },
           db,
         ),
