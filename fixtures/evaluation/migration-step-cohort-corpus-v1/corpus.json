@@ -1,0 +1,305 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "same-step-names-across-migrations",
+      "complete": true,
+      "findings": ["fk-missing", "index-missing", "unrelated-check"],
+      "migrations": [
+        {
+          "migrationId": "001_create_accounts",
+          "steps": [
+            {
+              "stepKey": "verify-schema",
+              "name": "verify schema",
+              "outcome": "reproduced-failure",
+              "findingIds": ["fk-missing"],
+              "evidenceRef": "same-name-001"
+            },
+            {
+              "stepKey": "verify-check",
+              "name": "verify check",
+              "outcome": "setup-failed",
+              "findingIds": ["unrelated-check"],
+              "evidenceRef": "same-name-setup"
+            }
+          ]
+        },
+        {
+          "migrationId": "002_add_lookup",
+          "steps": [
+            {
+              "stepKey": "verify-schema",
+              "name": "verify schema",
+              "outcome": "reproduced-failure",
+              "findingIds": ["index-missing"],
+              "evidenceRef": "same-name-002"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "evidenceLevels": {
+          "fk-missing": "test_reproduced",
+          "index-missing": "test_reproduced",
+          "unrelated-check": "static_tool"
+        },
+        "promotedFindings": ["fk-missing", "index-missing"],
+        "cards": {
+          "fk-missing": "Matching CI evidence supports this finding.",
+          "index-missing": "Matching CI evidence supports this finding.",
+          "unrelated-check": "CI evidence is available, but none reproduces this finding."
+        }
+      }
+    },
+    {
+      "id": "one-step-supports-several-findings",
+      "complete": true,
+      "findings": ["tenant-key", "unique-key", "unrelated-nullability"],
+      "migrations": [
+        {
+          "migrationId": "010_add_tenant_key",
+          "steps": [
+            {
+              "stepKey": "duplicate-tenant",
+              "name": "insert duplicate tenant key",
+              "outcome": "reproduced-failure",
+              "findingIds": ["tenant-key", "unique-key"],
+              "evidenceRef": "multi-link-failure"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "evidenceLevels": {
+          "tenant-key": "test_reproduced",
+          "unique-key": "test_reproduced",
+          "unrelated-nullability": "static_tool"
+        },
+        "promotedFindings": ["tenant-key", "unique-key"],
+        "cards": {
+          "tenant-key": "Matching CI evidence supports this finding.",
+          "unique-key": "Matching CI evidence supports this finding.",
+          "unrelated-nullability": "CI evidence is available, but none reproduces this finding."
+        }
+      }
+    },
+    {
+      "id": "several-steps-support-one-finding",
+      "complete": true,
+      "findings": ["cascade-delete", "unrelated-index"],
+      "migrations": [
+        {
+          "migrationId": "020_parent",
+          "steps": [
+            {
+              "stepKey": "delete-child",
+              "name": "delete child row",
+              "outcome": "reproduced-failure",
+              "findingIds": ["cascade-delete"],
+              "evidenceRef": "cascade-delete-child"
+            },
+            {
+              "stepKey": "delete-parent",
+              "name": "delete parent row",
+              "outcome": "reproduced-failure",
+              "findingIds": ["cascade-delete"],
+              "evidenceRef": "cascade-delete-parent"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "evidenceLevels": {
+          "cascade-delete": "test_reproduced",
+          "unrelated-index": "static_tool"
+        },
+        "promotedFindings": ["cascade-delete"],
+        "cards": {
+          "cascade-delete": "Matching CI evidence supports this finding.",
+          "unrelated-index": "CI evidence is available, but none reproduces this finding."
+        }
+      }
+    },
+    {
+      "id": "setup-failure-does-not-reproduce",
+      "complete": true,
+      "findings": ["foreign-key", "unrelated-default"],
+      "migrations": [
+        {
+          "migrationId": "030_add_reference",
+          "steps": [
+            {
+              "stepKey": "prepare-db",
+              "name": "prepare database",
+              "outcome": "setup-failed",
+              "findingIds": ["foreign-key"],
+              "evidenceRef": "setup-failed"
+            },
+            {
+              "stepKey": "check-default",
+              "name": "check default",
+              "outcome": "passed",
+              "findingIds": ["unrelated-default"],
+              "evidenceRef": "setup-pass"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "evidenceLevels": {
+          "foreign-key": "static_tool",
+          "unrelated-default": "static_tool"
+        },
+        "promotedFindings": [],
+        "cards": {
+          "foreign-key": "CI evidence is available, but none reproduces this finding.",
+          "unrelated-default": "CI evidence is available, but none reproduces this finding."
+        }
+      }
+    },
+    {
+      "id": "clean-run",
+      "complete": true,
+      "findings": ["clean-control"],
+      "migrations": [
+        {
+          "migrationId": "040_no_change",
+          "steps": [
+            {
+              "stepKey": "verify-clean",
+              "name": "verify clean schema",
+              "outcome": "passed",
+              "findingIds": [],
+              "evidenceRef": "clean-pass"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "evidenceLevels": {
+          "clean-control": "static_tool"
+        },
+        "promotedFindings": [],
+        "cards": {
+          "clean-control": "CI evidence is available, but none reproduces this finding."
+        }
+      }
+    },
+    {
+      "id": "incomplete-run",
+      "complete": false,
+      "findings": ["partial-constraint", "unobserved-index"],
+      "migrations": [
+        {
+          "migrationId": "050_partial",
+          "steps": [
+            {
+              "stepKey": "check-constraint",
+              "name": "check constraint",
+              "outcome": "reproduced-failure",
+              "findingIds": ["partial-constraint"],
+              "evidenceRef": "partial-constraint-failure"
+            },
+            {
+              "stepKey": "check-index",
+              "name": "check index",
+              "outcome": "skipped",
+              "findingIds": ["unobserved-index"],
+              "evidenceRef": "index-skipped"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "evidenceLevels": {
+          "partial-constraint": "test_reproduced",
+          "unobserved-index": "static_tool"
+        },
+        "promotedFindings": ["partial-constraint"],
+        "cards": {
+          "partial-constraint": "Matching CI evidence supports this finding. The snapshot is incomplete.",
+          "unobserved-index": "CI evidence is available, but none reproduces this finding. The snapshot is incomplete."
+        }
+      }
+    },
+    {
+      "id": "paired-roster-alpha",
+      "complete": true,
+      "findings": ["paired-a", "paired-b", "paired-c"],
+      "migrations": [
+        {
+          "migrationId": "060_pair",
+          "steps": [
+            {
+              "stepKey": "failure-a",
+              "name": "temporary failure A",
+              "outcome": "reproduced-failure",
+              "findingIds": ["paired-a"],
+              "evidenceRef": "pair-a"
+            },
+            {
+              "stepKey": "failure-b",
+              "name": "temporary failure B",
+              "outcome": "reproduced-failure",
+              "findingIds": ["paired-b"],
+              "evidenceRef": "pair-b"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "evidenceLevels": {
+          "paired-a": "test_reproduced",
+          "paired-b": "test_reproduced",
+          "paired-c": "static_tool"
+        },
+        "promotedFindings": ["paired-a", "paired-b"],
+        "cards": {
+          "paired-a": "Matching CI evidence supports this finding.",
+          "paired-b": "Matching CI evidence supports this finding.",
+          "paired-c": "CI evidence is available, but none reproduces this finding."
+        }
+      }
+    },
+    {
+      "id": "paired-roster-beta",
+      "complete": true,
+      "findings": ["paired-a", "paired-b", "paired-c"],
+      "migrations": [
+        {
+          "migrationId": "060_pair",
+          "steps": [
+            {
+              "stepKey": "failure-a",
+              "name": "temporary failure A",
+              "outcome": "reproduced-failure",
+              "findingIds": ["paired-a"],
+              "evidenceRef": "pair-a"
+            },
+            {
+              "stepKey": "failure-b",
+              "name": "temporary failure B",
+              "outcome": "reproduced-failure",
+              "findingIds": ["paired-c"],
+              "evidenceRef": "pair-c"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "evidenceLevels": {
+          "paired-a": "test_reproduced",
+          "paired-b": "static_tool",
+          "paired-c": "test_reproduced"
+        },
+        "promotedFindings": ["paired-a", "paired-c"],
+        "cards": {
+          "paired-a": "Matching CI evidence supports this finding.",
+          "paired-b": "CI evidence is available, but none reproduces this finding.",
+          "paired-c": "Matching CI evidence supports this finding."
+        }
+      }
+    }
+  ]
+}
