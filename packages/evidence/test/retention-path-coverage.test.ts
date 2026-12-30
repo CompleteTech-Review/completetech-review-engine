@@ -101,6 +101,24 @@ describe('retention path coverage', () => {
     expect(first.results[0]?.deletionPath.status).toBe('observed');
   });
 
+  it('deduplicates inventory sources by path and line regardless of object shape', () => {
+    const first = { path: 'models/customer.yml', line: 12 };
+    const reordered = { line: 12, path: 'models/customer.yml' };
+    const extended = { path: 'models/customer.yml', line: 12, note: 'ignored' };
+    const result = assess(
+      [
+        asset('acme/data', 'rev-1', 'model.customer', first),
+        asset('acme/data', 'rev-1', 'model.customer', reordered),
+        asset('acme/data', 'rev-1', 'model.customer', extended),
+      ],
+      [],
+      [],
+      true,
+    );
+
+    expect(result.results[0]?.source).toEqual({ path: 'models/customer.yml', line: 12 });
+  });
+
   it('returns unknown for conflicting declarations or deletion paths', () => {
     const result = assess(
       [asset('acme/data', 'rev-1', 'model.customer')],

@@ -55,6 +55,7 @@ const validCoordinate = (value: unknown): value is SourceCoordinate =>
     (value as SourceCoordinate).line > 0);
 const identityKey = (value: RetentionAssetIdentity) =>
   JSON.stringify([value.repository, value.revision, value.asset]);
+const sourceKey = (value: SourceCoordinate) => JSON.stringify([value.path, value.line]);
 const validIdentity = (value: unknown): boolean =>
   !!value &&
   typeof value === 'object' &&
@@ -96,7 +97,7 @@ export function assessRetentionPathCoverage(input: {
       sources: new Map(),
     };
     if (item.source)
-      entry.sources.set(JSON.stringify(item.source), {
+      entry.sources.set(sourceKey(item.source), {
         path: item.source.path,
         line: item.source.line,
       });
@@ -120,7 +121,7 @@ export function assessRetentionPathCoverage(input: {
       const values = grouped.get(key) ?? new Map();
       const sources = values.get(value) ?? new Map();
       sources.set(
-        record.source ? JSON.stringify(record.source) : '',
+        record.source ? sourceKey(record.source) : '',
         record.source ? { path: record.source.path, line: record.source.line } : undefined,
       );
       values.set(value, sources);
