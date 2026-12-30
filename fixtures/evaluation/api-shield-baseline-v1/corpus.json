@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-removed-post-retains-get",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "info": { "title": "Fictional Orders API", "version": "1.0" },
+        "paths": {
+          "/orders": {
+            "get": { "responses": { "200": { "description": "Orders" } } },
+            "post": { "responses": { "201": { "description": "Created" } } }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": { "title": "Fictional Orders API", "version": "1.1" },
+        "paths": {
+          "/orders": {
+            "get": { "responses": { "200": { "description": "Orders" } } }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "removed-operation",
+          "path": "/orders",
+          "method": "post",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "seeded-new-required-query-identity",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": { "/accounts/{accountId}": { "get": {} } }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/accounts/{accountId}": {
+            "get": {
+              "parameters": [{ "name": "includeHistory", "in": "query", "required": true }]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "new-required-parameter",
+          "path": "/accounts/{accountId}",
+          "method": "get",
+          "parameter": { "name": "includeHistory", "in": "query" },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "optional-addition-is-clean",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": { "/health": { "get": {} } }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/health": {
+            "get": {
+              "parameters": [{ "name": "detail", "in": "query", "required": false }]
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "corrected-seeded-revision",
+      "head": "seeded-corrected",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {},
+            "post": {
+              "parameters": [{ "name": "confirm", "in": "query", "required": true }]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {},
+            "post": {
+              "parameters": [{ "name": "confirm", "in": "query", "required": false }]
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "clean-head-adds-operation-and-optional-parameter",
+      "head": "clean",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": { "/status": { "get": {} } }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/status": {
+            "get": {
+              "parameters": [{ "name": "format", "in": "query", "required": false }]
+            },
+            "head": {}
+          },
+          "/version": { "get": {} }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unsupported-suppresses-partial-removal",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": { "/legacy": { "get": {} } }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": { "/legacy": { "post": { "requestBody": {} } } }
+      },
+      "expected": [{ "code": "inconclusive" }]
+    }
+  ]
+}

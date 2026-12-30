@@ -148,4 +148,42 @@ describe('scoped receipt snapshots', () => {
     ]);
     expect(writer.create).not.toHaveBeenCalled();
   });
+
+  it('marks a receipt with a throwing identity getter as failed work', async () => {
+    const specialist = vi.fn(async ({ agentId, headSha }) => {
+      if (agentId === 'new-path') {
+        return {
+          get agentId(): string {
+            throw new Error('unreadable identity');
+          },
+          headSha,
+        };
+      }
+      return { agentId, headSha };
+    });
+    const { execute } = fixture(specialist);
+
+    await expect(execute(comparison, delivery, source)).resolves.toMatchObject({
+      kind: 'scoped',
+      completed: [{ agentId: 'old-path', headSha: groupHead }],
+      unfinished: [{ agentId: 'new-path', reason: 'failed' }],
+    });
+  });
+
+  it('keeps earlier completed work when cancellation follows its success', async () => {
+    const controller = new AbortController();
+    const specialist = vi.fn(async ({ agentId, headSha }) => {
+      if (agentId === 'old-path') controller.abort();
+      return { agentId, headSha };
+    });
+    const { execute } = fixture(specialist);
+
+    await expect(execute(comparison, delivery, source, controller.signal)).resolves.toEqual({
+      kind: 'scoped',
+      headSha: groupHead,
+      completed: [{ agentId: 'new-path', headSha: groupHead }],
+      unfinished: [{ agentId: 'old-path', reason: 'cancelled' }],
+    });
+    expect(specialist).toHaveBeenCalledTimes(2);
+  });
 });

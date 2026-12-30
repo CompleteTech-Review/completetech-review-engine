@@ -1276,9 +1276,10 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     const target = join(workspace, 'packages/evidence');
     const fixture = 'fixtures/evaluation/locale-guard-baseline-v1/checkout-corrected.json';
     const resilience = 'fixtures/evaluation/resilience-guard-baseline-v1/corpus.json';
+    const apiShield = 'fixtures/evaluation/api-shield-baseline-v1/corpus.json';
     const accessFirst = 'fixtures/evaluation/access-first-baseline-v1/corpus.json';
     const testPilot = 'fixtures/evaluation/test-pilot-baseline-v1/corpus.json';
-    for (const file of [fixture, resilience, accessFirst, testPilot]) {
+    for (const file of [fixture, resilience, apiShield, accessFirst, testPilot]) {
       mkdirSync(dirname(join(workspace, file)), { recursive: true });
     }
     mkdirSync(target, { recursive: true });
@@ -1294,6 +1295,7 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
       'turbo.json',
       fixture,
       resilience,
+      apiShield,
       accessFirst,
       testPilot,
     ]) {
@@ -1305,7 +1307,7 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     );
     writeFileSync(
       join(target, 'probe.mjs'),
-      `import { readFileSync } from 'node:fs';\nfor (const fixture of ${JSON.stringify([fixture, resilience, accessFirst, testPilot])}) {\n  JSON.parse(readFileSync(new URL('../../' + fixture, import.meta.url), 'utf8'));\n}\n`,
+      `import { readFileSync } from 'node:fs';\nfor (const fixture of ${JSON.stringify([fixture, resilience, apiShield, accessFirst, testPilot])}) {\n  JSON.parse(readFileSync(new URL('../../' + fixture, import.meta.url), 'utf8'));\n}\n`,
     );
     for (const args of [
       ['init', '--quiet'],
@@ -1343,6 +1345,19 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     run(/cache miss/, 1);
     copyFileSync(join(root, resilience), resiliencePath);
     run(/cache hit/);
+
+    const apiShieldPath = join(workspace, apiShield);
+    const apiShieldCorpus = JSON.parse(readFileSync(apiShieldPath, 'utf8'));
+    const apiShieldLabel = apiShieldCorpus.cases.find(
+      (item) => item.id === 'seeded-removed-post-retains-get',
+    ).expected[0];
+    apiShieldLabel.method = 'get';
+    writeFileSync(apiShieldPath, JSON.stringify(apiShieldCorpus));
+    run(/cache miss/);
+    run(/cache hit/);
+    unlinkSync(apiShieldPath);
+    run(/cache miss/, 1);
+    copyFileSync(join(root, apiShield), apiShieldPath);
 
     const accessFirstPath = join(workspace, accessFirst);
     const accessFirstCorpus = JSON.parse(readFileSync(accessFirstPath, 'utf8'));
