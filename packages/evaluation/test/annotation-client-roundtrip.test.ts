@@ -17,6 +17,7 @@ let accepted: unknown[];
 let check: Record<string, unknown> | undefined;
 let client: CheckRunClient;
 let failAfterSecondAppendAcceptance: boolean;
+let failAfterTerminalAcceptance: boolean;
 
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), 'ctr-annotation-roundtrip-'));
@@ -32,6 +33,7 @@ beforeEach(async () => {
   accepted = [];
   check = undefined;
   failAfterSecondAppendAcceptance = false;
+  failAfterTerminalAcceptance = false;
 
   const transport: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -80,6 +82,10 @@ beforeEach(async () => {
         }
       } else {
         check = { ...check, ...body };
+        if (failAfterTerminalAcceptance && body?.status === 'completed') {
+          // Model a lost response after the terminal update was persisted.
+          throw new Error('simulated connection loss after terminal acceptance');
+        }
       }
       return Response.json({ ...check, app: { id: 900 } });
     }
@@ -203,5 +209,94 @@ describe('evaluation aggregate annotations through the GitHub App client', () =>
         (request) => request.method === 'PATCH' && request.body?.status === 'completed',
       ),
     ).toHaveLength(0);
+  }, 30_000);
+
+  it('reads back an accepted terminal update after restart and restores its terminal lifecycle', async () => {
+    const aggregate = lifecycle();
+    await aggregate.queue();
+    await aggregate.start();
+    failAfterTerminalAcceptance = true;
+
+    await expect(aggregate.complete({ ...payload(), annotations })).rejects.toThrow(
+      'Check run request failed: transport',
+    );
+    expect(aggregate.status).toBe('update_uncertain');
+    expect(accepted).toEqual(annotations);
+
+    const stored = await client.get(5001);
+    expect(stored).toMatchObject({
+      id: 5001,
+      name: AGGREGATE_CHECK_NAME,
+      headSha: head,
+      externalId: `run:${runId}`,
+      status: 'completed',
+      conclusion: 'success',
+      detailsUrl,
+    });
+
+    const restored = createAggregateCheckLifecycle(client, {
+      runId,
+      headSha: head,
+      dashboardOrigin: 'https://app.example.test',
+      existing: { id: stored.id, status: stored.status },
+    });
+    expect(restored.status).toBe('completed');
+    const requestCountAfterReadback = requests.length;
+    await expect(restored.complete({ ...payload(), annotations })).rejects.toThrow(
+      'check run cannot move from completed to completed',
+    );
+    expect(requests).toHaveLength(requestCountAfterReadback);
+    expect(
+      requests.filter((request) => request.method === 'POST' && request.body?.name),
+    ).toHaveLength(1);
+    expect(
+      requests.filter(
+        (request) =>
+          request.method === 'PATCH' &&
+          request.body?.output &&
+          'annotations' in (request.body.output as Record<string, unknown>),
+      ),
+    ).toHaveLength(3);
+    expect(
+      requests.filter(
+        (request) => request.method === 'PATCH' && request.body?.status === 'completed',
+      ),
+    ).toHaveLength(1);
+  }, 30_000);
+
+  it('blocks a stale in-progress restart when preflight reads the completed check', async () => {
+    const aggregate = lifecycle();
+    await aggregate.queue();
+    await aggregate.start();
+    check = {
+      ...check,
+      status: 'completed',
+      conclusion: 'success',
+      completed_at: '2026-12-30T12:00:00.000Z',
+    };
+    const stale = createAggregateCheckLifecycle(client, {
+      runId,
+      headSha: head,
+      dashboardOrigin: 'https://app.example.test',
+      existing: { id: 5001, status: 'in_progress' },
+    });
+
+    await expect(stale.complete(payload())).rejects.toThrow(
+      'check run response does not match in_progress',
+    );
+    expect(stale.status).toBe('in_progress');
+    expect(requests.at(-1)).toMatchObject({
+      method: 'GET',
+      path: '/repos/owner/repo/check-runs/5001',
+    });
+    expect(
+      requests.filter(
+        (request) => request.method === 'PATCH' && request.body?.status === 'completed',
+      ),
+    ).toHaveLength(0);
+    expect(accepted).toHaveLength(0);
+    expect(
+      requests.filter((request) => request.method === 'POST' && request.body?.name),
+    ).toHaveLength(1);
   }, 30_000);
 });
