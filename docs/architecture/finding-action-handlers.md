@@ -1,0 +1,9 @@
+# Opt-in finding action handlers
+
+`registerFindingActionHandlers` adds `POST /findings/:id/reverify` and `POST /findings/:id/dismiss` only to the Fastify instance on which a caller explicitly invokes it. The production API composition does not register either route. The isolated tests register the shared authorization hook first and the handlers second.
+
+The shared `review_read` grant is a prerequisite that authenticates the user and binds the tenant. Each mutation then resolves the currently published finding, review run, installation and head from the injected trusted-state reader, checks the resolved tenant against the verified principal, and requests live permission evidence for the exact user, tenant, repository, pull request, installation, head and operation. A generic read grant cannot satisfy this operation-specific check. Mismatched, missing or unavailable evidence fails closed. Each operation decision is audited before acting, and an unconfirmed audit prevents the sink call.
+
+Reverification passes the trusted binding and an idempotency-key-derived request identity to an injected request sink. Dismissal validates a `kind: dismiss`, `source: api` feedback signal with `CapturedFeedbackSignalSchema` before calling its injected feedback sink. Its event identity is stable for the verified actor and caller-supplied `Idempotency-Key`; the sink must enforce idempotency. Sink failures return unavailable. No worker, public route, database write, live role policy or deployed permission source is included.
+
+Focused tests exercise the shared authorization boundary, cross-tenant and revoked access, mismatched findings, operation-specific denials, replay identity, and sink failures. These fakes establish route behavior only. The service owner must provide a live trusted state reader, current per-operation permission policy, durable audit and idempotent sinks before production registration.
