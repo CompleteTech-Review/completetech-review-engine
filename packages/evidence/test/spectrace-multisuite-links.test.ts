@@ -36,6 +36,17 @@ const otherReport = normalizeJunit(
   [],
 );
 
+const skippedOnlyReport = normalizeJunit(
+  Buffer.from(
+    '<testsuite name="skipped-only">' +
+      '<testcase name="pending setup"><skipped/></testcase>' +
+      '<testcase name="pending assertion"><skipped/></testcase>' +
+      '</testsuite>',
+  ),
+  provenance,
+  [],
+);
+
 const findings = [
   {
     invariantId: 'invoice-total',
@@ -141,10 +152,12 @@ describe('SpecTrace multi-suite JUnit links', () => {
     expect(absent.card).toBe('No CI evidence available.');
     expect(absent.summary).toBe('No CI evidence available.');
 
+    expect(skippedOnlyReport.testCases.map(({ status }) => status)).toEqual(['skipped', 'skipped']);
+
     const skippedOnly = evaluateSpecTraceCi({
       scope,
       findings,
-      reports: [{ scope, report: otherReport, links: [] }],
+      reports: [{ scope, report: skippedOnlyReport, links: [] }],
       complete: true,
     });
     expect(skippedOnly.card).toBe('CI evidence available.');
