@@ -11,10 +11,22 @@ import {
   runWithWorkerRuntimeTelemetry,
 } from './runtime-telemetry.js';
 import { reviewWorkerTaskQueue } from './task-routing.js';
+import { resolveWorkerDatabaseReferences } from './database-references.js';
 
 loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
 
-const config = parseConfig();
+const mockConfigured =
+  process.env['CTR_REVIEW_EXECUTION_MODE'] !== undefined ||
+  process.env['CTR_MOCK_TENANT_ID'] !== undefined ||
+  process.env['CTR_MOCK_TENANT_DATABASE_URL'] !== undefined ||
+  process.env['CTR_MOCK_TENANT_DATABASE_URL_FILE'] !== undefined ||
+  process.env['CTR_MOCK_DATABASE_SCHEMA'] !== undefined ||
+  process.env['CTR_MOCK_TIMEOUT_MS'] !== undefined;
+const environment = await resolveWorkerDatabaseReferences(
+  process.env,
+  mockConfigured ? ['CTR_MOCK_TENANT_DATABASE_URL'] : [],
+);
+const config = parseConfig(environment);
 const temporalAddress = config.TEMPORAL_ADDRESS;
 if (temporalAddress === undefined) {
   console.error('TEMPORAL_ADDRESS is required to start the worker');
@@ -23,13 +35,13 @@ if (temporalAddress === undefined) {
 
 try {
   await runWithWorkerRuntimeTelemetry({
-    env: process.env,
+    env: environment,
     warn: (message) => console.warn(message),
     run: async ({ telemetry, onShutdown }) => {
-      const mockConfiguration = readMockWorkerConfiguration(process.env);
+      const mockConfiguration = readMockWorkerConfiguration(environment);
       const taskQueue = reviewWorkerTaskQueue(
         mockConfiguration,
-        process.env['CTR_MOCK_TASK_QUEUE_KEY'],
+        environment['CTR_MOCK_TASK_QUEUE_KEY'],
       );
       const tenantDatabase = mockConfiguration
         ? openTenantDatabase({
