@@ -13,7 +13,10 @@ export type Stage = {
     | 'completed'
     | 'skipped'
     | 'failed'
-    | 'blocked';
+    | 'blocked'
+    | 'prevented'
+    | 'waiting'
+    | 'ready';
 };
 
 export function ReviewHeads({ current, reviewed }: { current: string; reviewed: string }) {
@@ -35,12 +38,22 @@ export function ReviewHeads({ current, reviewed }: { current: string; reviewed: 
   );
 }
 
-export function StageGraph({ stages }: { stages: readonly Stage[] }) {
+export function StageGraph({
+  stages,
+  available = true,
+}: {
+  stages: readonly Stage[];
+  available?: boolean;
+}) {
   const names = new Map(stages.map((stage) => [stage.id, stage.name]));
   return (
     <section aria-labelledby="workflow-stages" className={styles.panel}>
       <h2 id="workflow-stages">Workflow stages</h2>
-      {stages.length === 0 ? (
+      {!available ? (
+        <p role="status">
+          Workflow stage results unavailable because the pinned history is invalid.
+        </p>
+      ) : stages.length === 0 ? (
         <p>No workflow stages in this example.</p>
       ) : (
         <ol className={styles.stages}>
