@@ -1,0 +1,77 @@
+{
+  "version": "1.0.0",
+  "target": "assessRetentionPathCoverage+compareRetentionPathRegressions",
+  "validatorVersion": "1.0.0",
+  "dataRecordsRequired": false,
+  "notes": "Synthetic paired retention inventories for offline regression replay. No customer data, row records, or live system access.",
+  "cases": [
+    {
+      "id": "surviving-asset-loses-deletion-only",
+      "description": "A stable asset remains inventoried after its deletion path disappears while its retention declaration remains.",
+      "inventoryComplete": { "base": true, "head": true },
+      "assets": [
+        {
+          "asset": "warehouse.customer",
+          "baseSource": { "path": "models/customer.yml", "line": 12 },
+          "headSource": { "path": "models/retained/customer.yml", "line": 8 },
+          "base": { "declarations": ["policy.customer"], "paths": ["job.customer-purge"] },
+          "head": { "declarations": ["policy.customer"], "paths": [] },
+          "expected": { "lost": ["deletionPath"], "indeterminate": [] }
+        }
+      ]
+    },
+    {
+      "id": "second-asset-loses-both-controls",
+      "description": "A separate stable asset remains in the roster but loses both its retention declaration and deletion path.",
+      "inventoryComplete": { "base": true, "head": true },
+      "assets": [
+        {
+          "asset": "warehouse.payment_token",
+          "baseSource": { "path": "models/payment_token.yml", "line": 21 },
+          "headSource": { "path": "models/security/payment_token.yml", "line": 14 },
+          "base": { "declarations": ["policy.token"], "paths": ["job.token-expiry"] },
+          "head": { "declarations": [], "paths": [] },
+          "expected": { "lost": ["deletionPath", "retentionDeclaration"], "indeterminate": [] }
+        }
+      ]
+    },
+    {
+      "id": "preexisting-uncovered-and-restored-path",
+      "description": "An already uncovered asset remains clean, and a path restored for another asset is not reported as a loss.",
+      "inventoryComplete": { "base": true, "head": true },
+      "assets": [
+        {
+          "asset": "warehouse.legacy_export",
+          "baseSource": { "path": "models/legacy_export.yml", "line": 5 },
+          "headSource": { "path": "models/legacy/export.yml", "line": 5 },
+          "base": { "declarations": ["policy.legacy"], "paths": [] },
+          "head": { "declarations": ["policy.legacy"], "paths": [] },
+          "expected": { "lost": [], "indeterminate": [] }
+        },
+        {
+          "asset": "warehouse.audit_event",
+          "baseSource": { "path": "models/audit_event.yml", "line": 9 },
+          "headSource": { "path": "models/audit/events.yml", "line": 11 },
+          "base": { "declarations": ["policy.audit"], "paths": [] },
+          "head": { "declarations": ["policy.audit"], "paths": ["job.audit-expiry"] },
+          "expected": { "lost": [], "indeterminate": [] }
+        }
+      ]
+    },
+    {
+      "id": "incomplete-inventory-is-unavailable-evidence",
+      "description": "An absent head control in an incomplete inventory remains indeterminate and is separated from verified losses.",
+      "inventoryComplete": { "base": true, "head": false },
+      "assets": [
+        {
+          "asset": "warehouse.session_secret",
+          "baseSource": { "path": "models/session_secret.yml", "line": 17 },
+          "headSource": { "path": "models/secrets/session_secret.yml", "line": 6 },
+          "base": { "declarations": ["policy.session"], "paths": ["job.session-expiry"] },
+          "head": { "declarations": [], "paths": [] },
+          "expected": { "lost": [], "indeterminate": ["deletionPath", "retentionDeclaration"] }
+        }
+      ]
+    }
+  ]
+}
