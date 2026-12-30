@@ -13,7 +13,7 @@ export function createSweepReporter(
   measurements: Pick<RecoveryRuntimeMeasurements, 'recordRecoverySweep'>,
   alert: (event: { readonly missedPullRequests: number }) => void | Promise<void>,
 ): (result: SweepReport) => Promise<void> {
-  let previous: RecoverySweepSummary | null = null;
+  let previousMissedPullRequests: number | null = null;
   return (result) => {
     if (
       !result ||
@@ -21,24 +21,45 @@ export function createSweepReporter(
         (value) => Number.isSafeInteger(value) && value >= 0,
       )
     ) {
-      previous = null;
+      previousMissedPullRequests = null;
       throw new TypeError('Invalid sweep result');
     }
-    const summary: RecoverySweepSummary =
-      result.failed > 0
-        ? { evidence: 'incomplete', missedPullRequests: null, twoPositiveEligible: null }
-        : {
-            evidence: 'complete',
-            missedPullRequests: result.admitted,
-            twoPositiveEligible:
-              previous?.evidence === 'complete' &&
-              previous.missedPullRequests > 0 &&
-              result.admitted > 0,
-          };
-    previous = summary;
-    measurements.recordRecoverySweep(summary);
-    return summary.evidence === 'complete' && summary.twoPositiveEligible
-      ? Promise.resolve().then(() => alert({ missedPullRequests: summary.missedPullRequests }))
+    const missedPullRequests = result.admitted;
+    const complete = result.failed === 0;
+    const twoPositiveEligible =
+      complete &&
+      previousMissedPullRequests !== null &&
+      previousMissedPullRequests > 0 &&
+      missedPullRequests > 0;
+    const summary: RecoverySweepSummary = complete
+      ? { evidence: 'complete', missedPullRequests, twoPositiveEligible }
+      : { evidence: 'incomplete', missedPullRequests: null, twoPositiveEligible: null };
+
+    // Keep stream state independent from the summary object exposed to instrumentation.
+    previousMissedPullRequests = complete ? missedPullRequests : null;
+
+    let measurementFailed = false;
+    let measurementError: unknown;
+    try {
+      measurements.recordRecoverySweep(summary);
+    } catch (error) {
+      measurementFailed = true;
+      measurementError = error;
+    }
+
+    const alertResult = twoPositiveEligible
+      ? Promise.resolve().then(() => alert({ missedPullRequests }))
       : Promise.resolve();
+    if (!measurementFailed) return alertResult;
+    return alertResult.then(
+      () => Promise.reject(measurementError),
+      (alertError: unknown) =>
+        Promise.reject(
+          new AggregateError(
+            [measurementError, alertError],
+            'Sweep measurement and alert both failed',
+          ),
+        ),
+    );
   };
 }

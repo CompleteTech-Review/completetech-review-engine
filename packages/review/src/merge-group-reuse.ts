@@ -8,7 +8,18 @@ import { planMergeGroupReview, type MergeGroupReviewInput } from './merge-group-
 import { z } from 'zod';
 
 const sha = z.string().regex(/^[0-9a-f]{40}$/);
-const comparisonHeadsSchema = z.object({ prHeadSha: sha, prTreeSha: sha, mergeGroupTreeSha: sha });
+const digest = z.string().regex(/^[0-9a-f]{64}$/);
+const comparisonSchema = z.object({
+  baseSha: sha,
+  headSha: sha,
+  prHeadSha: sha,
+  prTreeSha: sha,
+  mergeGroupTreeSha: sha,
+  changes: z.array(z.object({ path: z.string(), previousPath: z.string().optional() })),
+  agents: z.array(z.object({ id: z.string(), paths: z.array(z.string()) })),
+  reviewedContextDigest: digest,
+  groupContextDigest: digest,
+});
 
 export interface MergeGroupComparison extends MergeGroupReviewInput {
   readonly prHeadSha: string;
@@ -63,49 +74,58 @@ export function createMergeGroupReuseCoordinator(writer: CheckRunWriter, dashboa
     signal?: AbortSignal,
   ): Promise<MergeGroupReuseResult> {
     let plan: ReturnType<typeof planMergeGroupReview>;
+    let checkedSource: ReturnType<typeof assertMergeGroupSourcePreflight>['source'];
+    let checkedDelivery: ReturnType<typeof assertMergeGroupSourcePreflight>['delivery'];
+    let checkedComparison: z.infer<typeof comparisonSchema>;
     try {
-      const { source: checkedSource, delivery: checkedDelivery } = assertMergeGroupSourcePreflight(
-        delivery,
-        source,
-      );
-      comparisonHeadsSchema.parse(comparison);
+      const validated = assertMergeGroupSourcePreflight(delivery, source);
+      checkedSource = validated.source;
+      checkedDelivery = validated.delivery;
+      checkedComparison = comparisonSchema.parse(comparison);
       if (
-        comparison.prHeadSha !== checkedSource.prHeadSha ||
-        comparison.baseSha !== checkedSource.reviewedInputs.baseSha ||
-        comparison.headSha !== checkedSource.mergeGroupHeadSha ||
+        checkedComparison.prHeadSha !== checkedSource.prHeadSha ||
+        checkedComparison.baseSha !== checkedSource.reviewedInputs.baseSha ||
+        checkedComparison.headSha !== checkedSource.mergeGroupHeadSha ||
         checkedDelivery.headSha !== checkedSource.mergeGroupHeadSha ||
-        comparison.prTreeSha !== checkedSource.prTreeSha ||
-        comparison.mergeGroupTreeSha !== checkedSource.mergeGroupTreeSha
+        checkedComparison.prTreeSha !== checkedSource.prTreeSha ||
+        checkedComparison.mergeGroupTreeSha !== checkedSource.mergeGroupTreeSha
       )
         return {
           kind: 'rejected',
           reason: 'comparison, delivery and source association do not match',
         };
-      plan = planMergeGroupReview(comparison);
+      plan = planMergeGroupReview({
+        ...checkedComparison,
+        changes: checkedComparison.changes.map(({ path, previousPath }) =>
+          previousPath === undefined ? { path } : { path, previousPath },
+        ),
+      });
     } catch {
       return { kind: 'rejected', reason: 'invalid comparison or association' };
     }
     if (plan.kind === 'scoped') {
       if (
-        source.reviewedInputs.baseSha !== source.mergeGroupInputs.baseSha ||
-        source.reviewedInputs.effectivePolicyDigest !==
-          source.mergeGroupInputs.effectivePolicyDigest ||
-        source.reviewedInputs.reviewInputsDigest !== source.mergeGroupInputs.reviewInputsDigest
+        checkedSource.reviewedInputs.baseSha !== checkedSource.mergeGroupInputs.baseSha ||
+        checkedSource.reviewedInputs.effectivePolicyDigest !==
+          checkedSource.mergeGroupInputs.effectivePolicyDigest ||
+        checkedSource.reviewedInputs.reviewInputsDigest !==
+          checkedSource.mergeGroupInputs.reviewInputsDigest
       )
         return { kind: 'full', headSha: plan.headSha };
       return plan;
     }
     if (plan.kind !== 'reuse') return plan;
     if (
-      comparison.prTreeSha !== comparison.mergeGroupTreeSha ||
-      source.reviewedInputs.baseSha !== source.mergeGroupInputs.baseSha ||
-      source.reviewedInputs.effectivePolicyDigest !==
-        source.mergeGroupInputs.effectivePolicyDigest ||
-      source.reviewedInputs.reviewInputsDigest !== source.mergeGroupInputs.reviewInputsDigest
+      checkedComparison.prTreeSha !== checkedComparison.mergeGroupTreeSha ||
+      checkedSource.reviewedInputs.baseSha !== checkedSource.mergeGroupInputs.baseSha ||
+      checkedSource.reviewedInputs.effectivePolicyDigest !==
+        checkedSource.mergeGroupInputs.effectivePolicyDigest ||
+      checkedSource.reviewedInputs.reviewInputsDigest !==
+        checkedSource.mergeGroupInputs.reviewInputsDigest
     )
       return { kind: 'unresolved', headSha: plan.headSha, reason: 'tree-or-inputs-differ' };
     try {
-      const check = await report(delivery, source, signal);
+      const check = await report(checkedDelivery, checkedSource, signal);
       return { kind: 'published', headSha: plan.headSha, check };
     } catch (error) {
       if (error instanceof MergeGroupPublicationUncertainError)

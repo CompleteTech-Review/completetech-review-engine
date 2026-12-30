@@ -80,39 +80,28 @@ export async function collectLedgerMismatch(
   input: CollectLedgerMismatchInput,
   limits: LedgerSnapshotPageLimits = {},
 ): Promise<LedgerMismatchDecision> {
-  const maxPages = limits.maxPagesPerStream ?? DEFAULT_PAGES;
-  const maxEntries = limits.maxEntriesPerStream ?? DEFAULT_ENTRIES;
-  if (
-    typeof input.tenantId !== 'string' ||
-    !input.tenantId.trim() ||
-    typeof input.snapshotId !== 'string' ||
-    !input.snapshotId.trim() ||
-    typeof input.ledgerReader !== 'function' ||
-    typeof input.sourceReader !== 'function' ||
-    !validLimit(maxPages, MAX_PAGES) ||
-    !validLimit(maxEntries, MAX_ENTRIES)
-  )
-    return { ...unavailable, alert: { code: 'ledger_unavailable' } };
   try {
-    const ledger = await collectStream(
-      input.ledgerReader,
-      input.tenantId,
-      input.snapshotId,
-      maxPages,
-      maxEntries,
-    );
+    const { tenantId, snapshotId, ledgerReader, sourceReader, previousHold } = input;
+    const maxPages = limits.maxPagesPerStream ?? DEFAULT_PAGES;
+    const maxEntries = limits.maxEntriesPerStream ?? DEFAULT_ENTRIES;
+    if (
+      typeof tenantId !== 'string' ||
+      !tenantId.trim() ||
+      typeof snapshotId !== 'string' ||
+      !snapshotId.trim() ||
+      typeof ledgerReader !== 'function' ||
+      typeof sourceReader !== 'function' ||
+      !validLimit(maxPages, MAX_PAGES) ||
+      !validLimit(maxEntries, MAX_ENTRIES)
+    )
+      return { ...unavailable, alert: { code: 'ledger_unavailable' } };
+    const ledger = await collectStream(ledgerReader, tenantId, snapshotId, maxPages, maxEntries);
     if (!ledger) return { ...unavailable, alert: { code: 'ledger_unavailable' } };
-    const source = await collectStream(
-      input.sourceReader,
-      input.tenantId,
-      input.snapshotId,
-      maxPages,
-      maxEntries,
-    );
+    const source = await collectStream(sourceReader, tenantId, snapshotId, maxPages, maxEntries);
     if (!source) return { ...unavailable, alert: { code: 'ledger_unavailable' } };
     return assessLedgerMismatch({
-      tenantId: input.tenantId,
-      previousHold: input.previousHold,
+      tenantId,
+      previousHold,
       ledger: { complete: true, entries: ledger },
       source: { complete: true, entries: source },
     });
