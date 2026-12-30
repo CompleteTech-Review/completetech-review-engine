@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { correlateJscpdReportPairs } from '../src/jscpd-report-pairs.js';
+import { correlateJscpdReportPairs } from '../src/index.js';
 
 const provenance = { toolName: 'jscpd', toolVersion: '1.0', tier: 0 as const };
 const root = '/workspace/project';
