@@ -50,6 +50,8 @@ class ManifestChangeControlContractTests(unittest.TestCase):
         )
         self.assertIn("pull_request:", workflow)
         self.assertIn("'planning/**'", workflow)
+        self.assertIn("'.github/CODEOWNERS'", workflow)
+        self.assertIn("'docs/governance/manifest-change-control.md'", workflow)
         self.assertIn("name: Validate planning manifest", workflow)
         self.assertIn("run: python3 scripts/ctr_plan.py validate", workflow)
         self.assertIn(
