@@ -126,6 +126,48 @@ describe('grouped receipt report', () => {
       ],
     });
   });
+  it('serializes the same weighted report for every order of timeout variants and replay receipts', () => {
+    const shortBudget = { ...config, perCaseTimeoutMs: 500, totalTimeoutMs: 2500 };
+    const longBudget = { ...config, perCaseTimeoutMs: 2000, totalTimeoutMs: 10000 };
+    const completedA = receipt('11', [result('a', 1, 0, 0)], shortBudget);
+    const completedB = receipt('12', [result('b', 0, 2, 1), result('c', 1, 0, 0)], longBudget);
+    const incomplete = receipt('13', [result('d', 1, 0, 0)], shortBudget, false);
+    const replay = { ...completedB, replayed: true };
+    const inputs = [
+      entry(completedA, shortBudget),
+      entry(completedB, longBudget),
+      entry(incomplete, shortBudget),
+      entry(replay, longBudget),
+    ];
+    const report = groupedReceiptReport(inputs);
+    const reversed = groupedReceiptReport([...inputs].reverse());
+    const shuffled = groupedReceiptReport([inputs[2]!, inputs[1]!, inputs[0]!, inputs[3]!]);
+    expect(JSON.stringify(reversed)).toBe(JSON.stringify(report));
+    expect(JSON.stringify(shuffled)).toBe(JSON.stringify(report));
+
+    const digests = [
+      evaluationDocumentDigest(shortBudget),
+      evaluationDocumentDigest(longBudget),
+    ].sort();
+    expect(report.groups[0]).toMatchObject({
+      configuration:
+        digests[0] === evaluationDocumentDigest(shortBudget) ? shortBudget : longBudget,
+      configurationDigests: digests,
+      completedRuns: 2,
+      completedCases: 3,
+      incompleteRuns: [{ runId: incomplete.runId, status: 'failed' }],
+      metrics: {
+        truePositives: 2,
+        falsePositives: 2,
+        falseNegatives: 1,
+        inlineCommentsPerPr: 4 / 3,
+      },
+      timeToFirstReview: null,
+      timeToFirstReviewStatus: 'not_measured',
+      costPerPr: null,
+      costPerPrStatus: 'not_measured',
+    });
+  });
   it('refuses configuration mismatches and conflicting receipts for one run', () => {
     const a = receipt('1', [result('a', 1, 0, 0)]);
     expect(() => groupedReceiptReport([entry(a, { ...config, presetVersion: '2' })])).toThrow();
