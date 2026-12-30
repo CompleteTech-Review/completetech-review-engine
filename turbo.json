@@ -150,7 +150,8 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/fixtures/evidence/**",
         "$TURBO_ROOT$/fixtures/evaluation/locale-guard-baseline-v1/**",
-        "$TURBO_ROOT$/fixtures/evaluation/resilience-guard-baseline-v1/corpus.json"
+        "$TURBO_ROOT$/fixtures/evaluation/resilience-guard-baseline-v1/corpus.json",
+        "$TURBO_ROOT$/fixtures/evaluation/test-pilot-baseline-v1/corpus.json"
       ],
       "env": [
         "EVIDENCE_SERVICE_TESTS_REQUIRED",
