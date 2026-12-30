@@ -14,9 +14,11 @@ const manifest = (
 });
 const resourceMetric = (container: string, name: string, averageUtilization: unknown = 70) => ({
   type: 'ContainerResource',
-  container,
-  name,
-  target: { type: 'Utilization', averageUtilization },
+  containerResource: {
+    container,
+    name,
+    target: { type: 'Utilization', averageUtilization },
+  },
 });
 const inventory = (
   options: {
@@ -126,7 +128,13 @@ describe('offline HPA ContainerResource target assessment', () => {
       resourceMetric('web', 'storage'),
       resourceMetric('web', 'cpu', 0),
       resourceMetric('web', 'cpu', 2147483648),
-      { ...resourceMetric('web', 'cpu'), target: { type: 'AverageValue', averageValue: '1' } },
+      {
+        ...resourceMetric('web', 'cpu'),
+        containerResource: {
+          ...resourceMetric('web', 'cpu').containerResource,
+          target: { type: 'AverageValue', averageValue: '1' },
+        },
+      },
     ];
     expect(assess(invalid).observations.map((o) => o.code)).toEqual([
       'invalid-container-target',
@@ -139,7 +147,10 @@ describe('offline HPA ContainerResource target assessment', () => {
 
   it('ignores irrelevant Resource metrics and unrelated manifests', () => {
     const result = assess([
-      { type: 'Resource', name: 'cpu', target: { type: 'Utilization', averageUtilization: 70 } },
+      {
+        type: 'Resource',
+        resource: { name: 'cpu', target: { type: 'Utilization', averageUtilization: 70 } },
+      },
     ]);
     expect(result.observations).toEqual([]);
     expect(

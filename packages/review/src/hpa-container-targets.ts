@@ -177,9 +177,10 @@ export function assessHpaContainerTargets(input: unknown) {
     for (const rawMetric of spec.metrics) {
       const metric = object(rawMetric);
       if (metric.type !== 'ContainerResource') continue;
-      const resourceName = metric.name;
-      const container = metric.container;
-      const target = object(metric.target);
+      const source = object(metric.containerResource);
+      const resourceName = source.name;
+      const container = source.container;
+      const target = object(source.target);
       if (
         !nonblank(container) ||
         (resourceName !== 'cpu' && resourceName !== 'memory') ||
