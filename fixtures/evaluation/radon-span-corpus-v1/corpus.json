@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "radon-span-corpus-v1",
+  "cases": [
+    {
+      "id": "mixed-span-and-threshold-attribution",
+      "input": {
+        "radonVersion": "6.0.1",
+        "threshold": 5,
+        "reviewedFiles": ["src/alpha.py", "src/beta.py"],
+        "changedFiles": [{ "path": "src/alpha.py", "lines": [{ "start": 20, "end": 20 }] }],
+        "reports": [
+          {
+            "path": "src/alpha.py",
+            "status": "measured",
+            "observations": [
+              {
+                "name": "shared_name",
+                "line": 10,
+                "column": 0,
+                "endLine": 30,
+                "endColumn": 1,
+                "complexity": 8
+              },
+              {
+                "name": "at_threshold",
+                "line": 40,
+                "column": 0,
+                "endLine": 43,
+                "endColumn": 1,
+                "complexity": 5
+              },
+              {
+                "name": "above_threshold",
+                "line": 50,
+                "column": 0,
+                "endLine": 55,
+                "endColumn": 1,
+                "complexity": 6
+              }
+            ]
+          },
+          {
+            "path": "src/beta.py",
+            "status": "measured",
+            "observations": [
+              {
+                "name": "shared_name",
+                "line": 3,
+                "column": 0,
+                "endLine": 6,
+                "endColumn": 1,
+                "complexity": 9
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "path": "src/alpha.py",
+          "name": "shared_name",
+          "line": 10,
+          "column": 0,
+          "endLine": 30,
+          "endColumn": 1,
+          "complexity": 8,
+          "threshold": 5,
+          "change": "changed_line"
+        },
+        {
+          "path": "src/alpha.py",
+          "name": "above_threshold",
+          "line": 50,
+          "column": 0,
+          "endLine": 55,
+          "endColumn": 1,
+          "complexity": 6,
+          "threshold": 5,
+          "change": "changed_file"
+        },
+        {
+          "path": "src/beta.py",
+          "name": "shared_name",
+          "line": 3,
+          "column": 0,
+          "endLine": 6,
+          "endColumn": 1,
+          "complexity": 9,
+          "threshold": 5,
+          "change": "unchanged_file"
+        }
+      ]
+    },
+    {
+      "id": "corrected-head-reduces-score",
+      "input": {
+        "radonVersion": "6.0.1",
+        "threshold": 5,
+        "reviewedFiles": ["src/alpha.py"],
+        "changedFiles": [{ "path": "src/alpha.py", "lines": [{ "start": 10, "end": 30 }] }],
+        "reports": [
+          {
+            "path": "src/alpha.py",
+            "status": "measured",
+            "observations": [
+              {
+                "name": "shared_name",
+                "line": 10,
+                "column": 0,
+                "endLine": 30,
+                "endColumn": 1,
+                "complexity": 4
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "parse-failure-and-empty-measurement",
+      "input": {
+        "radonVersion": "6.0.1",
+        "threshold": 5,
+        "reviewedFiles": ["src/broken.py", "src/empty.py"],
+        "changedFiles": [],
+        "reports": [
+          {
+            "path": "src/broken.py",
+            "status": "parsing_error",
+            "error": "synthetic parse failure"
+          },
+          { "path": "src/empty.py", "status": "measured", "observations": [] }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
