@@ -1,4 +1,5 @@
 import { evaluationDocumentDigest, type EvaluationReceipt } from '@ctr/db';
+import { isProxy } from 'node:util/types';
 import type { EvaluationCasePullRequestMapping } from './baseline-cost-evidence.js';
 import {
   groupedReceiptReport,
@@ -7,6 +8,10 @@ import {
 } from './grouped-receipt-report.js';
 
 export type { EvaluationCasePullRequestMapping };
+
+const MAX_EVALUATIONS = 10_000;
+const MAX_CASES_PER_RECEIPT = 32;
+const MAX_MAPPINGS = MAX_EVALUATIONS * MAX_CASES_PER_RECEIPT;
 
 export interface MappedInlineCommentsInput {
   readonly evaluations: readonly GroupedReceiptInput[];
@@ -45,6 +50,36 @@ const groupIdentity = (corpusDigest: string, configuration: GroupedReceiptInput[
 const runPullRequestIdentity = (runId: string, repository: string, pullRequestNumber: number) =>
   JSON.stringify([runId, repository.trim().toLowerCase(), pullRequestNumber]);
 
+function readOwnDataProperty(target: object, key: string): unknown {
+  const descriptor = Object.getOwnPropertyDescriptor(target, key);
+  if (!descriptor || !descriptor.enumerable || !('value' in descriptor)) {
+    throw new Error('Invalid mapped inline comments input');
+  }
+  return descriptor.value;
+}
+
+function snapshotEntries<T>(value: unknown, maxLength: number): T[] {
+  if (
+    !Array.isArray(value) ||
+    isProxy(value) ||
+    value.length > maxLength ||
+    Object.getOwnPropertyNames(value).length !== value.length + 1 ||
+    Object.keys(value).length !== value.length ||
+    Object.keys(value).some((key, index) => key !== String(index)) ||
+    Reflect.ownKeys(value).some((key) => typeof key !== 'string')
+  ) {
+    throw new Error('Invalid mapped inline comments input');
+  }
+
+  const snapshot: T[] = [];
+  for (let index = 0; index < value.length; index++) {
+    const entry = readOwnDataProperty(value, String(index));
+    evaluationDocumentDigest(entry);
+    snapshot.push(JSON.parse(JSON.stringify(entry)) as T);
+  }
+  return snapshot;
+}
+
 /**
  * Offline report of actual inline comments per mapped pull request per completed
  * run for each corpus and versioned agent, preset and model group. Reuses
@@ -56,15 +91,24 @@ const runPullRequestIdentity = (runId: string, repository: string, pullRequestNu
 export function mappedInlineCommentsReport(
   input: MappedInlineCommentsInput,
 ): MappedInlineCommentsReport {
-  if (!input || !Array.isArray(input.evaluations) || !Array.isArray(input.mappings)) {
+  if (!input || typeof input !== 'object' || Array.isArray(input) || isProxy(input)) {
     throw new Error('Invalid mapped inline comments input');
   }
 
-  const base = groupedReceiptReport(input.evaluations);
+  const evaluations = snapshotEntries<GroupedReceiptInput>(
+    readOwnDataProperty(input, 'evaluations'),
+    MAX_EVALUATIONS,
+  );
+  const mappings = snapshotEntries<EvaluationCasePullRequestMapping>(
+    readOwnDataProperty(input, 'mappings'),
+    MAX_MAPPINGS,
+  );
+
+  const base = groupedReceiptReport(evaluations);
 
   const runs = new Map<string, EvaluationReceipt>();
   const configurations = new Map<string, GroupedReceiptInput['configuration']>();
-  for (const { receipt, configuration } of input.evaluations) {
+  for (const { receipt, configuration } of evaluations) {
     if (runs.has(receipt.runId)) continue;
     runs.set(receipt.runId, receipt);
     configurations.set(receipt.runId, configuration);
@@ -109,9 +153,10 @@ export function mappedInlineCommentsReport(
   }
 
   const seenMappings = new Set<string>();
-  for (const raw of input.mappings) {
-    evaluationDocumentDigest(raw);
-    const mapping = JSON.parse(JSON.stringify(raw)) as EvaluationCasePullRequestMapping;
+  for (const mapping of mappings) {
+    if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) {
+      throw new Error('Invalid evaluation case pull-request mapping');
+    }
     const key = caseIdentity(mapping.evaluationRunId, mapping.caseId);
     const receipt = runs.get(mapping.evaluationRunId);
     const configuration = configurations.get(mapping.evaluationRunId);
