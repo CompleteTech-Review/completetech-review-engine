@@ -1,0 +1,217 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "rate-revision-corpus-v1",
+  "agentId": "costwise",
+  "checkerVersion": "1.0.0",
+  "scope": "Fictional token rates and fixed workloads for offline exact cost comparison. No live prices or billing are involved.",
+  "cases": [
+    {
+      "id": "output-growth-outweighs-input-saving",
+      "description": "Input cost falls by 5 minor units while output cost rises by 10.",
+      "rates": [
+        {
+          "model": "fictional-model",
+          "revision": "old",
+          "currency": "USD",
+          "tokensPerRate": "100",
+          "inputMinor": "10",
+          "outputMinor": "10"
+        },
+        {
+          "model": "fictional-model",
+          "revision": "new",
+          "currency": "USD",
+          "tokensPerRate": "100",
+          "inputMinor": "5",
+          "outputMinor": "20"
+        }
+      ],
+      "pairs": [
+        {
+          "id": "growth-workload",
+          "old": { "model": "fictional-model", "revision": "old" },
+          "new": { "model": "fictional-model", "revision": "new" },
+          "tokens": { "input": "100", "output": "100" }
+        }
+      ],
+      "expected": [
+        {
+          "pairId": "growth-workload",
+          "input": { "numerator": "-5", "denominator": "1" },
+          "output": { "numerator": "10", "denominator": "1" },
+          "combined": { "numerator": "5", "denominator": "1" }
+        }
+      ]
+    },
+    {
+      "id": "input-saving-exactly-offset",
+      "description": "A 5 minor unit input saving is exactly offset by a 5 minor unit output increase.",
+      "rates": [
+        {
+          "model": "fictional-model",
+          "revision": "old",
+          "currency": "USD",
+          "tokensPerRate": "100",
+          "inputMinor": "10",
+          "outputMinor": "10"
+        },
+        {
+          "model": "fictional-model",
+          "revision": "new",
+          "currency": "USD",
+          "tokensPerRate": "100",
+          "inputMinor": "5",
+          "outputMinor": "15"
+        }
+      ],
+      "pairs": [
+        {
+          "id": "offset-workload",
+          "old": { "model": "fictional-model", "revision": "old" },
+          "new": { "model": "fictional-model", "revision": "new" },
+          "tokens": { "input": "100", "output": "100" }
+        }
+      ],
+      "expected": [
+        {
+          "pairId": "offset-workload",
+          "input": { "numerator": "-5", "denominator": "1" },
+          "output": { "numerator": "5", "denominator": "1" },
+          "combined": { "numerator": "0", "denominator": "1" }
+        }
+      ]
+    },
+    {
+      "id": "equivalent-price-different-denominators",
+      "description": "Equivalent prices use different denominators and produce no change.",
+      "rates": [
+        {
+          "model": "fictional-model",
+          "revision": "old",
+          "currency": "USD",
+          "tokensPerRate": "10",
+          "inputMinor": "1",
+          "outputMinor": "2"
+        },
+        {
+          "model": "fictional-model",
+          "revision": "new",
+          "currency": "USD",
+          "tokensPerRate": "20",
+          "inputMinor": "2",
+          "outputMinor": "4"
+        }
+      ],
+      "pairs": [
+        {
+          "id": "denominator-workload",
+          "old": { "model": "fictional-model", "revision": "old" },
+          "new": { "model": "fictional-model", "revision": "new" },
+          "tokens": { "input": "100", "output": "50" }
+        }
+      ],
+      "expected": [
+        {
+          "pairId": "denominator-workload",
+          "input": { "numerator": "0", "denominator": "1" },
+          "output": { "numerator": "0", "denominator": "1" },
+          "combined": { "numerator": "0", "denominator": "1" }
+        }
+      ]
+    },
+    {
+      "id": "zero-workload",
+      "description": "A zero workload remains an exact zero with both revisions present.",
+      "rates": [
+        {
+          "model": "fictional-model",
+          "revision": "old",
+          "currency": "USD",
+          "tokensPerRate": "100",
+          "inputMinor": "10",
+          "outputMinor": "20"
+        },
+        {
+          "model": "fictional-model",
+          "revision": "new",
+          "currency": "USD",
+          "tokensPerRate": "100",
+          "inputMinor": "1",
+          "outputMinor": "2"
+        }
+      ],
+      "pairs": [
+        {
+          "id": "zero-workload",
+          "old": { "model": "fictional-model", "revision": "old" },
+          "new": { "model": "fictional-model", "revision": "new" },
+          "tokens": { "input": "0", "output": "0" }
+        }
+      ],
+      "expected": [
+        {
+          "pairId": "zero-workload",
+          "input": { "numerator": "0", "denominator": "1" },
+          "output": { "numerator": "0", "denominator": "1" },
+          "combined": { "numerator": "0", "denominator": "1" }
+        }
+      ]
+    },
+    {
+      "id": "missing-price-unmeasured",
+      "description": "A missing revision price is diagnostic evidence and is excluded from measured comparisons.",
+      "rates": [
+        {
+          "model": "fictional-model",
+          "revision": "old",
+          "currency": "USD",
+          "tokensPerRate": "100",
+          "inputMinor": "10",
+          "outputMinor": "10"
+        }
+      ],
+      "pairs": [
+        {
+          "id": "missing-workload",
+          "old": { "model": "fictional-model", "revision": "old" },
+          "new": { "model": "fictional-model", "revision": "new" },
+          "tokens": { "input": "100", "output": "100" }
+        }
+      ],
+      "expected": [],
+      "diagnostics": [{ "code": "missing-price", "id": "missing-workload" }]
+    },
+    {
+      "id": "incompatible-currency-unmeasured",
+      "description": "Different currencies are not combined or counted in the measured denominator.",
+      "rates": [
+        {
+          "model": "fictional-model",
+          "revision": "old",
+          "currency": "USD",
+          "tokensPerRate": "100",
+          "inputMinor": "10",
+          "outputMinor": "10"
+        },
+        {
+          "model": "fictional-model",
+          "revision": "new",
+          "currency": "EUR",
+          "tokensPerRate": "100",
+          "inputMinor": "1",
+          "outputMinor": "1"
+        }
+      ],
+      "pairs": [
+        {
+          "id": "currency-workload",
+          "old": { "model": "fictional-model", "revision": "old" },
+          "new": { "model": "fictional-model", "revision": "new" },
+          "tokens": { "input": "100", "output": "100" }
+        }
+      ],
+      "expected": [],
+      "diagnostics": [{ "code": "incompatible-currency", "id": "currency-workload" }]
+    }
+  ]
+}
