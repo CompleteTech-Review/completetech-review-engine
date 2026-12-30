@@ -56,6 +56,7 @@ describe('paced plan writes', () => {
     expect(f.waits).toEqual([10, 30]);
     expect(f.write).toHaveBeenCalledTimes(2);
     expect(f.readBack).toHaveBeenCalledTimes(3);
+    expect(f.storedEvidence).toEqual(result.evidence);
   });
 
   it('reconciles a timeout after remote acceptance and does not create twice on restart', async () => {
@@ -118,6 +119,44 @@ describe('paced plan writes', () => {
     await abandonedRun;
   });
 
+  it('restarts from the durable verified prefix after a crash at the second write start', async () => {
+    const f = fixture();
+    const twoCreates: DiffEntry[] = [plan[0]!, { key: 'label:b', digest: 'b', action: 'create' }];
+    f.persistEvidence.mockImplementation(async (item) => {
+      f.storedEvidence.push(item);
+      if (item.type === 'begin_write' && item.key === 'label:b') throw new Error('crash');
+    });
+    await expect(
+      driveProjectPartialWriteReceipt({ binding, plan: twoCreates, evidence: [], ports: f }),
+    ).rejects.toThrow('crash');
+    expect(f.storedEvidence.map((item) => item.type)).toEqual([
+      'begin_write',
+      'read_back',
+      'begin_write',
+    ]);
+    f.persistEvidence.mockImplementation(async (item) => {
+      f.storedEvidence.push(item);
+    });
+    const pending = await driveProjectPartialWriteReceipt({
+      binding,
+      plan: twoCreates,
+      evidence: [...f.storedEvidence],
+      ports: f,
+    });
+    expect(pending.receipt.pending.map(({ key }) => key)).toEqual(['label:b']);
+    expect(f.write).toHaveBeenCalledTimes(1);
+    f.objects.set('label:b', object('label:b', '2', 'b'));
+    const restarted = await driveProjectPartialWriteReceipt({
+      binding,
+      plan: twoCreates,
+      evidence: [...f.storedEvidence],
+      ports: f,
+    });
+    expect(restarted.receipt.firstUnresolved).toBeNull();
+    expect(restarted.receipt.counts.create).toBe(2);
+    expect(f.write).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ['missing', null],
     ['mismatched digest', object('label:a', '1', 'wrong')],
@@ -136,8 +175,22 @@ describe('paced plan writes', () => {
       expect(result.receipt.pending.map(({ key }) => key)).toEqual(['label:a']);
       expect(result.receipt.remaining.map(({ key }) => key)).toEqual(['issue:b', 'milestone:c']);
       expect(f.write).toHaveBeenCalledTimes(1);
+      expect(f.storedEvidence).toEqual(result.evidence);
     },
   );
+
+  it('stops before the next write if readback persistence fails', async () => {
+    const f = fixture();
+    f.persistEvidence.mockImplementation(async (item) => {
+      if (item.type === 'read_back') throw new Error('storage unavailable');
+      f.storedEvidence.push(item);
+    });
+    await expect(
+      driveProjectPartialWriteReceipt({ binding, plan, evidence: [], ports: f }),
+    ).rejects.toThrow('storage unavailable');
+    expect(f.write).toHaveBeenCalledTimes(1);
+    expect(f.storedEvidence.map((item) => item.type)).toEqual(['begin_write']);
+  });
 
   it('waits for the delayed attempt deadline before dispatching', async () => {
     const f = fixture({ now: 0, objects: [object('milestone:c', '3', 'c')] });

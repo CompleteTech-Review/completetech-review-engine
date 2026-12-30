@@ -93,8 +93,19 @@ export async function driveProjectPartialWriteReceipt(
       stoppedBecause = stoppedBecause ?? 'readback_mismatch';
       break;
     }
-    evidence.push({ binding: input.binding, type: 'read_back', key: entry.key, observation });
-    receipt = projectPartialWriteReceipt(input.binding, input.plan, evidence);
+    const readBack: ReceiptEvidence = {
+      binding: input.binding,
+      type: 'read_back',
+      key: entry.key,
+      observation,
+    };
+    const nextReceipt = projectPartialWriteReceipt(input.binding, input.plan, [
+      ...evidence,
+      readBack,
+    ]);
+    await input.ports.persistEvidence(readBack);
+    evidence.push(readBack);
+    receipt = nextReceipt;
     if (receipt.pending.length || receipt.firstUnresolved?.entry.key === entry.key) {
       if (stoppedBecause === null) stoppedBecause = 'readback_mismatch';
       break;

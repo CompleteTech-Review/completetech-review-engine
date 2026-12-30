@@ -15,7 +15,12 @@ out write is treated as ambiguous: a matching readback resolves it, while a
 missing, failed or mismatched readback stops the run with the entry pending.
 On restart, the driver reads a persisted pending entry before it can dispatch any new
 write, so a remotely accepted create is not issued twice. No-ops are also read
-back and must match before they count as verified.
+back and must match before they count as verified. Every recorded `read_back`,
+including an uncertain observation, is passed to `persistEvidence` and must be
+durable before it resolves. The driver awaits this before progressing to the
+next entry, so a restart can reconstruct the verified prefix in order. If
+persistence fails, the driver stops and propagates the error; callers must reload
+the durable evidence before retrying.
 
 The caller supplies the minimum interval between writes and a `notBeforeMs`
 deadline for backoff. The injected clock waits until the later deadline before
