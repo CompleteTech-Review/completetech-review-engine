@@ -1,0 +1,475 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "neighboring-range-and-scoped-message",
+      "description": "Reuses a field number inside a multi-number reserved range and an adjacent singleton reservation while keeping neighboring tag numbers and the same number in another qualified message legal.",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.billing.v1.Invoice",
+              "reserved": [
+                {
+                  "start": 10,
+                  "end": 12,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 5 }
+                },
+                {
+                  "start": 13,
+                  "end": 13,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 6 }
+                }
+              ],
+              "fields": [
+                {
+                  "number": 9,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 8 }
+                },
+                {
+                  "number": 14,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 9 }
+                }
+              ]
+            },
+            {
+              "fullName": "fictional.catalog.v1.Item",
+              "reserved": [],
+              "fields": [
+                {
+                  "number": 10,
+                  "source": { "file": "proto/catalog/item.proto", "line": 4 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.billing.v1.Invoice",
+              "reserved": [],
+              "fields": [
+                {
+                  "number": 9,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 8 }
+                },
+                {
+                  "number": 11,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 12 }
+                },
+                {
+                  "number": 13,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 13 }
+                },
+                {
+                  "number": 14,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 9 }
+                }
+              ]
+            },
+            {
+              "fullName": "fictional.catalog.v1.Item",
+              "reserved": [],
+              "fields": [
+                {
+                  "number": 10,
+                  "source": { "file": "proto/catalog/item.proto", "line": 4 }
+                },
+                {
+                  "number": 11,
+                  "source": { "file": "proto/catalog/item.proto", "line": 5 }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "range-endpoints-and-wide-interval",
+      "description": "Reuses both inclusive endpoints of a wide reserved interval without triggering expansion, while leaving an unreserved neighbor clean.",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.ledger.v1.Entry",
+              "reserved": [
+                {
+                  "start": 100,
+                  "end": 100000,
+                  "source": { "file": "proto/ledger/entry.proto", "line": 4 }
+                }
+              ],
+              "fields": [
+                {
+                  "number": 99,
+                  "source": { "file": "proto/ledger/entry.proto", "line": 6 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.ledger.v1.Entry",
+              "reserved": [],
+              "fields": [
+                {
+                  "number": 99,
+                  "source": { "file": "proto/ledger/entry.proto", "line": 6 }
+                },
+                {
+                  "number": 100,
+                  "source": { "file": "proto/ledger/entry.proto", "line": 7 }
+                },
+                {
+                  "number": 100000,
+                  "source": { "file": "proto/ledger/entry.proto", "line": 8 }
+                },
+                {
+                  "number": 100001,
+                  "source": { "file": "proto/ledger/entry.proto", "line": 9 }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "corrected-revision-reassigned-tag",
+      "description": "Corrected head revision moving the reused numbers out of the base reserved ranges to fresh tags 15 and 16.",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.billing.v1.Invoice",
+              "reserved": [
+                {
+                  "start": 10,
+                  "end": 12,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 5 }
+                },
+                {
+                  "start": 13,
+                  "end": 13,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 6 }
+                }
+              ],
+              "fields": [
+                {
+                  "number": 9,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 8 }
+                },
+                {
+                  "number": 14,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 9 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.billing.v1.Invoice",
+              "reserved": [
+                {
+                  "start": 10,
+                  "end": 12,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 5 }
+                },
+                {
+                  "start": 13,
+                  "end": 13,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 6 }
+                }
+              ],
+              "fields": [
+                {
+                  "number": 9,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 8 }
+                },
+                {
+                  "number": 14,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 9 }
+                },
+                {
+                  "number": 15,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 12 }
+                },
+                {
+                  "number": 16,
+                  "source": { "file": "proto/billing/invoice.proto", "line": 13 }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "added-field-outside-reserved-ranges",
+      "description": "Independent clean change adding a new neighboring field outside reserved ranges and a new message reusing that number legally.",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.billing.v1.Subscription",
+              "reserved": [
+                {
+                  "start": 4,
+                  "end": 6,
+                  "source": { "file": "proto/billing/subscription.proto", "line": 4 }
+                }
+              ],
+              "fields": [
+                {
+                  "number": 1,
+                  "source": { "file": "proto/billing/subscription.proto", "line": 6 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.billing.v1.Subscription",
+              "reserved": [
+                {
+                  "start": 4,
+                  "end": 6,
+                  "source": { "file": "proto/billing/subscription.proto", "line": 4 }
+                }
+              ],
+              "fields": [
+                {
+                  "number": 1,
+                  "source": { "file": "proto/billing/subscription.proto", "line": 6 }
+                },
+                {
+                  "number": 7,
+                  "source": { "file": "proto/billing/subscription.proto", "line": 8 }
+                }
+              ]
+            },
+            {
+              "fullName": "fictional.billing.v1.AuditNote",
+              "reserved": [],
+              "fields": [
+                {
+                  "number": 5,
+                  "source": { "file": "proto/billing/audit_note.proto", "line": 4 }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "clean-sibling-message-reuse",
+      "description": "Independent clean change where a sibling qualified message uses the same tag number reserved on another message, alongside neighboring legal additions.",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.shipping.v1.Parcel",
+              "reserved": [
+                {
+                  "start": 2,
+                  "end": 3,
+                  "source": { "file": "proto/shipping/parcel.proto", "line": 4 }
+                }
+              ],
+              "fields": [
+                {
+                  "number": 1,
+                  "source": { "file": "proto/shipping/parcel.proto", "line": 6 }
+                }
+              ]
+            },
+            {
+              "fullName": "fictional.shipping.v1.Label",
+              "reserved": [],
+              "fields": [
+                {
+                  "number": 2,
+                  "source": { "file": "proto/shipping/label.proto", "line": 4 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.shipping.v1.Parcel",
+              "reserved": [
+                {
+                  "start": 2,
+                  "end": 3,
+                  "source": { "file": "proto/shipping/parcel.proto", "line": 4 }
+                }
+              ],
+              "fields": [
+                {
+                  "number": 1,
+                  "source": { "file": "proto/shipping/parcel.proto", "line": 6 }
+                },
+                {
+                  "number": 4,
+                  "source": { "file": "proto/shipping/parcel.proto", "line": 8 }
+                }
+              ]
+            },
+            {
+              "fullName": "fictional.shipping.v1.Label",
+              "reserved": [],
+              "fields": [
+                {
+                  "number": 2,
+                  "source": { "file": "proto/shipping/label.proto", "line": 4 }
+                },
+                {
+                  "number": 3,
+                  "source": { "file": "proto/shipping/label.proto", "line": 5 }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "partial-inventory-incomplete-before",
+      "description": "Base inventory is incomplete so uncertain coverage cannot become a clean comparison; a supported reuse remains visible in diagnostics.",
+      "input": {
+        "before": {
+          "status": "incomplete",
+          "messages": [
+            {
+              "fullName": "fictional.billing.v1.Refund",
+              "reserved": [
+                {
+                  "start": 8,
+                  "end": 8,
+                  "source": { "file": "proto/billing/refund.proto", "line": 4 }
+                }
+              ],
+              "fields": []
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.billing.v1.Refund",
+              "reserved": [],
+              "fields": [
+                {
+                  "number": 8,
+                  "source": { "file": "proto/billing/refund.proto", "line": 9 }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "partial-message-incomplete-after",
+      "description": "Both inventories are marked complete at top level, but a retained message is incomplete on the head side, producing an inconclusive result.",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.billing.v1.Receipt",
+              "reserved": [
+                {
+                  "start": 3,
+                  "end": 5,
+                  "source": { "file": "proto/billing/receipt.proto", "line": 4 }
+                }
+              ],
+              "fields": [
+                {
+                  "number": 1,
+                  "source": { "file": "proto/billing/receipt.proto", "line": 6 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.billing.v1.Receipt",
+              "incomplete": true,
+              "source": { "file": "proto/billing/receipt.proto", "line": 2 },
+              "reserved": [
+                {
+                  "start": 3,
+                  "end": 5,
+                  "source": { "file": "proto/billing/receipt.proto", "line": 4 }
+                }
+              ],
+              "fields": [
+                {
+                  "number": 1,
+                  "source": { "file": "proto/billing/receipt.proto", "line": 6 }
+                },
+                {
+                  "number": 6,
+                  "source": { "file": "proto/billing/receipt.proto", "line": 8 }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "unknown-inventory-after",
+      "description": "Head inventory status is unknown with no observed reuse, verifying uncertain coverage never becomes a clean comparison.",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.billing.v1.CreditMemo",
+              "reserved": [
+                {
+                  "start": 2,
+                  "end": 4,
+                  "source": { "file": "proto/billing/credit_memo.proto", "line": 4 }
+                }
+              ],
+              "fields": []
+            }
+          ]
+        },
+        "after": {
+          "status": "unknown",
+          "messages": []
+        }
+      }
+    }
+  ]
+}
