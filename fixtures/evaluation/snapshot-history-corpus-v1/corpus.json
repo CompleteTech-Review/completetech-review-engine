@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "missing-deletion-path",
+      "description": "A complete inventory has no path for a required snapshot.",
+      "evidenceComplete": true,
+      "requirements": [{ "unique_id": "snapshot.analytics.daily" }],
+      "observations": [],
+      "labels": [{ "unique_id": "snapshot.analytics.daily", "status": "missing-path" }]
+    },
+    {
+      "id": "current-only-cleanup",
+      "description": "A deletion path covers current rows but leaves historical rows behind.",
+      "evidenceComplete": true,
+      "requirements": [{ "unique_id": "snapshot.analytics.events" }],
+      "observations": [
+        {
+          "unique_id": "snapshot.analytics.events",
+          "path": "policies/events.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": false,
+          "source": { "file": "models/snapshots.yml", "line": 18 }
+        }
+      ],
+      "labels": [{ "unique_id": "snapshot.analytics.events", "status": "current-only" }]
+    },
+    {
+      "id": "full-history-coverage",
+      "description": "Current and historical rows are both covered.",
+      "evidenceComplete": true,
+      "requirements": [{ "unique_id": "snapshot.analytics.orders" }],
+      "observations": [
+        {
+          "unique_id": "snapshot.analytics.orders",
+          "path": "policies/orders.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": true,
+          "source": { "file": "models/snapshots.yml", "line": 27 }
+        }
+      ],
+      "labels": [{ "unique_id": "snapshot.analytics.orders", "status": "covered" }]
+    },
+    {
+      "id": "conflicting-path-records",
+      "description": "Distinct records disagree about historical cleanup and remain a conflict.",
+      "evidenceComplete": true,
+      "requirements": [{ "unique_id": "snapshot.analytics.sessions" }],
+      "observations": [
+        {
+          "unique_id": "snapshot.analytics.sessions",
+          "path": "policies/sessions.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": true,
+          "source": { "file": "models/a.yml", "line": 9 }
+        },
+        {
+          "unique_id": "snapshot.analytics.sessions",
+          "path": "policies/sessions-current.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": false,
+          "source": { "file": "models/z.yml", "line": 31 }
+        }
+      ],
+      "labels": [{ "unique_id": "snapshot.analytics.sessions", "status": "conflicting-records" }]
+    },
+    {
+      "id": "equivalent-observations-distinct-coordinates",
+      "description": "Equivalent records at separate source locations count as one logical covered result and preserve both coordinates.",
+      "evidenceComplete": true,
+      "requirements": [{ "unique_id": "snapshot.analytics.pageviews" }],
+      "observations": [
+        {
+          "unique_id": "snapshot.analytics.pageviews",
+          "path": "policies/pageviews.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": true,
+          "source": { "file": "models/z.yml", "line": 41 }
+        },
+        {
+          "unique_id": "snapshot.analytics.pageviews",
+          "path": "policies/pageviews.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": true,
+          "source": { "file": "models/a.yml", "line": 7 }
+        }
+      ],
+      "labels": [{ "unique_id": "snapshot.analytics.pageviews", "status": "covered" }],
+      "expectedSources": [
+        { "file": "models/a.yml", "line": 7 },
+        { "file": "models/z.yml", "line": 41 }
+      ]
+    },
+    {
+      "id": "same-short-name-qualified-packages",
+      "description": "Identical short snapshot names remain distinct by package-qualified unique ID.",
+      "evidenceComplete": true,
+      "requirements": [
+        { "unique_id": "snapshot.alpha.daily" },
+        { "unique_id": "snapshot.beta.daily" }
+      ],
+      "observations": [
+        {
+          "unique_id": "snapshot.alpha.daily",
+          "path": "alpha.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": true,
+          "source": { "file": "models/alpha.yml", "line": 3 }
+        },
+        {
+          "unique_id": "snapshot.beta.daily",
+          "path": "beta.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": false,
+          "source": { "file": "models/beta.yml", "line": 4 }
+        }
+      ],
+      "labels": [
+        { "unique_id": "snapshot.alpha.daily", "status": "covered" },
+        { "unique_id": "snapshot.beta.daily", "status": "current-only" }
+      ]
+    },
+    {
+      "id": "no-current-coverage",
+      "description": "A known deletion path does not cover current rows.",
+      "evidenceComplete": true,
+      "requirements": [{ "unique_id": "snapshot.analytics.legacy" }],
+      "observations": [
+        {
+          "unique_id": "snapshot.analytics.legacy",
+          "path": "policies/legacy.yml",
+          "currentRowsCovered": false,
+          "historicalRowsCovered": true,
+          "source": { "file": "models/legacy.yml", "line": 12 }
+        }
+      ],
+      "labels": [{ "unique_id": "snapshot.analytics.legacy", "status": "no-current-coverage" }]
+    },
+    {
+      "id": "history-not-established",
+      "description": "Historical coverage is not established by available evidence.",
+      "evidenceComplete": true,
+      "requirements": [{ "unique_id": "snapshot.analytics.unknown" }],
+      "observations": [
+        {
+          "unique_id": "snapshot.analytics.unknown",
+          "path": "policies/unknown.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": null,
+          "source": { "file": "models/unknown.yml", "line": 6 }
+        }
+      ],
+      "labels": [{ "unique_id": "snapshot.analytics.unknown", "status": "unknown-history" }]
+    },
+    {
+      "id": "incomplete-evidence",
+      "description": "An incomplete inventory cannot establish whether an absent path is missing.",
+      "evidenceComplete": false,
+      "requirements": [{ "unique_id": "snapshot.analytics.unseen" }],
+      "observations": [],
+      "labels": [{ "unique_id": "snapshot.analytics.unseen", "status": "unknown-evidence" }]
+    }
+  ]
+}
