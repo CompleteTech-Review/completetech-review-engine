@@ -72,7 +72,18 @@ type Series = z.infer<typeof seriesSchema>;
 function seriesKey(series: Series): string {
   return JSON.stringify([
     series.metricName,
-    Object.entries(series.labels).sort(([a], [b]) => a.localeCompare(b)),
+    Object.entries(series.labels).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  ]);
+}
+
+function referenceBindingKey(association: z.infer<typeof associationSchema>): string {
+  return JSON.stringify([
+    association.comparisonId,
+    seriesKey(association.series),
+    association.findingId,
+    association.origin,
+    association.source,
+    association.outcome,
   ]);
 }
 
@@ -101,16 +112,31 @@ export function assessSignalComparisonSeriesForTenant(input: unknown) {
   if (comparisonIds.size !== parsed.comparisons.length) {
     throw new TypeError('Duplicate comparison ID');
   }
+  const referenceBindings = new Map<string, string>();
+  const uniqueAssociations = new Map<string, z.infer<typeof associationSchema>>();
+  for (const association of parsed.associations) {
+    const bindingKey = referenceBindingKey(association);
+    const previous = referenceBindings.get(association.evidenceRef);
+    if (previous !== undefined && previous !== bindingKey) {
+      throw new Error('SignalWatch conflicting evidence reference');
+    }
+    referenceBindings.set(association.evidenceRef, bindingKey);
+    uniqueAssociations.set(association.evidenceRef, association);
+  }
+
+  const verifiedSeriesByComparison = new Map(
+    parsed.comparisons.map((comparison) => [
+      comparison.comparisonId,
+      comparison.status === 'verified' ? new Set(comparison.series.map(seriesKey)) : null,
+    ]),
+  );
   const comparisonById = new Map(
     parsed.comparisons.map((comparison) => [comparison.comparisonId, comparison]),
   );
-  const observations = parsed.associations.flatMap((association) => {
+  const observations = [...uniqueAssociations.values()].flatMap((association) => {
     const comparison = comparisonById.get(association.comparisonId);
-    if (
-      !comparison ||
-      comparison.status !== 'verified' ||
-      !comparison.series.some((series) => seriesKey(series) === seriesKey(association.series))
-    ) {
+    const verifiedSeries = verifiedSeriesByComparison.get(association.comparisonId);
+    if (!comparison || !verifiedSeries || !verifiedSeries.has(seriesKey(association.series))) {
       return [];
     }
     return [
