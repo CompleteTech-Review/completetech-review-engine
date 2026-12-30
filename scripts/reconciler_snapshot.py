@@ -220,7 +220,17 @@ def read_snapshot(*, webhook: dict, rest_reader: Callable, graphql_reader: Calla
         dependencies = _rest_pages(rest_reader, f"{prefix}/issues/{number}/dependencies/blocked_by")
         blocker_numbers = []
         for dep in dependencies:
-            blocker = dep.get("number") if isinstance(dep, dict) else None
+            if not isinstance(dep, dict):
+                raise SnapshotUnavailable("REST dependency response is malformed")
+            dep_repo = dep.get("repository") or {}
+            dep_owner = dep_repo.get("owner") or {}
+            if (
+                dep_repo.get("id") != repository.get("id")
+                or dep_owner.get("login") != repository.get("owner")
+                or dep_repo.get("name") != repository.get("name")
+            ):
+                raise SnapshotUnavailable("REST dependency belongs to a different repository")
+            blocker = dep.get("number")
             if not isinstance(blocker, int) or blocker <= 0:
                 raise SnapshotUnavailable("REST dependency response is malformed")
             blocker_numbers.append(blocker)

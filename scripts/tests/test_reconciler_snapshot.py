@@ -25,7 +25,10 @@ class FakeGitHub:
     def rest(self, path, params):
         if path.endswith("/dependencies/blocked_by"):
             number = int(path.split("/")[-3])
-            return [{"number": n} for n in self.blockers[number]]
+            return [
+                {"number": n, "repository": {"id": 7, "owner": {"login": "acme"}, "name": "plan"}}
+                for n in self.blockers[number]
+            ]
         number = int(path.rsplit("/", 1)[1])
         self.issue_reads.append(number)
         return self.issues[number]
@@ -106,6 +109,22 @@ class ReconcilerSnapshotTests(unittest.TestCase):
         self.assertEqual(first["snapshot"]["blockers"][0]["state"], "open")
         self.assertEqual(second["snapshot"]["blockers"][0]["state"], "closed")
         self.assertGreaterEqual(gh.issue_reads.count(11), 2)
+
+    def test_foreign_blocker_identity_is_unavailable_before_issue_read(self):
+        gh = FakeGitHub()
+        original = gh.rest
+
+        def foreign_blocker(path, params):
+            if path.endswith("/dependencies/blocked_by"):
+                return [{"number": 11, "repository": {
+                    "id": 8, "owner": {"login": "other"}, "name": "repo"
+                }}]
+            return original(path, params)
+
+        result = read_snapshot(**{**gh.args(), "rest_reader": foreign_blocker})
+        self.assertFalse(result["available"])
+        self.assertIn("different repository", result["reason"])
+        self.assertEqual(gh.issue_reads, [10])
 
     def test_partial_pagination_is_unavailable(self):
         gh = FakeGitHub()
