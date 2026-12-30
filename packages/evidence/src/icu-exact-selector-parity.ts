@@ -551,6 +551,7 @@ export function compareIcuExactSelectors(
         targetLocation: target.location,
         ...(reason !== undefined ? { reason } : {}),
       });
+      continue;
     }
 
     const ambiguousPaths: (readonly string[])[] = [];

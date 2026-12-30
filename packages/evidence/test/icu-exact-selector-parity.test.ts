@@ -632,6 +632,52 @@ describe('ICU exact selector parity', () => {
     ]);
   });
 
+  it('skips parity comparisons when target branching nodes have no branches', () => {
+    const exactPlural = () => ({
+      name: 'count',
+      kind: 'plural' as const,
+      branches: [
+        { selector: '=0', arguments: [] },
+        { selector: 'other', arguments: [] },
+      ],
+    });
+    const result = compareIcuExactSelectors({
+      targetLocale: 'de-DE',
+      source: [
+        obs('plural', [exactPlural()]),
+        obs('select', [
+          {
+            name: 'gender',
+            kind: 'select',
+            branches: [{ selector: 'female', arguments: [exactPlural()] }],
+          },
+        ]),
+      ],
+      target: [
+        obs('plural', [{ name: 'count', kind: 'plural' }], loc(2, 'messages/de-DE.json')),
+        obs('select', [{ name: 'gender', kind: 'select' }], loc(3, 'messages/de-DE.json')),
+      ],
+    });
+
+    expect(result.status).toBe('inconclusive');
+    expect(result.diagnostics).toEqual([
+      {
+        code: 'unsupported-syntax',
+        messageId: 'plural',
+        sourceLocation: loc(1, 'messages/source.json'),
+        targetLocation: loc(2, 'messages/de-DE.json'),
+        reason: 'missing-branches',
+      },
+      {
+        code: 'unsupported-syntax',
+        messageId: 'select',
+        sourceLocation: loc(1, 'messages/source.json'),
+        targetLocation: loc(3, 'messages/de-DE.json'),
+        reason: 'missing-branches',
+      },
+    ]);
+  });
+
   it('enforces nesting depth limits and does not mutate caller inputs', () => {
     const nest = (depth: number): FormatJsMessageObservation['arguments'] => {
       if (depth === 0) return [{ name: 'leaf', kind: 'argument' }];
