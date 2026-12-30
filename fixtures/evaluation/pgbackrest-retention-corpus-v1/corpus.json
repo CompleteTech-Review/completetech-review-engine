@@ -1,0 +1,751 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "retention-transitions-with-explicit-requirements",
+      "before": {
+        "inventoryComplete": true,
+        "requirements": [
+          {
+            "stanza": "new",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 4
+          },
+          {
+            "stanza": "persistent",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 6
+          },
+          {
+            "stanza": "recovered",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 3
+          },
+          {
+            "stanza": "unknown",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 3
+          },
+          {
+            "stanza": "same-settings-higher-objective",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 6
+          },
+          {
+            "stanza": "at-limit",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 4
+          }
+        ],
+        "declarations": [
+          {
+            "stanza": "new",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "5",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 1
+            }
+          },
+          {
+            "stanza": "persistent",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "2",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 2
+            }
+          },
+          {
+            "stanza": "recovered",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "2",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 3
+            }
+          },
+          {
+            "stanza": "unknown",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "3",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 4
+            }
+          },
+          {
+            "stanza": "same-settings-higher-objective",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "5",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 5
+            }
+          },
+          {
+            "stanza": "at-limit",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "4",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 6
+            }
+          }
+        ]
+      },
+      "after": {
+        "inventoryComplete": true,
+        "requirements": [
+          {
+            "stanza": "new",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 4
+          },
+          {
+            "stanza": "persistent",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 6
+          },
+          {
+            "stanza": "recovered",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 3
+          },
+          {
+            "stanza": "unknown",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 3
+          },
+          {
+            "stanza": "same-settings-higher-objective",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 6
+          },
+          {
+            "stanza": "at-limit",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 4
+          }
+        ],
+        "declarations": [
+          {
+            "stanza": "new",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "3",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 11
+            }
+          },
+          {
+            "stanza": "persistent",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "4",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 12
+            }
+          },
+          {
+            "stanza": "recovered",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "4",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 13
+            }
+          },
+          {
+            "stanza": "same-settings-higher-objective",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "4",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 15
+            }
+          },
+          {
+            "stanza": "at-limit",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "4",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 16
+            }
+          }
+        ]
+      },
+      "expected": {
+        "newlyUnmet": [
+          {
+            "before": {
+              "stanza": "new",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "sufficient",
+              "declaredQuantity": 5,
+              "requiredQuantity": 4,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 1
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            },
+            "after": {
+              "stanza": "new",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "shortfall",
+              "declaredQuantity": 3,
+              "requiredQuantity": 4,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 11
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            }
+          }
+        ],
+        "persistentShortfalls": [
+          {
+            "before": {
+              "stanza": "persistent",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "shortfall",
+              "declaredQuantity": 2,
+              "requiredQuantity": 6,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 2
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            },
+            "after": {
+              "stanza": "persistent",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "shortfall",
+              "declaredQuantity": 4,
+              "requiredQuantity": 6,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 12
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            }
+          },
+          {
+            "before": {
+              "stanza": "same-settings-higher-objective",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "shortfall",
+              "declaredQuantity": 5,
+              "requiredQuantity": 6,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 5
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            },
+            "after": {
+              "stanza": "same-settings-higher-objective",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "shortfall",
+              "declaredQuantity": 4,
+              "requiredQuantity": 6,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 15
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            }
+          }
+        ],
+        "recoveredCoverage": [
+          {
+            "before": {
+              "stanza": "recovered",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "shortfall",
+              "declaredQuantity": 2,
+              "requiredQuantity": 3,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 3
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            },
+            "after": {
+              "stanza": "recovered",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "sufficient",
+              "declaredQuantity": 4,
+              "requiredQuantity": 3,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 13
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            }
+          }
+        ],
+        "newlyUnknown": [
+          {
+            "before": {
+              "stanza": "unknown",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "sufficient",
+              "declaredQuantity": 3,
+              "requiredQuantity": 3,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 4
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            },
+            "after": {
+              "stanza": "unknown",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "unknown",
+              "requiredQuantity": 3,
+              "sources": [],
+              "uncertaintyReasons": ["missing-declaration"],
+              "evidenceLevel": "model_inferred"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "retention-transitions-with-reordered-inputs",
+      "before": {
+        "inventoryComplete": true,
+        "requirements": [
+          {
+            "stanza": "at-limit",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 4
+          },
+          {
+            "stanza": "same-settings-higher-objective",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 6
+          },
+          {
+            "stanza": "unknown",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 3
+          },
+          {
+            "stanza": "recovered",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 3
+          },
+          {
+            "stanza": "persistent",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 6
+          },
+          {
+            "stanza": "new",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 4
+          }
+        ],
+        "declarations": [
+          {
+            "stanza": "at-limit",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "4",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 6
+            }
+          },
+          {
+            "stanza": "same-settings-higher-objective",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "5",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 5
+            }
+          },
+          {
+            "stanza": "unknown",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "3",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 4
+            }
+          },
+          {
+            "stanza": "recovered",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "2",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 3
+            }
+          },
+          {
+            "stanza": "persistent",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "2",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 2
+            }
+          },
+          {
+            "stanza": "new",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "5",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 1
+            }
+          }
+        ]
+      },
+      "after": {
+        "inventoryComplete": true,
+        "requirements": [
+          {
+            "stanza": "at-limit",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 4
+          },
+          {
+            "stanza": "same-settings-higher-objective",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 6
+          },
+          {
+            "stanza": "unknown",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 3
+          },
+          {
+            "stanza": "recovered",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 3
+          },
+          {
+            "stanza": "persistent",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 6
+          },
+          {
+            "stanza": "new",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": 4
+          }
+        ],
+        "declarations": [
+          {
+            "stanza": "at-limit",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "4",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 16
+            }
+          },
+          {
+            "stanza": "same-settings-higher-objective",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "4",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 15
+            }
+          },
+          {
+            "stanza": "recovered",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "4",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 13
+            }
+          },
+          {
+            "stanza": "persistent",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "4",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 12
+            }
+          },
+          {
+            "stanza": "new",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "3",
+            "source": {
+              "file": "fictional/pgbackrest.conf",
+              "line": 11
+            }
+          }
+        ]
+      },
+      "expected": {
+        "newlyUnmet": [
+          {
+            "before": {
+              "stanza": "new",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "sufficient",
+              "declaredQuantity": 5,
+              "requiredQuantity": 4,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 1
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            },
+            "after": {
+              "stanza": "new",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "shortfall",
+              "declaredQuantity": 3,
+              "requiredQuantity": 4,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 11
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            }
+          }
+        ],
+        "persistentShortfalls": [
+          {
+            "before": {
+              "stanza": "persistent",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "shortfall",
+              "declaredQuantity": 2,
+              "requiredQuantity": 6,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 2
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            },
+            "after": {
+              "stanza": "persistent",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "shortfall",
+              "declaredQuantity": 4,
+              "requiredQuantity": 6,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 12
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            }
+          },
+          {
+            "before": {
+              "stanza": "same-settings-higher-objective",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "shortfall",
+              "declaredQuantity": 5,
+              "requiredQuantity": 6,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 5
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            },
+            "after": {
+              "stanza": "same-settings-higher-objective",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "shortfall",
+              "declaredQuantity": 4,
+              "requiredQuantity": 6,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 15
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            }
+          }
+        ],
+        "recoveredCoverage": [
+          {
+            "before": {
+              "stanza": "recovered",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "shortfall",
+              "declaredQuantity": 2,
+              "requiredQuantity": 3,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 3
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            },
+            "after": {
+              "stanza": "recovered",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "sufficient",
+              "declaredQuantity": 4,
+              "requiredQuantity": 3,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 13
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            }
+          }
+        ],
+        "newlyUnknown": [
+          {
+            "before": {
+              "stanza": "unknown",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "sufficient",
+              "declaredQuantity": 3,
+              "requiredQuantity": 3,
+              "sources": [
+                {
+                  "file": "fictional/pgbackrest.conf",
+                  "line": 4
+                }
+              ],
+              "uncertaintyReasons": [],
+              "evidenceLevel": "model_inferred"
+            },
+            "after": {
+              "stanza": "unknown",
+              "repository": "repo1",
+              "kind": "full-count",
+              "status": "unknown",
+              "requiredQuantity": 3,
+              "sources": [],
+              "uncertaintyReasons": ["missing-declaration"],
+              "evidenceLevel": "model_inferred"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
