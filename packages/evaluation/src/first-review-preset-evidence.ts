@@ -39,6 +39,7 @@ export interface FirstReviewPresetEvidenceInput {
 export interface FirstReviewPresetEvidenceReport extends Omit<GroupedReceiptReport, 'groups'> {
   groups: Array<
     GroupedReceiptReport['groups'][number] & {
+      missingAdmissionCount: number;
       firstReview: {
         sampleCount: number;
         pending: number;
@@ -149,6 +150,23 @@ export function firstReviewPresetEvidence(
     receiptTimes.set(bindingKey, times);
   }
 
+  const missingAdmissionsByGroup = new Map<string, number>();
+  for (const [runId, run] of runs) {
+    if (run.receipt.outcome.status !== 'completed') continue;
+    let missing = missingAdmissionsByGroup.get(run.groupKey) ?? 0;
+    for (const [caseId, headDigest] of run.cases) {
+      const bindingKey = keyOf({
+        runId,
+        caseId,
+        corpusDigest: run.receipt.corpusDigest,
+        configurationDigest: run.receipt.configurationDigest,
+        headDigest,
+      });
+      if (!admissionsByKey.has(bindingKey)) missing++;
+    }
+    missingAdmissionsByGroup.set(run.groupKey, missing);
+  }
+
   return {
     ...report,
     groups: report.groups.map((group) => {
@@ -182,6 +200,7 @@ export function firstReviewPresetEvidence(
       durationsMs.sort((a, b) => a - b);
       return {
         ...group,
+        missingAdmissionCount: missingAdmissionsByGroup.get(groupKey) ?? 0,
         firstReview: { sampleCount: samples.length, pending, failed, late, durationsMs },
       };
     }),
