@@ -25,6 +25,18 @@ export type AnalyticsEventDeltaDiagnostic =
       readonly evidenceLevel: 'model_inferred';
     }
   | {
+      readonly code: 'removed-required-property';
+      readonly event: string;
+      readonly property: string;
+      readonly evidenceLevel: 'model_inferred';
+    }
+  | {
+      readonly code: 'property-became-optional';
+      readonly event: string;
+      readonly property: string;
+      readonly evidenceLevel: 'model_inferred';
+    }
+  | {
       readonly code: 'new-required-property';
       readonly event: string;
       readonly property: string;
@@ -121,20 +133,36 @@ export function compareAnalyticsEventSchemas(input: AnalyticsEventDeltaInput): {
       diagnostics.push({ code: 'removed-event', event, evidenceLevel: 'model_inferred' });
       continue;
     }
-    for (const [name, current] of [...newProperties].sort(([a], [b]) =>
-      a < b ? -1 : a > b ? 1 : 0,
-    )) {
+    const propertyNames = new Set([...oldProperties.keys(), ...newProperties.keys()]);
+    for (const name of [...propertyNames].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
       const previous = oldProperties.get(name);
-      if (!previous || (!previous.required && current.required)) {
-        if (current.required)
-          diagnostics.push({
-            code: 'new-required-property',
-            event,
-            property: name,
-            evidenceLevel: 'model_inferred',
-          });
+      const current = newProperties.get(name);
+      if (previous?.required && !current) {
+        diagnostics.push({
+          code: 'removed-required-property',
+          event,
+          property: name,
+          evidenceLevel: 'model_inferred',
+        });
+        continue;
       }
-      if (previous && previous.type !== current.type) {
+      if (previous?.required && current && !current.required) {
+        diagnostics.push({
+          code: 'property-became-optional',
+          event,
+          property: name,
+          evidenceLevel: 'model_inferred',
+        });
+      }
+      if (current && (!previous || (!previous.required && current.required)) && current.required) {
+        diagnostics.push({
+          code: 'new-required-property',
+          event,
+          property: name,
+          evidenceLevel: 'model_inferred',
+        });
+      }
+      if (previous && current && previous.type !== current.type) {
         diagnostics.push({
           code: 'changed-property-type',
           event,

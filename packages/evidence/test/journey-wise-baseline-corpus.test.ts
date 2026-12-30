@@ -29,6 +29,8 @@ function identity(item: Label): string {
   switch (item.code) {
     case 'removed-event':
       return JSON.stringify([item.code, item.event]);
+    case 'removed-required-property':
+    case 'property-became-optional':
     case 'new-required-property':
       return JSON.stringify([item.code, item.event, item.property]);
     case 'changed-property-type':

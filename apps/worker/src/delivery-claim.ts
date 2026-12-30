@@ -57,7 +57,16 @@ export function createClaimAndRedrive(options: ClaimAndRedriveOptions) {
         });
         if (decision.kind !== 'retry') return undefined;
         const id = createRequestId();
-        if (!id.trim()) throw new Error('Invalid request identity');
+        if (
+          typeof id !== 'string' ||
+          !id ||
+          id.trim() !== id ||
+          /\s/u.test(id) ||
+          history.attempts.some((attempt) => attempt.attemptId === id) ||
+          history.unresolvedRequestIds.includes(id)
+        ) {
+          throw new Error('Invalid or reused request identity');
+        }
         await transaction.recordUnresolvedRequest(id);
         return id;
       });
