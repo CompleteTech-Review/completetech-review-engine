@@ -10,9 +10,35 @@ export interface SweepHead {
   readonly headSha: string;
 }
 
+export interface InstallationPage {
+  readonly installations: readonly SweepInstallation[];
+  readonly next: string | null;
+}
+
+export interface RepositoryPage {
+  readonly installationId: string;
+  readonly repositories: readonly { readonly repositoryId: string }[];
+  readonly next: string | null;
+}
+
+export interface OpenHeadPage {
+  readonly repositoryId: string;
+  readonly heads: readonly Omit<SweepHead, 'repositoryId'>[];
+  readonly next: string | null;
+}
+
 export interface OpenPrSweepPorts {
-  installations(): AsyncIterable<SweepInstallation>;
-  openHeads(installation: SweepInstallation): AsyncIterable<SweepHead>;
+  /** Optional page readers; when supplied, all three form the trusted inventory. */
+  installationPage?(after: string | null): Promise<InstallationPage>;
+  repositoryPage?(installation: SweepInstallation, after: string | null): Promise<RepositoryPage>;
+  openHeadPage?(
+    installation: SweepInstallation,
+    repositoryId: string,
+    after: string | null,
+  ): Promise<OpenHeadPage>;
+  /** Legacy injected iterators remain supported for existing offline callers. */
+  installations?(): AsyncIterable<SweepInstallation>;
+  openHeads?(installation: SweepInstallation): AsyncIterable<SweepHead>;
   /** Must atomically reuse webhook admission and durably enqueue any newly admitted work. */
   enqueue(installation: SweepInstallation, head: SweepHead): Promise<'admitted' | 'reused'>;
 }
@@ -27,6 +53,120 @@ function isUnpaddedBinding(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.trim() === value;
 }
 
+function continuation(next: unknown, seen: Set<string>): string | null {
+  if (next === null) return null;
+  if (typeof next !== 'string' || next.length === 0 || seen.has(next))
+    throw new Error('Invalid or repeated continuation');
+  seen.add(next);
+  return next;
+}
+
+async function* installations(ports: OpenPrSweepPorts): AsyncGenerator<
+  | {
+      installation: SweepInstallation;
+      repositoryId: string;
+    }
+  | { error: true }
+> {
+  if (!ports.installationPage || !ports.repositoryPage) {
+    if (!ports.installations) throw new Error('Installation page reader is unavailable');
+    for await (const source of ports.installations()) {
+      try {
+        const installation = Object.freeze({
+          tenantId: source.tenantId,
+          installationId: source.installationId,
+        });
+        if (
+          !isUnpaddedBinding(installation.tenantId) ||
+          !isUnpaddedBinding(installation.installationId)
+        )
+          throw new Error('Invalid sweep binding');
+        yield { installation, repositoryId: '' };
+      } catch {
+        yield { error: true };
+      }
+    }
+    return;
+  }
+  let after: string | null = null;
+  const installationCursors = new Set<string>();
+  do {
+    const page = await ports.installationPage(after);
+    const rows = page.installations.map((row) => ({
+      tenantId: row.tenantId,
+      installationId: row.installationId,
+    }));
+    const next = continuation(page.next, installationCursors);
+    for (const row of rows) {
+      const installation = Object.freeze(row);
+      if (
+        !isUnpaddedBinding(installation.tenantId) ||
+        !isUnpaddedBinding(installation.installationId)
+      ) {
+        yield { error: true };
+        continue;
+      }
+      try {
+        let repositoryAfter: string | null = null;
+        const repositoryCursors = new Set<string>();
+        do {
+          const repositoryPage = await ports.repositoryPage(installation, repositoryAfter);
+          const scope = repositoryPage.installationId;
+          const repositories = repositoryPage.repositories.map(
+            (repository) => repository.repositoryId,
+          );
+          const repositoryNext = continuation(repositoryPage.next, repositoryCursors);
+          if (scope !== installation.installationId)
+            throw new Error('Inconsistent repository page');
+          for (const repositoryId of repositories) {
+            if (!isUnpaddedBinding(repositoryId)) {
+              yield { error: true };
+              continue;
+            }
+            yield { installation, repositoryId };
+          }
+          repositoryAfter = repositoryNext;
+        } while (repositoryAfter !== null);
+      } catch {
+        yield { error: true };
+      }
+    }
+    after = next;
+  } while (after !== null);
+}
+
+async function* openHeads(
+  ports: OpenPrSweepPorts,
+  installation: SweepInstallation,
+  repositoryId: string,
+): AsyncGenerator<SweepHead> {
+  if (!ports.openHeadPage) {
+    if (!ports.openHeads) throw new Error('Open-head page reader is unavailable');
+    for await (const source of ports.openHeads(installation)) {
+      yield Object.freeze({
+        repositoryId: source.repositoryId,
+        pullNumber: source.pullNumber,
+        headSha: source.headSha,
+      });
+    }
+    return;
+  }
+  let after: string | null = null;
+  const cursors = new Set<string>();
+  do {
+    const page = await ports.openHeadPage(installation, repositoryId, after);
+    const scope = page.repositoryId;
+    const rows = page.heads.map((head) => ({
+      pullNumber: head.pullNumber,
+      headSha: head.headSha,
+    }));
+    const next = continuation(page.next, cursors);
+    if (scope !== repositoryId) throw new Error('Inconsistent open-head page');
+    for (const row of rows) yield Object.freeze({ repositoryId, ...row });
+    after = next;
+  } while (after !== null);
+}
+
 /** Process sequentially; a failed inventory or head is retried on a later sweep. */
 export function createOpenPrSweep(ports: OpenPrSweepPorts) {
   let running = false;
@@ -36,24 +176,16 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
     const result: SweepResult = { admitted: 0, reused: 0, failed: 0 };
     try {
       try {
-        for await (const source of ports.installations()) {
+        for await (const entry of installations(ports)) {
+          if ('error' in entry) {
+            result.failed++;
+            continue;
+          }
+          const { installation, repositoryId } = entry;
           try {
-            const installation = Object.freeze({
-              tenantId: source.tenantId,
-              installationId: source.installationId,
-            });
-            if (
-              !isUnpaddedBinding(installation.tenantId) ||
-              !isUnpaddedBinding(installation.installationId)
-            )
-              throw new Error('Invalid sweep binding');
-            for await (const sourceHead of ports.openHeads(installation)) {
+            const heads = repositoryId === '' ? ports.openHeads?.(installation) : undefined;
+            for await (const head of heads ?? openHeads(ports, installation, repositoryId)) {
               try {
-                const head = Object.freeze({
-                  repositoryId: sourceHead.repositoryId,
-                  pullNumber: sourceHead.pullNumber,
-                  headSha: sourceHead.headSha,
-                });
                 if (
                   !isUnpaddedBinding(head.repositoryId) ||
                   !Number.isSafeInteger(head.pullNumber) ||

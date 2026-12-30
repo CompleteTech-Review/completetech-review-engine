@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createOpenPrSweep,
   type SweepInstallation,
+  type SweepHead,
   type SweepResult,
 } from '../src/open-pr-sweep.js';
 
@@ -285,5 +286,108 @@ describe('open PR sweep', () => {
     } finally {
       setIntervalSpy.mockRestore();
     }
+  });
+
+  it('scopes paged heads, retains partial progress, and recovers after a later page failure', async () => {
+    const i1 = { tenantId: 'tenant-a', installationId: 'inst-a' };
+    const i2 = { tenantId: 'tenant-b', installationId: 'inst-b' };
+    const calls: string[] = [];
+    let failLaterPage = true;
+    const paged = {
+      installationPage: vi.fn(async (after: string | null) => {
+        if (after === null) return { installations: [i1], next: 'opaque-install-page' };
+        expect(after).toBe('opaque-install-page');
+        return { installations: [i2], next: null };
+      }),
+      repositoryPage: vi.fn(async (i: SweepInstallation, after: string | null) => ({
+        installationId: i.installationId,
+        repositories:
+          after === null
+            ? [
+                { repositoryId: `${i.installationId}-repo` },
+                ...(i.installationId === 'inst-a' ? [{ repositoryId: 'inst-a-repo-2' }] : []),
+              ]
+            : [],
+        next: null,
+      })),
+      openHeadPage: vi.fn(
+        async (i: SweepInstallation, repositoryId: string, after: string | null) => {
+          calls.push(`${i.installationId}:${repositoryId}:${after ?? 'first'}`);
+          if (repositoryId === 'inst-a-repo' && after === null)
+            return {
+              repositoryId,
+              heads: [{ pullNumber: 1, headSha: 'a'.repeat(40) }],
+              next: 'opaque-head-page',
+            };
+          if (repositoryId === 'inst-a-repo' && after === 'opaque-head-page')
+            return { repositoryId, heads: [], next: 'opaque-later-page' };
+          if (repositoryId === 'inst-a-repo' && after === 'opaque-later-page' && failLaterPage)
+            throw new Error('page unavailable');
+          if (repositoryId === 'inst-a-repo')
+            return {
+              repositoryId,
+              heads: [{ pullNumber: 2, headSha: 'b'.repeat(40) }],
+              next: null,
+            };
+          return { repositoryId, heads: [{ pullNumber: 3, headSha: 'c'.repeat(40) }], next: null };
+        },
+      ),
+      enqueue: vi.fn(async (_i: SweepInstallation, h: SweepHead) =>
+        h.pullNumber === 3 ? ('reused' as const) : ('admitted' as const),
+      ),
+    };
+    const sweep = createOpenPrSweep(paged);
+
+    expect(await sweep.run()).toEqual({ admitted: 1, reused: 2, failed: 1 });
+    expect(paged.enqueue).toHaveBeenCalledTimes(3);
+    expect(paged.enqueue).toHaveBeenNthCalledWith(1, i1, {
+      repositoryId: 'inst-a-repo',
+      pullNumber: 1,
+      headSha: 'a'.repeat(40),
+    });
+    expect(paged.enqueue).toHaveBeenNthCalledWith(2, i1, {
+      repositoryId: 'inst-a-repo-2',
+      pullNumber: 3,
+      headSha: 'c'.repeat(40),
+    });
+    expect(paged.enqueue).toHaveBeenNthCalledWith(3, i2, {
+      repositoryId: 'inst-b-repo',
+      pullNumber: 3,
+      headSha: 'c'.repeat(40),
+    });
+
+    failLaterPage = false;
+    expect(await sweep.run()).toEqual({ admitted: 2, reused: 2, failed: 0 });
+    expect(paged.enqueue).toHaveBeenCalledTimes(7);
+    expect(calls).toContain('inst-a:inst-a-repo:opaque-head-page');
+  });
+
+  it('rejects inconsistent page scopes and repeated opaque continuation values', async () => {
+    const p = ports();
+    const pagePorts = {
+      installationPage: async () => ({ installations: [installation], next: null }),
+      repositoryPage: async () => ({
+        installationId: 'other-installation',
+        repositories: [{ repositoryId: 'repo-a' }],
+        next: null,
+      }),
+      openHeadPage: async () => ({ repositoryId: 'repo-a', heads: [], next: null }),
+      enqueue: p.enqueue,
+    };
+    expect(await createOpenPrSweep(pagePorts).run()).toEqual({ admitted: 0, reused: 0, failed: 1 });
+    expect(p.enqueue).not.toHaveBeenCalled();
+
+    const repeated = {
+      installationPage: vi.fn(async () => ({ installations: [installation], next: 'same-cursor' })),
+      repositoryPage: async () => ({
+        installationId: installation.installationId,
+        repositories: [],
+        next: null,
+      }),
+      openHeadPage: async () => ({ repositoryId: 'repo-a', heads: [], next: null }),
+      enqueue: p.enqueue,
+    };
+    expect(await createOpenPrSweep(repeated).run()).toEqual({ admitted: 0, reused: 0, failed: 1 });
+    expect(repeated.installationPage).toHaveBeenCalledTimes(2);
   });
 });
