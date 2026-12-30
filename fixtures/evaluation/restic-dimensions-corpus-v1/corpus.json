@@ -1,0 +1,524 @@
+{
+  "version": 1,
+  "description": "Synthetic RecoveryGuard restic grouping dimension drift evaluation corpus. Labels are authored independently of reviewResticGroupingDrift output. No real repositories, URLs, credentials, or backup operations are used.",
+  "cases": [
+    {
+      "id": "add-tags",
+      "category": "determinate",
+      "description": "Adding the tags grouping dimension changes snapshot grouping independently of any keep count.",
+      "input": {
+        "base": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-alpha",
+              "policyId": "nightly-app",
+              "grouping": {
+                "kind": "explicit",
+                "dimensions": ["host", "paths"]
+              },
+              "source": {
+                "file": "synthetic/base/restic-forget.yaml",
+                "line": 12
+              }
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-alpha",
+              "policyId": "nightly-app",
+              "grouping": {
+                "kind": "explicit",
+                "dimensions": ["host", "paths", "tags"]
+              },
+              "source": {
+                "file": "synthetic/head/restic-forget.yaml",
+                "line": 14
+              }
+            }
+          ]
+        }
+      },
+      "expectedComparisons": [
+        {
+          "repository": "repo-alpha",
+          "policyId": "nightly-app",
+          "status": "changed",
+          "baseDimensions": ["host", "paths"],
+          "headDimensions": ["host", "paths", "tags"],
+          "removedDimensions": [],
+          "addedDimensions": ["tags"],
+          "baseSource": {
+            "file": "synthetic/base/restic-forget.yaml",
+            "line": 12
+          },
+          "headSource": {
+            "file": "synthetic/head/restic-forget.yaml",
+            "line": 14
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedFindings": [
+        {
+          "kind": "changed",
+          "repository": "repo-alpha",
+          "policyId": "nightly-app",
+          "baseDimensions": ["host", "paths"],
+          "headDimensions": ["host", "paths", "tags"],
+          "removedDimensions": [],
+          "addedDimensions": ["tags"],
+          "baseSource": {
+            "file": "synthetic/base/restic-forget.yaml",
+            "line": 12
+          },
+          "headSource": {
+            "file": "synthetic/head/restic-forget.yaml",
+            "line": 14
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "drop-paths",
+      "category": "determinate",
+      "description": "Dropping the paths grouping dimension changes snapshot grouping independently of any keep count.",
+      "input": {
+        "base": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-alpha",
+              "policyId": "weekly-db",
+              "grouping": {
+                "kind": "explicit",
+                "dimensions": ["host", "paths", "tags"]
+              },
+              "source": {
+                "file": "synthetic/base/restic-forget.yaml",
+                "line": 24
+              }
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-alpha",
+              "policyId": "weekly-db",
+              "grouping": {
+                "kind": "explicit",
+                "dimensions": ["host", "tags"]
+              },
+              "source": {
+                "file": "synthetic/head/restic-forget.yaml",
+                "line": 26
+              }
+            }
+          ]
+        }
+      },
+      "expectedComparisons": [
+        {
+          "repository": "repo-alpha",
+          "policyId": "weekly-db",
+          "status": "changed",
+          "baseDimensions": ["host", "paths", "tags"],
+          "headDimensions": ["host", "tags"],
+          "removedDimensions": ["paths"],
+          "addedDimensions": [],
+          "baseSource": {
+            "file": "synthetic/base/restic-forget.yaml",
+            "line": 24
+          },
+          "headSource": {
+            "file": "synthetic/head/restic-forget.yaml",
+            "line": 26
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedFindings": [
+        {
+          "kind": "changed",
+          "repository": "repo-alpha",
+          "policyId": "weekly-db",
+          "baseDimensions": ["host", "paths", "tags"],
+          "headDimensions": ["host", "tags"],
+          "removedDimensions": ["paths"],
+          "addedDimensions": [],
+          "baseSource": {
+            "file": "synthetic/base/restic-forget.yaml",
+            "line": 24
+          },
+          "headSource": {
+            "file": "synthetic/head/restic-forget.yaml",
+            "line": 26
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "replace-host-grouping",
+      "category": "determinate",
+      "description": "Replacing host grouping with tags removes host and adds tags in normalized output order.",
+      "input": {
+        "base": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-alpha",
+              "policyId": "monthly-archive",
+              "grouping": {
+                "kind": "explicit",
+                "dimensions": ["host", "paths"]
+              },
+              "source": {
+                "file": "synthetic/base/restic-forget.yaml",
+                "line": 36
+              }
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-alpha",
+              "policyId": "monthly-archive",
+              "grouping": {
+                "kind": "explicit",
+                "dimensions": ["tags", "paths"]
+              },
+              "source": {
+                "file": "synthetic/head/restic-forget.yaml",
+                "line": 38
+              }
+            }
+          ]
+        }
+      },
+      "expectedComparisons": [
+        {
+          "repository": "repo-alpha",
+          "policyId": "monthly-archive",
+          "status": "changed",
+          "baseDimensions": ["host", "paths"],
+          "headDimensions": ["paths", "tags"],
+          "removedDimensions": ["host"],
+          "addedDimensions": ["tags"],
+          "baseSource": {
+            "file": "synthetic/base/restic-forget.yaml",
+            "line": 36
+          },
+          "headSource": {
+            "file": "synthetic/head/restic-forget.yaml",
+            "line": 38
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedFindings": [
+        {
+          "kind": "changed",
+          "repository": "repo-alpha",
+          "policyId": "monthly-archive",
+          "baseDimensions": ["host", "paths"],
+          "headDimensions": ["paths", "tags"],
+          "removedDimensions": ["host"],
+          "addedDimensions": ["tags"],
+          "baseSource": {
+            "file": "synthetic/base/restic-forget.yaml",
+            "line": 36
+          },
+          "headSource": {
+            "file": "synthetic/head/restic-forget.yaml",
+            "line": 38
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "reordered-repeated-dimensions",
+      "category": "determinate",
+      "description": "Equivalent reordered and repeated dimensions normalize to the same canonical set and remain unchanged.",
+      "input": {
+        "base": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-alpha",
+              "policyId": "hourly-logs",
+              "grouping": {
+                "kind": "explicit",
+                "dimensions": ["tags", "host", "host", "paths", "tags"]
+              },
+              "source": {
+                "file": "synthetic/base/restic-forget.yaml",
+                "line": 48
+              }
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-alpha",
+              "policyId": "hourly-logs",
+              "grouping": {
+                "kind": "explicit",
+                "dimensions": ["paths", "tags", "host", "paths"]
+              },
+              "source": {
+                "file": "synthetic/head/restic-forget.yaml",
+                "line": 50
+              }
+            }
+          ]
+        }
+      },
+      "expectedComparisons": [
+        {
+          "repository": "repo-alpha",
+          "policyId": "hourly-logs",
+          "status": "unchanged",
+          "baseDimensions": ["host", "paths", "tags"],
+          "headDimensions": ["host", "paths", "tags"],
+          "removedDimensions": [],
+          "addedDimensions": [],
+          "baseSource": {
+            "file": "synthetic/base/restic-forget.yaml",
+            "line": 48
+          },
+          "headSource": {
+            "file": "synthetic/head/restic-forget.yaml",
+            "line": 50
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedFindings": []
+    },
+    {
+      "id": "matching-policy-id-cross-repository",
+      "category": "determinate",
+      "description": "Matching policy IDs in different repositories stay independently scoped.",
+      "input": {
+        "base": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-gamma",
+              "policyId": "shared-daily",
+              "grouping": {
+                "kind": "explicit",
+                "dimensions": ["host", "paths"]
+              },
+              "source": {
+                "file": "synthetic/base/repo-gamma.yaml",
+                "line": 10
+              }
+            },
+            {
+              "repository": "repo-beta",
+              "policyId": "shared-daily",
+              "grouping": {
+                "kind": "explicit",
+                "dimensions": ["host", "paths"]
+              },
+              "source": {
+                "file": "synthetic/base/repo-beta.yaml",
+                "line": 10
+              }
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-beta",
+              "policyId": "shared-daily",
+              "grouping": {
+                "kind": "explicit",
+                "dimensions": ["host"]
+              },
+              "source": {
+                "file": "synthetic/head/repo-beta.yaml",
+                "line": 11
+              }
+            },
+            {
+              "repository": "repo-gamma",
+              "policyId": "shared-daily",
+              "grouping": {
+                "kind": "explicit",
+                "dimensions": ["paths", "host"]
+              },
+              "source": {
+                "file": "synthetic/head/repo-gamma.yaml",
+                "line": 12
+              }
+            }
+          ]
+        }
+      },
+      "expectedComparisons": [
+        {
+          "repository": "repo-beta",
+          "policyId": "shared-daily",
+          "status": "changed",
+          "baseDimensions": ["host", "paths"],
+          "headDimensions": ["host"],
+          "removedDimensions": ["paths"],
+          "addedDimensions": [],
+          "baseSource": {
+            "file": "synthetic/base/repo-beta.yaml",
+            "line": 10
+          },
+          "headSource": {
+            "file": "synthetic/head/repo-beta.yaml",
+            "line": 11
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "repository": "repo-gamma",
+          "policyId": "shared-daily",
+          "status": "unchanged",
+          "baseDimensions": ["host", "paths"],
+          "headDimensions": ["host", "paths"],
+          "removedDimensions": [],
+          "addedDimensions": [],
+          "baseSource": {
+            "file": "synthetic/base/repo-gamma.yaml",
+            "line": 10
+          },
+          "headSource": {
+            "file": "synthetic/head/repo-gamma.yaml",
+            "line": 12
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedFindings": [
+        {
+          "kind": "changed",
+          "repository": "repo-beta",
+          "policyId": "shared-daily",
+          "baseDimensions": ["host", "paths"],
+          "headDimensions": ["host"],
+          "removedDimensions": ["paths"],
+          "addedDimensions": [],
+          "baseSource": {
+            "file": "synthetic/base/repo-beta.yaml",
+            "line": 10
+          },
+          "headSource": {
+            "file": "synthetic/head/repo-beta.yaml",
+            "line": 11
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "explicit-unknown-grouping",
+      "category": "unknown",
+      "description": "Explicitly unknown head grouping stays unknown and is reported separately from determinate precision and recall.",
+      "input": {
+        "base": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-delta",
+              "policyId": "legacy-policy",
+              "grouping": {
+                "kind": "explicit",
+                "dimensions": ["host", "paths"]
+              },
+              "source": {
+                "file": "synthetic/base/repo-delta.yaml",
+                "line": 15
+              }
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "policies": [
+            {
+              "repository": "repo-delta",
+              "policyId": "legacy-policy",
+              "grouping": {
+                "kind": "unknown"
+              },
+              "source": {
+                "file": "synthetic/head/repo-delta.yaml",
+                "line": 16
+              }
+            }
+          ]
+        }
+      },
+      "expectedComparisons": [
+        {
+          "repository": "repo-delta",
+          "policyId": "legacy-policy",
+          "status": "unknown",
+          "baseDimensions": ["host", "paths"],
+          "removedDimensions": [],
+          "addedDimensions": [],
+          "baseSource": {
+            "file": "synthetic/base/repo-delta.yaml",
+            "line": 15
+          },
+          "headSource": {
+            "file": "synthetic/head/repo-delta.yaml",
+            "line": 16
+          },
+          "uncertaintyReasons": ["unknown-head-grouping"],
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedFindings": [
+        {
+          "kind": "unknown",
+          "repository": "repo-delta",
+          "policyId": "legacy-policy",
+          "baseDimensions": ["host", "paths"],
+          "removedDimensions": [],
+          "addedDimensions": [],
+          "baseSource": {
+            "file": "synthetic/base/repo-delta.yaml",
+            "line": 15
+          },
+          "headSource": {
+            "file": "synthetic/head/repo-delta.yaml",
+            "line": 16
+          },
+          "uncertaintyReasons": ["unknown-head-grouping"],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    }
+  ]
+}
