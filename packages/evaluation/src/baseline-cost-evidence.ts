@@ -3,7 +3,7 @@ import {
   CostPerPullRequestEntrySchema,
   type CostPerPullRequestPresetSummary,
 } from '@ctr/core';
-import type { EvaluationReceipt } from '@ctr/db';
+import { evaluationDocumentDigest, type EvaluationReceipt } from '@ctr/db';
 import {
   groupedReceiptReport,
   type GroupedReceiptInput,
@@ -66,6 +66,12 @@ const groupIdentity = (corpusDigest: string, configuration: GroupedReceiptInput[
     configuration.modelVersion,
   ]);
 
+/** Validate the complete row collection before JSON conversion can normalize it. */
+function snapshotRows<T>(rows: readonly T[]): T[] {
+  evaluationDocumentDigest(rows);
+  return JSON.parse(JSON.stringify(rows)) as T[];
+}
+
 /**
  * Add cost evidence to the offline grouped receipt report. Both the mapping and
  * cost observations are caller-trusted, same-tenant inputs; this function does
@@ -81,6 +87,9 @@ export function baselineCostEvidenceReport(
     !Array.isArray(input.observations)
   )
     throw new Error('Invalid baseline cost evidence input');
+
+  const mappingSnapshot = snapshotRows(input.mappings);
+  const observationSnapshot = snapshotRows(input.observations);
 
   const precision = groupedReceiptReport(input.evaluations);
   const runs = new Map<string, EvaluationReceipt>();
@@ -116,8 +125,7 @@ export function baselineCostEvidenceReport(
   }
 
   const mappings = new Map<string, EvaluationCasePullRequestMapping>();
-  for (const raw of input.mappings) {
-    const mapping = JSON.parse(JSON.stringify(raw)) as EvaluationCasePullRequestMapping;
+  for (const mapping of mappingSnapshot) {
     const key = identity(mapping.evaluationRunId, mapping.caseId);
     const receipt = runs.get(mapping.evaluationRunId);
     const configuration = configurations.get(mapping.evaluationRunId);
@@ -146,8 +154,7 @@ export function baselineCostEvidenceReport(
   >();
   for (const key of coverageByGroup.keys()) costEntriesByGroup.set(key, []);
 
-  for (const raw of input.observations) {
-    const observation = JSON.parse(JSON.stringify(raw)) as EvaluationCaseCostObservation;
+  for (const observation of observationSnapshot) {
     const key = identity(observation.evaluationRunId, observation.caseId);
     const mapping = mappings.get(key);
     const groupKey = groupKeysByRun.get(observation.evaluationRunId);
