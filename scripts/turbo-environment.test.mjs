@@ -1268,13 +1268,15 @@ test('required database tests invoked through Turbo fail instead of silently ski
   );
 });
 
-test('evidence test cache tracks locale and resilience baseline corpus edits and deletions', () => {
+test('evidence test cache tracks baseline corpus edits and deletions', () => {
   const workspace = mkdtempSync(join(tmpdir(), 'ctr-turbo-evidence-corpus-'));
   try {
     const target = join(workspace, 'packages/evidence');
     const fixture = 'fixtures/evaluation/locale-guard-baseline-v1/checkout-corrected.json';
     const resilience = 'fixtures/evaluation/resilience-guard-baseline-v1/corpus.json';
+    const accessFirst = 'fixtures/evaluation/access-first-baseline-v1/corpus.json';
     mkdirSync(dirname(join(workspace, resilience)), { recursive: true });
+    mkdirSync(dirname(join(workspace, accessFirst)), { recursive: true });
     mkdirSync(target, { recursive: true });
     mkdirSync(dirname(join(workspace, fixture)), { recursive: true });
     const { packageManager } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -1284,7 +1286,7 @@ test('evidence test cache tracks locale and resilience baseline corpus edits and
     );
     writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
     writeFileSync(join(workspace, '.gitignore'), '.turbo/\n');
-    for (const file of ['pnpm-lock.yaml', 'turbo.json', fixture, resilience]) {
+    for (const file of ['pnpm-lock.yaml', 'turbo.json', fixture, resilience, accessFirst]) {
       copyFileSync(join(root, file), join(workspace, file));
     }
     writeFileSync(
@@ -1293,7 +1295,7 @@ test('evidence test cache tracks locale and resilience baseline corpus edits and
     );
     writeFileSync(
       join(target, 'probe.mjs'),
-      `import { readFileSync } from 'node:fs';\nfor (const fixture of ${JSON.stringify([fixture, resilience])}) {\n  JSON.parse(readFileSync(new URL('../../' + fixture, import.meta.url), 'utf8'));\n}\n`,
+      `import { readFileSync } from 'node:fs';\nfor (const fixture of ${JSON.stringify([fixture, resilience, accessFirst])}) {\n  JSON.parse(readFileSync(new URL('../../' + fixture, import.meta.url), 'utf8'));\n}\n`,
     );
     for (const args of [
       ['init', '--quiet'],
@@ -1327,6 +1329,19 @@ test('evidence test cache tracks locale and resilience baseline corpus edits and
     run(/cache miss/);
     run(/cache hit/);
     unlinkSync(resiliencePath);
+    run(/cache miss/, 1);
+    writeFileSync(resiliencePath, JSON.stringify(corpus));
+    run(/cache hit/);
+
+    const accessFirstPath = join(workspace, accessFirst);
+    const accessFirstCorpus = JSON.parse(readFileSync(accessFirstPath, 'utf8'));
+    const accessFirstLabel = accessFirstCorpus.cases.find((item) => item.id === 'seeded-aria-name')
+      .expected[0];
+    accessFirstLabel.location.line++;
+    writeFileSync(accessFirstPath, JSON.stringify(accessFirstCorpus));
+    run(/cache miss/);
+    run(/cache hit/);
+    unlinkSync(accessFirstPath);
     run(/cache miss/, 1);
   } finally {
     rmSync(workspace, { recursive: true, force: true });
