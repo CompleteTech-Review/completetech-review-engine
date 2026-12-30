@@ -1,7 +1,4 @@
-import {
-  projectPartialWriteReceipt,
-  type ReceiptBinding,
-} from './partial-write-receipt.js';
+import { projectPartialWriteReceipt, type ReceiptBinding } from './partial-write-receipt.js';
 import { renderVerifiedReceiptComment, type CommentInput } from './verified-receipt-comment.js';
 import type { ObjectKey } from './plan-object-diff.js';
 import { calculatePlanTriage, type ProposedItem } from './plan-triage.js';
