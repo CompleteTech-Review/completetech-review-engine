@@ -51,10 +51,47 @@ export interface EvidenceUploadAdmission {
   >;
 }
 
+/** Independent current binding snapshot for head and revocation revalidation. */
+export interface EvidenceUploadBindingSnapshot {
+  tenantId: string;
+  installationId: string;
+  repositoryId: string;
+  repositoryOwnerId: string;
+  reviewRunId: string;
+  headSha: string;
+}
+
+/**
+ * Trusted server-side reader that independently resolves the current binding
+ * for a review run. Returning null or undefined indicates no active binding
+ * (revoked, closed, or missing); throwing indicates unavailability.
+ *
+ * Reads before and after ingestion narrow the stale-head window but cannot
+ * guarantee atomic storage or invalidate objects already retained.
+ */
+export interface EvidenceUploadFreshnessReader {
+  readCurrentBinding(
+    binding: {
+      tenantId: string;
+      installationId: string;
+      repositoryId: string;
+      repositoryOwnerId: string;
+      reviewRunId: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<EvidenceUploadBindingSnapshot | null | undefined>;
+}
+
 /** Trusted server composition only. Omit the options entirely to leave ingress disabled. */
 export interface EvidenceUploadOptions {
   admission: EvidenceUploadAdmission;
   runtime: Pick<EvidenceRuntime, 'ingest'>;
+  /**
+   * Optional trusted reader checked after admission (before ingestion) and
+   * again after ingestion (before returning 201). Omit to preserve existing
+   * disabled defaults.
+   */
+  freshness?: EvidenceUploadFreshnessReader;
   /** Network transport dependency; production must use the default fetch. */
   fetch?: typeof fetch;
 }
@@ -358,6 +395,52 @@ export function registerEvidenceUploads(
           const expiresAt = new Date(
             Math.min(approvedExpiry, now + MAX_RETENTION_MS),
           ).toISOString();
+          const reviewRunId = data.reviewRunId;
+          const checkFreshness = async (): Promise<'ok' | 'denied' | 'unavailable' | 'aborted'> => {
+            if (!options.freshness) return 'ok';
+            let current: EvidenceUploadBindingSnapshot | null | undefined;
+            try {
+              current = await options.freshness.readCurrentBinding(
+                {
+                  tenantId: admission.tenantId,
+                  installationId: admission.installationId,
+                  repositoryId: repository_id,
+                  repositoryOwnerId: repository_owner_id,
+                  reviewRunId,
+                },
+                controller.signal,
+              );
+            } catch {
+              return controller.signal.aborted ? 'aborted' : 'unavailable';
+            }
+            if (controller.signal.aborted) return 'aborted';
+            if (current === null || current === undefined) return 'denied';
+            if (
+              typeof current !== 'object' ||
+              Array.isArray(current) ||
+              !claim(current.tenantId, UUID) ||
+              !claim(current.installationId, UUID) ||
+              !claim(current.repositoryId, ID) ||
+              !claim(current.repositoryOwnerId, ID) ||
+              !claim(current.reviewRunId, UUID) ||
+              !claim(current.headSha, SHA)
+            )
+              return 'unavailable';
+            if (
+              current.tenantId !== admission.tenantId ||
+              current.installationId !== admission.installationId ||
+              current.repositoryId !== repository_id ||
+              current.repositoryOwnerId !== repository_owner_id ||
+              current.reviewRunId !== reviewRunId ||
+              current.headSha !== admission.headSha
+            )
+              return 'denied';
+            return 'ok';
+          };
+          const preCheck = await checkFreshness();
+          if (preCheck === 'aborted') return;
+          if (preCheck === 'denied') return reply.code(403).send({ error: 'denied' });
+          if (preCheck === 'unavailable') return reply.code(503).send({ error: 'unavailable' });
           try {
             await options.runtime.ingest(
               {
@@ -382,6 +465,10 @@ export function registerEvidenceUploads(
               return reply.code(409).send({ error: 'conflict' });
             throw error;
           }
+          const postCheck = await checkFreshness();
+          if (postCheck === 'aborted') return;
+          if (postCheck === 'denied') return reply.code(403).send({ error: 'denied' });
+          if (postCheck === 'unavailable') return reply.code(503).send({ error: 'unavailable' });
           return reply.code(201).send({ status: 'accepted' });
         } catch {
           if (!controller.signal.aborted) return reply.code(503).send({ error: 'unavailable' });

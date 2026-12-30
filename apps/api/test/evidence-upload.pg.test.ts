@@ -14,7 +14,7 @@ describe.skipIf(!enabled)('signed evidence uploads with real PostgreSQL admissio
       env: { ...process.env, NODE_ENV: 'test' },
     });
     expect(result.stdout).toContain(
-      'signed admission, mismatch, replay, shared quota and 60 encrypted artifacts',
+      'signed admission, head matrix, revocation, suspension, mismatch, replay, shared quota and 60 encrypted artifacts',
     );
     expect(result.stderr).toBe('');
   }, 100_000);

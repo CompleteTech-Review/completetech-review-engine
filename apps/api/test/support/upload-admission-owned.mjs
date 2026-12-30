@@ -21,9 +21,12 @@ try {
   const binding = await fixture.seedBinding();
   const foreign = await fixture.seedBinding();
   const run = randomUUID();
+  const secondRun = randomUUID();
   const pull = randomUUID();
   const snapshot = randomUUID();
+  const secondSnapshot = randomUUID();
   const head = 'a'.repeat(40);
+  const secondHead = 'd'.repeat(40);
   const workflow = 'b'.repeat(40);
   const workflowRef = 'approved/workflow@refs/heads/main';
   const table = fixture.table;
@@ -50,8 +53,16 @@ try {
     [snapshot, binding.tenantId, binding.repositoryId, pull, head],
   );
   await fixture.postgres.admin.query(
+    `INSERT INTO ${table('commit_snapshots')}(id,tenant_id,repository_id,pull_request_id,head_sha) VALUES($1,$2,$3,$4,$5)`,
+    [secondSnapshot, binding.tenantId, binding.repositoryId, pull, secondHead],
+  );
+  await fixture.postgres.admin.query(
     `INSERT INTO ${table('review_runs')}(id,tenant_id,repository_id,pull_request_id,commit_snapshot_id,head_sha) VALUES($1,$2,$3,$4,$5,$6)`,
     [run, binding.tenantId, binding.repositoryId, pull, snapshot, head],
+  );
+  await fixture.postgres.admin.query(
+    `INSERT INTO ${table('review_runs')}(id,tenant_id,repository_id,pull_request_id,commit_snapshot_id,head_sha) VALUES($1,$2,$3,$4,$5,$6)`,
+    [secondRun, binding.tenantId, binding.repositoryId, pull, secondSnapshot, secondHead],
   );
   await ownerQuery(
     `INSERT INTO ${table('installation_lifecycle_state')}(tenant_id,installation_id,revision,state) VALUES($1,$2,1,'active')`,
@@ -94,6 +105,18 @@ try {
       binding.installationId,
       binding.repositoryId,
       head,
+      workflowRef,
+      workflow,
+    ],
+  );
+  await ownerQuery(
+    `INSERT INTO ${table('evidence_upload_approvals')}(tenant_id,review_run_id,installation_id,repository_id,head_sha,workflow_ref,workflow_sha,github_run_id,github_run_attempt,tool_name,tool_version,tier,expires_at,enabled) VALUES($1,$2,$3,$4,$5,$6,$7,'123','1','scanner','1',1,now()+interval '1 hour',true)`,
+    [
+      binding.tenantId,
+      secondRun,
+      binding.installationId,
+      binding.repositoryId,
+      secondHead,
       workflowRef,
       workflow,
     ],
@@ -187,12 +210,12 @@ try {
       runs: [{ tool: { driver: { name: 'scanner', version: '1' } }, results: [] }],
     }),
   ).toString('base64');
-  const post = (app, signed, artifactId = randomUUID()) =>
+  const post = (app, signed, artifactId = randomUUID(), reviewRunId = run) =>
     app.inject({
       method: 'POST',
       url: '/evidence/uploads',
       headers: { authorization: `Bearer ${signed}` },
-      payload: { reviewRunId: run, artifactId, sarif },
+      payload: { reviewRunId, artifactId, sarif },
     });
   const signed = await token();
   const artifact = randomUUID();
@@ -224,27 +247,106 @@ try {
     ).statusCode,
     403,
   );
+  // Cross signed SHA and requested review run in each direction.
+  assert.equal(
+    (await post(apps[0], await token({ sha: secondHead }), randomUUID(), run)).statusCode,
+    403,
+  );
+  assert.equal(
+    (await post(apps[1], await token({ sha: head }), randomUUID(), secondRun)).statusCode,
+    403,
+  );
   assert.equal(rows.size, 1);
   assert.equal(objects.size, 1);
   const afterDenials = await fixture.postgres.admin.query(
     `SELECT count(*)::int AS n FROM ${table('evidence_upload_receipts')}`,
   );
   assert.equal(afterDenials.rows[0].n, 1);
-  // Shared per-installation quota includes the first successful admission. Keep the
+  // Correctly paired second run persists only under its expected tenant, run and head.
+  const secondArtifact = randomUUID();
+  assert.equal(
+    (await post(apps[1], await token({ sha: secondHead }), secondArtifact, secondRun)).statusCode,
+    201,
+  );
+  assert.deepEqual(
+    {
+      tenantId: rows.get(artifact).tenantId,
+      reviewRunId: rows.get(artifact).reviewRunId,
+      headSha: rows.get(artifact).headSha,
+      status: rows.get(artifact).status,
+    },
+    { tenantId: binding.tenantId, reviewRunId: run, headSha: head, status: 'ready' },
+  );
+  assert.deepEqual(
+    {
+      tenantId: rows.get(secondArtifact).tenantId,
+      reviewRunId: rows.get(secondArtifact).reviewRunId,
+      headSha: rows.get(secondArtifact).headSha,
+      status: rows.get(secondArtifact).status,
+    },
+    { tenantId: binding.tenantId, reviewRunId: secondRun, headSha: secondHead, status: 'ready' },
+  );
+  assert.equal(rows.size, 2);
+  assert.equal(objects.size, 2);
+  const afterPaired = await fixture.postgres.admin.query(
+    `SELECT count(*)::int AS n FROM ${table('evidence_upload_receipts')}`,
+  );
+  assert.equal(afterPaired.rows[0].n, 2);
+  // Revoking the earlier approval rejects a fresh matching request for that run.
+  await ownerQuery(
+    `UPDATE ${table('evidence_upload_approvals')} SET enabled=false WHERE tenant_id=$1 AND review_run_id=$2`,
+    [binding.tenantId, run],
+  );
+  assert.equal(
+    (await post(apps[0], await token({ sha: head }), randomUUID(), run)).statusCode,
+    403,
+  );
+  assert.equal(rows.size, 2);
+  assert.equal(objects.size, 2);
+  const afterRevoke = await fixture.postgres.admin.query(
+    `SELECT count(*)::int AS n FROM ${table('evidence_upload_receipts')}`,
+  );
+  assert.equal(afterRevoke.rows[0].n, 2);
+  // Suspending the installation rejects otherwise matching inputs for the active approval.
+  await ownerQuery(
+    `UPDATE ${table('installation_lifecycle_state')} SET revision=2, state='suspended' WHERE tenant_id=$1 AND installation_id=$2`,
+    [binding.tenantId, binding.installationId],
+  );
+  assert.equal(
+    (await post(apps[1], await token({ sha: secondHead }), randomUUID(), secondRun)).statusCode,
+    403,
+  );
+  assert.equal(rows.size, 2);
+  assert.equal(objects.size, 2);
+  const afterSuspend = await fixture.postgres.admin.query(
+    `SELECT count(*)::int AS n FROM ${table('evidence_upload_receipts')}`,
+  );
+  assert.equal(afterSuspend.rows[0].n, 2);
+  // Restore active lifecycle state before exercising the shared per-installation quota.
+  await ownerQuery(
+    `UPDATE ${table('installation_lifecycle_state')} SET revision=3, state='active' WHERE tenant_id=$1 AND installation_id=$2`,
+    [binding.tenantId, binding.installationId],
+  );
+  // Shared per-installation quota includes the two earlier successful admissions. Keep the
   // burst below the route's local concurrency cap while alternating independent stores.
-  const signedBurst = await Promise.all(Array.from({ length: 60 }, () => token()));
+  const signedBurst = await Promise.all(
+    Array.from({ length: 60 }, () => token({ sha: secondHead })),
+  );
   const statuses = [];
   for (let start = 0; start < signedBurst.length; start += 15) {
     statuses.push(
       ...(await Promise.all(
         signedBurst
           .slice(start, start + 15)
-          .map(async (jwt, i) => (await post(apps[(start + i) % 2], jwt)).statusCode),
+          .map(
+            async (jwt, i) =>
+              (await post(apps[(start + i) % 2], jwt, randomUUID(), secondRun)).statusCode,
+          ),
       )),
     );
   }
-  assert.equal(statuses.filter((status) => status === 201).length, 59);
-  assert.equal(statuses.filter((status) => status === 429).length, 1);
+  assert.equal(statuses.filter((status) => status === 201).length, 58);
+  assert.equal(statuses.filter((status) => status === 429).length, 2);
   assert.equal(rows.size, 60);
   assert.equal(objects.size, 60);
   const receipts = await fixture.postgres.admin.query(
@@ -253,7 +355,7 @@ try {
   );
   assert.equal(receipts.rows[0].n, 60);
   process.stdout.write(
-    'owned upload integration passed: signed admission, mismatch, replay, shared quota and 60 encrypted artifacts\n',
+    'owned upload integration passed: signed admission, head matrix, revocation, suspension, mismatch, replay, shared quota and 60 encrypted artifacts\n',
   );
 } finally {
   try {
