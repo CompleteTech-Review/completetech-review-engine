@@ -82,6 +82,11 @@ export function evaluateToolUpdate(input: ToolUpdateInput): ToolUpdateResult {
         const baseline = pair.baseline;
         const candidate = pair.candidate;
         if (
+          typeof baseline.runId === 'string' &&
+          baseline.runId.trim().length > 0 &&
+          typeof candidate.runId === 'string' &&
+          candidate.runId.trim().length > 0 &&
+          baseline.runId !== candidate.runId &&
           binding.baseline.inventoryDigest === beforeDigest &&
           binding.candidate.inventoryDigest === afterDigest &&
           binding.baseline.receiptDigest === evaluationDocumentDigest(baseline) &&
