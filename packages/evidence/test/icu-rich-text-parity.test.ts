@@ -36,6 +36,32 @@ describe('ICU rich text parity', () => {
     expect(compareIcuRichTextParity(input(source, target)).diagnostics).toEqual([]);
   });
 
+  it('cancels matching repeated wrappers before comparing changed occurrences', () => {
+    const matching = () => ({ id: 'b', children: [{ id: 'link' }] });
+    const empty = () => ({ id: 'b' });
+    const changed = () => ({ id: 'b', children: [{ id: 'em' }] });
+    const expected = [
+      {
+        code: 'extra-tag',
+        messageId: 'm',
+        tagId: 'em',
+        tagPath: ['b', 'em'],
+        sourceLocation: sourceLoc,
+        targetLocation: targetLoc,
+      },
+    ];
+
+    for (const sourceTags of [
+      [matching(), empty()],
+      [empty(), matching()],
+    ]) {
+      const result = compareIcuRichTextParity(
+        input([obs('m', sourceTags)], [obs('m', [matching(), changed()], targetLoc)]),
+      );
+      expect(result.diagnostics).toEqual(expected);
+    }
+  });
+
   it('compares nested wrappers and reports missing and extra occurrences at their tag paths', () => {
     const result = compareIcuRichTextParity(
       input(

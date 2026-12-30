@@ -230,8 +230,35 @@ function compareLists(
   const right = group(target);
   const ids = [...new Set([...left.keys(), ...right.keys()])].sort(cmp);
   for (const id of ids) {
-    const a = left.get(id) ?? [];
-    const b = right.get(id) ?? [];
+    const sourceGroup = left.get(id) ?? [];
+    const targetGroup = right.get(id) ?? [];
+    const targetCounts = new Map<string, number>();
+    for (const tag of targetGroup) {
+      const key = canonicalTag(tag);
+      targetCounts.set(key, (targetCounts.get(key) ?? 0) + 1);
+    }
+    const sourceCounts = new Map<string, number>();
+    for (const tag of sourceGroup) {
+      const key = canonicalTag(tag);
+      sourceCounts.set(key, (sourceCounts.get(key) ?? 0) + 1);
+    }
+    const sharedCounts = new Map<string, number>();
+    for (const [key, count] of sourceCounts) {
+      const shared = Math.min(count, targetCounts.get(key) ?? 0);
+      if (shared > 0) sharedCounts.set(key, shared);
+    }
+    const unmatched = (tags: readonly IcuRichTextTag[]) => {
+      const remaining = new Map(sharedCounts);
+      return tags.filter((tag) => {
+        const key = canonicalTag(tag);
+        const count = remaining.get(key) ?? 0;
+        if (count === 0) return true;
+        remaining.set(key, count - 1);
+        return false;
+      });
+    };
+    const a = unmatched(sourceGroup);
+    const b = unmatched(targetGroup);
     const shared = Math.min(a.length, b.length);
     for (let i = shared; i < a.length; i++)
       append({
