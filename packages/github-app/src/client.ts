@@ -20,17 +20,130 @@ type Transport = typeof fetch;
 const endpoint = 'https://api.github.com/app/hook/deliveries';
 const limit = 256 * 1024;
 
+const maxLinkLength = 4096;
+const maxLinkEntries = 64;
+const maxLinkParams = 32;
+const tokenChar = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]$/;
+
+const isOws = (code: number) => code === 0x20 || code === 0x09;
+const isControl = (code: number) => code < 0x20 || code === 0x7f;
+
+function parseNextLinkTarget(link: string): string | undefined {
+  if (link.length > maxLinkLength) throw new DeliveryError('response');
+  for (let k = 0; k < link.length; k++) {
+    const code = link.charCodeAt(k);
+    if (isControl(code) && code !== 0x09) throw new DeliveryError('response');
+  }
+
+  let i = 0;
+  let entries = 0;
+  let nextTarget: string | undefined;
+
+  while (i < link.length) {
+    if (++entries > maxLinkEntries) throw new DeliveryError('response');
+    while (i < link.length && isOws(link.charCodeAt(i))) i++;
+    if (i >= link.length) {
+      if (entries === 1) return undefined;
+      throw new DeliveryError('response');
+    }
+    if (link[i] !== '<') throw new DeliveryError('response');
+    i++;
+
+    const uriStart = i;
+    while (i < link.length && link[i] !== '>') {
+      const ch = link[i]!;
+      if (ch === '<' || isOws(ch.charCodeAt(0))) throw new DeliveryError('response');
+      i++;
+    }
+    if (i >= link.length || i === uriStart) throw new DeliveryError('response');
+    const uri = link.slice(uriStart, i);
+    i++;
+
+    let params = 0;
+    let relValue: string | undefined;
+    for (;;) {
+      while (i < link.length && isOws(link.charCodeAt(i))) i++;
+      if (i >= link.length || link[i] === ',') break;
+      if (link[i] !== ';') throw new DeliveryError('response');
+      if (++params > maxLinkParams) throw new DeliveryError('response');
+      i++;
+
+      while (i < link.length && isOws(link.charCodeAt(i))) i++;
+      const nameStart = i;
+      while (i < link.length && tokenChar.test(link[i]!)) i++;
+      if (i === nameStart) throw new DeliveryError('response');
+      const name = link.slice(nameStart, i).toLowerCase();
+      if (name === 'rel*') throw new DeliveryError('response');
+      if (name === 'rel' && relValue !== undefined) throw new DeliveryError('response');
+
+      while (i < link.length && isOws(link.charCodeAt(i))) i++;
+      let value: string | undefined;
+      if (i < link.length && link[i] === '=') {
+        i++;
+        while (i < link.length && isOws(link.charCodeAt(i))) i++;
+        if (i >= link.length) throw new DeliveryError('response');
+        if (link[i] === '"') {
+          i++;
+          let decoded = '';
+          let closed = false;
+          while (i < link.length) {
+            const ch = link[i]!;
+            if (ch === '\\') {
+              i++;
+              if (i >= link.length) throw new DeliveryError('response');
+              decoded += link[i]!;
+              i++;
+            } else if (ch === '"') {
+              i++;
+              closed = true;
+              break;
+            } else {
+              decoded += ch;
+              i++;
+            }
+          }
+          if (!closed) throw new DeliveryError('response');
+          value = decoded;
+        } else {
+          const valStart = i;
+          while (i < link.length && tokenChar.test(link[i]!)) i++;
+          if (i === valStart) throw new DeliveryError('response');
+          value = link.slice(valStart, i);
+        }
+      } else if (name === 'rel') {
+        throw new DeliveryError('response');
+      }
+
+      if (name === 'rel') relValue = value;
+    }
+
+    if (relValue !== undefined) {
+      const trimmed = relValue.trim();
+      const tokens = trimmed ? trimmed.toLowerCase().split(/[ \t]+/) : [];
+      if (tokens.includes('next')) {
+        if (nextTarget !== undefined) throw new DeliveryError('response');
+        nextTarget = uri;
+      }
+    }
+
+    if (i < link.length) {
+      if (link[i] !== ',') throw new DeliveryError('response');
+      i++;
+      while (i < link.length && isOws(link.charCodeAt(i))) i++;
+      if (i >= link.length) throw new DeliveryError('response');
+    }
+  }
+
+  return nextTarget;
+}
+
 function nextCursor(link: string | null): string | undefined {
   if (!link) return undefined;
-  if (link.length > 4096) throw new DeliveryError('response');
-  const matches = link.split(',').filter((part) => /;\s*rel="next"\s*$/.test(part));
-  if (matches.length > 1) throw new DeliveryError('response');
-  if (!matches.length) return undefined;
-  const match = /^\s*<([^>]+)>;\s*rel="next"\s*$/.exec(matches[0]!);
-  if (!match) throw new DeliveryError('response');
+  const target = parseNextLinkTarget(link);
+  if (!target) return undefined;
   let url: URL;
   try {
-    url = new URL(match[1]!);
+    url = new URL(target);
   } catch {
     throw new DeliveryError('response');
   }
