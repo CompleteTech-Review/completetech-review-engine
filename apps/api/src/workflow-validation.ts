@@ -96,6 +96,15 @@ export function registerWorkflowValidation(
           message:
             'Repository, human and publication permissions must be verified before activation.',
         },
+        ...(!policy
+          ? [
+              {
+                code: 'mandatory_gates_unavailable',
+                path: [],
+                message: 'Tenant mandatory gates must be verified before activation.',
+              },
+            ]
+          : []),
         {
           code: 'budget_policy_unavailable',
           path: [],
@@ -132,12 +141,6 @@ export function registerWorkflowValidation(
               });
           }
         }
-      } else {
-        errors.push({
-          code: 'mandatory_gates_unavailable',
-          path: [],
-          message: 'Tenant mandatory gates must be verified before activation.',
-        });
       }
       return { valid: false, graphValid: result.success, complete: false, errors };
     },
