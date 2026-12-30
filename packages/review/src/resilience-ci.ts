@@ -13,59 +13,119 @@ const scopeSchema = z.strictObject({
   repositoryId: z.number().int().positive().safe(),
   headSha: sha,
 });
-const observationSchema = scopeSchema.extend({
-  findingId: id.nullable(),
+const checkSchema = z.strictObject({
+  checkId: id,
+  checkName: id,
   tool: z.enum(['toxiproxy', 'chaos-mesh', 'litmus', 'fault-hook-tests']),
   origin: z.enum(['action', 'alert', 'check-run']),
   tier: z.union([z.literal(1), z.literal(2)]),
   source: z.enum(['test', 'runtime']),
-  outcome: z.enum(['reproduced', 'verified', 'passed', 'inconclusive']),
+  status: z.enum([
+    'setup_failed',
+    'interrupted',
+    'passed',
+    'reproduced',
+    'verified',
+    'inconclusive',
+  ]),
   evidenceRef: id,
 });
+const experimentSchema = scopeSchema.extend({
+  experimentId: id,
+  checks: z.array(checkSchema).max(1000),
+});
+const mappingSchema = z.strictObject({ experimentId: id, checkId: id, findingId: id });
 const inputSchema = z.strictObject({
   scope: scopeSchema,
   finding: z.strictObject({ id, headSha: sha, evidenceLevel: EvidenceLevelSchema }),
-  complete: z.boolean(),
-  evidence: z.array(observationSchema).max(1000),
+  discoveryComplete: z.boolean(),
+  experiments: z.array(experimentSchema).max(1000),
+  links: z.array(mappingSchema).max(10000),
 });
 
-/** The caller must authorize sources and independently verify scope, freshness,
- * completeness, outcomes and finding correlation. This is not an ingestion boundary. */
+/** Projects normalized results through trusted experiment/check-to-finding links.
+ * The caller authorizes sources, verifies their authenticity and supplies current scope. */
 export function assessResilienceGuardCi(input: unknown) {
-  const { scope, finding, complete, evidence } = inputSchema.parse(input);
+  const { scope, finding, discoveryComplete, experiments, links } = inputSchema.parse(input);
   if (
     finding.headSha !== scope.headSha ||
-    evidence.some((item) =>
+    experiments.some((experiment) =>
       (['tenantId', 'installationId', 'repositoryId', 'headSha'] as const).some(
-        (key) => item[key] !== scope[key],
+        (key) => experiment[key] !== scope[key],
       ),
     )
-  )
+  ) {
     throw new Error('ResilienceGuard CI scope mismatch');
+  }
 
-  const matched = complete
-    ? evidence.filter(
-        (item) =>
-          item.findingId === finding.id &&
-          ((item.source === 'test' && item.outcome === 'reproduced') ||
-            (item.source === 'runtime' && item.outcome === 'verified')),
+  const experimentIds = new Set<string>();
+  const checkKeys = new Set<string>();
+  for (const experiment of experiments) {
+    if (experimentIds.has(experiment.experimentId)) {
+      throw new Error('Duplicate ResilienceGuard CI experiment identity');
+    }
+    experimentIds.add(experiment.experimentId);
+    for (const check of experiment.checks) {
+      const key = JSON.stringify([experiment.experimentId, check.checkId]);
+      if (checkKeys.has(key)) throw new Error('Duplicate ResilienceGuard CI check identity');
+      checkKeys.add(key);
+    }
+  }
+
+  const linkKeys = new Set<string>();
+  for (const link of links) {
+    const key = JSON.stringify([link.experimentId, link.checkId]);
+    if (linkKeys.has(key)) throw new Error('Duplicate ResilienceGuard CI check mapping');
+    if (!checkKeys.has(key))
+      throw new Error('ResilienceGuard CI mapping references an unknown check');
+    linkKeys.add(key);
+  }
+
+  const mappedChecks = experiments.flatMap((experiment) =>
+    experiment.checks.flatMap((check) => {
+      const link = links.find(
+        (candidate) =>
+          candidate.experimentId === experiment.experimentId && candidate.checkId === check.checkId,
+      );
+      return link?.findingId === finding.id ? [check] : [];
+    }),
+  );
+
+  const matched = discoveryComplete
+    ? mappedChecks.filter(
+        (check) =>
+          (check.source === 'test' && check.status === 'reproduced') ||
+          (check.source === 'runtime' && check.status === 'verified'),
       )
     : [];
   let evidenceLevel = finding.evidenceLevel;
-  for (const item of matched) {
-    const candidate = item.source === 'runtime' ? 'runtime_verified' : 'test_reproduced';
+  for (const check of matched) {
+    const candidate = check.source === 'runtime' ? 'runtime_verified' : 'test_reproduced';
     if (EVIDENCE_RANK[candidate] > EVIDENCE_RANK[evidenceLevel]) evidenceLevel = candidate;
   }
-  const message = !complete
-    ? 'CI evidence availability is unknown because the snapshot is incomplete.'
-    : evidence.length === 0
+
+  const counts = {
+    setupFailures: mappedChecks.filter((check) => check.status === 'setup_failed').length,
+    interrupted: mappedChecks.filter((check) => check.status === 'interrupted').length,
+    passed: mappedChecks.filter((check) => check.status === 'passed').length,
+  };
+  const detail = [
+    counts.setupFailures ? `${counts.setupFailures} setup failure(s)` : '',
+    counts.interrupted ? `${counts.interrupted} interrupted run(s)` : '',
+    counts.passed ? `${counts.passed} passing check(s)` : '',
+  ].filter(Boolean);
+  const statusDetail = detail.length ? ` ${detail.join(', ')} do not verify a reproduction.` : '';
+  const message = !discoveryComplete
+    ? `CI evidence availability is unknown because experiment discovery is incomplete.${statusDetail}`
+    : experiments.every((experiment) => experiment.checks.length === 0)
       ? 'No CI evidence is available for this review.'
       : matched.length === 0
-        ? 'CI evidence is available, but none supports this finding.'
-        : 'Matching CI evidence supports this finding.';
+        ? `CI evidence is available, but none supports this finding.${statusDetail}`
+        : `Matching CI evidence supports this finding.${statusDetail}`;
+
   return {
     evidenceLevel,
-    evidenceRefs: [...new Set(matched.map((item) => item.evidenceRef))].sort(),
+    evidenceRefs: [...new Set(matched.map((check) => check.evidenceRef))].sort(),
     card: message,
     summary: message,
   };
