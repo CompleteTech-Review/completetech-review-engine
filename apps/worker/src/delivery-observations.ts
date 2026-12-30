@@ -2,6 +2,10 @@ import type { App, Delivery } from '@ctr/github-app';
 
 /** Compatible with the bounded GitHub App listDeliveries operation. */
 export type DeliveryLister = (app: App) => Promise<Delivery[]>;
+/** Internal bounded reader shape, matching the GitHub client's completeness seam. */
+export type DeliveryListingReader = (
+  app: App,
+) => Promise<{ deliveries: Delivery[]; complete: boolean }>;
 export type DeliveryObservation = Delivery & { app: App };
 
 /** Implementations must make repeated writes idempotent by (app, id). */
@@ -10,7 +14,7 @@ export interface DeliveryStatusSink {
 }
 
 export interface AppObservationResult {
-  read: 'ok' | 'failed';
+  read: 'ok' | 'truncated' | 'failed';
   observed: number;
   recorded: number;
   sinkFailed: number;
@@ -22,6 +26,24 @@ export async function observeDeliveries(
   list: DeliveryLister,
   sink: DeliveryStatusSink,
 ): Promise<Record<App, AppObservationResult>> {
+  return observeDeliveryListings(
+    async (app) => ({ deliveries: await list(app), complete: true }),
+    sink,
+  );
+}
+
+/** Observes bounded listings while preserving whether each successful read was complete. */
+export async function observeDeliveriesWithCompleteness(
+  readListing: DeliveryListingReader,
+  sink: DeliveryStatusSink,
+): Promise<Record<App, AppObservationResult>> {
+  return observeDeliveryListings(readListing, sink);
+}
+
+async function observeDeliveryListings(
+  readListing: DeliveryListingReader,
+  sink: DeliveryStatusSink,
+): Promise<Record<App, AppObservationResult>> {
   async function observe(app: App): Promise<AppObservationResult> {
     const result: AppObservationResult = {
       read: 'ok',
@@ -30,15 +52,16 @@ export async function observeDeliveries(
       sinkFailed: 0,
       unsuccessful: [],
     };
-    let deliveries: Delivery[];
+    let listing: { deliveries: Delivery[]; complete: boolean };
     try {
-      deliveries = await list(app);
+      listing = await readListing(app);
     } catch {
       result.read = 'failed';
       return result;
     }
+    if (!listing.complete) result.read = 'truncated';
 
-    const observations = deliveries.map(({ id, deliveredAt, statusCode, redelivery }) => ({
+    const observations = listing.deliveries.map(({ id, deliveredAt, statusCode, redelivery }) => ({
       app,
       id,
       deliveredAt,
