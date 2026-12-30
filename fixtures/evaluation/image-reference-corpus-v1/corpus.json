@@ -1,0 +1,421 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "image-reference-corpus-v1",
+  "agentId": "docsmith",
+  "validatorVersion": "1.0.0",
+  "scope": "Offline synthetic fixtures for caller-extracted local documentation image references. External URLs are ignored and never fetched; inventory completeness and file kinds are caller-supplied.",
+  "cases": [
+    {
+      "id": "renamed-directory",
+      "description": "Renaming docs/assets to docs/media breaks the stale reference while the updated path resolves to the moved image.",
+      "inventory": {
+        "complete": true,
+        "files": [
+          {
+            "path": "docs/guide.md",
+            "kind": "other"
+          },
+          {
+            "path": "docs/media/architecture.png",
+            "kind": "image"
+          }
+        ]
+      },
+      "links": [
+        {
+          "sourcePath": "docs/guide.md",
+          "line": 12,
+          "destination": "assets/architecture.png"
+        },
+        {
+          "sourcePath": "docs/guide.md",
+          "line": 18,
+          "destination": "media/architecture.png"
+        }
+      ],
+      "sensitiveMarkers": ["assets/architecture.png", "architecture.png"],
+      "expected": [
+        {
+          "caseId": "renamed-directory",
+          "classification": "determinate",
+          "code": "missing-file",
+          "linkIndex": 0,
+          "sourcePath": "docs/guide.md",
+          "line": 12
+        }
+      ]
+    },
+    {
+      "id": "equal-basenames",
+      "description": "Two files share the basename diagram.svg in different directories; lookup uses full repository paths so only the non-image directory fails.",
+      "inventory": {
+        "complete": true,
+        "files": [
+          {
+            "path": "docs/guide.md",
+            "kind": "other"
+          },
+          {
+            "path": "docs/images/diagram.svg",
+            "kind": "image"
+          },
+          {
+            "path": "docs/archive/diagram.svg",
+            "kind": "other"
+          }
+        ]
+      },
+      "links": [
+        {
+          "sourcePath": "docs/guide.md",
+          "line": 5,
+          "destination": "images/diagram.svg"
+        },
+        {
+          "sourcePath": "docs/guide.md",
+          "line": 9,
+          "destination": "archive/diagram.svg"
+        },
+        {
+          "sourcePath": "docs/guide.md",
+          "line": 14,
+          "destination": "../docs/archive/diagram.svg"
+        }
+      ],
+      "sensitiveMarkers": ["diagram.svg", "archive/diagram.svg"],
+      "expected": [
+        {
+          "caseId": "equal-basenames",
+          "classification": "determinate",
+          "code": "non-image-target",
+          "linkIndex": 1,
+          "sourcePath": "docs/guide.md",
+          "line": 9
+        },
+        {
+          "caseId": "equal-basenames",
+          "classification": "determinate",
+          "code": "non-image-target",
+          "linkIndex": 2,
+          "sourcePath": "docs/guide.md",
+          "line": 14
+        }
+      ]
+    },
+    {
+      "id": "percent-encoded-spaces",
+      "description": "Percent-encoded spaces decode before lookup against canonical inventory paths containing literal spaces.",
+      "inventory": {
+        "complete": true,
+        "files": [
+          {
+            "path": "docs/guide.md",
+            "kind": "other"
+          },
+          {
+            "path": "docs/images/system overview.png",
+            "kind": "image"
+          },
+          {
+            "path": "docs/images/release notes.txt",
+            "kind": "other"
+          }
+        ]
+      },
+      "links": [
+        {
+          "sourcePath": "docs/guide.md",
+          "line": 4,
+          "destination": "images/system%20overview.png"
+        },
+        {
+          "sourcePath": "docs/guide.md",
+          "line": 11,
+          "destination": "images/release%20notes.txt"
+        },
+        {
+          "sourcePath": "docs/guide.md",
+          "line": 16,
+          "destination": "images/missing%20chart.png"
+        }
+      ],
+      "sensitiveMarkers": ["%20", "release%20notes.txt", "missing%20chart.png"],
+      "expected": [
+        {
+          "caseId": "percent-encoded-spaces",
+          "classification": "determinate",
+          "code": "non-image-target",
+          "linkIndex": 1,
+          "sourcePath": "docs/guide.md",
+          "line": 11
+        },
+        {
+          "caseId": "percent-encoded-spaces",
+          "classification": "determinate",
+          "code": "missing-file",
+          "linkIndex": 2,
+          "sourcePath": "docs/guide.md",
+          "line": 16
+        }
+      ]
+    },
+    {
+      "id": "query-and-fragment-variants",
+      "description": "Query strings and fragments are ignored during path lookup and never leaked into diagnostics.",
+      "inventory": {
+        "complete": true,
+        "files": [
+          {
+            "path": "docs/page.md",
+            "kind": "other"
+          },
+          {
+            "path": "docs/images/plot.svg",
+            "kind": "image"
+          },
+          {
+            "path": "docs/images/spec.txt",
+            "kind": "other"
+          }
+        ]
+      },
+      "links": [
+        {
+          "sourcePath": "docs/page.md",
+          "line": 3,
+          "destination": "images/plot.svg?theme=dark#viewBox"
+        },
+        {
+          "sourcePath": "docs/page.md",
+          "line": 7,
+          "destination": "images/spec.txt?download=1#intro"
+        },
+        {
+          "sourcePath": "docs/page.md",
+          "line": 22,
+          "destination": "images/private-chart.png?token=synthetic-redacted-token#detail"
+        }
+      ],
+      "sensitiveMarkers": [
+        "private-chart.png",
+        "synthetic-redacted-token",
+        "download=1",
+        "#intro",
+        "#detail",
+        "theme=dark"
+      ],
+      "expected": [
+        {
+          "caseId": "query-and-fragment-variants",
+          "classification": "determinate",
+          "code": "non-image-target",
+          "linkIndex": 1,
+          "sourcePath": "docs/page.md",
+          "line": 7
+        },
+        {
+          "caseId": "query-and-fragment-variants",
+          "classification": "determinate",
+          "code": "missing-file",
+          "linkIndex": 2,
+          "sourcePath": "docs/page.md",
+          "line": 22
+        }
+      ]
+    },
+    {
+      "id": "valid-path-now-non-image",
+      "description": "A valid repository path now resolves to a file whose caller-supplied kind is other rather than image.",
+      "inventory": {
+        "complete": true,
+        "files": [
+          {
+            "path": "docs/page.md",
+            "kind": "other"
+          },
+          {
+            "path": "docs/images/logo.png",
+            "kind": "other"
+          }
+        ]
+      },
+      "links": [
+        {
+          "sourcePath": "docs/page.md",
+          "line": 10,
+          "destination": "images/logo.png"
+        }
+      ],
+      "sensitiveMarkers": ["images/logo.png", "logo.png"],
+      "expected": [
+        {
+          "caseId": "valid-path-now-non-image",
+          "classification": "determinate",
+          "code": "non-image-target",
+          "linkIndex": 0,
+          "sourcePath": "docs/page.md",
+          "line": 10
+        }
+      ]
+    },
+    {
+      "id": "omitted-inventory-entry",
+      "description": "A local image reference targeting a file omitted from a complete inventory is reported as missing-file.",
+      "inventory": {
+        "complete": true,
+        "files": [
+          {
+            "path": "docs/page.md",
+            "kind": "other"
+          },
+          {
+            "path": "docs/images/present.png",
+            "kind": "image"
+          }
+        ]
+      },
+      "links": [
+        {
+          "sourcePath": "docs/page.md",
+          "line": 6,
+          "destination": "images/present.png"
+        },
+        {
+          "sourcePath": "docs/page.md",
+          "line": 19,
+          "destination": "images/omitted-banner.png"
+        }
+      ],
+      "sensitiveMarkers": ["omitted-banner.png", "present.png"],
+      "expected": [
+        {
+          "caseId": "omitted-inventory-entry",
+          "classification": "determinate",
+          "code": "missing-file",
+          "linkIndex": 1,
+          "sourcePath": "docs/page.md",
+          "line": 19
+        }
+      ]
+    },
+    {
+      "id": "incomplete-and-unknown-kinds",
+      "description": "Incomplete inventories produce incomplete-inventory for absent paths, while explicit unknown and omitted kinds produce unknown-kind.",
+      "inventory": {
+        "complete": false,
+        "files": [
+          {
+            "path": "docs/page.md",
+            "kind": "other"
+          },
+          {
+            "path": "docs/images/explicit-unknown.bin",
+            "kind": "unknown"
+          },
+          {
+            "path": "docs/images/omitted-kind.bin"
+          }
+        ]
+      },
+      "links": [
+        {
+          "sourcePath": "docs/page.md",
+          "line": 8,
+          "destination": "images/not-listed.png"
+        },
+        {
+          "sourcePath": "docs/page.md",
+          "line": 15,
+          "destination": "images/explicit-unknown.bin"
+        },
+        {
+          "sourcePath": "docs/page.md",
+          "line": 21,
+          "destination": "images/omitted-kind.bin"
+        }
+      ],
+      "sensitiveMarkers": ["not-listed.png", "explicit-unknown.bin", "omitted-kind.bin"],
+      "expected": [
+        {
+          "caseId": "incomplete-and-unknown-kinds",
+          "classification": "unknown",
+          "code": "incomplete-inventory",
+          "linkIndex": 0,
+          "sourcePath": "docs/page.md",
+          "line": 8
+        },
+        {
+          "caseId": "incomplete-and-unknown-kinds",
+          "classification": "unknown",
+          "code": "unknown-kind",
+          "linkIndex": 1,
+          "sourcePath": "docs/page.md",
+          "line": 15
+        },
+        {
+          "caseId": "incomplete-and-unknown-kinds",
+          "classification": "unknown",
+          "code": "unknown-kind",
+          "linkIndex": 2,
+          "sourcePath": "docs/page.md",
+          "line": 21
+        }
+      ]
+    },
+    {
+      "id": "external-urls-and-invalid-escape",
+      "description": "External scheme and protocol-relative URLs are ignored offline, while paths escaping the repository root report invalid-destination.",
+      "inventory": {
+        "complete": true,
+        "files": [
+          {
+            "path": "docs/page.md",
+            "kind": "other"
+          },
+          {
+            "path": "docs/images/local.png",
+            "kind": "image"
+          }
+        ]
+      },
+      "links": [
+        {
+          "sourcePath": "docs/page.md",
+          "line": 2,
+          "destination": "https://example.test/remote.png?secret=ext-query"
+        },
+        {
+          "sourcePath": "docs/page.md",
+          "line": 3,
+          "destination": "http://example.test/legacy.svg"
+        },
+        {
+          "sourcePath": "docs/page.md",
+          "line": 4,
+          "destination": "//example.test/cdn-image.webp"
+        },
+        {
+          "sourcePath": "docs/page.md",
+          "line": 9,
+          "destination": "images/local.png"
+        },
+        {
+          "sourcePath": "docs/page.md",
+          "line": 13,
+          "destination": "../../escape-target.png?key=escape-secret"
+        }
+      ],
+      "sensitiveMarkers": ["example.test", "ext-query", "escape-target.png", "escape-secret"],
+      "expected": [
+        {
+          "caseId": "external-urls-and-invalid-escape",
+          "classification": "determinate",
+          "code": "invalid-destination",
+          "linkIndex": 4,
+          "sourcePath": "docs/page.md",
+          "line": 13
+        }
+      ]
+    }
+  ]
+}
