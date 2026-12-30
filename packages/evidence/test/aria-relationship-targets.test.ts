@@ -45,6 +45,40 @@ describe('ARIA relationship target inspection', () => {
     ]);
   });
 
+  it('splits ID references on ASCII whitespace while rejecting other control characters', () => {
+    const result = inspectAriaRelationshipTargets({
+      documents: [
+        document('whitespace', [
+          node('src/form.tsx', 10, {
+            treeScope: 'main',
+            ariaLabelledby: 'title\nhint\thelp\fform\rname',
+          }),
+          ...['title', 'hint', 'help', 'form', 'name'].map((id, index) =>
+            node('src/form.tsx', index + 1, { treeScope: 'main', id }),
+          ),
+        ]),
+      ],
+    });
+    expect(result.results.map(({ token, status }) => [token, status])).toEqual([
+      ['title', 'resolved'],
+      ['hint', 'resolved'],
+      ['help', 'resolved'],
+      ['form', 'resolved'],
+      ['name', 'resolved'],
+    ]);
+    for (const value of ['title\u0001hint', 'title\u007fhint']) {
+      expect(() =>
+        inspectAriaRelationshipTargets({
+          documents: [
+            document('invalid', [
+              node('src/form.tsx', 1, { treeScope: 'main', ariaLabelledby: value }),
+            ]),
+          ],
+        }),
+      ).toThrow('invalid normalized input');
+    }
+  });
+
   it('reports missing targets only from complete, non-dynamic inventories', () => {
     const result = inspectAriaRelationshipTargets({
       documents: [

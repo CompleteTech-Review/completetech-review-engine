@@ -76,7 +76,17 @@ function locationIsValid(value: unknown): value is AriaRelationshipLocation {
   }
 }
 function reference(value: unknown): value is string {
-  return typeof value === 'string' && value.length <= 100_000 && !hasControlCharacter(value);
+  return (
+    typeof value === 'string' && value.length <= 100_000 && !hasNonWhitespaceControlCharacter(value)
+  );
+}
+function hasNonWhitespaceControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index++) {
+    const code = value.charCodeAt(index);
+    if ((code < 32 && code !== 9 && code !== 10 && code !== 12 && code !== 13) || code === 127)
+      return true;
+  }
+  return false;
 }
 
 /** Inspects explicit ID-reference attributes in a bounded normalized snapshot; runs no browser or parser. */
