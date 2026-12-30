@@ -214,6 +214,189 @@ class ReconcilerWriteScopeTests(unittest.TestCase):
         self.assertFalse(decision.allowed)
         self.assertEqual(decision.reason_code, "invalid_label")
 
+    def test_reject_labels_op_when_observed_labels_missing_or_null(self) -> None:
+        op = {
+            "key": "CTR-E01-F04-T04",
+            "org": "CompleteTech-Review",
+            "repo": "completetech-review",
+            "issue": 862,
+            "kind": "labels",
+            "add": ["status:ready"],
+            "remove": [],
+            "labels": ["type:task", "area:governance", "status:ready"],
+        }
+        missing_obs = copy.deepcopy(self.observed)
+        del missing_obs["CTR-E01-F04-T04"]["labels"]
+        null_obs = copy.deepcopy(self.observed)
+        null_obs["CTR-E01-F04-T04"]["labels"] = None
+
+        for label, observed in (("missing", missing_obs), ("null", null_obs)):
+            with self.subTest(observation=label):
+                manifest_before = copy.deepcopy(self.manifest)
+                observed_before = copy.deepcopy(observed)
+                op_before = copy.deepcopy(op)
+
+                decision = evaluate_write_scope(
+                    self.manifest, self.project, observed, op
+                )
+                self.assertFalse(decision.allowed)
+                self.assertEqual(decision.reason_code, "invalid_label")
+                self.assertIsNone(decision.operation)
+                audit = decision.to_audit_record()
+                self.assertFalse(audit["allowed"])
+                self.assertEqual(audit["reason_code"], "invalid_label")
+                self.assertLessEqual(len(audit["reason"]), MAX_REASON_LENGTH)
+                self.assertEqual(audit["affected"]["key"], "CTR-E01-F04-T04")
+                self.assertEqual(audit["affected"]["kind"], "labels")
+                self.assertEqual(self.manifest, manifest_before)
+                self.assertEqual(observed, observed_before)
+                self.assertEqual(op, op_before)
+
+    def test_reject_labels_op_when_observed_labels_malformed(self) -> None:
+        op = {
+            "key": "CTR-E01-F04-T04",
+            "org": "CompleteTech-Review",
+            "repo": "completetech-review",
+            "issue": 862,
+            "kind": "labels",
+            "add": ["status:ready"],
+            "remove": [],
+            "labels": ["status:ready"],
+        }
+        for bad_labels in (
+            "type:task",
+            123,
+            {"type:task": True},
+            [""],
+            ["   "],
+            [None],
+            [123],
+        ):
+            with self.subTest(observed_labels=bad_labels):
+                observed = copy.deepcopy(self.observed)
+                observed["CTR-E01-F04-T04"]["labels"] = bad_labels
+                manifest_before = copy.deepcopy(self.manifest)
+                observed_before = copy.deepcopy(observed)
+                op_before = copy.deepcopy(op)
+
+                decision = evaluate_write_scope(
+                    self.manifest, self.project, observed, op
+                )
+                self.assertFalse(decision.allowed)
+                self.assertEqual(decision.reason_code, "invalid_label")
+                self.assertIsNone(decision.operation)
+                audit = decision.to_audit_record()
+                self.assertFalse(audit["allowed"])
+                self.assertLessEqual(len(audit["reason"]), MAX_REASON_LENGTH)
+                self.assertEqual(self.manifest, manifest_before)
+                self.assertEqual(observed, observed_before)
+                self.assertEqual(op, op_before)
+
+    def test_allow_labels_op_when_observed_labels_is_empty_list(self) -> None:
+        observed = copy.deepcopy(self.observed)
+        observed["CTR-E01-F04-T04"]["labels"] = []
+        for add, final in (
+            (["status:ready"], ["status:ready"]),
+            ([], []),
+        ):
+            with self.subTest(add=add, final=final):
+                op = {
+                    "key": "CTR-E01-F04-T04",
+                    "org": "CompleteTech-Review",
+                    "repo": "completetech-review",
+                    "issue": 862,
+                    "kind": "labels",
+                    "add": add,
+                    "remove": [],
+                    "labels": final,
+                }
+                manifest_before = copy.deepcopy(self.manifest)
+                observed_before = copy.deepcopy(observed)
+                op_before = copy.deepcopy(op)
+
+                decision = evaluate_write_scope(
+                    self.manifest, self.project, observed, op
+                )
+                self.assertTrue(decision.allowed, decision.reason)
+                self.assertEqual(decision.reason_code, "allowed")
+                self.assertEqual(decision.operation, op)
+                self.assertEqual(self.manifest, manifest_before)
+                self.assertEqual(observed, observed_before)
+                self.assertEqual(op, op_before)
+
+    def test_reject_labels_op_silently_adding_known_label_when_observed_empty(self) -> None:
+        observed = copy.deepcopy(self.observed)
+        observed["CTR-E01-F04-T04"]["labels"] = []
+        op = {
+            "key": "CTR-E01-F04-T04",
+            "org": "CompleteTech-Review",
+            "repo": "completetech-review",
+            "issue": 862,
+            "kind": "labels",
+            "add": [],
+            "remove": [],
+            "labels": ["status:ready"],
+        }
+        decision = evaluate_write_scope(self.manifest, self.project, observed, op)
+        self.assertFalse(decision.allowed)
+        self.assertEqual(decision.reason_code, "invalid_label")
+        self.assertIsNone(decision.operation)
+
+    def test_filter_mixed_batch_refuses_missing_observed_labels_only(self) -> None:
+        valid_labels_op = {
+            "key": "CTR-E01-F04-T04",
+            "org": "CompleteTech-Review",
+            "repo": "completetech-review",
+            "issue": 862,
+            "kind": "labels",
+            "add": ["status:ready"],
+            "remove": ["status:backlog"],
+            "labels": [
+                "area:governance",
+                "handoff:owner",
+                "status:ready",
+                "type:task",
+            ],
+        }
+        # CTR-E01-F04-T05 in _observed_issues() has no "labels" key.
+        refused_labels_op = {
+            "key": "CTR-E01-F04-T05",
+            "org": "CompleteTech-Review",
+            "repo": "completetech-review",
+            "issue": 863,
+            "kind": "labels",
+            "add": ["status:ready"],
+            "remove": [],
+            "labels": ["status:ready"],
+        }
+        valid_milestone_op = {
+            "key": "CTR-E01-F04-T05",
+            "org": "CompleteTech-Review",
+            "repo": "completetech-review",
+            "issue": 863,
+            "kind": "milestone",
+            "from": None,
+            "to": "M1 MVP",
+        }
+        ops = [valid_labels_op, refused_labels_op, valid_milestone_op]
+        manifest_before = copy.deepcopy(self.manifest)
+        observed_before = copy.deepcopy(self.observed)
+        ops_before = copy.deepcopy(ops)
+
+        result = filter_proposed_operations(
+            self.manifest, self.project, self.observed, ops
+        )
+        self.assertEqual(result["allowed"], [valid_labels_op, valid_milestone_op])
+        self.assertEqual(len(result["refused"]), 1)
+        self.assertEqual(result["refused"][0]["reason_code"], "invalid_label")
+        self.assertEqual(result["refused"][0]["affected"]["key"], "CTR-E01-F04-T05")
+        self.assertEqual(result["refused"][0]["affected"]["kind"], "labels")
+        self.assertLessEqual(len(result["refused"][0]["reason"]), MAX_REASON_LENGTH)
+        self.assertIsNone(result["decisions"][1].operation)
+        self.assertEqual(self.manifest, manifest_before)
+        self.assertEqual(self.observed, observed_before)
+        self.assertEqual(ops, ops_before)
+
     def test_allow_milestone_op(self) -> None:
         op = {
             "key": "CTR-E01-F04-T04",
