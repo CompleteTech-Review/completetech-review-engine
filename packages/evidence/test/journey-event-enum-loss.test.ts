@@ -96,4 +96,37 @@ describe('JourneyWise retained analytics enum loss', () => {
       ]).status,
     ).toBe('inconclusive');
   });
+
+  it('counts events, properties and choices against one shared item limit', () => {
+    const withinLimit = Array.from({ length: 5_000 }, (_, index) =>
+      declaration(`event${index}`, [property('value', 'number')]),
+    );
+    expect(compareJourneyEventEnumLoss(withinLimit, withinLimit).status).toBe('complete');
+
+    const overLimit = [...withinLimit, declaration('event5000', [property('value', 'number')])];
+    expect(compareJourneyEventEnumLoss(overLimit, overLimit).status).toBe('inconclusive');
+  });
+
+  it('accepts 128-character names and rejects longer event or property names', () => {
+    const validName = `a${'b'.repeat(127)}`;
+    const invalidName = `${validName}b`;
+    expect(
+      compareJourneyEventEnumLoss(
+        [declaration(validName, [property(validName, 'number')])],
+        [declaration(validName, [property(validName, 'number')])],
+      ).status,
+    ).toBe('complete');
+    expect(
+      compareJourneyEventEnumLoss(
+        [declaration(invalidName, [property('value', 'number')])],
+        [declaration(invalidName, [property('value', 'number')])],
+      ).status,
+    ).toBe('inconclusive');
+    expect(
+      compareJourneyEventEnumLoss(
+        [declaration('event', [property(invalidName, 'number')])],
+        [declaration('event', [property(invalidName, 'number')])],
+      ).status,
+    ).toBe('inconclusive');
+  });
 });

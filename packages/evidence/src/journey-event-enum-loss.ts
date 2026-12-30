@@ -61,7 +61,7 @@ function inconclusive(): JourneyEventEnumLossResult {
 function normalize(input: unknown): Map<string, JourneyEventEnumDeclaration> | null {
   if (!Array.isArray(input) || input.length > MAX_ITEMS) return null;
   const events = new Map<string, JourneyEventEnumDeclaration>();
-  let total = 0;
+  let total = input.length;
   for (const event of input) {
     if (
       event === null ||

@@ -15,8 +15,9 @@ array of strings when present. Duplicate choices are normalized as a set.
 Missing choices on a retained property make the whole comparison
 `inconclusive`, because an unknown domain cannot establish a removal. Added or
 removed events and properties are outside this helper's scope. Inputs allow at
-most 10,000 total events, properties and choice entries, and 512 UTF-16 units
-per name or choice.
+most 10,000 total events, properties and choice entries. Event and property
+names must match the documented ASCII identifier form and are at most 128
+characters; each choice is at most 512 UTF-16 units.
 
 The result's evidence ceiling is `model_inferred`. Caller normalization and
 this static comparison do not prove that the declarations reflect runtime
