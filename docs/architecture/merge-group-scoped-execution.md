@@ -1,0 +1,7 @@
+# Merge-group scoped execution
+
+`createMergeGroupScopedExecution` is an internal, opt-in local dispatch seam around `createMergeGroupReuseCoordinator`. It uses the coordinator's complete plan and only invokes the injected specialist callback when the result is `scoped`. Each callback receives one selected agent ID, the exact merge-group head SHA and the optional abort signal. Its receipt must repeat both identities exactly before the work is counted as complete.
+
+The returned scoped result lists accepted receipts in `completed` and every failed, cancelled or mismatched invocation in `unfinished`, with a reason per agent. Dispatch proceeds in coordinator order. A cancellation stops further calls and marks the current remaining selection unfinished. A specialist failure does not prevent later selected agents from running. No scoped result is published and no passing conclusion is inferred.
+
+All non-scoped coordinator results pass through unchanged. Full review, unresolved comparisons, publication, rejected preflight and uncertain writes never dispatch specialists. Equal-tree reuse therefore incurs zero specialist calls. The callback is an injected offline boundary; this component does not discover GitHub events, authenticate inputs, reconcile findings, combine scoped work with prior results or publish changed-tree results. Callers remain responsible for those trust and lifecycle boundaries.
