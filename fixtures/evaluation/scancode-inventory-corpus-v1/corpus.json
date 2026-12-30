@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "two-reviewed-versions-and-compound-expression",
+      "reviewedPackages": [
+        { "name": "fictional-core", "version": "1.0.0" },
+        { "name": "fictional-core", "version": "2.0.0" },
+        { "name": "fictional-addon", "version": "1.0.0" }
+      ],
+      "scanRows": [
+        { "name": "fictional-core", "version": "1.0.0", "detectedLicenseExpression": "MIT" },
+        { "name": "fictional-core", "version": "2.0.0", "detectedLicenseExpression": "Apache-2.0" },
+        {
+          "name": "fictional-addon",
+          "version": "1.0.0",
+          "detectedLicenseExpression": "(MIT OR Apache-2.0) AND GPL-2.0-only WITH Classpath-exception-2.0"
+        }
+      ],
+      "labels": [
+        {
+          "name": "fictional-core",
+          "version": "1.0.0",
+          "status": "normalized",
+          "normalized": "MIT",
+          "tree": { "type": "license", "id": "MIT" }
+        },
+        {
+          "name": "fictional-core",
+          "version": "2.0.0",
+          "status": "normalized",
+          "normalized": "Apache-2.0",
+          "tree": { "type": "license", "id": "Apache-2.0" }
+        },
+        {
+          "name": "fictional-addon",
+          "version": "1.0.0",
+          "status": "normalized",
+          "normalized": "(MIT OR Apache-2.0) AND GPL-2.0-only WITH Classpath-exception-2.0",
+          "tree": {
+            "type": "and",
+            "left": {
+              "type": "or",
+              "left": { "type": "license", "id": "MIT" },
+              "right": { "type": "license", "id": "Apache-2.0" }
+            },
+            "right": {
+              "type": "with",
+              "license": { "type": "license", "id": "GPL-2.0-only" },
+              "exception": "Classpath-exception-2.0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "conflict-missing-coverage-and-extra-row",
+      "reviewedPackages": [
+        { "name": "fictional-conflict", "version": "1.0.0" },
+        { "name": "fictional-unscanned", "version": "4.0.0" }
+      ],
+      "scanRows": [
+        { "name": "fictional-conflict", "version": "1.0.0", "detectedLicenseExpression": "MIT" },
+        {
+          "name": "fictional-conflict",
+          "version": "1.0.0",
+          "detectedLicenseExpression": "Apache-2.0"
+        },
+        { "name": "fictional-unreviewed", "version": "9.0.0", "detectedLicenseExpression": "MIT" }
+      ],
+      "labels": [
+        {
+          "name": "fictional-conflict",
+          "version": "1.0.0",
+          "status": "conflict",
+          "normalized": null,
+          "tree": null
+        },
+        {
+          "name": "fictional-unscanned",
+          "version": "4.0.0",
+          "status": "missing",
+          "normalized": null,
+          "tree": null
+        }
+      ]
+    },
+    {
+      "id": "unknown-exception",
+      "reviewedPackages": [{ "name": "fictional-legacy", "version": "3.2.1" }],
+      "scanRows": [
+        {
+          "name": "fictional-legacy",
+          "version": "3.2.1",
+          "detectedLicenseExpression": "MIT WITH Fictional-exception-9.0"
+        }
+      ],
+      "labels": [
+        {
+          "name": "fictional-legacy",
+          "version": "3.2.1",
+          "status": "unknown",
+          "normalized": "MIT WITH Fictional-exception-9.0",
+          "tree": {
+            "type": "with",
+            "license": { "type": "license", "id": "MIT" },
+            "exception": "Fictional-exception-9.0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "corrected-report-reordered",
+      "reviewedPackages": [
+        { "name": "fictional-conflict", "version": "1.0.0" },
+        { "name": "fictional-unscanned", "version": "4.0.0" }
+      ],
+      "scanRows": [
+        { "name": "fictional-unreviewed", "version": "9.0.0", "detectedLicenseExpression": "MIT" },
+        {
+          "name": "fictional-conflict",
+          "version": "1.0.0",
+          "detectedLicenseExpression": "Apache-2.0"
+        }
+      ],
+      "labels": [
+        {
+          "name": "fictional-conflict",
+          "version": "1.0.0",
+          "status": "normalized",
+          "normalized": "Apache-2.0",
+          "tree": { "type": "license", "id": "Apache-2.0" }
+        },
+        {
+          "name": "fictional-unscanned",
+          "version": "4.0.0",
+          "status": "missing",
+          "normalized": null,
+          "tree": null
+        }
+      ]
+    }
+  ]
+}
