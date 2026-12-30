@@ -356,6 +356,14 @@ def repair_view_setting(
             drift_report=drift_report,
         )
 
+    if not _is_fresh(post_observed_at, now, authorization.max_age_seconds):
+        return _result(
+            'failed_confirmation',
+            applied=True,
+            reason='readback_stale',
+            drift_report=drift_report,
+        )
+
     try:
         post_report = compare_views(registry, post_inventory)
     except ValueError as exc:
