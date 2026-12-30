@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "corrected-revision",
+  "before": {
+    "complete": true,
+    "contract": {
+      "version": "signal-log-contract-1.0.0",
+      "events": [
+        {
+          "name": "request",
+          "fields": [{ "name": "status", "type": "string", "required": true, "nullable": false }]
+        }
+      ]
+    }
+  },
+  "after": {
+    "complete": true,
+    "contract": {
+      "version": "signal-log-contract-2.0.0",
+      "events": [
+        {
+          "name": "request",
+          "fields": [{ "name": "status", "type": "number", "required": true, "nullable": false }]
+        }
+      ]
+    }
+  },
+  "events": [
+    {
+      "type": "request",
+      "location": { "path": "src/http.ts", "line": 41 },
+      "fields": [{ "name": "status", "value": { "kind": "known", "value": 204 } }]
+    }
+  ],
+  "expected": { "newFailures": [], "persistentFailures": [], "inconclusive": [] }
+}
