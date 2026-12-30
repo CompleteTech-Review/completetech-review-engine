@@ -42,6 +42,33 @@ describe('Spectral change evidence', () => {
     ]);
   });
 
+  it('canonicalizes accepted leading ./ paths before inventory and changed-line matching', () => {
+    const result = run(
+      ['./openapi.yaml'],
+      version,
+      [{ ...diagnostic, path: './openapi.yaml' }],
+      changed,
+    );
+    expect(result.diagnostics).toEqual([
+      {
+        rule: 'operation-tag-defined',
+        severity: 0,
+        toolVersion: version,
+        location: {
+          path: 'openapi.yaml',
+          start: { line: 1, column: 1 },
+          end: { line: 1, column: 9 },
+        },
+        change: 'changed_line',
+        evidenceLevel: 'static_tool',
+        evidence: { source: 'static_tool', tier: 0 },
+      },
+    ]);
+    expect(
+      run(inventory, version, [{ ...diagnostic, path: './openapi.yaml' }]).diagnostics[0]?.change,
+    ).toBe('changed_line');
+  });
+
   it('retains multiline ranges and reports unchanged lines as changed files', () => {
     const result = run(inventory, version, [
       {

@@ -126,12 +126,14 @@ export function buildSpectralChangeEvidence(
   const inventory = new Set<string>();
   for (const path of reviewedDocuments) {
     if (typeof path !== 'string' || path.length > 512 || inventory.has(path)) invalid();
+    let canonical: string;
     try {
-      repositoryRelativePath(path, 'invalid_input');
+      canonical = repositoryRelativePath(path, 'invalid_input');
     } catch {
       invalid();
     }
-    inventory.add(path);
+    if (inventory.has(canonical)) invalid();
+    inventory.add(canonical);
   }
 
   let changeIndex;
@@ -154,16 +156,17 @@ export function buildSpectralChangeEvidence(
       (value.severity as number) > 3
     )
       invalid();
+    let canonicalPath: string;
     try {
-      repositoryRelativePath(value.path, 'invalid_input');
+      canonicalPath = repositoryRelativePath(value.path, 'invalid_input');
     } catch {
       invalid();
     }
-    if (!inventory.has(value.path)) continue;
+    if (!inventory.has(canonicalPath)) continue;
     const start = value.range.start;
     const end = value.range.end;
     const location = {
-      path: value.path,
+      path: canonicalPath,
       start: { line: start.line + 1, column: start.character + 1 },
       end: { line: end.line + 1, column: end.character + 1 },
     };
