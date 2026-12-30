@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "corpusId": "trust-keeper-baseline-v1",
+  "description": "Synthetic offline regression corpus for mapPolicyControlEvidence with hand-labeled expectations authored independently of the implementation.",
+  "cases": [
+    {
+      "id": "clean-empty-observations",
+      "description": "No normalized observations against a populated versioned mapping table.",
+      "revisions": {
+        "policyBundle": "fictional-authz-bundle",
+        "policyBundleRevision": "2026.05.0+sim.2",
+        "standard": "fictional-asvs",
+        "standardRevision": "4.0.3-sim"
+      },
+      "mappings": {
+        "version": "1.0.0-sim",
+        "entries": [
+          {
+            "policyBundle": "fictional-authz-bundle",
+            "policyBundleRevision": "2026.05.0+sim.2",
+            "ruleId": "authz.tenant_scope_missing",
+            "standard": "fictional-asvs",
+            "standardRevision": "4.0.3-sim",
+            "controlIds": ["CTRL-4.1.1", "CTRL-4.2.1"]
+          }
+        ]
+      },
+      "observations": [],
+      "expected": {
+        "evidenceLevel": "model_inferred",
+        "results": []
+      }
+    },
+    {
+      "id": "two-locations-one-rule",
+      "description": "Two separate repository-relative locations trigger the same mapped rule.",
+      "revisions": {
+        "policyBundle": "fictional-authz-bundle",
+        "policyBundleRevision": "2026.05.0+sim.2",
+        "standard": "fictional-asvs",
+        "standardRevision": "4.0.3-sim"
+      },
+      "mappings": {
+        "version": "1.0.0-sim",
+        "entries": [
+          {
+            "policyBundle": "fictional-authz-bundle",
+            "policyBundleRevision": "2026.05.0+sim.2",
+            "ruleId": "authz.tenant_scope_missing",
+            "standard": "fictional-asvs",
+            "standardRevision": "4.0.3-sim",
+            "controlIds": ["CTRL-4.2.1", "CTRL-4.1.1"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "ruleId": "authz.tenant_scope_missing",
+          "location": {
+            "path": "src/api/orders.ts",
+            "line": 18,
+            "column": 5
+          }
+        },
+        {
+          "ruleId": "authz.tenant_scope_missing",
+          "location": {
+            "path": "src/api/invoices.ts",
+            "line": 42
+          }
+        }
+      ],
+      "expected": {
+        "evidenceLevel": "model_inferred",
+        "results": [
+          {
+            "ruleId": "authz.tenant_scope_missing",
+            "location": {
+              "path": "src/api/invoices.ts",
+              "line": 42
+            },
+            "status": "mapped",
+            "controlIds": ["CTRL-4.1.1", "CTRL-4.2.1"],
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "ruleId": "authz.tenant_scope_missing",
+            "location": {
+              "path": "src/api/orders.ts",
+              "line": 18,
+              "column": 5
+            },
+            "status": "mapped",
+            "controlIds": ["CTRL-4.1.1", "CTRL-4.2.1"],
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unambiguous-mapping",
+      "description": "Duplicate entries with the same control ID set in different order remain an unambiguous mapped association.",
+      "revisions": {
+        "policyBundle": "fictional-authz-bundle",
+        "policyBundleRevision": "2026.05.0+sim.2",
+        "standard": "fictional-asvs",
+        "standardRevision": "4.0.3-sim"
+      },
+      "mappings": {
+        "version": "1.0.0-sim",
+        "entries": [
+          {
+            "policyBundle": "fictional-authz-bundle",
+            "policyBundleRevision": "2026.05.0+sim.2",
+            "ruleId": "authz.session_idle_limit",
+            "standard": "fictional-asvs",
+            "standardRevision": "4.0.3-sim",
+            "controlIds": ["CTRL-3.3.1", "CTRL-3.2.2"]
+          },
+          {
+            "policyBundle": "fictional-authz-bundle",
+            "policyBundleRevision": "2026.05.0+sim.2",
+            "ruleId": "authz.session_idle_limit",
+            "standard": "fictional-asvs",
+            "standardRevision": "4.0.3-sim",
+            "controlIds": ["CTRL-3.2.2", "CTRL-3.3.1"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "ruleId": "authz.session_idle_limit",
+          "location": {
+            "path": "src/auth/session.ts",
+            "line": 11
+          }
+        }
+      ],
+      "expected": {
+        "evidenceLevel": "model_inferred",
+        "results": [
+          {
+            "ruleId": "authz.session_idle_limit",
+            "location": {
+              "path": "src/auth/session.ts",
+              "line": 11
+            },
+            "status": "mapped",
+            "controlIds": ["CTRL-3.2.2", "CTRL-3.3.1"],
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "competing-entries",
+      "description": "Competing entries for the same rule and revisions with different control sets must remain ambiguous with no selected controls.",
+      "revisions": {
+        "policyBundle": "fictional-authz-bundle",
+        "policyBundleRevision": "2026.05.0+sim.2",
+        "standard": "fictional-asvs",
+        "standardRevision": "4.0.3-sim"
+      },
+      "mappings": {
+        "version": "1.0.0-sim",
+        "entries": [
+          {
+            "policyBundle": "fictional-authz-bundle",
+            "policyBundleRevision": "2026.05.0+sim.2",
+            "ruleId": "authz.admin_bypass_guard",
+            "standard": "fictional-asvs",
+            "standardRevision": "4.0.3-sim",
+            "controlIds": ["CTRL-4.1.2"]
+          },
+          {
+            "policyBundle": "fictional-authz-bundle",
+            "policyBundleRevision": "2026.05.0+sim.2",
+            "ruleId": "authz.admin_bypass_guard",
+            "standard": "fictional-asvs",
+            "standardRevision": "4.0.3-sim",
+            "controlIds": ["CTRL-4.3.1"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "ruleId": "authz.admin_bypass_guard",
+          "location": {
+            "path": "src/auth/admin.ts",
+            "line": 27
+          }
+        }
+      ],
+      "expected": {
+        "evidenceLevel": "model_inferred",
+        "results": [
+          {
+            "ruleId": "authz.admin_bypass_guard",
+            "location": {
+              "path": "src/auth/admin.ts",
+              "line": 27
+            },
+            "status": "ambiguous",
+            "controlIds": [],
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "stale-bundle-revision",
+      "description": "A rule mapped only under an older policy bundle revision must remain unmapped when evaluated against the newer revision.",
+      "revisions": {
+        "policyBundle": "fictional-authz-bundle",
+        "policyBundleRevision": "2026.05.0+sim.2",
+        "standard": "fictional-asvs",
+        "standardRevision": "4.0.3-sim"
+      },
+      "mappings": {
+        "version": "1.0.0-sim",
+        "entries": [
+          {
+            "policyBundle": "fictional-authz-bundle",
+            "policyBundleRevision": "2026.05.0+sim.1",
+            "ruleId": "authz.token_audience_check",
+            "standard": "fictional-asvs",
+            "standardRevision": "4.0.3-sim",
+            "controlIds": ["CTRL-2.1.4"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "ruleId": "authz.token_audience_check",
+          "location": {
+            "path": "src/auth/jwt.ts",
+            "line": 9
+          }
+        }
+      ],
+      "expected": {
+        "evidenceLevel": "model_inferred",
+        "results": [
+          {
+            "ruleId": "authz.token_audience_check",
+            "location": {
+              "path": "src/auth/jwt.ts",
+              "line": 9
+            },
+            "status": "unmapped",
+            "controlIds": [],
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    }
+  ]
+}
