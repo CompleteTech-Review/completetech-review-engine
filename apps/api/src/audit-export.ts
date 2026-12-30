@@ -94,9 +94,14 @@ export async function exportTenantAudit(
             page.events.length === 0))
       )
         throw new Error();
+      const pageTimestamps: number[] = [];
       for (const event of page.events) {
         const at = timestamp(event.occurredAt);
         if (event.tenantId !== tenantId || !Number.isFinite(at)) throw new Error();
+        pageTimestamps.push(at);
+      }
+      for (const [index, event] of page.events.entries()) {
+        const at = pageTimestamps[index]!;
         scanned++;
         if (
           at >= from &&
