@@ -1,0 +1,28 @@
+{
+  "id": "docker-seeded",
+  "revision": "fictional-head-03",
+  "changedFiles": [
+    {
+      "path": "Dockerfile",
+      "lines": [
+        { "start": 4, "end": 4 },
+        { "start": 8, "end": 8 }
+      ]
+    }
+  ],
+  "reports": {
+    "actionlint": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.7\"}},\"results\":[]}]}",
+    "zizmor": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"zizmor\",\"version\":\"1.12.1\"}},\"results\":[]}]}",
+    "hadolint": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"hadolint\",\"version\":\"2.12.0\"}},\"results\":[{\"ruleId\":\"DL3007\",\"level\":\"warning\",\"message\":{\"text\":\"Using latest is discouraged\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"Dockerfile\"},\"region\":{\"startLine\":4}}}]}]}]}"
+  },
+  "expected": [
+    {
+      "tool": "hadolint",
+      "rule": "DL3007",
+      "path": "Dockerfile",
+      "line": 4,
+      "change": "changed_line"
+    }
+  ],
+  "expectedFailures": []
+}
