@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "cases": [
+    {
+      "id": "semgrep-then-codeql",
+      "report": {
+        "semgrep": {
+          "status": "completed",
+          "findings": [{ "id": "semgrep-auth-header", "summary": "Unvalidated token header" }]
+        },
+        "codeql": {
+          "status": "completed",
+          "findings": [{ "id": "codeql-input-sink", "summary": "Untrusted input reaches sink" }]
+        }
+      },
+      "scannerOrder": ["semgrep", "codeql"]
+    },
+    {
+      "id": "codeql-then-semgrep",
+      "report": {
+        "semgrep": {
+          "status": "completed",
+          "findings": [{ "id": "semgrep-auth-header", "summary": "Unvalidated token header" }]
+        },
+        "codeql": {
+          "status": "completed",
+          "findings": [{ "id": "codeql-input-sink", "summary": "Untrusted input reaches sink" }]
+        }
+      },
+      "scannerOrder": ["codeql", "semgrep"]
+    },
+    {
+      "id": "empty-completed-evidence",
+      "report": {
+        "semgrep": { "status": "completed", "findings": [] },
+        "codeql": { "status": "completed", "findings": [] }
+      },
+      "scannerOrder": ["semgrep", "codeql"]
+    },
+    {
+      "id": "unavailable-codeql",
+      "report": {
+        "semgrep": { "status": "completed", "findings": [] },
+        "codeql": { "status": "unavailable", "findings": [] }
+      },
+      "scannerOrder": ["semgrep", "codeql"]
+    }
+  ]
+}
