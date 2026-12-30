@@ -98,6 +98,8 @@ const object = (value: unknown): Record<string, unknown> =>
     : {};
 const nonblank = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0;
+const declaredRequest = (value: unknown): boolean =>
+  nonblank(value) || (typeof value === 'number' && Number.isFinite(value));
 const identityKey = (target: {
   namespace: string;
   apiVersion: string;
@@ -200,7 +202,7 @@ export function assessHpaContainerTargets(input: unknown) {
         add('container-absent', container, resourceName);
       } else {
         const request = matches[0]?.requests?.[resourceName];
-        if (!nonblank(request)) add('request-missing', container, resourceName);
+        if (!declaredRequest(request)) add('request-missing', container, resourceName);
       }
     }
   }

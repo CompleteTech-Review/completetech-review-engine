@@ -102,6 +102,14 @@ describe('offline HPA ContainerResource target assessment', () => {
     ).toMatchObject({ code: 'inventory-unavailable' });
   });
 
+  it('accepts finite numeric quantities as declared resource requests', () => {
+    const result = assess(
+      [resourceMetric('web', 'cpu'), resourceMetric('web', 'memory')],
+      inventory({ containers: [{ name: 'web', requests: { cpu: 1, memory: 0.5 } }] }),
+    );
+    expect(result.observations).toEqual([]);
+  });
+
   it('scopes same workload names by namespace and requires explicit HPA namespace', () => {
     const otherNamespace = inventory({ workload: { namespace: 'billing' } });
     expect(assess([resourceMetric('web', 'cpu')], otherNamespace).observations[0]).toMatchObject({
