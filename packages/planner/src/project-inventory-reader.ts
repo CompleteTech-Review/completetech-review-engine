@@ -56,6 +56,7 @@ async function collectPages<T>(
     after: string | null,
   ) => Promise<ProjectInventoryPage<T> & Readonly<{ fieldId?: string }>>,
   expectedFieldId?: string,
+  snapshotNode: (node: T) => T = (node) => node,
 ): Promise<T[]> {
   const nodes: T[] = [];
   const cursors = new Set<string>();
@@ -79,7 +80,7 @@ async function collectPages<T>(
       );
     if (nodes.length + page.nodes.length > MAX_NODES)
       throw new Error('Project inventory is oversized');
-    nodes.push(...page.nodes);
+    nodes.push(...page.nodes.map(snapshotNode));
     if (!page.hasNextPage) return nodes;
     if (page.endCursor === null || cursors.has(page.endCursor) || page.endCursor === after)
       throw new Error('repeated or missing Project inventory cursor');
@@ -106,41 +107,57 @@ export async function readProjectInventory(
   if (!project || project.id !== projectId)
     throw new Error('Project identity changed during inventory read');
 
-  const fieldNodes = await collectPages(projectId, maxPages, signal, (after) =>
-    source.readFields(projectId, after, signal),
+  const fieldNodes = await collectPages(
+    projectId,
+    maxPages,
+    signal,
+    (after) => source.readFields(projectId, after, signal),
+    undefined,
+    (field) => {
+      if (!field || !validString(field.id) || !validString(field.name) || !validString(field.type))
+        throw new Error('invalid Project field identity');
+      return { id: field.id, name: field.name, type: field.type };
+    },
   );
   const fields: ProjectInventory['fields'][number][] = [];
   for (const field of fieldNodes) {
-    if (!field || !validString(field.id) || !validString(field.name) || !validString(field.type))
-      throw new Error('invalid Project field identity');
+    const fieldId = field.id;
     const optionNodes = await collectPages(
       projectId,
       maxPages,
       signal,
-      (after) => source.readOptions(projectId, field.id, after, signal),
-      field.id,
+      (after) => source.readOptions(projectId, fieldId, after, signal),
+      fieldId,
+      (option) => {
+        if (!option || !validString(option.id) || !validString(option.name))
+          throw new Error('invalid Project option identity');
+        return { id: option.id, name: option.name };
+      },
     );
-    if (
-      optionNodes.some((option) => !option || !validString(option.id) || !validString(option.name))
-    )
-      throw new Error('invalid Project option identity');
     fields.push({
-      id: field.id,
+      id: fieldId,
       name: field.name,
       type: field.type,
-      options: optionNodes.map(({ id, name }) => ({ id, name })),
+      options: optionNodes,
     });
   }
 
-  const viewNodes = await collectPages(projectId, maxPages, signal, (after) =>
-    source.readViews(projectId, after, signal),
+  const viewNodes = await collectPages(
+    projectId,
+    maxPages,
+    signal,
+    (after) => source.readViews(projectId, after, signal),
+    undefined,
+    (view) => {
+      if (!view || !validString(view.id) || !validString(view.name))
+        throw new Error('invalid Project view identity');
+      return { id: view.id, name: view.name, settings: view.settings };
+    },
   );
-  if (viewNodes.some((view) => !view || !validString(view.id) || !validString(view.name)))
-    throw new Error('invalid Project view identity');
   return {
     projectId,
     complete: true,
     fields,
-    views: viewNodes.map(({ id, name, settings }) => ({ id, name, settings })),
+    views: viewNodes,
   };
 }
