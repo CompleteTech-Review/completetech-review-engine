@@ -49,7 +49,7 @@ describe.skipIf(!enabled)('developer mock usage on the real worker', () => {
       [pullRequestId, tenantId, repositoryId],
     );
     await q.query(
-      `INSERT INTO ${t('usage_ledger_accounts')}(id,tenant_id,review_unit_balance,safety_reserve_units) VALUES($1,$2,10,0)`,
+      `INSERT INTO ${t('usage_ledger_accounts')}(id,tenant_id,review_unit_balance,safety_reserve_units) VALUES($1,$2,20,0)`,
       [accountId, tenantId],
     );
   }, 30000);
