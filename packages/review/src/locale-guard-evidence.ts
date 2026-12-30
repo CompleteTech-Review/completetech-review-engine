@@ -7,6 +7,10 @@ const scopeSchema = z.strictObject({
   repositoryId: z.number().int().positive().safe(),
   headSha: sha,
 });
+const targetSchema = z.strictObject({
+  locale: z.string().trim().min(1).max(100),
+  direction: z.enum(['ltr', 'rtl']),
+});
 const evidenceSchema = scopeSchema
   .extend({
     findingId: z
@@ -20,10 +24,13 @@ const evidenceSchema = scopeSchema
     source: z.enum(['test', 'runtime']),
     evidenceLevel: z.enum(['test_reproduced', 'runtime_verified']),
     evidenceRef: z.string().trim().min(1).max(200),
+    locale: z.string().trim().min(1).max(100),
+    direction: z.enum(['ltr', 'rtl']),
   })
   .refine((item) => item.evidenceLevel === assignEvidenceLevel(item.source));
 const inputSchema = z.strictObject({
   scope: scopeSchema,
+  expectedTarget: targetSchema,
   finding: z.strictObject({
     id: z
       .string()
@@ -43,7 +50,7 @@ const inputSchema = z.strictObject({
  */
 export function assessLocaleGuardEvidence(input: unknown) {
   const parsed = inputSchema.parse(input);
-  const { scope, finding, evidence, complete } = parsed;
+  const { scope, expectedTarget, finding, evidence, complete } = parsed;
   if (
     finding.headSha !== scope.headSha ||
     evidence.some(
@@ -54,9 +61,7 @@ export function assessLocaleGuardEvidence(input: unknown) {
     )
   )
     throw new Error('LocaleGuard evidence scope mismatch');
-  const matched = evidence.filter(
-    (item) => item.findingId === finding.id && item.outcome === 'reproduced',
-  );
+  const matched = adaptLocaleGuardObservations(evidence, expectedTarget, finding.id);
   const level =
     finding.evidenceLevel === 'runtime_verified' ||
     matched.some((item) => item.evidenceLevel === 'runtime_verified')
@@ -79,4 +84,19 @@ export function assessLocaleGuardEvidence(input: unknown) {
     card: message,
     summary: message,
   };
+}
+
+/** Keep normalized observations available while binding promotion to the caller's trusted target. */
+function adaptLocaleGuardObservations(
+  observations: z.infer<typeof evidenceSchema>[],
+  expectedTarget: z.infer<typeof targetSchema>,
+  findingId: string,
+) {
+  return observations.filter(
+    (item) =>
+      item.findingId === findingId &&
+      item.outcome === 'reproduced' &&
+      item.locale === expectedTarget.locale &&
+      item.direction === expectedTarget.direction,
+  );
 }
