@@ -75,3 +75,10 @@ output and database credentials as operational data. A local tunnel can point at
 database, so operators must use only an intended local fixture database. The command does
 not create privileges or bypass RLS, and does not inspect other mock tenants, reservations,
 settlements or credit entries. A successful read does not prove a run was billed or settled.
+
+The worker's owned PostgreSQL integration test also calls the same inspection function using
+a separate connection and the fixture schema. It executes two distinct runs through the
+execution store, verifies each lookup contains only that run's committed event and matching
+reservation, and checks stable event identity across replay. Unknown runs and rolled-back
+attempts return no rows; a retry makes the event visible. The test retains the worker-role
+privilege assertions, so inspection does not grant ledger access to the worker.
