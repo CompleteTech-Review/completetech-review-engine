@@ -181,6 +181,8 @@ export async function admitReservation<T>(
   const finalNow = Date.now();
   if (latest && latest.checkedAt > finalNow) return deny(latest.kind);
   if (earliest && earliest.validUntil <= finalNow) return deny(earliest.kind);
+  if (combined.aborted || performance.now() >= deadline)
+    return deny(signal?.aborted ? 'cancelled' : 'unavailable');
   try {
     return { allowed: true, reservation: await deps.reserve(request, combined) };
   } catch {
