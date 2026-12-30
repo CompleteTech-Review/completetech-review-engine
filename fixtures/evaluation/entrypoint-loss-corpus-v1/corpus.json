@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "entrypoint-loss-corpus-v1",
+  "agentId": "archguard",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic offline caller-normalized static import inventories for ArchGuard entrypoint-reachability delta evaluation. Runtime reachability, dead-code claims, dynamic imports, extraction completeness, provenance, and live model execution are excluded.",
+  "cases": [
+    {
+      "id": "cyclic-component-disconnected",
+      "description": "Removing a single edge from the entry disconnects a retained two-module cycle and a leaf reachable only through that cycle.",
+      "entrypoints": ["src/entry.ts"],
+      "base": [
+        { "module": "src/entry.ts", "imports": ["src/cycle-a.ts"] },
+        { "module": "src/cycle-a.ts", "imports": ["src/cycle-b.ts"] },
+        { "module": "src/cycle-b.ts", "imports": ["src/cycle-a.ts", "src/cycle-leaf.ts"] },
+        { "module": "src/cycle-leaf.ts", "imports": [] }
+      ],
+      "head": [
+        { "module": "src/entry.ts", "imports": [] },
+        { "module": "src/cycle-a.ts", "imports": ["src/cycle-b.ts"] },
+        { "module": "src/cycle-b.ts", "imports": ["src/cycle-a.ts", "src/cycle-leaf.ts"] },
+        { "module": "src/cycle-leaf.ts", "imports": [] }
+      ],
+      "expected": [
+        {
+          "caseId": "cyclic-component-disconnected",
+          "module": "src/cycle-a.ts",
+          "previousWitness": ["src/entry.ts", "src/cycle-a.ts"],
+          "firstRemovedEdge": { "source": "src/entry.ts", "target": "src/cycle-a.ts" }
+        },
+        {
+          "caseId": "cyclic-component-disconnected",
+          "module": "src/cycle-b.ts",
+          "previousWitness": ["src/entry.ts", "src/cycle-a.ts", "src/cycle-b.ts"],
+          "firstRemovedEdge": { "source": "src/entry.ts", "target": "src/cycle-a.ts" }
+        },
+        {
+          "caseId": "cyclic-component-disconnected",
+          "module": "src/cycle-leaf.ts",
+          "previousWitness": [
+            "src/entry.ts",
+            "src/cycle-a.ts",
+            "src/cycle-b.ts",
+            "src/cycle-leaf.ts"
+          ],
+          "firstRemovedEdge": { "source": "src/entry.ts", "target": "src/cycle-a.ts" }
+        }
+      ]
+    },
+    {
+      "id": "second-entry-preserves-access",
+      "description": "One entry drops its import to a shared module while a second entry keeps both the shared module and its helper statically reachable.",
+      "entrypoints": ["src/entry-a.ts", "src/entry-b.ts"],
+      "base": [
+        { "module": "src/entry-a.ts", "imports": ["src/shared.ts"] },
+        { "module": "src/entry-b.ts", "imports": ["src/shared.ts"] },
+        { "module": "src/shared.ts", "imports": ["src/helper.ts"] },
+        { "module": "src/helper.ts", "imports": [] }
+      ],
+      "head": [
+        { "module": "src/entry-a.ts", "imports": [] },
+        { "module": "src/entry-b.ts", "imports": ["src/shared.ts"] },
+        { "module": "src/shared.ts", "imports": ["src/helper.ts"] },
+        { "module": "src/helper.ts", "imports": [] }
+      ],
+      "expected": []
+    },
+    {
+      "id": "intermediate-module-deleted",
+      "description": "Deleting an intermediate bridge module disconnects a retained downstream module and reports the edge into the deleted bridge.",
+      "entrypoints": ["src/entry.ts"],
+      "base": [
+        { "module": "src/entry.ts", "imports": ["src/bridge.ts"] },
+        { "module": "src/bridge.ts", "imports": ["src/retained.ts"] },
+        { "module": "src/retained.ts", "imports": [] }
+      ],
+      "head": [
+        { "module": "src/entry.ts", "imports": [] },
+        { "module": "src/retained.ts", "imports": [] }
+      ],
+      "expected": [
+        {
+          "caseId": "intermediate-module-deleted",
+          "module": "src/retained.ts",
+          "previousWitness": ["src/entry.ts", "src/bridge.ts", "src/retained.ts"],
+          "firstRemovedEdge": { "source": "src/entry.ts", "target": "src/bridge.ts" }
+        }
+      ]
+    },
+    {
+      "id": "clean-reordering",
+      "description": "Module records, import edge lists, and entrypoints are reordered without changing static reachability.",
+      "entrypoints": ["src/entry-b.ts", "src/entry-a.ts"],
+      "base": [
+        { "module": "src/entry-a.ts", "imports": ["src/alpha.ts", "src/beta.ts"] },
+        { "module": "src/entry-b.ts", "imports": ["src/beta.ts"] },
+        { "module": "src/alpha.ts", "imports": ["src/gamma.ts"] },
+        { "module": "src/beta.ts", "imports": ["src/gamma.ts"] },
+        { "module": "src/gamma.ts", "imports": [] }
+      ],
+      "head": [
+        { "module": "src/gamma.ts", "imports": [] },
+        { "module": "src/beta.ts", "imports": ["src/gamma.ts"] },
+        { "module": "src/alpha.ts", "imports": ["src/gamma.ts"] },
+        { "module": "src/entry-b.ts", "imports": ["src/beta.ts"] },
+        { "module": "src/entry-a.ts", "imports": ["src/beta.ts", "src/alpha.ts"] }
+      ],
+      "expected": []
+    },
+    {
+      "id": "pre-existing-disconnected-modules",
+      "description": "Modules and a cycle that were already disconnected from all declared entries before the edit are not reported as newly unreachable.",
+      "entrypoints": ["src/entry.ts"],
+      "base": [
+        { "module": "src/entry.ts", "imports": ["src/active.ts"] },
+        { "module": "src/active.ts", "imports": [] },
+        { "module": "src/orphan-a.ts", "imports": ["src/orphan-b.ts"] },
+        { "module": "src/orphan-b.ts", "imports": ["src/orphan-a.ts"] },
+        { "module": "src/orphan-c.ts", "imports": [] }
+      ],
+      "head": [
+        { "module": "src/entry.ts", "imports": ["src/active.ts"] },
+        { "module": "src/active.ts", "imports": [] },
+        { "module": "src/orphan-a.ts", "imports": ["src/orphan-b.ts"] },
+        { "module": "src/orphan-b.ts", "imports": ["src/orphan-a.ts"] },
+        { "module": "src/orphan-c.ts", "imports": [] }
+      ],
+      "expected": []
+    }
+  ],
+  "invalidCases": [
+    {
+      "id": "unresolved-head-import",
+      "description": "A head module imports a target absent from the head inventory and must fail separately as invalid normalized input.",
+      "entrypoints": ["src/entry.ts"],
+      "base": [{ "module": "src/entry.ts", "imports": [] }],
+      "head": [{ "module": "src/entry.ts", "imports": ["src/missing.ts"] }],
+      "expectedError": "invalid normalized input"
+    }
+  ]
+}
