@@ -315,6 +315,11 @@
       "version": "0073",
       "name": "0073_model_fallback_lists.sql",
       "checksum": "775f5dd2552bb98a25a3f622062f7cc0082ffc9a5701805a5128ece14f6ebd52"
+    },
+    {
+      "version": "0074",
+      "name": "0074_quote_inputs.sql",
+      "checksum": "a6fa600688e10db91065de0080996830466869eb65f5bf0c04b8702cdd10ba99"
     }
   ],
   "catalog": [
@@ -21190,12 +21195,58 @@
     },
     {
       "kind": "column",
+      "name": "review_unit_quotes.additions",
+      "definition": [
+        10,
+        "bigint",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
       "name": "review_unit_quotes.created_at",
       "definition": [
         9,
         "timestamp with time zone",
         true,
         "now()",
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_unit_quotes.deletions",
+      "definition": [
+        11,
+        "bigint",
+        false,
+        null,
         "",
         "",
         null,
@@ -21272,6 +21323,29 @@
         0,
         -1,
         "x",
+        "",
+        null,
+        true,
+        false,
+        null,
+        null
+      ]
+    },
+    {
+      "kind": "column",
+      "name": "review_unit_quotes.preset_depth_factor",
+      "definition": [
+        12,
+        "bigint",
+        false,
+        null,
+        "",
+        "",
+        null,
+        null,
+        0,
+        -1,
+        "p",
         "",
         null,
         true,
@@ -34741,6 +34815,28 @@
     },
     {
       "kind": "constraint",
+      "name": "review_unit_quotes.review_unit_quotes_additions_check",
+      "definition": [
+        "CHECK (additions IS NULL OR additions >= 0 AND additions <= '9007199254740991'::bigint)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_unit_quotes.review_unit_quotes_deletions_check",
+      "definition": [
+        "CHECK (deletions IS NULL OR deletions >= 0 AND deletions <= '9007199254740991'::bigint)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "review_unit_quotes.review_unit_quotes_formula_version_check",
       "definition": ["CHECK (formula_version ~ '[^[:space:]]'::text)", false, false, true, null]
     },
@@ -34762,8 +34858,30 @@
     },
     {
       "kind": "constraint",
+      "name": "review_unit_quotes.review_unit_quotes_inputs_complete_check",
+      "definition": [
+        "CHECK (additions IS NULL AND deletions IS NULL AND preset_depth_factor IS NULL OR additions IS NOT NULL AND deletions IS NOT NULL AND preset_depth_factor IS NOT NULL)",
+        false,
+        false,
+        true,
+        null
+      ]
+    },
+    {
+      "kind": "constraint",
       "name": "review_unit_quotes.review_unit_quotes_pkey",
       "definition": ["PRIMARY KEY (id)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_unit_quotes.review_unit_quotes_preset_depth_factor_check",
+      "definition": [
+        "CHECK (preset_depth_factor IS NULL OR preset_depth_factor >= 1 AND preset_depth_factor <= '9007199254740991'::bigint)",
+        false,
+        false,
+        true,
+        null
+      ]
     },
     {
       "kind": "constraint",
@@ -34807,6 +34925,17 @@
       "kind": "constraint",
       "name": "review_unit_quotes.review_unit_quotes_tenant_id_idempotency_key_key",
       "definition": ["UNIQUE (tenant_id, idempotency_key)", false, false, true, null]
+    },
+    {
+      "kind": "constraint",
+      "name": "review_unit_quotes.review_unit_quotes_v1_units_match_check",
+      "definition": [
+        "CHECK (additions IS NULL OR formula_version <> 'v1'::text OR ((additions::numeric + deletions::numeric) * preset_depth_factor::numeric) = quoted_units)",
+        false,
+        false,
+        true,
+        null
+      ]
     },
     {
       "kind": "constraint",
