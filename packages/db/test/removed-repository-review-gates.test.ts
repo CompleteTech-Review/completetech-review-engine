@@ -109,7 +109,24 @@ describe.skipIf(!enabled)('removed repository admission and execution gates', ()
           deliveryId,
           expectedRevision: initial.revision,
           expectedBinding: initial,
-          observation: fixture.observation(),
+          observation: fixture.observation({
+            repositories: [
+              {
+                id: '301',
+                ownerId: '42',
+                fullName: 'installation-org/example',
+                defaultBranch: 'main',
+                archived: false,
+              },
+              {
+                id: '302',
+                ownerId: '42',
+                fullName: 'installation-org/retained',
+                defaultBranch: 'main',
+                archived: false,
+              },
+            ],
+          }),
         }),
       ).toMatchObject({ status: 'applied', revision: '1' });
       const repositories = await fixture.admin.query<{
@@ -134,9 +151,15 @@ describe.skipIf(!enabled)('removed repository admission and execution gates', ()
       );
       const beforeRevision = await control.read();
       const nextObservation = fixture.observation({
-        repositories: fixture
-          .observation()
-          .repositories.filter((repository) => repository.id === '302'),
+        repositories: [
+          {
+            id: '302',
+            ownerId: '42',
+            fullName: 'installation-org/retained',
+            defaultBranch: 'main',
+            archived: false,
+          },
+        ],
       });
       const removalDelivery = randomUUID();
       const applied = await control.apply({

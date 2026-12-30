@@ -100,13 +100,6 @@ export async function startInstallationLifecycleFixture() {
           defaultBranch: 'main',
           archived: false,
         },
-        {
-          id: '302',
-          ownerId: '42',
-          fullName: 'installation-org/retained',
-          defaultBranch: 'main',
-          archived: false,
-        },
       ],
       ...overrides,
     });
