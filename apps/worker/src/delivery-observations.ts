@@ -37,10 +37,20 @@ export async function observeDeliveries(
       result.read = 'failed';
       return result;
     }
-    for (const { id, deliveredAt, statusCode, redelivery } of deliveries) {
-      const observation = { app, id, deliveredAt, statusCode, redelivery };
-      result.observed++;
-      if (statusCode < 200 || statusCode >= 300) result.unsuccessful.push(observation);
+
+    const observations = deliveries.map(({ id, deliveredAt, statusCode, redelivery }) => ({
+      app,
+      id,
+      deliveredAt,
+      statusCode,
+      redelivery,
+    }));
+    result.observed = observations.length;
+    result.unsuccessful = observations.filter(
+      ({ statusCode }) => statusCode < 200 || statusCode >= 300,
+    );
+
+    for (const observation of observations) {
       try {
         await sink.record({ ...observation });
         result.recorded++;
