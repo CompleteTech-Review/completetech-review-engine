@@ -93,6 +93,45 @@ describe('human workflow gate replay', () => {
     expect(replay(timedOut.ledger, [{ at: 1200, signal }], timedOut.state)).toEqual(timedOut);
   });
 
+  it('rejects a restored pending gate when its pinned predecessor is still waiting', () => {
+    const started = replay();
+    const pendingSnapshot = structuredClone(started.state);
+    const incompleteLedger = structuredClone(emptyLedger);
+    const snapshotBefore = structuredClone(pendingSnapshot);
+    const ledgerBefore = structuredClone(incompleteLedger);
+
+    expect(() => replay(incompleteLedger, [], pendingSnapshot)).toThrow('Human node is not ready');
+    expect(pendingSnapshot).toEqual(snapshotBefore);
+    expect(incompleteLedger).toEqual(ledgerBefore);
+  });
+
+  it('rejects a restored pending gate when its pinned predecessor has failed', () => {
+    const started = replay();
+    const pendingSnapshot = structuredClone(started.state);
+    const failedPredecessorLedger = {
+      ...emptyLedger,
+      records: [{ nodeId: 'start', status: 'failed' as const }],
+    };
+    const snapshotBefore = structuredClone(pendingSnapshot);
+    const ledgerBefore = structuredClone(failedPredecessorLedger);
+
+    expect(() => replay(failedPredecessorLedger, [], pendingSnapshot)).toThrow(
+      'Human node is not ready',
+    );
+    expect(pendingSnapshot).toEqual(snapshotBefore);
+    expect(failedPredecessorLedger).toEqual(ledgerBefore);
+  });
+
+  it('resumes a pending snapshot on its matching ready ledger with the original deadline', () => {
+    const started = replay();
+    const resumed = replay(readyLedger, [{ at: 1080 }], structuredClone(started.state));
+
+    expect(resumed.state).toMatchObject({ startedAt: 1000, deadline: 1100, status: 'pending' });
+    const completed = replay(readyLedger, [{ at: 1099, signal }], resumed.state);
+    expect(completed.state.status).toBe('completed');
+    expect(replay(completed.ledger, [{ at: 1200, signal }], completed.state)).toEqual(completed);
+  });
+
   it('rejects restored state from another run or a changed pinned human configuration', () => {
     const state = replay().state;
     expect(() =>

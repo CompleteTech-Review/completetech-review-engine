@@ -3,9 +3,11 @@
 `replayHumanWorkflowGate` composes `replayWorkflowGraph`, `startHumanGate` and
 `transitionHumanGate` for one human node in a pinned workflow. It validates the
 document and the ledger's key, version and digest, and starts a new gate only
-when graph replay classifies that node as ready. The caller binds `runId` to the
-same run as the supplied ledger and immutable document; the helper checks the
-run identity in restored state and signals but does not authenticate the caller
+when graph replay classifies that node as ready. A restored pending gate also
+requires the node to be ready in the supplied ledger, so it cannot resume while
+predecessors are waiting or after a predecessor has prevented it. The caller
+binds `runId` to the same run as the supplied ledger and immutable document; the
+helper checks the run identity in restored state and signals but does not authenticate the caller
 or establish that binding itself.
 
 The first serialized observation supplies the start time for a new gate. A
