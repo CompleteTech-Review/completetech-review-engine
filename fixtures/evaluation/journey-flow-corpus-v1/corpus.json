@@ -1,0 +1,264 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "removed-action",
+      "description": "A complete checkout revision removes the direct skip action.",
+      "before": {
+        "complete": true,
+        "edges": [
+          {
+            "flowId": "checkout",
+            "sourceState": "start",
+            "action": "skip",
+            "destinationState": "payment"
+          },
+          {
+            "flowId": "checkout",
+            "sourceState": "start",
+            "action": "details",
+            "destinationState": "details"
+          },
+          {
+            "flowId": "checkout",
+            "sourceState": "details",
+            "action": "continue",
+            "destinationState": "payment"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "edges": [
+          {
+            "flowId": "checkout",
+            "sourceState": "start",
+            "action": "details",
+            "destinationState": "details"
+          },
+          {
+            "flowId": "checkout",
+            "sourceState": "details",
+            "action": "continue",
+            "destinationState": "payment"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "removed-transition",
+          "flowId": "checkout",
+          "sourceState": "start",
+          "action": "skip",
+          "destinationState": "payment",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "removed-alternative",
+      "description": "A retry destination disappears from a multi-destination submit action.",
+      "before": {
+        "complete": true,
+        "edges": [
+          {
+            "flowId": "checkout",
+            "sourceState": "review",
+            "action": "submit",
+            "destinationState": "complete"
+          },
+          {
+            "flowId": "checkout",
+            "sourceState": "review",
+            "action": "submit",
+            "destinationState": "retry"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "edges": [
+          {
+            "flowId": "checkout",
+            "sourceState": "review",
+            "action": "submit",
+            "destinationState": "complete"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "removed-alternative",
+          "flowId": "checkout",
+          "sourceState": "review",
+          "action": "submit",
+          "destinationState": "retry",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "redirected-action",
+      "description": "A unique continue action is redirected to a different state.",
+      "before": {
+        "complete": true,
+        "edges": [
+          {
+            "flowId": "profile",
+            "sourceState": "edit",
+            "action": "continue",
+            "destinationState": "confirmation"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "edges": [
+          {
+            "flowId": "profile",
+            "sourceState": "edit",
+            "action": "continue",
+            "destinationState": "verification"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "changed-destination",
+          "flowId": "profile",
+          "sourceState": "edit",
+          "action": "continue",
+          "beforeDestination": "confirmation",
+          "afterDestination": "verification",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "harmless-addition",
+      "description": "A new help action is added while existing transitions remain intact.",
+      "before": {
+        "complete": true,
+        "edges": [
+          {
+            "flowId": "settings",
+            "sourceState": "form",
+            "action": "save",
+            "destinationState": "done"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "edges": [
+          {
+            "flowId": "settings",
+            "sourceState": "form",
+            "action": "save",
+            "destinationState": "done"
+          },
+          {
+            "flowId": "settings",
+            "sourceState": "form",
+            "action": "help",
+            "destinationState": "help"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "repaired-graph",
+      "description": "A removed checkout transition is restored in the follow-up revision.",
+      "before": {
+        "complete": true,
+        "edges": [
+          {
+            "flowId": "checkout",
+            "sourceState": "start",
+            "action": "continue",
+            "destinationState": "payment"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "edges": [
+          {
+            "flowId": "checkout",
+            "sourceState": "start",
+            "action": "continue",
+            "destinationState": "payment"
+          },
+          {
+            "flowId": "checkout",
+            "sourceState": "start",
+            "action": "back",
+            "destinationState": "cart"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "parallel-flow-identity",
+      "description": "Signup and checkout reuse state and action names; only signup loses its edge.",
+      "before": {
+        "complete": true,
+        "edges": [
+          {
+            "flowId": "checkout",
+            "sourceState": "start",
+            "action": "continue",
+            "destinationState": "payment"
+          },
+          {
+            "flowId": "signup",
+            "sourceState": "start",
+            "action": "continue",
+            "destinationState": "email"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "edges": [
+          {
+            "flowId": "checkout",
+            "sourceState": "start",
+            "action": "continue",
+            "destinationState": "payment"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "removed-transition",
+          "flowId": "signup",
+          "sourceState": "start",
+          "action": "continue",
+          "destinationState": "email",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "partial-head",
+      "description": "The head flow inventory is partial, so transition-loss observations are unavailable.",
+      "before": {
+        "complete": true,
+        "edges": [
+          {
+            "flowId": "checkout",
+            "sourceState": "start",
+            "action": "continue",
+            "destinationState": "payment"
+          }
+        ]
+      },
+      "after": { "complete": false, "edges": [] },
+      "expected": [{ "code": "inconclusive", "evidenceLevel": "model_inferred" }],
+      "unavailable": true
+    }
+  ]
+}
