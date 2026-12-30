@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   REUSE_FILE_COVERAGE_VERSION,
@@ -7,6 +9,113 @@ import {
   type ReuseFileObservation,
   type ReuseToolProvenance,
 } from '../src/reuse-file-coverage.js';
+
+type MetadataLabel = { path: string; category: 'license' | 'copyright' };
+type MetadataCorpusCase = {
+  id: string;
+  inventory: string[];
+  observations: ReuseFileObservation[];
+  complete: boolean;
+  provenance: ReuseToolProvenance;
+  expected: MetadataLabel[];
+  unavailable?: boolean;
+};
+
+const metadataCorpusPath = fileURLToPath(
+  new URL('../../../fixtures/evaluation/reuse-metadata-corpus-v1/corpus.json', import.meta.url),
+);
+
+function metadataLabelKey(label: MetadataLabel): string {
+  return JSON.stringify([label.path, label.category]);
+}
+
+function scoreMetadataLabels(expected: readonly string[], actual: readonly string[]) {
+  const unmatched = [...expected];
+  let truePositives = 0;
+  for (const observation of actual) {
+    const index = unmatched.indexOf(observation);
+    if (index < 0) continue;
+    unmatched.splice(index, 1);
+    truePositives++;
+  }
+  const falsePositives = actual.length - truePositives;
+  const misses = unmatched.length;
+  return {
+    truePositives,
+    falsePositives,
+    misses,
+    precision:
+      truePositives + falsePositives ? truePositives / (truePositives + falsePositives) : null,
+    recall: truePositives + misses ? truePositives / (truePositives + misses) : null,
+  };
+}
+
+describe('reuse metadata coverage corpus v1', () => {
+  it('matches independently authored path and metadata-category labels one to one', () => {
+    const corpus = JSON.parse(readFileSync(metadataCorpusPath, 'utf8')) as {
+      version: number;
+      cases: MetadataCorpusCase[];
+    };
+    expect(corpus.version).toBe(1);
+    expect(corpus.cases.map(({ id }) => id).sort()).toEqual(
+      [
+        'complete-inventory-unobserved',
+        'copyright-only',
+        'fully-annotated',
+        'incomplete-inventory-unobserved',
+        'invalid-provenance',
+        'license-only',
+        'unannotated',
+      ].sort(),
+    );
+
+    const expected: string[] = [];
+    const actual: string[] = [];
+    let unavailableCases = 0;
+    for (const item of corpus.cases) {
+      if (item.unavailable) {
+        unavailableCases++;
+        if (item.id === 'invalid-provenance') {
+          expect(() => evaluateReuseFileCoverage(item)).toThrowError(ReuseCoverageError);
+        } else {
+          const result = evaluateReuseFileCoverage(item);
+          expect(result.files.some(({ status }) => status === 'unobserved_incomplete')).toBe(true);
+          expect(result.files.flatMap(({ missing }) => missing)).toEqual([]);
+        }
+        continue;
+      }
+
+      const result = evaluateReuseFileCoverage(item);
+      const observedMissing = result.files.flatMap(({ path, missing }) =>
+        missing.map((category) => ({ path, category })),
+      );
+      expect(observedMissing, item.id).toEqual(item.expected);
+      expected.push(...item.expected.map(metadataLabelKey));
+      actual.push(...observedMissing.map(metadataLabelKey));
+    }
+
+    const metrics = scoreMetadataLabels(expected, actual);
+    console.info('Reuse metadata corpus path/category scores', { ...metrics, unavailableCases });
+    expect(metrics).toEqual({
+      truePositives: 6,
+      falsePositives: 0,
+      misses: 0,
+      precision: 1,
+      recall: 1,
+    });
+    expect(unavailableCases).toBe(2);
+
+    const deliberatelyWrongLabel = [...actual];
+    deliberatelyWrongLabel[0] = metadataLabelKey({ path: 'src/wrong.ts', category: 'copyright' });
+    expect(scoreMetadataLabels(expected, deliberatelyWrongLabel)).toEqual({
+      truePositives: 5,
+      falsePositives: 1,
+      misses: 1,
+      precision: 5 / 6,
+      recall: 5 / 6,
+    });
+  });
+});
 
 function makeProvenance(overrides: Partial<ReuseToolProvenance> = {}): ReuseToolProvenance {
   return {
