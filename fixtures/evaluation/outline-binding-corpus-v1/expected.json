@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "outline-binding-corpus-v1",
+  "agentId": "spectrace",
+  "checkerVersion": "1.0.0",
+  "cases": [
+    {
+      "caseId": "overlapping-blocks-missing-header-and-ragged-row",
+      "scored": true,
+      "usableRowCount": 2,
+      "targets": [
+        { "kind": "issue", "identifier": "acme/shop#101", "status": "referenced" },
+        {
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-PRICE-DOMESTIC",
+          "status": "referenced"
+        },
+        {
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-PRICE-INTL",
+          "status": "uninstantiable"
+        }
+      ],
+      "diagnostics": [
+        {
+          "code": "ragged_row",
+          "path": "features/checkout-pricing.feature",
+          "outlineLine": 10,
+          "examplesLine": 20,
+          "rowLine": 23,
+          "expectedColumns": 3,
+          "actualColumns": 2
+        },
+        {
+          "code": "missing_placeholder_binding",
+          "path": "features/checkout-pricing.feature",
+          "outlineLine": 10,
+          "examplesLine": 30,
+          "rowLine": null,
+          "placeholder": "tier",
+          "stepLines": [11, 12, 13]
+        }
+      ]
+    },
+    {
+      "caseId": "overlapping-blocks-corrected-revision",
+      "scored": true,
+      "usableRowCount": 4,
+      "targets": [
+        { "kind": "issue", "identifier": "acme/shop#101", "status": "referenced" },
+        {
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-PRICE-DOMESTIC",
+          "status": "referenced"
+        },
+        {
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-PRICE-INTL",
+          "status": "referenced"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "caseId": "empty-examples-with-valid-sibling",
+      "scored": true,
+      "usableRowCount": 1,
+      "targets": [
+        { "kind": "issue", "identifier": "acme/shop#102", "status": "referenced" },
+        {
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-REFUND-DIGITAL",
+          "status": "referenced"
+        },
+        {
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-REFUND-PHYSICAL",
+          "status": "uninstantiable"
+        }
+      ],
+      "diagnostics": [
+        {
+          "code": "empty_examples",
+          "path": "features/refund-eligibility.feature",
+          "outlineLine": 8,
+          "examplesLine": 22,
+          "rowLine": null
+        }
+      ]
+    },
+    {
+      "caseId": "clean-invoice-tax-outline",
+      "scored": true,
+      "usableRowCount": 2,
+      "targets": [
+        { "kind": "issue", "identifier": "acme/billing#201", "status": "referenced" },
+        {
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-TAX-ZONES",
+          "status": "referenced"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "caseId": "clean-subscription-proration-outline",
+      "scored": true,
+      "usableRowCount": 2,
+      "targets": [
+        { "kind": "issue", "identifier": "acme/billing#202", "status": "referenced" },
+        {
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-PRORATE-UP",
+          "status": "referenced"
+        },
+        {
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-PRORATE-DOWN",
+          "status": "referenced"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "caseId": "ambiguous-target-resolution",
+      "scored": false,
+      "unscoredReason": "Multiple authorized targets share the same identifier across distinct sources; coverage status is ambiguous and cannot be scored as usable or defective.",
+      "usableRowCount": 1,
+      "targets": [
+        { "kind": "issue", "identifier": "acme/shop#103", "status": "ambiguous" },
+        { "kind": "issue", "identifier": "acme/shop#103", "status": "ambiguous" }
+      ],
+      "diagnostics": []
+    }
+  ]
+}
