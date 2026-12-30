@@ -1,0 +1,11 @@
+# Comparing token estimates across rate revisions
+
+`estimateTokenScenarios` compares two caller supplied rate revisions for one workload. The caller supplies a bounded `workloadId`, one shared set of token projections, and exactly two scenarios, each with a distinct explicit revision and its own rates. The shared projections describe token quantities; the helper applies each scenario revision to those quantities before calling `estimateTokenTotals` independently.
+
+Every supplied rate must name the exact revision declared by its scenario and a model present in the workload. Duplicate model rates, rates for unknown models, duplicate projections, and invalid scenario revisions are rejected. An absent model rate remains absent: the helper never borrows a price from the other revision. This preserves `estimateTokenTotals` missing-price diagnostics in each scenario. A workload with missing prices is reported as a partial comparison.
+
+Each scenario exposes its `estimateTokenTotals` report, including separate added and reduced exact fractions grouped by currency. The totals are never merged across scenarios or currencies. If both revisions price a model in different currencies, the comparison adds a `currency-mismatch` diagnostic and marks coverage partial; no conversion is attempted. If a model has a missing price, its comparison diagnostic is `missing-price`. A model with both a missing rate and a currency mismatch reports the missing price, since no currency comparison can be made.
+
+Inputs retain the existing token estimator's canonical decimal string and item limits. Totals use exact bounded `BigInt` rational arithmetic through `estimateTokenTotals`; output fractions are serializable decimal strings. Provenance is the caller supplied repository/revision envelope and is preserved as context, not authenticated. The report is labeled `static_tool` and is an estimate.
+
+This is offline comparison only. It does not call a pricing API, measure actual billing, convert currencies, establish a budget or policy, or prove the caller's workload identity. The caller is responsible for using the same intended projection snapshot in both scenarios and for supplying appropriate rate revisions. No live pricing or billing validation is claimed.
