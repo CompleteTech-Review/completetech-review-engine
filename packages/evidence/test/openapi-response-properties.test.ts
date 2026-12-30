@@ -120,6 +120,36 @@ describe('offline OpenAPI required response properties', () => {
     });
   });
 
+  it('makes duplicate case-insensitive JSON media types inconclusive on either side', () => {
+    const single = doc({
+      '/items': { get: { responses: { '200': response({ id: {} }, ['id']) } } },
+    });
+    const duplicateMediaResponse = (reverse: boolean) => {
+      const entries = [
+        ['application/json', { schema: schema({ id: {} }, ['id']) }],
+        ['APPLICATION/JSON', { schema: schema({ name: {} }, ['name']) }],
+      ] as const;
+      return {
+        '/items': {
+          get: {
+            responses: {
+              '200': {
+                description: 'OK',
+                content: Object.fromEntries(reverse ? [...entries].reverse() : entries),
+              },
+            },
+          },
+        },
+      };
+    };
+
+    for (const reverse of [false, true]) {
+      const ambiguous = doc(duplicateMediaResponse(reverse));
+      expect(compare(single, ambiguous)).toEqual(inconclusive);
+      expect(compare(ambiguous, single)).toEqual(inconclusive);
+    }
+  });
+
   it('is deterministic when paths, methods, statuses and properties are reordered', () => {
     const beforeA = doc({
       '/z': { post: { responses: { '201': response({ z: {}, a: {} }, ['z', 'a']) } } },

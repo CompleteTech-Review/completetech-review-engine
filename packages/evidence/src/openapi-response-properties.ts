@@ -124,11 +124,14 @@ function extract(value: unknown, missingSchemaIsEmpty = false): Map<string, Resp
         )
           return null;
         if (!status.startsWith('2') || response.content === undefined) continue;
+        let hasJsonMediaType = false;
         for (const mediaType of Object.keys(response.content)) {
           const media = response.content[mediaType];
           if (!record(media) || !only(media, ['schema', 'example', 'examples', 'encoding']))
             return null;
           if (mediaType.toLowerCase() !== 'application/json') continue;
+          if (hasJsonMediaType) return null;
+          hasJsonMediaType = true;
           if (
             (media.schema !== undefined && !record(media.schema)) ||
             (media.example !== undefined &&
