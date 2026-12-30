@@ -131,6 +131,61 @@ it('reports matching evidence per finding without changing the decision or publi
   ).toThrow();
 });
 
+it('keeps inconclusive license references with their finding and marks partial discovery', async () => {
+  const base = await runMockReview({
+    tenantId: 'tenant',
+    repository: 'owner/repo',
+    pullRequestNumber: 1,
+    headSha: 'a'.repeat(40),
+    files: [],
+  });
+  const makeFinding = (id: string, title: string) =>
+    ({
+      id,
+      fingerprint: id,
+      agentId: 'policy-audit',
+      title,
+      body: 'Review this license',
+      severity: 'medium',
+      evidenceLevel: 'static_tool',
+      confidence: 0.8,
+      file: 'LICENSE',
+      status: 'open',
+      headSha: base.headSha,
+    }) as const;
+  const first = makeFinding('license-a', 'First license finding');
+  const second = makeFinding('license-b', 'Second license finding');
+  const scope = { installationId: 1, repositoryId: 2, headSha: base.headSha };
+  const evidence = {
+    ...scope,
+    findingId: first.id,
+    kind: 'ci-license-report',
+    tier: 1,
+    outcome: 'inconclusive',
+    source: 'test',
+    evidenceLevel: 'test_reproduced',
+    evidenceRef: ' report-license ',
+  };
+  const payload = renderPolicyAuditDryRun(
+    { ...base, findings: [first, second] },
+    {
+      tenantId: base.tenantId,
+      repository: base.repository,
+      pullRequestNumber: 1,
+      scope,
+      evidence: [evidence],
+      complete: false,
+      additionalCiEvidenceAvailable: true,
+    },
+  );
+  const firstLine = payload.review.body.split('\n').find((line) => line.includes(first.title));
+  const secondLine = payload.review.body.split('\n').find((line) => line.includes(second.title));
+  expect(firstLine).toContain('none reproduces this finding');
+  expect(secondLine).toContain('none reproduces this finding');
+  expect(payload.review.body).toContain('snapshot is incomplete');
+  expect(payload.review.body).not.toContain('No CI evidence is available');
+});
+
 async function inlinePreviewFixture() {
   const base = await runMockReview({
     tenantId: 'tenant',
