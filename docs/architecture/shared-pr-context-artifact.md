@@ -79,9 +79,26 @@ eligibility nor authority to delete.
 
 The current local producer marks the TypeScript-family top-level symbol map
 `partial`: it examines at most 20 eligible head files, and unsupported or failed
-observations do not imply an empty file. Requirements and pre-stage evidence are
-`unknown`, with no items or source digest. Existing planner records do not bind
-requirements to this review run, and normalized evidence has no pre-stage
-completeness marker. These states do not meet the original full-content
-acceptance criterion; full #343 remains open along with #789 and the existing
-human, security, legal, privacy and live gates.
+observations do not imply an empty file. Pre-stage evidence remains `unknown`,
+with no items or source digest.
+
+The consumer (`consumeSharedPrContext`) accepts an optional server-composed
+`TrustedSharedContextRequirementsLoader` for the v1 `requirements` section. When
+the loader is omitted, requirements remain `unknown` with no items, source ID, or
+source digest. When supplied, the loader runs only inside first artifact
+creation after admitted capture authorization and receives the frozen
+`{ tenantId, runId, snapshotId, headSha }` binding and `AbortSignal`. Returned
+sections must match `formatVersion: 1` and that exact binding; `complete`
+sections must provide a non-empty `sourceId` (at most 256 UTF-8 bytes), a
+lowercase SHA-256 `sourceDigest`, and valid `items` (at most 1000). The section
+is included in normal v1 byte budgeting and SHA-256 hashing. Malformed,
+misbound, unavailable, cancelled, or over-budget loads fail before commit and
+leave the key absent rather than recording false completeness. Replay still
+reauthorizes the admitted capture and returns the exact committed bytes without
+invoking the requirements loader again. Older immutable artifacts are not
+retrofitted, and retention and the v1 codec remain unchanged.
+
+No production planner requirements source is selected here, and normalized
+evidence has no pre-stage completeness marker. These states do not meet the
+original full-content acceptance criterion; full #343 remains open along with
+#789 and the existing human, security, legal, privacy and live gates.
