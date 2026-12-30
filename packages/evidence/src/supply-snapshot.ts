@@ -7,6 +7,7 @@ import {
 } from './supply-sbom.js';
 import {
   runSupplyPackReports,
+  validateSupplyPackRequest,
   type SupplyPackOutcome,
   type SupplyPackRequest,
 } from './supply-pack.js';
@@ -78,6 +79,11 @@ function validateBundle(request: SupplySnapshotBundleRequest): void {
     !Array.isArray(request.reports.tools) ||
     request.reports.tools.length === 0
   ) {
+    throw new SupplySnapshotBundleError('invalid_request');
+  }
+  try {
+    validateSupplyPackRequest(request.reports);
+  } catch {
     throw new SupplySnapshotBundleError('invalid_request');
   }
   const artifactIds = new Set<string>();

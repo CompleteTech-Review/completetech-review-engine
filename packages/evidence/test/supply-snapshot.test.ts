@@ -114,6 +114,17 @@ describe('SupplyShield snapshot bundle', () => {
     expect(s.executeSbom).not.toHaveBeenCalled();
   });
 
+  it('rejects a scanner version mismatch before either path starts', async () => {
+    const s = setup();
+    s.request.reports.tools[0]!.version = '9.9.9';
+    await expect(runSupplySnapshotBundle(s.request, s.ports)).rejects.toMatchObject({
+      reason: 'invalid_request',
+    });
+    expect(s.execute).not.toHaveBeenCalled();
+    expect(s.executeSbom).not.toHaveBeenCalled();
+    expect(s.storeSbom).not.toHaveBeenCalled();
+  });
+
   it('returns explicit partial outcomes and hides storage errors and invalid report bytes', async () => {
     const s = setup();
     s.execute.mockImplementation(async (input) =>
