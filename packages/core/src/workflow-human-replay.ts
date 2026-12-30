@@ -64,6 +64,9 @@ export function replayHumanWorkflowGate(input: HumanWorkflowReplayInput): HumanW
     if (state.status === 'pending' && existingRecord) {
       throw new Error('Pending human gate already has a completion record');
     }
+    if (state.status === 'pending' && !initialGraph.ready.includes(node.id)) {
+      throw new Error('Human node is not ready');
+    }
     if (
       (state.status === 'completed' && existingRecord?.status !== 'succeeded') ||
       (state.status === 'incomplete' && existingRecord?.status !== 'failed')
