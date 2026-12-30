@@ -1,0 +1,7 @@
+# Migration table partition keys
+
+`compareMigrationTablePartitionKey` compares caller-decoded declarations for retained tables, using exact, case-sensitive schema and relation names as the identity. It reports changes to the `range`, `list` or `hash` strategy separately from changes to the ordered simple column list. Switching an observed table between ordinary and partitioned status has its own diagnostic; a table absent from one complete inventory is an inconclusive missing observation and is not treated as a conversion.
+
+The supported declaration subset is a parent partition definition with a known strategy and one or more distinct simple column names. Expression keys, unknown fields, unknown strategies and malformed column lists are inconclusive. Duplicate table identities are also inconclusive. Both inventories must be complete before table comparisons run; incomplete input produces an inventory-level inconclusive result. Child partition membership and bounds are outside this helper and are handled separately by the partition gap analysis.
+
+Inventories are limited to 10,000 tables, key columns to 100 per declaration, identifiers to 256 characters and sources to 100 unique path and line pairs. Source locations are caller-supplied and attached to each diagnostic. The helper does not parse SQL, access a database, infer data movement, estimate downtime or establish that a migration was executed. Provenance is capped at `static_tool` and does not establish that any tool ran.
