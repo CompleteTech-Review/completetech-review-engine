@@ -4,8 +4,13 @@ import {
   type SyntheticTurnExecutor,
 } from '@ctr/review';
 import {
+  dispatchWorkflowNodeWithObservation,
+  type ObservedWorkflowNodeDispatchResult,
+} from './workflow-stage-observations.js';
+import {
   dispatchWorkflowNode,
   type WorkflowNodeDispatchInput,
+  type WorkflowNodeDispatchResult,
   type WorkflowNodeHandlers,
 } from './workflow-node-dispatch.js';
 
@@ -112,100 +117,115 @@ export function createModelNodeDispatcher(options: Options) {
     if (!item) throw new Error('missing_material');
     return structuredClone(item);
   }
+  async function run(
+    input: WorkflowNodeDispatchInput,
+    clock?: () => number,
+  ): Promise<
+    Awaited<ReturnType<typeof dispatchWorkflowNode>> | ObservedWorkflowNodeDispatchResult
+  > {
+    const nodeId = input.nodeId;
+    if (active.has(nodeId) || terminal.has(nodeId)) throw new Error('node_claimed');
+    active.add(nodeId);
+    try {
+      const { router, finish } = input;
+      const dispatchInput: WorkflowNodeDispatchInput = {
+        nodeId,
+        document: input.document,
+        contentDigest: input.contentDigest,
+        ledger: input.ledger,
+        event: input.event,
+        outputs: input.outputs,
+        copyOutput: (value) => input.copyOutput(value),
+        ...(router ? { router } : {}),
+        ...(finish !== undefined ? { finish } : {}),
+        handlers: withOverrides(input.handlers, {
+          context_transform: ({ node }) => {
+            if (signal?.aborted) throw new Error('cancelled');
+            const source = get(node.dependsOn[0]!);
+            const transformed = transformWorkflowContext(
+              {
+                binding,
+                node,
+                source: {
+                  binding: source.binding,
+                  nodeId: source.nodeId,
+                  content: source.content,
+                },
+              },
+              redact,
+            );
+            if (signal?.aborted) throw new Error('cancelled');
+            save({ binding, nodeId: node.id, content: transformed.content });
+            return transformed.metadata;
+          },
+          model_turn: async ({ node }) => {
+            const predecessor =
+              node.config.context === 'continued' ? get(node.dependsOn[0]!) : undefined;
+            if (predecessor && (!predecessor.model || !predecessor.transcript))
+              throw new Error('missing_transcript');
+            let output: string | undefined;
+            const outcome = await executeWorkflowModelStep(
+              {
+                node,
+                binding,
+                base,
+                budgetBytes,
+                deadline,
+                ...(signal ? { signal } : {}),
+                ...(predecessor
+                  ? {
+                      prior: {
+                        binding: predecessor.binding,
+                        turnId: predecessor.nodeId,
+                        model: predecessor.model,
+                        transcript: predecessor.transcript,
+                      },
+                    }
+                  : {}),
+              },
+              async (request) => {
+                const raw = structuredClone(await execute(request));
+                if (
+                  typeof raw === 'object' &&
+                  raw !== null &&
+                  'output' in raw &&
+                  typeof raw.output === 'string'
+                )
+                  output = raw.output;
+                return raw;
+              },
+            );
+            if (output === undefined) throw new Error('missing_output');
+            const transcript: Message[] = [
+              ...(predecessor?.transcript ?? []),
+              { role: 'assistant', content: output },
+            ];
+            if (signal?.aborted) throw new Error('cancelled');
+            save({ binding, nodeId: node.id, model: outcome.model, content: output, transcript });
+            return outcome;
+          },
+        }),
+      };
+      const result = clock
+        ? await dispatchWorkflowNodeWithObservation(dispatchInput, { tenantId, runId }, clock)
+        : await dispatchWorkflowNode(dispatchInput);
+      const nodeResult = 'result' in result ? result.result : result;
+      if (nodeResult.kind === 'executed') terminal.add(nodeId);
+      return result;
+    } finally {
+      active.delete(nodeId);
+    }
+  }
   return {
     read(nodeId: string): Material | undefined {
       const item = store.get(nodeId);
       return item && structuredClone(item);
     },
-    async dispatch(input: WorkflowNodeDispatchInput) {
-      const { nodeId } = input;
-      if (active.has(nodeId) || terminal.has(nodeId)) throw new Error('node_claimed');
-      active.add(nodeId);
-      try {
-        const { router, finish } = input;
-        const result = await dispatchWorkflowNode({
-          nodeId,
-          document: input.document,
-          contentDigest: input.contentDigest,
-          ledger: input.ledger,
-          event: input.event,
-          outputs: input.outputs,
-          copyOutput: (value) => input.copyOutput(value),
-          ...(router ? { router } : {}),
-          ...(finish !== undefined ? { finish } : {}),
-          handlers: withOverrides(input.handlers, {
-            context_transform: ({ node }) => {
-              if (signal?.aborted) throw new Error('cancelled');
-              const source = get(node.dependsOn[0]!);
-              const transformed = transformWorkflowContext(
-                {
-                  binding,
-                  node,
-                  source: {
-                    binding: source.binding,
-                    nodeId: source.nodeId,
-                    content: source.content,
-                  },
-                },
-                redact,
-              );
-              if (signal?.aborted) throw new Error('cancelled');
-              save({ binding, nodeId: node.id, content: transformed.content });
-              return transformed.metadata;
-            },
-            model_turn: async ({ node }) => {
-              const predecessor =
-                node.config.context === 'continued' ? get(node.dependsOn[0]!) : undefined;
-              if (predecessor && (!predecessor.model || !predecessor.transcript))
-                throw new Error('missing_transcript');
-              let output: string | undefined;
-              const outcome = await executeWorkflowModelStep(
-                {
-                  node,
-                  binding,
-                  base,
-                  budgetBytes,
-                  deadline,
-                  ...(signal ? { signal } : {}),
-                  ...(predecessor
-                    ? {
-                        prior: {
-                          binding: predecessor.binding,
-                          turnId: predecessor.nodeId,
-                          model: predecessor.model,
-                          transcript: predecessor.transcript,
-                        },
-                      }
-                    : {}),
-                },
-                async (request) => {
-                  const raw = structuredClone(await execute(request));
-                  if (
-                    typeof raw === 'object' &&
-                    raw !== null &&
-                    'output' in raw &&
-                    typeof raw.output === 'string'
-                  )
-                    output = raw.output;
-                  return raw;
-                },
-              );
-              if (output === undefined) throw new Error('missing_output');
-              const transcript: Message[] = [
-                ...(predecessor?.transcript ?? []),
-                { role: 'assistant', content: output },
-              ];
-              if (signal?.aborted) throw new Error('cancelled');
-              save({ binding, nodeId: node.id, model: outcome.model, content: output, transcript });
-              return outcome;
-            },
-          }),
-        });
-        if (result.kind === 'executed') terminal.add(nodeId);
-        return result;
-      } finally {
-        active.delete(nodeId);
-      }
+    dispatch(input: WorkflowNodeDispatchInput): Promise<WorkflowNodeDispatchResult> {
+      return run(input) as Promise<WorkflowNodeDispatchResult>;
+    },
+    dispatchObserved(input: WorkflowNodeDispatchInput, clock: () => number) {
+      return run(input, clock) as Promise<ObservedWorkflowNodeDispatchResult>;
     },
   };
 }
