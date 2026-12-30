@@ -1,6 +1,7 @@
 import { WorkflowNodeSchema } from '@ctr/core';
 import { z } from 'zod';
 import { buildWorkflowTurnContext } from './workflow-turn-context.js';
+import { withTurnContextLineage, type TurnContextLineagePorts } from './turn-context-lineage.js';
 
 const text = z.string().min(1).max(1024);
 const bindingSchema = z.strictObject({
@@ -39,6 +40,8 @@ export interface WorkflowModelStepInput {
   /** Absolute Unix time in milliseconds, supplied by the trusted caller. */
   readonly deadline: number;
   readonly signal?: AbortSignal;
+  /** Optional durable lineage ports and stable parent/child snapshot IDs. */
+  readonly lineage?: TurnContextLineagePorts;
 }
 
 /** Offline composition boundary; caller authorizes the node, binding, base and prior. */
@@ -75,6 +78,7 @@ export async function executeWorkflowModelStep(
   );
   if (signal?.aborted) throw new Error('cancelled');
   if (Date.now() >= deadline) throw new Error('deadline_exceeded');
+  const executor = input.lineage ? withTurnContextLineage(execute, input.lineage) : execute;
 
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -109,7 +113,7 @@ export async function executeWorkflowModelStep(
       Promise.resolve().then(() => {
         if (controller.signal.aborted) throw new Error('cancelled');
         if (Date.now() >= deadline) throw new Error('deadline_exceeded');
-        return execute(request);
+        return executor(request);
       }),
       cancellation,
     ]);
