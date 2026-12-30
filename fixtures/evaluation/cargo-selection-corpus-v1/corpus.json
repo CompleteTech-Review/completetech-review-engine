@@ -1,0 +1,755 @@
+{
+  "version": 1,
+  "description": "Synthetic cargo metadata observations exercising dependency changes hidden by crate name alone. Expected results, diagnostics, and evidence attribution are authored independently of compareCargoFeatureEdges. Cargo is never invoked.",
+  "cases": [
+    {
+      "id": "optional-edge-fixed-target",
+      "category": "determinate",
+      "notes": "Maps opaque package IDs across versions and enables an optional dependency on a fixed cfg target without altering the existing core edge.",
+      "input": {
+        "base": {
+          "source": "tool",
+          "trusted": true,
+          "selection": {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": ["metrics"],
+            "noDefaultFeatures": false,
+            "allFeatures": false
+          },
+          "metadata": {
+            "packages": [
+              {
+                "id": "pkg-opaque-base-app-01",
+                "name": "app",
+                "version": "0.1.0",
+                "dependencies": [
+                  { "name": "core", "kind": null, "optional": false, "target": null },
+                  {
+                    "name": "telemetry-opt",
+                    "kind": null,
+                    "optional": true,
+                    "target": "cfg(target_os = \"linux\")"
+                  }
+                ]
+              },
+              { "id": "pkg-opaque-base-core-a1", "name": "core", "version": "0.1.0" },
+              { "id": "pkg-opaque-base-tel-c3", "name": "telemetry-opt", "version": "0.4.0" }
+            ],
+            "workspace_members": ["pkg-opaque-base-app-01", "pkg-opaque-base-core-a1"],
+            "resolve": {
+              "nodes": [
+                {
+                  "id": "pkg-opaque-base-app-01",
+                  "deps": [
+                    {
+                      "name": "core",
+                      "pkg": "pkg-opaque-base-core-a1",
+                      "dep_kinds": [{ "kind": null, "target": null }]
+                    }
+                  ],
+                  "features": ["default"]
+                },
+                { "id": "pkg-opaque-base-core-a1", "deps": [], "features": [] },
+                { "id": "pkg-opaque-base-tel-c3", "deps": [], "features": [] }
+              ]
+            }
+          }
+        },
+        "head": {
+          "source": "tool",
+          "trusted": true,
+          "selection": {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": ["metrics"],
+            "noDefaultFeatures": false,
+            "allFeatures": false
+          },
+          "metadata": {
+            "packages": [
+              {
+                "id": "pkg-opaque-head-app-02",
+                "name": "app",
+                "version": "0.2.0",
+                "dependencies": [
+                  { "name": "core", "kind": null, "optional": false, "target": null },
+                  {
+                    "name": "telemetry-opt",
+                    "kind": null,
+                    "optional": true,
+                    "target": "cfg(target_os = \"linux\")"
+                  }
+                ]
+              },
+              { "id": "pkg-opaque-head-core-b2", "name": "core", "version": "0.1.1" },
+              { "id": "pkg-opaque-head-tel-d4", "name": "telemetry-opt", "version": "0.4.0" }
+            ],
+            "workspace_members": ["pkg-opaque-head-app-02", "pkg-opaque-head-core-b2"],
+            "resolve": {
+              "nodes": [
+                {
+                  "id": "pkg-opaque-head-app-02",
+                  "deps": [
+                    {
+                      "name": "core",
+                      "pkg": "pkg-opaque-head-core-b2",
+                      "dep_kinds": [{ "kind": null, "target": null }]
+                    },
+                    {
+                      "name": "telemetry_opt",
+                      "pkg": "pkg-opaque-head-tel-d4",
+                      "dep_kinds": [{ "kind": null, "target": "cfg(target_os = \"linux\")" }]
+                    }
+                  ],
+                  "features": ["default", "metrics"]
+                },
+                { "id": "pkg-opaque-head-core-b2", "deps": [], "features": [] },
+                { "id": "pkg-opaque-head-tel-d4", "deps": [], "features": [] }
+              ]
+            }
+          }
+        },
+        "correspondence": [
+          {
+            "canonicalId": "app",
+            "basePackageId": "pkg-opaque-base-app-01",
+            "headPackageId": "pkg-opaque-head-app-02"
+          },
+          {
+            "canonicalId": "core",
+            "basePackageId": "pkg-opaque-base-core-a1",
+            "headPackageId": "pkg-opaque-head-core-b2"
+          },
+          {
+            "canonicalId": "telemetry-opt@0.4.0",
+            "basePackageId": "pkg-opaque-base-tel-c3",
+            "headPackageId": "pkg-opaque-head-tel-d4"
+          }
+        ]
+      },
+      "expected": {
+        "evidenceCeiling": "static_tool",
+        "evidenceLevel": "static_tool",
+        "status": "compared",
+        "complete": true,
+        "diagnostics": [],
+        "edges": [
+          {
+            "status": "newly_enabled_optional",
+            "from": "app",
+            "to": "telemetry-opt@0.4.0",
+            "kind": "normal",
+            "target": "cfg(target_os = \"linux\")",
+            "optional": true,
+            "headPackageIds": {
+              "from": "pkg-opaque-head-app-02",
+              "to": "pkg-opaque-head-tel-d4"
+            }
+          },
+          {
+            "status": "present_in_both",
+            "from": "app",
+            "to": "core",
+            "kind": "normal",
+            "target": null,
+            "optional": false,
+            "basePackageIds": {
+              "from": "pkg-opaque-base-app-01",
+              "to": "pkg-opaque-base-core-a1"
+            },
+            "headPackageIds": {
+              "from": "pkg-opaque-head-app-02",
+              "to": "pkg-opaque-head-core-b2"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "dependency-kind-switch",
+      "category": "determinate",
+      "notes": "Switches harness-util from dev to normal across opaque package IDs while keeping a cfg(unix) build edge intact.",
+      "input": {
+        "base": {
+          "source": "tool",
+          "trusted": true,
+          "selection": {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": [],
+            "noDefaultFeatures": true,
+            "allFeatures": false
+          },
+          "metadata": {
+            "packages": [
+              { "id": "opaque-b-app-10", "name": "app", "version": "0.1.0" },
+              { "id": "opaque-b-util-11", "name": "harness-util", "version": "1.0.0" },
+              { "id": "opaque-b-gen-12", "name": "codegen-build", "version": "0.2.0" }
+            ],
+            "workspace_members": ["opaque-b-app-10"],
+            "resolve": {
+              "nodes": [
+                {
+                  "id": "opaque-b-app-10",
+                  "deps": [
+                    {
+                      "name": "harness_util",
+                      "pkg": "opaque-b-util-11",
+                      "dep_kinds": [{ "kind": "dev", "target": null }]
+                    },
+                    {
+                      "name": "codegen_build",
+                      "pkg": "opaque-b-gen-12",
+                      "dep_kinds": [{ "kind": "build", "target": "cfg(unix)" }]
+                    }
+                  ]
+                },
+                { "id": "opaque-b-util-11", "deps": [] },
+                { "id": "opaque-b-gen-12", "deps": [] }
+              ]
+            }
+          }
+        },
+        "head": {
+          "source": "tool",
+          "trusted": true,
+          "selection": {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": [],
+            "noDefaultFeatures": true,
+            "allFeatures": false
+          },
+          "metadata": {
+            "packages": [
+              { "id": "opaque-h-app-20", "name": "app", "version": "0.2.0" },
+              { "id": "opaque-h-util-21", "name": "harness-util", "version": "1.0.0" },
+              { "id": "opaque-h-gen-22", "name": "codegen-build", "version": "0.2.0" }
+            ],
+            "workspace_members": ["opaque-h-app-20"],
+            "resolve": {
+              "nodes": [
+                {
+                  "id": "opaque-h-app-20",
+                  "deps": [
+                    {
+                      "name": "harness_util",
+                      "pkg": "opaque-h-util-21",
+                      "dep_kinds": [{ "kind": "normal", "target": null }]
+                    },
+                    {
+                      "name": "codegen_build",
+                      "pkg": "opaque-h-gen-22",
+                      "dep_kinds": [{ "kind": "build", "target": "cfg(unix)" }]
+                    }
+                  ]
+                },
+                { "id": "opaque-h-util-21", "deps": [] },
+                { "id": "opaque-h-gen-22", "deps": [] }
+              ]
+            }
+          }
+        },
+        "correspondence": [
+          {
+            "canonicalId": "app",
+            "basePackageId": "opaque-b-app-10",
+            "headPackageId": "opaque-h-app-20"
+          },
+          {
+            "canonicalId": "harness-util",
+            "basePackageId": "opaque-b-util-11",
+            "headPackageId": "opaque-h-util-21"
+          },
+          {
+            "canonicalId": "codegen-build",
+            "basePackageId": "opaque-b-gen-12",
+            "headPackageId": "opaque-h-gen-22"
+          }
+        ]
+      },
+      "expected": {
+        "evidenceCeiling": "static_tool",
+        "evidenceLevel": "static_tool",
+        "status": "compared",
+        "complete": true,
+        "diagnostics": [],
+        "edges": [
+          {
+            "status": "added",
+            "from": "app",
+            "to": "harness-util",
+            "kind": "normal",
+            "target": null,
+            "optional": false,
+            "headPackageIds": { "from": "opaque-h-app-20", "to": "opaque-h-util-21" }
+          },
+          {
+            "status": "present_in_both",
+            "from": "app",
+            "to": "codegen-build",
+            "kind": "build",
+            "target": "cfg(unix)",
+            "optional": false,
+            "basePackageIds": { "from": "opaque-b-app-10", "to": "opaque-b-gen-12" },
+            "headPackageIds": { "from": "opaque-h-app-20", "to": "opaque-h-gen-22" }
+          },
+          {
+            "status": "removed",
+            "from": "app",
+            "to": "harness-util",
+            "kind": "dev",
+            "target": null,
+            "optional": false,
+            "basePackageIds": { "from": "opaque-b-app-10", "to": "opaque-b-util-11" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "dual-version-retention",
+      "category": "determinate",
+      "notes": "Retains two versions of the same crate name (codec) via distinct canonical IDs while unifying a renamed adapter import.",
+      "input": {
+        "base": {
+          "source": "tool",
+          "trusted": true,
+          "selection": {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": ["v2"],
+            "noDefaultFeatures": false,
+            "allFeatures": false
+          },
+          "metadata": {
+            "packages": [
+              { "id": "opaque-b-app-30", "name": "app", "version": "0.1.0" },
+              { "id": "opaque-b-adp-31", "name": "adapter", "version": "0.1.0" },
+              { "id": "opaque-b-codec12-32", "name": "codec", "version": "1.2.0" },
+              { "id": "opaque-b-codec20-33", "name": "codec", "version": "2.0.0" }
+            ],
+            "workspace_members": ["opaque-b-app-30", "opaque-b-adp-31"],
+            "resolve": {
+              "nodes": [
+                {
+                  "id": "opaque-b-app-30",
+                  "deps": [
+                    {
+                      "name": "codec",
+                      "pkg": "opaque-b-codec12-32",
+                      "dep_kinds": [{ "kind": null, "target": null }]
+                    },
+                    {
+                      "name": "adapter_old",
+                      "pkg": "opaque-b-adp-31",
+                      "dep_kinds": [{ "kind": null, "target": null }]
+                    }
+                  ]
+                },
+                {
+                  "id": "opaque-b-adp-31",
+                  "deps": [
+                    {
+                      "name": "codec",
+                      "pkg": "opaque-b-codec20-33",
+                      "dep_kinds": [{ "kind": null, "target": null }]
+                    }
+                  ]
+                },
+                { "id": "opaque-b-codec12-32", "deps": [] },
+                { "id": "opaque-b-codec20-33", "deps": [] }
+              ]
+            }
+          }
+        },
+        "head": {
+          "source": "tool",
+          "trusted": true,
+          "selection": {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": ["v2"],
+            "noDefaultFeatures": false,
+            "allFeatures": false
+          },
+          "metadata": {
+            "packages": [
+              { "id": "opaque-h-app-40", "name": "app", "version": "0.2.0" },
+              { "id": "opaque-h-adp-41", "name": "adapter", "version": "0.2.0" },
+              { "id": "opaque-h-codec12-42", "name": "codec", "version": "1.2.0" },
+              { "id": "opaque-h-codec20-43", "name": "codec", "version": "2.0.0" }
+            ],
+            "workspace_members": ["opaque-h-app-40", "opaque-h-adp-41"],
+            "resolve": {
+              "nodes": [
+                {
+                  "id": "opaque-h-app-40",
+                  "deps": [
+                    {
+                      "name": "codec",
+                      "pkg": "opaque-h-codec12-42",
+                      "dep_kinds": [{ "kind": null, "target": null }]
+                    },
+                    {
+                      "name": "adapter_new",
+                      "pkg": "opaque-h-adp-41",
+                      "dep_kinds": [{ "kind": null, "target": null }]
+                    }
+                  ]
+                },
+                {
+                  "id": "opaque-h-adp-41",
+                  "deps": [
+                    {
+                      "name": "codec",
+                      "pkg": "opaque-h-codec20-43",
+                      "dep_kinds": [{ "kind": null, "target": null }]
+                    }
+                  ]
+                },
+                { "id": "opaque-h-codec12-42", "deps": [] },
+                { "id": "opaque-h-codec20-43", "deps": [] }
+              ]
+            }
+          }
+        },
+        "correspondence": [
+          {
+            "canonicalId": "app",
+            "basePackageId": "opaque-b-app-30",
+            "headPackageId": "opaque-h-app-40"
+          },
+          {
+            "canonicalId": "adapter",
+            "basePackageId": "opaque-b-adp-31",
+            "headPackageId": "opaque-h-adp-41"
+          },
+          {
+            "canonicalId": "codec@1.2.0",
+            "basePackageId": "opaque-b-codec12-32",
+            "headPackageId": "opaque-h-codec12-42"
+          },
+          {
+            "canonicalId": "codec@2.0.0",
+            "basePackageId": "opaque-b-codec20-33",
+            "headPackageId": "opaque-h-codec20-43"
+          }
+        ]
+      },
+      "expected": {
+        "evidenceCeiling": "static_tool",
+        "evidenceLevel": "static_tool",
+        "status": "compared",
+        "complete": true,
+        "diagnostics": [],
+        "edges": [
+          {
+            "status": "present_in_both",
+            "from": "adapter",
+            "to": "codec@2.0.0",
+            "kind": "normal",
+            "target": null,
+            "optional": false,
+            "basePackageIds": { "from": "opaque-b-adp-31", "to": "opaque-b-codec20-33" },
+            "headPackageIds": { "from": "opaque-h-adp-41", "to": "opaque-h-codec20-43" }
+          },
+          {
+            "status": "present_in_both",
+            "from": "app",
+            "to": "adapter",
+            "kind": "normal",
+            "target": null,
+            "optional": false,
+            "basePackageIds": { "from": "opaque-b-app-30", "to": "opaque-b-adp-31" },
+            "headPackageIds": { "from": "opaque-h-app-40", "to": "opaque-h-adp-41" }
+          },
+          {
+            "status": "present_in_both",
+            "from": "app",
+            "to": "codec@1.2.0",
+            "kind": "normal",
+            "target": null,
+            "optional": false,
+            "basePackageIds": { "from": "opaque-b-app-30", "to": "opaque-b-codec12-32" },
+            "headPackageIds": { "from": "opaque-h-app-40", "to": "opaque-h-codec12-42" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "import-rename-reordered-features",
+      "category": "determinate",
+      "notes": "Import rename paired with duplicate and reordered feature lists preserves the existing edge with zero spurious changes.",
+      "input": {
+        "base": {
+          "source": "tool",
+          "trusted": true,
+          "selection": {
+            "target": "aarch64-apple-darwin",
+            "features": ["zeta", "alpha", "zeta"],
+            "noDefaultFeatures": false,
+            "allFeatures": false
+          },
+          "metadata": {
+            "packages": [
+              { "id": "opaque-b-app-50", "name": "app", "version": "0.1.0" },
+              { "id": "opaque-b-wire-51", "name": "wire-kit", "version": "0.5.0" }
+            ],
+            "workspace_members": ["opaque-b-app-50"],
+            "resolve": {
+              "nodes": [
+                {
+                  "id": "opaque-b-app-50",
+                  "deps": [
+                    {
+                      "name": "wire_legacy",
+                      "pkg": "opaque-b-wire-51",
+                      "dep_kinds": [{ "kind": null, "target": null }]
+                    }
+                  ]
+                },
+                { "id": "opaque-b-wire-51", "deps": [] }
+              ]
+            }
+          }
+        },
+        "head": {
+          "source": "tool",
+          "trusted": true,
+          "selection": {
+            "target": "aarch64-apple-darwin",
+            "features": ["alpha", "zeta", "alpha"],
+            "noDefaultFeatures": false,
+            "allFeatures": false
+          },
+          "metadata": {
+            "packages": [
+              { "id": "opaque-h-app-60", "name": "app", "version": "0.2.0" },
+              { "id": "opaque-h-wire-61", "name": "wire-kit", "version": "0.5.0" }
+            ],
+            "workspace_members": ["opaque-h-app-60"],
+            "resolve": {
+              "nodes": [
+                {
+                  "id": "opaque-h-app-60",
+                  "deps": [
+                    {
+                      "name": "wire_modern",
+                      "pkg": "opaque-h-wire-61",
+                      "dep_kinds": [{ "kind": null, "target": null }]
+                    }
+                  ]
+                },
+                { "id": "opaque-h-wire-61", "deps": [] }
+              ]
+            }
+          }
+        },
+        "correspondence": [
+          {
+            "canonicalId": "app",
+            "basePackageId": "opaque-b-app-50",
+            "headPackageId": "opaque-h-app-60"
+          },
+          {
+            "canonicalId": "wire-kit",
+            "basePackageId": "opaque-b-wire-51",
+            "headPackageId": "opaque-h-wire-61"
+          }
+        ]
+      },
+      "expected": {
+        "evidenceCeiling": "static_tool",
+        "evidenceLevel": "static_tool",
+        "status": "compared",
+        "complete": true,
+        "diagnostics": [],
+        "edges": [
+          {
+            "status": "present_in_both",
+            "from": "app",
+            "to": "wire-kit",
+            "kind": "normal",
+            "target": null,
+            "optional": false,
+            "basePackageIds": { "from": "opaque-b-app-50", "to": "opaque-b-wire-51" },
+            "headPackageIds": { "from": "opaque-h-app-60", "to": "opaque-h-wire-61" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "target-selection-mismatch",
+      "category": "unknown",
+      "notes": "Base and head observations target different triples, so comparison must be inconclusive with no static_tool evidence.",
+      "input": {
+        "base": {
+          "source": "tool",
+          "trusted": true,
+          "selection": {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": [],
+            "noDefaultFeatures": false,
+            "allFeatures": false
+          },
+          "metadata": {
+            "packages": [
+              { "id": "opaque-b-app-70", "name": "app", "version": "0.1.0" },
+              { "id": "opaque-b-dep-71", "name": "dep", "version": "0.1.0" }
+            ],
+            "workspace_members": ["opaque-b-app-70"],
+            "resolve": {
+              "nodes": [
+                {
+                  "id": "opaque-b-app-70",
+                  "deps": [
+                    {
+                      "name": "dep",
+                      "pkg": "opaque-b-dep-71",
+                      "dep_kinds": [{ "kind": null, "target": null }]
+                    }
+                  ]
+                },
+                { "id": "opaque-b-dep-71", "deps": [] }
+              ]
+            }
+          }
+        },
+        "head": {
+          "source": "tool",
+          "trusted": true,
+          "selection": {
+            "target": "aarch64-unknown-linux-gnu",
+            "features": [],
+            "noDefaultFeatures": false,
+            "allFeatures": false
+          },
+          "metadata": {
+            "packages": [
+              { "id": "opaque-h-app-70", "name": "app", "version": "0.1.0" },
+              { "id": "opaque-h-dep-71", "name": "dep", "version": "0.1.0" }
+            ],
+            "workspace_members": ["opaque-h-app-70"],
+            "resolve": {
+              "nodes": [
+                {
+                  "id": "opaque-h-app-70",
+                  "deps": [
+                    {
+                      "name": "dep",
+                      "pkg": "opaque-h-dep-71",
+                      "dep_kinds": [{ "kind": null, "target": null }]
+                    }
+                  ]
+                },
+                { "id": "opaque-h-dep-71", "deps": [] }
+              ]
+            }
+          }
+        },
+        "correspondence": [
+          {
+            "canonicalId": "app",
+            "basePackageId": "opaque-b-app-70",
+            "headPackageId": "opaque-h-app-70"
+          },
+          {
+            "canonicalId": "dep",
+            "basePackageId": "opaque-b-dep-71",
+            "headPackageId": "opaque-h-dep-71"
+          }
+        ]
+      },
+      "expected": {
+        "evidenceCeiling": "static_tool",
+        "evidenceLevel": null,
+        "status": "inconclusive",
+        "complete": true,
+        "diagnostics": [{ "code": "selection_mismatch", "field": "target" }],
+        "edges": []
+      }
+    },
+    {
+      "id": "missing-dep-kinds",
+      "category": "unknown",
+      "notes": "Head resolve node omits dep_kinds, so the comparison is incomplete and inconclusive with no static_tool evidence.",
+      "input": {
+        "base": {
+          "source": "tool",
+          "trusted": true,
+          "selection": {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": [],
+            "noDefaultFeatures": false,
+            "allFeatures": false
+          },
+          "metadata": {
+            "packages": [
+              { "id": "opaque-b-app-80", "name": "app", "version": "0.1.0" },
+              { "id": "opaque-b-dep-81", "name": "dep", "version": "0.1.0" }
+            ],
+            "workspace_members": ["opaque-b-app-80"],
+            "resolve": {
+              "nodes": [
+                {
+                  "id": "opaque-b-app-80",
+                  "deps": [
+                    {
+                      "name": "dep",
+                      "pkg": "opaque-b-dep-81",
+                      "dep_kinds": [{ "kind": null, "target": null }]
+                    }
+                  ]
+                },
+                { "id": "opaque-b-dep-81", "deps": [] }
+              ]
+            }
+          }
+        },
+        "head": {
+          "source": "tool",
+          "trusted": true,
+          "selection": {
+            "target": "x86_64-unknown-linux-gnu",
+            "features": [],
+            "noDefaultFeatures": false,
+            "allFeatures": false
+          },
+          "metadata": {
+            "packages": [
+              { "id": "opaque-h-app-80", "name": "app", "version": "0.1.0" },
+              { "id": "opaque-h-dep-81", "name": "dep", "version": "0.1.0" }
+            ],
+            "workspace_members": ["opaque-h-app-80"],
+            "resolve": {
+              "nodes": [
+                {
+                  "id": "opaque-h-app-80",
+                  "deps": [{ "name": "dep", "pkg": "opaque-h-dep-81" }]
+                },
+                { "id": "opaque-h-dep-81", "deps": [] }
+              ]
+            }
+          }
+        },
+        "correspondence": [
+          {
+            "canonicalId": "app",
+            "basePackageId": "opaque-b-app-80",
+            "headPackageId": "opaque-h-app-80"
+          },
+          {
+            "canonicalId": "dep",
+            "basePackageId": "opaque-b-dep-81",
+            "headPackageId": "opaque-h-dep-81"
+          }
+        ]
+      },
+      "expected": {
+        "evidenceCeiling": "static_tool",
+        "evidenceLevel": null,
+        "status": "inconclusive",
+        "complete": false,
+        "diagnostics": [
+          { "code": "missing_dep_kinds", "side": "head", "packageId": "opaque-h-app-80" }
+        ],
+        "edges": []
+      }
+    }
+  ]
+}
