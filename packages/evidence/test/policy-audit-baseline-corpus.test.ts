@@ -83,6 +83,15 @@ function loadCases(): Case[] {
 }
 
 describe('PolicyAudit baseline corpus v1', () => {
+  it('includes every corpus fixture in the evidence test cache inputs', () => {
+    const configuration = JSON.parse(
+      readFileSync(fileURLToPath(new URL('../../../turbo.json', import.meta.url)), 'utf8'),
+    ) as { tasks: { '@ctr/evidence#test': { inputs: string[] } } };
+    expect(configuration.tasks['@ctr/evidence#test'].inputs).toContain(
+      '$TURBO_ROOT$/fixtures/evaluation/policy-audit-baseline-v1/**',
+    );
+  });
+
   it('matches every independent attribution label and reports corpus scores', () => {
     const cases = loadCases();
     const actual: AttributedDiagnostic[] = [];
