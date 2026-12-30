@@ -117,6 +117,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/fixtures/evaluation/scale-architect-baseline-v1/corpus.json",
+        "$TURBO_ROOT$/fixtures/evaluation/supply-shield-baseline-v1/corpus.json",
         "$TURBO_ROOT$/fixtures/mock-pr.json",
         "$TURBO_ROOT$/docs/architecture/additive-router.md",
         "$TURBO_ROOT$/docs/architecture/idempotency-keys.md",
@@ -151,7 +152,8 @@
         "$TURBO_ROOT$/fixtures/evidence/**",
         "$TURBO_ROOT$/fixtures/evaluation/locale-guard-baseline-v1/**",
         "$TURBO_ROOT$/fixtures/evaluation/resilience-guard-baseline-v1/corpus.json",
-        "$TURBO_ROOT$/fixtures/evaluation/policy-audit-baseline-v1/**"
+"$TURBO_ROOT$/fixtures/evaluation/policy-audit-baseline-v1/**",
+        "$TURBO_ROOT$/fixtures/evaluation/test-pilot-baseline-v1/corpus.json"
       ],
       "env": [
         "EVIDENCE_SERVICE_TESTS_REQUIRED",

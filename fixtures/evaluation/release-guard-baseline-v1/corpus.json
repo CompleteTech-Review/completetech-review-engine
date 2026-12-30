@@ -1,0 +1,281 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "removed-by-subpath",
+      "input": {
+        "before": [
+          {
+            "packageName": "@fictional/widgets",
+            "entryPoint": ".",
+            "exports": [
+              {
+                "name": "Widget",
+                "namespace": "value"
+              }
+            ],
+            "unresolvedStar": false
+          },
+          {
+            "packageName": "@fictional/widgets",
+            "entryPoint": "./advanced",
+            "exports": [
+              {
+                "name": "Widget",
+                "namespace": "value"
+              },
+              {
+                "name": "Builder",
+                "namespace": "value"
+              }
+            ],
+            "unresolvedStar": false
+          }
+        ],
+        "after": [
+          {
+            "packageName": "@fictional/widgets",
+            "entryPoint": ".",
+            "exports": [
+              {
+                "name": "Widget",
+                "namespace": "value"
+              }
+            ],
+            "unresolvedStar": false
+          },
+          {
+            "packageName": "@fictional/widgets",
+            "entryPoint": "./advanced",
+            "exports": [],
+            "unresolvedStar": false
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "removed-export",
+          "packageName": "@fictional/widgets",
+          "entryPoint": "./advanced",
+          "name": "Builder",
+          "namespace": "value",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "removed-export",
+          "packageName": "@fictional/widgets",
+          "entryPoint": "./advanced",
+          "name": "Widget",
+          "namespace": "value",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "value-became-type-only",
+      "input": {
+        "before": [
+          {
+            "packageName": "@fictional/contracts",
+            "entryPoint": ".",
+            "exports": [
+              {
+                "name": "Request",
+                "namespace": "type"
+              },
+              {
+                "name": "Request",
+                "namespace": "value"
+              }
+            ],
+            "unresolvedStar": false
+          }
+        ],
+        "after": [
+          {
+            "packageName": "@fictional/contracts",
+            "entryPoint": ".",
+            "exports": [
+              {
+                "name": "Request",
+                "namespace": "type"
+              }
+            ],
+            "unresolvedStar": false
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "lost-value",
+          "packageName": "@fictional/contracts",
+          "entryPoint": ".",
+          "name": "Request",
+          "namespace": "value",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "stable-public-alias",
+      "input": {
+        "before": [
+          {
+            "packageName": "@fictional/aliases",
+            "entryPoint": ".",
+            "exports": [
+              {
+                "name": "publicName",
+                "namespace": "value"
+              }
+            ],
+            "unresolvedStar": false
+          }
+        ],
+        "after": [
+          {
+            "packageName": "@fictional/aliases",
+            "entryPoint": ".",
+            "exports": [
+              {
+                "name": "publicName",
+                "namespace": "value"
+              }
+            ],
+            "unresolvedStar": false
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "restored-export",
+      "input": {
+        "before": [
+          {
+            "packageName": "@fictional/restore",
+            "entryPoint": "./client",
+            "exports": [],
+            "unresolvedStar": false
+          }
+        ],
+        "after": [
+          {
+            "packageName": "@fictional/restore",
+            "entryPoint": "./client",
+            "exports": [
+              {
+                "name": "connect",
+                "namespace": "value"
+              }
+            ],
+            "unresolvedStar": false
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "unresolved-star-is-uncertain",
+      "input": {
+        "before": [
+          {
+            "packageName": "@fictional/plugins",
+            "entryPoint": ".",
+            "exports": [
+              {
+                "name": "knownOld",
+                "namespace": "value"
+              },
+              {
+                "name": "steady",
+                "namespace": "value"
+              }
+            ],
+            "unresolvedStar": true
+          }
+        ],
+        "after": [
+          {
+            "packageName": "@fictional/plugins",
+            "entryPoint": ".",
+            "exports": [
+              {
+                "name": "knownNew",
+                "namespace": "value"
+              },
+              {
+                "name": "steady",
+                "namespace": "value"
+              }
+            ],
+            "unresolvedStar": true
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "unresolved-star",
+          "packageName": "@fictional/plugins",
+          "entryPoint": ".",
+          "side": "after",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "unresolved-star",
+          "packageName": "@fictional/plugins",
+          "entryPoint": ".",
+          "side": "before",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "definite-removal-with-uncertainty",
+      "input": {
+        "before": [
+          {
+            "packageName": "@fictional/core",
+            "entryPoint": ".",
+            "exports": [
+              {
+                "name": "default",
+                "namespace": "value"
+              },
+              {
+                "name": "removed",
+                "namespace": "value"
+              }
+            ],
+            "unresolvedStar": false
+          }
+        ],
+        "after": [
+          {
+            "packageName": "@fictional/core",
+            "entryPoint": ".",
+            "exports": [],
+            "unresolvedStar": true
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "unresolved-star",
+          "packageName": "@fictional/core",
+          "entryPoint": ".",
+          "side": "after",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "removed-export",
+          "packageName": "@fictional/core",
+          "entryPoint": ".",
+          "name": "default",
+          "namespace": "value",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    }
+  ]
+}
