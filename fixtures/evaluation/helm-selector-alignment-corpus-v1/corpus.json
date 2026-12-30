@@ -1,0 +1,656 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-break-isolated-by-namespace",
+      "renderContext": {
+        "before": "stable-values",
+        "after": "stable-values"
+      },
+      "before": {
+        "renderRevision": "r1",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue"
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "green"
+              },
+              {
+                "documentIndex": 2,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "db",
+                "namespace": "team"
+              }
+            ]
+          }
+        ],
+        "observations": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "blue",
+            "selector": {
+              "matchLabels": {
+                "app": "api",
+                "tier": "backend"
+              }
+            },
+            "templateLabels": {
+              "app": "api",
+              "tier": "backend"
+            }
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "green",
+            "selector": {
+              "matchLabels": {
+                "app": "api"
+              }
+            },
+            "templateLabels": {
+              "app": "api"
+            }
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "db",
+            "namespace": "team",
+            "selector": {
+              "matchLabels": {
+                "app": "db",
+                "tier": "storage"
+              }
+            },
+            "templateLabels": {
+              "app": "db"
+            }
+          }
+        ]
+      },
+      "after": {
+        "renderRevision": "r2",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue"
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "green"
+              },
+              {
+                "documentIndex": 2,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "db",
+                "namespace": "team"
+              }
+            ]
+          }
+        ],
+        "observations": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "blue",
+            "selector": {
+              "matchLabels": {
+                "app": "api",
+                "tier": "backend"
+              }
+            },
+            "templateLabels": {
+              "app": "api"
+            }
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "green",
+            "selector": {
+              "matchLabels": {
+                "app": "api"
+              }
+            },
+            "templateLabels": {
+              "app": "api"
+            }
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "db",
+            "namespace": "team",
+            "selector": {
+              "matchLabels": {
+                "app": "db",
+                "tier": "storage"
+              }
+            },
+            "templateLabels": {
+              "app": "db"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "regressions": [
+          {
+            "code": "selector-template-mismatch",
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "blue",
+            "selectorKey": "tier",
+            "source": {
+              "templatePath": "templates/workloads.yaml",
+              "documentIndex": 0
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "unassessed": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "coordinated-selector-template-update",
+      "renderContext": {
+        "before": "stable-values",
+        "after": "stable-values"
+      },
+      "before": {
+        "renderRevision": "r1",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "worker",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "observations": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "worker",
+            "namespace": "blue",
+            "selector": {
+              "matchLabels": {
+                "app": "worker"
+              }
+            },
+            "templateLabels": {
+              "app": "worker"
+            }
+          }
+        ]
+      },
+      "after": {
+        "renderRevision": "r2",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "worker",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "observations": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "worker",
+            "namespace": "blue",
+            "selector": {
+              "matchLabels": {
+                "component": "worker"
+              }
+            },
+            "templateLabels": {
+              "component": "worker"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "regressions": [],
+        "unassessed": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "repaired-rollout",
+      "renderContext": {
+        "before": "stable-values",
+        "after": "stable-values"
+      },
+      "before": {
+        "renderRevision": "r1",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue"
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "db",
+                "namespace": "team"
+              }
+            ]
+          }
+        ],
+        "observations": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "blue",
+            "selector": {
+              "matchLabels": {
+                "app": "api",
+                "tier": "backend"
+              }
+            },
+            "templateLabels": {
+              "app": "api"
+            }
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "db",
+            "namespace": "team",
+            "selector": {
+              "matchLabels": {
+                "app": "db",
+                "tier": "storage"
+              }
+            },
+            "templateLabels": {
+              "app": "db"
+            }
+          }
+        ]
+      },
+      "after": {
+        "renderRevision": "r2",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue"
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "db",
+                "namespace": "team"
+              }
+            ]
+          }
+        ],
+        "observations": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "blue",
+            "selector": {
+              "matchLabels": {
+                "app": "api",
+                "tier": "backend"
+              }
+            },
+            "templateLabels": {
+              "app": "api",
+              "tier": "backend"
+            }
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "db",
+            "namespace": "team",
+            "selector": {
+              "matchLabels": {
+                "app": "db",
+                "tier": "storage"
+              }
+            },
+            "templateLabels": {
+              "app": "db"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "regressions": [],
+        "unassessed": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unsupported-selector-expression",
+      "renderContext": {
+        "before": "stable-values",
+        "after": "stable-values"
+      },
+      "before": {
+        "renderRevision": "r1",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "search",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "observations": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "search",
+            "namespace": "blue",
+            "selector": {
+              "matchLabels": {
+                "app": "search"
+              }
+            },
+            "templateLabels": {
+              "app": "search"
+            }
+          }
+        ]
+      },
+      "after": {
+        "renderRevision": "r2",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "search",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "observations": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "search",
+            "namespace": "blue",
+            "selector": {
+              "matchLabels": {
+                "app": "search"
+              },
+              "matchExpressions": [
+                {
+                  "key": "tier",
+                  "operator": "In",
+                  "values": ["api"]
+                }
+              ]
+            },
+            "templateLabels": {
+              "app": "search"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "regressions": [],
+        "unassessed": [
+          {
+            "code": "unsupported-selector-expression",
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "search",
+            "namespace": "blue",
+            "source": {
+              "templatePath": "templates/workloads.yaml",
+              "documentIndex": 0
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "missing-render-observation-data",
+      "renderContext": {
+        "before": "stable-values",
+        "after": "stable-values"
+      },
+      "before": {
+        "renderRevision": "r1",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "observations": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "queue",
+            "namespace": "blue",
+            "selector": {
+              "matchLabels": {
+                "app": "queue"
+              }
+            },
+            "templateLabels": {
+              "app": "queue"
+            }
+          }
+        ]
+      },
+      "after": {
+        "renderRevision": "r2",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "observations": []
+      },
+      "expected": {
+        "regressions": [],
+        "unassessed": [
+          {
+            "code": "render-data-unavailable",
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "queue",
+            "namespace": "blue",
+            "source": {
+              "templatePath": "templates/workloads.yaml",
+              "documentIndex": 0
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "incomplete-render-is-unavailable",
+      "renderContext": {
+        "before": "stable-values",
+        "after": "stable-values"
+      },
+      "before": {
+        "renderRevision": "r1",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "observations": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "blue",
+            "selector": {
+              "matchLabels": {
+                "app": "api"
+              }
+            },
+            "templateLabels": {
+              "app": "api"
+            }
+          }
+        ]
+      },
+      "after": {
+        "renderRevision": "r2",
+        "completeness": "incomplete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "observations": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "blue",
+            "selector": {
+              "matchLabels": {
+                "app": "api"
+              }
+            },
+            "templateLabels": {}
+          }
+        ]
+      },
+      "expected": {
+        "regressions": [],
+        "unassessed": [],
+        "diagnostics": [
+          {
+            "code": "render-unavailable",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    }
+  ]
+}
