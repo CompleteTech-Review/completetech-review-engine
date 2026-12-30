@@ -122,7 +122,7 @@ export function createModelNodeDispatcher(options: Options) {
       if (active.has(nodeId) || terminal.has(nodeId)) throw new Error('node_claimed');
       active.add(nodeId);
       try {
-        const { router } = input;
+        const { router, finish } = input;
         const result = await dispatchWorkflowNode({
           nodeId,
           document: input.document,
@@ -132,6 +132,7 @@ export function createModelNodeDispatcher(options: Options) {
           outputs: input.outputs,
           copyOutput: (value) => input.copyOutput(value),
           ...(router ? { router } : {}),
+          ...(finish !== undefined ? { finish } : {}),
           handlers: withOverrides(input.handlers, {
             context_transform: ({ node }) => {
               if (signal?.aborted) throw new Error('cancelled');
