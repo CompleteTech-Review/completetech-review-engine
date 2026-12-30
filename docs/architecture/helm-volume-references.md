@@ -51,7 +51,8 @@ Supported volume source keys are `configMap`, `csi`, `downwardAPI`, `emptyDir`,
   container, 256 StatefulSet claim templates, 10,000 findings, and 10,000
   diagnostics). Exceeding top-level input limits throws; exceeding per-pod
   traversal limits emits `traversal-limit-exceeded` and suppresses definite misses
-  for that scope.
+  for that scope. Exceeding either output limit throws `resource limit` instead
+  of returning a truncated list.
 - **Evidence ceiling:** all findings and diagnostics are capped at `static_tool`.
   Arbitrary caller fields (such as container env values or raw manifest bodies)
   are not copied into the output.

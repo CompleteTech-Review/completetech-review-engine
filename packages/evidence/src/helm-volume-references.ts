@@ -270,14 +270,12 @@ export function validateHelmVolumeReferences(input: {
   const diagnostics: HelmVolumeReferenceDiagnostic[] = [];
 
   const pushDiagnostic = (diagnostic: HelmVolumeReferenceDiagnostic) => {
-    if (diagnostics.length < HELM_VOLUME_LIMITS.maxDiagnostics) {
-      diagnostics.push(diagnostic);
-    }
+    if (diagnostics.length >= HELM_VOLUME_LIMITS.maxDiagnostics) throw new Error('resource limit');
+    diagnostics.push(diagnostic);
   };
   const pushFinding = (finding: HelmVolumeReferenceFinding) => {
-    if (findings.length < HELM_VOLUME_LIMITS.maxFindings) {
-      findings.push(finding);
-    }
+    if (findings.length >= HELM_VOLUME_LIMITS.maxFindings) throw new Error('resource limit');
+    findings.push(finding);
   };
 
   for (const template of input.templates) {

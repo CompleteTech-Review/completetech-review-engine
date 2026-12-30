@@ -574,6 +574,27 @@ describe('Helm volume reference validation', () => {
     expect(overMounts.diagnostics[0]?.code).toBe('traversal-limit-exceeded');
   });
 
+  it('throws on finding or diagnostic overflow while accepting the exact limits', () => {
+    for (const kind of ['finding', 'diagnostic'] as const) {
+      const mount = kind === 'finding' ? { name: 'missing' } : null;
+      const containers = Array.from({ length: 40 }, () => ({
+        volumeMounts: Array(250).fill(mount),
+      }));
+      const templates = [
+        {
+          path: 'templates/bounds.yaml',
+          documents: [deployment('bounded', { containers })],
+        },
+      ];
+      const result = validate(templates);
+      expect(kind === 'finding' ? result.findings : result.diagnostics).toHaveLength(10000);
+      templates[0]!.documents.push(
+        deployment('overflow', { containers: [{ volumeMounts: [mount] }] }),
+      );
+      expect(() => validate(templates)).toThrow('resource limit');
+    }
+  });
+
   it('rejects invalid chart metadata, template paths, and duplicate template paths', () => {
     expect(() =>
       validateHelmVolumeReferences({
