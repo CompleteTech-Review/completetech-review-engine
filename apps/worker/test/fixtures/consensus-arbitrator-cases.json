@@ -1,0 +1,60 @@
+[
+  {
+    "name": "reproduced blocker survives contrary majority",
+    "votes": ["agree", "agree", "disagree"],
+    "verifier": "valid",
+    "consensus": "accepted",
+    "arbitration": "veto",
+    "reason": "reproduced_blocker",
+    "dissenters": ["reviewer-c"],
+    "evidenceRefs": [
+      "fixture:finding",
+      "fixture:verifier",
+      "fixture:vote-a",
+      "fixture:vote-b",
+      "fixture:vote-c"
+    ]
+  },
+  {
+    "name": "abstention does not count as agreement",
+    "votes": ["agree", "abstain", "disagree"],
+    "verifier": "valid",
+    "consensus": "unresolved",
+    "arbitration": "veto",
+    "reason": "reproduced_blocker",
+    "dissenters": ["reviewer-c"],
+    "evidenceRefs": [
+      "fixture:finding",
+      "fixture:verifier",
+      "fixture:vote-a",
+      "fixture:vote-b",
+      "fixture:vote-c"
+    ]
+  },
+  {
+    "name": "dissent without independent verifier",
+    "votes": ["agree", "agree", "disagree"],
+    "verifier": "missing",
+    "consensus": "accepted",
+    "arbitration": "human_review",
+    "reason": "verifier_evidence_missing",
+    "dissenters": ["reviewer-c"],
+    "evidenceRefs": ["fixture:finding", "fixture:vote-a", "fixture:vote-b", "fixture:vote-c"]
+  },
+  {
+    "name": "valid dispute has corroborating evidence",
+    "votes": ["disagree", "agree", "agree"],
+    "verifier": "valid",
+    "consensus": "accepted",
+    "arbitration": "veto",
+    "reason": "reproduced_blocker",
+    "dissenters": ["reviewer-a"],
+    "evidenceRefs": [
+      "fixture:finding",
+      "fixture:verifier",
+      "fixture:vote-a",
+      "fixture:vote-b",
+      "fixture:vote-c"
+    ]
+  }
+]
