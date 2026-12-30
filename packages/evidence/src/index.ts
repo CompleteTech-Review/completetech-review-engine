@@ -103,6 +103,14 @@ export {
   type AuthorizedRequirementTraceTarget,
 } from './requirement-trace-links.js';
 export {
+  correlateGherkinOutlineTrace,
+  GHERKIN_OUTLINE_TRACE_VERSION,
+  type GherkinOutlineExampleRow,
+  type GherkinOutlineExamplesBlock,
+  type GherkinScenarioOutline,
+  type GherkinOutlineTraceRowLocation,
+} from './gherkin-outline-trace.js';
+export {
   assessArchUnitEvidence,
   type ArchUnitSnapshot,
   type ArchUnitAssessment,

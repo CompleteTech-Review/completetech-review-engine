@@ -144,6 +144,16 @@ class WorkflowPathClosureTests(unittest.TestCase):
             {"schemas/**"},
         )
 
+    def test_queue_reference_allows_a_bounded_localstack_pull_window(self) -> None:
+        doc = yaml.safe_load((ROOT / ".github/workflows/queue-reference.yml").read_text("utf-8"))
+        step = next(
+            step
+            for step in doc["jobs"]["reference"]["steps"]
+            if step.get("name") == "Install dependencies, build and start LocalStack"
+        )
+        run = step["run"]
+        self.assertIn("timeout 300s docker pull localstack/localstack:4.2.0", run)
+
     def test_negative_control_detects_missing_transitive_workspace_dependency(self) -> None:
         dirs = dict(self.dirs)
         manifests = {k: dict(v) for k, v in self.manifests.items()}
