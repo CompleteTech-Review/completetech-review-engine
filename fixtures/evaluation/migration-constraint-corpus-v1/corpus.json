@@ -1,0 +1,416 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "added-composite",
+      "description": "A retained account table gains a tenant and external identifier key.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "accounts"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "accounts",
+            "name": "uq_email",
+            "columns": ["email"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "accounts"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "accounts",
+            "name": "uq_tenant_external",
+            "columns": ["tenant_id", "external_id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/020_accounts.sql",
+          "line": 18
+        }
+      ],
+      "labels": {
+        "additions": [
+          {
+            "schema": "app",
+            "table": "accounts",
+            "columns": ["external_id", "tenant_id"]
+          }
+        ],
+        "uncertain": false,
+        "sourceAttribution": [
+          {
+            "path": "migrations/020_accounts.sql",
+            "line": 18
+          }
+        ]
+      }
+    },
+    {
+      "id": "reordered-columns",
+      "description": "The same composite membership is listed in a different column order.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "memberships"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "memberships",
+            "name": "uq_tenant_member",
+            "columns": ["tenant_id", "member_id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "memberships"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "memberships",
+            "name": "uq_member_tenant",
+            "columns": ["member_id", "tenant_id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/021_memberships.sql",
+          "line": 9
+        }
+      ],
+      "labels": {
+        "additions": [],
+        "uncertain": false,
+        "sourceAttribution": [
+          {
+            "path": "migrations/021_memberships.sql",
+            "line": 9
+          }
+        ]
+      }
+    },
+    {
+      "id": "renamed-constraint",
+      "description": "Only the constraint name changes; table and column membership stay the same.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "devices"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "devices",
+            "name": "devices_serial_uq",
+            "columns": ["serial"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "devices"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "devices",
+            "name": "uq_device_serial_v2",
+            "columns": ["serial"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/022_devices.sql",
+          "line": 14
+        }
+      ],
+      "labels": {
+        "additions": [],
+        "uncertain": false,
+        "sourceAttribution": [
+          {
+            "path": "migrations/022_devices.sql",
+            "line": 14
+          }
+        ]
+      }
+    },
+    {
+      "id": "same-table-name-other-schema",
+      "description": "A retained table named records in another schema gains a key; the app.records key is unchanged.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "records"
+          },
+          {
+            "schema": "archive",
+            "table": "records"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "records",
+            "name": "app_records_id_uq",
+            "columns": ["id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "records"
+          },
+          {
+            "schema": "archive",
+            "table": "records"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "records",
+            "name": "app_records_id_uq",
+            "columns": ["id"]
+          },
+          {
+            "schema": "archive",
+            "table": "records",
+            "name": "archive_records_ref_uq",
+            "columns": ["source_ref"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/023_archive.sql",
+          "line": 27
+        }
+      ],
+      "labels": {
+        "additions": [
+          {
+            "schema": "archive",
+            "table": "records",
+            "columns": ["source_ref"]
+          }
+        ],
+        "uncertain": false,
+        "sourceAttribution": [
+          {
+            "path": "migrations/023_archive.sql",
+            "line": 27
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-migration-final-state",
+      "description": "The final corrected snapshot retains only the original key after an intermediate draft was removed.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "invoices"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "invoices",
+            "name": "uq_invoice_number",
+            "columns": ["invoice_number"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "invoices"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "invoices",
+            "name": "invoice_number_unique",
+            "columns": ["invoice_number"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/024_correct_invoice_key.sql",
+          "line": 31
+        }
+      ],
+      "labels": {
+        "additions": [],
+        "uncertain": false,
+        "sourceAttribution": [
+          {
+            "path": "migrations/024_correct_invoice_key.sql",
+            "line": 31
+          }
+        ]
+      }
+    },
+    {
+      "id": "unsupported-expression-with-genuine-addition",
+      "description": "An expression key is unsupported on profiles while a regular composite key is added on accounts.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "accounts"
+          },
+          {
+            "schema": "app",
+            "table": "profiles"
+          }
+        ],
+        "constraints": []
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "accounts"
+          },
+          {
+            "schema": "app",
+            "table": "profiles"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "profiles",
+            "name": "uq_lower_handle",
+            "columns": ["handle"],
+            "expressions": ["lower(handle)"]
+          },
+          {
+            "schema": "app",
+            "table": "accounts",
+            "name": "uq_tenant_external",
+            "columns": ["tenant_id", "external_id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/025_profile_account_keys.sql",
+          "line": 22
+        }
+      ],
+      "labels": {
+        "additions": [
+          {
+            "schema": "app",
+            "table": "accounts",
+            "columns": ["external_id", "tenant_id"]
+          }
+        ],
+        "uncertain": false,
+        "sourceAttribution": [
+          {
+            "path": "migrations/025_profile_account_keys.sql",
+            "line": 22
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-inventory-with-genuine-addition",
+      "description": "A visible candidate addition is withheld because the before inventory is incomplete.",
+      "before": {
+        "complete": false,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "accounts"
+          }
+        ],
+        "constraints": []
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "app",
+            "table": "accounts"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "accounts",
+            "name": "uq_tenant_external",
+            "columns": ["tenant_id", "external_id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/026_incomplete_account_scan.sql",
+          "line": 11
+        }
+      ],
+      "labels": {
+        "additions": [],
+        "uncertain": true,
+        "sourceAttribution": [
+          {
+            "path": "migrations/026_incomplete_account_scan.sql",
+            "line": 11
+          }
+        ]
+      }
+    }
+  ]
+}

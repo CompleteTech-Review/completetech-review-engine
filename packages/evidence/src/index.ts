@@ -54,6 +54,12 @@ export {
   type NormalizedToolJson,
   type NormalizedJsonResult,
 } from './json-normalizer.js';
+export {
+  compareEslintCleanCodeDelta,
+  type EslintLineCorrespondence,
+  type EslintCleanCodeDeltaInput,
+  type EslintCleanCodeDelta,
+} from './eslint-clean-code-delta.js';
 
 export {
   projectWorkflowArtifactMetadata,

@@ -1,0 +1,280 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "doc-link-change-corpus-v1",
+  "agentId": "docsmith",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline paired inventories for extracted relative documentation links. Network checks are excluded; anchor inventories may be unavailable.",
+  "cases": [
+    {
+      "id": "new-broken-relative-link",
+      "description": "A newly introduced relative link points to a file absent from the head inventory.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": []
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "new-target",
+            "sourcePath": "docs/index.md",
+            "line": 8,
+            "destination": "guide/missing.md"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "new-broken-relative-link",
+          "status": "new",
+          "code": "missing-file",
+          "occurrenceId": "new-target",
+          "sourcePath": "docs/index.md",
+          "line": 8
+        }
+      ]
+    },
+    {
+      "id": "pre-existing-error-moved",
+      "description": "An existing missing-file error moves to another line and remains pre-existing by occurrence identity.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "legacy-target",
+            "sourcePath": "docs/index.md",
+            "line": 3,
+            "destination": "old-page.md"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "legacy-target",
+            "sourcePath": "docs/index.md",
+            "line": 17,
+            "destination": "old-page.md"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "pre-existing-error-moved",
+          "status": "pre-existing",
+          "code": "missing-file",
+          "occurrenceId": "legacy-target",
+          "sourcePath": "docs/index.md",
+          "line": 17
+        }
+      ]
+    },
+    {
+      "id": "removed-anchor-two-fragments",
+      "description": "Two occurrences target one file with different fragments; one removed anchor is reported at its head location.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/guide.md",
+            "anchors": ["setup", "faq"]
+          },
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "setup-link",
+            "sourcePath": "docs/index.md",
+            "line": 2,
+            "destination": "guide.md#setup"
+          },
+          {
+            "occurrenceId": "faq-link",
+            "sourcePath": "docs/index.md",
+            "line": 3,
+            "destination": "guide.md#faq"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/guide.md",
+            "anchors": ["setup"]
+          },
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "setup-link",
+            "sourcePath": "docs/index.md",
+            "line": 11,
+            "destination": "guide.md#setup"
+          },
+          {
+            "occurrenceId": "faq-link",
+            "sourcePath": "docs/index.md",
+            "line": 12,
+            "destination": "guide.md#faq"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "removed-anchor-two-fragments",
+          "status": "new",
+          "code": "missing-anchor",
+          "occurrenceId": "faq-link",
+          "sourcePath": "docs/index.md",
+          "line": 12
+        }
+      ]
+    },
+    {
+      "id": "corrected-link",
+      "description": "A broken relative link is corrected in the head and produces no current diagnostic.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "fixed-target",
+            "sourcePath": "docs/index.md",
+            "line": 5,
+            "destination": "absent.md"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          },
+          {
+            "path": "docs/current.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "fixed-target",
+            "sourcePath": "docs/index.md",
+            "line": 6,
+            "destination": "current.md"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "unknown-anchor-inventories",
+      "description": "Missing anchor data remains unavailable, including when a formerly unknown inventory appears empty in the head.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/unknown.md"
+          },
+          {
+            "path": "docs/known.md"
+          },
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "still-unknown",
+            "sourcePath": "docs/index.md",
+            "line": 4,
+            "destination": "unknown.md#intro"
+          },
+          {
+            "occurrenceId": "newly-known",
+            "sourcePath": "docs/index.md",
+            "line": 5,
+            "destination": "known.md#removed"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/unknown.md"
+          },
+          {
+            "path": "docs/known.md",
+            "anchors": []
+          },
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "still-unknown",
+            "sourcePath": "docs/index.md",
+            "line": 14,
+            "destination": "unknown.md#intro"
+          },
+          {
+            "occurrenceId": "newly-known",
+            "sourcePath": "docs/index.md",
+            "line": 15,
+            "destination": "known.md#removed"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "unknown-anchor-inventories",
+          "status": "inconclusive",
+          "code": "unknown-anchors",
+          "occurrenceId": "still-unknown",
+          "sourcePath": "docs/index.md",
+          "line": 14
+        },
+        {
+          "caseId": "unknown-anchor-inventories",
+          "status": "inconclusive",
+          "code": "missing-anchor",
+          "occurrenceId": "newly-known",
+          "sourcePath": "docs/index.md",
+          "line": 15
+        }
+      ]
+    }
+  ]
+}
