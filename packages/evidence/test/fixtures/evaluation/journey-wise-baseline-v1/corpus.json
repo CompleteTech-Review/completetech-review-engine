@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "checkout-contract-break",
+      "description": "Checkout requires a new field and changes an existing field type; profile has a same-named stable field.",
+      "before": {
+        "complete": true,
+        "events": [
+          {
+            "name": "checkout_submitted",
+            "properties": [
+              { "name": "amount", "type": "number", "required": true },
+              { "name": "currency", "type": "string", "required": false }
+            ]
+          },
+          {
+            "name": "profile_saved",
+            "properties": [{ "name": "currency", "type": "string", "required": true }]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "events": [
+          {
+            "name": "checkout_submitted",
+            "properties": [
+              { "name": "amount", "type": "number", "required": true },
+              { "name": "currency", "type": "string", "required": true },
+              { "name": "cart_id", "type": "string", "required": true }
+            ]
+          },
+          {
+            "name": "profile_saved",
+            "properties": [{ "name": "currency", "type": "string", "required": true }]
+          }
+        ]
+      },
+      "expected": [
+        { "code": "new-required-property", "event": "checkout_submitted", "property": "cart_id" },
+        { "code": "new-required-property", "event": "checkout_submitted", "property": "currency" }
+      ]
+    },
+    {
+      "id": "signup-property-type-break",
+      "description": "Signup changes the declared type of its stable user identifier.",
+      "before": {
+        "complete": true,
+        "events": [
+          {
+            "name": "signup_completed",
+            "properties": [{ "name": "user_id", "type": "string", "required": true }]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "events": [
+          {
+            "name": "signup_completed",
+            "properties": [{ "name": "user_id", "type": "number", "required": true }]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "changed-property-type",
+          "event": "signup_completed",
+          "property": "user_id",
+          "beforeType": "string",
+          "afterType": "number"
+        }
+      ]
+    },
+    {
+      "id": "unchanged-control",
+      "description": "Stable declarations with reordered properties and an optional addition.",
+      "before": {
+        "complete": true,
+        "events": [
+          {
+            "name": "screen_viewed",
+            "properties": [
+              { "name": "screen", "type": "string", "required": true },
+              { "name": "source", "type": "string", "required": false }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "events": [
+          {
+            "name": "screen_viewed",
+            "properties": [
+              { "name": "source", "type": "string", "required": false },
+              { "name": "screen", "type": "string", "required": true },
+              { "name": "locale", "type": "string", "required": false }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "checkout-corrected-follow-up",
+      "description": "Follow-up keeps checkout declarations compatible by making the added cart identifier optional.",
+      "before": {
+        "complete": true,
+        "events": [
+          {
+            "name": "checkout_submitted",
+            "properties": [
+              { "name": "amount", "type": "number", "required": true },
+              { "name": "currency", "type": "string", "required": false }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "events": [
+          {
+            "name": "checkout_submitted",
+            "properties": [
+              { "name": "amount", "type": "number", "required": true },
+              { "name": "currency", "type": "string", "required": false },
+              { "name": "cart_id", "type": "string", "required": false }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
