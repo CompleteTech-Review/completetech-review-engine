@@ -1,0 +1,248 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-whole-success-response-loss",
+      "classification": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": { "200": { "description": "OK" }, "206": { "description": "Partial" } }
+            },
+            "post": { "responses": { "201": { "description": "Created" } } }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": { "responses": { "206": { "description": "Partial" } } },
+            "post": { "responses": { "201": { "description": "Created" } } }
+          }
+        }
+      },
+      "expected": {
+        "responses": [
+          {
+            "code": "removed-success-response",
+            "path": "/orders",
+            "method": "get",
+            "status": "200",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "media": [],
+        "headers": []
+      }
+    },
+    {
+      "id": "seeded-nested-media-and-one-method-header-loss",
+      "classification": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": { "application/json": {}, "text/csv": {} },
+                  "headers": {
+                    "X-Request-Id": { "schema": { "type": "string" } },
+                    "ETag": { "schema": { "type": "string" } }
+                  }
+                }
+              }
+            },
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": { "application/json": {} },
+                  "headers": { "X-Request-Id": { "schema": { "type": "string" } } }
+                }
+              }
+            },
+            "put": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": { "application/json": {} },
+                  "headers": { "X-Request-Id": { "schema": { "type": "string" } } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": { "application/json": {} },
+                  "headers": {
+                    "x-request-id": { "schema": { "type": "string" } },
+                    "etag": { "schema": { "type": "string" } }
+                  }
+                }
+              }
+            },
+            "post": {
+              "responses": {
+                "200": { "description": "OK", "content": { "application/json": {} }, "headers": {} }
+              }
+            },
+            "put": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": { "application/json": {} },
+                  "headers": { "X-Request-Id": { "schema": { "type": "string" } } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "responses": [],
+        "media": [
+          {
+            "code": "removed-response-media-type",
+            "path": "/reports",
+            "method": "get",
+            "status": "200",
+            "mediaType": "text/csv",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "headers": [
+          {
+            "code": "removed-response-header",
+            "path": "/reports",
+            "method": "post",
+            "status": "200",
+            "header": "x-request-id",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-restored-contract",
+      "classification": "corrected",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/health": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": { "application/json": {} },
+                  "headers": { "X-Status": { "schema": { "type": "string" } } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/health": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": { "application/json": {} },
+                  "headers": { "x-status": { "schema": { "type": "string" } } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": { "responses": [], "media": [], "headers": [] }
+    },
+    {
+      "id": "clean-additive-contract",
+      "classification": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": { "application/json": {} },
+                  "headers": { "X-Request-Id": { "schema": { "type": "string" } } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": { "application/json": {}, "application/xml": {} },
+                  "headers": {
+                    "x-request-id": { "schema": { "type": "string" } },
+                    "X-Rate-Limit": { "schema": { "type": "integer" } }
+                  }
+                },
+                "201": { "description": "Created" }
+              }
+            }
+          }
+        }
+      },
+      "expected": { "responses": [], "media": [], "headers": [] }
+    },
+    {
+      "id": "unknown-unresolved-response-reference",
+      "classification": "unknown",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "content": { "application/json": {} },
+                  "headers": { "X-Request-Id": { "schema": { "type": "string" } } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": { "get": { "responses": { "200": { "$ref": "#/components/responses/Ok" } } } }
+        }
+      },
+      "expected": {
+        "responses": [{ "code": "inconclusive" }],
+        "media": [{ "code": "inconclusive" }],
+        "headers": [{ "code": "inconclusive" }]
+      }
+    }
+  ]
+}
