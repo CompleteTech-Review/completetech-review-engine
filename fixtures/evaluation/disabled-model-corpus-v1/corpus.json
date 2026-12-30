@@ -1,0 +1,379 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "disabled-model-corpus-v1",
+  "agentId": "datasteward",
+  "validatorVersion": "1.0.0",
+  "scope": "Synthetic normalized dbt model inventories replayed offline through compareDbtDisabledModels. Does not run dbt, access a warehouse, evaluate Jinja or alter release thresholds.",
+  "cases": [
+    {
+      "id": "upstream-disabled-with-dependents",
+      "kind": "determinate",
+      "description": "Newly disabled upstream model with two direct enabled dependents, one transitive enabled dependent (not direct) and one already-disabled dependent.",
+      "base": {
+        "project_id": "project.analytics",
+        "target_id": "target.prod",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.stg_orders",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": [] }
+          },
+          {
+            "unique_id": "model.analytics.fct_revenue",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": ["model.analytics.stg_orders"] }
+          },
+          {
+            "unique_id": "model.analytics.int_orders",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": ["model.analytics.stg_orders"] }
+          },
+          {
+            "unique_id": "model.analytics.mart_orders",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": ["model.analytics.int_orders"] }
+          },
+          {
+            "unique_id": "model.analytics.tmp_orders_off",
+            "resource_type": "model",
+            "enabled": false,
+            "depends_on": { "nodes": ["model.analytics.stg_orders"] }
+          }
+        ]
+      },
+      "head": {
+        "project_id": "project.analytics",
+        "target_id": "target.prod",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.stg_orders",
+            "resource_type": "model",
+            "enabled": false,
+            "depends_on": { "nodes": [] }
+          },
+          {
+            "unique_id": "model.analytics.int_orders",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": ["model.analytics.stg_orders"] }
+          },
+          {
+            "unique_id": "model.analytics.fct_revenue",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": ["model.analytics.stg_orders"] }
+          },
+          {
+            "unique_id": "model.analytics.mart_orders",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": ["model.analytics.int_orders"] }
+          },
+          {
+            "unique_id": "model.analytics.tmp_orders_off",
+            "resource_type": "model",
+            "enabled": false,
+            "depends_on": { "nodes": ["model.analytics.stg_orders"] }
+          }
+        ]
+      },
+      "expected": {
+        "evidenceLevel": "model_inferred",
+        "disabledModels": [
+          {
+            "model_id": "model.analytics.stg_orders",
+            "dependent_model_ids": ["model.analytics.fct_revenue", "model.analytics.int_orders"],
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "missingModelIds": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "newly-disabled-dependent",
+      "kind": "determinate",
+      "description": "Upstream model and its direct dependent are both newly disabled; downstream enabled model is reported only on its direct parent without transitive propagation.",
+      "base": {
+        "project_id": "project.analytics",
+        "target_id": "target.prod",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.stg_customers",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": [] }
+          },
+          {
+            "unique_id": "model.analytics.dim_customers",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": ["model.analytics.stg_customers"] }
+          },
+          {
+            "unique_id": "model.analytics.mart_customers",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": ["model.analytics.dim_customers"] }
+          }
+        ]
+      },
+      "head": {
+        "project_id": "project.analytics",
+        "target_id": "target.prod",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.stg_customers",
+            "resource_type": "model",
+            "enabled": false,
+            "depends_on": { "nodes": [] }
+          },
+          {
+            "unique_id": "model.analytics.dim_customers",
+            "resource_type": "model",
+            "enabled": false,
+            "depends_on": { "nodes": ["model.analytics.stg_customers"] }
+          },
+          {
+            "unique_id": "model.analytics.mart_customers",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": ["model.analytics.dim_customers"] }
+          }
+        ]
+      },
+      "expected": {
+        "evidenceLevel": "model_inferred",
+        "disabledModels": [
+          {
+            "model_id": "model.analytics.dim_customers",
+            "dependent_model_ids": ["model.analytics.mart_customers"],
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "model_id": "model.analytics.stg_customers",
+            "dependent_model_ids": [],
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "missingModelIds": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "missing-head-record",
+      "kind": "determinate",
+      "description": "Model absent from head inventory is listed under missingModelIds and is not reported as explicitly disabled.",
+      "base": {
+        "project_id": "project.analytics",
+        "target_id": "target.prod",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.stg_events",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": [] }
+          },
+          {
+            "unique_id": "model.analytics.fct_events",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": ["model.analytics.stg_events"] }
+          }
+        ]
+      },
+      "head": {
+        "project_id": "project.analytics",
+        "target_id": "target.prod",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.fct_events",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": ["model.analytics.stg_events"] }
+          }
+        ]
+      },
+      "expected": {
+        "evidenceLevel": "model_inferred",
+        "disabledModels": [],
+        "missingModelIds": ["model.analytics.stg_events"],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "already-disabled-control",
+      "kind": "determinate",
+      "description": "Model already disabled in base and still disabled in head is a clean control and produces no new disablement or missing record.",
+      "base": {
+        "project_id": "project.analytics",
+        "target_id": "target.prod",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.stg_legacy_invoices",
+            "resource_type": "model",
+            "enabled": false,
+            "depends_on": { "nodes": [] }
+          },
+          {
+            "unique_id": "model.analytics.fct_legacy_invoices",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": ["model.analytics.stg_legacy_invoices"] }
+          }
+        ]
+      },
+      "head": {
+        "project_id": "project.analytics",
+        "target_id": "target.prod",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.stg_legacy_invoices",
+            "resource_type": "model",
+            "enabled": false,
+            "depends_on": { "nodes": [] }
+          },
+          {
+            "unique_id": "model.analytics.fct_legacy_invoices",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": ["model.analytics.stg_legacy_invoices"] }
+          }
+        ]
+      },
+      "expected": {
+        "evidenceLevel": "model_inferred",
+        "disabledModels": [],
+        "missingModelIds": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "incomplete-dependency-metadata",
+      "kind": "unknown",
+      "description": "One head model omits depends_on metadata, so dependent impact reporting is incomplete and reported as unknown rather than assuming a complete dependent list.",
+      "base": {
+        "project_id": "project.analytics",
+        "target_id": "target.prod",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.stg_payments",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": [] }
+          },
+          {
+            "unique_id": "model.analytics.fct_payments",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": ["model.analytics.stg_payments"] }
+          },
+          {
+            "unique_id": "model.analytics.rpt_payments",
+            "resource_type": "model",
+            "enabled": true
+          }
+        ]
+      },
+      "head": {
+        "project_id": "project.analytics",
+        "target_id": "target.prod",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.stg_payments",
+            "resource_type": "model",
+            "enabled": false,
+            "depends_on": { "nodes": [] }
+          },
+          {
+            "unique_id": "model.analytics.fct_payments",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": ["model.analytics.stg_payments"] }
+          },
+          {
+            "unique_id": "model.analytics.rpt_payments",
+            "resource_type": "model",
+            "enabled": true
+          }
+        ]
+      },
+      "expected": {
+        "evidenceLevel": "model_inferred",
+        "disabledModels": [
+          {
+            "model_id": "model.analytics.stg_payments",
+            "dependent_model_ids": [],
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "missingModelIds": [],
+        "diagnostics": [{ "code": "incomplete-dependency-data" }]
+      }
+    },
+    {
+      "id": "mismatched-project-context",
+      "kind": "rejected",
+      "description": "Inventories with different project_id values must be rejected.",
+      "base": {
+        "project_id": "project.analytics",
+        "target_id": "target.prod",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.stg_orders",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": [] }
+          }
+        ]
+      },
+      "head": {
+        "project_id": "project.billing",
+        "target_id": "target.prod",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.stg_orders",
+            "resource_type": "model",
+            "enabled": false,
+            "depends_on": { "nodes": [] }
+          }
+        ]
+      },
+      "expectedError": "dbt inventories must share project and target context"
+    },
+    {
+      "id": "mismatched-target-context",
+      "kind": "rejected",
+      "description": "Inventories with different target_id values must be rejected.",
+      "base": {
+        "project_id": "project.analytics",
+        "target_id": "target.prod",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.stg_orders",
+            "resource_type": "model",
+            "enabled": true,
+            "depends_on": { "nodes": [] }
+          }
+        ]
+      },
+      "head": {
+        "project_id": "project.analytics",
+        "target_id": "target.staging",
+        "nodes": [
+          {
+            "unique_id": "model.analytics.stg_orders",
+            "resource_type": "model",
+            "enabled": false,
+            "depends_on": { "nodes": [] }
+          }
+        ]
+      },
+      "expectedError": "dbt inventories must share project and target context"
+    }
+  ]
+}
