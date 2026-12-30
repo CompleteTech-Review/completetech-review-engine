@@ -43,71 +43,88 @@ export function planIncrementalReview(input: IncrementalReviewInput): {
 } {
   const sha = (value: unknown): value is string =>
     typeof value === 'string' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(value);
+  const baseSha = input?.baseSha;
+  const headSha = input?.headSha;
+  const changes = input?.changes;
+  const inputAgents = input?.agents;
+  const findings = input?.findings;
   if (
     !input ||
-    !sha(input.baseSha) ||
-    !sha(input.headSha) ||
-    input.baseSha.length !== input.headSha.length ||
-    input.baseSha === input.headSha ||
-    !Array.isArray(input.changes) ||
-    input.changes.length > 300 ||
-    !Array.isArray(input.agents) ||
-    input.agents.length > 256 ||
-    !Array.isArray(input.findings) ||
-    input.findings.length > 10000
+    !sha(baseSha) ||
+    !sha(headSha) ||
+    baseSha.length !== headSha.length ||
+    baseSha === headSha ||
+    !Array.isArray(changes) ||
+    changes.length > 300 ||
+    !Array.isArray(inputAgents) ||
+    inputAgents.length > 256 ||
+    !Array.isArray(findings) ||
+    findings.length > 10000
   )
     throw new Error('Invalid incremental review input');
   const changed = new Set<string>();
   const current = new Set<string>();
-  for (const change of input.changes) {
+  for (let i = 0; i < changes.length; i++) {
+    if (!Object.hasOwn(changes, i)) throw new Error('Invalid incremental review input');
+    const change = changes[i];
+    const changedPath = change?.path;
+    const previousPath = change?.previousPath;
     if (
       !change ||
-      !path(change.path) ||
-      current.has(change.path) ||
-      (change.previousPath !== undefined && !path(change.previousPath))
+      !path(changedPath) ||
+      current.has(changedPath) ||
+      (previousPath !== undefined && !path(previousPath))
     )
       throw new Error('Invalid incremental review input');
-    current.add(change.path);
-    changed.add(change.path);
-    if (change.previousPath !== undefined) changed.add(change.previousPath);
+    current.add(changedPath);
+    changed.add(changedPath);
+    if (previousPath !== undefined) changed.add(previousPath);
   }
   const agents: string[] = [];
   const agentIds = new Set<string>();
   let scopeCount = 0;
-  for (const agent of input.agents) {
-    if (!agent || !identifier(agent.id) || agentIds.has(agent.id) || !Array.isArray(agent.paths))
+  for (let i = 0; i < inputAgents.length; i++) {
+    if (!Object.hasOwn(inputAgents, i)) throw new Error('Invalid incremental review input');
+    const agent = inputAgents[i];
+    const agentId = agent?.id;
+    const paths = agent?.paths;
+    if (!agent || !identifier(agentId) || agentIds.has(agentId) || !Array.isArray(paths))
       throw new Error('Invalid incremental review input');
-    agentIds.add(agent.id);
-    scopeCount += agent.paths.length;
+    agentIds.add(agentId);
+    scopeCount += paths.length;
     if (scopeCount > 30000) throw new Error('Invalid incremental review input');
     const scopePaths = new Set<string>();
     let overlaps = false;
-    for (let i = 0; i < agent.paths.length; i++) {
-      const scopePath = agent.paths[i];
-      if (!Object.hasOwn(agent.paths, i) || !path(scopePath) || scopePaths.has(scopePath))
+    for (let j = 0; j < paths.length; j++) {
+      if (!Object.hasOwn(paths, j)) throw new Error('Invalid incremental review input');
+      const scopePath = paths[j];
+      if (!path(scopePath) || scopePaths.has(scopePath))
         throw new Error('Invalid incremental review input');
       scopePaths.add(scopePath);
       if (changed.has(scopePath)) overlaps = true;
     }
-    if (overlaps) agents.push(agent.id);
+    if (overlaps) agents.push(agentId);
   }
   const findingIds = new Set<string>();
   const verifications: { findingId: string; headSha: string }[] = [];
-  for (const finding of input.findings) {
+  for (let i = 0; i < findings.length; i++) {
+    if (!Object.hasOwn(findings, i)) throw new Error('Invalid incremental review input');
+    const finding = findings[i];
+    const findingId = finding?.id;
+    const status = finding?.status;
     if (
       !finding ||
-      !identifier(finding.id) ||
-      findingIds.has(finding.id) ||
-      (finding.status !== 'open' && finding.status !== 'closed')
+      !identifier(findingId) ||
+      findingIds.has(findingId) ||
+      (status !== 'open' && status !== 'closed')
     )
       throw new Error('Invalid incremental review input');
-    findingIds.add(finding.id);
-    if (finding.status === 'open')
-      verifications.push({ findingId: finding.id, headSha: input.headSha });
+    findingIds.add(findingId);
+    if (status === 'open') verifications.push({ findingId, headSha });
   }
   return {
-    baseSha: input.baseSha,
-    headSha: input.headSha,
+    baseSha,
+    headSha,
     agents: agents.sort(),
     verifications: verifications.sort((a, b) =>
       a.findingId < b.findingId ? -1 : a.findingId > b.findingId ? 1 : 0,
