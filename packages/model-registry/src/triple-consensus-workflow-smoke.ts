@@ -90,16 +90,15 @@ export async function runTripleConsensusSmoke(input: SmokeInput) {
     ],
   };
   const pr = { title: input.pr.title, diff: input.pr.diff };
-  const results = new Map<Tier, Vote>();
+  const results = new Map<Tier, { raw: object; vote: Vote }>();
   await Promise.all(
     tiers.map(async (tier) => {
       try {
         const result = await input.turn({ tier, input: { ...pr } });
-        if (
-          result &&
-          (result.vote === 'agree' || result.vote === 'disagree' || result.vote === 'abstain')
-        ) {
-          results.set(tier, result.vote);
+        const raw = result !== null && typeof result === 'object' ? result : null;
+        const vote = raw?.vote;
+        if (raw && (vote === 'agree' || vote === 'disagree' || vote === 'abstain')) {
+          results.set(tier, { raw, vote });
           ledger.records.push({ nodeId: tier, status: 'succeeded' });
         } else ledger.records.push({ nodeId: tier, status: 'failed' });
       } catch {
@@ -110,6 +109,12 @@ export async function runTripleConsensusSmoke(input: SmokeInput) {
   const current = checkSelections();
   if (JSON.stringify(initial) !== JSON.stringify(current))
     throw new Error('Selections changed during smoke run');
+  const seenResults = new Set<object>();
+  for (const { raw } of results.values()) {
+    if (seenResults.has(raw))
+      throw new Error('Shared result object is not allowed in triple consensus smoke');
+    seenResults.add(raw);
+  }
   let graph = replayWorkflowGraph(doc, digest, ledger);
   let consensus: ReturnType<typeof evaluateWorkflowConsensus> | null = null;
   if (graph.ready.includes('consensus')) {
@@ -131,7 +136,7 @@ export async function runTripleConsensusSmoke(input: SmokeInput) {
       predecessorId: tier,
       agentId: `${tier}-agent`,
       findingId: finding.id,
-      vote: results.get(tier)!,
+      vote: results.get(tier)!.vote,
     }));
     consensus = evaluateWorkflowConsensus({ node: join, roster, finding, votes });
     ledger.records.push({
