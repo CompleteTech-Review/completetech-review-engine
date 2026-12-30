@@ -25,10 +25,13 @@ performs GitHub/network calls.
 ## Outcomes
 
 - `verified` (`applied=True`): `apply_setting` updated only the authorized
-  field on the target view, a fresh post-write read-back confirmed the approved
-  registry value via `compare_views`, and the canonical snapshot of all other
-  views and all other settings (observable and unmanaged) matched the pre-write
-  capture. A verified receipt is emitted.
+  field on the target view, and a post-write read-back confirmed the approved
+  registry value via `compare_views`. The read-back timestamp must be finite,
+  no earlier than the pre-write capture, and within the authorization's
+  freshness window at the supplied verification time (`now`). The canonical
+  snapshot of all other views and all other settings (observable and unmanaged)
+  must match the pre-write capture. A verified receipt is emitted only when all
+  of these checks pass.
 - `already_aligned` (`applied=False`): the target setting already matches the
   approved registry value (for example, on replay after a verified repair). No
   write is performed and no duplicate repair receipt is emitted.
@@ -42,8 +45,10 @@ performs GitHub/network calls.
   error. No receipt is emitted.
 - `failed_confirmation` (`applied=True`): read-back raised, returned an
   incomplete/mismatched/stale inventory, failed to confirm the approved value,
-  or revealed any unexpected mutation to another view or setting. No receipt is
-  emitted.
+  or revealed any unexpected mutation to another view or setting. Stale
+  includes a non-finite timestamp, a timestamp before the pre-write capture,
+  or a timestamp outside the freshness window at `now`. No receipt is emitted;
+  the write has already been attempted.
 
 ## Offline limits
 
