@@ -31,8 +31,8 @@ export function FusionMemberCards({ records }: { records: readonly FusionMemberR
             agent={{
               name: member.agentId,
               status: stageStatus[member.status],
-              findingCount: member.count,
-              unresolvedCount: member.count,
+              findingCount: member.status === 'success' ? member.count : null,
+              unresolvedCount: member.status === 'success' ? member.count : null,
               steps: [],
             }}
           />

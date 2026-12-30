@@ -29,6 +29,9 @@ describe('fusion member cards', () => {
     expect(html.indexOf('beta')).toBeLessThan(html.indexOf('gamma'));
     expect(html.match(/<article/g) ?? []).toHaveLength(4);
     expect(html).toContain('Findings</dt><dd>2</dd>');
+    expect(html).toContain('Findings</dt><dd>0</dd>');
+    expect(html.match(/Findings<\/dt><dd>Not available<\/dd>/g) ?? []).toHaveLength(2);
+    expect(html.match(/Unresolved<\/dt><dd>Not available<\/dd>/g) ?? []).toHaveLength(2);
     expect(html.match(/src\/shared\.ts:12/g) ?? []).toHaveLength(2);
     expect(html).toContain('Completed successfully with zero findings.');
     expect(html).toContain('Member work failed; no clean result is available.');
