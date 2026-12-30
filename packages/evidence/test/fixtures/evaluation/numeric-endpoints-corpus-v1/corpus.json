@@ -1,0 +1,209 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "equal-inclusive-to-exclusive",
+      "before": {
+        "type": "object",
+        "properties": {
+          "limits": {
+            "type": "object",
+            "properties": { "ratio": { "type": "number", "minimum": 0, "maximum": 1 } }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "limits": {
+            "type": "object",
+            "properties": {
+              "ratio": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "propertyPath": ["limits", "ratio"],
+          "direction": "maximum",
+          "beforeValue": 1,
+          "beforeExclusive": false,
+          "afterValue": 1,
+          "afterExclusive": true
+        },
+        {
+          "propertyPath": ["limits", "ratio"],
+          "direction": "minimum",
+          "beforeValue": 0,
+          "beforeExclusive": false,
+          "afterValue": 0,
+          "afterExclusive": true
+        }
+      ]
+    },
+    {
+      "id": "tighten-negative-interval-both-ends",
+      "before": {
+        "type": "object",
+        "properties": {
+          "measurement": {
+            "type": "object",
+            "properties": { "temperature": { "type": "number", "minimum": -20, "maximum": -2 } }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "measurement": {
+            "type": "object",
+            "properties": { "temperature": { "type": "number", "minimum": -10, "maximum": -5 } }
+          }
+        }
+      },
+      "expected": [
+        {
+          "propertyPath": ["measurement", "temperature"],
+          "direction": "maximum",
+          "beforeValue": -2,
+          "beforeExclusive": false,
+          "afterValue": -5,
+          "afterExclusive": false
+        },
+        {
+          "propertyPath": ["measurement", "temperature"],
+          "direction": "minimum",
+          "beforeValue": -20,
+          "beforeExclusive": false,
+          "afterValue": -10,
+          "afterExclusive": false
+        }
+      ]
+    },
+    {
+      "id": "new-zero-lower-limit",
+      "before": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": { "count": { "type": "integer", "maximum": 8 } }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": { "count": { "type": "integer", "minimum": 0, "maximum": 8 } }
+          }
+        }
+      },
+      "expected": [
+        {
+          "propertyPath": ["result", "count"],
+          "direction": "minimum",
+          "afterValue": 0,
+          "afterExclusive": false
+        }
+      ]
+    },
+    {
+      "id": "widening-is-clean",
+      "before": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "type": "object",
+            "properties": { "depth": { "type": "number", "minimum": -4, "maximum": 4 } }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "type": "object",
+            "properties": { "depth": { "type": "number", "minimum": -8, "maximum": 9 } }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "same-leaf-name-distinct-siblings",
+      "before": {
+        "type": "object",
+        "properties": {
+          "left": {
+            "type": "object",
+            "properties": { "value": { "type": "number", "minimum": -3 } }
+          },
+          "right": {
+            "type": "object",
+            "properties": { "value": { "type": "number", "minimum": -3 } }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "left": {
+            "type": "object",
+            "properties": { "value": { "type": "number", "minimum": 0 } }
+          },
+          "right": {
+            "type": "object",
+            "properties": { "value": { "type": "number", "minimum": 2 } }
+          }
+        }
+      },
+      "expected": [
+        {
+          "propertyPath": ["left", "value"],
+          "direction": "minimum",
+          "beforeValue": -3,
+          "beforeExclusive": false,
+          "afterValue": 0,
+          "afterExclusive": false
+        },
+        {
+          "propertyPath": ["right", "value"],
+          "direction": "minimum",
+          "beforeValue": -3,
+          "beforeExclusive": false,
+          "afterValue": 2,
+          "afterExclusive": false
+        }
+      ]
+    },
+    {
+      "id": "unsupported-schema-unavailable-evidence",
+      "before": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "object",
+            "properties": { "value": { "type": "number", "minimum": 0 } }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "object",
+            "properties": {
+              "value": { "type": "number", "minimum": 1 },
+              "nested": { "type": "array", "items": { "type": "number" } }
+            }
+          }
+        }
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    }
+  ]
+}
