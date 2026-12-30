@@ -20,3 +20,28 @@ This helper does not discover or ingest customer CI evidence, authenticate the
 caller, or modify review cards and summaries. Connecting trusted sources and
 presentation requires the upload-binding dependency and review runtime wiring;
 no live GitHub or customer CI integration is demonstrated here.
+
+## Head-bound assessment entry point
+
+`assessJourneyWiseCi` is an internal entry point alongside
+`evaluateJourneyWiseCi` for callers that already hold a trusted finding snapshot.
+It is exported from `packages/review/src/journey-wise-ci.ts` and does not change
+the existing `evaluateJourneyWiseCi` contract or the `@ctr/review` package entry
+point exports.
+
+Before forwarding normalized observations to `evaluateJourneyWiseCi`,
+`assessJourneyWiseCi` verifies that:
+
+- the caller supplies an independent `finding.headSha` as a 40-character
+  lowercase hexadecimal SHA;
+- `finding.headSha` equals `scope.headSha`, rejecting a retained finding from a
+  previous head even when it reuses the same finding ID; and
+- the remaining `scope`, `finding`, `complete` and `evidence` fields conform to
+  the existing strict schema, preserving the `model_inferred` baseline and
+  rejecting any evidence scope mismatch.
+
+It returns the existing `evidenceLevel`, `notice` and `evidenceRefs` fields
+together with consistent `card` and `summary` notices set to `notice`.
+Browser execution, artifact uploads, authentication, caller authorization,
+finding-link verification and production card or summary presentation remain
+outside this helper.
