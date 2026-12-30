@@ -1,0 +1,7 @@
+# TestPilot shard changed-line attribution
+
+`attributeTestpilotShardLines` is an internal adapter over `composeTestpilotReportShards`. It converts the shard map into the head evidence categories: changed lines with named covering tests, unknown attribution, and lines confirmed not instrumented by every expected test. It preserves the repository/head binding and overall completeness from the composed map and does not change package exports.
+
+Every named covering test is retained from received shards, even when that test has a missing sibling shard. Covered ranges are intersected with the requested changed lines. Remaining changed lines are `unknown` unless there is a non-empty expected test inventory and every expected test is complete, reports the file, and places the line in its not-instrumented ranges. A zero-hit line is instrumented and therefore remains unknown when no test covers it. A missing shard, file absent from a test's reports, or empty inventory cannot establish lack of instrumentation.
+
+The three categories partition each file's changed lines. Summary counts are unique line totals; overlaps among covering tests count once. Range unions, intersections, and subtraction avoid expanding line ranges into per-line arrays. The adapter consumes only the offline composed result and caller-supplied changed ranges. Caller authorization, report provenance trust, live GitHub reads, sandbox execution, and runtime integration remain outside its scope.
