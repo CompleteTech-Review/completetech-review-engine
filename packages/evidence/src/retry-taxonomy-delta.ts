@@ -57,6 +57,7 @@ function validateSnapshot(value: unknown): RetryTaxonomySnapshot {
   for (const policy of snapshot.policies) {
     if (!policy || typeof policy !== 'object' || Array.isArray(policy) || !identifier(policy.id))
       return invalid();
+    if (!Array.isArray(policy.retryOn)) return invalid();
     if (ids.has(policy.id)) return invalid();
     ids.add(policy.id);
     if (

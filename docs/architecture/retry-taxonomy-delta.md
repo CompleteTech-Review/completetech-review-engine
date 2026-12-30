@@ -2,8 +2,9 @@
 
 `diffRetryTaxonomy` compares two caller-normalized, complete snapshots for one
 repository at distinct revisions. Each policy has a stable bounded ID and source
-coordinate; every policy and classification source that is supplied must match its
-snapshot repository and revision. The caller is responsible for authenticating both
+coordinate and an explicit retry list; an unavailable retry list is rejected rather
+than treated as empty. Every policy and classification source that is supplied must
+match its snapshot repository and revision. The caller is responsible for authenticating both
 revisions, binding their contents, and establishing that the inventories are
 complete. Policy IDs must be unique within each snapshot. The component validates
 each snapshot with `validateRetryPolicies` before comparing it.

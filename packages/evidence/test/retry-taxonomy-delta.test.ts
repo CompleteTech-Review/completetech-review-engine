@@ -163,4 +163,22 @@ describe('retry taxonomy delta', () => {
     expect(() => diff({ ...before, complete: false }, after)).toThrow('invalid normalized input');
     expect(() => diff(before, { ...after, revision: 'base' })).toThrow('invalid normalized input');
   });
+
+  it('rejects an unknown retry list on either snapshot instead of treating it as empty', () => {
+    const before = snapshot('base', [policy('base')], [classification('base', 'retryable')]);
+    const after = snapshot('head', [policy('head')], [classification('head', 'terminal')]);
+    const missingBefore = snapshot(
+      'base',
+      [{ ...policy('base'), retryOn: undefined }],
+      [classification('base', 'retryable')],
+    );
+    const missingAfter = snapshot(
+      'head',
+      [{ ...policy('head'), retryOn: undefined }],
+      [classification('head', 'terminal')],
+    );
+
+    expect(() => diff(missingBefore, after)).toThrow('invalid normalized input');
+    expect(() => diff(before, missingAfter)).toThrow('invalid normalized input');
+  });
 });
