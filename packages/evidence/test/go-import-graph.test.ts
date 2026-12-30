@@ -75,6 +75,18 @@ describe('decoded Go import graph adapter', () => {
     expect(result.status === 'complete' && result.cycles).toEqual([]);
   });
 
+  it('is inconclusive when an identity is both in scope and external', () => {
+    const cyclic = revision(
+      [
+        { importPath: 'example/a', imports: ['example/b'] },
+        { importPath: 'example/b', imports: ['example/a'] },
+      ],
+      ['example/a', 'example/b'],
+      ['example/b'],
+    );
+    expect(compareGoImportCycles({ base: cyclic, head: cyclic }).status).toBe('inconclusive');
+  });
+
   it('is inconclusive for missing scoped packages, unresolved imports, and package errors', () => {
     const valid = revision([{ importPath: 'example/a', imports: [] }], ['example/a']);
     for (const candidate of [

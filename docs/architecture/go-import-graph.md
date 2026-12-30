@@ -8,9 +8,10 @@ known external dependencies are omitted from the internal graph; all other impor
 must resolve to an in-scope package.
 
 Missing scoped packages, an incomplete inventory, package errors, duplicate
-package identities, duplicate scope or external identities, malformed values,
-unresolved imports, or inputs over 1,000 package records or 10,000 imports make
-the result inconclusive. The adapter does not infer that a missing record is a
+package identities, duplicate scope or external identities, or an identity listed
+in both scope and external dependencies, malformed values, unresolved imports,
+or inputs over 1,000 package records or 10,000 imports make the result inconclusive.
+The adapter does not infer that a missing record is a
 leaf, and does not invoke Go or resolve modules. Records and imports can arrive in
 any order; the underlying comparator normalizes ordering and duplicate edges.
 

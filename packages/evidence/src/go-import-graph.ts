@@ -89,7 +89,7 @@ function normalizeRevision(revision: GoImportRevision): ImportModule[] | undefin
   }
   const external = new Set<string>();
   for (const path of revision.externalDependencies) {
-    if (!validPath(path) || external.has(path)) return undefined;
+    if (!validPath(path) || external.has(path) || scope.has(path)) return undefined;
     external.add(path);
   }
 
