@@ -1,0 +1,7 @@
+# Newly ambiguous Markdown reference labels
+
+`findNewlyAmbiguousMarkdownReferences` compares caller parsed, renderer normalized use and definition records from two revisions. It applies the existing `resolveMarkdownReferences` rules independently to each revision, so labels resolve within a document and duplicate declarations are ambiguous regardless of their destinations.
+
+A retained use is identified by the same document path, source line, and normalized label in both revisions. A diagnostic is emitted only when base evidence is complete and that use has exactly one resolvable base declaration, while the head resolver finds multiple declarations. Every matching head declaration line and each affected retained use line is returned. Diagnostics sort by document path and label; declaration and use lines sort numerically. Destination strings are not accepted or returned.
+
+Both revisions are bounded by the resolver's 1,000 uses and 1,000 definitions, and its normalized path, label, and line validation. The helper is internal and offline; it does not extract Markdown, compare destination meaning, prove parser provenance, or establish authorization. Line changes break use identity, so moved uses are not matched. Incomplete base evidence cannot establish prior uniqueness and yields no findings; incomplete head evidence can still report ambiguity when multiple declarations are positively present.
