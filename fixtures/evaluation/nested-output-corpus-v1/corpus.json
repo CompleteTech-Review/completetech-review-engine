@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "missing-required-child",
+      "before": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "type": "object",
+            "properties": { "id": { "type": "string" }, "region": { "type": "string" } },
+            "required": ["id", "region"]
+          }
+        },
+        "required": ["customer"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "type": "object",
+            "properties": { "id": { "type": "string" } },
+            "required": ["id"]
+          }
+        },
+        "required": ["customer"]
+      },
+      "expected": [{ "path": ["customer", "region"], "changeKind": "removed-required-property" }]
+    },
+    {
+      "id": "field-becomes-optional",
+      "before": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "object",
+            "properties": { "id": { "type": "string" } },
+            "required": ["id"]
+          }
+        },
+        "required": ["account"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "object",
+            "properties": { "id": { "type": "string" } },
+            "required": []
+          }
+        },
+        "required": ["account"]
+      },
+      "expected": [{ "path": ["account", "id"], "changeKind": "required-became-optional" }]
+    },
+    {
+      "id": "primitive-type-change",
+      "before": {
+        "type": "object",
+        "properties": {
+          "invoice": {
+            "type": "object",
+            "properties": { "total": { "type": "number" } },
+            "required": ["total"]
+          }
+        },
+        "required": ["invoice"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "invoice": {
+            "type": "object",
+            "properties": { "total": { "type": "string" } },
+            "required": ["total"]
+          }
+        },
+        "required": ["invoice"]
+      },
+      "expected": [{ "path": ["invoice", "total"], "changeKind": "changed-primitive-type" }]
+    },
+    {
+      "id": "same-leaf-names-and-literal-dotted-key",
+      "before": {
+        "type": "object",
+        "properties": {
+          "left": {
+            "type": "object",
+            "properties": { "value": { "type": "string" } },
+            "required": ["value"]
+          },
+          "right": {
+            "type": "object",
+            "properties": { "value": { "type": "boolean" } },
+            "required": ["value"]
+          },
+          "left.value": { "type": "number" }
+        },
+        "required": ["left", "right", "left.value"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "left": {
+            "type": "object",
+            "properties": { "value": { "type": "integer" } },
+            "required": ["value"]
+          },
+          "right": { "type": "object", "properties": {}, "required": [] },
+          "left.value": { "type": "string" }
+        },
+        "required": ["left", "right", "left.value"]
+      },
+      "expected": [
+        { "path": ["left", "value"], "changeKind": "changed-primitive-type" },
+        { "path": ["left.value"], "changeKind": "changed-primitive-type" },
+        { "path": ["right", "value"], "changeKind": "removed-required-property" }
+      ]
+    },
+    {
+      "id": "corrected-schema-pair",
+      "before": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "object",
+            "properties": { "email": { "type": "number" } },
+            "required": ["email"]
+          }
+        },
+        "required": ["profile"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "object",
+            "properties": { "email": { "type": "string" } },
+            "required": ["email"]
+          }
+        },
+        "required": ["profile"]
+      },
+      "expected": [{ "path": ["profile", "email"], "changeKind": "changed-primitive-type" }]
+    },
+    {
+      "id": "unsupported-composition-with-supported-looking-delta",
+      "before": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "object",
+            "properties": { "id": { "type": "string" } },
+            "required": ["id"]
+          },
+          "details": {
+            "type": "object",
+            "properties": { "code": { "type": "string" } },
+            "required": ["code"]
+          }
+        },
+        "required": ["account", "details"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "object",
+            "properties": {},
+            "required": []
+          },
+          "details": {
+            "allOf": [
+              {
+                "type": "object",
+                "properties": { "code": { "type": "string" } },
+                "required": ["code"]
+              }
+            ]
+          }
+        },
+        "required": ["account", "details"]
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    }
+  ]
+}
