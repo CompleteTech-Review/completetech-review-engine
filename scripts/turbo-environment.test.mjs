@@ -557,6 +557,7 @@ test('external review inputs each change the review test cache key', () => {
       JSON.stringify({ name: '@ctr/review', scripts: { test: 'node -e ""' } }),
     );
     const paths = [
+      'fixtures/evidence/supply-artifact-correlation.json',
       'docs/examples/workflow-adversarial-v1.json',
       'fixtures/evaluation/scale-architect-baseline-v1/corpus.json',
       'fixtures/evaluation/supply-shield-baseline-v1/corpus.json',
