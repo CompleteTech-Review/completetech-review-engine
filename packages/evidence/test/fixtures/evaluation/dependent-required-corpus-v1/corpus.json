@@ -1,0 +1,248 @@
+{
+  "version": 1,
+  "provenance": "independently-authored-synthetic",
+  "cases": [
+    {
+      "id": "seeded-nested-sibling-transition-001",
+      "before": {
+        "type": "object",
+        "properties": {
+          "billing": {
+            "type": "object",
+            "properties": {
+              "account": { "type": "string" },
+              "taxId": { "type": "string" },
+              "reference": { "type": "string" }
+            },
+            "dependentRequired": { "account": ["taxId"] }
+          },
+          "shipping": {
+            "type": "object",
+            "properties": {
+              "account": { "type": "string" },
+              "taxId": { "type": "string" },
+              "reference": { "type": "string" }
+            },
+            "dependentRequired": { "account": ["taxId"] }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "shipping": {
+            "type": "object",
+            "properties": {
+              "reference": { "type": "string" },
+              "taxId": { "type": "string" },
+              "account": { "type": "string" }
+            },
+            "dependentRequired": { "account": [] }
+          },
+          "billing": {
+            "type": "object",
+            "properties": {
+              "reference": { "type": "string" },
+              "taxId": { "type": "string" },
+              "account": { "type": "string" }
+            },
+            "dependentRequired": { "account": ["reference", "taxId"] }
+          }
+        }
+      },
+      "expected": [
+        {
+          "path": ["billing"],
+          "trigger": "account",
+          "companion": "reference",
+          "changeKind": "added-required-dependency"
+        },
+        {
+          "path": ["shipping"],
+          "trigger": "account",
+          "companion": "taxId",
+          "changeKind": "removed-required-dependency"
+        }
+      ]
+    },
+    {
+      "id": "corrected-nested-sibling-transition-002",
+      "before": {
+        "type": "object",
+        "properties": {
+          "billing": {
+            "type": "object",
+            "properties": {
+              "account": { "type": "string" },
+              "taxId": { "type": "string" },
+              "reference": { "type": "string" }
+            },
+            "dependentRequired": { "account": ["reference", "taxId"] }
+          },
+          "shipping": {
+            "type": "object",
+            "properties": {
+              "account": { "type": "string" },
+              "taxId": { "type": "string" },
+              "reference": { "type": "string" }
+            },
+            "dependentRequired": { "account": [] }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "shipping": {
+            "type": "object",
+            "properties": {
+              "reference": { "type": "string" },
+              "taxId": { "type": "string" },
+              "account": { "type": "string" }
+            },
+            "dependentRequired": { "account": ["taxId"] }
+          },
+          "billing": {
+            "type": "object",
+            "properties": {
+              "reference": { "type": "string" },
+              "taxId": { "type": "string" },
+              "account": { "type": "string" }
+            },
+            "dependentRequired": { "account": ["taxId"] }
+          }
+        }
+      },
+      "expected": [
+        {
+          "path": ["billing"],
+          "trigger": "account",
+          "companion": "reference",
+          "changeKind": "removed-required-dependency"
+        },
+        {
+          "path": ["shipping"],
+          "trigger": "account",
+          "companion": "taxId",
+          "changeKind": "added-required-dependency"
+        }
+      ]
+    },
+    {
+      "id": "independent-clean-revision-003",
+      "before": {
+        "type": "object",
+        "properties": {
+          "billing": {
+            "type": "object",
+            "properties": {
+              "account": { "type": "string" },
+              "taxId": { "type": "string" },
+              "reference": { "type": "string" }
+            },
+            "dependentRequired": {
+              "account": ["taxId", "reference"]
+            }
+          },
+          "shipping": {
+            "type": "object",
+            "properties": {
+              "account": { "type": "string" },
+              "taxId": { "type": "string" },
+              "reference": { "type": "string" }
+            },
+            "dependentRequired": { "account": ["taxId"] }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "shipping": {
+            "type": "object",
+            "properties": {
+              "reference": { "type": "string" },
+              "taxId": { "type": "string" },
+              "account": { "type": "string" }
+            },
+            "dependentRequired": { "account": ["taxId"] }
+          },
+          "billing": {
+            "type": "object",
+            "properties": {
+              "reference": { "type": "string" },
+              "taxId": { "type": "string" },
+              "account": { "type": "string" }
+            },
+            "dependentRequired": { "account": ["reference", "taxId"] }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unchanged-retained-declarations-004",
+      "before": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "object",
+            "properties": {
+              "account": { "type": "string" },
+              "taxId": { "type": "string" },
+              "reference": { "type": "string" }
+            },
+            "dependentRequired": { "account": ["taxId", "reference"] }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "object",
+            "properties": {
+              "reference": { "type": "string" },
+              "taxId": { "type": "string" },
+              "account": { "type": "string" }
+            },
+            "dependentRequired": { "account": ["reference", "taxId"] }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unsupported-composition-005",
+      "before": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "object",
+            "properties": {
+              "account": { "type": "string" },
+              "taxId": { "type": "string" }
+            },
+            "dependentRequired": { "account": ["taxId"] },
+            "anyOf": []
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "object",
+            "properties": {
+              "account": { "type": "string" },
+              "taxId": { "type": "string" }
+            },
+            "dependentRequired": { "account": [] }
+          }
+        }
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    }
+  ]
+}
