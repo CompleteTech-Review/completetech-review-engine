@@ -14,6 +14,16 @@ static annotations, passing checks and unrelated evidence cannot. An existing
 level is never lowered. The output includes card and summary text for absence;
 a complete empty snapshot is required to assert that no CI evidence exists.
 
+`evaluateDocSmithSnapshot` is a separate review-wide adapter. The caller supplies
+an independently trusted installation and repository scope and head on every
+finding; the adapter checks each against the snapshot before matching opaque IDs.
+It also checks every evidence record against the snapshot, including when there
+are no findings. Complete snapshots delegate to `evaluateDocSmithCi`, preserving
+its projection and keeping existing complete-only callers intact. Incomplete
+snapshots do not promote levels and report that CI evidence availability is
+unknown on every card and in the summary. These checks validate consistency, not
+the caller's authority or the truth of its trust assertions.
+
 This is an offline projection, not a deployed ingestion or publishing path. It
 does not collect, normalize, authenticate or reconcile reports, prove a test
 reproduced a finding, discover checks or establish snapshot completeness. The
