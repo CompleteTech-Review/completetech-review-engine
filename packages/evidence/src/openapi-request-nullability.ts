@@ -1,0 +1,198 @@
+/** A narrow comparison of nullable inline OpenAPI 3.0 JSON request properties. */
+export const OPENAPI_REQUEST_NULLABILITY_VERSION = '1.0.0';
+const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'] as const;
+type Method = (typeof methods)[number];
+type Property = { type: string; nullable: boolean };
+type Operation = {
+  path: string;
+  method: Method;
+  properties: Map<string, Property> | null;
+};
+type Diagnostic =
+  | { code: 'inconclusive' }
+  | {
+      code: 'request-property-no-longer-nullable';
+      path: string;
+      method: Method;
+      mediaType: string;
+      property: string;
+      evidenceLevel: 'static_tool';
+    };
+
+function record(value: unknown): value is Record<string, unknown> {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
+  );
+}
+
+function bound(value: unknown): void {
+  let count = 0;
+  const active = new Set<object>();
+  function visit(v: unknown, depth: number): void {
+    if (++count > 20000 || depth > 12) throw new Error('invalid or oversized input');
+    if (typeof v === 'string') {
+      if (v.length > 512) throw new Error('invalid or oversized input');
+      return;
+    }
+    if (v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)))
+      return;
+    if ((!record(v) && !Array.isArray(v)) || active.has(v))
+      throw new Error('invalid or oversized input');
+    active.add(v);
+    const keys = Object.keys(v);
+    if (keys.length > 1000 || (Array.isArray(v) && (v.length > 1000 || keys.length !== v.length)))
+      throw new Error('invalid or oversized input');
+    for (const key of keys) {
+      if (key.length > 512) throw new Error('invalid or oversized input');
+      visit((v as Record<string, unknown>)[key], depth + 1);
+    }
+    active.delete(v);
+  }
+  visit(value, 0);
+}
+
+function only(value: Record<string, unknown>, allowed: readonly string[]): boolean {
+  return Object.keys(value).every((key) => allowed.includes(key));
+}
+
+function extractProperties(value: unknown): Map<string, Property> | null {
+  if (!record(value) || !only(value, ['type', 'properties', 'required']) || value.type !== 'object')
+    return null;
+  if (value.properties !== undefined && !record(value.properties)) return null;
+  if (value.required !== undefined) {
+    if (!Array.isArray(value.required)) return null;
+    const seen = new Set<string>();
+    for (const name of value.required) {
+      if (typeof name !== 'string' || seen.has(name)) return null;
+      seen.add(name);
+    }
+  }
+  const result = new Map<string, Property>();
+  for (const name of Object.keys(value.properties ?? {}).sort()) {
+    const schema = value.properties![name];
+    if (
+      !record(schema) ||
+      !only(schema, ['type', 'nullable']) ||
+      !['array', 'boolean', 'integer', 'number', 'object', 'string'].includes(
+        String(schema.type),
+      ) ||
+      (schema.nullable !== undefined && typeof schema.nullable !== 'boolean')
+    )
+      return null;
+    result.set(name, { type: schema.type as string, nullable: schema.nullable === true });
+  }
+  return result;
+}
+
+function extract(value: unknown): Map<string, Operation> | null {
+  if (
+    !record(value) ||
+    !only(value, ['openapi', 'info', 'paths']) ||
+    (value.info !== undefined && !record(value.info)) ||
+    typeof value.openapi !== 'string' ||
+    !/^3\.0\.\d+$/.test(value.openapi) ||
+    !record(value.paths)
+  )
+    return null;
+  const result = new Map<string, Operation>();
+  for (const path of Object.keys(value.paths).sort()) {
+    const item = value.paths[path];
+    if (
+      !/^\/[A-Za-z0-9_./{}~-]*$/.test(path) ||
+      !record(item) ||
+      !only(item, ['parameters', ...methods]) ||
+      (item.parameters !== undefined && !Array.isArray(item.parameters))
+    )
+      return null;
+    for (const method of methods) {
+      if (!Object.hasOwn(item, method)) continue;
+      const op = item[method];
+      if (
+        !record(op) ||
+        !only(op, ['parameters', 'operationId', 'responses', 'requestBody']) ||
+        (op.parameters !== undefined && !Array.isArray(op.parameters)) ||
+        (op.responses !== undefined && !record(op.responses)) ||
+        (op.operationId !== undefined &&
+          (typeof op.operationId !== 'string' || op.operationId.length > 128))
+      )
+        return null;
+      let properties: Map<string, Property> | null = null;
+      if (op.requestBody !== undefined) {
+        const body = op.requestBody;
+        if (
+          !record(body) ||
+          !only(body, ['description', 'required', 'content']) ||
+          (body.description !== undefined && typeof body.description !== 'string') ||
+          (body.required !== undefined && typeof body.required !== 'boolean') ||
+          !record(body.content)
+        )
+          return null;
+        const seenMediaTypes = new Set<string>();
+        for (const mediaType of Object.keys(body.content)) {
+          if (!/^[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+$/.test(mediaType)) return null;
+          const canonicalMediaType = mediaType.toLowerCase();
+          if (seenMediaTypes.has(canonicalMediaType)) return null;
+          seenMediaTypes.add(canonicalMediaType);
+          const media = body.content[mediaType];
+          if (!record(media) || !only(media, ['schema']) || !Object.hasOwn(media, 'schema'))
+            return null;
+          if (canonicalMediaType === 'application/json') {
+            properties = extractProperties(media.schema);
+            if (!properties) return null;
+          }
+        }
+      }
+      result.set(JSON.stringify([path, method]), { path, method, properties });
+    }
+  }
+  return result;
+}
+
+function inconclusive(): {
+  validatorVersion: typeof OPENAPI_REQUEST_NULLABILITY_VERSION;
+  status: 'inconclusive';
+  diagnostics: readonly Diagnostic[];
+} {
+  return {
+    validatorVersion: OPENAPI_REQUEST_NULLABILITY_VERSION,
+    status: 'inconclusive' as const,
+    diagnostics: [{ code: 'inconclusive' as const }],
+  };
+}
+
+/** Compares null acceptance only for retained inline application/json request properties. */
+export function compareOpenApiRequestNullability(
+  before: unknown,
+  after: unknown,
+): {
+  validatorVersion: typeof OPENAPI_REQUEST_NULLABILITY_VERSION;
+  status: 'complete' | 'inconclusive';
+  diagnostics: readonly Diagnostic[];
+} {
+  bound(before);
+  bound(after);
+  const oldOperations = extract(before);
+  const newOperations = extract(after);
+  if (!oldOperations || !newOperations) return inconclusive();
+  const diagnostics: Diagnostic[] = [];
+  for (const [key, oldOperation] of oldOperations) {
+    const current = newOperations.get(key);
+    if (!current || !oldOperation.properties || !current.properties) continue;
+    for (const [property, oldSchema] of oldOperation.properties) {
+      const newSchema = current.properties.get(property);
+      if (!newSchema || !oldSchema.nullable || newSchema.nullable) continue;
+      diagnostics.push({
+        code: 'request-property-no-longer-nullable',
+        path: current.path,
+        method: current.method,
+        mediaType: 'application/json',
+        property,
+        evidenceLevel: 'static_tool',
+      });
+    }
+  }
+  return { validatorVersion: OPENAPI_REQUEST_NULLABILITY_VERSION, status: 'complete', diagnostics };
+}
