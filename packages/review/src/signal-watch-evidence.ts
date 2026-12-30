@@ -41,6 +41,28 @@ const inputSchema = z.strictObject({
   complete: z.boolean(),
   evidence: z.array(evidenceSchema).max(1000),
 });
+const tenantEvidenceSchema = evidenceSchema.extend({ tenantId: z.string().min(1).max(256) });
+const tenantInputSchema = z.strictObject({
+  tenantId: z.string().min(1).max(256),
+  scope: scopeSchema,
+  finding: inputSchema.shape.finding,
+  complete: z.boolean(),
+  observations: z.array(tenantEvidenceSchema).max(1000),
+});
+
+/** Keep tenant identity through collection validation, before projecting it away. */
+export function assessSignalWatchEvidenceForTenant(input: unknown) {
+  const { tenantId, scope, finding, complete, observations } = tenantInputSchema.parse(input);
+  if (observations.some((item) => item.tenantId !== tenantId)) {
+    throw new Error('SignalWatch evidence tenant mismatch');
+  }
+  return assessSignalWatchEvidence({
+    scope,
+    finding,
+    complete,
+    evidence: observations.map(({ tenantId: _tenantId, ...item }) => item),
+  });
+}
 
 /**
  * Assess an already authorized and correlated normalized snapshot. The caller
@@ -74,7 +96,9 @@ export function assessSignalWatchEvidence(input: unknown) {
         ? 'No CI evidence is available for this review.'
         : 'CI evidence availability is unknown.'
       : matched.length === 0
-        ? 'CI evidence is available, but none reproduces this finding.'
+        ? complete
+          ? 'CI evidence is available, but none reproduces this finding.'
+          : 'No result in the available records reproduces this finding.'
         : 'Matching CI evidence supports this finding.') +
     (complete ? '' : ' The snapshot is incomplete.');
   return {

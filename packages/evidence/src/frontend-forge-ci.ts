@@ -17,6 +17,9 @@ interface Match {
   readonly testCaseIndex: number;
 }
 
+const nonblankId = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0;
+
 /**
  * Pure projection of an authoritative, complete snapshot. The caller must authorize
  * and verify the scope and execution, and independently attest each finding/test
@@ -53,7 +56,7 @@ export function evaluateFrontendCi(input: {
   for (const report of input.reports) {
     if (
       !report ||
-      !report.id ||
+      !nonblankId(report.id) ||
       reports.has(report.id) ||
       report.installationId !== scope.installationId ||
       report.repositoryId !== scope.repositoryId ||
@@ -71,7 +74,7 @@ export function evaluateFrontendCi(input: {
   for (const finding of input.findings) {
     if (
       !finding ||
-      !finding.id ||
+      !nonblankId(finding.id) ||
       findings.has(finding.id) ||
       !['model_inferred', 'static_tool', 'test_reproduced', 'runtime_verified'].includes(
         finding.evidenceLevel,
@@ -81,15 +84,17 @@ export function evaluateFrontendCi(input: {
     findings.set(finding.id, { ...finding });
   }
   for (const match of input.matches) {
+    if (
+      !match ||
+      !nonblankId(match.findingId) ||
+      !nonblankId(match.reportId) ||
+      !Number.isSafeInteger(match.testCaseIndex) ||
+      match.testCaseIndex < 0
+    )
+      throw new NormalizationError('invalid_input');
     const finding = findings.get(match.findingId);
     const report = reports.get(match.reportId);
-    if (
-      !finding ||
-      !report ||
-      !Number.isSafeInteger(match.testCaseIndex) ||
-      match.testCaseIndex < 0 ||
-      match.testCaseIndex >= report.evidence.testCases.length
-    )
+    if (!finding || !report || match.testCaseIndex >= report.evidence.testCases.length)
       throw new NormalizationError('invalid_input');
     const test = report.evidence.testCases[match.testCaseIndex];
     if (

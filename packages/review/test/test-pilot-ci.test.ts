@@ -15,6 +15,39 @@ const record = {
 const base = { scope, complete: true as const, findings: [finding], evidence: [record] };
 
 describe('TestPilot CI projection', () => {
+  it('rejects whitespace-only finding, evidence and matched finding identifiers', () => {
+    for (const blank of [' ', '\t', '\u2003']) {
+      expect(() =>
+        evaluateTestPilotCi({
+          ...base,
+          findings: [{ ...finding, id: blank }],
+        } as never),
+      ).toThrow();
+      expect(() =>
+        evaluateTestPilotCi({ ...base, evidence: [{ ...record, id: blank }] }),
+      ).toThrow();
+      expect(() =>
+        evaluateTestPilotCi({ ...base, evidence: [{ ...record, matchedFindingId: blank }] }),
+      ).toThrow();
+    }
+  });
+  it('correlates padded identifiers exactly without trimming', () => {
+    const padded = { ...finding, id: ' f ' };
+    expect(
+      evaluateTestPilotCi({
+        ...base,
+        findings: [padded],
+        evidence: [{ ...record, matchedFindingId: ' f ' }],
+      }).findings[0]?.evidenceLevel,
+    ).toBe('test_reproduced');
+    const distinctPadding = evaluateTestPilotCi({
+      ...base,
+      findings: [padded],
+      evidence: [{ ...record, matchedFindingId: 'f ' }],
+    });
+    expect(distinctPadding.findings[0]?.evidenceLevel).toBe('model_inferred');
+    expect(distinctPadding.findings[0]?.card).toContain('No matching CI evidence');
+  });
   it('promotes only independently matched failed test or runtime records', () => {
     for (const kind of ['test-runs', 'hypothesis', 'fast-check', 'stryker'] as const) {
       expect(
@@ -56,6 +89,15 @@ describe('TestPilot CI projection', () => {
     expect(unmatched.summary).toContain('matches none');
     expect(unmatched.findings[0]?.card).toContain('No matching CI evidence');
     expect(() => evaluateTestPilotCi({ ...base, complete: false } as never)).toThrow();
+  });
+  it('keeps matched context-only coverage contextual and does not promote', () => {
+    const result = evaluateTestPilotCi({
+      ...base,
+      evidence: [{ ...record, kind: 'coverage', source: 'context', outcome: 'failed' }],
+    });
+    expect(result.findings[0]?.evidenceLevel).toBe('model_inferred');
+    expect(result.findings[0]?.card).toContain('Matching CI evidence');
+    expect(result.summary).toContain('matches at least one');
   });
   it('rejects bad scopes, tiers, types and duplicate identities without mutating input', () => {
     for (const bad of [

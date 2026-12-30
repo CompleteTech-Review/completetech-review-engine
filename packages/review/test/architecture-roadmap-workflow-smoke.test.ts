@@ -165,4 +165,153 @@ describe('architecture roadmap smoke', () => {
     ).rejects.toThrow();
     expect(handler).not.toHaveBeenCalled();
   });
+  it('rejects blank linkage and unusable text even with a meaningful unrelated record', async () => {
+    const handler = vi.fn(async () => ({ summary: 'unused' }));
+    const unrelated = {
+      id: 'other-1',
+      changeId: 'change-2',
+      kind: 'issue' as const,
+      text: 'Meaningful unrelated record',
+    };
+    const blankLinkage = fixture();
+    blankLinkage.change.id = '   ';
+    blankLinkage.projectRecords = [
+      { id: 'issue-1', changeId: '   ', kind: 'issue', text: 'Linked text' },
+      unrelated,
+    ];
+    const blankDescription = fixture();
+    blankDescription.change.description = '\t\n ';
+    blankDescription.projectRecords = [
+      { id: 'issue-1', changeId: 'change-1', kind: 'issue', text: 'Linked text' },
+      unrelated,
+    ];
+    const blankRecordId = fixture();
+    blankRecordId.projectRecords = [
+      { id: ' \t ', changeId: 'change-1', kind: 'issue', text: 'Linked text' },
+      unrelated,
+    ];
+    const blankLinkedText = fixture();
+    blankLinkedText.projectRecords = [
+      { id: 'issue-1', changeId: 'change-1', kind: 'issue', text: '  \r\n\u00a0 ' },
+      unrelated,
+    ];
+    const blankUnrelatedText = fixture();
+    blankUnrelatedText.projectRecords = [
+      { id: 'issue-1', changeId: 'change-1', kind: 'issue', text: 'Linked text' },
+      { ...unrelated, text: '   ' },
+    ];
+    for (const invalid of [
+      blankLinkage,
+      blankDescription,
+      blankRecordId,
+      blankLinkedText,
+      blankUnrelatedText,
+    ]) {
+      await expect(
+        runArchitectureRoadmapSmoke(invalid, { archGuard: handler, specTrace: handler }),
+      ).rejects.toThrow();
+    }
+    expect(handler).not.toHaveBeenCalled();
+  });
+  for (const blankBranch of ['archGuard', 'specTrace'] as const) {
+    it(`prevents join when ${blankBranch} returns a blank summary`, async () => {
+      const nodeId = blankBranch === 'archGuard' ? 'arch-guard' : 'spec-trace';
+      const blank = async () => ({ summary: ' \t\n ' });
+      const pass = async () => ({ summary: 'valid summary' });
+      const result = await runArchitectureRoadmapSmoke(fixture(), {
+        archGuard: blankBranch === 'archGuard' ? blank : pass,
+        specTrace: blankBranch === 'specTrace' ? blank : pass,
+      });
+      expect(result.outcome).toBe('failed');
+      expect(result.ledger.records).toContainEqual({ nodeId, status: 'failed' });
+      expect(result.ledger.records).not.toContainEqual({ nodeId: 'join', status: 'succeeded' });
+      expect(result.graph.prevented).toEqual(['finish', 'join']);
+      expect(result.trace).not.toContain('join');
+      expect(result.trace).not.toContain('finish');
+      expect(result.joined).toBeUndefined();
+    });
+  }
+  it('retains exact opaque comparisons, bounds and evidence order', async () => {
+    const input = fixture();
+    input.change.id = ' change-1 ';
+    input.projectRecords = [
+      {
+        id: 'issue-1',
+        changeId: 'change-1',
+        kind: 'issue',
+        text: 'Unpadded id must not match padded id',
+      },
+      {
+        id: 'other-1',
+        changeId: 'change-2',
+        kind: 'issue',
+        text: 'Meaningful unrelated record',
+      },
+    ];
+    const handler = vi.fn(async () => ({ summary: 'unused' }));
+    const mismatch = await runArchitectureRoadmapSmoke(input, {
+      archGuard: handler,
+      specTrace: handler,
+    });
+    expect(handler).not.toHaveBeenCalled();
+    expect(mismatch.outcome).toBe('failed');
+    expect(mismatch.trace).toEqual(['start', 'project-evidence']);
+
+    const exact = fixture();
+    exact.change.id = ' change-1 ';
+    exact.projectRecords = [
+      {
+        id: ' roadmap-1 ',
+        changeId: ' change-1 ',
+        kind: 'roadmap',
+        text: 'First linked record',
+      },
+      {
+        id: ' issue-1 ',
+        changeId: ' change-1 ',
+        kind: 'issue',
+        text: 'Second linked record',
+      },
+      {
+        id: 'other-1',
+        changeId: 'change-1',
+        kind: 'issue',
+        text: 'Unpadded unrelated record',
+      },
+    ];
+    const passed = await runArchitectureRoadmapSmoke(exact, {
+      archGuard: async (value) => ({ summary: value.evidence.map((e) => e.id).join('|') }),
+      specTrace: async (value) => ({ summary: ` ${value.change.id} ` }),
+    });
+    expect(passed.outcome).toBe('completed');
+    expect(passed.joined).toEqual([
+      {
+        specialist: 'arch-guard',
+        evidenceIds: [' roadmap-1 ', ' issue-1 '],
+        summary: ' roadmap-1 | issue-1 ',
+      },
+      {
+        specialist: 'spec-trace',
+        evidenceIds: [' roadmap-1 ', ' issue-1 '],
+        summary: '  change-1  ',
+      },
+    ]);
+
+    const overBoundId = fixture();
+    overBoundId.change.id = ` ${'a'.repeat(80)}`;
+    await expect(
+      runArchitectureRoadmapSmoke(overBoundId, { archGuard: handler, specTrace: handler }),
+    ).rejects.toThrow();
+
+    const overBoundSummary = await runArchitectureRoadmapSmoke(fixture(), {
+      archGuard: async () => ({ summary: ` ${'x'.repeat(2000)}` }),
+      specTrace: async () => ({ summary: 'ok' }),
+    });
+    expect(overBoundSummary.outcome).toBe('failed');
+    expect(overBoundSummary.ledger.records).toContainEqual({
+      nodeId: 'arch-guard',
+      status: 'failed',
+    });
+    expect(overBoundSummary.joined).toBeUndefined();
+  });
 });

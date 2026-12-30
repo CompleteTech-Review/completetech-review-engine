@@ -12,7 +12,11 @@ observation. See [upload admission](upload-admission.md),
 for one finding. It checks installation, repository and head consistency, accepts
 Tier 1 or 2 records for the three declared tools, and raises a baseline only for
 an associated reproduced result with a consistent test or runtime source and
-level. It returns matching references and text for a card and summary. An empty
+level. It returns matching references and text for a card and summary. Evidence
+references are opaque nonblank strings up to 200 characters: whitespace-only
+values are rejected, the length limit applies to the supplied string, and
+distinct padded and unpadded references are preserved verbatim and deduplicated
+only on exact match. An empty
 complete snapshot says no CI evidence is available; an empty incomplete one says
 availability is unknown. Other incomplete snapshots describe received evidence
 and state that the snapshot is incomplete. Passed and inconclusive results do not

@@ -147,3 +147,58 @@ describe('opaque finding identity validation', () => {
     });
   });
 });
+
+describe('opaque evidence reference identity', () => {
+  it('rejects empty and whitespace-only evidence references', () => {
+    for (const blank of ['', ' ', '\t\n', '\u00a0']) {
+      expect(() => assess([{ ...item, evidenceRef: blank }])).toThrow();
+    }
+  });
+
+  it('preserves distinct padded and unpadded references in deterministic order across declared tools', () => {
+    for (const tool of ['k6-stress', 'toxiproxy', 'broker-diagnostics']) {
+      const unpadded = { ...item, tool, evidenceRef: 'report-1' };
+      const padded = { ...item, tool, evidenceRef: 'report-1 ' };
+      expect(assess([unpadded, padded])).toMatchObject({
+        evidenceLevel: 'test_reproduced',
+        evidenceRefs: ['report-1', 'report-1 '],
+      });
+      expect(assess([padded, unpadded])).toMatchObject({
+        evidenceLevel: 'test_reproduced',
+        evidenceRefs: ['report-1', 'report-1 '],
+      });
+    }
+  });
+
+  it('collapses exact duplicate references and excludes unrelated or inconclusive results', () => {
+    const padded = { ...item, evidenceRef: ' report-1 ' };
+    expect(assess([padded, padded])).toMatchObject({
+      evidenceLevel: 'test_reproduced',
+      evidenceRefs: [' report-1 '],
+    });
+    expect(
+      assess([
+        { ...item, findingId: 'other', evidenceRef: ' other-ref ' },
+        { ...item, outcome: 'passed', evidenceRef: ' passed-ref ' },
+        { ...item, outcome: 'inconclusive', evidenceRef: ' inconclusive-ref ' },
+      ]),
+    ).toMatchObject({
+      evidenceLevel: 'model_inferred',
+      evidenceRefs: [],
+    });
+  });
+
+  it('enforces the 200-character limit on the supplied string without trimming', () => {
+    const exactLimit = ` ${'r'.repeat(198)} `;
+    expect(exactLimit).toHaveLength(200);
+    expect(assess([{ ...item, evidenceRef: exactLimit }])).toMatchObject({
+      evidenceLevel: 'test_reproduced',
+      evidenceRefs: [exactLimit],
+    });
+    for (const overLimit of [` ${'r'.repeat(200)}`, `${'r'.repeat(200)} `]) {
+      expect(overLimit).toHaveLength(201);
+      expect(overLimit.trim()).toHaveLength(200);
+      expect(() => assess([{ ...item, evidenceRef: overLimit }])).toThrow();
+    }
+  });
+});

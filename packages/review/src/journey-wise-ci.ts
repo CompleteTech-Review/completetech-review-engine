@@ -26,6 +26,16 @@ const inputSchema = z.strictObject({
   complete: z.boolean(),
   evidence: z.array(evidenceSchema).max(2000),
 });
+const headBoundInputSchema = z.strictObject({
+  scope: scopeSchema,
+  finding: z.strictObject({
+    id: findingIdSchema,
+    headSha: scopeSchema.shape.headSha,
+    evidenceLevel: z.literal('model_inferred'),
+  }),
+  complete: z.boolean(),
+  evidence: z.array(evidenceSchema).max(2000),
+});
 
 /** The caller must authorize and normalize records, verify their outcomes and finding links,
  * and establish snapshot completeness. This function does not authenticate those claims. */
@@ -57,4 +67,27 @@ export function evaluateJourneyWiseCi(input: unknown) {
           : 'The CI evidence snapshot is incomplete; no match was found in the available records.'
         : 'Matching CI evidence was available.';
   return { evidenceLevel, notice, evidenceRefs: matches.map((item) => item.evidenceRef) };
+}
+
+/** Internal head-bound entry point for callers with a trusted finding snapshot.
+ * The caller must independently supply the finding head from that snapshot,
+ * authorize and normalize records, verify their outcomes and finding links,
+ * and establish snapshot completeness. This function does not authenticate
+ * those claims or ingest customer CI artifacts. */
+export function assessJourneyWiseCi(input: unknown) {
+  const { scope, finding, complete, evidence } = headBoundInputSchema.parse(input);
+  if (finding.headSha !== scope.headSha) {
+    throw new Error('JourneyWise CI finding head mismatch.');
+  }
+  const result = evaluateJourneyWiseCi({
+    scope,
+    finding: { id: finding.id, evidenceLevel: finding.evidenceLevel },
+    complete,
+    evidence,
+  });
+  return {
+    ...result,
+    card: result.notice,
+    summary: result.notice,
+  };
 }
