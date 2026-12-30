@@ -272,6 +272,12 @@ export interface CheckAnnotationReader {
   >;
 }
 
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException('The operation was aborted', 'AbortError');
+  }
+}
+
 /**
  * Reads known runs and reconciles them with a caller-provided upload snapshot.
  * The caller authorizes scope and IDs, resolves trusted tool provenance, and must
@@ -289,6 +295,7 @@ export async function ingestCheckAnnotations(
   },
   signal?: AbortSignal,
 ): Promise<readonly ReconciledCheckAnnotations[]> {
+  throwIfAborted(signal);
   if (!input) throw new NormalizationError('invalid_input');
   const scope = captureScope(input.scope);
   if (
@@ -314,7 +321,9 @@ export async function ingestCheckAnnotations(
   let totalAnnotations = 0;
   let totalBytes = 0;
   for (const id of checkRunIds) {
+    throwIfAborted(signal);
     const read = await readAnnotations.call(reader, id, scope.headSha, signal);
+    throwIfAborted(signal);
     if (!read || typeof read !== 'object') throw new NormalizationError('invalid_provenance');
     const readScope = captureScope(read);
     const readAppId = read.appId;
@@ -334,6 +343,7 @@ export async function ingestCheckAnnotations(
     totalBytes += detached.bytes;
     if (totalBytes > 2 * 1024 * 1024) throw new NormalizationError('size_limit');
     const rawProvenance = toolProvenance(readAppId, id);
+    throwIfAborted(signal);
     const provenance: CheckRunProvenance = Object.freeze({
       toolName: rawProvenance.toolName,
       toolVersion: rawProvenance.toolVersion,
@@ -351,10 +361,13 @@ export async function ingestCheckAnnotations(
       }),
     );
   }
-  return reconcileCheckAnnotations({
+  throwIfAborted(signal);
+  const reconciled = reconcileCheckAnnotations({
     scope,
     complete: true,
     runs,
     uploads,
   });
+  throwIfAborted(signal);
+  return reconciled;
 }

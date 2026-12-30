@@ -21,6 +21,45 @@ export type SupersessionSettlementAdapter = {
   settle(request: SupersededSettlementRequest): Promise<SupersededReservationResult[]>;
 };
 
+function copyResult(result: SettlementResult): SettlementResult {
+  return result.kind === 'settled'
+    ? {
+        kind: 'settled',
+        reservations: result.reservations.map((reservation) => ({ ...reservation })),
+      }
+    : { ...result };
+}
+
+function completeReceipt(value: unknown): value is SupersededReservationResult[] {
+  if (!Array.isArray(value)) return false;
+  const seen = new Set<string>();
+  for (let index = 0; index < value.length; index += 1) {
+    if (!Object.hasOwn(value, index)) return false;
+    const row: unknown = value[index];
+    if (row === null || typeof row !== 'object') return false;
+    const reservation = row as Partial<SupersededReservationResult>;
+    if (
+      typeof reservation.reservationId !== 'string' ||
+      reservation.reservationId.trim().length === 0 ||
+      seen.has(reservation.reservationId) ||
+      typeof reservation.settlementId !== 'string' ||
+      reservation.settlementId.trim().length === 0
+    ) {
+      return false;
+    }
+    if (
+      (reservation.action === 'settled' && reservation.status !== 'settled') ||
+      (reservation.action === 'already_closed' &&
+        (typeof reservation.status !== 'string' || reservation.status === 'reserved')) ||
+      (reservation.action !== 'settled' && reservation.action !== 'already_closed')
+    ) {
+      return false;
+    }
+    seen.add(reservation.reservationId);
+  }
+  return true;
+}
+
 /** Bind the narrow tenant operation to a server-owned tenant database. */
 export function tenantSupersessionSettlement(
   db: TenantDatabase,
@@ -46,8 +85,8 @@ export function createSupersessionSettlement(adapter: SupersessionSettlementAdap
   }
   function attempt(b: ModelCallRun): Promise<SettlementResult> {
     const s = state(b);
-    if (s.result?.kind === 'settled') return Promise.resolve(s.result);
-    if (s.attempt) return s.attempt;
+    if (s.result?.kind === 'settled') return Promise.resolve(copyResult(s.result));
+    if (s.attempt) return s.attempt.then(copyResult);
     const work = (async (): Promise<SettlementResult> => {
       try {
         const confirmation = await adapter.verify(b);
@@ -69,8 +108,11 @@ export function createSupersessionSettlement(adapter: SupersessionSettlementAdap
           headSha: b.headSha,
           usageComplete: true,
         });
-        if (reservations.some((r) => r.settlementId === null)) return { kind: 'pending' };
-        return { kind: 'settled', reservations };
+        if (!completeReceipt(reservations)) return { kind: 'pending' };
+        return {
+          kind: 'settled',
+          reservations: reservations.map((reservation) => ({ ...reservation })),
+        };
       } catch {
         return { kind: 'pending' };
       }
@@ -78,7 +120,7 @@ export function createSupersessionSettlement(adapter: SupersessionSettlementAdap
     s.attempt = work.then((result) => {
       s.result = result;
       delete s.attempt;
-      return result;
+      return copyResult(result);
     });
     return s.attempt;
   }
@@ -92,9 +134,9 @@ export function createSupersessionSettlement(adapter: SupersessionSettlementAdap
     try {
       await coordinator.drained(copy);
     } catch {
-      return state(copy).result ?? { kind: 'pending' };
+      return copyResult(state(copy).result ?? { kind: 'pending' });
     }
-    return state(copy).result ?? { kind: 'pending' };
+    return copyResult(state(copy).result ?? { kind: 'pending' });
   }
   async function retry(binding: ModelCallRun): Promise<SettlementResult> {
     const copy = Object.freeze({ ...binding });
