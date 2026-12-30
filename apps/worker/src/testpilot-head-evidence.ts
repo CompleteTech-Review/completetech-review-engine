@@ -2,8 +2,17 @@ import {
   buildTestpilotLineMap,
   TestpilotBindingMismatchError,
   type ChangedFile,
+  type ExpectedTestShard,
   type TestCoverageReport,
+  type TestCoverageShard,
 } from '@ctr/evidence';
+import {
+  composeShardedTestpilotCoverage,
+  projectTestpilotCoverageFiles,
+  type ShardedCoverageSource,
+  type TestpilotCoverageRange,
+  type TestpilotCoverageUnavailable,
+} from './testpilot-sharded-head.js';
 
 export interface TestpilotBinding {
   readonly installationId: number;
@@ -39,24 +48,17 @@ type Inventory = Readonly<{
   headSha: string;
   runs: readonly CheckRun[];
 }>;
-type CoverageSource = Readonly<{
+export type UnshardedCoverageSource = Readonly<{
   binding: TestpilotBinding;
   reports: readonly TestCoverageReport[];
 }>;
+export type TestpilotCoverageSource = UnshardedCoverageSource | ShardedCoverageSource;
 export interface TestpilotSources {
   readonly checks: (head: string) => Promise<Inventory>;
-  readonly coverage: () => Promise<CoverageSource>;
+  readonly coverage: () => Promise<TestpilotCoverageSource>;
 }
-type Unavailable = {
-  status: 'unavailable';
-  reason: 'source_unavailable' | 'binding_mismatch' | 'invalid_data';
-};
-type Range = {
-  start: number;
-  end: number;
-  kind: 'covered' | 'unknown' | 'not_instrumented';
-  testIds: readonly string[];
-};
+type Unavailable = TestpilotCoverageUnavailable;
+type Range = TestpilotCoverageRange;
 
 /** Sources and admission are trusted; this function never authenticates or executes tests. */
 export async function assembleTestpilotHeadEvidence(
@@ -161,78 +163,43 @@ export async function assembleTestpilotHeadEvidence(
     .then(() => sources.coverage())
     .then((source) => {
       try {
-        const sourceBinding = source.binding;
+        if (!source || typeof source !== 'object' || Array.isArray(source))
+          return { status: 'unavailable', reason: 'invalid_data' } as const;
+        const sourceRecord = source as Record<string, unknown>;
+        const sourceBinding = sourceRecord.binding as TestpilotBinding | undefined;
         if (
+          !sourceBinding ||
+          typeof sourceBinding !== 'object' ||
           sourceBinding.installationId !== binding.installationId ||
           sourceBinding.repositoryId !== binding.repositoryId ||
           sourceBinding.repository !== binding.repository ||
           sourceBinding.head !== binding.head
         )
           return { status: 'unavailable', reason: 'binding_mismatch' } as const;
-        else {
-          const map = buildTestpilotLineMap(binding, changes, source.reports);
-          const files = map.files.map((file) => {
-            const events: {
-              at: number;
-              change?: number;
-              covered?: readonly string[] | null;
-              uninstrumented?: number;
-            }[] = [];
-            for (const change of changes.filter((item) => item.path === file.path))
-              for (const range of change.lines)
-                events.push({ at: range.start, change: 1 }, { at: range.end + 1, change: -1 });
-            for (const range of file.covered)
-              events.push(
-                { at: range.start, covered: range.testIds },
-                { at: range.end + 1, covered: null },
-              );
-            for (const report of file.reports) {
-              if (!report.reported) continue;
-              for (const range of report.notInstrumented)
-                events.push(
-                  { at: range.start, uninstrumented: 1 },
-                  { at: range.end + 1, uninstrumented: -1 },
-                );
-            }
-            events.sort((a, b) => a.at - b.at);
-            const ranges: Range[] = [];
-            let activeChanges = 0,
-              uninstrumented = 0,
-              covered: readonly string[] = [],
-              previous = 0,
-              i = 0;
-            while (i < events.length) {
-              const at = events[i]!.at;
-              if (activeChanges > 0 && at > previous) {
-                const kind = covered.length
-                  ? 'covered'
-                  : file.reports.length > 0 && uninstrumented === file.reports.length
-                    ? 'not_instrumented'
-                    : 'unknown';
-                const ids = kind === 'covered' ? covered : [];
-                const last = ranges.at(-1);
-                if (
-                  last &&
-                  last.end + 1 === previous &&
-                  last.kind === kind &&
-                  last.testIds.length === ids.length &&
-                  last.testIds.every((id, index) => id === ids[index])
-                )
-                  last.end = at - 1;
-                else ranges.push({ start: previous, end: at - 1, kind, testIds: ids });
-              }
-              while (i < events.length && events[i]!.at === at) {
-                const event = events[i++]!;
-                activeChanges += event.change ?? 0;
-                uninstrumented += event.uninstrumented ?? 0;
-                if (event.covered !== undefined) covered = event.covered ?? [];
-              }
-              previous = at;
-            }
-            return { path: file.path, ranges };
-          });
-          return { status: 'available', summary: map.summary, files } as const;
+        const hasReports = Object.hasOwn(sourceRecord, 'reports');
+        const hasExpected = Object.hasOwn(sourceRecord, 'expected');
+        const hasShards = Object.hasOwn(sourceRecord, 'shards');
+        if (hasReports && (hasExpected || hasShards))
+          return { status: 'unavailable', reason: 'invalid_data' } as const;
+        if (hasExpected || hasShards) {
+          if (!hasExpected || !hasShards)
+            return { status: 'unavailable', reason: 'invalid_data' } as const;
+          const expected = sourceRecord.expected as readonly ExpectedTestShard[];
+          const shards = sourceRecord.shards as readonly TestCoverageShard[];
+          return composeShardedTestpilotCoverage(binding, changes, expected, shards);
         }
+        if (!hasReports) return { status: 'unavailable', reason: 'invalid_data' } as const;
+        const reports = sourceRecord.reports as readonly TestCoverageReport[];
+        const map = buildTestpilotLineMap(binding, changes, reports);
+        const files = projectTestpilotCoverageFiles(
+          changes,
+          map.files.map((file) => ({
+            path: file.path,
+            covered: file.covered,
+            entries: file.reports,
+          })),
+        );
+        return { status: 'available', summary: map.summary, files } as const;
       } catch (error) {
         return {
           status: 'unavailable',

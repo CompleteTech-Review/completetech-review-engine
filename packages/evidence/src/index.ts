@@ -162,6 +162,20 @@ export {
   type TestCoverageReport,
 } from './testpilot-line-map.js';
 export {
+  composeTestpilotReportShards,
+  TestpilotShardConflictError,
+  TestpilotShardProvenanceMismatchError,
+  type ExpectedTestShard,
+  type TestCoverageShard,
+  type MissingTestShard,
+  type TestShardStatus,
+  type TestShardFileStatus,
+  type ShardedCoveredRange,
+  type ShardedMappedFile,
+  type ShardMapSummary,
+  type TestpilotShardLineMap,
+} from './testpilot-report-shards.js';
+export {
   estimateTokenCosts,
   TOKEN_COST_ESTIMATOR_VERSION,
   type TokenRate,
