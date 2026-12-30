@@ -303,6 +303,7 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
     ) -> str | None:
         target_number, target_repo = _parse_target(raw_target)
         if target_repo is not None and expected_repo is None:
+            uncertain_sources.add((relation, source_key))
             foreign_targets.append(
                 {
                     "relation": relation,

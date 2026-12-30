@@ -368,7 +368,7 @@ class ReconcilerGraphDriftTests(unittest.TestCase):
         manifest = {
             "items": [
                 {"key": "K1", "parent": None, "blocked_by": []},
-                {"key": "K2", "parent": None, "blocked_by": ["K1"]},
+                {"key": "K2", "parent": "K1", "blocked_by": ["K1"]},
             ]
         }
         capture = {
@@ -378,7 +378,7 @@ class ReconcilerGraphDriftTests(unittest.TestCase):
                 _issue(
                     2,
                     "K2",
-                    parent=None,
+                    parent={"number": 1, "repository": "other-org/other-repo"},
                     blocked_by=[{"number": 1, "repository": "other-org/other-repo"}],
                 ),
             ],
@@ -388,6 +388,8 @@ class ReconcilerGraphDriftTests(unittest.TestCase):
 
         self.assertEqual(result["status"], "unverified")
         self.assertEqual(result["summary"]["matched_dependency_edges"], 0)
+        self.assertEqual(result["dependencies"]["missing"], [])
+        self.assertEqual(result["hierarchy"]["missing"], [])
         self.assertEqual(
             result["foreign_targets"],
             [
@@ -398,7 +400,15 @@ class ReconcilerGraphDriftTests(unittest.TestCase):
                     "target_issue": 1,
                     "target_repository": "other-org/other-repo",
                     "reason": "unknown_expected_repository",
-                }
+                },
+                {
+                    "relation": "parent",
+                    "source_key": "K2",
+                    "source_issue": 2,
+                    "target_issue": 1,
+                    "target_repository": "other-org/other-repo",
+                    "reason": "unknown_expected_repository",
+                },
             ],
         )
 
