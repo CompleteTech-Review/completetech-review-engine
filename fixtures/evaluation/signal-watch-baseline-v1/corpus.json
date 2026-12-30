@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "contract": {
+    "version": "signal-log-contract-1.0.0",
+    "events": [
+      {
+        "name": "request",
+        "fields": [
+          { "name": "status", "type": "string", "required": true, "nullable": false },
+          { "name": "count", "type": "number", "required": true, "nullable": false },
+          { "name": "note", "type": "string", "required": false, "nullable": true }
+        ]
+      },
+      {
+        "name": "worker",
+        "fields": [{ "name": "active", "type": "boolean", "required": true, "nullable": false }]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "seeded-head",
+      "events": [
+        {
+          "type": "request",
+          "location": { "path": "src/server.ts", "line": 10 },
+          "fields": [
+            { "name": "status", "value": { "kind": "known", "value": 731 } },
+            { "name": "count", "value": { "kind": "known", "value": 2 } },
+            { "name": "debug", "value": { "kind": "known", "value": "SIGNAL_WATCH_CANARY_8f31" } }
+          ]
+        },
+        {
+          "type": "request",
+          "location": { "path": "src/server.ts", "line": 14 },
+          "fields": []
+        },
+        {
+          "type": "unlistedEvent",
+          "location": { "path": "src/worker.ts", "line": 20 },
+          "fields": [{ "name": "payload", "value": { "kind": "unknown" } }]
+        },
+        {
+          "type": "request",
+          "location": { "path": "src/server.ts", "line": 24 },
+          "fields": [
+            { "name": "status", "value": { "kind": "unknown" } },
+            { "name": "count", "value": { "kind": "known", "value": 0 } }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "code": "type-mismatch",
+          "event": "request",
+          "field": "status",
+          "location": { "path": "src/server.ts", "line": 10 }
+        },
+        {
+          "code": "extra-field",
+          "event": "request",
+          "field": "debug",
+          "location": { "path": "src/server.ts", "line": 10 }
+        },
+        {
+          "code": "missing-field",
+          "event": "request",
+          "field": "count",
+          "location": { "path": "src/server.ts", "line": 14 }
+        },
+        {
+          "code": "missing-field",
+          "event": "request",
+          "field": "status",
+          "location": { "path": "src/server.ts", "line": 14 }
+        },
+        {
+          "code": "unknown-event",
+          "event": "unlistedEvent",
+          "location": { "path": "src/worker.ts", "line": 20 }
+        },
+        {
+          "code": "unknown-value",
+          "event": "request",
+          "field": "status",
+          "location": { "path": "src/server.ts", "line": 24 }
+        }
+      ]
+    },
+    {
+      "id": "optional-omission-clean",
+      "events": [
+        {
+          "type": "request",
+          "location": { "path": "src/server.ts", "line": 31 },
+          "fields": [
+            { "name": "status", "value": { "kind": "known", "value": "ok" } },
+            { "name": "count", "value": { "kind": "known", "value": 0 } }
+          ]
+        },
+        {
+          "type": "worker",
+          "location": { "path": "src/worker.ts", "line": 8 },
+          "fields": [{ "name": "active", "value": { "kind": "known", "value": false } }]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "revision-missing-required",
+      "events": [
+        {
+          "type": "request",
+          "location": { "path": "src/server.ts", "line": 10 },
+          "fields": [{ "name": "count", "value": { "kind": "known", "value": 3 } }]
+        }
+      ],
+      "expected": [
+        {
+          "code": "missing-field",
+          "event": "request",
+          "field": "status",
+          "location": { "path": "src/server.ts", "line": 10 }
+        }
+      ]
+    },
+    {
+      "id": "revision-corrected",
+      "events": [
+        {
+          "type": "request",
+          "location": { "path": "src/server.ts", "line": 10 },
+          "fields": [
+            { "name": "status", "value": { "kind": "known", "value": "ok" } },
+            { "name": "count", "value": { "kind": "known", "value": 3 } }
+          ]
+        }
+      ],
+      "expected": []
+    }
+  ]
+}
