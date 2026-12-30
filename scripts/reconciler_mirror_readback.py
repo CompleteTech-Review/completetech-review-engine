@@ -17,6 +17,7 @@ from reconciler_write_scope import evaluate_write_scope
 ALLOWED_FIELDS = frozenset({"Readiness", "Readiness Note", "Status"})
 COMPUTED_STATUSES = frozenset({"Backlog", "Ready", "Needs triage"})
 MAX_RECEIPT_TEXT = 160
+MAX_RECEIPT_CHANGES = 32
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 
 
@@ -38,6 +39,19 @@ def _bound(value: Any) -> Any:
 
 def _out(status: str, reason: str | None = None, receipt: dict[str, Any] | None = None) -> dict[str, Any]:
     return {"status": status, "reason": reason, "receipt": receipt}
+
+
+def _receipt_target(op: dict[str, Any]) -> dict[str, Any]:
+    """Return the bounded identity of the issue or project item being changed."""
+    names = ("key", "org", "repo", "issue", "project_id", "project_number", "project_item_id")
+    target: dict[str, Any] = {}
+    for name in names:
+        value = op.get(name)
+        if name in ("issue", "project_number") and type(value) is int and value >= 0:
+            target[name] = value
+        elif isinstance(value, str):
+            target[name] = _bound(value)
+    return target
 
 
 def reconcile_dependent(
@@ -96,7 +110,8 @@ def reconcile_dependent(
         enriched.append(decision.operation)
     if not enriched:
         values = {"labels": _bound(observed_issue["labels"]), "fields": {k: _bound(fields.get(k)) for k in sorted(ALLOWED_FIELDS)}}
-        return _out("already_aligned", receipt={"key": _bound(item.get("key")), "result": values, "verified": True})
+        return _out("already_aligned", receipt={"key": _bound(item.get("key")), "result": values, "changes": [], "verified": True})
+    changes = []
     for op in enriched:
         try:
             ports.write(copy.deepcopy(op))
@@ -122,4 +137,5 @@ def reconcile_dependent(
             if got != expected:
                 return _out("unresolved", "readback_mismatch")
             result_value = got
-    return _out("verified", receipt={"key": _bound(item.get("key")), "field": field_name, "result": _bound(result_value), "verified": True})
+        changes.append({"field": field_name, "target": _receipt_target(op), "result": _bound(result_value)})
+    return _out("verified", receipt={"key": _bound(item.get("key")), "field": field_name, "result": _bound(result_value), "changes": changes[:MAX_RECEIPT_CHANGES], "verified": True})

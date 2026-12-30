@@ -77,22 +77,28 @@ export async function readBoundResultHistory(
     return unavailable('scope_mismatch');
   }
 
+  const capturedBinding: ResultHistoryBinding = {
+    tenantId: input.binding.tenantId,
+    repositoryId: input.binding.repositoryId,
+    pullRequestNumber: input.binding.pullRequestNumber,
+  };
+  const capturedHeadSha = input.expectedHeadSha;
+  const capturedRequiredAgents = [...input.requiredAgents];
+  const capturedGetCurrentHead = input.getCurrentHead;
+  const capturedReadFixture = input.readFixture;
+
   try {
-    if (input.getCurrentHead() !== input.expectedHeadSha) return unavailable('changed_head');
-    const snapshot = await input.readFixture({
-      tenantId: input.binding.tenantId,
-      repositoryId: input.binding.repositoryId,
-      pullRequestNumber: input.binding.pullRequestNumber,
-    });
-    if (!snapshot || !sameBinding(input.binding, snapshot.binding)) {
+    if (capturedGetCurrentHead() !== capturedHeadSha) return unavailable('changed_head');
+    const snapshot = await capturedReadFixture({ ...capturedBinding });
+    if (capturedGetCurrentHead() !== capturedHeadSha) return unavailable('changed_head');
+    if (!snapshot || !sameBinding(capturedBinding, snapshot.binding)) {
       return unavailable('scope_mismatch');
     }
     if (snapshot.complete !== true) return unavailable('partial_inventory');
-    if (input.getCurrentHead() !== input.expectedHeadSha) return unavailable('changed_head');
 
     const projected = projectResultHistory({
-      headSha: input.expectedHeadSha,
-      requiredAgents: input.requiredAgents,
+      headSha: capturedHeadSha,
+      requiredAgents: capturedRequiredAgents,
       results: snapshot.results,
     });
     return { status: 'available', ...projected };
