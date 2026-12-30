@@ -296,3 +296,4 @@ export {
   type StaleReviewRecheckResult,
   type StaleReviewObservationReader,
 } from './stale-review-recheck.js';
+export { runAdversarialWorkflowSmoke } from './adversarial-workflow-smoke.js';
