@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "new-beside-existing",
+      "description": "A new billing-notify cycle is introduced alongside an existing legacy cycle.",
+      "input": {
+        "base": [
+          { "module": "@acme/billing", "imports": ["@acme/core"] },
+          { "module": "@acme/core", "imports": [] },
+          { "module": "@acme/legacy-a", "imports": ["@acme/legacy-b"] },
+          { "module": "@acme/legacy-b", "imports": ["@acme/legacy-a"] },
+          { "module": "@acme/notify", "imports": ["@acme/core"] },
+          { "module": "@acme/web", "imports": ["@acme/core"] }
+        ],
+        "head": [
+          { "module": "@acme/billing", "imports": ["@acme/core", "@acme/notify"] },
+          { "module": "@acme/core", "imports": [] },
+          { "module": "@acme/legacy-a", "imports": ["@acme/legacy-b"] },
+          { "module": "@acme/legacy-b", "imports": ["@acme/legacy-a"] },
+          { "module": "@acme/notify", "imports": ["@acme/billing", "@acme/core"] },
+          { "module": "@acme/web", "imports": ["@acme/core"] }
+        ]
+      },
+      "expected": {
+        "new": [["@acme/billing", "@acme/notify"]],
+        "existing": [["@acme/legacy-a", "@acme/legacy-b"]]
+      }
+    },
+    {
+      "id": "merged-existing",
+      "description": "Two separate existing cycles are merged into one larger cyclic component.",
+      "input": {
+        "base": [
+          { "module": "@acme/auth", "imports": ["@acme/session"] },
+          { "module": "@acme/billing", "imports": ["@acme/invoice"] },
+          { "module": "@acme/core", "imports": [] },
+          { "module": "@acme/invoice", "imports": ["@acme/billing"] },
+          { "module": "@acme/session", "imports": ["@acme/auth"] }
+        ],
+        "head": [
+          { "module": "@acme/auth", "imports": ["@acme/session"] },
+          { "module": "@acme/billing", "imports": ["@acme/invoice"] },
+          { "module": "@acme/core", "imports": [] },
+          { "module": "@acme/invoice", "imports": ["@acme/auth", "@acme/billing"] },
+          { "module": "@acme/session", "imports": ["@acme/auth", "@acme/billing"] }
+        ]
+      },
+      "expected": {
+        "new": [["@acme/auth", "@acme/billing", "@acme/invoice", "@acme/session"]],
+        "existing": []
+      }
+    },
+    {
+      "id": "corrected-head",
+      "description": "The billing-notify cycle from the prior revision is broken cleanly.",
+      "input": {
+        "base": [
+          { "module": "@acme/billing", "imports": ["@acme/core", "@acme/notify"] },
+          { "module": "@acme/core", "imports": [] },
+          { "module": "@acme/notify", "imports": ["@acme/billing", "@acme/core"] }
+        ],
+        "head": [
+          { "module": "@acme/billing", "imports": ["@acme/core", "@acme/notify"] },
+          { "module": "@acme/core", "imports": [] },
+          { "module": "@acme/notify", "imports": ["@acme/core"] }
+        ]
+      },
+      "expected": {
+        "new": [],
+        "existing": []
+      }
+    },
+    {
+      "id": "existing-only",
+      "description": "An existing cycle is carried forward with an acyclic incoming import and no new cycle.",
+      "input": {
+        "base": [
+          { "module": "@acme/core", "imports": [] },
+          { "module": "@acme/legacy-a", "imports": ["@acme/legacy-b"] },
+          { "module": "@acme/legacy-b", "imports": ["@acme/legacy-a"] },
+          { "module": "@acme/web", "imports": ["@acme/core"] }
+        ],
+        "head": [
+          { "module": "@acme/core", "imports": [] },
+          { "module": "@acme/legacy-a", "imports": ["@acme/legacy-b"] },
+          { "module": "@acme/legacy-b", "imports": ["@acme/legacy-a"] },
+          { "module": "@acme/web", "imports": ["@acme/core", "@acme/legacy-a"] }
+        ]
+      },
+      "expected": {
+        "new": [],
+        "existing": [["@acme/legacy-a", "@acme/legacy-b"]]
+      }
+    },
+    {
+      "id": "self-import",
+      "description": "A package adds a direct self import not present in the base graph.",
+      "input": {
+        "base": [
+          { "module": "@acme/analytics", "imports": ["@acme/core"] },
+          { "module": "@acme/core", "imports": [] },
+          { "module": "@acme/web", "imports": ["@acme/analytics"] }
+        ],
+        "head": [
+          { "module": "@acme/analytics", "imports": ["@acme/analytics", "@acme/core"] },
+          { "module": "@acme/core", "imports": [] },
+          { "module": "@acme/web", "imports": ["@acme/analytics"] }
+        ]
+      },
+      "expected": {
+        "new": [["@acme/analytics"]],
+        "existing": []
+      }
+    },
+    {
+      "id": "existing-self-import",
+      "description": "An existing self import is carried forward unchanged.",
+      "input": {
+        "base": [
+          { "module": "@acme/core", "imports": [] },
+          { "module": "@acme/router", "imports": ["@acme/router"] },
+          { "module": "@acme/web", "imports": ["@acme/core"] }
+        ],
+        "head": [
+          { "module": "@acme/core", "imports": [] },
+          { "module": "@acme/router", "imports": ["@acme/router"] },
+          { "module": "@acme/web", "imports": ["@acme/core", "@acme/router"] }
+        ]
+      },
+      "expected": {
+        "new": [],
+        "existing": [["@acme/router"]]
+      }
+    },
+    {
+      "id": "clean-dag",
+      "description": "A clean multi-package graph adds only acyclic dependencies.",
+      "input": {
+        "base": [
+          { "module": "@acme/tokens", "imports": [] },
+          { "module": "@acme/ui", "imports": ["@acme/tokens"] },
+          { "module": "@acme/web", "imports": ["@acme/ui"] }
+        ],
+        "head": [
+          { "module": "@acme/mobile", "imports": ["@acme/tokens", "@acme/ui"] },
+          { "module": "@acme/tokens", "imports": [] },
+          { "module": "@acme/ui", "imports": ["@acme/tokens"] },
+          { "module": "@acme/web", "imports": ["@acme/tokens", "@acme/ui"] }
+        ]
+      },
+      "expected": {
+        "new": [],
+        "existing": []
+      }
+    }
+  ]
+}
