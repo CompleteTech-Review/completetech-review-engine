@@ -288,7 +288,12 @@ export function createAggregateCheckLifecycle(
           response = await writer.create(request, signal);
         } else {
           if (request.status === 'completed' && annotations.length > 0) {
-            await writer.appendAnnotations!(checkRunId!, request.output, annotations, signal);
+            await writer.appendAnnotations!(
+              checkRunId!,
+              { ...request.output },
+              annotations,
+              signal,
+            );
             signal?.throwIfAborted();
           }
           response = await writer.update(checkRunId!, request, signal);
