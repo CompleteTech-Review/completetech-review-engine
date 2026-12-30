@@ -57,6 +57,63 @@ describe('requirement scenario coverage', () => {
     expect(result.targets[0]).toMatchObject({ status: 'unknown', scenarios: [] });
   });
 
+  it('omits caller fields outside the authorized target projection', () => {
+    const referencedTarget = {
+      kind: 'issue' as const,
+      identifier: 'acme/shop#42',
+      body: 'PRIVATE SOURCE BODY',
+    };
+    const unreferencedTarget = {
+      kind: 'issue' as const,
+      identifier: 'acme/shop#43',
+      body: 'PRIVATE SOURCE BODY',
+    };
+    const result = correlateRequirementScenarioCoverage({
+      scenarios: [scenario],
+      authorizedTargets: [referencedTarget, unreferencedTarget],
+      inventoryComplete: true,
+    });
+    expect(result.targets).toEqual([
+      {
+        kind: 'issue',
+        identifier: 'acme/shop#42',
+        status: 'referenced',
+        scenarios: [
+          {
+            path: scenario.path,
+            line: scenario.line,
+            scenario: scenario.name,
+            evidenceLevel: 'model_inferred',
+          },
+        ],
+      },
+      {
+        kind: 'issue',
+        identifier: 'acme/shop#43',
+        status: 'unreferenced',
+        scenarios: [],
+      },
+    ]);
+    expect(JSON.stringify(result)).not.toContain('PRIVATE SOURCE BODY');
+  });
+
+  it('keeps conflicting sources ambiguous when no scenario references them', () => {
+    const result = correlateRequirementScenarioCoverage({
+      scenarios: [],
+      authorizedTargets: [
+        { kind: 'issue', identifier: 'acme/shop#42', source: 'linked-issue' },
+        { kind: 'issue', identifier: 'acme/shop#42', source: 'project-field' },
+      ],
+      inventoryComplete: true,
+    });
+    expect(result.targets).toHaveLength(2);
+    expect(result.targets.every((target) => target.status === 'ambiguous')).toBe(true);
+    expect(result.targets[0]?.candidates).toEqual([
+      { kind: 'issue', identifier: 'acme/shop#42', source: 'linked-issue' },
+      { kind: 'issue', identifier: 'acme/shop#42', source: 'project-field' },
+    ]);
+  });
+
   it('preserves ambiguity when authorized sources conflict', () => {
     const result = correlateRequirementScenarioCoverage({
       scenarios: [scenario],

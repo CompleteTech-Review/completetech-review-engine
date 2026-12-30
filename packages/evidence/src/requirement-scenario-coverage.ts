@@ -47,7 +47,12 @@ export function correlateRequirementScenarioCoverage(input: {
   for (const target of input.authorizedTargets) {
     if (!target || typeof target !== 'object')
       throw new Error('Invalid requirement scenario coverage input');
-    uniqueTargets.set(targetKey(target), target);
+    const projectedTarget = {
+      kind: target.kind,
+      identifier: target.identifier,
+      ...(target.source === undefined ? {} : { source: target.source }),
+    };
+    uniqueTargets.set(targetKey(projectedTarget), projectedTarget);
   }
 
   const correlation = correlateRequirementTraceLinks({
@@ -68,8 +73,20 @@ export function correlateRequirementScenarioCoverage(input: {
     locations.set(locationKey(location), location);
     resolvedByTarget.set(key, locations);
   }
+  const targetsByReference = new Map<string, AuthorizedRequirementTraceTarget[]>();
+  for (const target of uniqueTargets.values()) {
+    const key = refKey(target);
+    const candidates = targetsByReference.get(key) ?? [];
+    candidates.push(target);
+    targetsByReference.set(key, candidates);
+  }
   const ambiguousByTarget = new Map(
-    correlation.ambiguous.map((row) => [refKey(row), row.candidates]),
+    [...targetsByReference]
+      .filter(([, candidates]) => candidates.length > 1)
+      .map(([key, candidates]) => [
+        key,
+        [...candidates].sort((a, b) => compare(JSON.stringify(a), JSON.stringify(b))),
+      ]),
   );
   const targets: RequirementScenarioCoverageTarget[] = [...uniqueTargets.values()]
     .sort((a, b) => compare(refKey(a), refKey(b)) || compare(targetKey(a), targetKey(b)))
@@ -81,15 +98,26 @@ export function correlateRequirementScenarioCoverage(input: {
       );
       if (candidates) {
         return {
-          ...target,
+          kind: target.kind,
+          identifier: target.identifier,
+          ...(target.source === undefined ? {} : { source: target.source }),
           status: 'ambiguous',
           scenarios: [],
           candidates,
         };
       }
-      if (scenarios.length > 0) return { ...target, status: 'referenced', scenarios };
+      if (scenarios.length > 0)
+        return {
+          kind: target.kind,
+          identifier: target.identifier,
+          ...(target.source === undefined ? {} : { source: target.source }),
+          status: 'referenced',
+          scenarios,
+        };
       return {
-        ...target,
+        kind: target.kind,
+        identifier: target.identifier,
+        ...(target.source === undefined ? {} : { source: target.source }),
         status: input.inventoryComplete ? 'unreferenced' : 'unknown',
         scenarios: [],
       };
