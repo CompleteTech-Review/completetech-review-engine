@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "new-required-caller-impact",
+      "before": {
+        "complete": true,
+        "events": [
+          {
+            "name": "purchase_submitted",
+            "properties": [
+              { "name": "purchase_id", "type": "string", "required": true },
+              { "name": "amount", "type": "number", "required": true }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "events": [
+          {
+            "name": "purchase_submitted",
+            "properties": [
+              { "name": "purchase_id", "type": "string", "required": true },
+              { "name": "amount", "type": "number", "required": true },
+              { "name": "merchant_ref", "type": "string", "required": true }
+            ]
+          }
+        ]
+      },
+      "emissions": [
+        {
+          "event": "purchase_submitted",
+          "path": "src/callers/modern.ts",
+          "line": 14,
+          "properties": [
+            { "name": "purchase_id", "type": "string" },
+            { "name": "amount", "type": "number" },
+            { "name": "merchant_ref", "type": "string" }
+          ],
+          "hasDynamicProperties": false
+        },
+        {
+          "event": "purchase_submitted",
+          "path": "src/callers/legacy.ts",
+          "line": 27,
+          "properties": [
+            { "name": "purchase_id", "type": "string" },
+            { "name": "amount", "type": "number" }
+          ],
+          "hasDynamicProperties": false
+        },
+        {
+          "event": "purchase_submitted",
+          "path": "src/callers/typed-wrong.ts",
+          "line": 39,
+          "properties": [
+            { "name": "purchase_id", "type": "string" },
+            { "name": "amount", "type": "number" },
+            { "name": "merchant_ref", "type": "number" }
+          ],
+          "hasDynamicProperties": false
+        },
+        {
+          "event": "purchase_submitted",
+          "path": "src/callers/old-invalid.ts",
+          "line": 51,
+          "properties": [
+            { "name": "purchase_id", "type": "string" },
+            { "name": "amount", "type": "string" },
+            { "name": "merchant_ref", "type": "string" }
+          ],
+          "hasDynamicProperties": false
+        }
+      ],
+      "expectedSchema": [
+        {
+          "code": "new-required-property",
+          "event": "purchase_submitted",
+          "property": "merchant_ref",
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedNewCallers": [
+        {
+          "code": "missing-required-property",
+          "event": "purchase_submitted",
+          "property": "merchant_ref",
+          "path": "src/callers/legacy.ts",
+          "line": 27,
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "incompatible-property-type",
+          "event": "purchase_submitted",
+          "property": "merchant_ref",
+          "path": "src/callers/typed-wrong.ts",
+          "line": 39,
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedPersistentCallers": [
+        {
+          "code": "incompatible-property-type",
+          "event": "purchase_submitted",
+          "property": "amount",
+          "path": "src/callers/old-invalid.ts",
+          "line": 51,
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "cleanControls": [
+        { "event": "purchase_submitted", "path": "src/callers/modern.ts", "line": 14 }
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "repaired-existing-emission",
+      "before": {
+        "complete": true,
+        "events": [
+          {
+            "name": "refund_issued",
+            "properties": [
+              { "name": "refund_id", "type": "string", "required": true },
+              { "name": "reason_code", "type": "string", "required": true }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "events": [
+          {
+            "name": "refund_issued",
+            "properties": [
+              { "name": "refund_id", "type": "string", "required": true },
+              { "name": "reason_code", "type": "number", "required": true }
+            ]
+          }
+        ]
+      },
+      "emissions": [
+        {
+          "event": "refund_issued",
+          "path": "src/callers/refund.ts",
+          "line": 18,
+          "properties": [
+            { "name": "refund_id", "type": "string" },
+            { "name": "reason_code", "type": "number" }
+          ],
+          "hasDynamicProperties": false
+        }
+      ],
+      "expectedSchema": [
+        {
+          "code": "changed-property-type",
+          "event": "refund_issued",
+          "property": "reason_code",
+          "beforeType": "string",
+          "afterType": "number",
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedNewCallers": [],
+      "expectedPersistentCallers": [],
+      "cleanControls": [{ "event": "refund_issued", "path": "src/callers/refund.ts", "line": 18 }],
+      "unavailable": []
+    },
+    {
+      "id": "incomplete-evidence",
+      "before": {
+        "complete": false,
+        "events": [
+          {
+            "name": "purchase_submitted",
+            "properties": [
+              { "name": "purchase_id", "type": "string", "required": true },
+              { "name": "merchant_ref", "type": "string", "required": true }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "events": [
+          {
+            "name": "purchase_submitted",
+            "properties": [
+              { "name": "purchase_id", "type": "string", "required": true },
+              { "name": "merchant_ref", "type": "string", "required": true }
+            ]
+          }
+        ]
+      },
+      "emissions": [
+        {
+          "event": "purchase_submitted",
+          "path": "src/callers/dynamic.ts",
+          "line": 63,
+          "properties": [{ "name": "purchase_id", "type": "string" }],
+          "hasDynamicProperties": true
+        }
+      ],
+      "expectedSchema": [],
+      "expectedNewCallers": [],
+      "expectedPersistentCallers": [],
+      "cleanControls": [],
+      "unavailable": [
+        {
+          "code": "inconclusive",
+          "reason": "incomplete-schema",
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "inconclusive",
+          "reason": "dynamic-properties",
+          "event": "purchase_submitted",
+          "property": "merchant_ref",
+          "path": "src/callers/dynamic.ts",
+          "line": 63,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    }
+  ]
+}
