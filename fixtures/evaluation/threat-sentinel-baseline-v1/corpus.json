@@ -1,0 +1,396 @@
+{
+  "version": 1,
+  "packVersions": {
+    "semgrep": "0.0.1",
+    "gitleaks": "0.0.2"
+  },
+  "cases": [
+    {
+      "id": "mixed-both-tools",
+      "description": "Mixed SARIF reports from both tools with changed-line, unchanged-line, and unchanged-file entries.",
+      "headSha": "1111111111111111111111111111111111111111",
+      "repositoryIdentity": {
+        "baseRepositoryId": "1001",
+        "headRepositoryId": "1001"
+      },
+      "repositoryConfigRef": "repo-cfg-v1",
+      "platformConfigRef": "plat-cfg-v1",
+      "changedFiles": [
+        {
+          "path": "src/checkout/handler.ts",
+          "lines": [{ "start": 10, "end": 14 }]
+        },
+        {
+          "path": "src/config/sample.ts",
+          "lines": [{ "start": 3, "end": 5 }]
+        }
+      ],
+      "reports": {
+        "semgrep": {
+          "status": "succeeded",
+          "sarif": {
+            "version": "2.1.0",
+            "runs": [
+              {
+                "tool": { "driver": { "name": "semgrep", "version": "0.0.1" } },
+                "results": [
+                  {
+                    "ruleId": "synthetic.semgrep.unsafe-example",
+                    "level": "error",
+                    "message": { "text": "Benign synthetic finding on a changed line." },
+                    "locations": [
+                      {
+                        "physicalLocation": {
+                          "artifactLocation": { "uri": "src/checkout/handler.ts" },
+                          "region": { "startLine": 12, "endLine": 12 }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "ruleId": "synthetic.semgrep.old-note",
+                    "level": "warning",
+                    "message": { "text": "Benign synthetic finding outside changed lines." },
+                    "locations": [
+                      {
+                        "physicalLocation": {
+                          "artifactLocation": { "uri": "src/checkout/handler.ts" },
+                          "region": { "startLine": 2, "endLine": 2 }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "ruleId": "synthetic.semgrep.other-file",
+                    "level": "note",
+                    "message": { "text": "Benign synthetic finding in an unchanged file." },
+                    "locations": [
+                      {
+                        "physicalLocation": {
+                          "artifactLocation": { "uri": "src/legacy/util.ts" },
+                          "region": { "startLine": 7, "endLine": 7 }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "gitleaks": {
+          "status": "succeeded",
+          "sarif": {
+            "version": "2.1.0",
+            "runs": [
+              {
+                "tool": { "driver": { "name": "gitleaks", "version": "0.0.2" } },
+                "results": [
+                  {
+                    "ruleId": "synthetic.gitleaks.token-pattern",
+                    "level": "error",
+                    "message": {
+                      "text": "Benign synthetic placeholder pattern on a changed line."
+                    },
+                    "locations": [
+                      {
+                        "physicalLocation": {
+                          "artifactLocation": { "uri": "src/config/sample.ts" },
+                          "region": { "startLine": 4, "endLine": 4 }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "ruleId": "synthetic.gitleaks.old-sample",
+                    "level": "warning",
+                    "message": { "text": "Benign synthetic placeholder in an unchanged file." },
+                    "locations": [
+                      {
+                        "physicalLocation": {
+                          "artifactLocation": { "uri": "docs/example.txt" },
+                          "region": { "startLine": 1, "endLine": 1 }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "packStatus": "complete",
+        "configuration": {
+          "source": "repository",
+          "configurationRef": "repo-cfg-v1"
+        },
+        "toolStatuses": {
+          "semgrep": "succeeded",
+          "gitleaks": "succeeded"
+        },
+        "observations": [
+          {
+            "tool": "semgrep",
+            "ruleId": "synthetic.semgrep.unsafe-example",
+            "path": "src/checkout/handler.ts",
+            "startLine": 12,
+            "endLine": 12
+          },
+          {
+            "tool": "gitleaks",
+            "ruleId": "synthetic.gitleaks.token-pattern",
+            "path": "src/config/sample.ts",
+            "startLine": 4,
+            "endLine": 4
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-both-tools",
+      "description": "Clean synthetic head where both tools succeed with zero SARIF results.",
+      "headSha": "2222222222222222222222222222222222222222",
+      "repositoryIdentity": {
+        "baseRepositoryId": "1001",
+        "headRepositoryId": "1001"
+      },
+      "repositoryConfigRef": "repo-cfg-v1",
+      "platformConfigRef": "plat-cfg-v1",
+      "changedFiles": [
+        {
+          "path": "src/checkout/handler.ts",
+          "lines": [{ "start": 10, "end": 14 }]
+        }
+      ],
+      "reports": {
+        "semgrep": {
+          "status": "succeeded",
+          "sarif": {
+            "version": "2.1.0",
+            "runs": [
+              {
+                "tool": { "driver": { "name": "semgrep", "version": "0.0.1" } },
+                "results": []
+              }
+            ]
+          }
+        },
+        "gitleaks": {
+          "status": "succeeded",
+          "sarif": {
+            "version": "2.1.0",
+            "runs": [
+              {
+                "tool": { "driver": { "name": "gitleaks", "version": "0.0.2" } },
+                "results": []
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "packStatus": "complete",
+        "configuration": {
+          "source": "repository",
+          "configurationRef": "repo-cfg-v1"
+        },
+        "toolStatuses": {
+          "semgrep": "succeeded",
+          "gitleaks": "succeeded"
+        },
+        "observations": []
+      }
+    },
+    {
+      "id": "clean-changed-lines-only",
+      "description": "Fork head using platform configuration where only an unchanged line has a synthetic result.",
+      "headSha": "3333333333333333333333333333333333333333",
+      "repositoryIdentity": {
+        "baseRepositoryId": "1001",
+        "headRepositoryId": "2002"
+      },
+      "repositoryConfigRef": "repo-cfg-v1",
+      "platformConfigRef": "plat-cfg-v1",
+      "changedFiles": [
+        {
+          "path": "src/orders/view.ts",
+          "lines": [{ "start": 20, "end": 25 }]
+        }
+      ],
+      "reports": {
+        "semgrep": {
+          "status": "succeeded",
+          "sarif": {
+            "version": "2.1.0",
+            "runs": [
+              {
+                "tool": { "driver": { "name": "semgrep", "version": "0.0.1" } },
+                "results": [
+                  {
+                    "ruleId": "synthetic.semgrep.preexisting-note",
+                    "level": "warning",
+                    "message": { "text": "Benign synthetic finding on an unchanged line." },
+                    "locations": [
+                      {
+                        "physicalLocation": {
+                          "artifactLocation": { "uri": "src/orders/view.ts" },
+                          "region": { "startLine": 5, "endLine": 5 }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "gitleaks": {
+          "status": "succeeded",
+          "sarif": {
+            "version": "2.1.0",
+            "runs": [
+              {
+                "tool": { "driver": { "name": "gitleaks", "version": "0.0.2" } },
+                "results": []
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "packStatus": "complete",
+        "configuration": {
+          "source": "platform",
+          "configurationRef": "plat-cfg-v1"
+        },
+        "toolStatuses": {
+          "semgrep": "succeeded",
+          "gitleaks": "succeeded"
+        },
+        "observations": []
+      }
+    },
+    {
+      "id": "partial-gitleaks-failed",
+      "description": "Partial pack result where gitleaks execution fails and semgrep changed-line evidence survives.",
+      "headSha": "4444444444444444444444444444444444444444",
+      "repositoryIdentity": {
+        "baseRepositoryId": "1001",
+        "headRepositoryId": "2002"
+      },
+      "repositoryConfigRef": "repo-cfg-v1",
+      "platformConfigRef": "plat-cfg-v1",
+      "changedFiles": [
+        {
+          "path": "src/auth/session.ts",
+          "lines": [{ "start": 8, "end": 12 }]
+        }
+      ],
+      "reports": {
+        "semgrep": {
+          "status": "succeeded",
+          "sarif": {
+            "version": "2.1.0",
+            "runs": [
+              {
+                "tool": { "driver": { "name": "semgrep", "version": "0.0.1" } },
+                "results": [
+                  {
+                    "ruleId": "synthetic.semgrep.header-check",
+                    "level": "error",
+                    "message": { "text": "Benign synthetic finding retained in a partial run." },
+                    "locations": [
+                      {
+                        "physicalLocation": {
+                          "artifactLocation": { "uri": "src/auth/session.ts" },
+                          "region": { "startLine": 9, "endLine": 10 }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "gitleaks": {
+          "status": "failed"
+        }
+      },
+      "expected": {
+        "packStatus": "partial",
+        "configuration": {
+          "source": "platform",
+          "configurationRef": "plat-cfg-v1"
+        },
+        "toolStatuses": {
+          "semgrep": "succeeded",
+          "gitleaks": "failed"
+        },
+        "toolReasons": {
+          "gitleaks": "execution_failed"
+        },
+        "observations": [
+          {
+            "tool": "semgrep",
+            "ruleId": "synthetic.semgrep.header-check",
+            "path": "src/auth/session.ts",
+            "startLine": 9,
+            "endLine": 10
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-report-not-clean",
+      "description": "Empty report bytes from gitleaks must fail as invalid_report and never count as a clean scan.",
+      "headSha": "5555555555555555555555555555555555555555",
+      "repositoryIdentity": {
+        "baseRepositoryId": "1001",
+        "headRepositoryId": "1001"
+      },
+      "repositoryConfigRef": "repo-cfg-v1",
+      "platformConfigRef": "plat-cfg-v1",
+      "changedFiles": [
+        {
+          "path": "src/payments/receipt.ts",
+          "lines": [{ "start": 15, "end": 18 }]
+        }
+      ],
+      "reports": {
+        "semgrep": {
+          "status": "succeeded",
+          "sarif": {
+            "version": "2.1.0",
+            "runs": [
+              {
+                "tool": { "driver": { "name": "semgrep", "version": "0.0.1" } },
+                "results": []
+              }
+            ]
+          }
+        },
+        "gitleaks": {
+          "status": "missing"
+        }
+      },
+      "expected": {
+        "packStatus": "partial",
+        "configuration": {
+          "source": "repository",
+          "configurationRef": "repo-cfg-v1"
+        },
+        "toolStatuses": {
+          "semgrep": "succeeded",
+          "gitleaks": "failed"
+        },
+        "toolReasons": {
+          "gitleaks": "invalid_report"
+        },
+        "observations": []
+      }
+    }
+  ]
+}
