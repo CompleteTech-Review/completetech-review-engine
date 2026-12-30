@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "missing-name-at-boundary",
+      "provenance": { "status": "executed", "tool": "axe-core", "toolVersion": "4.10.3" },
+      "mappings": {
+        "version": "access-name-map-v1",
+        "rules": [
+          {
+            "tool": "axe-core",
+            "toolVersion": "4.10.3",
+            "rule": "button-name",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "rule": "button-name",
+          "nameRequired": true,
+          "nameStatus": "missing",
+          "location": { "path": "src/components/actions.tsx", "line": 20, "column": 3 }
+        }
+      ],
+      "changedFiles": [
+        { "path": "src/components/actions.tsx", "lines": [{ "start": 20, "end": 22 }] }
+      ],
+      "expected": [
+        {
+          "rule": "button-name",
+          "location": { "path": "src/components/actions.tsx", "line": 20, "column": 3 },
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ],
+      "inconclusive": 0,
+      "unchanged": 0
+    },
+    {
+      "id": "corrected-button",
+      "provenance": { "status": "executed", "tool": "axe-core", "toolVersion": "4.10.3" },
+      "mappings": {
+        "version": "access-name-map-v1",
+        "rules": [
+          {
+            "tool": "axe-core",
+            "toolVersion": "4.10.3",
+            "rule": "button-name",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "rule": "button-name",
+          "nameRequired": true,
+          "nameStatus": "resolved",
+          "location": { "path": "src/components/actions.tsx", "line": 21, "column": 3 }
+        }
+      ],
+      "changedFiles": [
+        { "path": "src/components/actions.tsx", "lines": [{ "start": 20, "end": 22 }] }
+      ],
+      "expected": [],
+      "inconclusive": 0,
+      "unchanged": 0
+    },
+    {
+      "id": "unchanged-line-observation",
+      "provenance": { "status": "executed", "tool": "axe-core", "toolVersion": "4.10.3" },
+      "mappings": {
+        "version": "access-name-map-v1",
+        "rules": [
+          {
+            "tool": "axe-core",
+            "toolVersion": "4.10.3",
+            "rule": "button-name",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "rule": "button-name",
+          "nameRequired": true,
+          "nameStatus": "missing",
+          "location": { "path": "src/components/actions.tsx", "line": 31, "column": 3 }
+        }
+      ],
+      "changedFiles": [
+        { "path": "src/components/actions.tsx", "lines": [{ "start": 20, "end": 22 }] }
+      ],
+      "expected": [],
+      "inconclusive": 0,
+      "unchanged": 1
+    },
+    {
+      "id": "indeterminate-name",
+      "provenance": { "status": "executed", "tool": "axe-core", "toolVersion": "4.10.3" },
+      "mappings": {
+        "version": "access-name-map-v1",
+        "rules": [
+          {
+            "tool": "axe-core",
+            "toolVersion": "4.10.3",
+            "rule": "button-name",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "rule": "button-name",
+          "nameRequired": true,
+          "nameStatus": "indeterminate",
+          "location": { "path": "src/components/actions.tsx", "line": 22, "column": 3 }
+        }
+      ],
+      "changedFiles": [
+        { "path": "src/components/actions.tsx", "lines": [{ "start": 20, "end": 22 }] }
+      ],
+      "expected": [],
+      "inconclusive": 1,
+      "unchanged": 0
+    },
+    {
+      "id": "mismatched-rule-mapping",
+      "provenance": { "status": "executed", "tool": "axe-core", "toolVersion": "4.10.3" },
+      "mappings": {
+        "version": "access-name-map-v1",
+        "rules": [
+          {
+            "tool": "axe-core",
+            "toolVersion": "4.10.3",
+            "rule": "aria-label",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "rule": "button-name",
+          "nameRequired": true,
+          "nameStatus": "missing",
+          "location": { "path": "src/components/actions.tsx", "line": 21, "column": 8 }
+        }
+      ],
+      "changedFiles": [
+        { "path": "src/components/actions.tsx", "lines": [{ "start": 20, "end": 22 }] }
+      ],
+      "expected": [
+        {
+          "rule": "button-name",
+          "location": { "path": "src/components/actions.tsx", "line": 21, "column": 8 },
+          "mapping": "unmapped",
+          "wcag": [],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ],
+      "inconclusive": 0,
+      "unchanged": 0
+    },
+    {
+      "id": "unavailable-provenance",
+      "provenance": { "status": "unavailable", "tool": "axe-core", "toolVersion": "4.10.3" },
+      "mappings": {
+        "version": "access-name-map-v1",
+        "rules": [
+          {
+            "tool": "axe-core",
+            "toolVersion": "4.10.3",
+            "rule": "button-name",
+            "findingType": "aria",
+            "wcag": ["4.1.2"]
+          }
+        ]
+      },
+      "observations": [
+        {
+          "rule": "button-name",
+          "nameRequired": true,
+          "nameStatus": "missing",
+          "location": { "path": "src/components/actions.tsx", "line": 20, "column": 3 }
+        }
+      ],
+      "changedFiles": [
+        { "path": "src/components/actions.tsx", "lines": [{ "start": 20, "end": 22 }] }
+      ],
+      "expected": [],
+      "inconclusive": 0,
+      "unchanged": 0,
+      "unavailable": true
+    }
+  ]
+}
