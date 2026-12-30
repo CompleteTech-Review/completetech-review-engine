@@ -85,6 +85,16 @@ export function createMergeGroupReuseCoordinator(writer: CheckRunWriter, dashboa
     } catch {
       return { kind: 'rejected', reason: 'invalid comparison or association' };
     }
+    if (plan.kind === 'scoped') {
+      if (
+        source.reviewedInputs.baseSha !== source.mergeGroupInputs.baseSha ||
+        source.reviewedInputs.effectivePolicyDigest !==
+          source.mergeGroupInputs.effectivePolicyDigest ||
+        source.reviewedInputs.reviewInputsDigest !== source.mergeGroupInputs.reviewInputsDigest
+      )
+        return { kind: 'full', headSha: plan.headSha };
+      return plan;
+    }
     if (plan.kind !== 'reuse') return plan;
     if (
       comparison.prTreeSha !== comparison.mergeGroupTreeSha ||

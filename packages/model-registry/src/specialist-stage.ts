@@ -71,6 +71,8 @@ export interface TrustedSpecialistStageBinding {
 export interface SpecialistStageDependencies {
   readonly reader: TrustedSharedContextReader;
   readonly repository: SharedPrContextArtifactRepository;
+  /** Optional server-composed loader forwarded to consumeSharedPrContext on first artifact creation. */
+  readonly requirementsLoader?: Parameters<typeof consumeSharedPrContext>[4];
   readonly runtime: Pick<RegistryRuntime, 'invoke'>;
   /** Trusted model-specific upper bound for the complete request, including schema and framing. */
   readonly preflightInputTokens: (
@@ -184,6 +186,7 @@ export async function executeSpecialistStage(
             budgetBytes: b.contextBudgetBytes,
           },
           controller.signal,
+          deps.requirementsLoader,
         );
         active();
         if (
