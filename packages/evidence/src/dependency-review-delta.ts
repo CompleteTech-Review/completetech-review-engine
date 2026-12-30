@@ -39,6 +39,7 @@ export interface NormalizedDependencyReviewDelta {
 const sha = /^[a-f0-9]{40}$/u;
 const repository = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u;
 const token = /^[A-Za-z0-9][A-Za-z0-9._+:@/-]*$/u;
+const packageNameToken = /^@?[A-Za-z0-9][A-Za-z0-9._+:@/-]*$/u;
 
 function validText(value: unknown, max: number): value is string {
   return (
@@ -102,7 +103,7 @@ export function normalizeDependencyReviewDelta(
       Array.isArray(change) ||
       !sameBinding(trusted, change) ||
       !validText(change.packageName, PACKAGE_LIMIT) ||
-      !token.test(change.packageName) ||
+      !packageNameToken.test(change.packageName) ||
       !validText(change.ecosystem, 64) ||
       !/^[A-Za-z][A-Za-z0-9._+-]*$/u.test(change.ecosystem) ||
       !validManifest(change.manifest) ||

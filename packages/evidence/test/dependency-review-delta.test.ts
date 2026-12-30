@@ -49,6 +49,14 @@ describe('dependency review delta normalizer', () => {
     expect(result.changes.map((item) => item.manifest)).toContain('apps/web/package-lock.json');
   });
 
+  it('retains scoped npm package names', () => {
+    const result = normalizeDependencyReviewDelta(
+      binding,
+      input([change({ packageName: '@types/node' })]),
+    );
+    expect(result.changes).toContainEqual(expect.objectContaining({ packageName: '@types/node' }));
+  });
+
   it('distinguishes incomplete evidence from a complete empty change set', () => {
     expect(normalizeDependencyReviewDelta(binding, input([], true))).toMatchObject({
       complete: true,
