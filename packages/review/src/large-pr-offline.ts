@@ -13,11 +13,18 @@ export interface OfflineLargePrSnapshot {
   }[];
 }
 
+/** A caller-supplied full-review decision for one head. It is synthetic input and authorizes nothing; see docs/architecture/large-pr-policy.md. */
+export interface OfflineLargePrFullReviewDecision {
+  readonly headSha: string;
+  readonly approved: boolean;
+}
+
 /** Produces a non-passing change summary or runs the existing mock review. */
 export async function executeOfflineLargePrReview(
   snapshot: OfflineLargePrSnapshot,
   review: Omit<ReviewInput, 'files'>,
   maxChangedLinesAuto: number,
+  decision?: OfflineLargePrFullReviewDecision,
 ) {
   if (!/^[0-9a-f]{40}$/.test(snapshot.headSha) || snapshot.headSha !== review.headSha)
     throw new Error('Snapshot head mismatch');
@@ -40,7 +47,7 @@ export async function executeOfflineLargePrReview(
   const mode = selectLargePrReviewMode({
     changedLines,
     maxChangedLinesAuto,
-    explicitFullReview: false,
+    explicitFullReview: decision?.headSha === snapshot.headSha && decision.approved === true,
   });
   if (mode === 'summary-only') {
     return {

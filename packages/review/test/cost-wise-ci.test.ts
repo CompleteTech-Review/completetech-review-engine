@@ -101,4 +101,165 @@ describe('CostWise CI evidence', () => {
       matchedFindingId: 'f1',
     });
   });
+
+  it.each([' ', '   ', '\t', '\n', '\r\n', '\u00a0', '\u2003'])(
+    'rejects whitespace-only IDs (%j) for finding, evidence, and non-null match links',
+    (blank) => {
+      expect(() =>
+        evaluateCostWiseCi({
+          scope,
+          complete: true,
+          findings: [{ id: blank, evidenceLevel: 'static_tool' }],
+          evidence: [],
+        }),
+      ).toThrow();
+      expect(() =>
+        evaluateCostWiseCi({
+          scope,
+          complete: true,
+          findings: [finding],
+          evidence: [{ ...evidence, id: blank }],
+        }),
+      ).toThrow();
+      expect(() =>
+        evaluateCostWiseCi({
+          scope,
+          complete: true,
+          findings: [finding],
+          evidence: [{ ...evidence, matchedFindingId: blank }],
+        }),
+      ).toThrow();
+    },
+  );
+
+  it('preserves length bounds for IDs', () => {
+    const maxId = 'x'.repeat(200);
+    expect(
+      evaluateCostWiseCi({
+        scope,
+        complete: true,
+        findings: [{ id: maxId, evidenceLevel: 'static_tool' }],
+        evidence: [{ ...evidence, id: maxId, matchedFindingId: maxId }],
+      }).findings[0],
+    ).toEqual({
+      id: maxId,
+      evidenceLevel: 'test_reproduced',
+      card: 'Matching CI evidence is available for this finding.',
+    });
+    for (const invalid of ['', 'x'.repeat(201)]) {
+      expect(() =>
+        evaluateCostWiseCi({
+          scope,
+          complete: true,
+          findings: [{ id: invalid, evidenceLevel: 'static_tool' }],
+          evidence: [],
+        }),
+      ).toThrow();
+      expect(() =>
+        evaluateCostWiseCi({
+          scope,
+          complete: true,
+          findings: [finding],
+          evidence: [{ ...evidence, id: invalid }],
+        }),
+      ).toThrow();
+      expect(() =>
+        evaluateCostWiseCi({
+          scope,
+          complete: true,
+          findings: [finding],
+          evidence: [{ ...evidence, matchedFindingId: invalid }],
+        }),
+      ).toThrow();
+    }
+  });
+
+  it('preserves opaque padded IDs without trimming or normalizing', () => {
+    const padded = '  f1  ';
+    const matched = evaluateCostWiseCi({
+      scope,
+      complete: true,
+      findings: [{ id: padded, evidenceLevel: 'static_tool' }],
+      evidence: [{ ...evidence, id: '  e1  ', matchedFindingId: padded }],
+    });
+    expect(matched.findings[0]).toEqual({
+      id: padded,
+      evidenceLevel: 'test_reproduced',
+      card: 'Matching CI evidence is available for this finding.',
+    });
+  });
+
+  it.each([
+    [' f1 ', 'f1'],
+    ['f1 ', 'f1'],
+    [' f1', ' f1 '],
+  ])('does not match differently padded opaque IDs (%j vs %j)', (findingId, matchedFindingId) => {
+    const result = evaluateCostWiseCi({
+      scope,
+      complete: true,
+      findings: [{ id: findingId, evidenceLevel: 'static_tool' }],
+      evidence: [{ ...evidence, matchedFindingId }],
+    });
+    expect(result.findings[0]).toEqual({
+      id: findingId,
+      evidenceLevel: 'static_tool',
+      card: 'No matching CI evidence for this finding.',
+    });
+    expect(result.summary).toContain('matches none of the supplied findings');
+  });
+
+  it('rejects a mixed snapshot with one invalid record and an unlinked record', () => {
+    expect(() =>
+      evaluateCostWiseCi({
+        scope,
+        complete: true,
+        findings: [finding],
+        evidence: [
+          { ...evidence, id: 'unlinked', matchedFindingId: null },
+          { ...evidence, id: 'invalid-link', matchedFindingId: '   ' },
+        ],
+      }),
+    ).toThrow();
+    const unlinkedOnly = evaluateCostWiseCi({
+      scope,
+      complete: true,
+      findings: [finding],
+      evidence: [{ ...evidence, id: 'unlinked', matchedFindingId: null }],
+    });
+    expect(unlinkedOnly.findings[0]?.evidenceLevel).toBe('static_tool');
+    expect(unlinkedOnly.findings[0]?.card).toBe('No matching CI evidence for this finding.');
+    expect(unlinkedOnly.summary).toContain('matches none of the supplied findings');
+  });
+
+  it('promotes only the intended finding for a confirmed profiler observation', () => {
+    const other = { id: 'f2', evidenceLevel: 'static_tool' as const };
+    const result = evaluateCostWiseCi({
+      scope,
+      complete: true,
+      findings: [finding, other],
+      evidence: [
+        {
+          ...evidence,
+          id: 'profiler-confirmed',
+          tool: 'resource-profiler',
+          tier: 2,
+          source: 'runtime',
+          outcome: 'confirmed',
+        },
+        { ...evidence, id: 'unlinked', matchedFindingId: null },
+      ],
+    });
+    expect(result.findings).toEqual([
+      {
+        id: 'f1',
+        evidenceLevel: 'runtime_verified',
+        card: 'Matching CI evidence is available for this finding.',
+      },
+      {
+        id: 'f2',
+        evidenceLevel: 'static_tool',
+        card: 'No matching CI evidence for this finding.',
+      },
+    ]);
+  });
 });

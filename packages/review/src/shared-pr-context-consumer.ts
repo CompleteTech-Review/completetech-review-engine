@@ -25,6 +25,7 @@ const REQUIREMENTS_COMPLETE_KEYS = [
   'sourceDigest',
   'items',
 ] as const;
+const REQUIREMENT_ITEM_KEYS = ['id', 'text'] as const;
 
 /** This interface must be implemented by the admitted-capture reader, not request data. */
 export interface TrustedSharedContextReader {
@@ -51,8 +52,11 @@ export interface TrustedSharedContextRequirementsLoader {
 }
 
 function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
-  const keys = Object.keys(value);
-  return keys.length === expected.length && keys.every((key) => expected.includes(key));
+  const keys = Reflect.ownKeys(value);
+  return (
+    keys.length === expected.length &&
+    keys.every((key) => typeof key === 'string' && expected.includes(key))
+  );
 }
 
 function isValidText(value: unknown, maxBytes: number): value is string {
@@ -106,12 +110,29 @@ function validateRequirementsSection(
   ) {
     throw new Error('Shared context requirements section rejected');
   }
+  const seen = new Set<string>();
+  const items = Array.from(section.items, (rawItem) => {
+    if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) {
+      throw new Error('Shared context requirements item rejected');
+    }
+    const item = rawItem as Record<string, unknown>;
+    if (
+      !hasExactKeys(item, REQUIREMENT_ITEM_KEYS) ||
+      !isValidText(item.id, 256) ||
+      !isValidText(item.text, 16384) ||
+      seen.has(item.id)
+    ) {
+      throw new Error('Shared context requirements item rejected');
+    }
+    seen.add(item.id);
+    return { id: item.id, text: item.text };
+  });
   return {
     ...expectedBinding,
     status: 'complete' as const,
     sourceId: section.sourceId,
     sourceDigest: section.sourceDigest,
-    items: section.items,
+    items,
   };
 }
 

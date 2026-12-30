@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { assessPerfLensCi } from '../src/perf-lens-ci.js';
-import { assessPerfLensCi as publicAssessment, PlatformScoutResponseSchema } from '../src/index.js';
+import { assessPerfLensCi, assessPerfLensComparison } from '../src/perf-lens-ci.js';
+import {
+  assessPerfLensCi as publicAssessment,
+  assessPerfLensComparison as publicComparison,
+  PlatformScoutResponseSchema,
+} from '../src/index.js';
 
 const scope = { tenantId: 'tenant-1', installationId: 1, repositoryId: 2, headSha: 'a'.repeat(40) };
 const finding = { id: 'f1', headSha: scope.headSha, evidenceLevel: 'static_tool' as const };
@@ -15,8 +19,100 @@ const evidence = {
   evidenceRef: 'ref-1',
 };
 const input = { scope, finding, complete: true, evidence: [evidence] };
+const comparison = {
+  scope,
+  finding,
+  reviewId: 'review-1',
+  complete: true,
+  measurements: {
+    baseline: { revision: 'b'.repeat(40), metric: 'latency-p95', units: 'ms', value: 100 },
+    current: { revision: scope.headSha, metric: 'latency-p95', units: 'ms', value: 125 },
+  },
+  binding: {
+    baselineRevision: 'b'.repeat(40),
+    metric: 'latency-p95',
+    units: 'ms',
+    reviewId: 'review-1',
+    headSha: scope.headSha,
+    findingId: finding.id,
+    outcome: 'reproduced' as const,
+    source: 'test' as const,
+    evidenceRef: 'comparison-1',
+    tool: 'k6' as const,
+    origin: 'action' as const,
+    tier: 1 as const,
+  },
+};
 
 describe('PerfLens CI assessment', () => {
+  it('ranks only a matched trusted comparison and returns its reference and presentation', () => {
+    const result = publicComparison(comparison);
+    expect(result.evidenceLevel).toBe('test_reproduced');
+    expect(result.evidenceRefs).toEqual(['comparison-1']);
+    expect(result.card).toMatch(/Matching CI evidence supports this finding/);
+    expect(result.summary).toBe(result.card);
+  });
+  it('does not reproduce equal values with incompatible units', () => {
+    const result = assessPerfLensComparison({
+      ...comparison,
+      measurements: {
+        ...comparison.measurements,
+        current: { ...comparison.measurements.current, units: 'seconds', value: 100 },
+      },
+    });
+    expect(result.evidenceLevel).toBe('static_tool');
+    expect(result.evidenceRefs).toEqual([]);
+    expect(result.card).toMatch(/none reproduces this finding/);
+    expect(result.summary).toBe(result.card);
+  });
+  it('does not reproduce a different metric even when units match', () => {
+    const result = assessPerfLensComparison({
+      ...comparison,
+      measurements: {
+        ...comparison.measurements,
+        current: { ...comparison.measurements.current, metric: 'latency-p99' },
+      },
+    });
+    expect(result.evidenceLevel).toBe('static_tool');
+    expect(result.evidenceRefs).toEqual([]);
+    expect(result.card).toMatch(/none reproduces this finding/);
+    expect(result.summary).toBe(result.card);
+  });
+  it('does not reproduce a stale baseline binding', () => {
+    const result = assessPerfLensComparison({
+      ...comparison,
+      binding: { ...comparison.binding, baselineRevision: 'c'.repeat(40) },
+    });
+    expect(result.evidenceLevel).toBe('static_tool');
+    expect(result.evidenceRefs).toEqual([]);
+    expect(result.card).toMatch(/none reproduces this finding/);
+    expect(result.summary).toBe(result.card);
+  });
+  it('does not reproduce a measurement collected for a different head', () => {
+    const result = assessPerfLensComparison({
+      ...comparison,
+      measurements: {
+        ...comparison.measurements,
+        current: { ...comparison.measurements.current, revision: 'c'.repeat(40) },
+      },
+    });
+    expect(result.evidenceLevel).toBe('static_tool');
+    expect(result.evidenceRefs).toEqual([]);
+    expect(result.card).toMatch(/none reproduces this finding/);
+    expect(result.summary).toBe(result.card);
+  });
+  it('reports partial collection as unknown without an evidence reference', () => {
+    const result = assessPerfLensComparison({
+      ...comparison,
+      complete: false,
+      measurements: { baseline: comparison.measurements.baseline },
+    });
+    expect(result.evidenceLevel).toBe('static_tool');
+    expect(result.evidenceRefs).toEqual([]);
+    expect(result.card).toMatch(/availability is unknown/);
+    expect(result.card).toMatch(/incomplete/);
+    expect(result.summary).toBe(result.card);
+  });
   it('preserves both public exports after merging main', () => {
     expect(publicAssessment(input).evidenceLevel).toBe('test_reproduced');
     expect(PlatformScoutResponseSchema.safeParse({ findings: [] }).success).toBe(true);

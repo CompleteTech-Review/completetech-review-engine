@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AgentSeries } from './agent-series';
 import styles from './quality.module.css';
 
 type Count = { numerator: number; denominator: number };
@@ -182,6 +183,7 @@ export default function QualityPage() {
           )),
         )}
       </section>
+      <AgentSeries />
       <p>
         <Link href="/dashboard-preview">Return to dashboard preview</Link>
       </p>

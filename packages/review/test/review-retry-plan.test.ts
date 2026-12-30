@@ -44,6 +44,38 @@ describe('review retry plan', () => {
     });
   });
 
+  it.each([null, false, 0, '', 'update', {}])(
+    'rejects malformed supplied update data before considering absence (%j)',
+    (update) => {
+      expect(() =>
+        planReviewRetry(input({ update: update as NonNullable<ReviewRetryPlanInput['update']> })),
+      ).toThrow(/deliberate review update/);
+    },
+  );
+
+  it('rejects whitespace-only review identifiers and receipt digests while preserving opaque values', () => {
+    expect(() => planReviewRetry(input({ reviewKey: ' \t ' }))).toThrow(/binding/);
+    expect(() =>
+      planReviewRetry(
+        input({
+          observation: {
+            kind: 'completed',
+            reviewKey,
+            writeKey,
+            receipt: { ...receipt, bodyDigest: ' \n ' },
+          },
+        }),
+      ),
+    ).toThrow(/receipt/);
+
+    const opaqueReceipt = { ...receipt, bodyDigest: ' digest:opaque value ' };
+    expect(
+      planReviewRetry(
+        input({ observation: { kind: 'completed', reviewKey, writeKey, receipt: opaqueReceipt } }),
+      ),
+    ).toEqual({ action: 'return-receipt', receipt: opaqueReceipt, dispatch: false });
+  });
+
   it('requires reconciliation for pending writes and defers uncertain outcomes', () => {
     expect(
       planReviewRetry(input({ observation: { kind: 'pending', reviewKey, writeKey } })),
@@ -128,6 +160,100 @@ describe('review retry plan', () => {
       writeKey: otherWriteKey,
       targetReviewId: 73,
     });
+  });
+
+  it('rejects a completed receipt bound to a different review than the update target', () => {
+    expect(() =>
+      planReviewRetry(
+        input({
+          writeKey: otherWriteKey,
+          update: { targetReviewId: 73, previousWriteKey: writeKey },
+          observation: {
+            kind: 'completed',
+            reviewKey,
+            writeKey: otherWriteKey,
+            receipt: { ...receipt, writeKey: otherWriteKey, reviewId: 74 },
+          },
+        }),
+      ),
+    ).toThrow(/receipt/);
+  });
+
+  it('keeps an update bound through pending, uncertainty, Retry-After, absence and accepted replay', () => {
+    const update = { targetReviewId: 73, previousWriteKey: writeKey };
+    const updatedInput = (overrides: Partial<ReviewRetryPlanInput> = {}) =>
+      input({
+        writeKey: otherWriteKey,
+        update,
+        observation: { ...absent, writeKey: otherWriteKey },
+        ...overrides,
+      });
+
+    expect(
+      planReviewRetry(
+        updatedInput({
+          observation: { kind: 'pending', reviewKey, writeKey: otherWriteKey },
+        }),
+      ),
+    ).toEqual({ action: 'reconcile', dispatch: false });
+    expect(
+      planReviewRetry(
+        updatedInput({
+          observation: { kind: 'unknown', reviewKey, writeKey: otherWriteKey },
+        }),
+      ),
+    ).toEqual({ action: 'defer', dispatch: false, reason: 'uncertain' });
+    expect(planReviewRetry(updatedInput({ now: 999 }))).toEqual({
+      action: 'defer',
+      dispatch: false,
+      reason: 'retry-after',
+    });
+    const dispatch = {
+      action: 'update',
+      dispatch: true,
+      reviewKey,
+      writeKey: otherWriteKey,
+      targetReviewId: 73,
+    };
+    expect(planReviewRetry(updatedInput())).toEqual(dispatch);
+
+    const accepted = planReviewRetry(
+      updatedInput({
+        observation: {
+          kind: 'accepted',
+          reviewKey,
+          writeKey: otherWriteKey,
+          reviewId: 73,
+          headSha: head,
+          bodyDigest,
+        },
+      }),
+    );
+    expect(accepted).toEqual({
+      action: 'return-receipt',
+      dispatch: false,
+      receipt: {
+        reviewKey,
+        writeKey: otherWriteKey,
+        state: 'completed',
+        reviewId: 73,
+        headSha: head,
+        bodyDigest,
+      },
+    });
+    if (accepted.action !== 'return-receipt') throw new Error('expected accepted receipt');
+    expect(
+      planReviewRetry(
+        updatedInput({
+          observation: {
+            kind: 'completed',
+            reviewKey,
+            writeKey: otherWriteKey,
+            receipt: accepted.receipt,
+          },
+        }),
+      ),
+    ).toEqual({ action: 'return-receipt', receipt: accepted.receipt, dispatch: false });
   });
 
   it('rejects an update acceptance that changes the existing review ID', () => {

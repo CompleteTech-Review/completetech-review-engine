@@ -1,0 +1,356 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "recovery-guard-baseline-v1",
+  "agentId": "recovery-guard",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline synthetic configuration checks over caller-normalized Velero schedule observations. These cases measure declared schedule configuration checks only and provide no restore or disaster recovery drill evidence.",
+  "cases": [
+    {
+      "id": "defective-paused-schedule",
+      "description": "Required database target is covered only by a paused schedule while an unrelated schedule is active.",
+      "input": {
+        "inventoryComplete": true,
+        "requiredTargets": [{ "targetId": "payments-db" }],
+        "schedules": [
+          {
+            "namespace": "velero-prod",
+            "name": "daily-payments",
+            "paused": true,
+            "targets": { "kind": "explicit", "targetIds": ["payments-db"] }
+          },
+          {
+            "namespace": "velero-ops",
+            "name": "daily-metrics",
+            "paused": false,
+            "targets": { "kind": "explicit", "targetIds": ["metrics-cache"] }
+          }
+        ]
+      },
+      "expected": {
+        "targetObservations": [
+          {
+            "caseId": "defective-paused-schedule",
+            "kind": "target-status",
+            "resourceId": "payments-db",
+            "diagnostic": "paused-only",
+            "uncertaintyReasons": []
+          }
+        ],
+        "conflictObservations": [],
+        "unknownMembershipObservations": []
+      }
+    },
+    {
+      "id": "repaired-resumed-schedule",
+      "description": "Repaired snapshot where the same schedule identity covering payments-db is resumed (paused: false).",
+      "input": {
+        "inventoryComplete": true,
+        "requiredTargets": [{ "targetId": "payments-db" }],
+        "schedules": [
+          {
+            "namespace": "velero-prod",
+            "name": "daily-payments",
+            "paused": false,
+            "targets": { "kind": "explicit", "targetIds": ["payments-db"] }
+          },
+          {
+            "namespace": "velero-ops",
+            "name": "daily-metrics",
+            "paused": false,
+            "targets": { "kind": "explicit", "targetIds": ["metrics-cache"] }
+          }
+        ]
+      },
+      "expected": {
+        "targetObservations": [
+          {
+            "caseId": "repaired-resumed-schedule",
+            "kind": "target-status",
+            "resourceId": "payments-db",
+            "diagnostic": "active",
+            "uncertaintyReasons": []
+          }
+        ],
+        "conflictObservations": [],
+        "unknownMembershipObservations": []
+      }
+    },
+    {
+      "id": "healthy-control",
+      "description": "All required targets are covered by active schedules; an unrelated sandbox schedule must not create spurious matches.",
+      "input": {
+        "inventoryComplete": true,
+        "requiredTargets": [{ "targetId": "orders-db" }, { "targetId": "ledger-db" }],
+        "schedules": [
+          {
+            "namespace": "velero-prod",
+            "name": "hourly-orders",
+            "paused": false,
+            "targets": { "kind": "explicit", "targetIds": ["orders-db"] }
+          },
+          {
+            "namespace": "velero-prod",
+            "name": "daily-ledger",
+            "paused": false,
+            "targets": { "kind": "explicit", "targetIds": ["ledger-db"] }
+          },
+          {
+            "namespace": "velero-sandbox",
+            "name": "nightly-demo",
+            "paused": false,
+            "targets": { "kind": "explicit", "targetIds": ["demo-db"] }
+          }
+        ]
+      },
+      "expected": {
+        "targetObservations": [
+          {
+            "caseId": "healthy-control",
+            "kind": "target-status",
+            "resourceId": "ledger-db",
+            "diagnostic": "active",
+            "uncertaintyReasons": []
+          },
+          {
+            "caseId": "healthy-control",
+            "kind": "target-status",
+            "resourceId": "orders-db",
+            "diagnostic": "active",
+            "uncertaintyReasons": []
+          }
+        ],
+        "conflictObservations": [],
+        "unknownMembershipObservations": []
+      }
+    },
+    {
+      "id": "mixed-resources",
+      "description": "Mixed snapshot combining overlapping active/paused coverage, paused-only, absent, unknown-paused, conflicting schedule identity, and an unrelated schedule.",
+      "input": {
+        "inventoryComplete": true,
+        "requiredTargets": [
+          { "targetId": "billing-db" },
+          { "targetId": "archive-db" },
+          { "targetId": "audit-db" },
+          { "targetId": "search-index" },
+          { "targetId": "auth-db" },
+          { "targetId": "session-store" }
+        ],
+        "schedules": [
+          {
+            "namespace": "velero-prod",
+            "name": "hourly-billing",
+            "paused": false,
+            "targets": { "kind": "explicit", "targetIds": ["billing-db"] }
+          },
+          {
+            "namespace": "velero-prod",
+            "name": "daily-billing",
+            "paused": true,
+            "targets": { "kind": "explicit", "targetIds": ["billing-db"] }
+          },
+          {
+            "namespace": "velero-prod",
+            "name": "daily-archive",
+            "paused": true,
+            "targets": { "kind": "explicit", "targetIds": ["archive-db"] }
+          },
+          {
+            "namespace": "velero-prod",
+            "name": "daily-search",
+            "paused": "unknown",
+            "targets": { "kind": "explicit", "targetIds": ["search-index"] }
+          },
+          {
+            "namespace": "velero-prod",
+            "name": "daily-auth",
+            "paused": false,
+            "targets": { "kind": "explicit", "targetIds": ["auth-db"] }
+          },
+          {
+            "namespace": "velero-prod",
+            "name": "daily-auth",
+            "paused": true,
+            "targets": { "kind": "explicit", "targetIds": ["auth-db", "session-store"] }
+          },
+          {
+            "namespace": "velero-dev",
+            "name": "weekly-scratch",
+            "paused": true,
+            "targets": { "kind": "explicit", "targetIds": ["scratch-vol"] }
+          }
+        ]
+      },
+      "expected": {
+        "targetObservations": [
+          {
+            "caseId": "mixed-resources",
+            "kind": "target-status",
+            "resourceId": "archive-db",
+            "diagnostic": "paused-only",
+            "uncertaintyReasons": []
+          },
+          {
+            "caseId": "mixed-resources",
+            "kind": "target-status",
+            "resourceId": "audit-db",
+            "diagnostic": "absent",
+            "uncertaintyReasons": []
+          },
+          {
+            "caseId": "mixed-resources",
+            "kind": "target-status",
+            "resourceId": "auth-db",
+            "diagnostic": "unknown",
+            "uncertaintyReasons": ["conflicting-schedule-identity"]
+          },
+          {
+            "caseId": "mixed-resources",
+            "kind": "target-status",
+            "resourceId": "billing-db",
+            "diagnostic": "active",
+            "uncertaintyReasons": []
+          },
+          {
+            "caseId": "mixed-resources",
+            "kind": "target-status",
+            "resourceId": "search-index",
+            "diagnostic": "unknown",
+            "uncertaintyReasons": ["unknown-paused-status"]
+          },
+          {
+            "caseId": "mixed-resources",
+            "kind": "target-status",
+            "resourceId": "session-store",
+            "diagnostic": "unknown",
+            "uncertaintyReasons": ["conflicting-schedule-identity"]
+          }
+        ],
+        "conflictObservations": [
+          {
+            "caseId": "mixed-resources",
+            "kind": "schedule-conflict",
+            "resourceId": "velero-prod/daily-auth",
+            "diagnostic": "identity-conflict",
+            "reasons": ["paused-mismatch", "targets-mismatch"]
+          }
+        ],
+        "unknownMembershipObservations": []
+      }
+    },
+    {
+      "id": "incomplete-inventory-and-unknown-membership",
+      "description": "Incomplete inventory combined with a schedule whose target membership is unknown and an unrelated explicit schedule.",
+      "input": {
+        "inventoryComplete": false,
+        "requiredTargets": [
+          { "targetId": "active-db" },
+          { "targetId": "paused-db" },
+          { "targetId": "unseen-db" }
+        ],
+        "schedules": [
+          {
+            "namespace": "velero-prod",
+            "name": "hourly-active",
+            "paused": false,
+            "targets": { "kind": "explicit", "targetIds": ["active-db"] }
+          },
+          {
+            "namespace": "velero-prod",
+            "name": "daily-paused",
+            "paused": true,
+            "targets": { "kind": "explicit", "targetIds": ["paused-db"] }
+          },
+          {
+            "namespace": "velero-prod",
+            "name": "dynamic-selector",
+            "paused": false,
+            "targets": { "kind": "unknown" }
+          },
+          {
+            "namespace": "velero-ops",
+            "name": "daily-logs",
+            "paused": false,
+            "targets": { "kind": "explicit", "targetIds": ["logs-bucket"] }
+          }
+        ]
+      },
+      "expected": {
+        "targetObservations": [
+          {
+            "caseId": "incomplete-inventory-and-unknown-membership",
+            "kind": "target-status",
+            "resourceId": "active-db",
+            "diagnostic": "active",
+            "uncertaintyReasons": []
+          },
+          {
+            "caseId": "incomplete-inventory-and-unknown-membership",
+            "kind": "target-status",
+            "resourceId": "paused-db",
+            "diagnostic": "unknown",
+            "uncertaintyReasons": ["incomplete-inventory", "unknown-target-membership"]
+          },
+          {
+            "caseId": "incomplete-inventory-and-unknown-membership",
+            "kind": "target-status",
+            "resourceId": "unseen-db",
+            "diagnostic": "unknown",
+            "uncertaintyReasons": ["incomplete-inventory", "unknown-target-membership"]
+          }
+        ],
+        "conflictObservations": [],
+        "unknownMembershipObservations": [
+          {
+            "caseId": "incomplete-inventory-and-unknown-membership",
+            "kind": "unknown-membership",
+            "resourceId": "velero-prod/dynamic-selector",
+            "diagnostic": "unknown-target-membership"
+          }
+        ]
+      }
+    },
+    {
+      "id": "namespace-identity-isolation",
+      "description": "Schedules sharing the same name across different namespaces remain distinct identities with no conflict.",
+      "input": {
+        "inventoryComplete": true,
+        "requiredTargets": [{ "targetId": "prod-db" }, { "targetId": "staging-db" }],
+        "schedules": [
+          {
+            "namespace": "velero-prod",
+            "name": "daily",
+            "paused": false,
+            "targets": { "kind": "explicit", "targetIds": ["prod-db"] }
+          },
+          {
+            "namespace": "velero-staging",
+            "name": "daily",
+            "paused": true,
+            "targets": { "kind": "explicit", "targetIds": ["staging-db"] }
+          }
+        ]
+      },
+      "expected": {
+        "targetObservations": [
+          {
+            "caseId": "namespace-identity-isolation",
+            "kind": "target-status",
+            "resourceId": "prod-db",
+            "diagnostic": "active",
+            "uncertaintyReasons": []
+          },
+          {
+            "caseId": "namespace-identity-isolation",
+            "kind": "target-status",
+            "resourceId": "staging-db",
+            "diagnostic": "paused-only",
+            "uncertaintyReasons": []
+          }
+        ],
+        "conflictObservations": [],
+        "unknownMembershipObservations": []
+      }
+    }
+  ]
+}

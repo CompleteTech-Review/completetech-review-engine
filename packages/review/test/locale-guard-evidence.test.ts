@@ -8,6 +8,7 @@ const finding = {
   headSha: scope.headSha,
   evidenceLevel: 'model_inferred' as const,
 };
+const expectedTarget = { locale: 'en-XA', direction: 'ltr' };
 const item = {
   ...scope,
   findingId: finding.id,
@@ -17,9 +18,11 @@ const item = {
   source: 'test',
   evidenceLevel: 'test_reproduced',
   evidenceRef: 'report-1',
+  locale: expectedTarget.locale,
+  direction: expectedTarget.direction,
 };
-const assess = (evidence: unknown[], complete = true) =>
-  assessLocaleGuardEvidence({ scope, finding, evidence, complete });
+const assess = (evidence: unknown[], complete = true, target = expectedTarget) =>
+  assessLocaleGuardEvidence({ scope, expectedTarget: target, finding, evidence, complete });
 
 describe('LocaleGuard CI evidence', () => {
   it('rejects blank finding and report IDs without normalizing opaque IDs', () => {
@@ -32,6 +35,7 @@ describe('LocaleGuard CI evidence', () => {
         expect(() =>
           assessLocaleGuardEvidence({
             scope,
+            expectedTarget,
             finding: { ...finding, id: findingId },
             complete: true,
             evidence: [{ ...item, findingId: reportId }],
@@ -47,6 +51,7 @@ describe('LocaleGuard CI evidence', () => {
       expect(
         assessLocaleGuardEvidence({
           scope,
+          expectedTarget,
           finding: { ...finding, id: findingId },
           complete: true,
           evidence: [{ ...item, findingId: reportId }],
@@ -56,6 +61,7 @@ describe('LocaleGuard CI evidence', () => {
     expect(
       assessLocaleGuardEvidence({
         scope,
+        expectedTarget,
         finding: { ...finding, id: ' id ' },
         complete: true,
         evidence: [{ ...item, findingId: ' id ' }],
@@ -119,6 +125,7 @@ describe('LocaleGuard CI evidence', () => {
     expect(() =>
       assessLocaleGuardEvidence({
         scope,
+        expectedTarget,
         finding: { ...finding, headSha: 'b'.repeat(40) },
         evidence: [],
         complete: true,
@@ -128,6 +135,7 @@ describe('LocaleGuard CI evidence', () => {
       expect(
         assessLocaleGuardEvidence({
           scope,
+          expectedTarget,
           finding: { ...finding, evidenceLevel },
           evidence: [],
           complete: true,
@@ -150,5 +158,54 @@ describe('LocaleGuard CI evidence', () => {
       }
       if (!complete) expect(result.card).toContain('incomplete');
     }
+  });
+  it('binds pseudo-localization and RTL observations to the trusted locale and direction', () => {
+    const wrongLocale = {
+      ...item,
+      locale: 'fr-FR',
+      evidenceRef: 'wrong-locale',
+    };
+    const wrongDirection = {
+      ...item,
+      tool: 'playwright-rtl-tests',
+      direction: 'rtl',
+      evidenceRef: 'wrong-direction',
+    };
+    const rightPseudo = {
+      ...item,
+      evidenceRef: 'right-pseudo',
+    };
+    const rightRtl = {
+      ...item,
+      tool: 'playwright-rtl-tests',
+      locale: 'ar-SA',
+      direction: 'rtl',
+      evidenceRef: 'right-rtl',
+    };
+    expect(assess([wrongLocale, wrongDirection])).toMatchObject({
+      evidenceLevel: 'model_inferred',
+      evidenceRefs: [],
+      card: expect.stringContaining('none reproduces'),
+    });
+    expect(assess([wrongLocale, wrongDirection, rightPseudo])).toMatchObject({
+      evidenceLevel: 'test_reproduced',
+      evidenceRefs: ['right-pseudo'],
+    });
+    expect(
+      assess([wrongLocale, rightPseudo, rightRtl], true, { locale: 'ar-SA', direction: 'rtl' }),
+    ).toMatchObject({
+      evidenceLevel: 'test_reproduced',
+      evidenceRefs: ['right-rtl'],
+    });
+  });
+  it('retains stale scope rejection and incomplete collection messaging with unrelated targets', () => {
+    expect(() => assess([{ ...item, headSha: 'b'.repeat(40) }], false)).toThrow(
+      'LocaleGuard evidence scope mismatch',
+    );
+    const result = assess([{ ...item, locale: 'fr-FR' }], false);
+    expect(result.evidenceLevel).toBe('model_inferred');
+    expect(result.evidenceRefs).toEqual([]);
+    expect(result.card).toContain('none reproduces');
+    expect(result.card).toContain('incomplete');
   });
 });

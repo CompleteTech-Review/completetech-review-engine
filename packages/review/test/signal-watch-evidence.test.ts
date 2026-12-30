@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { assessSignalWatchEvidence } from '../src/signal-watch-evidence.js';
+import {
+  assessSignalWatchEvidence,
+  assessSignalWatchEvidenceForTenant,
+} from '../src/signal-watch-evidence.js';
 
 const scope = { installationId: 1, repositoryId: 2, headSha: 'a'.repeat(40) };
 const finding = { id: 'one', headSha: scope.headSha, evidenceLevel: 'static_tool' };
@@ -16,6 +19,15 @@ const evidence = {
   evidenceRef: 'artifact-1',
 };
 const input = { scope, finding, complete: true, evidence: [evidence] };
+const tenantId = 'tenant-1';
+const tenantObservation = { ...evidence, tenantId };
+const tenantInput = {
+  tenantId,
+  scope,
+  finding,
+  complete: true,
+  observations: [tenantObservation],
+};
 
 describe('SignalWatch CI evidence', () => {
   it('promotes only matching reproduced evidence and returns its references', () => {
@@ -68,6 +80,45 @@ describe('SignalWatch CI evidence', () => {
         ).toBe('runtime_verified');
       }
     }
+  });
+  it('checks tenant identity for Grafana and Prometheus comparisons before projection', () => {
+    for (const tool of ['grafana-comparison', 'prometheus-comparison']) {
+      const shared = { ...tenantObservation, tool };
+      expect(
+        assessSignalWatchEvidenceForTenant({
+          ...tenantInput,
+          observations: [shared],
+        }).evidenceLevel,
+      ).toBe('test_reproduced');
+      expect(() =>
+        assessSignalWatchEvidenceForTenant({
+          ...tenantInput,
+          observations: [shared, { ...shared, tenantId: 'tenant-2' }],
+        }),
+      ).toThrow(/tenant mismatch/);
+    }
+  });
+  it('preserves runtime matches and limits incomplete nonmatch claims to collected records', () => {
+    const runtime = {
+      ...tenantObservation,
+      tool: 'prometheus-comparison',
+      source: 'runtime',
+      evidenceLevel: 'runtime_verified',
+    };
+    expect(
+      assessSignalWatchEvidenceForTenant({ ...tenantInput, observations: [runtime] }).evidenceLevel,
+    ).toBe('runtime_verified');
+
+    const unrelated = { ...tenantObservation, findingId: 'other' };
+    const result = assessSignalWatchEvidenceForTenant({
+      ...tenantInput,
+      complete: false,
+      observations: [unrelated],
+    });
+    expect(result.card).toContain('available records');
+    expect(result.card).toContain('incomplete');
+    expect(result.summary).toBe(result.card);
+    expect(result.card).not.toContain('none reproduces');
   });
   it('rejects mismatched scope, head, tier, source and level', () => {
     for (const change of [

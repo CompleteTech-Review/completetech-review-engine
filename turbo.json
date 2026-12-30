@@ -116,6 +116,7 @@
       "dependsOn": ["^build"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/fixtures/evidence/supply-artifact-correlation.json",
         "$TURBO_ROOT$/fixtures/evaluation/scale-architect-baseline-v1/corpus.json",
         "$TURBO_ROOT$/fixtures/evaluation/supply-shield-baseline-v1/corpus.json",
         "$TURBO_ROOT$/fixtures/mock-pr.json",
@@ -142,7 +143,11 @@
     },
     "@ctr/planner#test": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/operations/planner-form-setup.md"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/operations/planner-form-setup.md",
+        "$TURBO_ROOT$/fixtures/evaluation/scoping-v1/corpus.json"
+      ],
       "env": ["CTR_PLANNER_DATABASE_TESTS", "CTR_TEST_PG_BINDIR"]
     },
     "@ctr/evidence#test": {
@@ -151,6 +156,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/fixtures/evidence/**",
         "$TURBO_ROOT$/fixtures/evaluation/api-shield-baseline-v1/corpus.json",
+        "$TURBO_ROOT$/fixtures/evaluation/access-first-baseline-v1/**",
         "$TURBO_ROOT$/fixtures/evaluation/locale-guard-baseline-v1/**",
         "$TURBO_ROOT$/fixtures/evaluation/resilience-guard-baseline-v1/corpus.json",
         "$TURBO_ROOT$/fixtures/evaluation/test-pilot-baseline-v1/corpus.json"

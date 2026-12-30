@@ -11,6 +11,7 @@ import {
 } from '../src/runtime.js';
 import { normalizeSarif, SARIF_MAX_BYTES } from '../src/sarif.js';
 import { selectIngest, selectedReport } from '../src/ingest-selection.js';
+import { runThreatPack } from '../src/threat-pack.js';
 
 type MetadataStore = EvidenceRuntimeOptions['metadata'];
 type Binding = Parameters<MetadataStore['find']>[0];
@@ -946,5 +947,282 @@ describe('encrypted evidence runtime with unit-only storage ports', () => {
       reason: 'unavailable',
     });
     expect(state.transferredKeys.every((key) => key.every((byte) => byte === 0))).toBe(true);
+  });
+});
+
+describe('threat pack roundtrip through encrypted evidence runtime', () => {
+  const threatBindings = {
+    semgrep: { ...binding },
+    gitleaks: { ...binding, artifactId: '77777777-7777-4777-8777-777777777777' },
+  };
+  const threatSnapshot = {
+    tenantId: binding.tenantId,
+    reviewRunId: binding.reviewRunId,
+    headSha: binding.headSha,
+    snapshotId: '88888888-8888-4888-8888-888888888888',
+    contentHash: 'c'.repeat(64),
+  };
+  const syntheticSarif = (toolId: string, version: string, ruleId: string, message: string) =>
+    Buffer.from(
+      JSON.stringify({
+        version: '2.1.0',
+        runs: [
+          {
+            tool: { driver: { name: toolId, version } },
+            results: [
+              {
+                ruleId,
+                level: 'warning',
+                message: { text: message },
+                locations: [
+                  {
+                    physicalLocation: {
+                      artifactLocation: { uri: 'src/example.ts' },
+                      region: { startLine: 7 },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+  const makeRequest = (overrides?: { semgrepVersion?: string; platformConfigRef?: string }) => {
+    const semgrepVersion = overrides?.semgrepVersion ?? '1.2.3';
+    const gitleaksVersion = '2.3.4';
+    return {
+      pack: {
+        schemaVersion: 1 as const,
+        tools: {
+          semgrep: { version: semgrepVersion, normalizer: 'sarif' as const },
+          gitleaks: { version: gitleaksVersion, normalizer: 'sarif' as const },
+        },
+      },
+      versions: { semgrep: semgrepVersion, gitleaks: gitleaksVersion },
+      snapshot: threatSnapshot,
+      repositoryIdentity: { baseRepositoryId: '100', headRepositoryId: '200' },
+      repositoryConfigRef: 'repo-config-ignored',
+      platformConfigRef: overrides?.platformConfigRef ?? 'platform-threat-v1',
+      bindings: threatBindings,
+      expiresAt,
+      changedFiles: [],
+    };
+  };
+
+  it('stores separate fork-pinned outputs, reuses immutable artifacts on replay, and rejects pin changes without replacement', async () => {
+    const state = harness();
+    const reports = {
+      semgrep: syntheticSarif(
+        'semgrep',
+        '1.2.3',
+        'SG001',
+        'Synthetic Semgrep finding; do not store in plaintext.',
+      ),
+      gitleaks: syntheticSarif(
+        'gitleaks',
+        '2.3.4',
+        'GL001',
+        'Synthetic Gitleaks finding; do not store in plaintext.',
+      ),
+    };
+    const execute = vi.fn(async (input: { toolId: string; version: string }) => ({
+      status: 'succeeded' as const,
+      report: input.toolId === 'semgrep' ? reports.semgrep : reports.gitleaks,
+    }));
+
+    const first = await runThreatPack(makeRequest(), {
+      execute,
+      ingest: state.runtime.ingest,
+    });
+    expect(first.status).toBe('complete');
+    if (first.status !== 'complete') throw new Error('expected complete');
+    expect(first.configuration).toEqual({
+      source: 'platform',
+      configurationRef: 'platform-threat-v1',
+    });
+    expect(execute).toHaveBeenCalledTimes(2);
+    for (const [callInput] of execute.mock.calls) {
+      expect(callInput).toMatchObject({
+        configuration: { source: 'platform', configurationRef: 'platform-threat-v1' },
+        snapshot: threatSnapshot,
+      });
+    }
+    expect(state.objects.size).toBe(2);
+    expect(state.keyService.generate).toHaveBeenCalledTimes(2);
+    expect(state.objectStore.putIfAbsent).toHaveBeenCalledTimes(2);
+
+    const semgrepKey = artifactObjectKey(threatBindings.semgrep);
+    const gitleaksKey = artifactObjectKey(threatBindings.gitleaks);
+    const semgrepStored = Buffer.from(state.objects.get(semgrepKey)!);
+    const gitleaksStored = Buffer.from(state.objects.get(gitleaksKey)!);
+    expect(semgrepStored.includes(Buffer.from('Synthetic Semgrep finding'))).toBe(false);
+    expect(gitleaksStored.includes(Buffer.from('Synthetic Gitleaks finding'))).toBe(false);
+
+    for (const tool of ['semgrep', 'gitleaks'] as const) {
+      const toolBinding = threatBindings[tool];
+      const expectedVersion = tool === 'semgrep' ? '1.2.3' : '2.3.4';
+      const expectedRule = tool === 'semgrep' ? 'SG001' : 'GL001';
+      const url = await state.runtime.issueDownload(toolBinding);
+      const plaintext = await state.runtime.download(url, toolBinding);
+      try {
+        const stored = JSON.parse(Buffer.from(plaintext).toString()) as Record<string, unknown>;
+        expect(stored).toMatchObject({
+          schemaVersion: 1,
+          sourceDigest: digest(reports[tool]),
+          source: 'static_tool',
+          evidenceLevel: 'static_tool',
+          tier: 0,
+          tool: { name: tool, version: expectedVersion },
+          toolPack: {
+            toolId: tool,
+            version: expectedVersion,
+            normalizer: 'sarif',
+            configurationRef: 'platform-threat-v1',
+            snapshot: threatSnapshot,
+          },
+          results: [{ ruleId: expectedRule }],
+        });
+        expect(stored.toolPack).toEqual(first.reports[tool].receipt);
+      } finally {
+        plaintext.fill(0);
+      }
+    }
+
+    const replay = await runThreatPack(makeRequest(), {
+      execute,
+      ingest: state.runtime.ingest,
+    });
+    expect(replay.status).toBe('complete');
+    if (replay.status !== 'complete') throw new Error('expected complete');
+    expect(replay.reports.semgrep.evidence).toEqual(first.reports.semgrep.evidence);
+    expect(replay.reports.gitleaks.evidence).toEqual(first.reports.gitleaks.evidence);
+    expect(state.objects.size).toBe(2);
+    expect(state.objects.get(semgrepKey)).toEqual(semgrepStored);
+    expect(state.objects.get(gitleaksKey)).toEqual(gitleaksStored);
+    expect(state.keyService.generate).toHaveBeenCalledTimes(2);
+    expect(state.objectStore.putIfAbsent).toHaveBeenCalledTimes(2);
+
+    const changedExecute = vi.fn(async (input: { toolId: string; version: string }) => ({
+      status: 'succeeded' as const,
+      report:
+        input.toolId === 'semgrep'
+          ? syntheticSarif(
+              'semgrep',
+              input.version,
+              'SG001',
+              'Synthetic Semgrep finding; do not store in plaintext.',
+            )
+          : reports.gitleaks,
+    }));
+    const changedPin = await runThreatPack(makeRequest({ semgrepVersion: '1.2.4' }), {
+      execute: changedExecute,
+      ingest: state.runtime.ingest,
+    });
+    expect(changedPin).toMatchObject({
+      status: 'partial',
+      configuration: { source: 'platform', configurationRef: 'platform-threat-v1' },
+      reports: {
+        semgrep: { status: 'failed', reason: 'ingestion_failed' },
+        gitleaks: { status: 'succeeded' },
+      },
+    });
+    await expect(
+      state.runtime.ingest({
+        binding: threatBindings.semgrep,
+        expiresAt,
+        provenance: { toolName: 'semgrep', toolVersion: '1.2.3', tier: 0 },
+        sarif: reports.semgrep,
+        toolPack: {
+          ...first.reports.semgrep.receipt,
+          configurationRef: 'platform-threat-v2',
+        },
+      }),
+    ).rejects.toMatchObject({ reason: 'conflict' });
+    expect(state.objects.size).toBe(2);
+    expect(state.objects.get(semgrepKey)).toEqual(semgrepStored);
+    expect(state.objects.get(gitleaksKey)).toEqual(gitleaksStored);
+    expect(state.keyService.generate).toHaveBeenCalledTimes(2);
+    expect(state.objectStore.putIfAbsent).toHaveBeenCalledTimes(2);
+
+    const afterConflictUrl = await state.runtime.issueDownload(threatBindings.semgrep);
+    const afterConflictBytes = await state.runtime.download(
+      afterConflictUrl,
+      threatBindings.semgrep,
+    );
+    try {
+      expect(JSON.parse(Buffer.from(afterConflictBytes).toString())).toMatchObject({
+        toolPack: first.reports.semgrep.receipt,
+      });
+    } finally {
+      afterConflictBytes.fill(0);
+    }
+  });
+
+  it('returns partial results when a sibling SARIF report is malformed and leaves no side effects for the failed artifact', async () => {
+    const state = harness();
+    const validGitleaks = syntheticSarif(
+      'gitleaks',
+      '2.3.4',
+      'GL002',
+      'Synthetic Gitleaks finding in partial run.',
+    );
+    const execute = vi.fn(async (input: { toolId: string }) => ({
+      status: 'succeeded' as const,
+      report: input.toolId === 'semgrep' ? Buffer.from('{malformed') : validGitleaks,
+    }));
+
+    const result = await runThreatPack(makeRequest(), {
+      execute,
+      ingest: state.runtime.ingest,
+    });
+    expect(result).toMatchObject({
+      status: 'partial',
+      configuration: { source: 'platform', configurationRef: 'platform-threat-v1' },
+      reports: {
+        semgrep: { status: 'failed', reason: 'ingestion_failed' },
+        gitleaks: {
+          status: 'succeeded',
+          receipt: {
+            toolId: 'gitleaks',
+            version: '2.3.4',
+            normalizer: 'sarif',
+            configurationRef: 'platform-threat-v1',
+            snapshot: threatSnapshot,
+          },
+          evidence: { status: 'ready' },
+        },
+      },
+    });
+    expect(state.objects.size).toBe(1);
+    expect(state.rows.size).toBe(1);
+    expect(state.keyService.generate).toHaveBeenCalledTimes(1);
+    expect(state.objectStore.putIfAbsent).toHaveBeenCalledTimes(1);
+    await expect(state.runtime.issueDownload(threatBindings.semgrep)).rejects.toMatchObject({
+      reason: 'denied',
+    });
+
+    const url = await state.runtime.issueDownload(threatBindings.gitleaks);
+    const plaintext = await state.runtime.download(url, threatBindings.gitleaks);
+    try {
+      expect(JSON.parse(Buffer.from(plaintext).toString())).toMatchObject({
+        schemaVersion: 1,
+        sourceDigest: digest(validGitleaks),
+        source: 'static_tool',
+        evidenceLevel: 'static_tool',
+        tier: 0,
+        tool: { name: 'gitleaks', version: '2.3.4' },
+        toolPack: {
+          toolId: 'gitleaks',
+          version: '2.3.4',
+          normalizer: 'sarif',
+          configurationRef: 'platform-threat-v1',
+          snapshot: threatSnapshot,
+        },
+        results: [{ ruleId: 'GL002' }],
+      });
+    } finally {
+      plaintext.fill(0);
+    }
   });
 });

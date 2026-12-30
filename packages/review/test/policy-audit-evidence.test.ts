@@ -98,6 +98,20 @@ describe('PolicyAudit CI evidence', () => {
       });
     }
   });
+  it('keeps opaque SBOM and license references exact while deduplicating exact repeats', () => {
+    for (const kind of ['ci-sbom-report', 'ci-license-report']) {
+      const refs = [' report ', 'report', ' report ', 'report'];
+      expect(
+        assess(refs.map((evidenceRef) => ({ ...item, kind, evidenceRef }))).evidenceRefs,
+      ).toEqual([' report ', 'report']);
+      expect(() => assess([{ ...item, kind, evidenceRef: 'x'.repeat(201) }])).toThrow();
+      for (const evidenceRef of ['', ' ', '\t\n', '\u00a0'])
+        expect(() => assess([{ ...item, kind, evidenceRef }])).toThrow();
+      expect(assess([{ ...item, kind, evidenceRef: 'x'.repeat(200) }]).evidenceRefs).toEqual([
+        'x'.repeat(200),
+      ]);
+    }
+  });
   it('reports absence, uncertainty, and unrelated evidence in both outputs', () => {
     for (const [items, complete, text] of [
       [[], true, 'No CI evidence'],

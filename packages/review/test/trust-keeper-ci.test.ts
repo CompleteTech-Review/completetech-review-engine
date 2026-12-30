@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assessTrustKeeperCi } from '../src/trust-keeper-ci.js';
+import { assessTrustKeeperCi, assessTrustKeeperCiSnapshot } from '../src/trust-keeper-ci.js';
 
 const scope = { installationId: 42, repositoryId: 99, headSha: 'a'.repeat(40) };
 const finding = { id: 'finding-1', headSha: scope.headSha, evidenceLevel: 'static_tool' as const };
@@ -87,5 +87,78 @@ describe('TrustKeeper CI assessment', () => {
   it('fails closed on malformed scope and evidence', () => {
     expect(() => assessTrustKeeperCi({ ...scope, headSha: 'bad' }, finding, [])).toThrow();
     expect(() => assessTrustKeeperCi(scope, finding, [{ ...evidence, source: 'model' }])).toThrow();
+  });
+});
+
+describe('TrustKeeper CI snapshot availability', () => {
+  const snapshot = (
+    records: unknown[],
+    complete: boolean,
+    findings: Array<{
+      id: string;
+      headSha: string;
+      evidenceLevel: 'model_inferred' | 'static_tool' | 'test_reproduced' | 'runtime_verified';
+    }> = [finding],
+  ) => assessTrustKeeperCiSnapshot({ scope, findings, evidence: records, complete });
+
+  it('distinguishes confirmed absence from unknown availability in cards and summary', () => {
+    for (const [complete, message] of [
+      [true, 'No CI evidence is available for this review.'],
+      [false, 'CI evidence availability is unknown.'],
+    ] as const) {
+      const result = snapshot([], complete);
+      expect(result.findings[0]?.card).toBe(message);
+      expect(result.findings[0]?.summary).toBe(message);
+      expect(result.summary).toBe(message);
+    }
+  });
+
+  it('uses only current-scope nonzero-tier records for availability', () => {
+    const otherScopeRecords = [
+      { ...evidence, installationId: 43 },
+      { ...evidence, repositoryId: 100 },
+      { ...evidence, headSha: 'b'.repeat(40) },
+      { ...evidence, tier: 0 },
+    ];
+    const absent = snapshot(otherScopeRecords, true);
+    expect(absent.findings[0]?.card).toBe('No CI evidence is available for this review.');
+    expect(absent.summary).toBe('No CI evidence is available for this review.');
+
+    const unrelated = snapshot(
+      [...otherScopeRecords, { ...evidence, findingId: 'unrelated' }],
+      true,
+    );
+    expect(unrelated.findings[0]?.card).toBe(
+      'CI evidence is available, but none reproduces this finding.',
+    );
+    expect(unrelated.summary).toBe('CI evidence is available, but none reproduces these findings.');
+  });
+
+  it('reports negative outcomes and unrelated findings without promoting evidence', () => {
+    for (const record of [
+      { ...evidence, outcome: 'not_reproduced' as const },
+      { ...evidence, findingId: 'unrelated' },
+    ]) {
+      const result = snapshot([record], true);
+      expect(result.findings[0]).toMatchObject({
+        evidenceLevel: 'static_tool',
+        card: 'CI evidence is available, but none reproduces this finding.',
+      });
+      expect(result.summary).toBe('CI evidence is available, but none reproduces these findings.');
+    }
+  });
+
+  it('keeps a matching result while preserving stronger prior evidence', () => {
+    const result = snapshot([evidence], true, [{ ...finding, evidenceLevel: 'runtime_verified' }]);
+    expect(result.findings[0]).toMatchObject({
+      evidenceLevel: 'runtime_verified',
+      card: 'Matching CI evidence reproduced this finding.',
+    });
+    expect(result.summary).toBe('Matching CI evidence reproduced one or more findings.');
+  });
+
+  it('rejects duplicate findings and findings from another head', () => {
+    expect(() => snapshot([], true, [finding, finding])).toThrow();
+    expect(() => snapshot([], true, [{ ...finding, headSha: 'b'.repeat(40) }])).toThrow();
   });
 });

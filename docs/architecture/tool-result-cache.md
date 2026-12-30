@@ -28,6 +28,17 @@ Concurrent misses may run the tool more than once; each successful completion ma
 replace the entry. No in-flight work, executor allocations, caller copies or total
 process memory are bounded by the byte budget. Executors must enforce their own
 output limits. Determinism requires equivalent results for concurrent executions.
-Durability, runner integration, a production metrics exporter, and live sandbox
-verification remain future work. The module is an internal seam and is not yet
-exported from the package entry point.
+The runner boundary has an offline test adapter that uses the cache for
+`runToolPackReport` execution output and still invokes ingestion for every run.
+Its synthetic report contains a relative path, so the raw report bytes are
+reusable: repository location, binding, expiry, changed-file selection and
+artifact identity are supplied to the runner or ingestion separately for each
+run. The fixture independently supplies trusted configuration and blob digests
+and verifies hits, dimension changes, per-tool eviction counters and retry after
+failed execution.
+
+This adapter is test-only. Production runner wiring, trusted digest derivation,
+and whether a real sandboxed tool's output is fully determined by the version,
+validated configuration and input blob remain unverified. Durability and a
+production metrics exporter also remain future work. The module is an internal
+seam and is not yet exported from the package entry point.

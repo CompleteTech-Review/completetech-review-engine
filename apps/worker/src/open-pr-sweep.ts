@@ -23,6 +23,10 @@ export interface SweepResult {
   failed: number;
 }
 
+function isUnpaddedBinding(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.trim() === value;
+}
+
 /** Process sequentially; a failed inventory or head is retried on a later sweep. */
 export function createOpenPrSweep(ports: OpenPrSweepPorts) {
   let running = false;
@@ -39,10 +43,8 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
               installationId: source.installationId,
             });
             if (
-              typeof installation.tenantId !== 'string' ||
-              !installation.tenantId ||
-              typeof installation.installationId !== 'string' ||
-              !installation.installationId
+              !isUnpaddedBinding(installation.tenantId) ||
+              !isUnpaddedBinding(installation.installationId)
             )
               throw new Error('Invalid sweep binding');
             for await (const sourceHead of ports.openHeads(installation)) {
@@ -53,8 +55,7 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
                   headSha: sourceHead.headSha,
                 });
                 if (
-                  typeof head.repositoryId !== 'string' ||
-                  !head.repositoryId ||
+                  !isUnpaddedBinding(head.repositoryId) ||
                   !Number.isSafeInteger(head.pullNumber) ||
                   head.pullNumber < 1 ||
                   typeof head.headSha !== 'string' ||

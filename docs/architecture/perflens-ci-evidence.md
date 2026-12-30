@@ -16,6 +16,16 @@ The returned references include only matching reproduced observations. An empty
 complete snapshot states in both card and summary that no CI evidence is
 available; incomplete snapshots do not assert absence.
 
+`assessPerfLensComparison` is an internal fixture adapter for a normalized pair
+of synthetic measurements. Its separately trusted binding names the baseline
+revision, metric, units, current review, head, finding, outcome, source, tool and
+evidence reference. The adapter carries a `reproduced` outcome into
+`assessPerfLensCi` only when both measurements are present and the binding agrees
+with the exact baseline, metric, units, review, head and finding. A missing
+measurement reports availability as unknown; mismatched metadata is
+inconclusive. Values are not used to derive an outcome: this adapter defines no
+threshold and converts no units. The existing assessor remains the ranking step.
+
 This is a pure assessment helper, not an authenticated ingestion or publication
 path. Engine and Action maintainers must implement trusted adapters for actual
 reports, alerts and check runs, verify associations, enforce authorization and

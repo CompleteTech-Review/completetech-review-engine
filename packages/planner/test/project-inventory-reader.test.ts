@@ -3,6 +3,7 @@ import { planProjectAdditions, type ExpectedField } from '../src/project-additio
 import {
   readProjectInventory,
   type ProjectInventoryPage,
+  type ProjectOptionsPage,
   type ProjectInventorySource,
 } from '../src/project-inventory-reader.js';
 
@@ -43,6 +44,16 @@ function page<T>(
   return { projectId, nodes, hasNextPage, endCursor };
 }
 
+function optionsPage<T extends Readonly<{ id: string; name: string }>>(
+  projectId: string,
+  fieldId: string,
+  nodes: T[],
+  hasNextPage = false,
+  endCursor: string | null = null,
+): ProjectOptionsPage {
+  return { ...page(projectId, nodes, hasNextPage, endCursor), fieldId };
+}
+
 function sourceWith(data: { suffix: string; optionPages?: boolean }): ProjectInventorySource {
   return {
     async readProject(projectId) {
@@ -58,18 +69,20 @@ function sourceWith(data: { suffix: string; optionPages?: boolean }): ProjectInv
       expect(fieldId).toBe(`specialists-${data.suffix}`);
       if (data.optionPages) {
         if (!after)
-          return page(
+          return optionsPage(
             projectId,
+            fieldId,
             [{ id: `security-${data.suffix}`, name: 'Security' }],
             true,
             'options-next',
           );
-        return page(
+        return optionsPage(
           projectId,
+          fieldId,
           data.suffix === 'fresh' ? [{ id: `qa-${data.suffix}`, name: 'QA' }] : [],
         );
       }
-      return page(projectId, [{ id: `security-${data.suffix}`, name: 'Security' }]);
+      return optionsPage(projectId, fieldId, [{ id: `security-${data.suffix}`, name: 'Security' }]);
     },
     async readViews(projectId) {
       return page(projectId, [
@@ -137,6 +150,59 @@ describe('Project inventory reader', () => {
     };
     await expect(readProjectInventory(endless, 'project', { maxPages: 2 })).rejects.toThrow(
       'page bound',
+    );
+  });
+
+  it('keeps same-named options bound to their requested fields', async () => {
+    const source: ProjectInventorySource = {
+      ...sourceWith({ suffix: 'x' }),
+      async readFields(projectId) {
+        return page(projectId, [
+          { id: 'field-a', name: 'A', type: 'single_select' },
+          { id: 'field-b', name: 'B', type: 'single_select' },
+        ]);
+      },
+      async readOptions(projectId, fieldId) {
+        return optionsPage(projectId, fieldId, [{ id: `option-${fieldId}`, name: 'Shared' }]);
+      },
+    };
+    const inventory = await readProjectInventory(source, 'project');
+    expect(inventory.fields.map(({ options }) => options)).toEqual([
+      [{ id: 'option-field-a', name: 'Shared' }],
+      [{ id: 'option-field-b', name: 'Shared' }],
+    ]);
+  });
+
+  it('rejects an options page bound to a different field, including on later pages', async () => {
+    const wrongLaterPage: ProjectInventorySource = {
+      ...sourceWith({ suffix: 'x' }),
+      async readOptions(projectId, fieldId, after) {
+        if (!after)
+          return optionsPage(
+            projectId,
+            fieldId,
+            [{ id: 'security', name: 'Security' }],
+            true,
+            'next',
+          );
+        return optionsPage(projectId, 'another-field', [{ id: 'qa', name: 'QA' }]);
+      },
+    };
+    await expect(readProjectInventory(wrongLaterPage, 'project')).rejects.toThrow(
+      'mismatched Project field options page',
+    );
+
+    const missingBinding: ProjectInventorySource = {
+      ...sourceWith({ suffix: 'x' }),
+      async readOptions(projectId, _fieldId) {
+        return {
+          ...page(projectId, [{ id: 'security', name: 'Security' }]),
+          fieldId: undefined,
+        } as unknown as ProjectOptionsPage;
+      },
+    };
+    await expect(readProjectInventory(missingBinding, 'project')).rejects.toThrow(
+      'mismatched Project field options page',
     );
   });
 

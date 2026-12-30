@@ -228,4 +228,147 @@ describe('offline Deep preset', () => {
     expect(finish).not.toHaveBeenCalled();
     expect(outputs).not.toHaveProperty('verifier');
   });
+
+  it('recovers reconciliation from the exact saved specialist outputs after resume gaps', async () => {
+    const records: WorkflowCompletionLedger['records'] = [];
+    const outputs: Record<string, unknown> = {};
+    const verify = vi.fn(verifyDiff);
+    const review = vi.fn(
+      ({ agent, manifestVersion }: { agent: string; manifestVersion: string }) =>
+        agent === 'fixture-deep-reviewer'
+          ? { agent, manifestVersion, head, findings: [finding] }
+          : {
+              agent,
+              manifestVersion,
+              ...verify({ head, diff: '- required check' }),
+            },
+    );
+    const reconcile = vi.fn(
+      ({ dependencies }: { dependencies: Readonly<Record<string, unknown>> }) => {
+        const deep = dependencies.deep as { head: string; findings: Finding[] };
+        const verifier = dependencies.verifier as { head: string; supported: string[] };
+        expect(deep.head).toBe(head);
+        expect(verifier.head).toBe(head);
+        expect(verifier.supported).toEqual(deep.findings.map((item) => item.id));
+        return {
+          head,
+          findings: deep.findings,
+          decision: computeAgentDecision({
+            findings: deep.findings,
+            votes: verifier.supported.map((findingId) => ({
+              agentId: 'fixture-verifier',
+              findingId,
+              vote: 'agree',
+            })),
+          }),
+        };
+      },
+    );
+    const finish = vi.fn(
+      ({ dependencies }: { dependencies: Readonly<Record<string, unknown>> }) =>
+        dependencies.reconcile,
+    );
+    const handlers = {
+      ...createScannerSpecialistHandlers({
+        head,
+        inventory: {
+          scanners: [],
+          agents: [
+            { key: 'fixture-deep-reviewer', manifestVersion: '1.0.0' },
+            { key: 'fixture-verifier', manifestVersion: '1.0.0' },
+          ],
+        },
+        scan: vi.fn(),
+        review,
+      }),
+      consensus: reconcile,
+      finish,
+    };
+    const copier = vi.fn((value: unknown): unknown => deserialize(serialize(value)));
+    const input = (nodeId: string, copyOutput = copier) => ({
+      document,
+      contentDigest: digest,
+      ledger: { key: document.key, version: document.version, contentDigest: digest, records },
+      nodeId,
+      event: { type: 'pull_request' as const, admitted: true as const },
+      outputs,
+      copyOutput,
+      router: () => ({ head }),
+      handlers,
+    });
+    for (const nodeId of ['start', 'route', 'deep', 'verifier']) {
+      const result = await dispatchWorkflowNode(input(nodeId));
+      if (result.kind !== 'executed' || result.outcome !== 'succeeded')
+        throw new Error(`${nodeId} did not succeed`);
+      records.push(result.record);
+      outputs[nodeId] = result.output;
+    }
+
+    const savedRecords = structuredClone(records);
+    const savedDeep = structuredClone(outputs.deep);
+    const savedVerifier = structuredClone(outputs.verifier);
+    const specialistCalls = review.mock.calls.length;
+    for (const missingId of ['deep', 'verifier']) {
+      const savedOutput = outputs[missingId];
+      delete outputs[missingId];
+      await expect(dispatchWorkflowNode(input('reconcile'))).rejects.toThrow(
+        'Missing dependency output',
+      );
+      await expect(dispatchWorkflowNode(input('finish'))).rejects.toThrow();
+      expect(records).toEqual(savedRecords);
+      expect(reconcile).not.toHaveBeenCalled();
+      expect(finish).not.toHaveBeenCalled();
+      outputs[missingId] = savedOutput;
+      expect(outputs[missingId]).toEqual(missingId === 'deep' ? savedDeep : savedVerifier);
+    }
+
+    const reconciled = await dispatchWorkflowNode(input('reconcile'));
+    if (reconciled.kind !== 'executed' || reconciled.outcome !== 'succeeded')
+      throw new Error('reconciliation did not recover');
+    records.push(reconciled.record);
+    outputs.reconcile = reconciled.output;
+
+    const savedDecision = structuredClone(outputs.reconcile);
+    const failedCopy = vi.fn((value: unknown): unknown => {
+      if (value === outputs.reconcile) throw new Error('synthetic copy failure');
+      return deserialize(serialize(value));
+    });
+    await expect(dispatchWorkflowNode(input('finish', failedCopy))).rejects.toThrow(
+      'synthetic copy failure',
+    );
+    expect(records).toEqual([...savedRecords, reconciled.record]);
+    expect(outputs.deep).toEqual(savedDeep);
+    expect(outputs.verifier).toEqual(savedVerifier);
+    expect(outputs.reconcile).toEqual(savedDecision);
+    expect(reconcile).toHaveBeenCalledOnce();
+    expect(finish).not.toHaveBeenCalled();
+
+    const finished = await dispatchWorkflowNode(input('finish'));
+    if (finished.kind !== 'executed' || finished.outcome !== 'succeeded')
+      throw new Error('finish did not recover');
+    records.push(finished.record);
+    outputs.finish = finished.output;
+
+    expect(review).toHaveBeenCalledTimes(specialistCalls);
+    expect(verify).toHaveBeenCalledOnce();
+    expect(outputs.deep).toEqual(savedDeep);
+    expect(outputs.verifier).toEqual(savedVerifier);
+    expect(outputs.finish).toMatchObject({
+      head,
+      findings: [finding],
+      decision: {
+        outcome: 'blocking',
+        voteSummary: { agree: 1 },
+        findingEvaluations: [expect.objectContaining({ findingId: finding.id, blocking: true })],
+      },
+    });
+    expect(records.map(({ nodeId, status }) => [nodeId, status])).toEqual([
+      ['start', 'succeeded'],
+      ['route', 'succeeded'],
+      ['deep', 'succeeded'],
+      ['verifier', 'succeeded'],
+      ['reconcile', 'succeeded'],
+      ['finish', 'succeeded'],
+    ]);
+  });
 });

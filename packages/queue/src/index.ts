@@ -1,5 +1,7 @@
 export { selectFairDispatch } from './fair-dispatch.js';
 export type { FairDispatchJob, FairDispatchCapacity, FairDispatchResult } from './fair-dispatch.js';
+export { planFairDispatchBatch, MAX_FAIR_DISPATCH_BATCH_SIZE } from './dispatch-batch.js';
+export type { FairDispatchBatchOptions, FairDispatchBatchResult } from './dispatch-batch.js';
 
 export { workflowHandoffInput, workflowHandoffDigest } from './workflow-handoff.js';
 export type {

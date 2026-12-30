@@ -28,6 +28,34 @@ const inputSchema = z.strictObject({
   complete: z.boolean(),
   evidence: z.array(evidenceSchema).max(1000),
 });
+const comparisonSchema = z.strictObject({
+  scope: scopeSchema,
+  finding: z.strictObject({ id, headSha: sha, evidenceLevel: EvidenceLevelSchema }),
+  reviewId: id,
+  complete: z.boolean(),
+  measurements: z.strictObject({
+    baseline: z
+      .strictObject({ revision: sha, metric: id, units: id, value: z.number().finite() })
+      .optional(),
+    current: z
+      .strictObject({ revision: sha, metric: id, units: id, value: z.number().finite() })
+      .optional(),
+  }),
+  binding: z.strictObject({
+    baselineRevision: sha,
+    metric: id,
+    units: id,
+    reviewId: id,
+    headSha: sha,
+    findingId: id,
+    outcome: z.enum(['reproduced', 'passed', 'inconclusive']),
+    source: z.enum(['test', 'runtime']),
+    evidenceRef: id,
+    tool: z.enum(['k6', 'lighthouse-ci', 'hyperfine', 'criterion-rs', 'jmh', 'profiler']),
+    origin: z.enum(['action', 'alert', 'check-run']),
+    tier: z.union([z.literal(1), z.literal(2)]),
+  }),
+});
 
 /**
  * Assess a trusted normalized snapshot. The caller authorizes the review scope,
@@ -72,4 +100,67 @@ export function assessPerfLensCi(input: unknown) {
     card: message,
     summary: message,
   };
+}
+
+/**
+ * Adapt one synthetic normalized measurement pair into the existing CI ranking
+ * path. The caller supplies a separately trusted binding; this function checks
+ * that it identifies the exact baseline, metric, units, review, head and finding.
+ * Values are intentionally not compared here: the bound outcome is the trusted
+ * comparison result, and no threshold or unit conversion is implied.
+ */
+export function assessPerfLensComparison(input: unknown) {
+  const { scope, finding, reviewId, complete, measurements, binding } =
+    comparisonSchema.parse(input);
+  if (!measurements.baseline || !measurements.current) {
+    return assessPerfLensCi({ scope, finding, complete: false, evidence: [] });
+  }
+  if (
+    finding.headSha !== scope.headSha ||
+    measurements.current.revision !== scope.headSha ||
+    measurements.baseline.revision !== binding.baselineRevision ||
+    measurements.baseline.metric !== measurements.current.metric ||
+    measurements.baseline.units !== measurements.current.units ||
+    binding.metric !== measurements.baseline.metric ||
+    binding.units !== measurements.baseline.units ||
+    binding.reviewId !== reviewId ||
+    binding.headSha !== scope.headSha ||
+    binding.findingId !== finding.id
+  ) {
+    return assessPerfLensCi({
+      scope,
+      finding,
+      complete,
+      evidence: [
+        {
+          ...scope,
+          findingId: finding.id,
+          tool: binding.tool,
+          origin: binding.origin,
+          tier: binding.tier,
+          source: binding.source,
+          outcome: 'inconclusive',
+          evidenceRef: binding.evidenceRef,
+        },
+      ],
+    });
+  }
+
+  return assessPerfLensCi({
+    scope,
+    finding,
+    complete,
+    evidence: [
+      {
+        ...scope,
+        findingId: finding.id,
+        tool: binding.tool,
+        origin: binding.origin,
+        tier: binding.tier,
+        source: binding.source,
+        outcome: binding.outcome,
+        evidenceRef: binding.evidenceRef,
+      },
+    ],
+  });
 }
