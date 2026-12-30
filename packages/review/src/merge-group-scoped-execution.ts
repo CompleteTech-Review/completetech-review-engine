@@ -25,7 +25,7 @@ export type MergeGroupSpecialist = (
 export interface MergeGroupScopedExecutionResult {
   readonly kind: 'scoped';
   readonly headSha: string;
-  readonly completed: MergeGroupSpecialistReceipt[];
+  readonly completed: readonly MergeGroupSpecialistReceipt[];
   readonly unfinished: {
     readonly agentId: string;
     readonly reason: 'cancelled' | 'failed' | 'mismatched_receipt';
@@ -77,10 +77,14 @@ export function createMergeGroupScopedExecution(
               .map((id) => ({ agentId: id, reason: 'cancelled' as const })),
           );
           break;
-        } else if (receipt?.agentId !== agentId || receipt?.headSha !== result.headSha) {
-          unfinished.push({ agentId, reason: 'mismatched_receipt' });
         } else {
-          completed.push(receipt);
+          const receiptAgentId = receipt?.agentId;
+          const receiptHeadSha = receipt?.headSha;
+          if (receiptAgentId !== agentId || receiptHeadSha !== result.headSha) {
+            unfinished.push({ agentId, reason: 'mismatched_receipt' });
+          } else {
+            completed.push(Object.freeze({ agentId: receiptAgentId, headSha: receiptHeadSha }));
+          }
         }
       } catch {
         unfinished.push({ agentId, reason: signal?.aborted ? 'cancelled' : 'failed' });
