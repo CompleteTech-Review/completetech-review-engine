@@ -4,6 +4,7 @@ import {
   type PrecisionComparison,
   type RegressionPolicy,
 } from './regression-policy.js';
+import { groupedReceiptReport } from './grouped-receipt-report.js';
 
 export interface ChangedManifestKey {
   readonly key: string;
@@ -92,6 +93,21 @@ export function evaluateManifestRegressionMatrix(
     !input.bindings.every((item) => item && validId(item.key))
   )
     return failed();
+
+  // Validate all recorded-reference evidence together so malformed case data,
+  // inconsistent totals and conflicting reuse of a run ID cannot pass through
+  // independently recomputed outer bindings. The matrix cap bounds this call
+  // to at most 2,000 receipts, below groupedReceiptReport's input limit.
+  try {
+    groupedReceiptReport(
+      input.evaluations.flatMap(({ baseline, candidate }) => [
+        { receipt: baseline, configuration: baseline.configuration },
+        { receipt: candidate, configuration: candidate.configuration },
+      ]),
+    );
+  } catch {
+    return failed();
+  }
 
   const keys = new Map<string, ChangedManifestKey>();
   for (const change of input.changedKeys) {
