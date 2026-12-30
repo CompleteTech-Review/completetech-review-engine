@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "velero-lifetime-corpus-v1",
+  "agentId": "recovery-guard",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline synthetic schedule lifetime declarations compared with explicit recovery objectives. This corpus does not show that backups ran or that data was restored.",
+  "cases": [
+    {
+      "id": "namespace-scoped-shortfall-and-peer",
+      "description": "A short schedule is below its objective while a same-named schedule in another namespace meets its own objective.",
+      "input": {
+        "inventoryComplete": true,
+        "objectives": [
+          { "namespace": "prod", "name": "nightly", "quantity": 7, "unit": "day" },
+          { "namespace": "staging", "name": "nightly", "quantity": 48, "unit": "hour" }
+        ],
+        "schedules": [
+          {
+            "namespace": "prod",
+            "name": "nightly",
+            "source": { "file": "velero/prod.yaml", "line": 12 },
+            "lifetime": { "status": "resolved", "quantity": 5, "unit": "day" }
+          },
+          {
+            "namespace": "staging",
+            "name": "nightly",
+            "source": { "file": "velero/staging.yaml", "line": 8 },
+            "lifetime": { "status": "resolved", "quantity": 2, "unit": "day" }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "namespace-scoped-shortfall-and-peer",
+          "namespace": "prod",
+          "name": "nightly",
+          "status": "shortfall",
+          "declaredSeconds": "432000",
+          "requiredSeconds": "604800",
+          "sources": [{ "file": "velero/prod.yaml", "line": 12 }],
+          "uncertaintyReasons": []
+        },
+        {
+          "caseId": "namespace-scoped-shortfall-and-peer",
+          "namespace": "staging",
+          "name": "nightly",
+          "status": "sufficient",
+          "declaredSeconds": "172800",
+          "requiredSeconds": "172800",
+          "sources": [{ "file": "velero/staging.yaml", "line": 8 }],
+          "uncertaintyReasons": []
+        }
+      ]
+    },
+    {
+      "id": "equivalent-hour-and-day-declarations",
+      "description": "Equivalent hour and day declarations normalize to the same duration and meet the objective.",
+      "input": {
+        "inventoryComplete": true,
+        "objectives": [{ "namespace": "analytics", "name": "daily", "quantity": 2, "unit": "day" }],
+        "schedules": [
+          {
+            "namespace": "analytics",
+            "name": "daily",
+            "source": { "file": "velero/a.yaml", "line": 4 },
+            "lifetime": { "status": "resolved", "quantity": 48, "unit": "hour" }
+          },
+          {
+            "namespace": "analytics",
+            "name": "daily",
+            "source": { "file": "velero/b.yaml", "line": 9 },
+            "lifetime": { "status": "resolved", "quantity": 2, "unit": "day" }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "equivalent-hour-and-day-declarations",
+          "namespace": "analytics",
+          "name": "daily",
+          "status": "sufficient",
+          "declaredSeconds": "172800",
+          "requiredSeconds": "172800",
+          "sources": [
+            { "file": "velero/a.yaml", "line": 4 },
+            { "file": "velero/b.yaml", "line": 9 }
+          ],
+          "uncertaintyReasons": []
+        }
+      ]
+    },
+    {
+      "id": "repaired-schedule",
+      "description": "A repaired declaration now meets the same explicit objective.",
+      "input": {
+        "inventoryComplete": true,
+        "objectives": [{ "namespace": "prod", "name": "nightly", "quantity": 7, "unit": "day" }],
+        "schedules": [
+          {
+            "namespace": "prod",
+            "name": "nightly",
+            "source": { "file": "velero/prod.yaml", "line": 12 },
+            "lifetime": { "status": "resolved", "quantity": 168, "unit": "hour" }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "repaired-schedule",
+          "namespace": "prod",
+          "name": "nightly",
+          "status": "sufficient",
+          "declaredSeconds": "604800",
+          "requiredSeconds": "604800",
+          "sources": [{ "file": "velero/prod.yaml", "line": 12 }],
+          "uncertaintyReasons": []
+        }
+      ]
+    },
+    {
+      "id": "conflicting-declarations",
+      "description": "Different resolved values for one schedule identity are conflicting and cannot be selected.",
+      "input": {
+        "inventoryComplete": true,
+        "objectives": [{ "namespace": "prod", "name": "hourly", "quantity": 1, "unit": "day" }],
+        "schedules": [
+          {
+            "namespace": "prod",
+            "name": "hourly",
+            "source": { "file": "velero/a.yaml", "line": 2 },
+            "lifetime": { "status": "resolved", "quantity": 12, "unit": "hour" }
+          },
+          {
+            "namespace": "prod",
+            "name": "hourly",
+            "source": { "file": "velero/b.yaml", "line": 3 },
+            "lifetime": { "status": "resolved", "quantity": 1, "unit": "day" }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "conflicting-declarations",
+          "namespace": "prod",
+          "name": "hourly",
+          "status": "unknown",
+          "requiredSeconds": "86400",
+          "sources": [
+            { "file": "velero/a.yaml", "line": 2 },
+            { "file": "velero/b.yaml", "line": 3 }
+          ],
+          "uncertaintyReasons": ["conflicting-declarations"]
+        }
+      ]
+    },
+    {
+      "id": "independent-uncertainties",
+      "description": "Unresolved lifetime, absent default, and incomplete inventory remain distinct independent unknown assessments.",
+      "input": {
+        "inventoryComplete": false,
+        "objectives": [
+          { "namespace": "prod", "name": "unresolved", "quantity": 1, "unit": "day" },
+          { "namespace": "prod", "name": "defaulted", "quantity": 1, "unit": "day" },
+          { "namespace": "prod", "name": "known", "quantity": 1, "unit": "day" }
+        ],
+        "schedules": [
+          {
+            "namespace": "prod",
+            "name": "unresolved",
+            "source": { "file": "velero/prod.yaml", "line": 20 },
+            "lifetime": { "status": "unresolved" }
+          },
+          {
+            "namespace": "prod",
+            "name": "defaulted",
+            "source": { "file": "velero/prod.yaml", "line": 21 },
+            "lifetime": { "status": "missing-default" }
+          },
+          {
+            "namespace": "prod",
+            "name": "known",
+            "source": { "file": "velero/prod.yaml", "line": 22 },
+            "lifetime": { "status": "resolved", "quantity": 24, "unit": "hour" }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "independent-uncertainties",
+          "namespace": "prod",
+          "name": "defaulted",
+          "status": "unknown",
+          "requiredSeconds": "86400",
+          "sources": [{ "file": "velero/prod.yaml", "line": 21 }],
+          "uncertaintyReasons": ["incomplete-inventory", "missing-default"]
+        },
+        {
+          "caseId": "independent-uncertainties",
+          "namespace": "prod",
+          "name": "known",
+          "status": "unknown",
+          "declaredSeconds": "86400",
+          "requiredSeconds": "86400",
+          "sources": [{ "file": "velero/prod.yaml", "line": 22 }],
+          "uncertaintyReasons": ["incomplete-inventory"]
+        },
+        {
+          "caseId": "independent-uncertainties",
+          "namespace": "prod",
+          "name": "unresolved",
+          "status": "unknown",
+          "requiredSeconds": "86400",
+          "sources": [{ "file": "velero/prod.yaml", "line": 20 }],
+          "uncertaintyReasons": ["incomplete-inventory", "unresolved-lifetime"]
+        }
+      ]
+    }
+  ]
+}
