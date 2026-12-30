@@ -1,0 +1,307 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "hpa-competing-targets-corpus-v1",
+  "agentId": "scale-architect",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic autoscaling/v2 HPA manifests and caller-supplied inventory bindings. No Kubernetes or live cluster access.",
+  "cases": [
+    {
+      "id": "repeated-observation-three-controllers",
+      "description": "Three distinct HPAs target one Deployment; one HPA is repeated at a second source location.",
+      "input": {
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "clusterScope": "synthetic-east",
+        "inventory": {
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "clusterScope": "synthetic-east",
+          "complete": true
+        },
+        "changes": [
+          {
+            "file": "deploy/a.yaml",
+            "line": 5,
+            "manifest": {
+              "apiVersion": "autoscaling/v2",
+              "kind": "HorizontalPodAutoscaler",
+              "metadata": { "name": "checkout-a", "namespace": "payments" },
+              "spec": {
+                "scaleTargetRef": {
+                  "apiVersion": "apps/v1",
+                  "kind": "Deployment",
+                  "name": "checkout"
+                }
+              }
+            }
+          },
+          {
+            "file": "deploy/a-copy.yaml",
+            "line": 9,
+            "manifest": {
+              "apiVersion": "autoscaling/v2",
+              "kind": "HorizontalPodAutoscaler",
+              "metadata": { "name": "checkout-a", "namespace": "payments" },
+              "spec": {
+                "scaleTargetRef": {
+                  "apiVersion": "apps/v1",
+                  "kind": "Deployment",
+                  "name": "checkout"
+                }
+              }
+            }
+          },
+          {
+            "file": "deploy/b.yaml",
+            "line": 12,
+            "manifest": {
+              "apiVersion": "autoscaling/v2",
+              "kind": "HorizontalPodAutoscaler",
+              "metadata": { "name": "checkout-b", "namespace": "payments" },
+              "spec": {
+                "scaleTargetRef": {
+                  "apiVersion": "apps/v1",
+                  "kind": "Deployment",
+                  "name": "checkout"
+                }
+              }
+            }
+          },
+          {
+            "file": "deploy/c.yaml",
+            "line": 18,
+            "manifest": {
+              "apiVersion": "autoscaling/v2",
+              "kind": "HorizontalPodAutoscaler",
+              "metadata": { "name": "checkout-c", "namespace": "payments" },
+              "spec": {
+                "scaleTargetRef": {
+                  "apiVersion": "apps/v1",
+                  "kind": "Deployment",
+                  "name": "checkout"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "target": {
+            "namespace": "payments",
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "checkout"
+          },
+          "hpas": [
+            {
+              "name": "checkout-a",
+              "namespace": "payments",
+              "locations": [
+                { "file": "deploy/a-copy.yaml", "line": 9 },
+                { "file": "deploy/a.yaml", "line": 5 }
+              ]
+            },
+            {
+              "name": "checkout-b",
+              "namespace": "payments",
+              "locations": [{ "file": "deploy/b.yaml", "line": 12 }]
+            },
+            {
+              "name": "checkout-c",
+              "namespace": "payments",
+              "locations": [{ "file": "deploy/c.yaml", "line": 18 }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "same-target-name-distinct-namespaces",
+      "description": "Identically named Deployments in different namespaces are separate targets.",
+      "input": {
+        "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "clusterScope": "synthetic-west",
+        "inventory": {
+          "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "clusterScope": "synthetic-west",
+          "complete": true
+        },
+        "changes": [
+          {
+            "file": "deploy/payments.yaml",
+            "line": 3,
+            "manifest": {
+              "apiVersion": "autoscaling/v2",
+              "kind": "HorizontalPodAutoscaler",
+              "metadata": { "name": "web", "namespace": "payments" },
+              "spec": {
+                "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "web" }
+              }
+            }
+          },
+          {
+            "file": "deploy/billing.yaml",
+            "line": 7,
+            "manifest": {
+              "apiVersion": "autoscaling/v2",
+              "kind": "HorizontalPodAutoscaler",
+              "metadata": { "name": "web", "namespace": "billing" },
+              "spec": {
+                "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "web" }
+              }
+            }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "different-workload-kinds",
+      "description": "A Deployment and StatefulSet with the same name do not form a competing group.",
+      "input": {
+        "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+        "clusterScope": "synthetic-central",
+        "inventory": {
+          "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+          "clusterScope": "synthetic-central",
+          "complete": true
+        },
+        "changes": [
+          {
+            "file": "deploy/web.yaml",
+            "line": 4,
+            "manifest": {
+              "apiVersion": "autoscaling/v2",
+              "kind": "HorizontalPodAutoscaler",
+              "metadata": { "name": "web-deploy", "namespace": "apps" },
+              "spec": {
+                "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "web" }
+              }
+            }
+          },
+          {
+            "file": "deploy/web-stateful.yaml",
+            "line": 11,
+            "manifest": {
+              "apiVersion": "autoscaling/v2",
+              "kind": "HorizontalPodAutoscaler",
+              "metadata": { "name": "web-stateful", "namespace": "apps" },
+              "spec": {
+                "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "web" }
+              }
+            }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "fixed-single-target",
+      "description": "A lone HPA has a fixed target reference and is not a conflict.",
+      "input": {
+        "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+        "clusterScope": "synthetic-north",
+        "inventory": {
+          "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+          "clusterScope": "synthetic-north",
+          "complete": true
+        },
+        "changes": [
+          {
+            "file": "deploy/fixed.yaml",
+            "line": 6,
+            "manifest": {
+              "apiVersion": "autoscaling/v2",
+              "kind": "HorizontalPodAutoscaler",
+              "metadata": { "name": "fixed-worker", "namespace": "jobs" },
+              "spec": {
+                "scaleTargetRef": {
+                  "apiVersion": "apps/v1",
+                  "kind": "Deployment",
+                  "name": "worker"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "incomplete-inventory",
+      "description": "A conflict visible in supplied manifests is retained while the inventory marks broader coverage unknown.",
+      "input": {
+        "headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "clusterScope": "synthetic-south",
+        "inventory": {
+          "headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "clusterScope": "synthetic-south",
+          "complete": false
+        },
+        "changes": [
+          {
+            "file": "deploy/api-a.yaml",
+            "line": 14,
+            "manifest": {
+              "apiVersion": "autoscaling/v2",
+              "kind": "HorizontalPodAutoscaler",
+              "metadata": { "name": "api-a", "namespace": "platform" },
+              "spec": {
+                "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "api" }
+              }
+            }
+          },
+          {
+            "file": "deploy/api-b.yaml",
+            "line": 21,
+            "manifest": {
+              "apiVersion": "autoscaling/v2",
+              "kind": "HorizontalPodAutoscaler",
+              "metadata": { "name": "api-b", "namespace": "platform" },
+              "spec": {
+                "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "api" }
+              }
+            }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "target": {
+            "namespace": "platform",
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api"
+          },
+          "hpas": [
+            {
+              "name": "api-a",
+              "namespace": "platform",
+              "locations": [{ "file": "deploy/api-a.yaml", "line": 14 }]
+            },
+            {
+              "name": "api-b",
+              "namespace": "platform",
+              "locations": [{ "file": "deploy/api-b.yaml", "line": 21 }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stale-inventory-binding",
+      "description": "A stale inventory head binding is refused before any replay observation can be scored.",
+      "input": {
+        "headSha": "ffffffffffffffffffffffffffffffffffffffff",
+        "clusterScope": "synthetic-east",
+        "inventory": {
+          "headSha": "0000000000000000000000000000000000000000",
+          "clusterScope": "synthetic-east",
+          "complete": true
+        },
+        "changes": []
+      },
+      "expectedError": "headSha",
+      "expected": []
+    }
+  ]
+}
