@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from ctr_plan import compute_desired_state, desired_labels, desired_note, diff_item
+from ctr_plan import HUMAN_STATUSES, compute_desired_state, desired_labels, desired_note, diff_item
 from reconciler_write_scope import evaluate_write_scope
 
 ALLOWED_FIELDS = frozenset({"Readiness", "Readiness Note", "Status"})
@@ -75,10 +75,11 @@ def reconcile_dependent(
     desired["readiness_note"] = fields.get("Readiness Note", "") if note is None else note
     taxonomy = manifest.get("taxonomy", {})
     known_labels = {r.get("name") for r in taxonomy.get("labels", []) if isinstance(r, dict) and isinstance(r.get("name"), str)}
-    desired["labels"] = desired_labels(item, desired["status"], desired["priority"], known_labels)
+    live_status = fields.get("Status")
+    effective_status = live_status if live_status in HUMAN_STATUSES else desired["status"]
+    desired["labels"] = desired_labels(item, effective_status, desired["priority"], known_labels)
     ops = diff_item(desired, live_labels=copy.deepcopy(observed_issue["labels"]), live_milestone_title=None, project=project, project_item=project_item)
     # Never infer permission to replace an unrecognized human status.
-    live_status = fields.get("Status")
     if live_status not in COMPUTED_STATUSES:
         ops = [op for op in ops if not (op.get("kind") == "field" and op.get("field") == "Status")]
     ops = [op for op in ops if op.get("kind") == "labels" or (op.get("kind") == "field" and op.get("field") in ALLOWED_FIELDS)]

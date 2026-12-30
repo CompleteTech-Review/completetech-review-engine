@@ -76,6 +76,10 @@ class MirrorReadbackTests(unittest.TestCase):
         self.run_reconcile(store)
         self.assertEqual(store.fields["Status"], "In progress")
         self.assertFalse(any(w.get("field") == "Status" for w in store.writes))
+        label_writes = [w for w in store.writes if w["kind"] == "labels"]
+        self.assertTrue(label_writes)
+        self.assertIn("status:in-progress", label_writes[-1]["labels"])
+        self.assertNotIn("status:ready", label_writes[-1]["labels"])
 
     def test_unrelated_labels_survive_mirror_update(self):
         store = Store(self.issue, self.fields)
