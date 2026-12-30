@@ -70,12 +70,16 @@ function canonical(value: unknown, depth = 0): string {
   if (prototype !== Object.prototype && prototype !== null) throw new Error('invalid object');
   const keys = Reflect.ownKeys(value);
   if (keys.some((key) => typeof key !== 'string')) throw new Error('invalid key');
-  const parts = (keys as string[]).sort().map((key) => {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (!descriptor || !descriptor.enumerable || !('value' in descriptor))
-      throw new Error('invalid property');
-    return `${JSON.stringify(key)}:${canonical(descriptor.value, depth + 1)}`;
-  });
+  const parts = (keys as string[])
+    .sort()
+    .map((key) => {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !('value' in descriptor))
+        throw new Error('invalid property');
+      if (descriptor.value === undefined) return undefined;
+      return `${JSON.stringify(key)}:${canonical(descriptor.value, depth + 1)}`;
+    })
+    .filter((part): part is string => part !== undefined);
   return `{${parts.join(',')}}`;
 }
 

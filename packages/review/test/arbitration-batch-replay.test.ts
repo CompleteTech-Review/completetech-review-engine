@@ -64,8 +64,11 @@ const batch = (): ArbitrationBatch => ({
   ],
 });
 async function expected() {
+  return expectedFor(batch());
+}
+async function expectedFor(original: ArbitrationBatch) {
   let records: readonly ArbitrationRecord[] = [];
-  await evaluateAndRecordArbitration(batch(), async (captured) => {
+  await evaluateAndRecordArbitration(original, async (captured) => {
     records = structuredClone(captured);
     return 'recorded';
   });
@@ -84,6 +87,23 @@ describe('arbitration batch replay', () => {
     expect(records.find((row) => row.findingId === 'verified-dissent')?.arbitration?.outcome).toBe(
       'veto',
     );
+  });
+
+  it('matches explicit undefined optional fields before and after JSON persistence', async () => {
+    const original = batch();
+    original.findings[0]!.consensus.policy = undefined;
+    const records = (await expectedFor(original)) as ArbitrationRecord[];
+
+    expect(await verifyArbitrationBatchReplay(original, records)).toMatchObject({
+      status: 'match',
+      discrepancies: [],
+    });
+    expect(
+      await verifyArbitrationBatchReplay(original, JSON.parse(JSON.stringify(records))),
+    ).toMatchObject({
+      status: 'match',
+      discrepancies: [],
+    });
   });
 
   it('reports changed verifier details and changed arbitration outcome', async () => {
