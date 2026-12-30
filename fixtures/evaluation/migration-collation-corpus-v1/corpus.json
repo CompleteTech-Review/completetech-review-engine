@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-r001",
+      "revisionId": "rev-seeded-001",
+      "description": "A resolved default changes for two inherited columns; an explicit override and same-named table in another schema are unaffected.",
+      "before": {
+        "complete": true,
+        "defaultCollation": "C",
+        "columns": [
+          { "schema": "app", "table": "records", "column": "title" },
+          { "schema": "app", "table": "records", "column": "summary", "collation": null },
+          { "schema": "app", "table": "records", "column": "code", "collation": "POSIX" },
+          { "schema": "archive", "table": "records", "column": "title" }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "defaultCollation": "en_US.UTF-8",
+        "columns": [
+          { "schema": "archive", "table": "records", "column": "title" },
+          { "schema": "app", "table": "records", "column": "code", "collation": "POSIX" },
+          { "schema": "app", "table": "records", "column": "summary", "collation": null },
+          { "schema": "app", "table": "records", "column": "title" }
+        ]
+      },
+      "sources": [{ "path": "migrations/041_records.sql", "line": 8 }],
+      "labels": {
+        "known": [
+          {
+            "column": { "schema": "archive", "table": "records", "column": "title" },
+            "before": { "name": "C", "origin": "inherited" },
+            "after": { "name": "en_US.UTF-8", "origin": "inherited" }
+          },
+          {
+            "column": { "schema": "app", "table": "records", "column": "summary" },
+            "before": { "name": "C", "origin": "inherited" },
+            "after": { "name": "en_US.UTF-8", "origin": "inherited" }
+          },
+          {
+            "column": { "schema": "app", "table": "records", "column": "title" },
+            "before": { "name": "C", "origin": "inherited" },
+            "after": { "name": "en_US.UTF-8", "origin": "inherited" }
+          }
+        ],
+        "unknown": [],
+        "sourceAttribution": [{ "path": "migrations/041_records.sql", "line": 8 }]
+      }
+    },
+    {
+      "id": "corrected-r002",
+      "revisionId": "rev-corrected-002",
+      "description": "A correction preserves the inherited collation after an intermediate draft; the normalized final snapshots have the same default.",
+      "before": {
+        "complete": true,
+        "defaultCollation": "C",
+        "columns": [
+          { "schema": "app", "table": "profiles", "column": "display_name" },
+          { "schema": "app", "table": "profiles", "column": "handle" }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "defaultCollation": "C",
+        "columns": [
+          { "schema": "app", "table": "profiles", "column": "handle" },
+          { "schema": "app", "table": "profiles", "column": "display_name" }
+        ]
+      },
+      "sources": [{ "path": "migrations/042_correct_profiles.sql", "line": 14 }],
+      "labels": {
+        "known": [],
+        "unknown": [],
+        "sourceAttribution": [{ "path": "migrations/042_correct_profiles.sql", "line": 14 }]
+      }
+    },
+    {
+      "id": "clean-r003",
+      "revisionId": "rev-clean-003",
+      "description": "An independent clean revision changes one explicit collation while another explicit value remains stable.",
+      "before": {
+        "complete": true,
+        "defaultCollation": "C",
+        "columns": [
+          { "schema": "app", "table": "events", "column": "label", "collation": "C" },
+          { "schema": "app", "table": "events", "column": "payload", "collation": "POSIX" }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "defaultCollation": "en_US.UTF-8",
+        "columns": [
+          { "schema": "app", "table": "events", "column": "payload", "collation": "POSIX" },
+          { "schema": "app", "table": "events", "column": "label", "collation": "en_US.UTF-8" }
+        ]
+      },
+      "sources": [{ "path": "migrations/043_event_label.sql", "line": 5 }],
+      "labels": {
+        "known": [
+          {
+            "column": { "schema": "app", "table": "events", "column": "label" },
+            "before": { "name": "C", "origin": "explicit" },
+            "after": { "name": "en_US.UTF-8", "origin": "explicit" }
+          }
+        ],
+        "unknown": [],
+        "sourceAttribution": [{ "path": "migrations/043_event_label.sql", "line": 5 }]
+      }
+    },
+    {
+      "id": "unresolved-r004",
+      "revisionId": "rev-unresolved-004",
+      "description": "Missing inherited defaults are labeled as unknown outcomes separately from known collation changes.",
+      "before": {
+        "complete": true,
+        "columns": [
+          { "schema": "app", "table": "items", "column": "first" },
+          { "schema": "app", "table": "items", "column": "second" }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "defaultCollation": "C",
+        "columns": [
+          { "schema": "app", "table": "items", "column": "second" },
+          { "schema": "app", "table": "items", "column": "first" }
+        ]
+      },
+      "sources": [{ "path": "migrations/044_items.sql", "line": 3 }],
+      "labels": {
+        "known": [],
+        "unknown": [
+          {
+            "column": { "schema": "app", "table": "items", "column": "first" },
+            "side": "before",
+            "after": { "name": "C", "origin": "inherited" }
+          },
+          {
+            "column": { "schema": "app", "table": "items", "column": "second" },
+            "side": "before",
+            "after": { "name": "C", "origin": "inherited" }
+          }
+        ],
+        "sourceAttribution": [{ "path": "migrations/044_items.sql", "line": 3 }]
+      }
+    },
+    {
+      "id": "reordered-r005",
+      "revisionId": "rev-reordered-005",
+      "description": "A harmless inventory reorder with unchanged resolved collations yields no observation.",
+      "before": {
+        "complete": true,
+        "defaultCollation": "C",
+        "columns": [
+          { "schema": "app", "table": "audit", "column": "actor" },
+          { "schema": "app", "table": "audit", "column": "action", "collation": "POSIX" }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "defaultCollation": "C",
+        "columns": [
+          { "schema": "app", "table": "audit", "column": "action", "collation": "POSIX" },
+          { "schema": "app", "table": "audit", "column": "actor" }
+        ]
+      },
+      "sources": [{ "path": "migrations/045_audit.sql", "line": 2 }],
+      "labels": {
+        "known": [],
+        "unknown": [],
+        "sourceAttribution": [{ "path": "migrations/045_audit.sql", "line": 2 }]
+      }
+    }
+  ]
+}
