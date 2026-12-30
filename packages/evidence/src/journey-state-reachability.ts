@@ -48,6 +48,8 @@ const EDGE_LIMIT = 20_000;
 const REFERENCE_LIMIT = 5_000;
 const TRAVERSAL_LIMIT = 100_000;
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_.-]{0,127}$/;
+const isIdentifier = (value: unknown): value is string =>
+  typeof value === 'string' && IDENTIFIER.test(value);
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const key = (flowId: string, stateId: string) => JSON.stringify([flowId, stateId]);
 const validLocation = (value: JourneyStateSourceLocation): boolean =>
@@ -78,8 +80,8 @@ function readGraph(value: JourneyStateGraph) {
     if (
       !state ||
       typeof state !== 'object' ||
-      !IDENTIFIER.test(state.flowId) ||
-      !IDENTIFIER.test(state.id) ||
+      !isIdentifier(state.flowId) ||
+      !isIdentifier(state.id) ||
       !validLocation(state.source)
     )
       throw new Error('invalid journey state');
@@ -94,9 +96,9 @@ function readGraph(value: JourneyStateGraph) {
     if (
       !edge ||
       typeof edge !== 'object' ||
-      !IDENTIFIER.test(edge.flowId) ||
-      !IDENTIFIER.test(edge.from) ||
-      !IDENTIFIER.test(edge.to)
+      !isIdentifier(edge.flowId) ||
+      !isIdentifier(edge.from) ||
+      !isIdentifier(edge.to)
     )
       throw new Error('invalid journey state edge');
     const from = key(edge.flowId, edge.from);
@@ -124,8 +126,8 @@ function readReferences(values: readonly JourneyStateReference[]): JourneyStateR
     if (
       !value ||
       typeof value !== 'object' ||
-      !IDENTIFIER.test(value.flowId) ||
-      !IDENTIFIER.test(value.stateId)
+      !isIdentifier(value.flowId) ||
+      !isIdentifier(value.stateId)
     )
       throw new Error('invalid journey state reference');
     const identity = key(value.flowId, value.stateId);

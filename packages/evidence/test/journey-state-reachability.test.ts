@@ -158,6 +158,59 @@ describe('journey state reachability', () => {
     ).toThrow();
   });
 
+  it('rejects missing and non-string identifiers in states, edges, and references', () => {
+    const validState = state('flow', 'state', 1);
+    const validEdge = edge('flow', 'state', 'state');
+    const validGraph = graph([validState], []);
+    const badValues: unknown[] = [undefined, null, true, false, Number.NaN, Infinity, ['a']];
+
+    for (const value of badValues) {
+      for (const field of ['flowId', 'id'] as const) {
+        const badState = { ...validState, [field]: value };
+        expect(() =>
+          compareJourneyStateReachability({
+            before: graph([badState] as unknown as JourneyStateGraph['states'], []),
+            after: validGraph,
+            entries: [],
+            requiredDestinations: [],
+          }),
+        ).toThrow('invalid journey state');
+      }
+      for (const field of ['flowId', 'from', 'to'] as const) {
+        const badEdge = { ...validEdge, [field]: value };
+        expect(() =>
+          compareJourneyStateReachability({
+            before: graph([validState], [badEdge] as unknown as JourneyStateGraph['edges']),
+            after: validGraph,
+            entries: [],
+            requiredDestinations: [],
+          }),
+        ).toThrow('invalid journey state edge');
+      }
+      for (const field of ['flowId', 'stateId'] as const) {
+        const badReference = { flowId: 'flow', stateId: 'state', [field]: value };
+        expect(() =>
+          compareJourneyStateReachability({
+            before: validGraph,
+            after: validGraph,
+            entries: [badReference] as unknown as { flowId: string; stateId: string }[],
+            requiredDestinations: [],
+          }),
+        ).toThrow('invalid journey state reference');
+      }
+    }
+
+    const missingFlowId = { id: 'state', source: location('flow.tsx', 1) };
+    expect(() =>
+      compareJourneyStateReachability({
+        before: graph([missingFlowId] as unknown as JourneyStateGraph['states'], []),
+        after: validGraph,
+        entries: [],
+        requiredDestinations: [],
+      }),
+    ).toThrow('invalid journey state');
+  });
+
   it('sorts output deterministically and leaves inputs unchanged', () => {
     const before = graph(
       [
