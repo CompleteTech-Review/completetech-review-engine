@@ -81,6 +81,17 @@ class MirrorReadbackTests(unittest.TestCase):
         self.assertIn("status:in-progress", label_writes[-1]["labels"])
         self.assertNotIn("status:ready", label_writes[-1]["labels"])
 
+    def test_unrecognized_human_status_stops_before_any_write(self):
+        fields = dict(self.fields, Status="Waiting on legal")
+        store = Store(self.issue, fields)
+        result = self.run_reconcile(store)
+        self.assertEqual(result["status"], "unresolved")
+        self.assertEqual(result["reason"], "unrecognized_human_status")
+        self.assertIsNone(result["receipt"])
+        self.assertEqual(store.fields["Status"], "Waiting on legal")
+        self.assertEqual(store.writes, [])
+        self.assertFalse(any("status:ready" in write.get("labels", []) for write in store.writes))
+
     def test_empty_status_is_written_with_matching_mirror_label(self):
         for empty_status in (None, ""):
             with self.subTest(status=empty_status):

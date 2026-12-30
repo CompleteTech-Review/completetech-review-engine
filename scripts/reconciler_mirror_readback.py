@@ -76,6 +76,8 @@ def reconcile_dependent(
     taxonomy = manifest.get("taxonomy", {})
     known_labels = {r.get("name") for r in taxonomy.get("labels", []) if isinstance(r, dict) and isinstance(r.get("name"), str)}
     live_status = fields.get("Status")
+    if live_status not in COMPUTED_STATUSES and live_status not in HUMAN_STATUSES and live_status not in (None, ""):
+        return _out("unresolved", "unrecognized_human_status")
     effective_status = live_status if live_status in HUMAN_STATUSES else desired["status"]
     desired["labels"] = desired_labels(item, effective_status, desired["priority"], known_labels)
     ops = diff_item(desired, live_labels=copy.deepcopy(observed_issue["labels"]), live_milestone_title=None, project=project, project_item=project_item)
