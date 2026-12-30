@@ -1,9 +1,14 @@
 import {
+  assertMergeGroupSourcePreflight,
   createMergeGroupCheckReporter,
   MergeGroupPublicationUncertainError,
 } from './merge-group-check.js';
 import type { CheckRunRecord, CheckRunWriter, ComposedCheck } from './check-run.js';
 import { planMergeGroupReview, type MergeGroupReviewInput } from './merge-group-plan.js';
+import { z } from 'zod';
+
+const sha = z.string().regex(/^[0-9a-f]{40}$/);
+const comparisonHeadsSchema = z.object({ prHeadSha: sha, prTreeSha: sha, mergeGroupTreeSha: sha });
 
 export interface MergeGroupComparison extends MergeGroupReviewInput {
   readonly prHeadSha: string;
@@ -59,21 +64,24 @@ export function createMergeGroupReuseCoordinator(writer: CheckRunWriter, dashboa
   ): Promise<MergeGroupReuseResult> {
     let plan: ReturnType<typeof planMergeGroupReview>;
     try {
-      plan = planMergeGroupReview(comparison);
+      const { source: checkedSource, delivery: checkedDelivery } = assertMergeGroupSourcePreflight(
+        delivery,
+        source,
+      );
+      comparisonHeadsSchema.parse(comparison);
       if (
-        comparison.prHeadSha !== source.prHeadSha ||
-        comparison.baseSha !== source.reviewedInputs.baseSha ||
-        comparison.headSha !== source.mergeGroupHeadSha ||
-        delivery.headSha !== source.mergeGroupHeadSha ||
-        delivery.installationId !== source.installationId ||
-        delivery.repositoryId !== source.repositoryId ||
-        comparison.prTreeSha !== source.prTreeSha ||
-        comparison.mergeGroupTreeSha !== source.mergeGroupTreeSha
+        comparison.prHeadSha !== checkedSource.prHeadSha ||
+        comparison.baseSha !== checkedSource.reviewedInputs.baseSha ||
+        comparison.headSha !== checkedSource.mergeGroupHeadSha ||
+        checkedDelivery.headSha !== checkedSource.mergeGroupHeadSha ||
+        comparison.prTreeSha !== checkedSource.prTreeSha ||
+        comparison.mergeGroupTreeSha !== checkedSource.mergeGroupTreeSha
       )
         return {
           kind: 'rejected',
           reason: 'comparison, delivery and source association do not match',
         };
+      plan = planMergeGroupReview(comparison);
     } catch {
       return { kind: 'rejected', reason: 'invalid comparison or association' };
     }
