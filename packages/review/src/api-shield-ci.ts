@@ -6,7 +6,7 @@ const Scope = z.strictObject({
   headSha: z.string().regex(/^[a-f0-9]{40}$/u),
 });
 const Level = z.enum(['model_inferred', 'static_tool', 'test_reproduced', 'runtime_verified']);
-const Id = z.string().min(1).max(200);
+const Id = z.string().min(1).max(200).regex(/\S/);
 const Input = z.strictObject({
   scope: Scope,
   complete: z.literal(true),
