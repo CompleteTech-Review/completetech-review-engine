@@ -54,6 +54,16 @@ describe('offline Infra CI summary admission', () => {
     }
   });
 
+  it('rejects duplicate execution IDs regardless of result order', () => {
+    const conflictingResults = [
+      { ...result, status: 'no_changes' as const },
+      { ...result, status: 'changes' as const },
+    ];
+    for (const results of [conflictingResults, [...conflictingResults].reverse()]) {
+      expect(() => admitInfraCiSummary({ ...input, results })).toThrow('Invalid Infra CI summary');
+    }
+  });
+
   it('rejects mismatched scopes and ignores unrelated execution or finding associations', () => {
     for (const bad of [
       { ...input, results: [{ ...result, headSha: 'b'.repeat(40) }] },

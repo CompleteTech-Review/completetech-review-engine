@@ -80,6 +80,14 @@ export function admitInfraCiSummary(input: unknown) {
     }
   }
 
+  const seenExecutionIds = new Set<string>();
+  for (const result of results) {
+    if (seenExecutionIds.has(result.executionId)) {
+      throw new Error('Invalid Infra CI summary');
+    }
+    seenExecutionIds.add(result.executionId);
+  }
+
   const resultByExecution = new Map(results.map((result) => [result.executionId, result]));
   const evidence = associations.flatMap((association) => {
     const result = resultByExecution.get(association.executionId);
