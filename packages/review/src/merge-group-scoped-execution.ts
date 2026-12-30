@@ -77,10 +77,14 @@ export function createMergeGroupScopedExecution(
               .map((id) => ({ agentId: id, reason: 'cancelled' as const })),
           );
           break;
-        } else if (receipt?.agentId !== agentId || receipt?.headSha !== result.headSha) {
-          unfinished.push({ agentId, reason: 'mismatched_receipt' });
         } else {
-          completed.push(receipt);
+          const receiptAgentId = receipt?.agentId;
+          const receiptHeadSha = receipt?.headSha;
+          if (receiptAgentId !== agentId || receiptHeadSha !== result.headSha) {
+            unfinished.push({ agentId, reason: 'mismatched_receipt' });
+          } else {
+            completed.push({ agentId, headSha: result.headSha });
+          }
         }
       } catch {
         unfinished.push({ agentId, reason: signal?.aborted ? 'cancelled' : 'failed' });
