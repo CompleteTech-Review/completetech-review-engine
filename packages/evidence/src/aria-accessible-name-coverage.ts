@@ -1,5 +1,10 @@
 import { mapAriaRuleEvidence } from './aria-rule-evidence.js';
-import { indexChangedLines, matchChange, type ChangedFile } from './changed-lines.js';
+import {
+  indexChangedLines,
+  matchChange,
+  repositoryRelativePath,
+  type ChangedFile,
+} from './changed-lines.js';
 import type {
   AriaExecutionProvenance,
   AriaObservation,
@@ -70,12 +75,14 @@ export function evaluateAriaAccessibleNameCoverage(
       !Number.isSafeInteger(observation.location.line)
     )
       throw new Error('invalid normalized input');
-    const change = matchChange(changed, observation.location.path, observation.location.line);
+    const path = repositoryRelativePath(observation.location.path, 'invalid_input');
+    const change = matchChange(changed, path, observation.location.line);
     if (change !== 'changed_line') {
       unchanged++;
       continue;
     }
-    if (observation.nameStatus === 'missing') failures.push(observation);
+    if (observation.nameStatus === 'missing')
+      failures.push({ ...observation, location: { ...observation.location, path } });
     else if (observation.nameStatus !== 'resolved') inconclusive++;
   }
 

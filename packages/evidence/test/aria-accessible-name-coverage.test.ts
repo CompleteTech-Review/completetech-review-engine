@@ -79,6 +79,17 @@ describe('static accessible name coverage', () => {
     expect(result.unchanged).toBe(1);
   });
 
+  it('normalizes observation paths before matching and reporting', () => {
+    const prefixed = { ...control, location: { ...control.location, path: './src/controls.tsx' } };
+    const result = run(provenance, mappings, [prefixed], changed);
+    expect(result.diagnostics).toHaveLength(1);
+    expect(result.diagnostics[0]?.location.path).toBe('src/controls.tsx');
+    expect(result.unchanged).toBe(0);
+    expect(
+      run(provenance, mappings, [{ ...prefixed, nameStatus: 'indeterminate' }], changed),
+    ).toMatchObject({ inconclusive: 1, unchanged: 0 });
+  });
+
   it('keeps unknown rules unmapped and rejects checker version mismatch', () => {
     const unknown = { ...control, rule: 'custom/button-name' };
     expect(run(provenance, mappings, [unknown], changed).diagnostics[0]).toMatchObject({
