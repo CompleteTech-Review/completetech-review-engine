@@ -1,0 +1,183 @@
+import { repositoryRelativePath } from './changed-lines.js';
+
+/** Bounded offline inspection of caller-normalized ARIA ID references. */
+export const ARIA_RELATIONSHIP_TARGETS_VERSION = '1.0.0';
+export const ARIA_RELATIONSHIP_MAX_DOCUMENTS = 200;
+export const ARIA_RELATIONSHIP_MAX_NODES = 20_000;
+export const ARIA_RELATIONSHIP_MAX_TOKENS = 20_000;
+
+export interface AriaRelationshipLocation {
+  readonly path: string;
+  readonly line: number;
+  readonly column?: number;
+}
+export interface AriaRelationshipNode {
+  readonly location: AriaRelationshipLocation;
+  readonly treeScope: string;
+  readonly id?: string;
+  readonly ariaLabelledby?: string;
+  readonly ariaDescribedby?: string;
+}
+export interface AriaRelationshipDocument {
+  readonly id: string;
+  readonly complete: boolean;
+  readonly dynamicContent: boolean;
+  readonly nodes: readonly AriaRelationshipNode[];
+}
+export interface AriaRelationshipInput {
+  readonly documents: readonly AriaRelationshipDocument[];
+}
+export type AriaRelationshipRule = 'aria/labelledby-target' | 'aria/describedby-target';
+export interface AriaRelationshipObservation {
+  readonly rule: AriaRelationshipRule;
+  readonly location: AriaRelationshipLocation;
+}
+export interface AriaRelationshipResult {
+  readonly document: string;
+  readonly treeScope: string;
+  readonly attribute: 'aria-labelledby' | 'aria-describedby';
+  readonly token: string;
+  readonly location: AriaRelationshipLocation;
+  readonly status: 'resolved' | 'missing' | 'duplicate' | 'unknown';
+}
+
+function label(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 512 &&
+    !hasControlCharacter(value)
+  );
+}
+function hasControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index++) {
+    const code = value.charCodeAt(index);
+    if (code < 32 || code === 127) return true;
+  }
+  return false;
+}
+function locationIsValid(value: unknown): value is AriaRelationshipLocation {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const candidate = value as AriaRelationshipLocation;
+  if (
+    typeof candidate.path !== 'string' ||
+    candidate.path.length > 512 ||
+    !Number.isSafeInteger(candidate.line) ||
+    candidate.line < 1 ||
+    (candidate.column !== undefined &&
+      (!Number.isSafeInteger(candidate.column) || candidate.column < 1))
+  )
+    return false;
+  try {
+    repositoryRelativePath(candidate.path, 'invalid_input');
+    return true;
+  } catch {
+    return false;
+  }
+}
+function reference(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 100_000 && !hasControlCharacter(value);
+}
+
+/** Inspects explicit ID-reference attributes in a bounded normalized snapshot; runs no browser or parser. */
+export function inspectAriaRelationshipTargets(input: AriaRelationshipInput): {
+  readonly validatorVersion: typeof ARIA_RELATIONSHIP_TARGETS_VERSION;
+  readonly results: readonly AriaRelationshipResult[];
+  readonly observations: readonly AriaRelationshipObservation[];
+} {
+  if (
+    !input ||
+    !Array.isArray(input.documents) ||
+    input.documents.length > ARIA_RELATIONSHIP_MAX_DOCUMENTS
+  )
+    throw new Error('invalid normalized input');
+
+  let nodeCount = 0;
+  let tokenCount = 0;
+  let characters = 0;
+  const documentIds = new Set<string>();
+  const results: AriaRelationshipResult[] = [];
+  const observations: AriaRelationshipObservation[] = [];
+
+  for (const document of input.documents) {
+    if (
+      !document ||
+      !label(document.id) ||
+      typeof document.complete !== 'boolean' ||
+      typeof document.dynamicContent !== 'boolean' ||
+      !Array.isArray(document.nodes) ||
+      documentIds.has(document.id)
+    )
+      throw new Error('invalid normalized input');
+    documentIds.add(document.id);
+    nodeCount += document.nodes.length;
+    if (nodeCount > ARIA_RELATIONSHIP_MAX_NODES) throw new Error('invalid normalized input');
+
+    const ids = new Map<string, Map<string, number>>();
+    for (const node of document.nodes) {
+      if (
+        !node ||
+        !label(node.treeScope) ||
+        !locationIsValid(node.location) ||
+        (node.id !== undefined && !label(node.id)) ||
+        (node.ariaLabelledby !== undefined && !reference(node.ariaLabelledby)) ||
+        (node.ariaDescribedby !== undefined && !reference(node.ariaDescribedby))
+      )
+        throw new Error('invalid normalized input');
+      characters +=
+        document.id.length +
+        node.treeScope.length +
+        node.location.path.length +
+        (node.id?.length ?? 0) +
+        (node.ariaLabelledby?.length ?? 0) +
+        (node.ariaDescribedby?.length ?? 0);
+      if (characters > 1_000_000) throw new Error('invalid normalized input');
+      if (node.id !== undefined) {
+        const scope = ids.get(node.treeScope) ?? new Map<string, number>();
+        scope.set(node.id, (scope.get(node.id) ?? 0) + 1);
+        ids.set(node.treeScope, scope);
+      }
+    }
+
+    for (const node of document.nodes) {
+      for (const [attribute, value, rule] of [
+        ['aria-labelledby', node.ariaLabelledby, 'aria/labelledby-target'],
+        ['aria-describedby', node.ariaDescribedby, 'aria/describedby-target'],
+      ] as const) {
+        if (value === undefined) continue;
+        for (const token of value
+          .trim()
+          .split(/[\t\n\f\r ]+/)
+          .filter(Boolean)) {
+          if (++tokenCount > ARIA_RELATIONSHIP_MAX_TOKENS || token.length > 512)
+            throw new Error('invalid normalized input');
+          const count = ids.get(node.treeScope)?.get(token) ?? 0;
+          const status =
+            count > 1
+              ? 'duplicate'
+              : count === 1
+                ? 'resolved'
+                : document.complete && !document.dynamicContent
+                  ? 'missing'
+                  : 'unknown';
+          const located = {
+            path: node.location.path,
+            line: node.location.line,
+            ...(node.location.column === undefined ? {} : { column: node.location.column }),
+          };
+          results.push({
+            document: document.id,
+            treeScope: node.treeScope,
+            attribute,
+            token,
+            location: located,
+            status,
+          });
+          if (status === 'missing' || status === 'duplicate')
+            observations.push({ rule, location: located });
+        }
+      }
+    }
+  }
+  return { validatorVersion: ARIA_RELATIONSHIP_TARGETS_VERSION, results, observations };
+}
