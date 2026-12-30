@@ -1,0 +1,711 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "style-explode-changes-across-repeated-identities",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Serialization corpus",
+          "version": "1",
+          "description": "Description prose is not diagnostic evidence."
+        },
+        "paths": {
+          "/items": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "tags",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                {
+                  "name": "style-only",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "style": "form",
+                  "explode": false
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "Visible response prose",
+                  "content": {
+                    "application/json": {
+                      "examples": {
+                        "sample": {
+                          "value": ["private-looking", "example"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "parameters": [
+                {
+                  "name": "tags",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "Visible response prose",
+                  "content": {
+                    "application/json": {
+                      "examples": {
+                        "sample": {
+                          "value": ["private-looking", "example"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/orders": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "tags",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "Visible response prose",
+                  "content": {
+                    "application/json": {
+                      "examples": {
+                        "sample": {
+                          "value": ["private-looking", "example"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/removed": {
+            "delete": {
+              "parameters": [
+                {
+                  "name": "gone",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "Visible response prose",
+                  "content": {
+                    "application/json": {
+                      "examples": {
+                        "sample": {
+                          "value": ["private-looking", "example"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Serialization corpus",
+          "version": "1",
+          "description": "Description prose is not diagnostic evidence."
+        },
+        "paths": {
+          "/orders": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "tags",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "style": "pipeDelimited"
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "Visible response prose",
+                  "content": {
+                    "application/json": {
+                      "examples": {
+                        "sample": {
+                          "value": ["private-looking", "example"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/items": {
+            "post": {
+              "parameters": [
+                {
+                  "name": "tags",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "style": "form",
+                  "explode": false
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "Visible response prose",
+                  "content": {
+                    "application/json": {
+                      "examples": {
+                        "sample": {
+                          "value": ["private-looking", "example"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "get": {
+              "parameters": [
+                {
+                  "name": "tags",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "style": "spaceDelimited",
+                  "explode": false
+                },
+                {
+                  "name": "style-only",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "style": "spaceDelimited",
+                  "explode": false
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "Visible response prose",
+                  "content": {
+                    "application/json": {
+                      "examples": {
+                        "sample": {
+                          "value": ["private-looking", "example"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "changed-parameter-serialization",
+          "path": "/items",
+          "method": "get",
+          "parameter": {
+            "name": "style-only",
+            "in": "query"
+          },
+          "before": {
+            "style": "form",
+            "explode": false
+          },
+          "after": {
+            "style": "spaceDelimited",
+            "explode": false
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "changed-parameter-serialization",
+          "path": "/items",
+          "method": "get",
+          "parameter": {
+            "name": "tags",
+            "in": "query"
+          },
+          "before": {
+            "style": "form",
+            "explode": true
+          },
+          "after": {
+            "style": "spaceDelimited",
+            "explode": false
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "changed-parameter-serialization",
+          "path": "/items",
+          "method": "post",
+          "parameter": {
+            "name": "tags",
+            "in": "query"
+          },
+          "before": {
+            "style": "form",
+            "explode": true
+          },
+          "after": {
+            "style": "form",
+            "explode": false
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "changed-parameter-serialization",
+          "path": "/orders",
+          "method": "get",
+          "parameter": {
+            "name": "tags",
+            "in": "query"
+          },
+          "before": {
+            "style": "form",
+            "explode": true
+          },
+          "after": {
+            "style": "pipeDelimited",
+            "explode": false
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "implicit-defaults-equal-explicit-settings",
+      "head": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Serialization corpus",
+          "version": "1",
+          "description": "Description prose is not diagnostic evidence."
+        },
+        "paths": {
+          "/items": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "form-default",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                {
+                  "name": "space-default",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "style": "spaceDelimited"
+                },
+                {
+                  "name": "pipe-default",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "style": "pipeDelimited"
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "Visible response prose",
+                  "content": {
+                    "application/json": {
+                      "examples": {
+                        "sample": {
+                          "value": ["private-looking", "example"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Serialization corpus",
+          "version": "1",
+          "description": "Description prose is not diagnostic evidence."
+        },
+        "paths": {
+          "/items": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "form-default",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "style": "form",
+                  "explode": true
+                },
+                {
+                  "name": "space-default",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "style": "spaceDelimited",
+                  "explode": false
+                },
+                {
+                  "name": "pipe-default",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "style": "pipeDelimited",
+                  "explode": false
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "Visible response prose",
+                  "content": {
+                    "application/json": {
+                      "examples": {
+                        "sample": {
+                          "value": ["private-looking", "example"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "removed-operation-is-outside-comparison",
+      "head": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Serialization corpus",
+          "version": "1",
+          "description": "Description prose is not diagnostic evidence."
+        },
+        "paths": {
+          "/gone": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "tags",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "Visible response prose",
+                  "content": {
+                    "application/json": {
+                      "examples": {
+                        "sample": {
+                          "value": ["private-looking", "example"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/kept": {
+            "post": {
+              "parameters": [
+                {
+                  "name": "ids",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "Visible response prose",
+                  "content": {
+                    "application/json": {
+                      "examples": {
+                        "sample": {
+                          "value": ["private-looking", "example"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Serialization corpus",
+          "version": "1",
+          "description": "Description prose is not diagnostic evidence."
+        },
+        "paths": {
+          "/kept": {
+            "post": {
+              "parameters": [
+                {
+                  "name": "ids",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "Visible response prose",
+                  "content": {
+                    "application/json": {
+                      "examples": {
+                        "sample": {
+                          "value": ["private-looking", "example"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unsupported-reference-keeps-partition-inconclusive",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Serialization corpus",
+          "version": "1",
+          "description": "Description prose is not diagnostic evidence."
+        },
+        "paths": {
+          "/items": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "tags",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "Visible response prose",
+                  "content": {
+                    "application/json": {
+                      "examples": {
+                        "sample": {
+                          "value": ["private-looking", "example"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "parameters": [
+                {
+                  "name": "ids",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "Visible response prose",
+                  "content": {
+                    "application/json": {
+                      "examples": {
+                        "sample": {
+                          "value": ["private-looking", "example"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Serialization corpus",
+          "version": "1",
+          "description": "Description prose is not diagnostic evidence."
+        },
+        "paths": {
+          "/items": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "tags",
+                  "in": "query",
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "style": "spaceDelimited"
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "Visible response prose",
+                  "content": {
+                    "application/json": {
+                      "examples": {
+                        "sample": {
+                          "value": ["private-looking", "example"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "parameters": [
+                {
+                  "$ref": "#/components/parameters/Ids"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    }
+  ]
+}
