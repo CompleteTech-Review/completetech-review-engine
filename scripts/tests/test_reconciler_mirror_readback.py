@@ -11,12 +11,14 @@ from reconciler_mirror_readback import MirrorReadbackPorts, reconcile_dependent 
 
 
 class Store:
-    def __init__(self, issue, fields, *, lose_ack=False, bad_readback=False):
+    def __init__(self, issue, fields, *, lose_ack=False, bad_readback=False, fail_readback_at=None):
         self.issue = copy.deepcopy(issue)
         self.fields = copy.deepcopy(fields)
         self.writes = []
         self.lose_ack = lose_ack
         self.bad_readback = bad_readback
+        self.fail_readback_at = fail_readback_at
+        self.readbacks = 0
 
     def write(self, op):
         self.writes.append(copy.deepcopy(op))
@@ -28,8 +30,9 @@ class Store:
             raise RuntimeError("ack lost")
 
     def readback(self, op):
+        self.readbacks += 1
         result = {"complete": True, "labels": copy.deepcopy(self.issue["labels"]), "fields": copy.deepcopy(self.fields)}
-        if self.bad_readback:
+        if self.bad_readback or self.readbacks == self.fail_readback_at:
             result["complete"] = False
         return result
 
@@ -60,6 +63,13 @@ class MirrorReadbackTests(unittest.TestCase):
         self.assertEqual(store.fields["Readiness Note"], "")
         self.assertEqual(store.fields["Status"], "Ready")
         self.assertTrue(result["receipt"]["verified"])
+        changes = result["receipt"]["changes"]
+        self.assertEqual([change["field"] for change in changes], ["labels", "Status", "Readiness", "Readiness Note"])
+        self.assertEqual(changes[0]["target"], {"key": self.key, "org": self.issue["org"], "repo": self.issue["repo"], "issue": 700})
+        self.assertEqual(changes[1]["target"]["project_item_id"], "PVTI_1")
+        self.assertEqual([change["result"] for change in changes[1:]], ["Ready", "Ready", ""])
+        self.assertEqual(result["receipt"]["field"], "Readiness Note")
+        self.assertEqual(result["receipt"]["result"], "")
 
     def test_remaining_blocker_stays_blocked(self):
         states = {self.item["blocked_by"][0]: "closed", "CTR-OTHER": "open"}
@@ -138,6 +148,23 @@ class MirrorReadbackTests(unittest.TestCase):
         self.assertEqual(result["reason"], "readback_uncertain")
         self.assertIsNone(result["receipt"])
 
+    def test_failure_mid_sequence_has_no_verified_receipt_and_retry_writes_remaining_differences(self):
+        store = Store(self.issue, self.fields, fail_readback_at=2)
+        failed = self.run_reconcile(store)
+        self.assertEqual(failed["reason"], "readback_uncertain")
+        self.assertIsNone(failed["receipt"])
+        self.assertEqual([op["kind"] for op in store.writes], ["labels", "field"])
+
+        # Refresh the supplied observation from the partial external result.
+        retry_issue = dict(self.issue, labels=copy.deepcopy(store.issue["labels"]))
+        retry_args = list(self.args)
+        retry_args[5] = retry_issue
+        retry_args[7] = {"fields": copy.deepcopy(store.fields)}
+        retry = reconcile_dependent(*retry_args, MirrorReadbackPorts(store.write, store.readback), now=1000, max_age_seconds=30)
+        self.assertEqual(retry["status"], "verified")
+        self.assertEqual([op.get("field") for op in store.writes[2:]], ["Readiness", "Readiness Note"])
+        self.assertEqual([change["field"] for change in retry["receipt"]["changes"]], ["Readiness", "Readiness Note"])
+
     def test_synchronized_retry_has_bounded_receipt_and_no_write(self):
         store = Store(self.issue, self.fields)
         first = self.run_reconcile(store)
@@ -150,6 +177,7 @@ class MirrorReadbackTests(unittest.TestCase):
         self.assertEqual(result["status"], "already_aligned")
         self.assertEqual(len(store.writes), writes)
         self.assertTrue(result["receipt"]["verified"])
+        self.assertEqual(result["receipt"]["changes"], [])
 
 
 if __name__ == "__main__":
