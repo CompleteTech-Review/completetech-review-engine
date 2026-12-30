@@ -1,0 +1,7 @@
+# dbt snapshot deletion coverage
+
+`reviewDbtSnapshotDeletionCoverage` is an internal, offline comparison of caller-supplied explicit deletion requirements and normalized path observations. Both are keyed only by dbt resource `unique_id`, which keeps identically named snapshots in separate packages distinct. The caller supplies whether the evidence inventory is complete, whether each path covers current rows, and whether it covers historical rows. A null historical value means that history coverage is unknown.
+
+A complete inventory with no observation yields `missing-path`; an incomplete inventory yields `unknown-evidence`. A known path can separately yield `no-current-coverage`, `current-only`, `unknown-history`, or `covered`. Conflicting duplicate records yield `conflicting-records`; identical duplicates are accepted while every source location is retained. Results and locations are sorted deterministically. Inputs are limited to 1,000 requirements and 1,000 observations, IDs to 512 characters, and source paths to 256 characters.
+
+Every result is `model_inferred`: it describes only supplied normalized evidence and does not verify a deletion implementation or any historical data. Disabled or invalidated snapshot state is not an input and cannot imply deletion coverage. The helper does not inspect row contents, connect to a warehouse, make retention decisions, execute tools, export shared APIs, or claim CI evidence. The caller is responsible for the correctness, scope, and completeness declaration of its inputs.
