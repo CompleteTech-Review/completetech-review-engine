@@ -337,6 +337,8 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
         await transition('removed', 'active', '3', 1, false);
         // A transfer signal does not itself change scope; only a successful
         // authoritative listing can remove the old installation's binding.
+        repositoryIds = [301, 302];
+        await transition('added', 'active', '4', 2, false);
         repositoryIds = [302];
         const transferDelivery = randomUUID();
         await delivery(transferDelivery, 'transferred', 'repository');
@@ -347,34 +349,51 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
           stderr: 'Installation reconciliation unavailable\n',
         });
         expect(await inspect()).toMatchObject({
-          receipts: 3,
-          boundRepositoryIds: [302],
-          receiptRepositoryIds: { '1': [301], '2': [301, 302], '3': [302] },
-          revision: '3',
-          state: 'active',
-        });
-        expect(await run(transferDelivery, true)).toMatchObject({
-          code: 0,
-          stderr: '',
-          stdout: JSON.stringify({ status: 'applied', revision: '4', state: 'active' }) + '\n',
-        });
-        expect(await inspect()).toMatchObject({
           receipts: 4,
-          boundRepositoryIds: [302],
-          receiptRepositoryIds: { '1': [301], '2': [301, 302], '3': [302], '4': [302] },
+          boundRepositoryIds: [301, 302],
+          receiptRepositoryIds: {
+            '1': [301],
+            '2': [301, 302],
+            '3': [302],
+            '4': [301, 302],
+          },
           revision: '4',
           state: 'active',
         });
         expect(await run(transferDelivery, true)).toMatchObject({
           code: 0,
           stderr: '',
-          stdout: JSON.stringify({ status: 'replayed', revision: '4', state: 'active' }) + '\n',
+          stdout: JSON.stringify({ status: 'applied', revision: '5', state: 'active' }) + '\n',
         });
         expect(await inspect()).toMatchObject({
-          receipts: 4,
+          receipts: 5,
           boundRepositoryIds: [302],
-          receiptRepositoryIds: { '1': [301], '2': [301, 302], '3': [302], '4': [302] },
-          revision: '4',
+          receiptRepositoryIds: {
+            '1': [301],
+            '2': [301, 302],
+            '3': [302],
+            '4': [301, 302],
+            '5': [302],
+          },
+          revision: '5',
+          state: 'active',
+        });
+        expect(await run(transferDelivery, true)).toMatchObject({
+          code: 0,
+          stderr: '',
+          stdout: JSON.stringify({ status: 'replayed', revision: '5', state: 'active' }) + '\n',
+        });
+        expect(await inspect()).toMatchObject({
+          receipts: 5,
+          boundRepositoryIds: [302],
+          receiptRepositoryIds: {
+            '1': [301],
+            '2': [301, 302],
+            '3': [302],
+            '4': [301, 302],
+            '5': [302],
+          },
+          revision: '5',
           state: 'active',
         });
         // A valid signed delivery cannot reuse an ID with a different observation.
@@ -386,12 +405,18 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
           stderr: 'Installation reconciliation unavailable\n',
         });
         expect(await inspect()).toMatchObject({
-          receipts: 3,
+          receipts: 5,
           boundRepositoryIds: [302],
-          receiptRepositoryIds: { '1': [301], '2': [301, 302], '3': [302] },
-          revision: '3',
+          receiptRepositoryIds: {
+            '1': [301],
+            '2': [301, 302],
+            '3': [302],
+            '4': [301, 302],
+            '5': [302],
+          },
+          revision: '5',
         });
-        await transition('suspend', 'suspended', '5', 0, true);
+        await transition('suspend', 'suspended', '6', 0, true);
         // A delivery ID is bound to its observation: a later, different capture
         // cannot be presented as a replay or mutate the current state.
         const conflict = await run(activeDelivery);
@@ -399,15 +424,15 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
         expect(conflict.stdout).toBe('');
         expect(conflict.stderr).toBe('Installation reconciliation unavailable\n');
         expect(await inspect()).toMatchObject({
-          receipts: 5,
+          receipts: 6,
           repositories: 0,
           routes: 0,
           suspended: true,
-          revision: '5',
+          revision: '6',
           state: 'suspended',
         });
-        await transition('unsuspend', 'active', '6', 1, false);
-        await transition('deleted', 'deleted', '7', 0, true);
+        await transition('unsuspend', 'active', '7', 1, false);
+        await transition('deleted', 'deleted', '8', 0, true);
         // A deleted binding cannot be reactivated by this control capability.
         state = 'active';
         const revival = await run(randomUUID());
@@ -415,16 +440,16 @@ describe.skipIf(process.env.CTR_INSTALLATION_INTEGRATION !== '1')(
         expect(revival.stdout).toBe('');
         expect(revival.stderr).toBe('Installation reconciliation unavailable\n');
         expect(await inspect()).toMatchObject({
-          receipts: 7,
+          receipts: 8,
           repositories: 0,
           retainedRepositories: 2,
           routes: 0,
           suspended: true,
-          revision: '7',
+          revision: '8',
           state: 'deleted',
         });
         expect(serverFailure).toBe(false);
-        expect(calls).toBe(85);
+        expect(calls).toBe(101);
       } finally {
         server.closeAllConnections();
         if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));

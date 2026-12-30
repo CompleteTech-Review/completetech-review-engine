@@ -8,12 +8,13 @@ for the already provisioned installation and commits that observation through
 the restricted lifecycle store.
 
 The owned service roundtrip exercises this boundary with a signed transfer
-delivery for repository `301`, which is currently bound to the old installation.
-The loopback GitHub server's authoritative listing omits `301` and retains
-`302`. A synthetic failure on the first listing causes reconciliation to return
-unavailable. PostgreSQL inspection confirms the prior binding set, revision and
-immutable receipt history are unchanged, so failed acquisition cannot partially
-remove the transferred repository.
+delivery for repository `301`. After an earlier removal, the fixture first adds
+`301` back so the old installation is bound to both `301` and `302`. The
+loopback GitHub server's authoritative listing for the transfer omits `301` and
+retains `302`. A synthetic failure on the first listing causes reconciliation
+to return unavailable. PostgreSQL inspection confirms both bindings, the
+revision and immutable receipt history are unchanged, so failed acquisition
+cannot partially remove the transferred repository.
 
 The same signed delivery is then retried. The successful listing removes `301`
 from this installation's active bindings and retains `302`; the immutable
