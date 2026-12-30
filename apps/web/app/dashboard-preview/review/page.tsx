@@ -1,4 +1,5 @@
 import { AgentStages, type AgentStagesData } from './agent-stages';
+import { FusionMemberCards, type FusionMemberRecordView } from './fusion-member-cards';
 import { ReviewOutcomes, reviewOutcomesFixture } from './review-outcomes';
 import { ReviewSummary } from './review-summary';
 import { StageGraph, type Stage } from './stage-graph';
@@ -43,6 +44,21 @@ const agents: AgentStagesData[] = [
   },
 ];
 
+const fusionMembers: FusionMemberRecordView[] = [
+  {
+    agentId: 'security',
+    status: 'success',
+    findings: [
+      { file: 'src/auth.ts', line: 42 },
+      { file: 'src/auth.ts', line: 42 },
+    ],
+    count: 2,
+  },
+  { agentId: 'quality', status: 'success', findings: [], count: 0 },
+  { agentId: 'accessibility', status: 'failed', findings: [], count: 0 },
+  { agentId: 'performance', status: 'missing', findings: [], count: 0 },
+];
+
 export default function ReviewPage() {
   return (
     <main className={`shell ${styles.review}`}>
@@ -56,6 +72,7 @@ export default function ReviewPage() {
           <AgentStages key={agent.name} agent={agent} />
         ))}
       </section>
+      <FusionMemberCards records={fusionMembers} />
       <ReviewOutcomes data={{ ...reviewOutcomesFixture, actualMicros: null }} />
     </main>
   );
