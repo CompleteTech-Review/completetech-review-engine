@@ -18,8 +18,10 @@ certificate paths. Collector authentication must be supplied outside this proces
 The SDK uses explicit providers, resources, exporters and views. It does not load
 auto-instrumentation, resource detectors, HTTP headers, request bodies, URLs or logs.
 `service.name` is one of `ctr-api`, `ctr-worker`, `ctr-publisher`; version is a static
-`0.0.0`. The mock CLI uses `ctr-worker`; this is not instrumentation of the separate
-worker service. Existing review spans and GenAI token/call counters use their public
+`0.0.0`. The worker opts into `ctr-worker` runtime telemetry when explicitly
+configured; it remains disabled by default. See the
+[worker telemetry operations guide](../operations/worker-runtime-telemetry.md).
+Existing review spans and GenAI token/call counters use their public
 API seam. The exporter replaces resource/scope metadata, strips identifiers,
 model names, exception events/messages, links, tracestate and exemplars, and accepts
 only fixed instrument/span names and finite numeric points. Opt-in review logs
@@ -38,8 +40,8 @@ under overload. These streams are operational observations, not a durable ledger
 
 API completion and disconnect hooks finish a measurement at most once. Aborts are
 counted as failures, with no fabricated status. Durations use a monotonic clock.
-The execution seam is available for a future confirmed worker integration; the mock
-CLI uses the existing review/model seam and does not claim durable execution.
+The worker uses the execution seam for confirmed review executions when runtime
+telemetry is enabled. This does not establish durable execution or SLO compliance.
 
 Export errors produce fixed diagnostics and in-memory health counts; raw exporter
 errors never enter application logs. Export timeout is one second, SDK export timeout
