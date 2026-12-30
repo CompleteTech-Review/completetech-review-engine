@@ -132,6 +132,9 @@ function normalizeSnapshot(value: LoopQueryFanoutSnapshot): Map<string, LoopQuer
 }
 
 function upperBound(loopBounds: readonly (number | null)[]): number | null {
+  if (loopBounds.some((bound) => bound === null)) return null;
+  if (loopBounds.some((bound) => bound === 0)) return 0;
+
   let product = 1;
   for (const bound of loopBounds) {
     if (bound === null) return null;

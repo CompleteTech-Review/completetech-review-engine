@@ -55,6 +55,27 @@ describe('loop query fanout', () => {
     expect(result.status).toBe('complete');
   });
 
+  it('finds zero products regardless of whether zero comes after overflowing factors', () => {
+    const after = snapshot(site('fn-1', 'query-1', 'loadItems', 20, [1]));
+    for (const bounds of [
+      [Number.MAX_SAFE_INTEGER, 2, 0],
+      [0, Number.MAX_SAFE_INTEGER, 2],
+    ]) {
+      expect(
+        compare(snapshot(site('fn-1', 'query-1', 'loadItems', 12, bounds)), after),
+      ).toMatchObject({
+        status: 'complete',
+        diagnostics: [
+          {
+            code: 'upper-bound-increased',
+            before: { upperBound: 0 },
+            after: { upperBound: 1 },
+          },
+        ],
+      });
+    }
+  });
+
   it('ignores loop reordering and unchanged products', () => {
     const result = compare(
       snapshot(site('fn-1', 'query-1', 'loadItems', 12, [2, 6])),
