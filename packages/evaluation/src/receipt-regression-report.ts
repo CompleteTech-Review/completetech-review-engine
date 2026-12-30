@@ -101,10 +101,13 @@ export function receiptRegressionReport(
         policy: comparison.policy,
       };
     });
-  const status = comparisons.some((entry) => entry.status === 'regressed')
-    ? 'regressed'
-    : comparisons.some((entry) => entry.status === 'not_comparable')
+  const status =
+    comparisons.length === 0
       ? 'not_comparable'
-      : 'passed';
+      : comparisons.some((entry) => entry.status === 'regressed')
+        ? 'regressed'
+        : comparisons.some((entry) => entry.status === 'not_comparable')
+          ? 'not_comparable'
+          : 'passed';
   return { version: 1, policy: applied, status, comparisons };
 }
