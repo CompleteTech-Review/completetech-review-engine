@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   validateAliasPoolMapping,
@@ -7,6 +8,19 @@ import {
 
 const vendorA = `sha256:${'a'.repeat(64)}`;
 const vendorB = `sha256:${'b'.repeat(64)}`;
+
+it('documents the snapshot fields retained for alias capability validation', () => {
+  const documentation = readFileSync(
+    new URL('../../../docs/architecture/alias-pool-validation.md', import.meta.url),
+    'utf8',
+  );
+
+  expect(documentation).toMatch(
+    /snapshot entries reduced to `alias`,\s*`model`, and `capabilities`/,
+  );
+  expect(documentation).toContain('`modelIdentity` and `providerFingerprint` are');
+  expect(documentation).not.toContain('capability-stripped snapshot entries');
+});
 
 function baseSnapshot(): TrustedAliasPoolSnapshotEntry[] {
   return [

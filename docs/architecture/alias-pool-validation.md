@@ -17,8 +17,10 @@ caller-supplied tier mapping.
 4. Rejects duplicate aliases in the trusted snapshot and inconsistent
    `modelIdentity` assignments for the same exact resolved `model` string before
    evaluating cross-tier independence.
-5. Calls `validateModelAliases` with capability-stripped snapshot entries so
-   actionable alias diagnostics (missing alias, missing capability) are retained.
+5. Calls `validateModelAliases` with snapshot entries reduced to `alias`,
+   `model`, and `capabilities`; `modelIdentity` and `providerFingerprint` are
+   removed so actionable alias diagnostics (missing alias, missing capability)
+   are retained.
 6. Verifies the exact join between each resolved `{ alias, model }` pair and
    its snapshot entry before building tier pools.
 7. Calls `validateIndependentPools` across all primaries and fallbacks for each
