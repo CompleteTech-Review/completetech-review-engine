@@ -1,0 +1,9 @@
+# dbt column contract loss
+
+`compareDbtColumnContracts` compares caller-normalized complete declared column inventories on retained dbt models that are enabled and have enforced contracts on both revisions. Project and target IDs must match. Models are keyed strictly by dbt `unique_id` so multiple versions of the same model (for example `v1` and `v2`) are compared independently, and columns are keyed by their canonical `name` within each model so identical column names across different models never collide.
+
+Disabled models, models without contract enforcement on either revision, non-model resources, and models present on only one revision are skipped for loss findings. Duplicate model IDs, duplicate column names within a model, resource type changes for the same `unique_id`, malformed source locations, and empty/unnormalized type strings are rejected.
+
+When a retained enforced model has `columns_complete: false` or omits `columns` on either revision, the helper emits an `incomplete-column-metadata` diagnostic and does not report removed columns or type changes for that model. For retained columns, missing or `null` declared `data_type` values emit `unknown-column-type` diagnostics rather than `removed-column` or `changed-column-type` findings. Declared types are compared by exact string equality: the helper does not infer equivalence between adapter-specific types and does not treat a type change as proof of data loss.
+
+Findings and diagnostics preserve caller-supplied source locations (`path` and `line`), are sorted deterministically regardless of declaration order, and are bounded with explicit truncation flags (`truncated`, `diagnosticsTruncated`). All results are labeled `model_inferred`. The helper does not execute dbt, analyze SQL migrations, or modify contract enforcement.
