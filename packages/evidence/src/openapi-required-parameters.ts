@@ -11,8 +11,7 @@ type Diagnostic =
       code: 'new-required-parameter';
       path: string;
       method: Method;
-      location: Location;
-      name: string;
+      parameter: { name: string; in: Location };
       evidenceLevel: 'static_tool';
     };
 
@@ -83,6 +82,11 @@ function parameters(value: unknown): Map<string, Parameter> | null {
       in: entry.in,
       required: entry.required === true,
     };
+    if (
+      parameter.in === 'header' &&
+      ['accept', 'content-type', 'authorization'].includes(parameter.name.toLowerCase())
+    )
+      continue;
     const key = identity(parameter);
     if (result.has(key)) return null;
     result.set(key, parameter);
@@ -167,8 +171,7 @@ export function compareOpenApiRequiredParameters(
           code: 'new-required-parameter',
           path: current.path,
           method: current.method,
-          location: parameter.in,
-          name: parameter.name,
+          parameter: { name: parameter.name, in: parameter.in },
           evidenceLevel: 'static_tool',
         });
     }

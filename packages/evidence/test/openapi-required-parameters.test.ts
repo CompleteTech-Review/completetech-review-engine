@@ -3,6 +3,7 @@ import {
   OPENAPI_REQUIRED_PARAMETERS_VERSION,
   compareOpenApiRequiredParameters,
 } from '../src/openapi-required-parameters.js';
+import { compareOpenApiOperations } from '../src/openapi-operation-delta.js';
 
 const doc = (paths: unknown, openapi = '3.0.3') => ({
   openapi,
@@ -47,16 +48,14 @@ describe('offline OpenAPI required query and header parameters', () => {
           code: 'new-required-parameter',
           path: '/items',
           method: 'get',
-          location: 'query',
-          name: 'page',
+          parameter: { name: 'page', in: 'query' },
           evidenceLevel: 'static_tool',
         },
         {
           code: 'new-required-parameter',
           path: '/items',
           method: 'post',
-          location: 'header',
-          name: 'X-Token',
+          parameter: { name: 'X-Token', in: 'header' },
           evidenceLevel: 'static_tool',
         },
       ],
@@ -84,14 +83,12 @@ describe('offline OpenAPI required query and header parameters', () => {
         {
           code: 'new-required-parameter',
           method: 'get',
-          location: 'header',
-          name: 'x-key',
+          parameter: { name: 'x-key', in: 'header' },
         },
         {
           code: 'new-required-parameter',
           method: 'post',
-          location: 'query',
-          name: 'token',
+          parameter: { name: 'token', in: 'query' },
         },
       ],
     });
@@ -118,8 +115,8 @@ describe('offline OpenAPI required query and header parameters', () => {
     ).toMatchObject({
       status: 'complete',
       diagnostics: [
-        { code: 'new-required-parameter', location: 'header', name: 'x-id' },
-        { code: 'new-required-parameter', location: 'query', name: 'Token' },
+        { code: 'new-required-parameter', parameter: { name: 'x-id', in: 'header' } },
+        { code: 'new-required-parameter', parameter: { name: 'Token', in: 'query' } },
       ],
     });
     expect(
@@ -138,6 +135,34 @@ describe('offline OpenAPI required query and header parameters', () => {
         }),
       ).diagnostics,
     ).toHaveLength(2);
+  });
+
+  it('matches the operation delta checker payload and its ignored header set', () => {
+    const before = doc({ '/items': { get: {} } });
+    const after = doc({
+      '/items': {
+        get: {
+          parameters: [
+            parameter('Authorization', 'header', true),
+            parameter('accept', 'header', true),
+            parameter('CONTENT-TYPE', 'header', true),
+            parameter('X-Request-Id', 'header', true),
+          ],
+        },
+      },
+    });
+    const required = compare(before, after);
+    const operations = compareOpenApiOperations(before, after);
+    expect(required.diagnostics).toEqual(operations.diagnostics);
+    expect(required.diagnostics).toEqual([
+      {
+        code: 'new-required-parameter',
+        path: '/items',
+        method: 'get',
+        parameter: { name: 'X-Request-Id', in: 'header' },
+        evidenceLevel: 'static_tool',
+      },
+    ]);
   });
 
   it('ignores optional additions and removed or added operations', () => {

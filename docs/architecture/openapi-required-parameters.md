@@ -5,6 +5,10 @@ reports a query or header parameter that is required in the newer document when
 the matching parameter was absent or optional in the older document, on an
 operation retained at the same path and method. This is a narrow offline
 comparison, not a complete OpenAPI validator or an API compatibility verdict.
+It is the focused query/header view of `compareOpenApiOperations`, which remains
+the broader operation-delta checker. Both use the same `new-required-parameter`
+diagnostic shape and header exclusions; the focused helper does not report
+removed operations.
 
 `complete` means only that required query and header changes in the supported
 subset were compared. An empty result does not establish API compatibility.
@@ -32,7 +36,9 @@ Path-level parameters are inherited by each operation. Operation-level
 parameters replace path-level declarations with the same location and name.
 Duplicate declarations within one parameter array are ambiguous and make the
 result inconclusive. Query names are case-sensitive; header names are matched
-case-insensitively. Diagnostics preserve the new parameter's spelling.
+case-insensitively. `Accept`, `Content-Type` and `Authorization` headers are
+ignored regardless of case, matching `compareOpenApiOperations`. Diagnostics
+preserve the new parameter's spelling.
 
 ## Comparison semantics and evidence
 
@@ -44,8 +50,8 @@ transition, produces a diagnostic with:
 - `code`: `'new-required-parameter'`
 - `path`: exact path string
 - `method`: lowercase HTTP method
-- `location`: `'query'` or `'header'`
-- `name`: parameter spelling from the newer document
+- `parameter`: `{ name, in }`, where `in` is `'query'` or `'header'` and `name`
+  preserves the spelling from the newer document
 - `evidenceLevel`: `'static_tool'`
 
 Findings are ordered deterministically by path, method, location and parameter

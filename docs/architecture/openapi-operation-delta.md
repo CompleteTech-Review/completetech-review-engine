@@ -8,6 +8,11 @@ code and suppresses all change diagnostics if either document is unsupported or
 incomplete. Invalid, cyclic, non-JSON or oversized graphs throw the fixed error
 `invalid or oversized input`.
 
+`compareOpenApiRequiredParameters` is the focused query/header view of this
+checker. It shares the `new-required-parameter` payload and ignored header names
+and omits only the removed-operation findings. Use this broader helper when one
+result should cover both operation removals and newly required parameters.
+
 The supported document has `openapi` (3.0.x or 3.1.x), `paths` and optional object `info`.
 Path keys begin with `/` and contain only ASCII letters, digits, `_ . / { } ~ -`.
 Path items contain only `parameters` and the eight lowercase OpenAPI method keys.
