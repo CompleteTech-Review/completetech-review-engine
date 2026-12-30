@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assessDataGuardMigrationOutcomes } from '../src/dataguard-migration-outcomes.js';
+import { assessDataGuardMigrationOutcomes } from '@ctr/review';
 
 const scope = { installationId: 7, repositoryId: 11, headSha: 'a'.repeat(40) };
 const finding = { id: 'finding-1', headSha: scope.headSha, evidenceLevel: 'static_tool' as const };
@@ -60,6 +60,44 @@ describe('DataGuard temporary migration outcomes', () => {
     expect(result.evidenceLevel).toBe('static_tool');
     expect(result.evidenceRefs).toEqual([]);
     expect(result.card).toContain('none reproduces');
+  });
+
+  it('preserves availability for unlinked steps without elevating their evidence', () => {
+    const result = assess([{ migrationId: '001_create', steps: [{ ...step, findingIds: [] }] }], {
+      complete: false,
+    });
+    expect(result.evidenceLevel).toBe('static_tool');
+    expect(result.evidenceRefs).toEqual([]);
+    expect(result.card).toContain('none reproduces');
+    expect(result.card).toContain('snapshot is incomplete');
+  });
+
+  it('assesses large snapshots without expanding unrelated finding links', () => {
+    const migrations = Array.from({ length: 2 }, (_, migrationIndex) => ({
+      migrationId: `migration-${migrationIndex}`,
+      steps: Array.from({ length: 501 }, (_, stepIndex) => ({
+        ...step,
+        stepKey: `step-${stepIndex}`,
+        findingIds: [`other-finding-${stepIndex}`],
+      })),
+    }));
+    const result = assess(migrations);
+    expect(result.evidenceLevel).toBe('static_tool');
+    expect(result.evidenceRefs).toEqual([]);
+    expect(result.card).toContain('none reproduces');
+  });
+
+  it('rejects more matching records than the downstream assessor supports', () => {
+    const migrations = Array.from({ length: 2 }, (_, migrationIndex) => ({
+      migrationId: `migration-${migrationIndex}`,
+      steps: Array.from({ length: migrationIndex === 0 ? 1000 : 1 }, (_, index) => ({
+        ...step,
+        stepKey: `step-${index}`,
+      })),
+    }));
+    expect(() => assess(migrations)).toThrow(
+      'DataGuard migration evidence exceeds 1000 matching records',
+    );
   });
 
   it('rejects ambiguous step keys within one migration', () => {

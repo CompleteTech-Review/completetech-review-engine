@@ -56,28 +56,72 @@ export function assessDataGuardMigrationOutcomes(input: unknown) {
     throw new Error('DataGuard migration evidence scope mismatch');
 
   const keys = new Set<string>();
-  const evidence = parsed.migrations.flatMap((migration) =>
-    migration.steps.flatMap((step) => {
+  const evidence: Array<{
+    installationId: number;
+    repositoryId: number;
+    headSha: string;
+    findingId: string;
+    tool: 'temporary-database-migration';
+    tier: 1;
+    outcome: 'reproduced' | 'passed' | 'inconclusive';
+    source: 'test';
+    evidenceLevel: 'test_reproduced';
+    evidenceRef: string;
+  }> = [];
+  let hasUnrelatedObservation = false;
+  let unrelatedEvidenceRef: string | undefined;
+  for (const migration of parsed.migrations) {
+    for (const step of migration.steps) {
       const identity = `${migration.migrationId}\u0000${step.stepKey}`;
       if (keys.has(identity)) throw new Error('Ambiguous DataGuard migration step key');
       keys.add(identity);
-      return step.findingIds.map((findingId) => ({
+      for (const findingId of step.findingIds) {
+        if (findingId !== parsed.finding.id) {
+          hasUnrelatedObservation = true;
+          unrelatedEvidenceRef ??= step.evidenceRef;
+          continue;
+        }
+        if (evidence.length === 1000)
+          throw new Error('DataGuard migration evidence exceeds 1000 matching records');
+        evidence.push({
+          ...parsed.scope,
+          findingId,
+          tool: 'temporary-database-migration',
+          tier: 1,
+          outcome:
+            step.outcome === 'reproduced-failure'
+              ? 'reproduced'
+              : step.outcome === 'passed'
+                ? 'passed'
+                : 'inconclusive',
+          source: 'test',
+          evidenceLevel: 'test_reproduced',
+          evidenceRef: step.evidenceRef,
+        });
+      }
+      if (step.findingIds.length === 0) {
+        hasUnrelatedObservation = true;
+        unrelatedEvidenceRef ??= step.evidenceRef;
+      }
+    }
+  }
+
+  if (hasUnrelatedObservation && evidence.length < 1000) {
+    let unrelatedFindingId = '__unlinked_migration_step__';
+    while (unrelatedFindingId === parsed.finding.id) unrelatedFindingId += '_';
+    if (unrelatedEvidenceRef) {
+      evidence.push({
         ...parsed.scope,
-        findingId,
-        tool: 'temporary-database-migration' as const,
-        tier: 1 as const,
-        outcome:
-          step.outcome === 'reproduced-failure'
-            ? ('reproduced' as const)
-            : step.outcome === 'passed'
-              ? ('passed' as const)
-              : ('inconclusive' as const),
-        source: 'test' as const,
-        evidenceLevel: 'test_reproduced' as const,
-        evidenceRef: step.evidenceRef,
-      }));
-    }),
-  );
+        findingId: unrelatedFindingId,
+        tool: 'temporary-database-migration',
+        tier: 1,
+        outcome: 'inconclusive',
+        source: 'test',
+        evidenceLevel: 'test_reproduced',
+        evidenceRef: unrelatedEvidenceRef,
+      });
+    }
+  }
 
   return assessDataGuardEvidence({
     scope: parsed.scope,
