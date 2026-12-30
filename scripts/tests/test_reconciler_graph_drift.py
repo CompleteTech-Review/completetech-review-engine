@@ -235,6 +235,33 @@ class ReconcilerGraphDriftTests(unittest.TestCase):
         )
         self.assertEqual(result["dependencies"]["missing"], [])
 
+    def test_duplicate_number_markers_make_key_ambiguous_across_all_claimants(self):
+        manifest = {
+            "items": [
+                {"key": "K1", "parent": None, "blocked_by": []},
+                {"key": "K2", "parent": None, "blocked_by": ["K1"]},
+            ]
+        }
+        capture = {
+            "complete": True,
+            "issues": [
+                _issue(4, "K1", parent=None, blocked_by=[]),
+                _issue(4, "K1", parent=None, blocked_by=[]),
+                _issue(77, "K1", parent=None, blocked_by=[]),
+                _issue(2, "K2", parent=None, blocked_by=[]),
+            ],
+        }
+
+        result = compare_issue_graph(manifest, capture)
+
+        self.assertEqual(result["status"], "unverified")
+        self.assertIn("K1", result["unmapped_manifest_keys"])
+        self.assertEqual(result["dependencies"]["missing"], [])
+        self.assertIn(
+            {"kind": "duplicate_key", "key": "K1", "issue": None, "issues": [4, 77], "keys": ["K1"]},
+            result["ambiguous_bindings"],
+        )
+
     def test_duplicate_issue_number_is_ambiguous(self):
         manifest = _make_manifest()
         capture = _make_clean_capture()
@@ -336,6 +363,44 @@ class ReconcilerGraphDriftTests(unittest.TestCase):
         reasons = {(t["relation"], t["target_issue"], t["reason"]) for t in result["foreign_targets"]}
         self.assertIn(("blocked_by", 42, "foreign_repository"), reasons)
         self.assertIn(("parent", 999, "missing_issue"), reasons)
+
+    def test_repository_target_is_unverified_when_expected_repository_is_unknown(self):
+        manifest = {
+            "items": [
+                {"key": "K1", "parent": None, "blocked_by": []},
+                {"key": "K2", "parent": None, "blocked_by": ["K1"]},
+            ]
+        }
+        capture = {
+            "complete": True,
+            "issues": [
+                _issue(1, "K1", parent=None, blocked_by=[]),
+                _issue(
+                    2,
+                    "K2",
+                    parent=None,
+                    blocked_by=[{"number": 1, "repository": "other-org/other-repo"}],
+                ),
+            ],
+        }
+
+        result = compare_issue_graph(manifest, capture)
+
+        self.assertEqual(result["status"], "unverified")
+        self.assertEqual(result["summary"]["matched_dependency_edges"], 0)
+        self.assertEqual(
+            result["foreign_targets"],
+            [
+                {
+                    "relation": "blocked_by",
+                    "source_key": "K2",
+                    "source_issue": 2,
+                    "target_issue": 1,
+                    "target_repository": "other-org/other-repo",
+                    "reason": "unknown_expected_repository",
+                }
+            ],
+        )
 
     def test_invalid_inputs_rejected(self):
         manifest = _make_manifest()

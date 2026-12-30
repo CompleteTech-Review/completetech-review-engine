@@ -194,6 +194,7 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
 
     duplicate_numbers: set[int] = set()
     unique_issues: dict[int, dict[str, Any]] = {}
+    multi_marker_numbers_by_key: dict[str, list[int]] = defaultdict(list)
     for number in sorted(issues_by_number):
         entries = issues_by_number[number]
         if len(entries) > 1:
@@ -207,6 +208,12 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
                     "keys": [],
                 }
             )
+            # Duplicate-number entries cannot be used as issues, but their
+            # markers still make every manifest key they claim ambiguous.
+            for issue in entries:
+                for key in marker_keys(issue.get("body")):
+                    if key in manifest_keys:
+                        multi_marker_numbers_by_key[key].append(number)
         else:
             unique_issues[number] = entries[0]
 
@@ -214,7 +221,6 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
     number_to_single_key: dict[int, str] = {}
     key_to_numbers: dict[str, list[int]] = defaultdict(list)
     issue_numbers_with_ambiguous_markers: set[int] = set()
-    multi_marker_numbers_by_key: dict[str, list[int]] = defaultdict(list)
 
     for number in sorted(unique_issues):
         issue = unique_issues[number]
@@ -296,7 +302,19 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
         relation: str, source_key: str, source_issue: int, raw_target: Any
     ) -> str | None:
         target_number, target_repo = _parse_target(raw_target)
-        if target_repo is not None and expected_repo is not None and target_repo != expected_repo:
+        if target_repo is not None and expected_repo is None:
+            foreign_targets.append(
+                {
+                    "relation": relation,
+                    "source_key": source_key,
+                    "source_issue": source_issue,
+                    "target_issue": target_number,
+                    "target_repository": target_repo,
+                    "reason": "unknown_expected_repository",
+                }
+            )
+            return None
+        if target_repo is not None and target_repo != expected_repo:
             foreign_targets.append(
                 {
                     "relation": relation,
