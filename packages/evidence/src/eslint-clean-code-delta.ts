@@ -17,6 +17,8 @@ export interface EslintCleanCodeDeltaInput {
   readonly after: { readonly report: Uint8Array; readonly provenance: TrustedToolProvenance };
   /** Head-side files whose diagnostics are in scope for this comparison. */
   readonly changedFiles: readonly ChangedFile[];
+  /** Root used to make absolute ESLint report paths repository relative. */
+  readonly repositoryRoot?: string;
   /** Explicit old-to-new line mapping; the module never guesses shifted lines. */
   readonly lineCorrespondence: readonly EslintLineCorrespondence[];
 }
@@ -87,6 +89,7 @@ export function compareEslintCleanCodeDelta(
         results: normalizeToolJson(report.report, report.provenance, [], {
           format: 'eslint-json',
           origin: 'caller_claimed',
+          ...(input.repositoryRoot === undefined ? {} : { repositoryRoot: input.repositoryRoot }),
         }).results,
         error: null,
       };

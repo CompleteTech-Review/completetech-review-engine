@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compareEslintCleanCodeDelta } from '../src/eslint-clean-code-delta.js';
 
@@ -36,6 +37,44 @@ const input = (
 });
 
 describe('offline CleanCode ESLint delta', () => {
+  it('normalizes absolute fixture paths when a repository root is supplied', () => {
+    const absoluteReport = readFileSync(
+      new URL('./fixtures/eslint-10.15.0-suppressed.json', import.meta.url),
+    );
+    const reportValue = JSON.parse(absoluteReport.toString('utf8')) as Array<{
+      filePath: string;
+    }>;
+    const repositoryRoot = reportValue[0]!.filePath.slice(0, -'/lint/b.js'.length);
+    const result = compareEslintCleanCodeDelta(
+      input([], [], {
+        before: { report: absoluteReport, provenance },
+        after: { report: absoluteReport, provenance },
+        changedFiles: [{ path: 'lint/b.js', lines: [{ start: 7, end: 7 }] }],
+        lineCorrespondence: [{ path: 'lint/b.js', beforeLine: 7, afterLine: 7 }],
+        repositoryRoot,
+      }),
+    );
+    expect(result).toMatchObject({
+      status: 'compared',
+      existing: [{ path: 'lint/b.js', ruleId: 'no-unused-vars', startLine: 7 }],
+      newlyObserved: [],
+    });
+  });
+
+  it('makes reports with absolute paths unavailable when no repository root is supplied', () => {
+    const absoluteReport = readFileSync(
+      new URL('./fixtures/eslint-10.15.0-suppressed.json', import.meta.url),
+    );
+    expect(
+      compareEslintCleanCodeDelta(
+        input([], [], {
+          before: { report: absoluteReport, provenance },
+          after: { report: absoluteReport, provenance },
+        }),
+      ),
+    ).toEqual({ status: 'unavailable', reason: 'report_invalid_json' });
+  });
+
   it('uses explicit shifted line correspondence to separate existing and new diagnostics', () => {
     const result = compareEslintCleanCodeDelta(
       input([{ ruleId: 'no-debugger', line: 10 }], [{ ruleId: 'no-debugger', line: 11 }]),
