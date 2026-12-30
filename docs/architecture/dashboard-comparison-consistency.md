@@ -1,0 +1,9 @@
+# Grafana dashboard comparison consistency
+
+`assessSignalWatchDashboardPanels` accepts normalized Grafana comparison observations with a dashboard ID and revision, panel ID, query reference, and offset-bearing ISO date-time window. Both finding and observation windows must have a `from` instant strictly before `to`; comparisons include timezone offsets and fractional seconds. Evidence matching still requires exact equality of the supplied window strings and every stable dashboard binding field. The projection does not fetch metrics or access Grafana.
+
+Before projection, a reused evidence reference must retain the same tenant, scope, finding and dashboard binding, window, origin, source, outcome, and evidence level. Exact replays are allowed. A reference on another query is independently evaluated, and an unrelated query cannot provide evidence for the finding's bound query. Panel names and numeric deltas are presentation data and do not affect verification or survive into the evidence assessment.
+
+Only an explicit matching `reproduced` observation can raise evidence: `test` supports `test_reproduced`, while `runtime` supports `runtime_verified`. The projection validates tenant and current installation, repository, and head scope. Complete and incomplete collections preserve the evidence availability wording from the tenant-aware SignalWatch assessor, including unavailable coverage. Invalid or contradictory records are rejected.
+
+These checks establish consistency of the normalized input, not its authenticity. Callers remain responsible for authorizing scope, verifying CI provenance and outcome, correlating findings, and establishing collection completeness. Live telemetry, metric contents, and customer CI behavior are outside this offline projection and remain unverified.
