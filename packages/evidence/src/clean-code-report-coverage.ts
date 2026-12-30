@@ -1,6 +1,12 @@
 import { importCleanCodeCi, type CleanCodeCiReport } from './clean-code-ci.js';
 import type { AnnotationScope } from './check-annotation-ingestion.js';
 import { NormalizationError, type NormalizedSarif } from './sarif.js';
+import {
+  projectCleanCodeResultLinks,
+  type CleanCodeResultAssociation,
+  type CleanCodeResultFinding,
+  type CleanCodeResultLinksProjection,
+} from './clean-code-result-links.js';
 
 const TOOLS = ['clippy', 'golangci-lint', 'sonarqube-import', 'sonarcloud-import'] as const;
 const MAX_ARTIFACTS = 100;
@@ -33,6 +39,20 @@ export interface CleanCodeReportCoverage {
   readonly reports: readonly NormalizedSarif[];
 }
 
+/** Internal admission snapshot retaining the trusted artifact key for each report. */
+export interface CleanCodeKeyedReportCoverage extends CleanCodeReportCoverage {
+  readonly admittedReports: readonly {
+    readonly artifactId: string;
+    readonly report: NormalizedSarif;
+  }[];
+}
+
+export interface CleanCodeArtifactResultAssociation {
+  readonly findingId: string;
+  readonly artifactId: string;
+  readonly resultIndex: number;
+}
+
 const validScope = (scope: AnnotationScope) =>
   scope &&
   Number.isSafeInteger(scope.installationId) &&
@@ -54,6 +74,17 @@ export function checkCleanCodeReportCoverage(input: {
   readonly expectations: readonly CleanCodeCiExpectation[];
   readonly deliveries: readonly CleanCodeCiDelivery[];
 }): CleanCodeReportCoverage {
+  const { admittedReports, ...coverage } = checkCleanCodeReportCoverageWithArtifacts(input);
+  void admittedReports;
+  return Object.freeze(coverage);
+}
+
+/** Performs coverage validation once and retains artifact identity for internal projection. */
+export function checkCleanCodeReportCoverageWithArtifacts(input: {
+  readonly scope: AnnotationScope;
+  readonly expectations: readonly CleanCodeCiExpectation[];
+  readonly deliveries: readonly CleanCodeCiDelivery[];
+}): CleanCodeKeyedReportCoverage {
   if (
     !input ||
     !validScope(input.scope) ||
@@ -112,7 +143,7 @@ export function checkCleanCodeReportCoverage(input: {
     eligible.set(delivery.artifactId, group);
   }
 
-  const admitted: CleanCodeCiReport[] = [];
+  const admitted: { artifactId: string; report: CleanCodeCiReport }[] = [];
   const covered = new Set<string>();
   for (const [artifactId, reports] of eligible) {
     if (reports.length !== 1) {
@@ -120,10 +151,17 @@ export function checkCleanCodeReportCoverage(input: {
       continue;
     }
     covered.add(artifactId);
-    admitted.push(reports[0]!);
+    admitted.push({ artifactId, report: reports[0]! });
   }
   const missingArtifactIds = [...expected.keys()].filter((artifactId) => !covered.has(artifactId));
-  const imported = importCleanCodeCi({ scope: input.scope, reports: admitted });
+  const imported = importCleanCodeCi({
+    scope: input.scope,
+    reports: admitted.map(({ report }) => report),
+  });
+  const admittedReports = admitted.map(({ artifactId }, index) => ({
+    artifactId,
+    report: imported.reports[index]!,
+  }));
   return Object.freeze({
     complete:
       missingArtifactIds.length === 0 &&
@@ -133,5 +171,38 @@ export function checkCleanCodeReportCoverage(input: {
     missingArtifactIds: Object.freeze(missingArtifactIds),
     issues: Object.freeze(issues),
     reports: imported.reports,
+    admittedReports: Object.freeze(admittedReports.map((item) => Object.freeze(item))),
+  });
+}
+
+/** Projects only uniquely admitted artifact results using explicit artifact keyed links. */
+export function projectCleanCodeArtifactResultLinks<T extends CleanCodeResultFinding>(input: {
+  readonly scope: AnnotationScope;
+  readonly coverage: CleanCodeKeyedReportCoverage;
+  readonly findings: readonly T[];
+  readonly associations: readonly CleanCodeArtifactResultAssociation[];
+}): CleanCodeResultLinksProjection<T> {
+  if (!input || !input.coverage || !Array.isArray(input.associations))
+    throw new NormalizationError('invalid_input');
+  const admittedIds = new Set(input.coverage.admittedReports.map((item) => item.artifactId));
+  for (const association of input.associations) {
+    if (!association || !admittedIds.has(association.artifactId))
+      throw new NormalizationError('invalid_input');
+  }
+  const associations: CleanCodeResultAssociation[] = input.associations.map((item) => ({
+    findingId: item.findingId,
+    reportId: item.artifactId,
+    resultIndex: item.resultIndex,
+  }));
+  return projectCleanCodeResultLinks({
+    scope: input.scope,
+    complete: input.coverage.complete,
+    reports: input.coverage.admittedReports.map(({ artifactId, report }) => ({
+      ...input.scope,
+      reportId: artifactId,
+      evidence: report,
+    })),
+    findings: input.findings,
+    associations,
   });
 }
