@@ -1,0 +1,384 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "pgbackrest-objective-corpus-v1",
+  "agentId": "recovery-guard",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline configuration analysis only over caller-normalized pgBackRest retention declarations and independently supplied fixed recovery objectives.",
+  "cases": [
+    {
+      "id": "transition-matrix",
+      "description": "Separates a new shortfall, a persistent shortfall, recovery, and coverage that becomes unknown.",
+      "before": {
+        "inventoryComplete": true,
+        "requirements": [
+          { "stanza": "new", "repository": "repo1", "kind": "full-count", "quantity": 2 },
+          { "stanza": "persistent", "repository": "repo1", "kind": "full-count", "quantity": 3 },
+          { "stanza": "recovered", "repository": "repo1", "kind": "full-count", "quantity": 2 },
+          { "stanza": "unknown", "repository": "repo1", "kind": "full-count", "quantity": 2 }
+        ],
+        "declarations": [
+          {
+            "stanza": "new",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "2",
+            "source": { "file": "conf/before.conf", "line": 1 }
+          },
+          {
+            "stanza": "persistent",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "1",
+            "source": { "file": "conf/before.conf", "line": 2 }
+          },
+          {
+            "stanza": "recovered",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "1",
+            "source": { "file": "conf/before.conf", "line": 3 }
+          },
+          {
+            "stanza": "unknown",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "2",
+            "source": { "file": "conf/before.conf", "line": 4 }
+          }
+        ]
+      },
+      "after": {
+        "inventoryComplete": true,
+        "requirements": [
+          { "stanza": "new", "repository": "repo1", "kind": "full-count", "quantity": 2 },
+          { "stanza": "persistent", "repository": "repo1", "kind": "full-count", "quantity": 3 },
+          { "stanza": "recovered", "repository": "repo1", "kind": "full-count", "quantity": 2 },
+          { "stanza": "unknown", "repository": "repo1", "kind": "full-count", "quantity": 2 }
+        ],
+        "declarations": [
+          {
+            "stanza": "new",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "1",
+            "source": { "file": "conf/after.conf", "line": 11 }
+          },
+          {
+            "stanza": "persistent",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "2",
+            "source": { "file": "conf/after.conf", "line": 12 }
+          },
+          {
+            "stanza": "recovered",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "2",
+            "source": { "file": "conf/after.conf", "line": 13 }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "transition-matrix",
+          "kind": "newly-unmet",
+          "stanza": "new",
+          "repository": "repo1",
+          "retentionKind": "full-count",
+          "objective": 2,
+          "objectiveUnit": "full-count",
+          "before": "sufficient",
+          "after": "shortfall"
+        },
+        {
+          "caseId": "transition-matrix",
+          "kind": "persistent-shortfall",
+          "stanza": "persistent",
+          "repository": "repo1",
+          "retentionKind": "full-count",
+          "objective": 3,
+          "objectiveUnit": "full-count",
+          "before": "shortfall",
+          "after": "shortfall"
+        },
+        {
+          "caseId": "transition-matrix",
+          "kind": "recovered",
+          "stanza": "recovered",
+          "repository": "repo1",
+          "retentionKind": "full-count",
+          "objective": 2,
+          "objectiveUnit": "full-count",
+          "before": "shortfall",
+          "after": "sufficient"
+        },
+        {
+          "caseId": "transition-matrix",
+          "kind": "newly-unknown",
+          "stanza": "unknown",
+          "repository": "repo1",
+          "retentionKind": "full-count",
+          "objective": 2,
+          "objectiveUnit": "full-count",
+          "before": "sufficient",
+          "after": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "equivalent-units-and-full-count",
+      "description": "Equivalent week/day/hour declarations and equal full-count retention remain unchanged against fixed objectives.",
+      "before": {
+        "inventoryComplete": true,
+        "requirements": [
+          {
+            "stanza": "weekly",
+            "repository": "repo1",
+            "kind": "time",
+            "quantity": 7,
+            "unit": "day"
+          },
+          { "stanza": "counted", "repository": "repo1", "kind": "full-count", "quantity": 4 }
+        ],
+        "declarations": [
+          {
+            "stanza": "weekly",
+            "repository": "repo1",
+            "kind": "time",
+            "quantity": "1",
+            "unit": "week",
+            "source": { "file": "conf/before.conf", "line": 1 }
+          },
+          {
+            "stanza": "counted",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "4",
+            "source": { "file": "conf/before.conf", "line": 2 }
+          }
+        ]
+      },
+      "after": {
+        "inventoryComplete": true,
+        "requirements": [
+          {
+            "stanza": "weekly",
+            "repository": "repo1",
+            "kind": "time",
+            "quantity": 7,
+            "unit": "day"
+          },
+          { "stanza": "counted", "repository": "repo1", "kind": "full-count", "quantity": 4 }
+        ],
+        "declarations": [
+          {
+            "stanza": "weekly",
+            "repository": "repo1",
+            "kind": "time",
+            "quantity": "168",
+            "unit": "hour",
+            "source": { "file": "conf/after.conf", "line": 11 }
+          },
+          {
+            "stanza": "counted",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "4",
+            "source": { "file": "conf/after.conf", "line": 12 }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "ambiguous-and-incomplete-unknowns",
+      "description": "Conflicting declarations and incomplete inventory each turn previously known coverage into unknown coverage.",
+      "before": {
+        "inventoryComplete": true,
+        "requirements": [
+          { "stanza": "ambiguous", "repository": "repo1", "kind": "full-count", "quantity": 2 },
+          {
+            "stanza": "partial",
+            "repository": "repo1",
+            "kind": "time",
+            "quantity": 1,
+            "unit": "day"
+          }
+        ],
+        "declarations": [
+          {
+            "stanza": "ambiguous",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "2",
+            "source": { "file": "conf/before.conf", "line": 1 }
+          },
+          {
+            "stanza": "partial",
+            "repository": "repo1",
+            "kind": "time",
+            "quantity": "24",
+            "unit": "hour",
+            "source": { "file": "conf/before.conf", "line": 2 }
+          }
+        ]
+      },
+      "after": {
+        "inventoryComplete": false,
+        "requirements": [
+          { "stanza": "ambiguous", "repository": "repo1", "kind": "full-count", "quantity": 2 },
+          {
+            "stanza": "partial",
+            "repository": "repo1",
+            "kind": "time",
+            "quantity": 1,
+            "unit": "day"
+          }
+        ],
+        "declarations": [
+          {
+            "stanza": "ambiguous",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "2",
+            "source": { "file": "conf/after.conf", "line": 11 }
+          },
+          {
+            "stanza": "ambiguous",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "3",
+            "source": { "file": "conf/after.conf", "line": 12 }
+          },
+          {
+            "stanza": "partial",
+            "repository": "repo1",
+            "kind": "time",
+            "quantity": "24",
+            "unit": "hour",
+            "source": { "file": "conf/after.conf", "line": 13 }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "ambiguous-and-incomplete-unknowns",
+          "kind": "newly-unknown",
+          "stanza": "ambiguous",
+          "repository": "repo1",
+          "retentionKind": "full-count",
+          "objective": 2,
+          "objectiveUnit": "full-count",
+          "before": "sufficient",
+          "after": "unknown"
+        },
+        {
+          "caseId": "ambiguous-and-incomplete-unknowns",
+          "kind": "newly-unknown",
+          "stanza": "partial",
+          "repository": "repo1",
+          "retentionKind": "time",
+          "objective": 24,
+          "objectiveUnit": "hour",
+          "before": "sufficient",
+          "after": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "repository-scope-migration",
+      "description": "A shortfall moving from repo1 to repo2 produces two scope-bound transitions and cannot match by stanza alone.",
+      "before": {
+        "inventoryComplete": true,
+        "requirements": [
+          { "stanza": "main", "repository": "repo1", "kind": "full-count", "quantity": 2 },
+          { "stanza": "main", "repository": "repo2", "kind": "full-count", "quantity": 2 }
+        ],
+        "declarations": [
+          {
+            "stanza": "main",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "1",
+            "source": { "file": "conf/before.conf", "line": 1 }
+          },
+          {
+            "stanza": "main",
+            "repository": "repo2",
+            "kind": "full-count",
+            "quantity": "2",
+            "source": { "file": "conf/before.conf", "line": 2 }
+          }
+        ]
+      },
+      "after": {
+        "inventoryComplete": true,
+        "requirements": [
+          { "stanza": "main", "repository": "repo1", "kind": "full-count", "quantity": 2 },
+          { "stanza": "main", "repository": "repo2", "kind": "full-count", "quantity": 2 }
+        ],
+        "declarations": [
+          {
+            "stanza": "main",
+            "repository": "repo1",
+            "kind": "full-count",
+            "quantity": "2",
+            "source": { "file": "conf/after.conf", "line": 11 }
+          },
+          {
+            "stanza": "main",
+            "repository": "repo2",
+            "kind": "full-count",
+            "quantity": "1",
+            "source": { "file": "conf/after.conf", "line": 12 }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "repository-scope-migration",
+          "kind": "recovered",
+          "stanza": "main",
+          "repository": "repo1",
+          "retentionKind": "full-count",
+          "objective": 2,
+          "objectiveUnit": "full-count",
+          "before": "shortfall",
+          "after": "sufficient"
+        },
+        {
+          "caseId": "repository-scope-migration",
+          "kind": "newly-unmet",
+          "stanza": "main",
+          "repository": "repo2",
+          "retentionKind": "full-count",
+          "objective": 2,
+          "objectiveUnit": "full-count",
+          "before": "sufficient",
+          "after": "shortfall"
+        }
+      ]
+    },
+    {
+      "id": "mismatched-objectives-reject",
+      "description": "The same scoped objective with a changed quantity is rejected instead of scored as a transition.",
+      "before": {
+        "inventoryComplete": true,
+        "requirements": [
+          { "stanza": "main", "repository": "repo1", "kind": "time", "quantity": 1, "unit": "day" }
+        ],
+        "declarations": []
+      },
+      "after": {
+        "inventoryComplete": true,
+        "requirements": [
+          { "stanza": "main", "repository": "repo1", "kind": "time", "quantity": 2, "unit": "day" }
+        ],
+        "declarations": []
+      },
+      "expected": [],
+      "reject": true
+    }
+  ]
+}
