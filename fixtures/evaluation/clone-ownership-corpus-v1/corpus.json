@@ -1,0 +1,431 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "clone-ownership-corpus-v1",
+  "tool": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+  "cases": [
+    {
+      "id": "newly-connected-reversed-and-repeated",
+      "description": "Two components become linked for the first time; reversed endpoint ordering, a leading ./ path, and repeated canonical pairs must collapse to two distinct pairs across three files.",
+      "determinate": true,
+      "base": {
+        "complete": true,
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "origin": "executed",
+        "components": {
+          "complete": true,
+          "files": [
+            { "path": "apps/web/summary.ts", "component": "web" },
+            { "path": "packages/billing/calc.ts", "component": "billing" },
+            { "path": "packages/billing/invoice.ts", "component": "billing" }
+          ]
+        },
+        "pairs": []
+      },
+      "head": {
+        "complete": true,
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "origin": "executed",
+        "components": {
+          "complete": true,
+          "files": [
+            { "path": "apps/web/summary.ts", "component": "web" },
+            { "path": "packages/billing/calc.ts", "component": "billing" },
+            { "path": "packages/billing/invoice.ts", "component": "billing" }
+          ]
+        },
+        "pairs": [
+          {
+            "first": { "path": "./packages/billing/calc.ts", "start": 40, "end": 55 },
+            "second": { "path": "apps/web/summary.ts", "start": 10, "end": 25 }
+          },
+          {
+            "first": { "path": "apps/web/summary.ts", "start": 10, "end": 25 },
+            "second": { "path": "packages/billing/calc.ts", "start": 40, "end": 55 }
+          },
+          {
+            "first": { "path": "packages/billing/invoice.ts", "start": 1, "end": 12 },
+            "second": { "path": "apps/web/summary.ts", "start": 30, "end": 41 }
+          },
+          {
+            "first": { "path": "apps/web/summary.ts", "start": 30, "end": 41 },
+            "second": { "path": "packages/billing/invoice.ts", "start": 1, "end": 12 }
+          }
+        ]
+      },
+      "changedFiles": [
+        {
+          "path": "apps/web/summary.ts",
+          "lines": [{ "start": 15, "end": 35 }]
+        }
+      ],
+      "expectedEvidence": {
+        "source": "static_tool",
+        "evidenceLevel": "static_tool",
+        "tool": { "name": "jscpd", "version": "4.0.5", "tier": 0 }
+      },
+      "expected": [
+        {
+          "code": "cross-component-duplicate-spread",
+          "status": "newly_connected",
+          "components": ["billing", "web"],
+          "basePairCount": 0,
+          "headPairCount": 2,
+          "baseFileCount": 0,
+          "headFileCount": 3,
+          "affectedFiles": [
+            "apps/web/summary.ts",
+            "packages/billing/calc.ts",
+            "packages/billing/invoice.ts"
+          ],
+          "changedLines": [
+            {
+              "path": "apps/web/summary.ts",
+              "lines": [{ "start": 15, "end": 35 }]
+            }
+          ],
+          "example": {
+            "first": {
+              "path": "apps/web/summary.ts",
+              "start": 10,
+              "end": 25,
+              "overlapsChangedLines": true
+            },
+            "second": {
+              "path": "packages/billing/calc.ts",
+              "start": 40,
+              "end": 55,
+              "overlapsChangedLines": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "expanded-existing-pair",
+      "description": "An already linked component pair gains a second canonical duplicate pair and a third affected file; reversed repeated endpoints of the existing pair do not double-count.",
+      "determinate": true,
+      "base": {
+        "complete": true,
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "origin": "executed",
+        "components": {
+          "complete": true,
+          "files": [
+            { "path": "alpha/core.ts", "component": "alpha" },
+            { "path": "beta/handler.ts", "component": "beta" },
+            { "path": "beta/worker.ts", "component": "beta" }
+          ]
+        },
+        "pairs": [
+          {
+            "first": { "path": "alpha/core.ts", "start": 1, "end": 10 },
+            "second": { "path": "beta/handler.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "origin": "executed",
+        "components": {
+          "complete": true,
+          "files": [
+            { "path": "alpha/core.ts", "component": "alpha" },
+            { "path": "beta/handler.ts", "component": "beta" },
+            { "path": "beta/worker.ts", "component": "beta" }
+          ]
+        },
+        "pairs": [
+          {
+            "first": { "path": "beta/handler.ts", "start": 1, "end": 10 },
+            "second": { "path": "alpha/core.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "alpha/core.ts", "start": 1, "end": 10 },
+            "second": { "path": "beta/handler.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "beta/worker.ts", "start": 20, "end": 30 },
+            "second": { "path": "alpha/core.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "changedFiles": [
+        {
+          "path": "beta/worker.ts",
+          "lines": [{ "start": 22, "end": 24 }]
+        }
+      ],
+      "expectedEvidence": {
+        "source": "static_tool",
+        "evidenceLevel": "static_tool",
+        "tool": { "name": "jscpd", "version": "4.0.5", "tier": 0 }
+      },
+      "expected": [
+        {
+          "code": "cross-component-duplicate-spread",
+          "status": "expanded_pair",
+          "components": ["alpha", "beta"],
+          "basePairCount": 1,
+          "headPairCount": 2,
+          "baseFileCount": 2,
+          "headFileCount": 3,
+          "affectedFiles": ["alpha/core.ts", "beta/handler.ts", "beta/worker.ts"],
+          "changedLines": [
+            {
+              "path": "beta/worker.ts",
+              "lines": [{ "start": 22, "end": 24 }]
+            }
+          ],
+          "example": {
+            "first": {
+              "path": "alpha/core.ts",
+              "start": 1,
+              "end": 10,
+              "overlapsChangedLines": false
+            },
+            "second": {
+              "path": "beta/worker.ts",
+              "start": 20,
+              "end": 30,
+              "overlapsChangedLines": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "same-component-duplication",
+      "description": "Changed duplication entirely within one component must not be reported as cross-component spread.",
+      "determinate": true,
+      "base": {
+        "complete": true,
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "origin": "executed",
+        "components": {
+          "complete": true,
+          "files": [
+            { "path": "alpha/one.ts", "component": "alpha" },
+            { "path": "alpha/two.ts", "component": "alpha" }
+          ]
+        },
+        "pairs": []
+      },
+      "head": {
+        "complete": true,
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "origin": "executed",
+        "components": {
+          "complete": true,
+          "files": [
+            { "path": "alpha/one.ts", "component": "alpha" },
+            { "path": "alpha/two.ts", "component": "alpha" }
+          ]
+        },
+        "pairs": [
+          {
+            "first": { "path": "alpha/one.ts", "start": 1, "end": 20 },
+            "second": { "path": "alpha/two.ts", "start": 1, "end": 20 }
+          }
+        ]
+      },
+      "changedFiles": [
+        {
+          "path": "alpha/two.ts",
+          "lines": [{ "start": 10, "end": 12 }]
+        }
+      ],
+      "expectedEvidence": {
+        "source": "static_tool",
+        "evidenceLevel": "static_tool",
+        "tool": { "name": "jscpd", "version": "4.0.5", "tier": 0 }
+      },
+      "expected": []
+    },
+    {
+      "id": "unchanged-cross-component-outside-diff",
+      "description": "A cross-component clone pair whose lines do not overlap the changed diff must not be reported.",
+      "determinate": true,
+      "base": {
+        "complete": true,
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "origin": "executed",
+        "components": {
+          "complete": true,
+          "files": [
+            { "path": "alpha/one.ts", "component": "alpha" },
+            { "path": "alpha/other.ts", "component": "alpha" },
+            { "path": "beta/one.ts", "component": "beta" }
+          ]
+        },
+        "pairs": []
+      },
+      "head": {
+        "complete": true,
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "origin": "executed",
+        "components": {
+          "complete": true,
+          "files": [
+            { "path": "alpha/one.ts", "component": "alpha" },
+            { "path": "alpha/other.ts", "component": "alpha" },
+            { "path": "beta/one.ts", "component": "beta" }
+          ]
+        },
+        "pairs": [
+          {
+            "first": { "path": "alpha/one.ts", "start": 1, "end": 20 },
+            "second": { "path": "beta/one.ts", "start": 1, "end": 20 }
+          }
+        ]
+      },
+      "changedFiles": [
+        {
+          "path": "alpha/other.ts",
+          "lines": [{ "start": 5, "end": 8 }]
+        }
+      ],
+      "expectedEvidence": {
+        "source": "static_tool",
+        "evidenceLevel": "static_tool",
+        "tool": { "name": "jscpd", "version": "4.0.5", "tier": 0 }
+      },
+      "expected": []
+    },
+    {
+      "id": "existing-pair-unchanged-count",
+      "description": "Editing lines inside an existing cross-component pair without increasing pair or file counts must not report spread.",
+      "determinate": true,
+      "base": {
+        "complete": true,
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "origin": "executed",
+        "components": {
+          "complete": true,
+          "files": [
+            { "path": "alpha/one.ts", "component": "alpha" },
+            { "path": "beta/one.ts", "component": "beta" }
+          ]
+        },
+        "pairs": [
+          {
+            "first": { "path": "alpha/one.ts", "start": 1, "end": 10 },
+            "second": { "path": "beta/one.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "origin": "executed",
+        "components": {
+          "complete": true,
+          "files": [
+            { "path": "alpha/one.ts", "component": "alpha" },
+            { "path": "beta/one.ts", "component": "beta" }
+          ]
+        },
+        "pairs": [
+          {
+            "first": { "path": "beta/one.ts", "start": 1, "end": 10 },
+            "second": { "path": "alpha/one.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "changedFiles": [
+        {
+          "path": "beta/one.ts",
+          "lines": [{ "start": 5, "end": 6 }]
+        }
+      ],
+      "expectedEvidence": {
+        "source": "static_tool",
+        "evidenceLevel": "static_tool",
+        "tool": { "name": "jscpd", "version": "4.0.5", "tier": 0 }
+      },
+      "expected": []
+    },
+    {
+      "id": "missing-ownership-rejected",
+      "description": "Head clone pair references a file absent from the component inventory and must be rejected as invalid_input.",
+      "determinate": false,
+      "rejectionReason": "invalid_input",
+      "base": {
+        "complete": true,
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "origin": "executed",
+        "components": {
+          "complete": true,
+          "files": [{ "path": "alpha/one.ts", "component": "alpha" }]
+        },
+        "pairs": []
+      },
+      "head": {
+        "complete": true,
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "origin": "executed",
+        "components": {
+          "complete": true,
+          "files": [{ "path": "alpha/one.ts", "component": "alpha" }]
+        },
+        "pairs": [
+          {
+            "first": { "path": "alpha/one.ts", "start": 1, "end": 10 },
+            "second": { "path": "packages/unowned/helper.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "changedFiles": [
+        {
+          "path": "alpha/one.ts",
+          "lines": [{ "start": 2, "end": 4 }]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "mismatched-jscpd-version-rejected",
+      "description": "Base and head snapshots produced by different jscpd versions must be rejected as invalid_provenance.",
+      "determinate": false,
+      "rejectionReason": "invalid_provenance",
+      "base": {
+        "complete": true,
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.4", "tier": 0 },
+        "origin": "executed",
+        "components": {
+          "complete": true,
+          "files": [
+            { "path": "alpha/one.ts", "component": "alpha" },
+            { "path": "beta/one.ts", "component": "beta" }
+          ]
+        },
+        "pairs": []
+      },
+      "head": {
+        "complete": true,
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "origin": "executed",
+        "components": {
+          "complete": true,
+          "files": [
+            { "path": "alpha/one.ts", "component": "alpha" },
+            { "path": "beta/one.ts", "component": "beta" }
+          ]
+        },
+        "pairs": [
+          {
+            "first": { "path": "alpha/one.ts", "start": 1, "end": 10 },
+            "second": { "path": "beta/one.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "changedFiles": [
+        {
+          "path": "alpha/one.ts",
+          "lines": [{ "start": 2, "end": 4 }]
+        }
+      ],
+      "expected": []
+    }
+  ]
+}
