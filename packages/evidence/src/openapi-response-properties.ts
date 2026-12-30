@@ -134,9 +134,6 @@ function extract(value: unknown, missingSchemaIsEmpty = false): Map<string, Resp
           hasJsonMediaType = true;
           if (
             (media.schema !== undefined && !record(media.schema)) ||
-            (media.example !== undefined &&
-              !record(media.example) &&
-              !Array.isArray(media.example)) ||
             (media.examples !== undefined && !record(media.examples)) ||
             (media.encoding !== undefined && !record(media.encoding))
           )

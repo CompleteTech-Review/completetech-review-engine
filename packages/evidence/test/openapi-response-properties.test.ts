@@ -202,17 +202,40 @@ describe('offline OpenAPI required response properties', () => {
   });
 
   it('bounds inputs and never returns examples', () => {
-    const result = compare(
-      doc({
+    const before = doc({
+      '/a': {
+        get: { responses: { '200': response({ id: {} }, ['id']) } },
+      },
+    });
+    for (const example of ['private sample', null, 3, true]) {
+      const after = doc({
         '/a': {
           get: {
-            responses: { '200': { ...response({ id: {} }, ['id']), example: 'private sample' } },
+            responses: {
+              '200': {
+                description: 'OK',
+                content: { 'application/json': { schema: schema({}, []), example } },
+              },
+            },
           },
         },
-      }),
-      doc({ '/a': { get: { responses: { '200': response({}, []) } } } }),
-    );
-    expect(JSON.stringify(result)).not.toContain('private sample');
+      });
+      const result = compare(before, after);
+      expect(result).toMatchObject({
+        status: 'complete',
+        diagnostics: [
+          {
+            code: 'removed-required-response-property',
+            path: '/a',
+            method: 'get',
+            status: '200',
+            field: 'id',
+            evidenceLevel: 'static_tool',
+          },
+        ],
+      });
+      expect(JSON.stringify(result)).not.toContain('private sample');
+    }
     const cyclic: Record<string, unknown> = {};
     cyclic.self = cyclic;
     expect(() => compare(cyclic, doc({}))).toThrow('invalid or oversized input');
