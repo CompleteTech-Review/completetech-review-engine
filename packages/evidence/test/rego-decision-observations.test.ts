@@ -89,12 +89,16 @@ describe('rego-decision-observations', () => {
       {
         ruleId: 'authz.unmapped_rule',
         outcome: 'violation',
-        location: { path: 'src/auth/extra.ts' },
+        location: { path: 'src/auth/extra.ts', line: 21 },
       },
       { ruleId: 'authz.clear_rule', outcome: 'clear' },
       { ruleId: 'authz.undefined_rule', outcome: 'undefined' },
       { ruleId: 'authz.failed_rule', outcome: 'failed' },
-      { ruleId: 'authz.not_in_inventory', outcome: 'violation', location: { path: 'src/x.ts' } },
+      {
+        ruleId: 'authz.not_in_inventory',
+        outcome: 'violation',
+        location: { path: 'src/x.ts', line: 1 },
+      },
     ];
     const before = structuredClone({ revisions, mappings, inventory, decisions });
 
@@ -126,7 +130,7 @@ describe('rego-decision-observations', () => {
       },
       {
         ruleId: 'authz.unmapped_rule',
-        location: { path: 'src/auth/extra.ts' },
+        location: { path: 'src/auth/extra.ts', line: 21 },
         status: 'unmapped',
         controlIds: [],
         evidenceLevel: 'model_inferred',
@@ -372,6 +376,17 @@ describe('rego-decision-observations', () => {
         {
           ruleId: 'authz.missing_tenant_scope',
           outcome: 'violation',
+        },
+      ]),
+    ).toThrow('invalid normalized input');
+
+    // A file-only location cannot support an exact source finding.
+    expect(() =>
+      run(revisions, mappings, inventory, [
+        {
+          ruleId: 'authz.missing_tenant_scope',
+          outcome: 'violation',
+          location: { path: 'src/auth/guard.ts' },
         },
       ]),
     ).toThrow('invalid normalized input');

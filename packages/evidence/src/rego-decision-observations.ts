@@ -219,6 +219,7 @@ export function bridgeRegoDecisionObservations(
     if (decision.outcome === 'violation') {
       if (decision.location === undefined) invalid();
       normalizedLocation = normalizeLocation(decision.location);
+      if (normalizedLocation.line === undefined) invalid();
     } else if (decision.location !== undefined) {
       normalizedLocation = normalizeLocation(decision.location);
     }
