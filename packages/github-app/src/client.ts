@@ -3,6 +3,7 @@ import type { App } from './app-auth.js';
 
 export type { App } from './app-auth.js';
 export type Delivery = { id: number; deliveredAt: string; statusCode: number; redelivery: boolean };
+export type DeliveryListing = { deliveries: Delivery[]; complete: boolean };
 export type Reason =
   'configuration' | 'transport' | 'timeout' | 'cancelled' | 'http' | 'response' | 'busy';
 export class DeliveryError extends Error {
@@ -104,7 +105,7 @@ async function execute(
   env: NodeJS.ProcessEnv,
   transport: Transport,
   signal?: AbortSignal,
-): Promise<Delivery[]> {
+): Promise<DeliveryListing> {
   let jwt: string;
   try {
     jwt = await createAppJwt(app, env);
@@ -124,6 +125,7 @@ async function execute(
     const deliveries: Delivery[] = [];
     const seen = new Set<string>();
     let cursor: string | undefined;
+    let complete = true;
     for (let page = 0; page < 3; page++) {
       const url = new URL(endpoint);
       url.searchParams.set('per_page', '100');
@@ -148,8 +150,9 @@ async function execute(
       if (!cursor) break;
       if (seen.has(cursor)) throw new DeliveryError('response');
       seen.add(cursor);
+      if (page === 2) complete = false;
     }
-    return deliveries;
+    return { deliveries, complete };
   } catch (error) {
     if (timedOut) throw new DeliveryError('timeout');
     if (signal?.aborted) throw new DeliveryError('cancelled');
@@ -162,12 +165,12 @@ async function execute(
 }
 
 let active = false;
-export async function listInternal(
+async function listListingInternal(
   app: App,
   env: NodeJS.ProcessEnv,
   transport: Transport,
   signal?: AbortSignal,
-): Promise<Delivery[]> {
+): Promise<DeliveryListing> {
   if (active) throw new DeliveryError('busy');
   active = true;
   try {
@@ -175,4 +178,22 @@ export async function listInternal(
   } finally {
     active = false;
   }
+}
+
+export async function listInternal(
+  app: App,
+  env: NodeJS.ProcessEnv,
+  transport: Transport,
+  signal?: AbortSignal,
+): Promise<Delivery[]> {
+  return (await listListingInternal(app, env, transport, signal)).deliveries;
+}
+
+export function listInternalWithCompleteness(
+  app: App,
+  env: NodeJS.ProcessEnv,
+  transport: Transport,
+  signal?: AbortSignal,
+): Promise<DeliveryListing> {
+  return listListingInternal(app, env, transport, signal);
 }
