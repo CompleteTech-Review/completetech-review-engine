@@ -36,6 +36,38 @@ vi.mock('server-only', () => ({}));
 
 const tenant = '11111111-1111-1111-1111-111111111111';
 const repo = '22222222-2222-2222-2222-222222222222';
+const firstReview = {
+  id: '30000000-0000-4000-8000-000000000001',
+  headSha: 'a'.repeat(40),
+  status: 'completed',
+  decision: 'allow',
+  routing: {
+    tableVersion: 'routing-v1',
+    selectedAgents: ['security', 'quality', 'docs'],
+    mandatoryAgents: ['security'],
+    depth: 3,
+    risk: 'high',
+    tiers: { security: 'critical', quality: 'standard', docs: 'lightweight' },
+    fusionGroups: [['quality', 'docs']],
+    justification: 'High risk changes need security review.',
+  },
+};
+const secondReview = {
+  id: '30000000-0000-4000-8000-000000000002',
+  headSha: 'b'.repeat(40),
+  status: 'completed',
+  decision: 'review',
+  routing: {
+    tableVersion: 'routing-v2',
+    selectedAgents: ['api', 'tests', 'docs'],
+    mandatoryAgents: ['tests'],
+    depth: 1,
+    risk: 'low',
+    tiers: { api: 'standard', tests: 'focused', docs: 'lightweight' },
+    fusionGroups: [['api', 'docs']],
+    justification: 'A focused API and test pass is sufficient.',
+  },
+};
 let root: Root | undefined;
 
 beforeEach(() => {
@@ -44,6 +76,7 @@ beforeEach(() => {
 afterEach(async () => {
   if (root) await act(async () => root?.unmount());
   root = undefined;
+  vi.useRealTimers();
   localStorage.clear();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -247,4 +280,75 @@ it.each(['signed-out', 'ready'] as const)('audits the tenant dashboard: %s', asy
     expect(document.body.textContent).toContain('No reviews available.');
     await audit();
   }
+});
+
+it('audits populated reviews and the denied refresh status', async () => {
+  vi.useFakeTimers();
+  let denied = false;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/session'))
+        return Response.json({
+          tenantId: tenant,
+          user: { id: '1', login: 'user' },
+          csrf: 'a'.repeat(43),
+        });
+      if (url.endsWith('/auth/repositories'))
+        return Response.json({
+          state: 'ready',
+          servedAtMs: Date.now(),
+          observedAtMs: Date.now(),
+          expiresAtMs: Date.now() + 120000,
+          repositories: [{ repositoryId: repo, fullName: 'org/repo' }],
+        });
+      if (url.endsWith('/reviews') && denied) return new Response(null, { status: 403 });
+      return Response.json({ reviews: [firstReview, secondReview] });
+    }),
+  );
+  await setup(
+    <main>
+      <h1>Loading</h1>
+    </main>,
+  );
+  document.body.innerHTML = '<div id="mount"></div>';
+  root = createRoot(document.getElementById('mount')!);
+  const page = await DashboardPage({ params: Promise.resolve({ tenantId: tenant }) });
+  await act(async () => root?.render(page));
+  const showReviews = [...document.querySelectorAll('button')].find((button) =>
+    button.textContent?.includes('Show reviews'),
+  )!;
+  expect(showReviews.textContent).toContain('Show reviews');
+  await act(async () => showReviews.click());
+  await act(async () => vi.advanceTimersByTimeAsync(60_000));
+
+  expect(document.body.textContent).toContain('Review aaaaaaaaaaaa');
+  expect(document.body.textContent).toContain('Review bbbbbbbbbbbb');
+  expect(document.body.textContent).toContain('Selected agents');
+  expect(document.body.textContent).toContain('Mandatory agents');
+  expect(document.body.textContent).toContain('Riskhigh');
+  expect(document.body.textContent).toContain('Depth3');
+  expect(document.body.textContent).toContain(
+    'security: critical, quality: standard, docs: lightweight',
+  );
+  expect(document.body.textContent).toContain('Fusion groupsquality, docs');
+  expect(document.body.textContent).toContain('High risk changes need security review.');
+  expect(document.body.textContent).toContain('api: standard, tests: focused, docs: lightweight');
+  expect(document.body.textContent).toContain('A focused API and test pass is sufficient.');
+  const populatedAudit = audit();
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  await populatedAudit;
+
+  denied = true;
+  await act(async () => vi.advanceTimersByTimeAsync(15_000));
+  expect(document.body.textContent).toContain('Access is unavailable');
+  expect(document.body.textContent).toContain(
+    'We couldn’t verify your current access. Please try again.',
+  );
+  expect(document.body.textContent).not.toContain('High risk changes need security review.');
+  expect(document.body.textContent).not.toContain('A focused API and test pass is sufficient.');
+  const unavailableAudit = audit();
+  await act(async () => vi.advanceTimersByTimeAsync(100));
+  await unavailableAudit;
 });
