@@ -1,0 +1,302 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "visualguard-token-name-collision-v1",
+  "comparatorVersion": "1.0.0",
+  "scope": "Synthetic caller-normalized CSS token exports; no source parsing or stylesheet build.",
+  "cases": [
+    {
+      "id": "rename-three-keys-collide-with-controls",
+      "description": "A CSS export rename puts three distinct keys on one property; repeat declarations add locations, while preexisting, case, theme, and scope controls stay separate.",
+      "before": {
+        "complete": true,
+        "declarations": [
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "brand.base",
+            "emittedName": "--brand-base",
+            "file": "src/tokens.css",
+            "line": 10
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "brand.accent",
+            "emittedName": "--brand-accent",
+            "file": "src/tokens.css",
+            "line": 20
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "brand.focus",
+            "emittedName": "--brand-focus",
+            "file": "src/tokens.css",
+            "line": 30
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "legacy.a",
+            "emittedName": "--legacy-shared",
+            "file": "src/legacy.css",
+            "line": 4
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "legacy.b",
+            "emittedName": "--legacy-shared",
+            "file": "src/legacy.css",
+            "line": 8
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "case.upper",
+            "emittedName": "--Case-Sensitive",
+            "file": "src/case.css",
+            "line": 1
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "case.lower",
+            "emittedName": "--case-sensitive",
+            "file": "src/case.css",
+            "line": 2
+          },
+          {
+            "theme": "dark",
+            "scope": "components",
+            "key": "theme.dark",
+            "emittedName": "--theme-shared",
+            "file": "src/theme.css",
+            "line": 3
+          },
+          {
+            "theme": "light",
+            "scope": "global",
+            "key": "scope.global",
+            "emittedName": "--scope-shared",
+            "file": "src/global.css",
+            "line": 4
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "declarations": [
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "brand.base",
+            "emittedName": "--brand-shared",
+            "file": "src/tokens.css",
+            "line": 10
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "brand.base",
+            "emittedName": "--brand-shared",
+            "file": "src/generated.css",
+            "line": 5
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "brand.accent",
+            "emittedName": "--brand-shared",
+            "file": "src/tokens.css",
+            "line": 20
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "brand.focus",
+            "emittedName": "--brand-shared",
+            "file": "src/tokens.css",
+            "line": 30
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "legacy.a",
+            "emittedName": "--legacy-shared",
+            "file": "src/legacy.css",
+            "line": 4
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "legacy.b",
+            "emittedName": "--legacy-shared",
+            "file": "src/legacy.css",
+            "line": 8
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "case.upper",
+            "emittedName": "--Case-Sensitive",
+            "file": "src/case.css",
+            "line": 1
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "case.lower",
+            "emittedName": "--case-sensitive",
+            "file": "src/case.css",
+            "line": 2
+          },
+          {
+            "theme": "dark",
+            "scope": "components",
+            "key": "theme.dark",
+            "emittedName": "--theme-shared",
+            "file": "src/theme.css",
+            "line": 3
+          },
+          {
+            "theme": "light",
+            "scope": "global",
+            "key": "scope.global",
+            "emittedName": "--scope-shared",
+            "file": "src/global.css",
+            "line": 4
+          }
+        ]
+      },
+      "labels": {
+        "conclusive": true,
+        "observations": [
+          {
+            "theme": "light",
+            "scope": "components",
+            "emittedName": "--brand-shared",
+            "key": "brand.accent",
+            "conflictsWith": "brand.base",
+            "locations": [{ "file": "src/tokens.css", "line": 20 }],
+            "conflictsWithLocations": [
+              { "file": "src/generated.css", "line": 5 },
+              { "file": "src/tokens.css", "line": 10 }
+            ]
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "emittedName": "--brand-shared",
+            "key": "brand.accent",
+            "conflictsWith": "brand.focus",
+            "locations": [{ "file": "src/tokens.css", "line": 20 }],
+            "conflictsWithLocations": [{ "file": "src/tokens.css", "line": 30 }]
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "emittedName": "--brand-shared",
+            "key": "brand.base",
+            "conflictsWith": "brand.focus",
+            "locations": [
+              { "file": "src/generated.css", "line": 5 },
+              { "file": "src/tokens.css", "line": 10 }
+            ],
+            "conflictsWithLocations": [{ "file": "src/tokens.css", "line": 30 }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fixed-export-removes-new-conflicts",
+      "description": "Restoring distinct emitted names removes the three new collision observations.",
+      "before": {
+        "complete": true,
+        "declarations": [
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "brand.base",
+            "emittedName": "--brand-shared",
+            "file": "src/tokens.css",
+            "line": 10
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "brand.accent",
+            "emittedName": "--brand-shared",
+            "file": "src/tokens.css",
+            "line": 20
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "brand.focus",
+            "emittedName": "--brand-shared",
+            "file": "src/tokens.css",
+            "line": 30
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "declarations": [
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "brand.base",
+            "emittedName": "--brand-base",
+            "file": "src/tokens.css",
+            "line": 10
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "brand.accent",
+            "emittedName": "--brand-accent",
+            "file": "src/tokens.css",
+            "line": 20
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "brand.focus",
+            "emittedName": "--brand-focus",
+            "file": "src/tokens.css",
+            "line": 30
+          }
+        ]
+      },
+      "labels": { "conclusive": true, "observations": [] }
+    },
+    {
+      "id": "incomplete-after-inventory",
+      "description": "A partial export contains a visible pair but cannot establish a clean result.",
+      "before": { "complete": true, "declarations": [] },
+      "after": {
+        "complete": false,
+        "declarations": [
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "candidate.a",
+            "emittedName": "--candidate-shared",
+            "file": "src/partial.css",
+            "line": 1
+          },
+          {
+            "theme": "light",
+            "scope": "components",
+            "key": "candidate.b",
+            "emittedName": "--candidate-shared",
+            "file": "src/partial.css",
+            "line": 2
+          }
+        ]
+      },
+      "labels": { "conclusive": false, "observations": [] }
+    }
+  ]
+}
