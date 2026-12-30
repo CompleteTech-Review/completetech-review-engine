@@ -212,6 +212,39 @@ class ReconcilerGraphDriftTests(unittest.TestCase):
         self.assertIn("duplicate_issue_number", kinds)
         self.assertNotIn("Secret issue body text", json.dumps(result))
 
+    def test_ambiguous_targets_do_not_become_confirmed_missing_edges(self):
+        cases = (
+            ("parent multiple markers", "parent", "multiple_markers"),
+            ("parent duplicate number", "parent", "duplicate_number"),
+            ("parent duplicate key", "parent", "duplicate_key"),
+            ("blocked_by multiple markers", "blocked_by", "multiple_markers"),
+            ("blocked_by duplicate number", "blocked_by", "duplicate_number"),
+            ("blocked_by duplicate key", "blocked_by", "duplicate_key"),
+        )
+        for label, relation, ambiguity in cases:
+            with self.subTest(label=label):
+                capture = _make_clean_capture()
+                if relation == "parent":
+                    target_number, target_key = 2, "CTR-E01"
+                    capture["issues"][2]["parent"] = target_number
+                else:
+                    target_number, target_key = 4, "CTR-E01-F01-T01"
+                    capture["issues"][4]["blocked_by"] = [target_number]
+
+                if ambiguity == "multiple_markers":
+                    target = next(i for i in capture["issues"] if i["number"] == target_number)
+                    alternate = "CTR-PROGRAM" if relation == "parent" else "CTR-E01-F01-T02"
+                    target["body"] = f"<!-- ctr-key: {target_key} -->\n<!-- ctr-key: {alternate} -->"
+                elif ambiguity == "duplicate_number":
+                    capture["issues"].append(_issue(target_number, target_key))
+                else:
+                    capture["issues"].append(_issue(77, target_key))
+
+                result = compare_issue_graph(_make_manifest(), capture)
+                self.assertEqual(result["status"], "unverified")
+                missing_key = "hierarchy" if relation == "parent" else "dependencies"
+                self.assertEqual(result[missing_key]["missing"], [])
+
     def test_incomplete_pagination_never_verifies_or_claims_missing(self):
         manifest = _make_manifest()
         capture = _make_clean_capture()

@@ -270,6 +270,7 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
 
     observed_hierarchy: set[tuple[str, str]] = set()
     observed_dependencies: set[tuple[str, str]] = set()
+    uncertain_sources: set[tuple[str, str]] = set()
 
     def _resolve_target(
         relation: str, source_key: str, source_issue: int, raw_target: Any
@@ -289,6 +290,7 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
             return None
         if target_number in duplicate_numbers or target_number in issue_numbers_with_ambiguous_markers:
             # Already reported under ambiguous_bindings; never treat as resolved or foreign.
+            uncertain_sources.add((relation, source_key))
             return None
         if target_number not in unique_issues:
             foreign_targets.append(
@@ -308,6 +310,7 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
         raw_key = number_to_single_key.get(target_number)
         if raw_key in ambiguous_manifest_keys:
             # Already reported under ambiguous_bindings.
+            uncertain_sources.add((relation, source_key))
             return None
         if raw_key is not None and raw_key not in manifest_keys:
             foreign_targets.append(
@@ -400,6 +403,7 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
             and child in unambiguous_key_to_number
             and parent in unambiguous_key_to_number
             and parent_complete_for_key.get(child, False)
+            and ("parent", child) not in uncertain_sources
         )
     )
     unexpected_hierarchy = sorted(observed_hierarchy - expected_hierarchy)
@@ -412,6 +416,7 @@ def compare_issue_graph(manifest: dict[str, Any], capture: dict[str, Any]) -> di
             and issue_key in unambiguous_key_to_number
             and blocker_key in unambiguous_key_to_number
             and blocked_by_complete_for_key.get(issue_key, False)
+            and ("blocked_by", issue_key) not in uncertain_sources
         )
     )
     unexpected_dependencies = sorted(observed_dependencies - expected_dependencies)
