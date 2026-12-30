@@ -81,6 +81,16 @@ milestones, views or the taxonomy — counts as a manifest change. Regenerating
 `planning/manifest.json` from an unchanged `manifest.yaml` does not, provided
 the version and content of `manifest.yaml` are untouched.
 
+## 6. Scope of these checks
+
+The planning workflow runs the validator and its cycle tests, while repository
+contract tests check that the workflow, CODEOWNERS and this guide stay aligned.
+The contract tests also exercise the documented blob lookup in a temporary Git
+repository. They do not repeat graph validation or provide an approval service.
+GitHub does not enforce independent owner review while the repository has one
+human identity; that remains a process requirement until the reviewer and
+ruleset prerequisites described above are met.
+
 ## Sources
 
 Authored and reviewed in
