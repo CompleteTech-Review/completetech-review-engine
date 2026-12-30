@@ -94,5 +94,17 @@ describe('dbt column classification loss', () => {
         inventory([model('model.pkg.m', []), model('model.pkg.m', [])]),
       ),
     ).toThrow();
+    expect(() =>
+      compare(
+        inventory([model('model.pkg.m', [col('email'), col('email')], 'unavailable')]),
+        inventory([]),
+      ),
+    ).toThrow();
+    expect(() =>
+      compare(
+        inventory([]),
+        inventory([model('model.pkg.m', [col('email'), col('email')], 'unavailable')]),
+      ),
+    ).toThrow();
   });
 });

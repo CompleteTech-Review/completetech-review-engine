@@ -90,6 +90,7 @@ export function compareDbtColumnClassificationLoss(input: {
         )
           throw invalid();
         if (++columnCount > COLUMN_LIMIT) throw invalid();
+        columns.set(column.name, new Set());
         if (model.metadataState === 'unavailable') {
           if (column.classificationIds !== undefined) throw invalid();
           continue;
