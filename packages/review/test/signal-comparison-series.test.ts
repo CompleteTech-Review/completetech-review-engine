@@ -56,6 +56,24 @@ describe('SignalWatch comparison series adapter', () => {
     ).toMatchObject({ evidenceLevel: 'static_tool', evidenceRefs: [] });
   });
 
+  it('compares an own __proto__ label as part of the exact series identity', () => {
+    const comparisonSeries = JSON.parse(
+      '{"metricName":"http_requests_total","labels":{"method":"POST","route":"/orders","__proto__":"x"}}',
+    ) as typeof series;
+    const associatedSeries = {
+      metricName: 'http_requests_total',
+      labels: { method: 'POST', route: '/orders' },
+    };
+
+    expect(
+      assessSignalComparisonSeriesForTenant({
+        ...input,
+        comparisons: [{ ...comparison, series: [comparisonSeries] }],
+        associations: [{ ...association, series: associatedSeries }],
+      }),
+    ).toMatchObject({ evidenceLevel: 'static_tool', evidenceRefs: [] });
+  });
+
   it('requires a comparison ID, exact series, and finding association', () => {
     for (const change of [
       { comparisonId: 'other' },

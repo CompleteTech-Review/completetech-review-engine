@@ -8,9 +8,18 @@ const scopeSchema = z.strictObject({
   headSha: sha,
 });
 const tenantIdSchema = z.string().min(1).max(256);
+const labelsSchema = z.custom<Record<string, string>>(
+  (value) =>
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(
+      ([name, label]) => name.length <= 512 && typeof label === 'string' && label.length <= 2048,
+    ),
+);
 const seriesSchema = z.strictObject({
   metricName: z.string().min(1).max(512),
-  labels: z.record(z.string().max(512), z.string().max(2048)).default({}),
+  labels: labelsSchema.default({}),
 });
 const comparisonSchema = scopeSchema
   .extend({
