@@ -1,0 +1,213 @@
+{
+  "corpusId": "pricing-scenario-corpus-v1",
+  "description": "Hand-labeled synthetic token workload replayed against two offline rate revisions.",
+  "workloadId": "synthetic-costwise-workload",
+  "provenance": { "repository": "synthetic-repository", "revision": "corpus-v1" },
+  "projections": [
+    {
+      "model": "moves-up",
+      "revision": "projection-v1",
+      "before": { "input": "0", "output": "0" },
+      "after": { "input": "3", "output": "0" }
+    },
+    {
+      "model": "moves-down",
+      "revision": "projection-v1",
+      "before": { "input": "0", "output": "0" },
+      "after": { "input": "7", "output": "0" }
+    },
+    {
+      "model": "unchanged",
+      "revision": "projection-v1",
+      "before": { "input": "0", "output": "0" },
+      "after": { "input": "11", "output": "0" }
+    },
+    {
+      "model": "fractional-currency",
+      "revision": "projection-v1",
+      "before": { "input": "0", "output": "0" },
+      "after": { "input": "1", "output": "0" }
+    },
+    {
+      "model": "large-count",
+      "revision": "projection-v1",
+      "before": { "input": "0", "output": "0" },
+      "after": { "input": "9007199254740993", "output": "0" }
+    },
+    {
+      "model": "missing-second-price",
+      "revision": "projection-v1",
+      "before": { "input": "0", "output": "0" },
+      "after": { "input": "4", "output": "0" }
+    },
+    {
+      "model": "currency-switch",
+      "revision": "projection-v1",
+      "before": { "input": "0", "output": "0" },
+      "after": { "input": "1", "output": "0" }
+    }
+  ],
+  "scenarios": [
+    {
+      "revision": "rates-v1",
+      "rates": [
+        {
+          "model": "moves-up",
+          "revision": "rates-v1",
+          "currency": "USD",
+          "tokensPerRate": "2",
+          "inputMinor": "2",
+          "outputMinor": "0"
+        },
+        {
+          "model": "moves-down",
+          "revision": "rates-v1",
+          "currency": "USD",
+          "tokensPerRate": "7",
+          "inputMinor": "7",
+          "outputMinor": "0"
+        },
+        {
+          "model": "unchanged",
+          "revision": "rates-v1",
+          "currency": "USD",
+          "tokensPerRate": "11",
+          "inputMinor": "2",
+          "outputMinor": "0"
+        },
+        {
+          "model": "fractional-currency",
+          "revision": "rates-v1",
+          "currency": "EUR",
+          "tokensPerRate": "3",
+          "inputMinor": "1",
+          "outputMinor": "0"
+        },
+        {
+          "model": "large-count",
+          "revision": "rates-v1",
+          "currency": "USD",
+          "tokensPerRate": "3",
+          "inputMinor": "1",
+          "outputMinor": "0"
+        },
+        {
+          "model": "missing-second-price",
+          "revision": "rates-v1",
+          "currency": "EUR",
+          "tokensPerRate": "1",
+          "inputMinor": "1",
+          "outputMinor": "0"
+        },
+        {
+          "model": "currency-switch",
+          "revision": "rates-v1",
+          "currency": "GBP",
+          "tokensPerRate": "1",
+          "inputMinor": "5",
+          "outputMinor": "0"
+        }
+      ],
+      "expectedTotals": [
+        {
+          "currency": "EUR",
+          "estimateCount": 2,
+          "added": { "numerator": "13", "denominator": "3" },
+          "reduced": { "numerator": "0", "denominator": "1" }
+        },
+        {
+          "currency": "GBP",
+          "estimateCount": 1,
+          "added": { "numerator": "5", "denominator": "1" },
+          "reduced": { "numerator": "0", "denominator": "1" }
+        },
+        {
+          "currency": "USD",
+          "estimateCount": 4,
+          "added": { "numerator": "3002399751580343", "denominator": "1" },
+          "reduced": { "numerator": "0", "denominator": "1" }
+        }
+      ]
+    },
+    {
+      "revision": "rates-v2",
+      "rates": [
+        {
+          "model": "moves-up",
+          "revision": "rates-v2",
+          "currency": "USD",
+          "tokensPerRate": "3",
+          "inputMinor": "6",
+          "outputMinor": "0"
+        },
+        {
+          "model": "moves-down",
+          "revision": "rates-v2",
+          "currency": "USD",
+          "tokensPerRate": "7",
+          "inputMinor": "3",
+          "outputMinor": "0"
+        },
+        {
+          "model": "unchanged",
+          "revision": "rates-v2",
+          "currency": "USD",
+          "tokensPerRate": "11",
+          "inputMinor": "2",
+          "outputMinor": "0"
+        },
+        {
+          "model": "fractional-currency",
+          "revision": "rates-v2",
+          "currency": "GBP",
+          "tokensPerRate": "5",
+          "inputMinor": "2",
+          "outputMinor": "0"
+        },
+        {
+          "model": "large-count",
+          "revision": "rates-v2",
+          "currency": "USD",
+          "tokensPerRate": "7",
+          "inputMinor": "1",
+          "outputMinor": "0"
+        },
+        {
+          "model": "currency-switch",
+          "revision": "rates-v2",
+          "currency": "JPY",
+          "tokensPerRate": "1",
+          "inputMinor": "2",
+          "outputMinor": "0"
+        }
+      ],
+      "expectedTotals": [
+        {
+          "currency": "GBP",
+          "estimateCount": 1,
+          "added": { "numerator": "2", "denominator": "5" },
+          "reduced": { "numerator": "0", "denominator": "1" }
+        },
+        {
+          "currency": "JPY",
+          "estimateCount": 1,
+          "added": { "numerator": "2", "denominator": "1" },
+          "reduced": { "numerator": "0", "denominator": "1" }
+        },
+        {
+          "currency": "USD",
+          "estimateCount": 4,
+          "added": { "numerator": "9007199254741070", "denominator": "7" },
+          "reduced": { "numerator": "0", "denominator": "1" }
+        }
+      ]
+    }
+  ],
+  "expectedDiagnosticSets": {
+    "missing-price": ["missing-price|missing-second-price|rates-v1|rates-v2"],
+    "currency-mismatch": [
+      "currency-mismatch|currency-switch|rates-v1|rates-v2",
+      "currency-mismatch|fractional-currency|rates-v1|rates-v2"
+    ]
+  }
+}
