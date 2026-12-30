@@ -6,6 +6,15 @@ caller supplies recorded receipt/configuration pairs, synthetic admission observ
 verified publication observations, an observation cutoff, and a deadline. It performs
 no collection or network access and does not change stored evaluation metrics.
 
+The input container is checked for its exact data-property shape, dense arrays, and
+safe cutoff/deadline values. Admissions and publications are independently checked
+with the canonical bounded JSON encoder; receipt rows continue through
+`groupedReceiptReport`, which owns receipt and replay validation. The container as a
+whole is deliberately not encoded as one database document: a valid batch may exceed
+the database encoder's 131072-byte single-document limit while each receipt and
+observation remains individually bounded. This is an offline aggregation contract and
+does not raise or alter any database storage limit.
+
 Each admission and publication carries the recorded run ID, case ID, corpus digest,
 configuration digest, and head digest. The function first runs the existing grouped
 receipt validator, then checks each admission against its run and retained case result.
