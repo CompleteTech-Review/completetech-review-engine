@@ -8,6 +8,15 @@ A 401 or 403 from a session or review request stops polling immediately and clea
 
 The dashboard clears its contents if the session changes or the permission snapshot expires. The detail view shows the persisted routing decision and any optional metadata supplied at recording time. It cannot run agents or change routing. The API returns only the 50 most recent reviews for each repository, without PR numbers; it cannot establish a complete organization overview or link each review to a PR view. Blocked PRs without a review and older reviews are not represented.
 
+`apps/web/test/tenant-dashboard-routing.test.tsx` renders the dashboard in jsdom
+with fake timers and mocked session and review responses. It checks two review
+heads with distinct selected and mandatory agents, risk, depth, tier assignments,
+fusion membership and justifications, ensuring each set stays under its own
+review. Subsequent refreshes cover a missing record (`routing: null`), omitted
+optional metadata, and a denied review request; the test checks that stale fields
+disappear, the missing-record message appears only for `null`, and denial clears
+the visible routing details.
+
 ## Deployment
 
 Route `GET /tenants/:tenantId/repositories/:repositoryId/reviews` to the identity service through the same HTTPS origin as the existing tenant authentication routes. Preserve the protected session cookie and disable caching. The service enforces tenant, repository, current membership and `review_read` authorization on every read.
