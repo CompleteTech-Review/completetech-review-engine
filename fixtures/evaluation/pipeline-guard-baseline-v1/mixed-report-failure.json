@@ -1,0 +1,30 @@
+{
+  "id": "mixed-report-failure",
+  "revision": "fictional-head-04",
+  "changedFiles": [
+    { "path": ".github/workflows/deploy.yml", "lines": [{ "start": 9, "end": 9 }] },
+    { "path": "Dockerfile", "lines": [{ "start": 3, "end": 3 }] }
+  ],
+  "reports": {
+    "actionlint": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.7\"}},\"results\":[{\"ruleId\":\"job-needs\",\"level\":\"error\",\"message\":{\"text\":\"Unknown job dependency\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/deploy.yml\"},\"region\":{\"startLine\":9}}}]}]}]}",
+    "zizmor": { "status": "failed" },
+    "hadolint": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"hadolint\",\"version\":\"2.12.0\"}},\"results\":[{\"ruleId\":\"DL3007\",\"level\":\"warning\",\"message\":{\"text\":\"Using latest is discouraged\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"Dockerfile\"},\"region\":{\"startLine\":8}}}]}]}]}"
+  },
+  "expected": [
+    {
+      "tool": "actionlint",
+      "rule": "job-needs",
+      "path": ".github/workflows/deploy.yml",
+      "line": 9,
+      "change": "changed_line"
+    },
+    {
+      "tool": "hadolint",
+      "rule": "DL3007",
+      "path": "Dockerfile",
+      "line": 8,
+      "change": "changed_file"
+    }
+  ],
+  "expectedFailures": [{ "tool": "zizmor", "reason": "execution_failed" }]
+}

@@ -1,0 +1,35 @@
+{
+  "id": "workflow-seeded",
+  "revision": "fictional-head-01",
+  "changedFiles": [
+    {
+      "path": ".github/workflows/release.yml",
+      "lines": [
+        { "start": 12, "end": 12 },
+        { "start": 21, "end": 21 }
+      ]
+    }
+  ],
+  "reports": {
+    "actionlint": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.7\"}},\"results\":[{\"ruleId\":\"expression-syntax\",\"level\":\"error\",\"message\":{\"text\":\"Invalid workflow expression\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/release.yml\"},\"region\":{\"startLine\":12}}}]}]}]}",
+    "zizmor": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"zizmor\",\"version\":\"1.12.1\"}},\"results\":[{\"ruleId\":\"artipacked\",\"level\":\"warning\",\"message\":{\"text\":\"Untrusted workflow input reaches a privileged command\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/release.yml\"},\"region\":{\"startLine\":21}}}]}]}]}",
+    "hadolint": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"hadolint\",\"version\":\"2.12.0\"}},\"results\":[]}] }"
+  },
+  "expected": [
+    {
+      "tool": "actionlint",
+      "rule": "expression-syntax",
+      "path": ".github/workflows/release.yml",
+      "line": 12,
+      "change": "changed_line"
+    },
+    {
+      "tool": "zizmor",
+      "rule": "artipacked",
+      "path": ".github/workflows/release.yml",
+      "line": 21,
+      "change": "changed_line"
+    }
+  ],
+  "expectedFailures": []
+}
