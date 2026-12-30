@@ -1,0 +1,7 @@
+# Offline HPA container target assessment
+
+`assessHpaContainerTargets` inspects already parsed changed `autoscaling/v2` HorizontalPodAutoscaler manifests. The caller supplies the review head and a container inventory bound to that head and one exact workload identity (`namespace`, `apiVersion`, `kind`, and `name`). The helper does not parse YAML, query a cluster, infer deployment defaults, predict scaling behavior, or authenticate that the caller's evidence is genuine.
+
+Only `ContainerResource` metrics are assessed. CPU and memory targets must use `Utilization` with a positive 32-bit integer `averageUtilization`; other metric types, including ordinary `Resource` metrics, are ignored. A named container is reported absent only when the matching workload inventory is complete. Incomplete inventory is unavailable; duplicate entries for the named container are ambiguous. A missing CPU or memory request is reported only when the exact container occurs once in complete inventory. Every observation is `model_inferred`; it is not a Kubernetes validation or runtime result.
+
+Inputs are bounded to 100 changed manifests, 1,000 inventory containers, and 1,024 characters per file path. Inventory head mismatch is rejected. Container names are matched exactly, and namespace is part of the workload identity. The helper is internal and is not wired to cluster access or default namespace behavior.
