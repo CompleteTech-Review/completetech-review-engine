@@ -44,29 +44,33 @@ export function decideDeliveryRedrive(input: RedriveInput): RedriveDecision {
 
   const unique = new Map<string, ConfirmedDeliveryAttempt>();
   for (const attempt of attempts) {
+    if (!attempt || typeof attempt !== 'object') {
+      throw new Error('Invalid attempt evidence');
+    }
+    const { attemptId, completedAt, outcome } = attempt;
     if (
-      !attempt ||
-      typeof attempt.attemptId !== 'string' ||
-      !attempt.attemptId.trim() ||
-      attempt.attemptId !== attempt.attemptId.trim() ||
-      !integer(attempt.completedAt) ||
-      attempt.completedAt > now ||
-      (attempt.outcome !== 'failed' && attempt.outcome !== 'succeeded')
+      typeof attemptId !== 'string' ||
+      !attemptId.trim() ||
+      attemptId !== attemptId.trim() ||
+      !integer(completedAt) ||
+      completedAt > now ||
+      (outcome !== 'failed' && outcome !== 'succeeded')
     ) {
       throw new Error('Invalid attempt evidence');
     }
-    const previous = unique.get(attempt.attemptId);
-    if (
-      previous &&
-      (previous.completedAt !== attempt.completedAt || previous.outcome !== attempt.outcome)
-    ) {
+    const previous = unique.get(attemptId);
+    if (previous && (previous.completedAt !== completedAt || previous.outcome !== outcome)) {
       throw new Error('Conflicting attempt evidence');
     }
-    unique.set(attempt.attemptId, attempt);
+    if (!previous) {
+      unique.set(attemptId, { attemptId, completedAt, outcome });
+    }
   }
+  const unresolved: string[] = [];
   for (const id of unresolvedRequestIds) {
     if (typeof id !== 'string' || !id.trim() || id !== id.trim())
       throw new Error('Invalid request identity');
+    unresolved.push(id);
   }
   const records = [...unique.values()];
   const failures = records.filter((attempt) => attempt.outcome === 'failed');
@@ -74,7 +78,7 @@ export function decideDeliveryRedrive(input: RedriveInput): RedriveDecision {
   const common = { app, deliveryId, failureCount, alert: failureCount >= 3 };
   if (records.some((attempt) => attempt.outcome === 'succeeded'))
     return { ...common, kind: 'succeeded' };
-  if (unresolvedRequestIds.some((id) => !unique.has(id))) return { ...common, kind: 'unresolved' };
+  if (unresolved.some((id) => !unique.has(id))) return { ...common, kind: 'unresolved' };
 
   const lastFailure = failures.reduce(
     (latest, attempt) => Math.max(latest, attempt.completedAt),

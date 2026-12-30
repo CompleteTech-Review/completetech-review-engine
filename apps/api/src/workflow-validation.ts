@@ -8,6 +8,14 @@ export interface WorkflowTenantPolicySnapshot {
   readonly requiredGateTypes: readonly string[];
   /** Maximum declared cost for a node, keyed by workflow node id, in micro-USD. */
   readonly nodeCostCeilingsMicrousd: Readonly<Record<string, number>>;
+  /** A present array, including an empty one, is a complete trusted inventory. */
+  readonly availableModelTurns?: readonly WorkflowModelTurnPin[];
+}
+
+export interface WorkflowModelTurnPin {
+  readonly provider: string;
+  readonly model: string;
+  readonly modelRevision: string;
 }
 
 export interface WorkflowPolicyReader {
@@ -31,9 +39,40 @@ function isPolicySnapshot(value: unknown, tenantId: string): value is WorkflowTe
     Array.isArray(candidate.nodeCostCeilingsMicrousd)
   )
     return false;
-  return Object.entries(candidate.nodeCostCeilingsMicrousd).every(
+  const validCeilings = Object.entries(candidate.nodeCostCeilingsMicrousd).every(
     ([id, ceiling]) => id.length > 0 && Number.isSafeInteger(ceiling) && (ceiling as number) >= 0,
   );
+  if (!validCeilings) return false;
+  if (!Object.hasOwn(candidate, 'availableModelTurns')) return true;
+  if (!Array.isArray(candidate.availableModelTurns)) return false;
+  const pins = candidate.availableModelTurns;
+  const keys = new Set<string>();
+  for (const pin of pins) {
+    if (typeof pin !== 'object' || pin === null || Array.isArray(pin)) return false;
+    const entry = pin as Record<string, unknown>;
+    if (
+      Object.keys(entry).length !== 3 ||
+      typeof entry.provider !== 'string' ||
+      typeof entry.model !== 'string' ||
+      typeof entry.modelRevision !== 'string' ||
+      !entry.provider ||
+      !entry.model ||
+      !entry.modelRevision
+    )
+      return false;
+    const key = JSON.stringify([entry.provider, entry.model, entry.modelRevision]);
+    if (keys.has(key)) return false;
+    keys.add(key);
+  }
+  return true;
+}
+
+function hasCompleteModelInventory(
+  policy: WorkflowTenantPolicySnapshot,
+): policy is WorkflowTenantPolicySnapshot & {
+  readonly availableModelTurns: readonly WorkflowModelTurnPin[];
+} {
+  return Array.isArray(policy.availableModelTurns);
 }
 
 /** This endpoint is a diagnostic, not an admission or activation decision. */
@@ -126,6 +165,30 @@ export function registerWorkflowValidation(
             });
         }
         if (result.success) {
+          if (hasCompleteModelInventory(policy)) {
+            const availablePins = new Set(
+              policy.availableModelTurns.map((pin) =>
+                JSON.stringify([pin.provider, pin.model, pin.modelRevision]),
+              ),
+            );
+            result.data.nodes.forEach((node, index) => {
+              if (
+                node.type === 'model_turn' &&
+                !availablePins.has(
+                  JSON.stringify([
+                    node.config.provider,
+                    node.config.model,
+                    node.config.modelRevision,
+                  ]),
+                )
+              )
+                errors.push({
+                  code: 'model_turn_unavailable',
+                  path: ['nodes', String(index), 'config'],
+                  message: `Model turn ${node.id} (${node.config.provider}/${node.config.model}@${node.config.modelRevision}) is not in the tenant's available pinned model inventory.`,
+                });
+            });
+          }
           const nodesById = new Map(result.data.nodes.map((node) => [node.id, node]));
           for (const publisher of result.data.nodes) {
             if (publisher.type !== 'publisher') continue;

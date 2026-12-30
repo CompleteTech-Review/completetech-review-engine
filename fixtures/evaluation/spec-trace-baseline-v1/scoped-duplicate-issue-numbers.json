@@ -1,0 +1,44 @@
+{
+  "id": "scoped-duplicate-issue-numbers",
+  "input": {
+    "scenarios": [
+      {
+        "path": "features/catalog.feature",
+        "line": 9,
+        "name": "shows the catalog",
+        "references": [
+          { "kind": "issue", "identifier": "north/shop#42" },
+          { "kind": "issue", "identifier": "north/shop#42" },
+          { "kind": "issue", "identifier": "south/shop#42" }
+        ]
+      }
+    ],
+    "linkedTargets": [
+      { "kind": "issue", "identifier": "north/shop#42" },
+      { "kind": "issue", "identifier": "south/shop#42" }
+    ],
+    "inventoryComplete": true
+  },
+  "expected": {
+    "resolved": [
+      {
+        "path": "features/catalog.feature",
+        "line": 9,
+        "scenario": "shows the catalog",
+        "kind": "issue",
+        "identifier": "north/shop#42",
+        "evidenceLevel": "model_inferred"
+      },
+      {
+        "path": "features/catalog.feature",
+        "line": 9,
+        "scenario": "shows the catalog",
+        "kind": "issue",
+        "identifier": "south/shop#42",
+        "evidenceLevel": "model_inferred"
+      }
+    ],
+    "ambiguous": [],
+    "missing": []
+  }
+}

@@ -1,0 +1,7 @@
+# TestPilot CI retry outcomes
+
+`projectTestPilotRetryOutcomes` is an internal offline adapter for caller-normalized CI attempt records. Each attempt is bound to the supplied installation, repository and head, and identifies a run, suite, test, bounded attempt number/count, attempt ID, caller-attested final attempt ID, evidence kind/source/tier/outcome and nullable finding link. Test identity is `(runId, suiteId, testId)`, so equal test labels in different suites remain independent.
+
+The adapter requires each represented test's attempt numbers to cover exactly `1..attemptCount`; every row must agree on count and final ID, and the final ID must name the last attempt. It rejects missing rows, conflicting markers, duplicate attempt numbers or IDs within one test, and scope disagreement. Input order does not select the result. Earlier attempts remain in sorted `history`; only the terminal attempt is sent to `evaluateTestPilotCi`, which continues to own evidence-level ranking and contextual coverage behavior. A passed or skipped final attempt therefore cannot inherit a prior failed attempt's promotion.
+
+This helper does not discover tests omitted entirely from caller input, authenticate the caller's final-attempt claim, change retry policy, run CI, upload evidence or publish results. Callers must establish complete inventory, trustworthy run/test identity, current scope and finding links before invoking it. It is not exported from the package barrel.

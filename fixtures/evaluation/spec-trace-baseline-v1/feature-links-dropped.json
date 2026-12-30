@@ -1,0 +1,40 @@
+{
+  "id": "feature-links-dropped",
+  "input": {
+    "scenarios": [
+      {
+        "path": "features/checkout.feature",
+        "line": 18,
+        "name": "applies the documented discount",
+        "references": [
+          { "kind": "issue", "identifier": "north/shop#42" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-7" }
+        ]
+      }
+    ],
+    "linkedTargets": [{ "kind": "issue", "identifier": "south/shop#42" }],
+    "inventoryComplete": true
+  },
+  "expected": {
+    "resolved": [],
+    "ambiguous": [],
+    "missing": [
+      {
+        "path": "features/checkout.feature",
+        "line": 18,
+        "scenario": "applies the documented discount",
+        "kind": "issue",
+        "identifier": "north/shop#42",
+        "status": "missing"
+      },
+      {
+        "path": "features/checkout.feature",
+        "line": 18,
+        "scenario": "applies the documented discount",
+        "kind": "project_requirement",
+        "identifier": "north/roadmap/REQ-7",
+        "status": "missing"
+      }
+    ]
+  }
+}

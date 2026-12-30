@@ -25,7 +25,8 @@ associations before invoking `assessPlatformScoutEvidence`.
 - **Independent test-to-finding association**: results are matched strictly by
   `(project, testId)` against verified associations. Test titles are never used
   for matching or deduplication, so two projects sharing the same test title (or
-  even the same `testId`) remain isolated.
+  even the same `testId`) remain isolated. Only associations for the requested
+  finding generate evidence, keeping the projection within the result limit.
 - **Verified test evidence only**: generic failed builds (`kind: 'build'`) and
   unverified results (`verified: false`) are ignored and counted in
   `ignoredBuildFailures` and `ignoredUnverifiedResults`. Only verified `test`

@@ -1,3 +1,5 @@
+import { evaluationDocumentDigest } from '@ctr/db';
+import { isProxy } from 'node:util/types';
 import {
   baselineCostEvidenceReport,
   type BaselineCostEvidenceInput,
@@ -8,6 +10,7 @@ import {
   type FirstReviewPresetEvidenceInput,
   type FirstReviewPresetEvidenceReport,
 } from './first-review-preset-evidence.js';
+import type { GroupedReceiptInput } from './grouped-receipt-report.js';
 
 export interface CombinedPresetMetricsInput
   extends
@@ -47,6 +50,29 @@ const groupIdentity = (group: {
     group.configuration.modelVersion,
   ]);
 
+function snapshotEvaluations(value: unknown): GroupedReceiptInput[] {
+  if (
+    !Array.isArray(value) ||
+    isProxy(value) ||
+    value.length > 10000 ||
+    Object.getOwnPropertyNames(value).length !== value.length + 1 ||
+    Object.keys(value).length !== value.length ||
+    Object.keys(value).some((key, index) => key !== String(index)) ||
+    Reflect.ownKeys(value).some((key) => typeof key !== 'string')
+  )
+    throw new Error('Invalid combined preset metrics input');
+
+  const snapshot: GroupedReceiptInput[] = [];
+  for (let index = 0; index < value.length; index++) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor || !descriptor.enumerable || !('value' in descriptor))
+      throw new Error('Invalid combined preset metrics input');
+    evaluationDocumentDigest(descriptor.value);
+    snapshot.push(JSON.parse(JSON.stringify(descriptor.value)) as GroupedReceiptInput);
+  }
+  return snapshot;
+}
+
 /**
  * Combines offline quality, actual cost, and first-review observations for each
  * exact corpus and versioned agent/preset/model group. Inputs are caller-trusted
@@ -55,16 +81,24 @@ const groupIdentity = (group: {
 export function combinedPresetMetricsReport(
   input: CombinedPresetMetricsInput,
 ): CombinedPresetMetricsReport {
-  if (!input || !Array.isArray(input.evaluations))
+  if (!input || typeof input !== 'object' || Array.isArray(input) || isProxy(input))
+    throw new Error('Invalid combined preset metrics input');
+  const evaluationsDescriptor = Object.getOwnPropertyDescriptor(input, 'evaluations');
+  if (
+    !evaluationsDescriptor ||
+    !evaluationsDescriptor.enumerable ||
+    !('value' in evaluationsDescriptor)
+  )
     throw new Error('Invalid combined preset metrics input');
 
+  const evaluations = snapshotEvaluations(evaluationsDescriptor.value);
   const cost = baselineCostEvidenceReport({
-    evaluations: input.evaluations,
+    evaluations,
     mappings: input.mappings,
     observations: input.observations,
   });
   const firstReview = firstReviewPresetEvidence({
-    receipts: input.evaluations,
+    receipts: evaluations,
     admissions: input.admissions,
     publications: input.publications,
     asOfMs: input.asOfMs,
