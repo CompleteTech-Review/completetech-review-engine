@@ -82,12 +82,6 @@ export async function recheckStaleReviewDismissals(
   }
   if (!observed || typeof observed !== 'object') return replan('uncertain_inventory');
   if (
-    validSha(observed.headSha) &&
-    observed.headSha.toLowerCase() !== binding.expectedHeadSha.toLowerCase()
-  ) {
-    return replan('head_changed');
-  }
-  if (
     observed.installationId !== binding.installationId ||
     observed.repositoryId !== binding.repositoryId ||
     observed.pullRequestNumber !== binding.pullRequestNumber ||
@@ -97,6 +91,9 @@ export async function recheckStaleReviewDismissals(
     !Array.isArray(observed.reviews)
   ) {
     return replan('uncertain_inventory');
+  }
+  if (observed.headSha.toLowerCase() !== binding.expectedHeadSha.toLowerCase()) {
+    return replan('head_changed');
   }
 
   try {

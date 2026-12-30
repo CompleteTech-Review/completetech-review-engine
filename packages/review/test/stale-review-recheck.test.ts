@@ -84,6 +84,24 @@ describe('stale review dismissal recheck', () => {
     }
   });
 
+  it('classifies a changed head as uncertain when the inventory is incomplete or misbound', async () => {
+    for (const update of [
+      { repositoryId: 99, headSha: 'c'.repeat(40) },
+      { installationId: 99, headSha: 'c'.repeat(40) },
+      { pullRequestNumber: 99, headSha: 'c'.repeat(40) },
+      { appBotId: 99, headSha: 'c'.repeat(40) },
+      { complete: false, headSha: 'c'.repeat(40) },
+      { reviews: undefined, headSha: 'c'.repeat(40) },
+      { headSha: 'not-a-sha' },
+    ]) {
+      await expect(run(async () => observation(update))).resolves.toEqual({
+        status: 'replan',
+        reason: 'uncertain_inventory',
+        reviewIds: [],
+      });
+    }
+  });
+
   it('is read-only and returns the same result on a second identical read', async () => {
     const read = vi.fn(async () => observation());
     const first = await run(read);
