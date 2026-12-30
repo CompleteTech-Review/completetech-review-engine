@@ -350,6 +350,16 @@ describe('recorded matrix replay handoff', () => {
     const receiptB1 = await runRecordedEvaluation(requestB1, db);
     const receiptC1 = await runRecordedEvaluation(requestC1, db);
 
+    // The in-memory store constructs these receipts; keep the test explicit about
+    // the receipt fields it does cover without implying the database builder ran.
+    for (const receipt of [receiptA1, receiptA2, receiptB1, receiptC1]) {
+      expect(receipt.epoch).toBeTruthy();
+      expect(receipt.replayed).toBe(false);
+      expect(receipt.evidenceDigest).toBe(
+        evaluationDocumentDigest({ outcome: receipt.outcome, results: receipt.results }),
+      );
+    }
+
     expect(storeState.begin).toHaveBeenCalledTimes(4);
     expect(storeState.finish).toHaveBeenCalledTimes(4);
     expect(storeState.capturedFinishes.map((entry) => entry.epoch)).toEqual(['1', '2', '3', '4']);

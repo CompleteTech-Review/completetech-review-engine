@@ -3,9 +3,11 @@
 `recorded-matrix-replay.test.ts` exercises the complete offline recorded evaluation
 path with synthetic mock reviews. It composes publications using snapshot-bound
 `DiffPositionContext` evidence, passes them through `runRecordedEvaluation`, and
-aggregates the resulting committed receipts with `groupedReceiptReport`. Only the
-evaluation storage boundary is replaced by an in-memory implementation; replay
-validation, scoring, receipt construction, and report aggregation remain real.
+aggregates the resulting committed receipts with `groupedReceiptReport`. The
+evaluation storage boundary is replaced by an in-memory implementation whose
+`finish()` builds the receipt in the test. Replay validation, scoring, and report
+aggregation use the real evaluation code; this test does not exercise the receipt
+builder in `packages/db/src/evaluation-store.ts`.
 
 The matrix compares a positioned inline publication with a summary-only publication
 and a positioned publication whose policy budget is zero. Assertions cover committed
