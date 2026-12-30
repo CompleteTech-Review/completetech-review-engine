@@ -132,7 +132,12 @@ function registry(initial = approved(), keyPath = credentialFile) {
 
 type Phase = 'structured' | 'stream' | 'plain';
 
-function message(content: unknown[], stopReason: string | null, outputTokens: number) {
+function message(
+  content: unknown[],
+  stopReason: string | null,
+  outputTokens: number,
+  usage: Record<string, unknown> = {},
+) {
   return {
     id: 'msg_conformance',
     type: 'message',
@@ -140,23 +145,37 @@ function message(content: unknown[], stopReason: string | null, outputTokens: nu
     model: ALIAS,
     content,
     stop_reason: stopReason,
-    usage: { input_tokens: 2, output_tokens: outputTokens },
+    usage: { input_tokens: 2, output_tokens: outputTokens, ...usage },
   };
+}
+
+function event(type: string, data: object) {
+  return `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+}
+
+function streamReply(
+  initialUsage: Record<string, unknown>,
+  deltas: readonly { stopReason: string | null; usage: Record<string, unknown> }[],
+  text = 'ok',
+) {
+  return new Response(
+    event('message_start', { message: message([], null, 0, initialUsage) }) +
+      event('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }) +
+      event('content_block_delta', { index: 0, delta: { type: 'text_delta', text } }) +
+      event('content_block_stop', { index: 0 }) +
+      deltas
+        .map(({ stopReason, usage }) =>
+          event('message_delta', { delta: { stop_reason: stopReason }, usage }),
+        )
+        .join('') +
+      event('message_stop', {}),
+    { headers: { 'content-type': 'text/event-stream' } },
+  );
 }
 
 function reply(phase: Phase, text = phase === 'structured' ? '{"verdict":"ok"}' : 'ok') {
   if (phase !== 'stream') return Response.json(message([{ type: 'text', text }], 'end_turn', 3));
-  const event = (type: string, data: object) =>
-    `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
-  return new Response(
-    event('message_start', { message: message([], null, 0) }) +
-      event('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }) +
-      event('content_block_delta', { index: 0, delta: { type: 'text_delta', text } }) +
-      event('content_block_stop', { index: 0 }) +
-      event('message_delta', { delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 3 } }) +
-      event('message_stop', {}),
-    { headers: { 'content-type': 'text/event-stream' } },
-  );
+  return streamReply({}, [{ stopReason: 'end_turn', usage: { output_tokens: 3 } }], text);
 }
 
 function vendor(
@@ -318,5 +337,150 @@ describe('Anthropic composition conformance and capability record', () => {
       receipts.map((receipt) => receipt.receiptId).sort(),
     );
     expect(receipts[0].receiptId).not.toBe(receipts[1].receiptId);
+  });
+
+  it('counts uncached, cache read and creation tokens once across structured and stream updates', async () => {
+    const requests = vendor((phase) =>
+      phase === 'structured'
+        ? Response.json(
+            message([{ type: 'text', text: '{"verdict":"ok"}' }], 'end_turn', 3, {
+              input_tokens: 2,
+              cache_read_input_tokens: 5,
+              cache_creation_input_tokens: 7,
+            }),
+          )
+        : streamReply(
+            {
+              input_tokens: 10,
+              cache_read_input_tokens: 4,
+              cache_creation_input_tokens: 0,
+            },
+            [
+              {
+                stopReason: null,
+                usage: {
+                  output_tokens: 1,
+                  input_tokens: 10,
+                  cache_read_input_tokens: 4,
+                  cache_creation_input_tokens: 6,
+                },
+              },
+              {
+                stopReason: null,
+                usage: {
+                  output_tokens: 2,
+                  cache_creation_input_tokens: 6,
+                },
+              },
+              {
+                stopReason: 'end_turn',
+                usage: {
+                  output_tokens: 3,
+                  cache_read_input_tokens: 4,
+                },
+              },
+            ],
+          ),
+    );
+    const { runtime, records } = registry();
+    const receipt = await runtime.probe(TENANT, REFERENCE);
+
+    expect(requests).toEqual(['structured', 'stream']);
+    expect(receipt.usage).toEqual({ inputTokens: 34, outputTokens: 6 });
+    expect(records).toEqual([
+      {
+        tenantId: TENANT,
+        input: {
+          ...REFERENCE,
+          id: receipt.receiptId,
+          checkedAt: receipt.checkedAt,
+          outcome: 'passed',
+          usage: { inputTokens: 34, outputTokens: 6 },
+        },
+      },
+    ]);
+  });
+
+  it('counts explicit zero cache components without double counting', async () => {
+    const requests = vendor((phase) =>
+      phase === 'structured'
+        ? Response.json(
+            message([{ type: 'text', text: '{"verdict":"ok"}' }], 'end_turn', 3, {
+              input_tokens: 2,
+              cache_read_input_tokens: 0,
+              cache_creation_input_tokens: 0,
+            }),
+          )
+        : streamReply(
+            {
+              input_tokens: 3,
+              cache_read_input_tokens: 0,
+              cache_creation_input_tokens: 0,
+            },
+            [{ stopReason: 'end_turn', usage: { output_tokens: 3 } }],
+          ),
+    );
+    const { runtime, records } = registry();
+    const receipt = await runtime.probe(TENANT, REFERENCE);
+
+    expect(requests).toEqual(['structured', 'stream']);
+    expect(receipt.usage).toEqual({ inputTokens: 5, outputTokens: 6 });
+    expect(records).toEqual([
+      {
+        tenantId: TENANT,
+        input: {
+          ...REFERENCE,
+          id: receipt.receiptId,
+          checkedAt: receipt.checkedAt,
+          outcome: 'passed',
+          usage: { inputTokens: 5, outputTokens: 6 },
+        },
+      },
+    ]);
+  });
+
+  it('records a failed probe and refuses admission when a stream cache counter decreases', async () => {
+    const requests = vendor((phase) =>
+      phase === 'structured'
+        ? Response.json(
+            message([{ type: 'text', text: '{"verdict":"ok"}' }], 'end_turn', 3, {
+              input_tokens: 2,
+              cache_read_input_tokens: 5,
+              cache_creation_input_tokens: 7,
+            }),
+          )
+        : streamReply(
+            {
+              input_tokens: 10,
+              cache_read_input_tokens: 4,
+              cache_creation_input_tokens: 2,
+            },
+            [
+              {
+                stopReason: null,
+                usage: { output_tokens: 1, cache_read_input_tokens: 5 },
+              },
+              {
+                stopReason: 'end_turn',
+                usage: { output_tokens: 3, cache_read_input_tokens: 4 },
+              },
+            ],
+          ),
+    );
+    const { runtime, records } = registry();
+    const plain = {
+      promptCompatibility: 'plain-text/v1',
+      messages: [{ role: 'user', content: 'synthetic' }],
+    } as const;
+
+    await expect(runtime.probe(TENANT, REFERENCE)).rejects.toMatchObject({
+      reason: 'invocation_failed',
+    });
+    expect(requests).toEqual(['structured', 'stream']);
+    expect(records.map(({ input }) => [input.outcome, input.usage])).toEqual([['failed', null]]);
+    await expect(runtime.invoke(TENANT, REFERENCE, plain)).rejects.toMatchObject({
+      reason: 'unhealthy',
+    });
+    expect(requests).toEqual(['structured', 'stream']);
   });
 });
