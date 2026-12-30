@@ -14,6 +14,8 @@ import { Operation } from './transport.js';
 const SCHEMA = z.object({ verdict: z.literal('ok') });
 const MAX_OUTPUT_TOKENS = 64;
 const MAX_STREAM_BYTES = 65_536;
+/** Bound iterator work independently of bytes, including empty text deltas. */
+const MAX_STREAM_EVENTS = 65_536;
 
 export interface ProviderCapabilityProbe {
   readonly profile: 'ctr-provider-text-json/v1';
@@ -163,11 +165,14 @@ async function runProbe(
     const stream = events[Symbol.asyncIterator]();
     let completed = false;
     let streamBytes = 0;
+    let streamEvents = 0;
     let streamedUsage: ProviderUsage | undefined;
     try {
       while (true) {
         const next = await operation.wait(() => stream.next());
         if (next.done) break;
+        streamEvents += 1;
+        if (streamEvents > MAX_STREAM_EVENTS) throw invalid();
         const event = next.value;
         if (completed) throw invalid();
         if (event.type === 'text_delta') {
