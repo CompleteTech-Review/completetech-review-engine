@@ -26,16 +26,38 @@ its display are tracked by #465 and #878.
 
 ## Acceptance evidence and remaining work
 
-| Criterion                                      | Evidence already on main                                                                                                                                                                     | Remaining boundary                                                                                                                                                                                                                                                              |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Deterministic and published                    | The v1 function and examples above specify the arithmetic; its unit tests cover repeatability, invalid inputs and safe-integer boundaries.                                                   | The owner must approve the preset-to-factor mapping; customer-facing publication is tracked by #878.                                                                                                                                                                            |
-| Never changed retroactively for completed runs | The calculation returns an immutable, detached v1 snapshot. Migration 0052 makes stored quote units and formula versions append-only; `ledger-schema.pg.test.ts` checks the database guards. | A frozen in-memory object and an optional run reference do not establish durable historical pricing. The quote and admission integration owners must retain the original inputs, version and result for each run and read those records rather than recalculate completed runs. |
+| Criterion                                      | Evidence already on main                                                                                                                                                                                                                                                                                                                                  | Remaining boundary                                                                                                                                                                                                                                       |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deterministic and published                    | The v1 function and examples above specify the arithmetic; its unit tests cover repeatability, invalid inputs and safe-integer boundaries.                                                                                                                                                                                                                | The owner must approve the preset-to-factor mapping; customer-facing publication is tracked by #878.                                                                                                                                                     |
+| Never changed retroactively for completed runs | The calculation returns an immutable, detached v1 snapshot. Migration 0052 makes stored quote units and formula versions append-only; migration 0074 adds nullable `additions`, `deletions`, and `preset_depth_factor` columns with all-or-none, safe-integer range, and exact `v1` arithmetic checks, plus rollback refusal when any row retains inputs. | Legacy rows remain with unknown (`NULL`) inputs and are never backfilled with invented factors. No production write or admission path currently binds every completed run to a stored quote calculation, and `POST /review-runs/quote` is not yet wired. |
 
 Future formula changes must use a new version and leave v1 semantics and historical
-records intact. The quote table does not currently store the diff counts or depth
-factor, and no production path here binds a calculation to every completed run.
-This criterion therefore remains open until the integration is implemented and
-verified, including a completed-run test across a formula or mapping change.
+records intact. Migration 0074 stores the three inputs alongside `quoted_units` and
+`formula_version` using exact `numeric` arithmetic for `'v1'` rows, leaving existing
+append-only triggers and tenant RLS policies unchanged. Because no production path
+yet writes a quote record for every completed run, this criterion remains open until
+quote and admission integration is implemented and verified against a live database.
+
+## Migration 0074 rollout limits
+
+- **Legacy rows:** Rows created before migration 0074 keep `NULL` for `additions`,
+  `deletions`, and `preset_depth_factor`. Do not invent historical depth factors.
+- **Exact `v1` agreement:** The check constraint compares
+  `(additions::numeric + deletions::numeric) * preset_depth_factor::numeric = quoted_units`
+  only when inputs are present and `formula_version = 'v1'`. Future formula versions
+  (such as `'v2'`) are not constrained by the v1 formula while still requiring
+  complete, in-range inputs if any input is supplied.
+- **Rollback:** `0074_quote_inputs.down.sql` acquires an `ACCESS EXCLUSIVE` lock,
+  checks all tenants with row security temporarily disabled, and refuses to run if
+  any row has retained inputs. Rollback succeeds only when every row has all three
+  new columns set to `NULL`.
+- **Verification and catalog baseline:** The disposable PostgreSQL test in
+  `packages/db/test/quote-inputs.pg.test.ts` and the PostgreSQL 16 catalog baseline
+  (`packages/db/test/fixtures/migration-catalog-pg16.json`) must be run and
+  regenerated in an environment with PostgreSQL 16 (CI/GitHub).
+- **Out of scope:** This migration does not define preset selection, commercial
+  pricing, or customer billing. The owner must approve preset-to-factor mappings and
+  pricing before customer-facing quotes ship.
 
 ## Quote endpoint integration status
 
