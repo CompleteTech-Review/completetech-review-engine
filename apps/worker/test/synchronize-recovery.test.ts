@@ -25,7 +25,10 @@ class TransactionalFake implements SynchronizeRecoveryStore {
   ): Promise<T> {
     const key = `${scope.tenant}/${scope.repository}/${scope.pullRequest}`;
     const before: Stored = this.rows.get(key) ?? { intents: new Map() };
-    const staged: Stored = { state: before.state, intents: new Map(before.intents) };
+    const staged: Stored = {
+      ...(before.state ? { state: before.state } : {}),
+      intents: new Map(before.intents),
+    };
     const result = operation({
       getState: () => staged.state && structuredClone(staged.state),
       putState: (state) => {
@@ -72,6 +75,12 @@ const observation = (pullRequest: number, order: number, head: string) => ({
 });
 
 describe('synchronize recovery coordinator', () => {
+  it('keeps state absent until a synchronize observation is stored', async () => {
+    const store = new TransactionalFake();
+    await store.transact(scope(1), () => undefined);
+    expect(await store.listStates()).toEqual([]);
+  });
+
   it('recovers the original pending deadline and preserves released watermarks', async () => {
     const store = new TransactionalFake();
     const first = new SynchronizeRecoveryCoordinator(store);
