@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assessAccessFirstPlaywrightJunit } from '../src/accessfirst-playwright-junit.js';
+import { assessAccessFirstPlaywrightJunit } from '../src/index.js';
 
 const scope = { installationId: 1, repositoryId: 2, headSha: 'a'.repeat(40) };
 const finding = {

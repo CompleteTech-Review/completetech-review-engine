@@ -238,6 +238,7 @@ export {
 } from './journey-wise.js';
 
 export { assessInfraSentryCi } from './infra-sentry-ci.js';
+export { assessAccessFirstPlaywrightJunit } from './accessfirst-playwright-junit.js';
 
 export {
   PLATFORM_SCOUT_FINDING_TYPES,
