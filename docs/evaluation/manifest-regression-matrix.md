@@ -24,7 +24,8 @@ retained case evidence, the evidence digest, completed totals and run identity
 consistency, including when callers have recomputed the matrix's outer receipt
 bindings. Validation is bounded: the matrix accepts at most 1,000 changed keys,
 so its two receipts per key stay below the grouped report's 10,000-input limit.
-Exact reuse of an identical run is allowed; conflicting reuse fails. Reordering
+Each pair needs distinct run IDs; a pair that reuses one run ID is
+`missing_evidence`, and conflicting reuse fails. Reordering
 cases does not change the evidence check because case results are canonicalized
 by case ID.
 

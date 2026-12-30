@@ -326,7 +326,7 @@ describe('manifest regression matrix', () => {
     ).toBe('failed');
   });
 
-  it('rejects conflicting run reuse while allowing identical evidence shared by a pair', () => {
+  it('rejects conflicting reuse and identical shared runs within a pair', () => {
     const input = setup();
     const reused = input.evaluations.map((pair, index) =>
       index
@@ -365,7 +365,9 @@ describe('manifest regression matrix', () => {
       ],
       policy,
     };
-    expect(evaluateManifestRegressionMatrix(shared).status).toBe('passed');
+    const result = evaluateManifestRegressionMatrix(shared);
+    expect(result.status).toBe('failed');
+    expect(result.entries[0]?.status).toBe('missing_evidence');
   });
 
   it('accepts reordered valid cases after recomputing their evidence binding', () => {

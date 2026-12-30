@@ -1,0 +1,31 @@
+{
+  "id": "clean-head",
+  "head": "clean",
+  "input": {
+    "observations": [
+      {
+        "name": "willow-io",
+        "version": "1.2.0",
+        "expression": "MIT OR Apache-2.0 AND BSD-3-Clause"
+      },
+      {
+        "name": "willow-io",
+        "version": "2.0.0",
+        "expression": "(MIT OR Apache-2.0) AND BSD-3-Clause"
+      },
+      {
+        "name": "ash-crypto",
+        "version": "5.1.0",
+        "expression": "GPL-2.0-only WITH Classpath-exception-2.0"
+      }
+    ],
+    "knownLicenses": ["MIT", "Apache-2.0", "BSD-3-Clause", "GPL-2.0-only"],
+    "knownExceptions": ["Classpath-exception-2.0"],
+    "provenance": {
+      "origin": "caller_claimed",
+      "tool": "fictional-lockfile-reader",
+      "version": "2.0"
+    }
+  },
+  "expected": []
+}
