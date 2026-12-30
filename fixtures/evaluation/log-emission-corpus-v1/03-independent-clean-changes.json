@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "independent-clean-changes",
+  "before": {
+    "complete": true,
+    "contract": {
+      "version": "signal-log-contract-1.0.0",
+      "events": [
+        {
+          "name": "request",
+          "fields": [{ "name": "status", "type": "string", "required": true, "nullable": false }]
+        }
+      ]
+    }
+  },
+  "after": {
+    "complete": true,
+    "contract": {
+      "version": "signal-log-contract-2.0.0",
+      "events": [
+        {
+          "name": "request",
+          "fields": [
+            { "name": "status", "type": "number", "required": true, "nullable": false },
+            { "name": "traceId", "type": "string", "required": false, "nullable": true }
+          ]
+        }
+      ]
+    }
+  },
+  "events": [
+    {
+      "type": "request",
+      "location": { "path": "src/health.ts", "line": 7 },
+      "fields": [{ "name": "status", "value": { "kind": "known", "value": 200 } }]
+    },
+    {
+      "type": "request",
+      "location": { "path": "src/health.ts", "line": 19 },
+      "fields": [
+        { "name": "status", "value": { "kind": "known", "value": 503 } },
+        { "name": "traceId", "value": { "kind": "known", "value": "clean-synthetic" } }
+      ]
+    }
+  ],
+  "expected": { "newFailures": [], "persistentFailures": [], "inconclusive": [] }
+}

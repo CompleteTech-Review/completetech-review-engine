@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "partial-inventory",
+  "before": {
+    "complete": true,
+    "contract": {
+      "version": "signal-log-contract-1.0.0",
+      "events": [
+        {
+          "name": "request",
+          "fields": [{ "name": "status", "type": "string", "required": true, "nullable": false }]
+        }
+      ]
+    }
+  },
+  "after": {
+    "complete": false,
+    "contract": {
+      "version": "signal-log-contract-2.0.0",
+      "events": [
+        {
+          "name": "request",
+          "fields": [{ "name": "status", "type": "number", "required": true, "nullable": false }]
+        }
+      ]
+    }
+  },
+  "events": [
+    {
+      "type": "request",
+      "location": { "path": "src/worker.ts", "line": 33 },
+      "fields": [{ "name": "status", "value": { "kind": "unknown" } }]
+    }
+  ],
+  "expected": {
+    "newFailures": [],
+    "persistentFailures": [],
+    "inconclusive": [
+      {
+        "code": "unknown-value",
+        "event": "request",
+        "field": "status",
+        "location": { "path": "src/worker.ts", "line": 33 }
+      }
+    ]
+  }
+}
