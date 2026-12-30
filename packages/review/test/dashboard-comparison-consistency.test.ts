@@ -93,6 +93,79 @@ describe('SignalWatch Grafana dashboard panel evidence', () => {
     ).toBe('static_tool');
   });
 
+  it('rejects reused references with conflicting attestations in either record order', () => {
+    for (const change of [
+      { origin: 'action' as const },
+      { source: 'test' as const, evidenceLevel: 'test_reproduced' as const },
+      { outcome: 'passed' as const },
+      { evidenceLevel: 'test_reproduced' as const },
+    ]) {
+      const conflicting = { ...observation, ...change };
+      for (const observations of [
+        [observation, conflicting],
+        [conflicting, observation],
+      ]) {
+        expect(() => assessSignalWatchDashboardPanels({ ...input, observations })).toThrow(
+          /conflicting evidence reference/,
+        );
+      }
+    }
+    expect(
+      assessSignalWatchDashboardPanels({
+        ...input,
+        observations: [observation, { ...observation }],
+      }).evidenceRefs,
+    ).toEqual([observation.evidenceRef]);
+  });
+
+  it('orders finding and observation windows by full instant, including offsets and fractions', () => {
+    const validWindow = {
+      from: '2026-12-01T01:00:00.000001+01:00',
+      to: '2026-12-01T00:00:00.000002Z',
+    };
+    expect(
+      assessSignalWatchDashboardPanels({
+        ...input,
+        finding: { ...finding, comparisonWindow: validWindow },
+        observations: [{ ...observation, comparisonWindow: validWindow }],
+      }).evidenceLevel,
+    ).toBe('runtime_verified');
+
+    for (const invalidWindow of [
+      { from: '2026-12-02T00:00:00.000001Z', to: '2026-12-02T00:00:00Z' },
+      { from: '2026-12-01T00:00:00Z', to: '2026-12-01T00:00:00+01:00' },
+    ]) {
+      expect(() =>
+        assessSignalWatchDashboardPanels({
+          ...input,
+          finding: { ...finding, comparisonWindow: invalidWindow },
+        }),
+      ).toThrow();
+      expect(() =>
+        assessSignalWatchDashboardPanels({
+          ...input,
+          observations: [{ ...observation, comparisonWindow: invalidWindow }],
+        }),
+      ).toThrow();
+    }
+  });
+
+  it('allows distinct query references and keeps display deltas irrelevant', () => {
+    const otherQuery = { ...observation, queryRef: 'B', evidenceRef: 'grafana-snapshot-43' };
+    const result = assessSignalWatchDashboardPanels({
+      ...input,
+      observations: [observation, otherQuery],
+    });
+    expect(result.evidenceLevel).toBe('runtime_verified');
+    expect(result.evidenceRefs).toEqual(['grafana-snapshot-42']);
+    expect(
+      assessSignalWatchDashboardPanels({
+        ...input,
+        observations: [{ ...observation, panelName: 'Renamed', deltas: { p95Ms: -999 } }],
+      }).evidenceLevel,
+    ).toBe('runtime_verified');
+  });
+
   it('uses the trusted tenant and rejects observations from another tenant', () => {
     expect(() =>
       assessSignalWatchDashboardPanels({
