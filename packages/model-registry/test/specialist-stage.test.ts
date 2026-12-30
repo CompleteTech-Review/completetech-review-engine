@@ -475,7 +475,7 @@ describe('opt-in specialist stage', () => {
       JSON.stringify({ findings: [finding, { ...finding, id: '2', confidence: 'uncertain' }] }),
     ];
     for (const [index, text] of invalidResponses.entries()) {
-      const rawText = `synthetic-invalid-response-${index}:${text}`;
+      const rawText = text;
       respond.mockImplementationOnce(() => ({
         outcome: 'success',
         text: rawText,
