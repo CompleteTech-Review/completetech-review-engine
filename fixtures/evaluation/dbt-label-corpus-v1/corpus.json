@@ -1,0 +1,251 @@
+{
+  "version": "1.0.0",
+  "target": "projectDbtClassificationCoverage",
+  "notes": "Fictional normalized dbt records and independently authored label expectations. No SQL, warehouse, or production data.",
+  "cases": [
+    {
+      "id": "direct-inheritance",
+      "input": {
+        "inventoryId": "eval.direct",
+        "nodes": [
+          {
+            "unique_id": "model.eval.direct",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.eval.orders"] }
+          }
+        ],
+        "sources": [{ "unique_id": "source.eval.orders" }],
+        "changedModelIds": ["model.eval.direct"],
+        "requiredLabelsBySource": [
+          {
+            "inventoryId": "eval.direct",
+            "sourceId": "source.eval.orders",
+            "labels": ["confidential"]
+          }
+        ],
+        "observedLabelsByModel": [
+          { "inventoryId": "eval.direct", "modelId": "model.eval.direct", "labels": [] }
+        ]
+      },
+      "expected": {
+        "missingLabels": [
+          {
+            "modelId": "model.eval.direct",
+            "label": "confidential",
+            "sourceIds": ["source.eval.orders"]
+          }
+        ],
+        "uncertainModelIds": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "shared-upstream-source",
+      "input": {
+        "inventoryId": "eval.shared",
+        "nodes": [
+          {
+            "unique_id": "model.eval.left",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["model.eval.staging"] }
+          },
+          {
+            "unique_id": "model.eval.right",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["model.eval.staging"] }
+          },
+          {
+            "unique_id": "model.eval.staging",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.eval.events"] }
+          }
+        ],
+        "sources": [{ "unique_id": "source.eval.events" }],
+        "changedModelIds": ["model.eval.left", "model.eval.right"],
+        "requiredLabelsBySource": [
+          { "inventoryId": "eval.shared", "sourceId": "source.eval.events", "labels": ["internal"] }
+        ],
+        "observedLabelsByModel": [
+          { "inventoryId": "eval.shared", "modelId": "model.eval.left", "labels": [] },
+          { "inventoryId": "eval.shared", "modelId": "model.eval.right", "labels": [] }
+        ]
+      },
+      "expected": {
+        "missingLabels": [
+          {
+            "modelId": "model.eval.left",
+            "label": "internal",
+            "sourceIds": ["source.eval.events"]
+          },
+          {
+            "modelId": "model.eval.right",
+            "label": "internal",
+            "sourceIds": ["source.eval.events"]
+          }
+        ],
+        "uncertainModelIds": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "diamond",
+      "input": {
+        "inventoryId": "eval.diamond",
+        "nodes": [
+          {
+            "unique_id": "model.eval.tip",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["model.eval.branch_a", "model.eval.branch_b"] }
+          },
+          {
+            "unique_id": "model.eval.branch_a",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["model.eval.join"] }
+          },
+          {
+            "unique_id": "model.eval.branch_b",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["model.eval.join"] }
+          },
+          {
+            "unique_id": "model.eval.join",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.eval.alpha", "source.eval.beta"] }
+          }
+        ],
+        "sources": [{ "unique_id": "source.eval.alpha" }, { "unique_id": "source.eval.beta" }],
+        "changedModelIds": ["model.eval.tip"],
+        "requiredLabelsBySource": [
+          {
+            "inventoryId": "eval.diamond",
+            "sourceId": "source.eval.alpha",
+            "labels": ["regulated"]
+          },
+          { "inventoryId": "eval.diamond", "sourceId": "source.eval.beta", "labels": ["sensitive"] }
+        ],
+        "observedLabelsByModel": [
+          { "inventoryId": "eval.diamond", "modelId": "model.eval.tip", "labels": [] }
+        ]
+      },
+      "expected": {
+        "missingLabels": [
+          { "modelId": "model.eval.tip", "label": "regulated", "sourceIds": ["source.eval.alpha"] },
+          { "modelId": "model.eval.tip", "label": "sensitive", "sourceIds": ["source.eval.beta"] }
+        ],
+        "uncertainModelIds": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "same-label-two-sources",
+      "input": {
+        "inventoryId": "eval.same",
+        "nodes": [
+          {
+            "unique_id": "model.eval.combined",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.eval.first", "source.eval.second"] }
+          }
+        ],
+        "sources": [{ "unique_id": "source.eval.first" }, { "unique_id": "source.eval.second" }],
+        "changedModelIds": ["model.eval.combined"],
+        "requiredLabelsBySource": [
+          { "inventoryId": "eval.same", "sourceId": "source.eval.first", "labels": ["restricted"] },
+          { "inventoryId": "eval.same", "sourceId": "source.eval.second", "labels": ["restricted"] }
+        ],
+        "observedLabelsByModel": [
+          { "inventoryId": "eval.same", "modelId": "model.eval.combined", "labels": [] }
+        ]
+      },
+      "expected": {
+        "missingLabels": [
+          {
+            "modelId": "model.eval.combined",
+            "label": "restricted",
+            "sourceIds": ["source.eval.first", "source.eval.second"]
+          }
+        ],
+        "uncertainModelIds": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "missing-metadata-and-unresolved-dependency",
+      "input": {
+        "inventoryId": "eval.uncertain",
+        "nodes": [
+          {
+            "unique_id": "model.eval.no_metadata",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.eval.known"] }
+          },
+          {
+            "unique_id": "model.eval.unresolved",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.eval.absent"] }
+          }
+        ],
+        "sources": [{ "unique_id": "source.eval.known" }],
+        "changedModelIds": ["model.eval.no_metadata", "model.eval.unresolved"],
+        "requiredLabelsBySource": [
+          {
+            "inventoryId": "eval.uncertain",
+            "sourceId": "source.eval.known",
+            "labels": ["private"]
+          }
+        ],
+        "observedLabelsByModel": [
+          { "inventoryId": "eval.uncertain", "modelId": "model.eval.unresolved", "labels": [] }
+        ]
+      },
+      "expected": {
+        "missingLabels": [
+          {
+            "modelId": "model.eval.no_metadata",
+            "label": "private",
+            "sourceIds": ["source.eval.known"]
+          }
+        ],
+        "uncertainModelIds": ["model.eval.no_metadata", "model.eval.unresolved"],
+        "diagnostics": [
+          { "code": "unknown-model-metadata", "model_id": "model.eval.no_metadata" },
+          {
+            "code": "unresolved-node",
+            "model_id": "model.eval.unresolved",
+            "node_id": "source.eval.absent"
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-head",
+      "input": {
+        "inventoryId": "eval.corrected",
+        "nodes": [
+          {
+            "unique_id": "model.eval.corrected",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.eval.current"] }
+          }
+        ],
+        "sources": [{ "unique_id": "source.eval.current" }],
+        "changedModelIds": ["model.eval.corrected"],
+        "requiredLabelsBySource": [
+          {
+            "inventoryId": "eval.corrected",
+            "sourceId": "source.eval.current",
+            "labels": ["customer_data"]
+          }
+        ],
+        "observedLabelsByModel": [
+          {
+            "inventoryId": "eval.corrected",
+            "modelId": "model.eval.corrected",
+            "labels": ["customer_data"]
+          }
+        ]
+      },
+      "expected": { "missingLabels": [], "uncertainModelIds": [], "diagnostics": [] }
+    }
+  ]
+}
