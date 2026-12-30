@@ -242,6 +242,7 @@ export {
 } from './admitted-capture-reader.js';
 
 export { reviewRunProcessingKey, type ReviewRunProcessingIdentity } from './processing-keys.js';
+export { recoverOpenPullRequestHead } from './open-pr-head-recovery.js';
 export {
   billingChannelForProvider,
   createPaymentEventStore,
