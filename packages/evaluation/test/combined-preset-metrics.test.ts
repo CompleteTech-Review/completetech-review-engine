@@ -104,6 +104,75 @@ const publication = (a: ReturnType<typeof admission>) => ({
 });
 
 describe('combined preset metrics', () => {
+  it('keeps missing admissions with the exact versioned group across replay and input reordering', () => {
+    const secondVersion = { ...config, presetVersion: '2' };
+    const replay = { ...receipt(10, [result('awaiting'), result('missing')]), replayed: true };
+    const second = receipt(11, [result('version-two')], secondVersion);
+    const incomplete = receipt(12, [result('incomplete')]);
+    const failed = {
+      ...incomplete,
+      outcome: { status: 'failed' as const, metrics: null },
+    };
+    failed.evidenceDigest = evaluationDocumentDigest({
+      outcome: failed.outcome,
+      results: failed.results,
+    });
+    const awaitingAdmission = admission(replay, replay.results[0]!);
+    const secondAdmission = admission(second, second.results[0]!);
+    const base = {
+      evaluations: [entry(replay), entry(second, secondVersion), entry(failed)],
+      mappings: [
+        mapping(replay, 'awaiting'),
+        mapping(replay, 'missing'),
+        mapping(second, 'version-two'),
+      ],
+      observations: [observation(replay, 'awaiting', 0), observation(second, 'version-two', 0)],
+      admissions: [awaitingAdmission, secondAdmission],
+      publications: [],
+      asOfMs: 500,
+      deadlineMs: 100,
+    };
+    const report = combinedPresetMetricsReport(base);
+    const reordered = combinedPresetMetricsReport({
+      ...base,
+      evaluations: [...base.evaluations].reverse(),
+      mappings: [...base.mappings].reverse(),
+      observations: [...base.observations].reverse(),
+      admissions: [...base.admissions].reverse(),
+    });
+
+    expect(reordered).toEqual(report);
+    expect(report.groups).toHaveLength(2);
+    expect(report.groups[0]).toMatchObject({
+      configuration: { presetVersion: '1' },
+      missingAdmissionCount: 1,
+      completedRuns: 1,
+      completedCases: 2,
+      incompleteRuns: [{ runId: failed.runId, status: 'failed' }],
+      metrics: {
+        truePositives: 2,
+        falsePositives: 0,
+        falseNegatives: 0,
+        precision: 1,
+        recall: 1,
+        inlineCommentsPerPr: 1,
+      },
+      costCoverage: { completedCases: 2, mappedCases: 2, observedCases: 1, complete: false },
+      costPerPr: null,
+      costPerPrStatus: 'not_measured',
+      firstReview: { sampleCount: 1, pending: 1, failed: 0, late: 1, durationsMs: [] },
+    });
+    expect(report.groups[1]).toMatchObject({
+      configuration: { presetVersion: '2' },
+      missingAdmissionCount: 0,
+      completedCases: 1,
+      metrics: { truePositives: 1, falsePositives: 0, falseNegatives: 0, precision: 1, recall: 1 },
+      costPerPr: { totalActualMicros: 0 },
+      costPerPrStatus: 'measured',
+      firstReview: { sampleCount: 1, pending: 1, durationsMs: [] },
+    });
+  });
+
   it('joins quality, actual cost, incomplete runs, and first-review breakdown by full versioned identity independent of input order', () => {
     const secondVersion = { ...config, presetVersion: '2' };
     const a = receipt(1, [result('same')]);

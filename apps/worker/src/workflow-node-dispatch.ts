@@ -101,12 +101,20 @@ export async function dispatchWorkflowNode(
         status: 'completed' | 'failed' | 'missing' | 'skipped';
       }[] = [];
       for (const mapping of finish.specialistOutputs) {
+        const predecessor = graph.nodes.find((candidate) => candidate.id === mapping.nodeId);
         if (
           !node.dependsOn.includes(mapping.nodeId) ||
+          !predecessor ||
           mappedNodes.has(mapping.nodeId) ||
           mappedAgents.has(mapping.agentId)
         ) {
           throw new Error('Invalid specialist output mapping');
+        }
+        if (
+          predecessor.type === 'specialist_agent' &&
+          predecessor.config.agent !== mapping.agentId
+        ) {
+          throw new Error('Specialist mapping conflicts with predecessor configuration');
         }
         const isRequired = required.has(mapping.agentId);
         if (mapping.required !== undefined && mapping.required !== isRequired) {

@@ -7,6 +7,9 @@ import {
   type PipelineRunScope,
 } from './pipeline-run-history.js';
 
+/** Maximum reader calls, including the initial page. */
+export const PIPELINE_RUN_HISTORY_MAX_PAGES = 100;
+
 /** One caller-normalized page. `complete` explicitly confirms the terminal page. */
 export interface PipelineRunHistoryPage {
   readonly scope: PipelineRunScope;
@@ -24,32 +27,59 @@ export interface PipelineRunHistoryPagesRequest {
 function snapshotPage(
   page: PipelineRunHistoryPage,
   requestedScope: PipelineRunScope,
+  remainingRecords: number,
 ): { records: PipelineRunHistoryRecord[]; nextCursor: string | null; complete: boolean } {
   if (!page || typeof page !== 'object' || Array.isArray(page)) {
     throw new PipelineRunHistoryError('invalid_input');
   }
+  const pageScope = page.scope;
   if (
-    !page.scope ||
-    page.scope.repositoryId !== requestedScope.repositoryId ||
-    page.scope.headSha !== requestedScope.headSha
+    !pageScope ||
+    typeof pageScope !== 'object' ||
+    Array.isArray(pageScope) ||
+    pageScope.repositoryId !== requestedScope.repositoryId ||
+    pageScope.headSha !== requestedScope.headSha
   ) {
     throw new PipelineRunHistoryError('invalid_scope');
   }
+  const pageRecords = page.records;
+  const nextCursor = page.nextCursor;
+  const complete = page.complete;
   if (
-    !Array.isArray(page.records) ||
-    (page.nextCursor !== null &&
-      (typeof page.nextCursor !== 'string' || page.nextCursor.length === 0)) ||
-    typeof page.complete !== 'boolean'
+    !Array.isArray(pageRecords) ||
+    (nextCursor !== null && (typeof nextCursor !== 'string' || nextCursor.length === 0)) ||
+    typeof complete !== 'boolean'
   ) {
     throw new PipelineRunHistoryError('invalid_input');
+  }
+  if (pageRecords.length > remainingRecords) {
+    throw new PipelineRunHistoryError('size_limit');
   }
 
   // Copy both the array and each normalized record before another reader call can reuse them.
   return {
-    records: page.records.map((record) => ({ ...record })),
-    nextCursor: page.nextCursor,
-    complete: page.complete,
+    records: pageRecords.map((record) => ({ ...record })),
+    nextCursor,
+    complete,
   };
+}
+
+function captureScope(value: unknown): PipelineRunScope {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new PipelineRunHistoryError('invalid_scope');
+  }
+  const candidate = value as Record<string, unknown>;
+  return Object.freeze({
+    repositoryId: candidate.repositoryId as number,
+    headSha: candidate.headSha as string,
+  });
+}
+
+function captureWorkflowIds(value: unknown): readonly string[] {
+  if (!Array.isArray(value)) {
+    throw new PipelineRunHistoryError('invalid_input');
+  }
+  return Object.freeze([...value]);
 }
 
 /**
@@ -60,27 +90,34 @@ function snapshotPage(
 export async function readPipelineRunHistoryPages(
   request: PipelineRunHistoryPagesRequest,
 ): Promise<PipelineRunHistoryProjection> {
-  if (!request || typeof request !== 'object' || typeof request.readPage !== 'function') {
+  if (!request || typeof request !== 'object' || Array.isArray(request)) {
     throw new PipelineRunHistoryError('invalid_input');
   }
+  const readPage = request.readPage;
+  if (typeof readPage !== 'function') {
+    throw new PipelineRunHistoryError('invalid_input');
+  }
+  const scope = captureScope(request.scope);
+  const workflowIds = captureWorkflowIds(request.workflowIds);
 
   const records: PipelineRunHistoryRecord[] = [];
   const seenCursors = new Set<string>();
   let cursor: string | null = null;
   let complete = false;
 
-  while (true) {
+  for (let pagesRead = 0; pagesRead < PIPELINE_RUN_HISTORY_MAX_PAGES; pagesRead += 1) {
     let rawPage: PipelineRunHistoryPage;
     try {
-      rawPage = await request.readPage(cursor);
+      rawPage = await readPage.call(request, cursor);
     } catch {
       break;
     }
 
-    const snapshot = snapshotPage(rawPage, request.scope);
-    if (records.length + snapshot.records.length > PIPELINE_RUN_HISTORY_MAX_RECORDS) {
-      throw new PipelineRunHistoryError('size_limit');
-    }
+    const snapshot = snapshotPage(
+      rawPage,
+      scope,
+      PIPELINE_RUN_HISTORY_MAX_RECORDS - records.length,
+    );
     records.push(...snapshot.records);
 
     if (snapshot.complete) {
@@ -95,8 +132,8 @@ export async function readPipelineRunHistoryPages(
   }
 
   return projectPipelineRunHistory({
-    scope: request.scope,
-    workflowIds: request.workflowIds,
+    scope,
+    workflowIds,
     records,
     truncated: !complete,
   });
