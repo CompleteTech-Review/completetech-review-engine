@@ -31,6 +31,7 @@ import { cleanOwnedProcessExit, watchOwnedProcess } from './owned-process-lifecy
 import { queueDiagnostic, sendQueueDiagnostic } from './queue-diagnostics.mjs';
 import { qualifyTransportFaults } from './review-transport-faults.mjs';
 import { createQueueMockExecutionCredential } from './queue-mock-execution-role.mjs';
+import { assertStoredPublication } from './assert-stored-publication.mjs';
 
 // Use the SDK owned by the queue package, rather than relying on an undeclared
 // transitive root installation in the worker workspace.
@@ -700,7 +701,7 @@ function historyText(value) {
   return output.join('\n');
 }
 
-async function completed(client, handedOff, expectedTenantId) {
+async function completed(client, handedOff, expectedTenantId, expectedIdentity) {
   const handle = client.workflow.getHandle(handedOff.workflowId, handedOff.temporalRunId);
   const deadline = Date.now() + 45000;
   let evidence;
@@ -716,6 +717,7 @@ async function completed(client, handedOff, expectedTenantId) {
     await delay(100, undefined, { signal: stop.signal });
   }
   assert.ok(evidence, 'Actual worker did not persist a receipt');
+  if (expectedIdentity) assertStoredPublication(evidence, expectedIdentity);
   assert.ok(evidence.input_document.files.some((file) => file.content.includes(sourceCanary)));
   const result = await connection.withDeadline(Date.now() + 10000, () =>
     connection.withAbortSignal(stop.signal, () => handle.result()),
@@ -744,6 +746,7 @@ async function completed(client, handedOff, expectedTenantId) {
   assert.equal(input.tenantId, expectedTenantId);
   assert.equal(input.persistedRunId, handedOff.runId);
   assert.equal(input.agentTaskQueue, topology.agentQueue);
+  if (expectedIdentity) assert.equal(input.headSha, expectedIdentity.headSha);
   const text = historyText(history);
   assert.ok(!text.includes(sourceCanary));
   assert.ok(!text.includes(token));
@@ -998,13 +1001,25 @@ try {
       handoffs: 0,
       evidence: 0,
     });
-    const readyDelivery = { deliveryId: randomUUID(), action: 'ready_for_review' };
-    firstReference = await produceReference(firstBinding, apiAddress, webhookSecret, readyDelivery);
+    const openedDelivery = { deliveryId: randomUUID(), action: 'opened' };
+    firstReference = await produceReference(
+      firstBinding,
+      apiAddress,
+      webhookSecret,
+      openedDelivery,
+    );
     first = await consumer.pollOnce(stop.signal);
     assert.equal(first.kind, 'handed_off');
     assert.equal(first.replayed, false);
     assert.equal((await store.find(firstReference.id)).state, 'started');
-    const firstEvidence = await completed(client, first, firstBinding.tenantId);
+    const expectedIdentity = {
+      tenantId: firstBinding.tenantId,
+      repository: `${firstBinding.owner}/${firstBinding.repo}`,
+      pullRequestNumber: 7,
+      runId: first.runId,
+      headSha,
+    };
+    const firstEvidence = await completed(client, first, firstBinding.tenantId, expectedIdentity);
     assert.ok(acquisitionRequests >= 8);
     const oneReview = { deliveries: 2, outbox: 2, runs: 1, handoffs: 1, evidence: 1 };
     assert.deepEqual(await reviewCounts(), oneReview);
@@ -1014,7 +1029,7 @@ try {
       firstBinding,
       apiAddress,
       webhookSecret,
-      readyDelivery,
+      openedDelivery,
     );
     assert.deepEqual(httpReplay, firstReference);
     assert.deepEqual(await reviewCounts(), oneReview);
@@ -1032,7 +1047,7 @@ try {
     assert.equal(replay.replayed, true);
     assert.equal(acquisitionRequests, readsBeforeReplay);
     assert.equal(
-      (await completed(client, replay, firstBinding.tenantId)).evidence_digest,
+      (await completed(client, replay, firstBinding.tenantId, expectedIdentity)).evidence_digest,
       firstEvidence.evidence_digest,
     );
     assert.equal(replay.runId, first.runId);
