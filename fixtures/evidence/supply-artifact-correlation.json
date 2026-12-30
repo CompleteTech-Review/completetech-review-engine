@@ -1,0 +1,91 @@
+{
+  "scope": {
+    "installationId": 41,
+    "repositoryId": 902,
+    "repository": "example/supplyshield",
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "artifacts": [
+    {
+      "name": "service-api",
+      "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "findingId": "finding-api"
+    },
+    {
+      "name": "service-worker",
+      "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "findingId": "finding-worker"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "matching-api-image-control",
+      "findingId": "finding-api",
+      "complete": true,
+      "observations": [
+        {
+          "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "repository": "example/supplyshield",
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "findingId": "finding-api",
+          "kind": "built-image-scan",
+          "source": "test",
+          "outcome": "reproduced"
+        }
+      ],
+      "expectedLevel": "test_reproduced"
+    },
+    {
+      "id": "matching-worker-image-at-same-head-control",
+      "findingId": "finding-worker",
+      "complete": true,
+      "observations": [
+        {
+          "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "repository": "example/supplyshield",
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "findingId": "finding-worker",
+          "kind": "cosign-verification",
+          "source": "test",
+          "outcome": "reproduced"
+        }
+      ],
+      "expectedLevel": "test_reproduced"
+    },
+    {
+      "id": "stale-attestation-cannot-establish-absence",
+      "findingId": "finding-api",
+      "complete": true,
+      "observations": [
+        {
+          "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "repository": "example/supplyshield",
+          "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "findingId": "finding-api",
+          "kind": "cosign-verification",
+          "source": "test",
+          "outcome": "not_reproduced"
+        }
+      ],
+      "expectedLevel": "static_tool",
+      "expectedAvailability": "unknown"
+    },
+    {
+      "id": "other-image-scan-does-not-raise-api-finding",
+      "findingId": "finding-api",
+      "complete": true,
+      "observations": [
+        {
+          "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "repository": "example/supplyshield",
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "findingId": "finding-worker",
+          "kind": "built-image-scan",
+          "source": "runtime",
+          "outcome": "reproduced"
+        }
+      ],
+      "expectedLevel": "static_tool"
+    }
+  ]
+}

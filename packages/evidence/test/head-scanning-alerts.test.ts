@@ -115,7 +115,7 @@ describe('head scanning alerts', () => {
     ).rejects.toThrow();
   });
   it('distinguishes empty complete, repeated cursor and bounded incomplete pagination', async () => {
-    expect(await run([page([])]).result).toEqual({ status: 'complete', alerts: [] });
+    expect(await run([page([])]).result).toEqual({ status: 'complete', scope, alerts: [] });
     expect(await run([page([alert], 'a'), page([alert], 'a')]).result).toEqual({
       status: 'incomplete',
     });

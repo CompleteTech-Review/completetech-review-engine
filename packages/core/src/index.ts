@@ -438,6 +438,13 @@ export {
 
 export { evaluateSpecialistFusion, type SpecialistFusionResult } from './specialist-eligibility.js';
 
+export {
+  allocateFusionCalls,
+  type AllocationManifest,
+  type FusionCallAllocation,
+} from './fusion-call-allocation.js';
+export { splitFusionResults, type FusionMemberRecord } from './split-fusion-results.js';
+
 export { selectSpecialistCandidates } from './specialist-applicability.js';
 
 export { evaluateAdditiveRouter, type AdditiveRouterInput } from './additive-router.js';
