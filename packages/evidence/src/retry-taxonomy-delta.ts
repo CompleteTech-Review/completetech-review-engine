@@ -33,6 +33,12 @@ const invalid = (): never => {
 const identifier = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/.test(value);
 const sortedUnique = (values: readonly string[]) => [...new Set(values)].sort();
+const sourceCoordinates = ({ repository, revision, path, line }: RetrySource): RetrySource => ({
+  repository,
+  revision,
+  path,
+  line,
+});
 
 function validateSnapshot(value: unknown): RetryTaxonomySnapshot {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return invalid();
@@ -110,7 +116,10 @@ export function diffRetryTaxonomy(input: {
     for (const error of headEntries) {
       const headClass = classificationFor(after, error);
       if (headClass.kind === 'retryable') continue;
-      const sources = [...(headPolicy.source ? [headPolicy.source] : []), ...headClass.sources];
+      const sources = [
+        ...(headPolicy.source ? [sourceCoordinates(headPolicy.source)] : []),
+        ...headClass.sources.map(sourceCoordinates),
+      ];
       const code =
         headClass.kind === 'inconclusive'
           ? 'inconclusive'

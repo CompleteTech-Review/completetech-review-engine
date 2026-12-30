@@ -55,6 +55,26 @@ describe('retry taxonomy delta', () => {
     ]);
   });
 
+  it('strips extra properties from head policy and classification source coordinates', () => {
+    const headPolicy = {
+      ...policy('head', ['TIMEOUT'], 14),
+      source: { ...policySource('head', 14), snippet: 'sensitive source text' },
+    };
+    const headClassification = {
+      ...classification('head', 'terminal', 22),
+      source: { ...taxonomySource('head', 22), snippet: 'sensitive taxonomy text' },
+    };
+    const result = diff(
+      snapshot('base', [policy('base')], [classification('base', 'retryable')]),
+      snapshot('head', [headPolicy], [headClassification]),
+    );
+
+    expect(result.diagnostics[0]?.sources).toEqual([
+      { repository: 'repo', revision: 'head', path: 'src/policy.ts', line: 14 },
+      { repository: 'repo', revision: 'head', path: 'src/errors.ts', line: 22 },
+    ]);
+  });
+
   it('distinguishes an added retry entry and reports shared errors for each policy', () => {
     const result = diff(
       snapshot(
