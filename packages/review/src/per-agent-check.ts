@@ -105,6 +105,7 @@ export function createPerAgentChecks(writer: PerAgentCheckWriter, options: PerAg
         );
       attempted = true;
       for (const { agentId, request } of requests) {
+        signal?.throwIfAborted();
         uncertainAgentId = agentId;
         const check = await writer.create(request, signal);
         if (
