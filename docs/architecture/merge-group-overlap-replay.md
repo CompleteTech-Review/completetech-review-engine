@@ -1,0 +1,5 @@
+# Merge-group overlapping execution replay
+
+The focused replay test uses a single `createMergeGroupScopedExecution` instance for two deliveries associated with the same pull request and different merge-group heads. The group comparisons change separate dependency paths; each plan includes its own specialist and the shared specialist. Deferred callbacks interleave completion, return a receipt bound to the other group head, and abort one run while its shared callback is pending. Assertions verify each result accounts for every selected agent once with its expected completion or unfinished reason, while the other run continues independently. The test also checks that scoped runs do not call the check writer and that unchanged-tree reuse after both runs settle performs no additional specialist work.
+
+This is an offline unit replay of the injected dispatch seam. It does not exercise GitHub delivery authentication, real specialist/model execution, concurrent network callbacks, or check publication against GitHub. Those integration behaviors remain unproven and require the live application and GitHub environment.
