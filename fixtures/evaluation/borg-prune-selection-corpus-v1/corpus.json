@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "corpusId": "borg-prune-selection-corpus-v1",
+  "cases": [
+    {
+      "id": "moved-series-rule-left-behind",
+      "input": {
+        "base": {
+          "inventoryComplete": true,
+          "selectionComplete": true,
+          "series": [
+            {
+              "seriesId": "moved-db",
+              "repository": "repo-old",
+              "archiveName": "db-daily",
+              "source": { "file": "backup/series.yaml", "line": 4 }
+            },
+            {
+              "seriesId": "old-repo-lookalike",
+              "repository": "repo-old",
+              "archiveName": "db-daily",
+              "source": { "file": "backup/series.yaml", "line": 9 }
+            },
+            {
+              "seriesId": "still-covered",
+              "repository": "repo-east",
+              "archiveName": "east-daily",
+              "source": { "file": "backup/series.yaml", "line": 14 }
+            }
+          ],
+          "rules": [
+            {
+              "ruleId": "old-prune",
+              "repository": "repo-old",
+              "source": { "file": "backup/prune.yaml", "line": 10 }
+            },
+            {
+              "ruleId": "east-primary",
+              "repository": "repo-east",
+              "source": { "file": "backup/prune.yaml", "line": 20 }
+            },
+            {
+              "ruleId": "east-secondary",
+              "repository": "repo-east",
+              "source": { "file": "backup/prune.yaml", "line": 30 }
+            }
+          ],
+          "memberships": [
+            {
+              "ruleId": "old-prune",
+              "seriesId": "moved-db",
+              "selection": "included",
+              "source": { "file": "resolved/base.json", "line": 1 }
+            },
+            {
+              "ruleId": "old-prune",
+              "seriesId": "old-repo-lookalike",
+              "selection": "included",
+              "source": { "file": "resolved/base.json", "line": 2 }
+            },
+            {
+              "ruleId": "east-primary",
+              "seriesId": "still-covered",
+              "selection": "included",
+              "source": { "file": "resolved/base.json", "line": 3 }
+            },
+            {
+              "ruleId": "east-secondary",
+              "seriesId": "still-covered",
+              "selection": "included",
+              "source": { "file": "resolved/base.json", "line": 4 }
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "selectionComplete": true,
+          "series": [
+            {
+              "seriesId": "moved-db",
+              "repository": "repo-new",
+              "archiveName": "db-daily",
+              "source": { "file": "backup/series.yaml", "line": 5 }
+            },
+            {
+              "seriesId": "old-repo-lookalike",
+              "repository": "repo-old",
+              "archiveName": "db-daily",
+              "source": { "file": "backup/series.yaml", "line": 9 }
+            },
+            {
+              "seriesId": "still-covered",
+              "repository": "repo-east",
+              "archiveName": "east-daily",
+              "source": { "file": "backup/series.yaml", "line": 14 }
+            }
+          ],
+          "rules": [
+            {
+              "ruleId": "old-prune",
+              "repository": "repo-old",
+              "source": { "file": "backup/prune.yaml", "line": 10 }
+            },
+            {
+              "ruleId": "new-exclusion",
+              "repository": "repo-new",
+              "source": { "file": "backup/prune.yaml", "line": 40 }
+            },
+            {
+              "ruleId": "east-primary",
+              "repository": "repo-east",
+              "source": { "file": "backup/prune.yaml", "line": 20 }
+            },
+            {
+              "ruleId": "east-secondary",
+              "repository": "repo-east",
+              "source": { "file": "backup/prune.yaml", "line": 30 }
+            }
+          ],
+          "memberships": [
+            {
+              "ruleId": "old-prune",
+              "seriesId": "old-repo-lookalike",
+              "selection": "included",
+              "source": { "file": "resolved/head.json", "line": 2 }
+            },
+            {
+              "ruleId": "new-exclusion",
+              "seriesId": "moved-db",
+              "selection": "excluded",
+              "source": { "file": "resolved/head.json", "line": 5 }
+            },
+            {
+              "ruleId": "east-primary",
+              "seriesId": "still-covered",
+              "selection": "excluded",
+              "source": { "file": "resolved/head.json", "line": 3 }
+            },
+            {
+              "ruleId": "east-secondary",
+              "seriesId": "still-covered",
+              "selection": "included",
+              "source": { "file": "resolved/head.json", "line": 4 }
+            }
+          ]
+        }
+      },
+      "expectedLostSeriesIds": ["moved-db"],
+      "expectedAssessments": {
+        "moved-db": {
+          "change": "final-rule-lost",
+          "baseStatus": "covered",
+          "headStatus": "uncovered",
+          "moved": true,
+          "baseCoveringRuleIds": ["old-prune"],
+          "headCoveringRuleIds": [],
+          "headExcludedRuleIds": ["new-exclusion"]
+        },
+        "old-repo-lookalike": { "change": "covered", "headStatus": "covered", "moved": false },
+        "still-covered": {
+          "change": "rule-reduced",
+          "headCoveringRuleIds": ["east-secondary"],
+          "headExcludedRuleIds": ["east-primary"]
+        }
+      },
+      "expectedMovedSources": [
+        { "file": "backup/prune.yaml", "line": 10 },
+        { "file": "backup/prune.yaml", "line": 40 },
+        { "file": "backup/series.yaml", "line": 4 },
+        { "file": "backup/series.yaml", "line": 5 },
+        { "file": "resolved/base.json", "line": 1 },
+        { "file": "resolved/head.json", "line": 5 }
+      ]
+    },
+    {
+      "id": "unknown-membership-and-incomplete-selection",
+      "input": {
+        "base": {
+          "inventoryComplete": true,
+          "selectionComplete": true,
+          "series": [
+            {
+              "seriesId": "uncertain-db",
+              "repository": "repo-a",
+              "archiveName": "db",
+              "source": { "file": "backup/series.yaml", "line": 50 }
+            }
+          ],
+          "rules": [
+            {
+              "ruleId": "base-rule",
+              "repository": "repo-a",
+              "source": { "file": "backup/prune.yaml", "line": 50 }
+            }
+          ],
+          "memberships": [
+            { "ruleId": "base-rule", "seriesId": "uncertain-db", "selection": "included" }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "selectionComplete": false,
+          "series": [
+            {
+              "seriesId": "uncertain-db",
+              "repository": "repo-a",
+              "archiveName": "db",
+              "source": { "file": "backup/series.yaml", "line": 50 }
+            }
+          ],
+          "rules": [
+            {
+              "ruleId": "head-rule",
+              "repository": "repo-a",
+              "source": { "file": "backup/prune.yaml", "line": 51 }
+            }
+          ],
+          "memberships": [
+            {
+              "ruleId": "head-rule",
+              "seriesId": "uncertain-db",
+              "selection": "unknown",
+              "source": { "file": "resolved/head.json", "line": 50 }
+            }
+          ]
+        }
+      },
+      "expectedLostSeriesIds": [],
+      "expectedAssessments": {
+        "uncertain-db": {
+          "change": "unknown",
+          "baseStatus": "covered",
+          "headStatus": "unknown",
+          "uncertaintyReasons": ["incomplete-head-selection", "unknown-selection"]
+        }
+      },
+      "expectedUnknownReasons": ["unknown-selection"]
+    }
+  ],
+  "negativeControl": { "expected": ["moved-db"], "predicted": ["old-repo-lookalike"] }
+}
