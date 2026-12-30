@@ -19,6 +19,22 @@ function deferred<T>() {
 }
 
 describe('tool cache replacement and eviction', () => {
+  it('keeps the earlier value when a later concurrent completion exceeds the budget', async () => {
+    const store = new MemoryToolResultStore(10);
+    const first = deferred<{ status: 'succeeded'; output: Uint8Array }>();
+    const second = deferred<{ status: 'succeeded'; output: Uint8Array }>();
+    const pendingFirst = getOrExecuteToolResult(store, key, () => first.promise);
+    const pendingSecond = getOrExecuteToolResult(store, key, () => second.promise);
+
+    first.resolve({ status: 'succeeded', output: bytes(4, 5) });
+    await expect(pendingFirst).resolves.toEqual({ status: 'succeeded', output: bytes(4, 5) });
+    second.resolve({ status: 'succeeded', output: bytes(11, 6) });
+    await expect(pendingSecond).resolves.toEqual({ status: 'succeeded', output: bytes(11, 6) });
+
+    expect(store.bytesUsed).toBe(4);
+    expect(store.get(key)).toEqual(bytes(4, 5));
+  });
+
   it('accounts for concurrent same-key completions, replacements and attributed evictions', async () => {
     const store = new MemoryToolResultStore(10);
     const auditKey = { ...key, tenantId: 'tenant-b', toolId: 'audit' };
