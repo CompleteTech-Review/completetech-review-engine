@@ -13,6 +13,39 @@ const bindingSchema = z.strictObject({
   headSha: z.string().regex(/^[0-9a-f]{40}$/),
 });
 const modelSchema = z.strictObject({ provider: text, model: text, modelRevision: text });
+const sharedBindingSchema = z.strictObject({
+  tenantId: z.string().min(1),
+  runId: z.string().min(1),
+  snapshotId: z.string().min(1),
+  repositoryId: z.string().min(1),
+  pullNumber: z.number().int().positive(),
+  headSha: z.string().regex(/^[0-9a-f]{40}$/),
+  app: z.enum(['review', 'planner']),
+  installationId: z.string().min(1),
+  githubAppId: z.number().int().positive(),
+  githubInstallationId: z.number().int().positive(),
+  githubRepositoryId: z.number().int().positive(),
+  owner: z.string().min(1),
+  repo: z.string().min(1),
+});
+const storedBindingSchema = z.union([bindingSchema, sharedBindingSchema]);
+const minimalBasePayloadSchema = z.strictObject({
+  formatVersion: z.literal(1),
+  binding: storedBindingSchema,
+});
+const sharedBasePayloadSchema = z.strictObject({
+  formatVersion: z.literal(1),
+  binding: storedBindingSchema,
+  captureContentHash: z.string().regex(/^[0-9a-f]{64}$/),
+  // The capture and auxiliary text is opaque here; its producer owns validation.
+  diff: z.string(),
+  headFiles: z.array(z.unknown()),
+  auxiliary: z.strictObject({
+    symbols: z.unknown(),
+    requirements: z.unknown(),
+    evidence: z.unknown(),
+  }),
+});
 const common = {
   binding: bindingSchema,
   base: z.strictObject({
@@ -76,9 +109,7 @@ export function buildWorkflowTurnContext(
   } catch {
     throw new Error('invalid_base');
   }
-  const stored = z
-    .object({ formatVersion: z.literal(1), binding: bindingSchema.passthrough() })
-    .safeParse(payload);
+  const stored = z.union([minimalBasePayloadSchema, sharedBasePayloadSchema]).safeParse(payload);
   if (!stored.success || !sameBinding(binding, stored.data.binding))
     throw new Error('binding_mismatch');
 
