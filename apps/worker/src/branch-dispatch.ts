@@ -109,9 +109,11 @@ export async function dispatchWorkflowBranch(input: WorkflowBranchDispatchInput)
       a.nodeId < b.nodeId ? -1 : a.nodeId > b.nodeId ? 1 : 0,
     ),
   };
+  const orderedOutputs: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const id of Object.keys(outputs).sort()) orderedOutputs[id] = outputs[id];
   return {
     ledger,
-    outputs,
+    outputs: orderedOutputs,
     unavailable: unavailable.sort(),
     errors: errors.sort(),
     cancelled: signal?.aborted === true,
