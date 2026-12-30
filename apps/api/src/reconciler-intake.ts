@@ -65,9 +65,9 @@ export async function receiveReconcilerDelivery(
   for (let attempts = 1; attempts <= maxAttempts; attempts += 1) {
     try {
       const result = await port.enqueueOnce(appIdentity, deliveryId, Buffer.from(body));
-      return result === 'enqueued'
-        ? { kind: 'enqueued', attempts }
-        : { kind: 'duplicate', attempts };
+      if (result === 'enqueued') return { kind: 'enqueued', attempts };
+      if (result === 'duplicate') return { kind: 'duplicate', attempts };
+      throw new Error('Invalid reconciler enqueue acknowledgment');
     } catch {
       if (attempts === maxAttempts) {
         return { kind: 'dead-letter', attempts };

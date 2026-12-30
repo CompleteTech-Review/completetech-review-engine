@@ -89,7 +89,7 @@ jobs:
           NEXT_TELEMETRY_DISABLED: '1'
         run: |
           (
-            timeout 120s docker pull localstack/localstack:4.2.0
+            timeout 300s docker pull localstack/localstack:4.2.0
             timeout 30s docker run -d --name "$LOCALSTACK_CONTAINER" -p 127.0.0.1:4566:4566 -e SERVICES=sqs localstack/localstack:4.2.0
           ) &
           localstack_pid=$!
