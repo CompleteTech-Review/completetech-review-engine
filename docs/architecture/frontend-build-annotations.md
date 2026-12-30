@@ -9,10 +9,11 @@ overlap or duplicate observations unresolved.
 
 Each countable annotation keeps its app/run identity, diagnostic text, severity, path,
 line range and changed-line classification. Its evidence ceiling is `static_tool`.
-The projection does not use check conclusions or failure status, and it does not match
-annotations to review findings. A failed build without a countable annotation therefore
-cannot reproduce a finding. Cards and summaries distinguish observed diagnostics from
-missing checks, incomplete coverage and unresolved annotations.
+The projection does not use check conclusions or failure status. A failed build without
+a countable annotation therefore cannot reproduce a finding. Cards and summaries
+distinguish observed diagnostics from missing checks, incomplete coverage and unresolved
+annotations. The companion [`frontend-build-finding-links.md`](frontend-build-finding-links.md)
+describes caller-verified finding associations.
 
 Inputs are assumptions supplied by trusted callers: app/run IDs must be selected from
 authorized checks on the current review head; the snapshot must cover relevant uploads
