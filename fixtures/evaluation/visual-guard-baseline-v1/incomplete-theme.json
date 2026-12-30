@@ -1,0 +1,45 @@
+{
+  "id": "incomplete-theme",
+  "input": {
+    "themes": [
+      {
+        "name": "high-contrast",
+        "file": "themes/high-contrast.json",
+        "complete": false,
+        "tokens": [{ "key": "text.primary", "alias": "ink.hc" }]
+      }
+    ],
+    "usages": [
+      { "theme": "high-contrast", "file": "src/header.css", "line": 14, "key": "text.primary" },
+      { "theme": "high-contrast", "file": "src/badge.css", "line": 8, "key": "badge.bg" },
+      { "theme": "sepia", "file": "src/reader.css", "line": 5, "key": "text.primary" }
+    ]
+  },
+  "expected": [
+    {
+      "code": "unknown-reference",
+      "theme": "high-contrast",
+      "themeFile": "themes/high-contrast.json",
+      "file": "src/header.css",
+      "line": 14,
+      "key": "text.primary",
+      "reference": "ink.hc"
+    },
+    {
+      "code": "unknown-reference",
+      "theme": "high-contrast",
+      "themeFile": "themes/high-contrast.json",
+      "file": "src/badge.css",
+      "line": 8,
+      "key": "badge.bg",
+      "reference": "badge.bg"
+    },
+    {
+      "code": "unknown-theme",
+      "theme": "sepia",
+      "file": "src/reader.css",
+      "line": 5,
+      "key": "text.primary"
+    }
+  ]
+}

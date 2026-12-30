@@ -1,0 +1,40 @@
+{
+  "id": "incomplete-with-cycle",
+  "input": {
+    "themes": [
+      {
+        "name": "compact",
+        "file": "themes/compact.json",
+        "complete": false,
+        "tokens": [
+          { "key": "space.a", "alias": "space.b" },
+          { "key": "space.b", "alias": "space.a" }
+        ]
+      }
+    ],
+    "usages": [
+      { "theme": "compact", "file": "src/layout.css", "line": 9, "key": "space.a" },
+      { "theme": "compact", "file": "src/layout.css", "line": 10, "key": "space.unknown" }
+    ]
+  },
+  "expected": [
+    {
+      "code": "alias-cycle",
+      "theme": "compact",
+      "themeFile": "themes/compact.json",
+      "file": "src/layout.css",
+      "line": 9,
+      "key": "space.a",
+      "reference": "space.a"
+    },
+    {
+      "code": "unknown-reference",
+      "theme": "compact",
+      "themeFile": "themes/compact.json",
+      "file": "src/layout.css",
+      "line": 10,
+      "key": "space.unknown",
+      "reference": "space.unknown"
+    }
+  ]
+}

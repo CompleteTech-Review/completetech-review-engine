@@ -1,0 +1,55 @@
+{
+  "id": "multi-theme-change",
+  "input": {
+    "themes": [
+      {
+        "name": "light",
+        "file": "themes/light.json",
+        "complete": true,
+        "tokens": [
+          { "key": "surface.card", "alias": "neutral.white" },
+          { "key": "neutral.white" },
+          { "key": "text.primary", "alias": "ink.light" },
+          { "key": "ink.light" }
+        ]
+      },
+      {
+        "name": "dark",
+        "file": "themes/dark.json",
+        "complete": true,
+        "tokens": [
+          { "key": "surface.card", "alias": "neutral.charcoal" },
+          { "key": "text.primary", "alias": "ink.dark" },
+          { "key": "ink.dark" }
+        ]
+      }
+    ],
+    "usages": [
+      { "theme": "light", "file": "src/card.css", "line": 12, "key": "surface.card" },
+      { "theme": "dark", "file": "src/card.css", "line": 12, "key": "surface.card" },
+      { "theme": "dark", "file": "src/modal.css", "line": 27, "key": "surface.card" },
+      { "theme": "light", "file": "src/card.css", "line": 18, "key": "text.primary" },
+      { "theme": "dark", "file": "src/card.css", "line": 18, "key": "text.primary" }
+    ]
+  },
+  "expected": [
+    {
+      "code": "missing-reference",
+      "theme": "dark",
+      "themeFile": "themes/dark.json",
+      "file": "src/card.css",
+      "line": 12,
+      "key": "surface.card",
+      "reference": "neutral.charcoal"
+    },
+    {
+      "code": "missing-reference",
+      "theme": "dark",
+      "themeFile": "themes/dark.json",
+      "file": "src/modal.css",
+      "line": 27,
+      "key": "surface.card",
+      "reference": "neutral.charcoal"
+    }
+  ]
+}
