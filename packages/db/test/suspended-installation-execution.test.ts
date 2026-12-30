@@ -144,7 +144,7 @@ describe.skipIf(!enabled)('suspended installation execution gate', () => {
       const blockedCapture = await admit(7);
       const activeCapture = await admit(8);
       const account = await fixture.admin.query<{ id: string }>(
-        `INSERT INTO "${fixture.schema}".usage_ledger_accounts(tenant_id) VALUES($1) RETURNING id`,
+        `INSERT INTO "${fixture.schema}".usage_ledger_accounts(tenant_id,review_unit_balance,safety_reserve_units) VALUES($1,10,0) RETURNING id`,
         [fixture.tenantId],
       );
       const reservationId = randomUUID();
@@ -191,7 +191,7 @@ describe.skipIf(!enabled)('suspended installation execution gate', () => {
           callbackRan = true;
           return completed({} as ReviewExecutionSnapshot);
         }),
-      ).rejects.toMatchObject({ reason: 'conflict' });
+      ).rejects.toMatchObject({ reason: 'unavailable' });
       expect(callbackRan).toBe(false);
 
       const afterAttempt = await fixture.admin.query<{
