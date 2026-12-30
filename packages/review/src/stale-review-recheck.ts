@@ -56,13 +56,18 @@ export async function recheckStaleReviewDismissals(
   input: StaleReviewRecheckInput,
 ): Promise<StaleReviewRecheckResult> {
   const { binding, selectedReviewIds, read } = input;
+  if (!binding) throw new Error('Invalid stale review recheck input');
+  const installationId = binding.installationId;
+  const repositoryId = binding.repositoryId;
+  const pullRequestNumber = binding.pullRequestNumber;
+  const appBotId = binding.appBotId;
+  const expectedHeadSha = binding.expectedHeadSha;
   if (
-    !binding ||
-    !validId(binding.installationId) ||
-    !validId(binding.repositoryId) ||
-    !validId(binding.pullRequestNumber) ||
-    !validId(binding.appBotId) ||
-    !validSha(binding.expectedHeadSha) ||
+    !validId(installationId) ||
+    !validId(repositoryId) ||
+    !validId(pullRequestNumber) ||
+    !validId(appBotId) ||
+    !validSha(expectedHeadSha) ||
     !Array.isArray(selectedReviewIds) ||
     typeof read !== 'function'
   ) {
@@ -76,30 +81,36 @@ export async function recheckStaleReviewDismissals(
 
   let observed: StaleReviewRecheckObservation;
   try {
-    observed = await read(binding);
+    observed = await read({
+      installationId,
+      repositoryId,
+      pullRequestNumber,
+      appBotId,
+      expectedHeadSha,
+    });
   } catch {
     return replan('uncertain_inventory');
   }
   if (!observed || typeof observed !== 'object') return replan('uncertain_inventory');
   if (
-    observed.installationId !== binding.installationId ||
-    observed.repositoryId !== binding.repositoryId ||
-    observed.pullRequestNumber !== binding.pullRequestNumber ||
-    observed.appBotId !== binding.appBotId ||
+    observed.installationId !== installationId ||
+    observed.repositoryId !== repositoryId ||
+    observed.pullRequestNumber !== pullRequestNumber ||
+    observed.appBotId !== appBotId ||
     observed.complete !== true ||
     !validSha(observed.headSha) ||
     !Array.isArray(observed.reviews)
   ) {
     return replan('uncertain_inventory');
   }
-  if (observed.headSha.toLowerCase() !== binding.expectedHeadSha.toLowerCase()) {
+  if (observed.headSha.toLowerCase() !== expectedHeadSha.toLowerCase()) {
     return replan('head_changed');
   }
 
   try {
     const stillEligible = planStaleReviewDismissals({
-      headSha: binding.expectedHeadSha,
-      appBotId: binding.appBotId,
+      headSha: expectedHeadSha,
+      appBotId,
       publishedReviewIds: [...selected],
       reviews: observed.reviews,
     });
