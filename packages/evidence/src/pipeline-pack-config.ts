@@ -44,9 +44,9 @@ export async function runPipelinePackReportsWithConfig(
     !Array.isArray(input.tools) ||
     input.tools.length === 0 ||
     input.tools.length > toolIds.size ||
-    input.tools.some((tool) => !tool || !toolIds.has(tool.toolId)) ||
+    Array.from(input.tools).some((tool) => !tool || !toolIds.has(tool.toolId)) ||
     new Set(input.tools.map((tool) => tool.toolId)).size !== input.tools.length ||
-    input.tools.some((tool) => !tool.binding) ||
+    Array.from(input.tools).some((tool) => !tool.binding) ||
     new Set(input.tools.map((tool) => tool.binding.artifactId)).size !== input.tools.length
   ) {
     throw new ToolPackRunnerError('invalid');

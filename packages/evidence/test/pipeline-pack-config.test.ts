@@ -134,4 +134,16 @@ describe('PipelineGuard report config composition', () => {
     expect(s.execute).not.toHaveBeenCalled();
     expect(s.ingest).not.toHaveBeenCalled();
   });
+
+  it('rejects sparse tool selections before resolving or calling ports', async () => {
+    const s = setup();
+    const tools = [...s.request.tools];
+    delete tools[1];
+    s.request = { ...s.request, tools };
+    await expect(runPipelinePackReportsWithConfig(s.request, s)).rejects.toMatchObject({
+      reason: 'invalid',
+    });
+    expect(s.execute).not.toHaveBeenCalled();
+    expect(s.ingest).not.toHaveBeenCalled();
+  });
 });
