@@ -181,9 +181,8 @@ export function reportCatalogFloorCoverage(
         minimumRecall: floor.minimumRecall,
       };
 
-    const meetsPrecision =
-      measurement.truePositives >= floor.minimumPrecision * precisionDenominator;
-    const meetsRecall = measurement.truePositives >= floor.minimumRecall * recallDenominator;
+    const meetsPrecision = precision >= floor.minimumPrecision;
+    const meetsRecall = recall >= floor.minimumRecall;
     return {
       agentKey: key,
       floorRevision: floor.floorRevision,

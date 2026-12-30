@@ -77,6 +77,22 @@ describe('catalog floor coverage', () => {
     );
   });
 
+  it('counts decimal precision and recall boundaries as meeting their targets', () => {
+    const input = measurements();
+    input[0] = { ...input[0]!, truePositives: 7, falsePositives: 18, falseNegatives: 28 };
+    const inputFloors = floors();
+    inputFloors[0] = { ...inputFloors[0]!, minimumPrecision: 0.28, minimumRecall: 0.2 };
+    expect(reportCatalogFloorCoverage(inputFloors, input).entries[0]!.status).toBe(
+      'measured_success',
+    );
+
+    input[0] = { ...input[0]!, truePositives: 14, falsePositives: 11, falseNegatives: 11 };
+    inputFloors[0] = { ...inputFloors[0]!, minimumPrecision: 0.56, minimumRecall: 0.56 };
+    expect(reportCatalogFloorCoverage(inputFloors, input).entries[0]!.status).toBe(
+      'measured_success',
+    );
+  });
+
   it('marks a comparable measurement below either target', () => {
     const input = measurements();
     input[0] = { ...input[0]!, truePositives: 7, falsePositives: 3 };
