@@ -109,5 +109,14 @@ export async function runDraftVerifierPass(
     status === 'verified'
       ? `Verified pass complete: ${request.requirements.length} requirements checked; ${unsupported} unsupported. Local revision check passed.`
       : `Pending corrections or verification: ${revision.movedKeys.length} moved to proposed; ${revision.unresolvedKeys.length} unresolved contradictions. A revised draft requires a complete verifier pass.`;
-  return { version: request.version, digest: request.digest, revision, status, comment } as const;
+  return {
+    version: request.version,
+    digest: request.digest,
+    revision,
+    status,
+    comment,
+    // Keep the owned input snapshot so a later correction pass can prove it
+    // checked the same interview answers, even if the caller mutates its input.
+    answerSnapshot: request.answers,
+  } as const;
 }

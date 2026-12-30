@@ -126,8 +126,58 @@ describe('draft correction readback', () => {
         }),
         verify,
       ),
-    ).rejects.toThrow('requirement source does not refer to a supplied answer');
+    ).rejects.toThrow('revised draft answers do not match first pass');
     expect(verify).not.toHaveBeenCalled();
+  });
+
+  it('requires the full answer set and exact text while allowing reordered answers', async () => {
+    const firstInput = baseInput();
+    const firstPass = await runDraftVerifierPass(firstInput, allSupported);
+
+    const invalidAnswers: Array<readonly [VerifierPassInput['answers'], string]> = [
+      [[{ ref: 'a1', text: 'Answer one' }], 'revised draft answers do not match first pass'],
+      [
+        [...firstInput.answers, { ref: 'a3', text: 'Added answer' }],
+        'revised draft answers do not match first pass',
+      ],
+      [[firstInput.answers[0]!, firstInput.answers[0]!], 'duplicate answer ref'],
+      [
+        [firstInput.answers[0]!, { ref: 'a2', text: 'Edited answer two' }],
+        'revised draft answers do not match first pass',
+      ],
+    ];
+    for (const [answers, error] of invalidAnswers) {
+      const verify = vi.fn(allSupported);
+      await expect(
+        runDraftCorrectionReadback(firstPass, revisedInputFrom(firstPass, { answers }), verify),
+      ).rejects.toThrow(error);
+      expect(verify).not.toHaveBeenCalled();
+    }
+
+    const verify = vi.fn(allSupported);
+    const readback = await runDraftCorrectionReadback(
+      firstPass,
+      revisedInputFrom(firstPass, { answers: [...firstInput.answers].reverse() }),
+      verify,
+    );
+    expect(verify).toHaveBeenCalledOnce();
+    expect(readback.status).toBe('verified');
+  });
+
+  it('keeps the owned first-pass answer snapshot when the callback mutates caller input', async () => {
+    const firstInput = baseInput();
+    const firstPass = await runDraftVerifierPass(firstInput, (request) => {
+      (firstInput.answers[0] as { ref: string; text: string }).text = 'Changed during callback';
+      return allSupported(request);
+    });
+    const verify = vi.fn(allSupported);
+    const readback = await runDraftCorrectionReadback(
+      firstPass,
+      revisedInputFrom(firstPass),
+      verify,
+    );
+    expect(verify).toHaveBeenCalledOnce();
+    expect(readback.status).toBe('verified');
   });
 
   it('rejects mismatched revised requirements before calling the verifier', async () => {
