@@ -12,7 +12,7 @@ CTR_FIXTURE_TESTS=1 pnpm --filter @ctr/db test test/suspended-installation-execu
 
 `DB_TESTS_REQUIRED=1` also enables the suite. When PostgreSQL binaries are not on
 `PATH`, set `CTR_TEST_PG_BINDIR` to the PostgreSQL binary directory. Without
-PostgreSQL binaries, Vitest skips the suite.
+PostgreSQL binaries, the suite runs and fails when `CTR_FIXTURE_TESTS=1` or `DB_TESTS_REQUIRED=1` is set; without either flag it is skipped.
 
 ## What the test proves
 
