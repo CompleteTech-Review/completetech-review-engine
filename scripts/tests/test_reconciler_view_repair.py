@@ -179,6 +179,52 @@ class ReconcilerViewRepairTests(unittest.TestCase):
         self.assertTrue(receipt['preserved_other_views'])
         self.assertTrue(receipt['preserved_unmanaged_settings'])
 
+    def test_readback_must_be_fresh_at_verification_time(self):
+        def base_store():
+            inv = self.inventory()
+            inv['views'][0]['filter'] = 'is:open label:"wrong"'
+            return FakeViewStore(inv)
+
+        for label, observed_at in (
+            ('future', self.NOW + 1),
+            ('backwards', self.NOW - 11),
+            ('invalid', float('nan')),
+        ):
+            with self.subTest(label=label):
+                store = base_store()
+
+                def set_readback_time(count, state):
+                    if count == 2:
+                        state['observed_at'] = observed_at
+                    return state
+
+                store.on_read = set_readback_time
+                result = repair_view_setting(
+                    self.registry, self.PROJECT_ID, self.auth(), store.ports(), now=self.NOW
+                )
+
+                self.assertEqual(result['status'], 'failed_confirmation')
+                self.assertTrue(result['applied'])
+                self.assertEqual(result['reason'], 'readback_stale')
+                self.assertEqual(len(store.apply_calls), 1)
+                self.assertIsNone(result['receipt'])
+
+        # A read-back captured exactly at the supplied verification time is fresh.
+        store = base_store()
+
+        def current_readback(count, state):
+            if count == 2:
+                state['observed_at'] = self.NOW
+            return state
+
+        store.on_read = current_readback
+        result = repair_view_setting(
+            self.registry, self.PROJECT_ID, self.auth(), store.ports(), now=self.NOW
+        )
+        self.assertEqual(result['status'], 'verified')
+        self.assertEqual(len(store.apply_calls), 1)
+        self.assertEqual(result['receipt']['post_observed_at'], self.NOW)
+
     def test_successful_replay_after_repair_does_not_reapply(self):
         inv = self.inventory()
         inv['views'][0]['filter'] = 'is:open label:"wrong"'
