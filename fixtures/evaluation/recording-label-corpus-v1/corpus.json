@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "retained-explicit-label-losses",
+      "description": "Two rulesets share a recording identity; detect lost labels while ignoring a same-named alert, removed rule, and reordered unchanged labels.",
+      "input": {
+        "base": {
+          "status": "complete",
+          "rules": [
+            {
+              "ruleset": "production",
+              "group": "api",
+              "kind": "recording",
+              "name": "http_requests:rate5m",
+              "file": "rules/base-api.yml",
+              "line": 11,
+              "labels": { "env": "prod", "team": "payments", "stable": "yes" }
+            },
+            {
+              "ruleset": "staging",
+              "group": "api",
+              "kind": "recording",
+              "name": "http_requests:rate5m",
+              "file": "rules/base-staging.yml",
+              "line": 21,
+              "labels": { "owner": "platform", "region": "west" }
+            },
+            {
+              "ruleset": "production",
+              "group": "api",
+              "kind": "recording",
+              "name": "unchanged:total",
+              "file": "rules/base-api.yml",
+              "line": 31,
+              "labels": { "alpha": "a", "beta": "b" }
+            },
+            {
+              "ruleset": "production",
+              "group": "api",
+              "kind": "recording",
+              "name": "removed:record",
+              "file": "rules/base-api.yml",
+              "line": 41,
+              "labels": { "gone": "yes" }
+            },
+            {
+              "ruleset": "production",
+              "group": "api",
+              "kind": "alert",
+              "name": "http_requests:rate5m",
+              "file": "rules/alerts.yml",
+              "line": 51
+            }
+          ]
+        },
+        "head": {
+          "status": "complete",
+          "rules": [
+            {
+              "ruleset": "production",
+              "group": "api",
+              "kind": "recording",
+              "name": "http_requests:rate5m",
+              "file": "rules/head-api.yml",
+              "line": 12,
+              "labels": { "stable": "yes" }
+            },
+            {
+              "ruleset": "staging",
+              "group": "api",
+              "kind": "recording",
+              "name": "http_requests:rate5m",
+              "file": "rules/head-staging.yml",
+              "line": 22,
+              "labels": { "region": "west" }
+            },
+            {
+              "ruleset": "production",
+              "group": "api",
+              "kind": "recording",
+              "name": "unchanged:total",
+              "file": "rules/head-api.yml",
+              "line": 32,
+              "labels": { "beta": "b", "alpha": "a" }
+            },
+            {
+              "ruleset": "production",
+              "group": "api",
+              "kind": "alert",
+              "name": "http_requests:rate5m",
+              "file": "rules/head-alerts.yml",
+              "line": 52
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "compared",
+        "labels": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "record": "http_requests:rate5m",
+            "key": "env",
+            "baseLocation": { "file": "rules/base-api.yml", "line": 11 },
+            "headLocation": { "file": "rules/head-api.yml", "line": 12 }
+          },
+          {
+            "ruleset": "production",
+            "group": "api",
+            "record": "http_requests:rate5m",
+            "key": "team",
+            "baseLocation": { "file": "rules/base-api.yml", "line": 11 },
+            "headLocation": { "file": "rules/head-api.yml", "line": 12 }
+          },
+          {
+            "ruleset": "staging",
+            "group": "api",
+            "record": "http_requests:rate5m",
+            "key": "owner",
+            "baseLocation": { "file": "rules/base-staging.yml", "line": 21 },
+            "headLocation": { "file": "rules/head-staging.yml", "line": 22 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "base-inventory-omitted",
+      "description": "An omitted base inventory cannot earn clean or detection credit.",
+      "input": { "base": { "status": "omitted" }, "head": { "status": "complete", "rules": [] } },
+      "expected": { "status": "incomplete", "unavailable": ["base"] }
+    },
+    {
+      "id": "head-inventory-parse-failed",
+      "description": "A failed head inventory cannot earn clean or detection credit.",
+      "input": {
+        "base": { "status": "complete", "rules": [] },
+        "head": { "status": "parse_failed" }
+      },
+      "expected": { "status": "incomplete", "unavailable": ["head"] }
+    }
+  ]
+}
