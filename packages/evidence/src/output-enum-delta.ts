@@ -103,7 +103,7 @@ function extract(value: unknown): ReadonlyMap<string, PropertyConstraint> | null
         typeof name !== 'string' ||
         !PROPERTY_NAME_PATTERN.test(name) ||
         seen.has(name) ||
-        !(name in value.properties)
+        !Object.hasOwn(value.properties, name)
       )
         return null;
       seen.add(name);

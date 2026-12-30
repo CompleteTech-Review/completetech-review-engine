@@ -124,6 +124,9 @@ describe('ModelGuard output enum delta', () => {
       schema({ b: enumProperty('two'), a: { $ref: '#/$defs/A' } }),
       schema({ b: enumProperty('two'), a: { type: 'string', enum: ['x'], format: 'uuid' } }),
       { type: 'object', properties: { a: enumProperty('x') }, required: ['missing'] },
+      { type: 'object', properties: { a: enumProperty('x') }, required: ['constructor'] },
+      { type: 'object', properties: { a: enumProperty('x') }, required: ['toString'] },
+      { type: 'object', properties: { a: enumProperty('x') }, required: ['__proto__'] },
     ];
     for (const candidate of invalid) {
       expect(compareOutputEnumDelta(valid, candidate)).toEqual(inconclusive);
