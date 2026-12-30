@@ -1,0 +1,7 @@
+# Paginated Specialists field observations
+
+`evaluateReferencedIssueSpecialistsPages` adapts an injected normalized page reader to the existing referenced and closing issue routing helper. It sends only the deduplicated Project item IDs associated with those issues, reuses that exact request scope on each page, and buffers the complete inventory before routing. Project ID, field ID and observation timestamp must remain identical across the stream. Every requested item must appear exactly once; unrelated and duplicate records, cursor repetition, malformed final cursors, stale observations, cancellation and page limit exhaustion fail the read without returning a partial routing result.
+
+The caller supplies a finite page limit and may supply an `AbortSignal`. The adapter forwards cancellation to each read and checks it before and after the asynchronous call. The final complete inventory is passed to `evaluateReferencedIssueSpecialists`, which validates freshness and trusted option mapping before calling the existing additive routing floor. No missing item is interpreted as an empty selection.
+
+The injected reader is trusted to normalize the transport response faithfully and to bind its observation timestamp to the page contents. This module does not implement GitHub transport, authentication, authorization, Project access, or production wiring. Its caller remains responsible for authenticating the review binding, issue associations, mapping and reader authority.
