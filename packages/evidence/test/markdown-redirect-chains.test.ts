@@ -78,6 +78,11 @@ describe('bounded Markdown redirect chains', () => {
     });
     expect(result.diagnostics).toEqual([]);
     expect(result.evidenceLevel).toBe('static_tool');
+    expect(result).toEqual({
+      validatorVersion: '1.0.0',
+      evidenceLevel: 'static_tool',
+      diagnostics: [],
+    });
   });
 
   it('reports a reachable cycle for each source location', () => {
