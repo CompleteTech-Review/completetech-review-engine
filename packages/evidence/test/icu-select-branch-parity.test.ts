@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import {
+  compareIcuSelectBranchParity,
+  ICU_SELECT_BRANCH_PARITY_VERSION,
+  type IcuSelectBranchParityInput,
+} from '../src/icu-select-branch-parity.js';
+import type { FormatJsMessageObservation } from '../src/formatjs-placeholder-parity.js';
+
+const loc = (file: string, line: number) => ({ file, line, column: 1 });
+const obs = (
+  id: string,
+  args: NonNullable<FormatJsMessageObservation['arguments']>,
+  file = 'en.json',
+  line = 1,
+): FormatJsMessageObservation => ({
+  id,
+  location: loc(file, line),
+  status: 'parsed',
+  arguments: args,
+});
+const select = (
+  branches: NonNullable<NonNullable<FormatJsMessageObservation['arguments']>[number]['branches']>,
+) => ({ name: 'audience', kind: 'select', branches });
+const base = (
+  source: FormatJsMessageObservation,
+  target: FormatJsMessageObservation,
+): IcuSelectBranchParityInput => ({
+  targetLocale: 'fr-FR',
+  source: [source],
+  target: [target],
+  requiredMessageIds: ['notice'],
+  sourceComplete: true,
+  targetComplete: true,
+});
+
+describe('ICU ordinary select branch parity', () => {
+  it('finds swapped branch arguments even when global argument sets match', () => {
+    const result = compareIcuSelectBranchParity(
+      base(
+        obs('notice', [
+          select([
+            { selector: 'admin', arguments: [{ name: 'role', kind: 'argument' }] },
+            { selector: 'other', arguments: [{ name: 'name', kind: 'argument' }] },
+          ]),
+        ]),
+        obs(
+          'notice',
+          [
+            select([
+              { selector: 'other', arguments: [{ name: 'role', kind: 'argument' }] },
+              { selector: 'admin', arguments: [{ name: 'name', kind: 'argument' }] },
+            ]),
+          ],
+          'fr.json',
+          8,
+        ),
+      ),
+    );
+    expect(result).toMatchObject({
+      validatorVersion: ICU_SELECT_BRANCH_PARITY_VERSION,
+      status: 'checked',
+      evidenceLevel: 'static_tool',
+    });
+    expect(
+      result.diagnostics.map(({ code, selector, argument }) => [code, selector, argument]),
+    ).toEqual([
+      ['added-branch-argument', 'admin', 'name'],
+      ['missing-branch-argument', 'admin', 'role'],
+      ['added-branch-argument', 'other', 'role'],
+      ['missing-branch-argument', 'other', 'name'],
+    ]);
+    expect(result.diagnostics[0]).toMatchObject({
+      sourceLocation: loc('en.json', 1),
+      targetLocation: loc('fr.json', 8),
+      selectorPath: ['audience', 'admin'],
+    });
+  });
+
+  it('compares exact labels and reports a missing other branch', () => {
+    const result = compareIcuSelectBranchParity(
+      base(
+        obs('notice', [
+          select([
+            { selector: 'admin', arguments: [] },
+            { selector: 'other', arguments: [] },
+          ]),
+        ]),
+        obs('notice', [select([{ selector: 'administrator', arguments: [] }])], 'fr.json'),
+      ),
+    );
+    expect(result.diagnostics.map((d) => [d.code, d.selector, d.side])).toEqual([
+      ['added-select-branch', 'administrator', undefined],
+      ['missing-other-branch', undefined, 'target'],
+      ['missing-select-branch', 'admin', undefined],
+      ['missing-select-branch', 'other', undefined],
+    ]);
+  });
+
+  it('allows branch reordering and locale-specific plural categories', () => {
+    const make = (order: string[], plural: string[]) =>
+      obs('notice', [
+        select(
+          order.map((selector) => ({
+            selector,
+            arguments:
+              selector === 'other'
+                ? [
+                    {
+                      name: 'count',
+                      kind: 'plural',
+                      branches: plural.map((p) => ({ selector: p, arguments: [] })),
+                    },
+                  ]
+                : [],
+          })),
+        ),
+      ]);
+    const result = compareIcuSelectBranchParity(
+      base(
+        make(['admin', 'other'], ['one', 'other']),
+        make(['other', 'admin'], ['one', 'few', 'other']),
+      ),
+    );
+    expect(result.status).toBe('checked');
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it('retains nested selector paths and marks repeated selectors inconclusive', () => {
+    const nested = (twice: boolean) =>
+      obs('notice', [
+        select([
+          {
+            selector: 'other',
+            arguments: [
+              select([
+                { selector: 'x', arguments: [{ name: 'xArg', kind: 'argument' }] },
+                { selector: 'other', arguments: [] },
+                ...(twice ? [{ selector: 'x', arguments: [] }] : []),
+              ]),
+            ],
+          },
+        ]),
+      ]);
+    const result = compareIcuSelectBranchParity(base(nested(false), nested(true)));
+    expect(result.status).toBe('inconclusive');
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'ambiguous-select',
+        selectorPath: ['audience', 'other', 'audience'],
+      }),
+    );
+  });
+
+  it('treats partial inventories and unsupported observations as inconclusive', () => {
+    const missing = compareIcuSelectBranchParity({
+      ...base(obs('notice', []), obs('notice', [])),
+      source: [],
+      sourceComplete: false,
+    });
+    expect(missing.status).toBe('inconclusive');
+    expect(missing.diagnostics[0]?.code).toBe('unknown-message');
+    const unsupported = compareIcuSelectBranchParity(
+      base(
+        {
+          id: 'notice',
+          location: loc('en.json', 1),
+          status: 'unsupported',
+          reason: 'parser-limit',
+        },
+        obs('notice', []),
+      ),
+    );
+    expect(unsupported.status).toBe('inconclusive');
+    expect(unsupported.diagnostics[0]).toMatchObject({
+      code: 'unsupported-syntax',
+      reason: 'parser-limit',
+    });
+  });
+});
