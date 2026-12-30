@@ -10,7 +10,10 @@ atomic claim described in [delivery sweep](delivery-sweep.md).
 
 Each run processes Review and Planner sequentially, using the same timestamp and
 exporting each app's sweep totals through the OpenTelemetry delivery sink. The
-`ctr.delivery.sweep.total` histogram records one observation per outcome and app.
+`ctr.delivery.sweep.total` histogram is created in the `ctr-runtime` meter scope
+and records one observation per outcome and app. Its runtime view and export
+projection both allow only the `review` and `planner` apps and the four outcomes
+listed below. Its unit is `{item}` and it uses the bounded delivery histogram buckets.
 Labels are limited to `review` and `planner`, and the outcomes `observed_failures`,
 `accepted_requests`, `alert_conditions` and `unavailable_work`. These are per-run
 values, including zero, not cumulative counters. Accepted requests mean the redrive
