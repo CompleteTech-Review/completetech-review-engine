@@ -1,0 +1,292 @@
+{
+  "version": 1,
+  "corpusId": "analytics-domain-corpus-v1",
+  "target": "compareJourneyEventEnumLoss",
+  "evidenceLevel": "model_inferred",
+  "description": "Synthetic retained analytics event declarations for JourneyWise enum-loss and primitive-type-change evaluation. Emissions and transition analysis are out of scope.",
+  "cases": [
+    {
+      "id": "lost-string-choice",
+      "description": "A single retained event removes one allowed string choice from a finite domain.",
+      "outcome": "determinate",
+      "before": [
+        {
+          "event": "checkout_submitted",
+          "complete": true,
+          "properties": [
+            {
+              "name": "payment_method",
+              "type": "string",
+              "choices": ["syn_card_01", "syn_wallet_01", "syn_giftcard_01"]
+            }
+          ]
+        }
+      ],
+      "after": [
+        {
+          "event": "checkout_submitted",
+          "complete": true,
+          "properties": [
+            {
+              "name": "payment_method",
+              "type": "string",
+              "choices": ["syn_card_01", "syn_wallet_01"]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "removedChoiceCount": 1,
+        "changedPrimitiveTypeCount": 0,
+        "diagnostics": [
+          {
+            "code": "removed-string-choices",
+            "event": "checkout_submitted",
+            "property": "payment_method",
+            "removedChoiceCount": 1,
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "multiple-losses-similar-events",
+      "description": "Similarly named retained events share a property name with different choice losses alongside a harmless addition on a third similar event.",
+      "outcome": "determinate",
+      "before": [
+        {
+          "event": "checkout_step_entered",
+          "complete": true,
+          "properties": [
+            {
+              "name": "channel",
+              "type": "string",
+              "choices": ["syn_kiosk_a1", "syn_web_a2", "syn_app_a3"]
+            }
+          ]
+        },
+        {
+          "event": "checkout_step_completed",
+          "complete": true,
+          "properties": [
+            {
+              "name": "channel",
+              "type": "string",
+              "choices": ["syn_kiosk_b1", "syn_web_b2"]
+            }
+          ]
+        },
+        {
+          "event": "checkout_step_preview",
+          "complete": true,
+          "properties": [
+            {
+              "name": "channel",
+              "type": "string",
+              "choices": ["syn_partner_c1"]
+            }
+          ]
+        }
+      ],
+      "after": [
+        {
+          "event": "checkout_step_entered",
+          "complete": true,
+          "properties": [
+            {
+              "name": "channel",
+              "type": "string",
+              "choices": ["syn_app_a3"]
+            }
+          ]
+        },
+        {
+          "event": "checkout_step_completed",
+          "complete": true,
+          "properties": [
+            {
+              "name": "channel",
+              "type": "string",
+              "choices": ["syn_web_b2"]
+            }
+          ]
+        },
+        {
+          "event": "checkout_step_preview",
+          "complete": true,
+          "properties": [
+            {
+              "name": "channel",
+              "type": "string",
+              "choices": ["syn_partner_c1", "syn_partner_c2"]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "removedChoiceCount": 3,
+        "changedPrimitiveTypeCount": 0,
+        "diagnostics": [
+          {
+            "code": "removed-string-choices",
+            "event": "checkout_step_completed",
+            "property": "channel",
+            "removedChoiceCount": 1,
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "code": "removed-string-choices",
+            "event": "checkout_step_entered",
+            "property": "channel",
+            "removedChoiceCount": 2,
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "primitive-type-change",
+      "description": "A retained property changes primitive type while a sibling string enum stays unchanged.",
+      "outcome": "determinate",
+      "before": [
+        {
+          "event": "checkout_receipt_viewed",
+          "complete": true,
+          "properties": [
+            {
+              "name": "receipt_total",
+              "type": "number"
+            },
+            {
+              "name": "receipt_format",
+              "type": "string",
+              "choices": ["syn_fmt_html", "syn_fmt_pdf"]
+            }
+          ]
+        }
+      ],
+      "after": [
+        {
+          "event": "checkout_receipt_viewed",
+          "complete": true,
+          "properties": [
+            {
+              "name": "receipt_total",
+              "type": "integer"
+            },
+            {
+              "name": "receipt_format",
+              "type": "string",
+              "choices": ["syn_fmt_pdf", "syn_fmt_html"]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "removedChoiceCount": 0,
+        "changedPrimitiveTypeCount": 1,
+        "diagnostics": [
+          {
+            "code": "changed-primitive-type",
+            "event": "checkout_receipt_viewed",
+            "property": "receipt_total",
+            "beforeType": "number",
+            "afterType": "integer",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "harmless-addition-reordering-duplicates",
+      "description": "Duplicate baseline choices, reordering, an added choice, and an added property produce no loss diagnostics.",
+      "outcome": "determinate",
+      "before": [
+        {
+          "event": "onboarding_step_viewed",
+          "complete": true,
+          "properties": [
+            {
+              "name": "plan_tier",
+              "type": "string",
+              "choices": ["syn_tier_free", "syn_tier_free", "syn_tier_team"]
+            }
+          ]
+        }
+      ],
+      "after": [
+        {
+          "event": "onboarding_step_viewed",
+          "complete": true,
+          "properties": [
+            {
+              "name": "plan_tier",
+              "type": "string",
+              "choices": ["syn_tier_enterprise", "syn_tier_team", "syn_tier_free"]
+            },
+            {
+              "name": "entry_source",
+              "type": "string",
+              "choices": ["syn_src_direct", "syn_src_invite"]
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "removedChoiceCount": 0,
+        "changedPrimitiveTypeCount": 0,
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unknown-choice-domain",
+      "description": "A retained string property omits choices after the change, so comparison is inconclusive and reported separately from determinate scores.",
+      "outcome": "unknown",
+      "before": [
+        {
+          "event": "profile_updated",
+          "complete": true,
+          "properties": [
+            {
+              "name": "locale_bucket",
+              "type": "string",
+              "choices": ["syn_locale_en", "syn_locale_fr"]
+            }
+          ]
+        }
+      ],
+      "after": [
+        {
+          "event": "profile_updated",
+          "complete": true,
+          "properties": [
+            {
+              "name": "locale_bucket",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "inconclusive",
+        "evidenceLevel": "model_inferred",
+        "removedChoiceCount": 0,
+        "changedPrimitiveTypeCount": 0,
+        "diagnostics": [
+          {
+            "code": "inconclusive",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    }
+  ]
+}
