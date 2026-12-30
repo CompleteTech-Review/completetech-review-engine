@@ -1,0 +1,522 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "browser-usage-corpus-v1",
+  "agentId": "platformscout",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic offline evaluation corpus for findBrowserSupportRegressions with pinned support tables. No browser execution, Browserslist resolution, or registry access is performed.",
+  "cases": [
+    {
+      "id": "introduced-unsupported-feature",
+      "description": "A newly introduced unsupported feature usage is reported as a new incompatibility at its head location.",
+      "input": {
+        "before": {
+          "complete": true,
+          "usages": []
+        },
+        "after": {
+          "complete": true,
+          "usages": [
+            {
+              "id": "occ-subgrid",
+              "feature": "css.subgrid",
+              "source": {
+                "repository": "synth-repo",
+                "revision": "rev-head",
+                "path": "src/grid.css",
+                "line": 12
+              }
+            }
+          ]
+        },
+        "targets": [
+          { "browser": "northstar", "version": "1" },
+          { "browser": "northstar", "version": "1.0" }
+        ],
+        "table": {
+          "revision": "synth-pin-v1",
+          "entries": [
+            {
+              "feature": "css.subgrid",
+              "browser": "northstar",
+              "version": "1",
+              "support": "supported"
+            },
+            {
+              "feature": "css.subgrid",
+              "browser": "northstar",
+              "version": "1.0",
+              "support": "unsupported"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "absenceClaimAllowed": true,
+        "tableRevision": "synth-pin-v1",
+        "newIncompatibilities": [
+          {
+            "caseId": "introduced-unsupported-feature",
+            "id": "occ-subgrid",
+            "feature": "css.subgrid",
+            "target": { "browser": "northstar", "version": "1.0" },
+            "source": {
+              "repository": "synth-repo",
+              "revision": "rev-head",
+              "path": "src/grid.css",
+              "line": 12
+            }
+          }
+        ],
+        "unchangedCount": 0,
+        "indeterminateCount": 0,
+        "unknownReasons": []
+      }
+    },
+    {
+      "id": "moved-preexisting-incompatibility",
+      "description": "A preexisting unsupported usage moved to a new line with the same occurrence ID remains unchanged and reports head coordinates.",
+      "input": {
+        "before": {
+          "complete": true,
+          "usages": [
+            {
+              "id": "occ-grid",
+              "feature": "css.grid",
+              "source": {
+                "repository": "synth-repo",
+                "revision": "rev-base",
+                "path": "src/layout.css",
+                "line": 8
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "usages": [
+            {
+              "id": "occ-grid",
+              "feature": "css.grid",
+              "source": {
+                "repository": "synth-repo",
+                "revision": "rev-head",
+                "path": "src/layout.css",
+                "line": 44
+              }
+            }
+          ]
+        },
+        "targets": [
+          { "browser": "northstar", "version": "1" },
+          { "browser": "northstar", "version": "1.0" }
+        ],
+        "table": {
+          "revision": "synth-pin-v1",
+          "entries": [
+            {
+              "feature": "css.grid",
+              "browser": "northstar",
+              "version": "1",
+              "support": "unsupported"
+            },
+            {
+              "feature": "css.grid",
+              "browser": "northstar",
+              "version": "1.0",
+              "support": "supported"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "absenceClaimAllowed": true,
+        "tableRevision": "synth-pin-v1",
+        "newIncompatibilities": [],
+        "unchangedCount": 1,
+        "indeterminateCount": 0,
+        "unknownReasons": []
+      }
+    },
+    {
+      "id": "reused-id-different-feature",
+      "description": "Reusing an occurrence ID for a different feature does not match the base usage and is reported as a new incompatibility.",
+      "input": {
+        "before": {
+          "complete": true,
+          "usages": [
+            {
+              "id": "occ-panel",
+              "feature": "css.grid",
+              "source": {
+                "repository": "synth-repo",
+                "revision": "rev-base",
+                "path": "src/panel.css",
+                "line": 10
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "usages": [
+            {
+              "id": "occ-panel",
+              "feature": "css.subgrid",
+              "source": {
+                "repository": "synth-repo",
+                "revision": "rev-head",
+                "path": "src/panel.css",
+                "line": 18
+              }
+            }
+          ]
+        },
+        "targets": [{ "browser": "northstar", "version": "1.0" }],
+        "table": {
+          "revision": "synth-pin-v1",
+          "entries": [
+            {
+              "feature": "css.grid",
+              "browser": "northstar",
+              "version": "1.0",
+              "support": "supported"
+            },
+            {
+              "feature": "css.subgrid",
+              "browser": "northstar",
+              "version": "1.0",
+              "support": "unsupported"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "absenceClaimAllowed": true,
+        "tableRevision": "synth-pin-v1",
+        "newIncompatibilities": [
+          {
+            "caseId": "reused-id-different-feature",
+            "id": "occ-panel",
+            "feature": "css.subgrid",
+            "target": { "browser": "northstar", "version": "1.0" },
+            "source": {
+              "repository": "synth-repo",
+              "revision": "rev-head",
+              "path": "src/panel.css",
+              "line": 18
+            }
+          }
+        ],
+        "unchangedCount": 0,
+        "indeterminateCount": 0,
+        "unknownReasons": []
+      }
+    },
+    {
+      "id": "repaired-new-use",
+      "description": "Replacing the newly introduced unsupported feature with a supported feature clears the new incompatibility.",
+      "input": {
+        "before": {
+          "complete": true,
+          "usages": [
+            {
+              "id": "occ-subgrid",
+              "feature": "css.subgrid",
+              "source": {
+                "repository": "synth-repo",
+                "revision": "rev-base",
+                "path": "src/grid.css",
+                "line": 12
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "usages": [
+            {
+              "id": "occ-subgrid",
+              "feature": "css.grid",
+              "source": {
+                "repository": "synth-repo",
+                "revision": "rev-head",
+                "path": "src/grid.css",
+                "line": 14
+              }
+            }
+          ]
+        },
+        "targets": [
+          { "browser": "northstar", "version": "1" },
+          { "browser": "northstar", "version": "1.0" }
+        ],
+        "table": {
+          "revision": "synth-pin-v1",
+          "entries": [
+            {
+              "feature": "css.subgrid",
+              "browser": "northstar",
+              "version": "1.0",
+              "support": "unsupported"
+            },
+            {
+              "feature": "css.grid",
+              "browser": "northstar",
+              "version": "1",
+              "support": "supported"
+            },
+            {
+              "feature": "css.grid",
+              "browser": "northstar",
+              "version": "1.0",
+              "support": "supported"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "absenceClaimAllowed": true,
+        "tableRevision": "synth-pin-v1",
+        "newIncompatibilities": [],
+        "unchangedCount": 0,
+        "indeterminateCount": 0,
+        "unknownReasons": []
+      }
+    },
+    {
+      "id": "distinct-browser-version-strings",
+      "description": "Browser version strings '1' and '1.0' remain distinct without numeric coercion.",
+      "input": {
+        "before": {
+          "complete": true,
+          "usages": []
+        },
+        "after": {
+          "complete": true,
+          "usages": [
+            {
+              "id": "occ-version",
+              "feature": "css.has",
+              "source": {
+                "repository": "synth-repo",
+                "revision": "rev-head",
+                "path": "src/card.css",
+                "line": 9
+              }
+            }
+          ]
+        },
+        "targets": [
+          { "browser": "northstar", "version": "1" },
+          { "browser": "northstar", "version": "1.0" }
+        ],
+        "table": {
+          "revision": "synth-pin-v1",
+          "entries": [
+            {
+              "feature": "css.has",
+              "browser": "northstar",
+              "version": "1.0",
+              "support": "unsupported"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "absenceClaimAllowed": false,
+        "tableRevision": "synth-pin-v1",
+        "newIncompatibilities": [
+          {
+            "caseId": "distinct-browser-version-strings",
+            "id": "occ-version",
+            "feature": "css.has",
+            "target": { "browser": "northstar", "version": "1.0" },
+            "source": {
+              "repository": "synth-repo",
+              "revision": "rev-head",
+              "path": "src/card.css",
+              "line": 9
+            }
+          }
+        ],
+        "unchangedCount": 0,
+        "indeterminateCount": 0,
+        "unknownReasons": ["missing-entry"]
+      }
+    },
+    {
+      "id": "conflicting-support-rows",
+      "description": "Conflicting support rows for the same feature and target remain unknown and block absence claims.",
+      "input": {
+        "before": {
+          "complete": true,
+          "usages": []
+        },
+        "after": {
+          "complete": true,
+          "usages": [
+            {
+              "id": "occ-conflict",
+              "feature": "css.grid",
+              "source": {
+                "repository": "synth-repo",
+                "revision": "rev-head",
+                "path": "src/conflict.css",
+                "line": 5
+              }
+            }
+          ]
+        },
+        "targets": [{ "browser": "northstar", "version": "1.0" }],
+        "table": {
+          "revision": "synth-pin-conflict",
+          "entries": [
+            {
+              "feature": "css.grid",
+              "browser": "northstar",
+              "version": "1.0",
+              "support": "supported"
+            },
+            {
+              "feature": "css.grid",
+              "browser": "northstar",
+              "version": "1.0",
+              "support": "unsupported"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "absenceClaimAllowed": false,
+        "tableRevision": "synth-pin-conflict",
+        "newIncompatibilities": [],
+        "unchangedCount": 0,
+        "indeterminateCount": 0,
+        "unknownReasons": ["conflicting-entries"]
+      }
+    },
+    {
+      "id": "missing-table-revision",
+      "description": "A support table without a revision preserves unknown uncertainty and blocks absence claims.",
+      "input": {
+        "before": {
+          "complete": true,
+          "usages": []
+        },
+        "after": {
+          "complete": true,
+          "usages": [
+            {
+              "id": "occ-norev",
+              "feature": "css.subgrid",
+              "source": {
+                "repository": "synth-repo",
+                "revision": "rev-head",
+                "path": "src/norev.css",
+                "line": 7
+              }
+            }
+          ]
+        },
+        "targets": [{ "browser": "northstar", "version": "1.0" }],
+        "table": {
+          "entries": [
+            {
+              "feature": "css.subgrid",
+              "browser": "northstar",
+              "version": "1.0",
+              "support": "unsupported"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "absenceClaimAllowed": false,
+        "tableRevision": null,
+        "newIncompatibilities": [],
+        "unchangedCount": 0,
+        "indeterminateCount": 0,
+        "unknownReasons": ["missing-table-revision"]
+      }
+    },
+    {
+      "id": "partial-before-inventory",
+      "description": "An incomplete before snapshot classifies unmatched unsupported usages as indeterminate and blocks absence claims.",
+      "input": {
+        "before": {
+          "complete": false,
+          "usages": []
+        },
+        "after": {
+          "complete": true,
+          "usages": [
+            {
+              "id": "occ-indet",
+              "feature": "css.subgrid",
+              "source": {
+                "repository": "synth-repo",
+                "revision": "rev-head",
+                "path": "src/partial.css",
+                "line": 11
+              }
+            }
+          ]
+        },
+        "targets": [{ "browser": "northstar", "version": "1.0" }],
+        "table": {
+          "revision": "synth-pin-v1",
+          "entries": [
+            {
+              "feature": "css.subgrid",
+              "browser": "northstar",
+              "version": "1.0",
+              "support": "unsupported"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "absenceClaimAllowed": false,
+        "tableRevision": "synth-pin-v1",
+        "newIncompatibilities": [],
+        "unchangedCount": 0,
+        "indeterminateCount": 1,
+        "unknownReasons": []
+      }
+    },
+    {
+      "id": "partial-after-inventory",
+      "description": "An incomplete after snapshot disallows absence claims even when no unsupported usages are listed.",
+      "input": {
+        "before": {
+          "complete": true,
+          "usages": []
+        },
+        "after": {
+          "complete": false,
+          "usages": []
+        },
+        "targets": [{ "browser": "northstar", "version": "1.0" }],
+        "table": {
+          "revision": "synth-pin-v1",
+          "entries": [
+            {
+              "feature": "css.subgrid",
+              "browser": "northstar",
+              "version": "1.0",
+              "support": "unsupported"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "absenceClaimAllowed": false,
+        "tableRevision": "synth-pin-v1",
+        "newIncompatibilities": [],
+        "unchangedCount": 0,
+        "indeterminateCount": 0,
+        "unknownReasons": []
+      }
+    }
+  ]
+}
