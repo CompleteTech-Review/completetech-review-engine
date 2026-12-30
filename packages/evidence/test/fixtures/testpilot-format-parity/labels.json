@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "description": "Independent expected labels for paired synthetic LCOV and Cobertura per-test coverage inputs.",
+  "binding": {
+    "repository": "synthetic/testpilot-parity",
+    "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "changedFiles": [
+    {
+      "path": "src/billing/discount.ts",
+      "lines": [{ "start": 10, "end": 15 }]
+    },
+    {
+      "path": "src/billing/invoice.ts",
+      "lines": [{ "start": 5, "end": 6 }]
+    },
+    {
+      "path": "src/billing/untracked.ts",
+      "lines": [{ "start": 1, "end": 2 }]
+    }
+  ],
+  "reports": [
+    {
+      "testId": "test-alpha",
+      "lcov": "test-alpha.lcov",
+      "cobertura": "test-alpha.cobertura.xml"
+    },
+    {
+      "testId": "test-beta",
+      "lcov": "test-beta.lcov",
+      "cobertura": "test-beta.cobertura.xml"
+    }
+  ],
+  "expected": {
+    "binding": {
+      "repository": "synthetic/testpilot-parity",
+      "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "summary": {
+      "changedLines": 10,
+      "coveredLines": 5
+    },
+    "files": [
+      {
+        "path": "src/billing/discount.ts",
+        "covered": [
+          { "start": 10, "end": 10, "testIds": ["test-alpha"] },
+          { "start": 11, "end": 11, "testIds": ["test-alpha", "test-beta"] },
+          { "start": 13, "end": 13, "testIds": ["test-alpha"] },
+          { "start": 14, "end": 14, "testIds": ["test-beta"] }
+        ],
+        "reports": [
+          {
+            "testId": "test-alpha",
+            "reported": true,
+            "uncovered": [
+              { "start": 12, "end": 12 },
+              { "start": 14, "end": 14 }
+            ],
+            "notInstrumented": [{ "start": 15, "end": 15 }]
+          },
+          {
+            "testId": "test-beta",
+            "reported": true,
+            "uncovered": [{ "start": 12, "end": 13 }],
+            "notInstrumented": [
+              { "start": 10, "end": 10 },
+              { "start": 15, "end": 15 }
+            ]
+          }
+        ]
+      },
+      {
+        "path": "src/billing/invoice.ts",
+        "covered": [{ "start": 5, "end": 5, "testIds": ["test-beta"] }],
+        "reports": [
+          {
+            "testId": "test-alpha",
+            "reported": false,
+            "uncovered": [],
+            "notInstrumented": []
+          },
+          {
+            "testId": "test-beta",
+            "reported": true,
+            "uncovered": [{ "start": 6, "end": 6 }],
+            "notInstrumented": []
+          }
+        ]
+      },
+      {
+        "path": "src/billing/untracked.ts",
+        "covered": [],
+        "reports": [
+          {
+            "testId": "test-alpha",
+            "reported": false,
+            "uncovered": [],
+            "notInstrumented": []
+          },
+          {
+            "testId": "test-beta",
+            "reported": false,
+            "uncovered": [],
+            "notInstrumented": []
+          }
+        ]
+      }
+    ]
+  }
+}
