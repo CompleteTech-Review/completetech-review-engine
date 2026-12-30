@@ -1,0 +1,9 @@
+{
+  "title": "Compare primary and sequential fallback retry budgets",
+  "summary": "Added an internal bounded comparison that reuses the retry time envelope for the primary schedule and checks remaining deadline time against the minimum fallback attempt plus handoff delay. It reports each time contribution, exact fit and shortfall, and marks exhaustion as possible rather than an observed incident. Disabled and parallel fallbacks are not applicable; incomplete and unsafe inputs remain unknown. Focused cases cover one millisecond crossing, exact fit, changed handoff cost, disabled fallback, parallel alternatives, missing timeout bounds, and arithmetic overflow.",
+  "tests": "Passed: pnpm --filter @ctr/evidence exec vitest run test/retry-fallback-budget.test.ts --maxWorkers=1 (4 tests); pnpm --filter @ctr/evidence lint; pnpm --filter @ctr/evidence typecheck; pnpm --filter @ctr/evidence build; Prettier check on the four changed files. Workspace dependency builds for @ctr/core, @ctr/queue, and @ctr/db passed. An initial package typecheck before building dependencies was blocked by missing generated workspace declarations; the final typecheck passed.",
+  "limits": [
+    "This is static normalized-input evidence capped at static_tool; no runtime retry behavior or incident is established.",
+    "A caller must supply source identity, complete primary retry bounds, one explicit deadline, and the enabled sequential fallback minimum and handoff delay. No runtime wiring or external validation was added."
+  ]
+}
