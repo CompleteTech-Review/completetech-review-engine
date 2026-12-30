@@ -97,7 +97,11 @@ function location(value: unknown): value is PrometheusAlertSourceLocation {
 }
 
 function identity(rule: PrometheusAlertRule): string {
-  return `${rule.file}\0${rule.group}\0${rule.alert}`;
+  return JSON.stringify([rule.file, rule.group, rule.alert]);
+}
+
+function boundedName(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= LIMIT_TEXT;
 }
 
 function order(a: string, b: string): number {
@@ -121,8 +125,8 @@ function validateInventory(value: PrometheusAlertInventory): Map<string, Prometh
       typeof rule !== 'object' ||
       !text(rule.file, FILE) ||
       rule.file.includes('..') ||
-      !text(rule.group, IDENTIFIER) ||
-      !text(rule.alert, IDENTIFIER) ||
+      !boundedName(rule.group) ||
+      !boundedName(rule.alert) ||
       !location(rule.location) ||
       typeof rule.complete !== 'boolean' ||
       !Array.isArray(rule.labels)
@@ -219,7 +223,7 @@ export function comparePrometheusAlertLabels(input: PrometheusAlertLabelsInput):
           group: rule.group,
           alert: rule.alert,
           label: name,
-          location: (newLabel ?? oldLabel)!.location,
+          location: (newLabel?.dynamic ? newLabel : oldLabel)!.location,
           side: newLabel?.dynamic ? 'after' : 'before',
         });
       } else if (oldLabel && !newLabel) {

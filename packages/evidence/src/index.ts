@@ -6,6 +6,16 @@ export {
   type EvidenceRuntimeOptions,
   type EvidenceObjectStore,
 } from './runtime.js';
+export {
+  comparePrometheusAlertLabels,
+  PROMETHEUS_ALERT_LABELS_VERSION,
+  type PrometheusAlertLabelsInput,
+  type PrometheusAlertInventory,
+  type PrometheusAlertRule,
+  type PrometheusAlertLabel,
+  type PrometheusAlertSourceLocation,
+  type PrometheusAlertLabelsDiagnostic,
+} from './prometheus-alert-labels.js';
 export { createAwsEvidenceAdapters, EvidenceAdapterError, type AwsEvidenceOptions } from './aws.js';
 export {
   normalizeSarif,

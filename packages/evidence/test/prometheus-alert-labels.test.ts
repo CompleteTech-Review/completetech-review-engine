@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comparePrometheusAlertLabels } from '../src/prometheus-alert-labels.js';
+import { comparePrometheusAlertLabels } from '../src/index.js';
 
 const label = (name: string, value: string, dynamic = false, line = 2) => ({
   name,
@@ -66,6 +66,19 @@ describe('Prometheus alert label comparison', () => {
     ]);
   });
 
+  it('accepts bounded Prometheus group and alert names with spaces', () => {
+    const result = compare(
+      inventory(rule('High latency', [label('severity', 'warning')], 'production alerts')),
+      inventory(rule('High latency', [label('severity', 'critical')], 'production alerts')),
+    );
+    expect(result).toMatchObject({
+      status: 'complete',
+      diagnostics: [
+        { code: 'changed-routing-label', group: 'production alerts', alert: 'High latency' },
+      ],
+    });
+  });
+
   it('marks dynamic routing templates inconclusive without comparing template text', () => {
     const result = compare(
       inventory(rule('Latency', [label('team', 'payments')])),
@@ -76,6 +89,24 @@ describe('Prometheus alert label comparison', () => {
       diagnostics: [{ code: 'dynamic-routing-label', label: 'team', side: 'after' }],
     });
     expect(JSON.stringify(result)).not.toContain('$labels.owner');
+  });
+
+  it('points a before-side dynamic diagnostic at the before declaration', () => {
+    const result = compare(
+      inventory(rule('Latency', [label('team', '{{ $labels.owner }}', true, 10)])),
+      inventory(rule('Latency', [label('team', 'payments', false, 30)])),
+    );
+    expect(result).toMatchObject({
+      status: 'inconclusive',
+      diagnostics: [
+        {
+          code: 'dynamic-routing-label',
+          label: 'team',
+          side: 'before',
+          location: { line: 10, column: 5 },
+        },
+      ],
+    });
   });
 
   it('reports conflicting identities and incomplete extraction distinctly', () => {
