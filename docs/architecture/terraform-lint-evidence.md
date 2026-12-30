@@ -7,6 +7,12 @@ the TFLint driver name and version against provenance supplied separately by the
 trusted execution boundary. Provenance must declare Tier 0. A report claim alone
 does not establish that TFLint ran.
 
+The driver name and provenance use TFLint's lowercase `tflint` identifier. A
+separate `tflint-errors` SARIF run is rejected: it reports execution diagnostics,
+not lint findings, and projecting only the lint run could hide a failed or
+incomplete analysis. Callers must handle those diagnostics before projecting
+evidence.
+
 Each normalized result is projected to its bounded rule ID, severity, repository
 path, and line span. Free-form messages and other report fields are discarded.
 Locations correlate only by exact repository-relative path. A location whose span

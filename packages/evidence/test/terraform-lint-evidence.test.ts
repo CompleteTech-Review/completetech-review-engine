@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { projectTerraformLintEvidence } from '../src/terraform-lint-evidence.js';
 
-const provenance = { toolName: 'TFLint', toolVersion: '0.54.0', tier: 0 as const };
+const provenance = { toolName: 'tflint', toolVersion: '0.54.0', tier: 0 as const };
 const finding = (ruleId: string, path: string, line: number, message = 'private report text') => ({
   ruleId,
   level: 'warning',
@@ -15,7 +15,7 @@ const finding = (ruleId: string, path: string, line: number, message = 'private 
     },
   ],
 });
-const sarif = (results: ReturnType<typeof finding>[], name = 'TFLint', version = '0.54.0') =>
+const sarif = (results: ReturnType<typeof finding>[], name = 'tflint', version = '0.54.0') =>
   Buffer.from(
     JSON.stringify({
       version: '2.1.0',
@@ -72,9 +72,13 @@ describe('Terraform lint evidence', () => {
     ]);
   });
 
-  it('rejects incorrect executed tool identity and non Tier 0 provenance', () => {
+  it('accepts the lowercase TFLint driver and rejects incorrect identity and non Tier 0 provenance', () => {
+    expect(
+      projectTerraformLintEvidence({ sarif: sarif([]), provenance, inventory }).tool.name,
+    ).toBe('tflint');
     for (const [toolName, toolVersion] of [
-      ['TFLint', '0.55.0'],
+      ['tflint', '0.55.0'],
+      ['TFLint', '0.54.0'],
       ['other', '0.54.0'],
     ]) {
       expect(() =>
@@ -89,6 +93,23 @@ describe('Terraform lint evidence', () => {
       projectTerraformLintEvidence({
         sarif: sarif([]),
         provenance: { ...provenance, tier: 1 },
+        inventory,
+      }),
+    ).toThrow();
+  });
+
+  it('rejects TFLint diagnostic runs instead of treating tool errors as lint findings', () => {
+    const report = JSON.parse(sarif([]).toString()) as {
+      runs: { tool: { driver: { name: string; version: string } }; results: unknown[] }[];
+    };
+    report.runs.push({
+      tool: { driver: { name: 'tflint-errors', version: '0.54.0' } },
+      results: [],
+    });
+    expect(() =>
+      projectTerraformLintEvidence({
+        sarif: Buffer.from(JSON.stringify(report)),
+        provenance,
         inventory,
       }),
     ).toThrow();

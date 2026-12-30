@@ -32,7 +32,7 @@ export function projectTerraformLintEvidence(input: {
     input.inventory.length > MAX_FILES
   )
     throw new Error('invalid Terraform lint evidence input');
-  if (!input.provenance || input.provenance.toolName !== 'TFLint' || input.provenance.tier !== 0)
+  if (!input.provenance || input.provenance.toolName !== 'tflint' || input.provenance.tier !== 0)
     throw new Error('invalid Terraform lint tool provenance');
 
   const changedFiles: { path: string; lines: readonly LineRange[] }[] = [];
