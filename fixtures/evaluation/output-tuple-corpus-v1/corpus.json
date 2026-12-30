@@ -1,0 +1,224 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "reordered-unlike-primitive-positions",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": "string" }, { "type": "number" }, { "type": "boolean" }],
+        "items": false
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": "number" }, { "type": "string" }, { "type": "boolean" }],
+        "items": false
+      },
+      "expected": [
+        { "kind": "changed-primitive-type", "path": [{ "kind": "tuple", "index": 0 }] },
+        { "kind": "changed-primitive-type", "path": [{ "kind": "tuple", "index": 1 }] }
+      ]
+    },
+    {
+      "id": "removed-position-in-nested-tuple",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "array",
+            "prefixItems": [{ "type": "string" }, { "type": "integer" }, { "type": "boolean" }],
+            "items": false
+          }
+        }
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "array",
+            "prefixItems": [{ "type": "string" }, { "type": "integer" }],
+            "items": false
+          }
+        }
+      },
+      "expected": [
+        {
+          "kind": "removed-tuple-position",
+          "path": [
+            { "kind": "property", "name": "payload" },
+            { "kind": "tuple", "index": 2 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "newly-constrained-nested-trailing-positions",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "result": { "type": "array", "prefixItems": [{ "type": "string" }], "items": true }
+        }
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "prefixItems": [{ "type": "string" }, { "type": "number" }, { "type": "boolean" }],
+            "items": true
+          }
+        }
+      },
+      "expected": [
+        {
+          "kind": "newly-constrained-trailing-position",
+          "path": [
+            { "kind": "property", "name": "result" },
+            { "kind": "tuple", "index": 1 }
+          ]
+        },
+        {
+          "kind": "newly-constrained-trailing-position",
+          "path": [
+            { "kind": "property", "name": "result" },
+            { "kind": "tuple", "index": 2 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sibling-tuple-paths-remain-distinct",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "left": { "type": "array", "prefixItems": [{ "type": "string" }], "items": false },
+          "right": { "type": "array", "prefixItems": [{ "type": "boolean" }], "items": false }
+        }
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "left": { "type": "array", "prefixItems": [{ "type": "number" }], "items": false },
+          "right": { "type": "array", "prefixItems": [{ "type": "integer" }], "items": false }
+        }
+      },
+      "expected": [
+        {
+          "kind": "changed-primitive-type",
+          "path": [
+            { "kind": "property", "name": "left" },
+            { "kind": "tuple", "index": 0 }
+          ]
+        },
+        {
+          "kind": "changed-primitive-type",
+          "path": [
+            { "kind": "property", "name": "right" },
+            { "kind": "tuple", "index": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "equivalent-schemas-control",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pair": {
+            "type": "array",
+            "prefixItems": [{ "type": "string" }, { "type": "integer" }],
+            "items": false
+          },
+          "state": { "type": "boolean" }
+        }
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "state": { "type": "boolean" },
+          "pair": {
+            "type": "array",
+            "prefixItems": [{ "type": "string" }, { "type": "integer" }],
+            "items": false
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "relaxed-trailing-constraints-control",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": "string" }],
+        "items": false
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": "string" }, { "type": "number" }],
+        "items": true
+      },
+      "expected": []
+    },
+    {
+      "id": "unresolved-reference-inconclusive",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "$ref": "#/$defs/Output" }],
+        "items": false
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": "string" }],
+        "items": false
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    },
+    {
+      "id": "ambiguous-dialect-inconclusive",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": "string" }],
+        "items": false
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2019-09/schema",
+        "type": "array",
+        "prefixItems": [{ "type": "number" }],
+        "items": false
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    },
+    {
+      "id": "incomplete-tuple-input-inconclusive",
+      "before": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": "string" }]
+      },
+      "after": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "array",
+        "prefixItems": [{ "type": "number" }],
+        "items": false
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    }
+  ]
+}
