@@ -95,7 +95,7 @@ it('renders routing per review and clears stale details on refresh and denial', 
   expect(first().textContent).toContain('Riskhigh');
   expect(first().textContent).toContain('Depth3');
   expect(first().textContent).toContain('security: critical, quality: standard, docs: lightweight');
-  expect(first().textContent).toContain('quality, docs');
+  expect(first().textContent).toContain('Fusion groupsquality, docs');
   expect(first().textContent).toContain('High risk changes need security review.');
   expect(second().textContent).toContain('api, tests, docs');
   expect(second().textContent).toContain('Mandatory agentstests');
