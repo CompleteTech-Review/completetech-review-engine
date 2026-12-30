@@ -1,0 +1,9 @@
+# Planner contribution register
+
+summarizeSpecialistEngagement in packages/planner/src/planner-contribution-register.ts projects actual contributors for one assembled draft and one completed interview. The draft and interview must have exactly matching, nonblank tenant, repository, session and draft IDs. The interview must be completed. A mismatch or incomplete interview is rejected before contribution records are combined.
+
+The contributor count is the number of distinct specialist IDs attached to asked questions or observed recommendation IDs. Invited specialists without either contribution are omitted. A specialist who did both is counted once. Contributors appear in first-observation order: question order across interview rounds, followed by recommendation observation order. Each entry lists its question numbers and recommendation IDs with the recommendation's label and supplied source. If a source is absent, the projected source is null; no citation is inferred.
+
+Recommendation IDs observed by the interview must exist in the assembled draft. Duplicate IDs in the draft are rejected as ambiguous, including when their labels conflict, and duplicate interview observations are rejected. This means a later draft version must be summarized with its matching completed interview and current recommendation set; an interview bound to an earlier draft cannot be reused. Question numbers must be unique positive integers. Invalid identifiers, labels, sources, shapes and bindings throw an error.
+
+This is an offline projection only. The caller supplies the assembled draft and completed interview records; this helper does not read storage, establish the truth of supplied sources, select specialists, approve a draft, or publish anything. Automatic specialist selection, approval and live publishing remain outside this change.
