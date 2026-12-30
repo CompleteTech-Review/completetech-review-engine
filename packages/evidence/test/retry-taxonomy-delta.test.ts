@@ -75,6 +75,27 @@ describe('retry taxonomy delta', () => {
     expect(result.diagnostics.every((item) => item.sources[1]?.revision === 'head')).toBe(true);
   });
 
+  it('reports terminal retries for a policy introduced at the head revision', () => {
+    const result = diff(
+      snapshot('base', [], []),
+      snapshot(
+        'head',
+        [policy('head', ['TIMEOUT'], 14, 'payments')],
+        [classification('head', 'terminal', 22)],
+      ),
+    );
+
+    expect(result.diagnostics).toEqual([
+      {
+        code: 'retry-list-changed',
+        policyId: 'payments',
+        error: 'TIMEOUT',
+        sources: [policySource('head', 14), taxonomySource('head', 22)],
+        evidenceLevel: 'static_tool',
+      },
+    ]);
+  });
+
   it('returns inconclusive for missing, unknown, conflicting, or mixed revision classifications', () => {
     const base = snapshot('base', [policy('base')], [classification('base', 'retryable')]);
     for (const classifications of [

@@ -8,11 +8,12 @@ revisions, binding their contents, and establishing that the inventories are
 complete. Policy IDs must be unique within each snapshot. The component validates
 each snapshot with `validateRetryPolicies` before comparing it.
 
-For a policy present at both revisions, a head terminal retry is reported only when
-it is newly introduced. A terminal error newly added to that policy's retry list is
-`retry-list-changed`. An error already on the base retry list that changed from
-retryable to terminal is `reclassified-existing-error`. Existing terminal retries
-are not reported again. Missing or unknown base classifications, conflicting
+For each policy at the head revision, a terminal retry is reported only when it is
+newly introduced. A policy added at the head has an empty base retry list. A terminal
+error newly added to a policy's retry list is `retry-list-changed`. An error already
+on the base retry list that changed from retryable to terminal is
+`reclassified-existing-error`. Existing terminal retries are not reported again.
+Missing or unknown base classifications, conflicting
 classifications, and missing head attribution are `inconclusive`; an absent or
 conflicting head classification does not produce a terminal-retry delta. Policies
 are matched by ID, so source line movement does not change identity. When multiple

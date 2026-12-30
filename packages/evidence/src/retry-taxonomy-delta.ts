@@ -105,8 +105,7 @@ export function diffRetryTaxonomy(input: {
   const policies = [...after.policies].sort((a, b) => a.id.localeCompare(b.id));
   for (const headPolicy of policies) {
     const oldPolicy = beforePolicies.get(headPolicy.id);
-    if (!oldPolicy) continue;
-    const oldEntries = new Set(oldPolicy.retryOn ?? []);
+    const oldEntries = new Set(oldPolicy?.retryOn ?? []);
     const headEntries = sortedUnique(headPolicy.retryOn ?? []);
     for (const error of headEntries) {
       const headClass = classificationFor(after, error);
