@@ -37,6 +37,24 @@ const sourceSchema = z.object({
   check: ComposedCheckSchema,
 });
 
+/** Validate shared delivery and completed-source evidence before planning or dispatch. */
+export function assertMergeGroupSourcePreflight(
+  delivery: unknown,
+  source: unknown,
+): { delivery: z.infer<typeof deliverySchema>; source: z.infer<typeof sourceSchema> } {
+  const event = deliverySchema.parse(delivery);
+  const result = sourceSchema.parse(source);
+  if (
+    event.installationId !== result.installationId ||
+    event.repositoryId !== result.repositoryId ||
+    event.headSha !== result.mergeGroupHeadSha ||
+    result.prHeadSha !== result.check.head_sha
+  ) {
+    throw new Error('merge group and PR result do not match');
+  }
+  return { delivery: event, source: result };
+}
+
 export class MergeGroupPublicationUncertainError extends Error {
   constructor(options?: ErrorOptions) {
     const cause = options?.cause;
@@ -69,13 +87,8 @@ export function createMergeGroupCheckReporter(writer: CheckRunWriter, dashboardO
     source: unknown,
     signal?: AbortSignal,
   ): Promise<CheckRunRecord> => {
-    const event = deliverySchema.parse(delivery);
-    const result = sourceSchema.parse(source);
+    const { delivery: event, source: result } = assertMergeGroupSourcePreflight(delivery, source);
     if (
-      event.installationId !== result.installationId ||
-      event.repositoryId !== result.repositoryId ||
-      event.headSha !== result.mergeGroupHeadSha ||
-      result.prHeadSha !== result.check.head_sha ||
       result.prTreeSha !== result.mergeGroupTreeSha ||
       result.reviewedInputs.baseSha !== result.mergeGroupInputs.baseSha ||
       result.reviewedInputs.effectivePolicyDigest !==
