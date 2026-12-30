@@ -98,8 +98,8 @@ describe('receipt regression report', () => {
 
   it('returns stable roster order and compares individual pairs at the inclusive tolerance', () => {
     const baseline = receipt('1', [result('a', 9, 1, 0)]);
-    const atTolerance = receipt('2', [result('a', 8, 2, 0)]);
-    const beyondTolerance = receipt('3', [result('a', 7, 3, 0)]);
+    const atTolerance = receipt('2', [result('a', 8, 2, 1)]);
+    const beyondTolerance = receipt('3', [result('a', 7, 3, 2)]);
     const report = receiptRegressionReport(
       [pair('z-case', baseline, beyondTolerance), pair('a-case', baseline, atTolerance)],
       policy,
@@ -111,11 +111,11 @@ describe('receipt regression report', () => {
   });
 
   it('keeps a regression visible when another pair improves', () => {
-    const baseline = receipt('1', [result('a', 8, 2, 0)]);
+    const baseline = receipt('1', [result('a', 8, 2, 1)]);
     const report = receiptRegressionReport(
       [
         pair('improved', baseline, receipt('2', [result('a', 9, 1, 0)])),
-        pair('declined', baseline, receipt('3', [result('a', 5, 5, 0)])),
+        pair('declined', baseline, receipt('3', [result('a', 5, 5, 4)])),
       ],
       policy,
     );
@@ -125,7 +125,7 @@ describe('receipt regression report', () => {
 
   it('gives regression precedence over incomparable pairs in either input order', () => {
     const baseline = receipt('1', [result('a', 9, 1, 0)]);
-    const regressed = pair('declined', baseline, receipt('2', [result('a', 5, 5, 0)]));
+    const regressed = pair('declined', baseline, receipt('2', [result('a', 5, 5, 4)]));
     const missing = { identity: 'missing', baseline: side(baseline) };
     for (const roster of [
       [regressed, missing],
@@ -168,6 +168,54 @@ describe('receipt regression report', () => {
     expect(forward.status).toBe('not_comparable');
   });
 
+  it('requires different run identities and matching completed case rosters and expectations', () => {
+    const baseline = receipt('1', [result('a', 8, 2, 1), result('b', 0, 0, 0)]);
+    const replay = pair('replay', baseline, baseline);
+    const substituted = pair(
+      'substituted',
+      baseline,
+      receipt('2', [result('a', 8, 2, 1), result('c', 0, 0, 0)]),
+    );
+    const omitted = pair('omitted', baseline, receipt('3', [result('a', 8, 2, 1)]));
+    const changedExpectation = pair(
+      'expectation',
+      baseline,
+      receipt('4', [result('a', 8, 2, 2), result('b', 0, 0, 0)]),
+    );
+    const reordered = pair(
+      'reordered',
+      baseline,
+      receipt('5', [result('b', 0, 0, 0), result('a', 8, 2, 1)]),
+    );
+    const report = receiptRegressionReport(
+      [replay, substituted, omitted, changedExpectation, reordered],
+      policy,
+    );
+    expect(report.comparisons.map(({ identity, status }) => [identity, status])).toEqual([
+      ['expectation', 'not_comparable'],
+      ['omitted', 'not_comparable'],
+      ['reordered', 'passed'],
+      ['replay', 'not_comparable'],
+      ['substituted', 'not_comparable'],
+    ]);
+    expect(report.status).toBe('not_comparable');
+  });
+
+  it('requires matching clean classifications and keeps baseline reuse in mixed rosters', () => {
+    const baseline = receipt('1', [result('a', 8, 2, 1), result('clean', 0, 0, 0)]);
+    const mixed = receipt('2', [result('a', 8, 2, 1), result('clean', 0, 0, 1)]);
+    const valid = receipt('3', [result('a', 8, 2, 1), result('clean', 0, 0, 0)]);
+    const report = receiptRegressionReport(
+      [pair('valid', baseline, valid), pair('clean-drift', baseline, mixed)],
+      policy,
+    );
+    expect(report.comparisons.map(({ identity, status }) => [identity, status])).toEqual([
+      ['clean-drift', 'not_comparable'],
+      ['valid', 'passed'],
+    ]);
+    expect(report.status).toBe('not_comparable');
+  });
+
   it('rejects duplicate roster identities and conflicting receipts', () => {
     const baseline = receipt('1', [result('a', 9, 1, 0)]);
     expect(() =>
@@ -180,7 +228,7 @@ describe('receipt regression report', () => {
       receiptRegressionReport(
         [
           pair('one', baseline, receipt('2', [result('a', 9, 1, 0)])),
-          pair('two', baseline, receipt('2', [result('a', 8, 2, 0)])),
+          pair('two', baseline, receipt('2', [result('a', 8, 2, 1)])),
         ],
         policy,
       ),

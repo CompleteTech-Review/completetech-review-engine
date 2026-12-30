@@ -87,10 +87,25 @@ export function receiptRegressionReport(
   const comparisons = [...roster]
     .sort((a, b) => (a.identity < b.identity ? -1 : a.identity > b.identity ? 1 : 0))
     .map((item): ReceiptRegressionComparison => {
-      const baseline = item.baseline?.receipt;
-      const candidate = item.candidate?.receipt;
+      const baseline: EvaluationReceipt | undefined = item.baseline?.receipt;
+      const candidate: EvaluationReceipt | undefined = item.candidate?.receipt;
+      const caseParity =
+        baseline !== undefined &&
+        candidate !== undefined &&
+        baseline.runId !== candidate.runId &&
+        baseline.results.length === candidate.results.length &&
+        baseline.results.every((baselineCase) => {
+          const candidateCase = candidate.results.find(
+            (entry) => entry.caseId === baselineCase.caseId,
+          );
+          return (
+            candidateCase !== undefined &&
+            candidateCase.expectedFindings === baselineCase.expectedFindings &&
+            candidateCase.clean === baselineCase.clean
+          );
+        });
       const comparison =
-        baseline && candidate
+        baseline && candidate && caseParity
           ? comparePrecision(candidate, baseline, applied)
           : { status: 'not_comparable' as const, policy: applied };
       return {

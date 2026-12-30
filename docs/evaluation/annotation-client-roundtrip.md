@@ -1,0 +1,7 @@
+# Aggregate annotation client round trip
+
+`packages/evaluation/test/annotation-client-roundtrip.test.ts` exercises the aggregate check lifecycle with the actual `@ctr/github-app` check-run client. It supplies a synthetic review App binding, a freshly generated temporary RSA key, and a controlled `fetch` transport that models installation token creation and check-run reads and writes. The transport retains method, route, and JSON payload only; it does not retain authorization headers or contact GitHub. The test closes the client and removes its temporary key after each case.
+
+The success case completes one check with 101 distinct Unicode annotations and a long multibyte summary. It verifies that the client sends ordered batches of 50, 50, and 1 to check 5001, that the accepted annotations match the input exactly once, and that the lifecycle sends one terminal completion with a summary bounded to 65,535 Unicode code points.
+
+The failure case models the second annotation PATCH being accepted by the server before its response is lost. The lifecycle becomes `update_uncertain`; a subsequent completion attempt is refused without another request, so the accepted prefix is not replayed. Recovery still requires external reconciliation of the check and its accepted annotations. This controlled test proves client and lifecycle behavior against the modeled transport, not live GitHub acceptance or installation configuration.

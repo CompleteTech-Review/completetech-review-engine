@@ -34,6 +34,14 @@ export {
 } from './recovery-sweeps.js';
 export { createSweepReporter, type SweepReport } from './sweep-reporter.js';
 export {
+  createDeliveryMetrics,
+  DELIVERY_APPS,
+  DELIVERY_OUTCOMES,
+  type DeliveryApp,
+  type DeliveryMetricOutcome,
+  type DeliveryMetricsSink,
+} from './delivery-metrics.js';
+export {
   projectTenantDiagnostics,
   type DiagnosticKind,
   type DiagnosticLink,
