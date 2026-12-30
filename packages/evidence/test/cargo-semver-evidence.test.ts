@@ -151,6 +151,32 @@ describe('Cargo semver evidence', () => {
     ).toThrow('invalid_input');
   });
 
+  it('reports ambiguity when another finding has a passing linked check', () => {
+    const otherFinding = {
+      ...finding,
+      id: 'finding-2',
+      publicItem: 'widget::Client::close',
+    };
+    const otherObservation = {
+      ...observation('compatible'),
+      publicItem: otherFinding.publicItem,
+    };
+    const result = evaluate({
+      reports: [report(), report(), report(otherObservation)],
+      findings: [finding, otherFinding],
+      authorizedLinks: [
+        { findingId: finding.id, reportIndex: 0, observationIndex: 0 },
+        { findingId: finding.id, reportIndex: 1, observationIndex: 0 },
+        { findingId: otherFinding.id, reportIndex: 2, observationIndex: 0 },
+      ],
+    });
+
+    expect(result.findings.map((item) => item.status)).toEqual(['ambiguous', 'passing_check']);
+    expect(result.card).toContain('ambiguous');
+    expect(result.card).not.toContain('checks passed');
+    expect(result.summary).toBe(result.card);
+  });
+
   it('rejects mixed installations, repositories, heads, execution bindings and crate versions', () => {
     for (const key of ['installationId', 'repositoryId', 'headSha'] as const) {
       expect(() =>

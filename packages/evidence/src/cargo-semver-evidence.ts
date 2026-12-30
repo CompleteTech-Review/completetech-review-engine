@@ -232,10 +232,10 @@ export function evaluateCargoSemverEvidence(input: {
       ? 'No Cargo semver evidence is available.'
       : results.some((result) => result.status === 'matching_failure')
         ? 'Cargo semver evidence includes matching compatibility failures; static checks do not establish runtime reproduction.'
-        : results.some((result) => result.status === 'passing_check')
-          ? 'Cargo semver checks passed for linked public items; unrelated checks may also be present.'
-          : results.some((result) => result.status === 'ambiguous')
-            ? 'Linked Cargo semver results are ambiguous; no unique match was made.'
+        : results.some((result) => result.status === 'ambiguous')
+          ? 'Linked Cargo semver results are ambiguous; no unique match was made.'
+          : results.some((result) => result.status === 'passing_check')
+            ? 'Cargo semver checks passed for linked public items; unrelated checks may also be present.'
             : 'Cargo semver evidence is available, but no linked compatibility failure was found.';
   return { card: message, summary: message, findings: results };
 }
