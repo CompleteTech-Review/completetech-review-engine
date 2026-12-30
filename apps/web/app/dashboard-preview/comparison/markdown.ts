@@ -1,5 +1,6 @@
 import { sanitizePublishedText } from '@ctr/core';
 import type { Assessment, Finding } from './comparison';
+import { alignAssessments, alignmentLabel } from './alignment';
 
 const POLICY_DECISION_UNAVAILABLE = 'Policy decision unavailable';
 const EVIDENCE_PRESENT = 'Present (destination omitted pending disclosure approval)';
@@ -36,16 +37,10 @@ function formatFindingCell(assessment: Assessment, finding: Finding | undefined)
   return `Vote: ${vote}; Title: ${title}; Reason: ${reason}; Evidence: ${evidence}`;
 }
 
-function compareCodeUnits(left: string, right: string): number {
-  if (left < right) return -1;
-  if (left > right) return 1;
-  return 0;
-}
-
 /**
  * Pure, deterministic Markdown renderer for the synthetic comparison preview.
  *
- * Uses the existing {@link Assessment} pair, aligns findings by identity,
+ * Uses the existing {@link Assessment} pair and shared deterministic alignment,
  * separates model votes from policy decisions, sanitizes every displayed value
  * for review threads, and omits evidence destinations and raw evidence pending
  * owner disclosure approval.
@@ -56,10 +51,7 @@ export function renderComparisonMarkdown(assessments: readonly [Assessment, Asse
   const secondName = sanitizeLabel(second.name, 'Assessment 2');
   const firstStatus = sanitizeLabel(first.status, 'Unknown');
   const secondStatus = sanitizeLabel(second.status, 'Unknown');
-
-  const ids = [...new Set([...first.findings, ...second.findings].map((item) => item.id))].sort(
-    compareCodeUnits,
-  );
+  const rows = alignAssessments(assessments);
 
   const lines: string[] = [
     '## Independent assessment comparison (synthetic preview)',
@@ -81,7 +73,7 @@ export function renderComparisonMarkdown(assessments: readonly [Assessment, Asse
     '',
   ];
 
-  if (ids.length === 0) {
+  if (rows.length === 0) {
     lines.push('No findings reported.');
     return lines.join('\n');
   }
@@ -91,18 +83,14 @@ export function renderComparisonMarkdown(assessments: readonly [Assessment, Asse
     '| --- | --- | --- | --- |',
   );
 
-  for (const id of ids) {
-    const left = first.findings.find((item) => item.id === id);
-    const right = second.findings.find((item) => item.id === id);
-    const overlap = left !== undefined && right !== undefined;
-    const alignment = overlap
-      ? left.vote !== right.vote
-        ? 'Overlap · Disagreement'
-        : 'Overlap'
-      : `Only in ${left !== undefined ? firstName : secondName}`;
+  for (const row of rows) {
+    const formatCell = (assessment: Assessment, findings: Finding[]) =>
+      findings.length === 0
+        ? formatFindingCell(assessment, undefined)
+        : findings.map((finding) => formatFindingCell(assessment, finding)).join(' / ');
 
     lines.push(
-      `| ${sanitizeLabel(id, 'Unavailable')} | ${alignment} | ${formatFindingCell(first, left)} | ${formatFindingCell(second, right)} |`,
+      `| ${sanitizeLabel(row.id, 'Unavailable')} | ${alignmentLabel(row, firstName, secondName)} | ${formatCell(first, row.left)} | ${formatCell(second, row.right)} |`,
     );
   }
 
