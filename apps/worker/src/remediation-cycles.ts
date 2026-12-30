@@ -36,16 +36,32 @@ export interface CycleOperations {
   }): Promise<{ outcome: Outcome; evidenceRefs: string[] }>;
 }
 
-function validResult(result: { outcome: Outcome; evidenceRefs: string[] }): boolean {
-  if (
-    result === null ||
-    result === undefined ||
-    (result.outcome !== 'resolved' && result.outcome !== 'unresolved') ||
-    !Array.isArray(result.evidenceRefs)
-  )
-    return false;
-  for (const ref of result.evidenceRefs) {
-    if (typeof ref !== 'string' || !ref.trim()) return false;
+function snapshotResult(result: unknown): { outcome: Outcome; evidenceRefs: string[] } | null {
+  if (result === null || typeof result !== 'object') return null;
+  const { outcome, evidenceRefs: rawRefs } = result as {
+    outcome?: unknown;
+    evidenceRefs?: unknown;
+  };
+  if (outcome !== 'resolved' && outcome !== 'unresolved') return null;
+  if (!Array.isArray(rawRefs)) return null;
+  const length = rawRefs.length;
+  const evidenceRefs: string[] = [];
+  for (let i = 0; i < length; i++) {
+    if (!Object.prototype.hasOwnProperty.call(rawRefs, i)) return null;
+    const ref: unknown = rawRefs[i];
+    if (typeof ref !== 'string' || !ref.trim()) return null;
+    evidenceRefs.push(ref);
+  }
+  return { outcome, evidenceRefs };
+}
+
+function dependsOnMatches(actual: unknown, expected: readonly string[]): boolean {
+  if (!Array.isArray(actual)) return false;
+  const length = actual.length;
+  if (length !== expected.length) return false;
+  for (let i = 0; i < length; i++) {
+    if (!Object.prototype.hasOwnProperty.call(actual, i)) return false;
+    if (actual[i] !== expected[i]) return false;
   }
   return true;
 }
@@ -55,65 +71,73 @@ export async function executeRemediationCycles(
   input: CycleInput,
   operations: CycleOperations,
 ): Promise<{ outcome: 'resolved' | 'incomplete'; cycles: number }> {
-  if (typeof input.runId !== 'string' || !input.runId.trim()) throw new Error('Invalid run ID');
+  const runId = input.runId;
+  if (typeof runId !== 'string' || !runId.trim()) throw new Error('Invalid run ID');
   const node = WorkflowNodeSchema.parse(input.node);
   if (node.type !== 're_review') throw new Error('Expected re_review node');
+  const nodeId = node.id;
   const cap = input.verificationCap;
   if (cap !== undefined && (!Number.isSafeInteger(cap) || cap < 1))
     throw new Error('Invalid verification cap');
+  const signal = input.signal;
   const limit = Math.min(node.config.maxIterations, cap ?? node.config.maxIterations);
-  const key = { runId: input.runId, nodeId: node.id };
-  input.signal?.throwIfAborted();
-  return operations.store.withLock(key, async () => {
-    input.signal?.throwIfAborted();
-    const history = await operations.store.list(key);
-    if (!Array.isArray(history) || history.length > node.config.maxIterations)
-      throw new Error('Invalid cycle history');
-    for (let i = 0; i < history.length; i++) {
+  signal?.throwIfAborted();
+  return operations.store.withLock({ runId, nodeId }, async () => {
+    signal?.throwIfAborted();
+    const history = await operations.store.list({ runId, nodeId });
+    if (!Array.isArray(history)) throw new Error('Invalid cycle history');
+    const historyLength = history.length;
+    if (historyLength > node.config.maxIterations) throw new Error('Invalid cycle history');
+    let lastOutcome: Outcome | undefined;
+    for (let i = 0; i < historyLength; i++) {
+      if (!Object.prototype.hasOwnProperty.call(history, i))
+        throw new Error('Invalid cycle history');
       const record = history[i];
+      if (!record || typeof record !== 'object') throw new Error('Invalid cycle history');
+      const config = record.nodeConfig;
+      const validated = snapshotResult(record);
       if (
-        !record ||
-        record.runId !== key.runId ||
-        record.nodeId !== key.nodeId ||
+        record.runId !== runId ||
+        record.nodeId !== nodeId ||
         record.cycle !== i + 1 ||
         record.scope !== node.config.scope ||
-        !record.nodeConfig ||
-        record.nodeConfig.maxIterations !== node.config.maxIterations ||
-        record.nodeConfig.scope !== node.config.scope ||
-        record.nodeConfig.timeoutMs !== node.config.timeoutMs ||
-        record.nodeConfig.maxCostMicrousd !== node.config.maxCostMicrousd ||
-        !Array.isArray(record.dependsOn) ||
-        JSON.stringify(record.dependsOn) !== JSON.stringify(node.dependsOn) ||
-        !validResult(record) ||
-        (record.outcome === 'resolved' && i !== history.length - 1)
+        !config ||
+        config.maxIterations !== node.config.maxIterations ||
+        config.scope !== node.config.scope ||
+        config.timeoutMs !== node.config.timeoutMs ||
+        config.maxCostMicrousd !== node.config.maxCostMicrousd ||
+        !dependsOnMatches(record.dependsOn, node.dependsOn) ||
+        !validated ||
+        (validated.outcome === 'resolved' && i !== historyLength - 1)
       )
         throw new Error('Invalid cycle history');
+      lastOutcome = validated.outcome;
     }
-    input.signal?.throwIfAborted();
-    if (history.at(-1)?.outcome === 'resolved')
-      return { outcome: 'resolved', cycles: history.length };
-    for (let cycle = history.length + 1; cycle <= limit; cycle++) {
-      input.signal?.throwIfAborted();
+    signal?.throwIfAborted();
+    if (lastOutcome === 'resolved') return { outcome: 'resolved', cycles: historyLength };
+    for (let cycle = historyLength + 1; cycle <= limit; cycle++) {
+      signal?.throwIfAborted();
       const result = await operations.verify({
-        runId: key.runId,
+        runId,
         node: structuredClone(node),
         cycle,
-        ...(input.signal ? { signal: input.signal } : {}),
+        ...(signal ? { signal } : {}),
       });
-      if (!validResult(result)) throw new Error('Invalid verification result');
-      const outcome = result.outcome;
+      const verified = snapshotResult(result);
+      if (!verified) throw new Error('Invalid verification result');
       await operations.store.append({
-        ...key,
+        runId,
+        nodeId,
         nodeConfig: { ...node.config },
         dependsOn: [...node.dependsOn],
         cycle,
         scope: node.config.scope,
-        outcome,
-        evidenceRefs: [...result.evidenceRefs],
+        outcome: verified.outcome,
+        evidenceRefs: [...verified.evidenceRefs],
       });
-      input.signal?.throwIfAborted();
-      if (outcome === 'resolved') return { outcome: 'resolved', cycles: cycle };
+      signal?.throwIfAborted();
+      if (verified.outcome === 'resolved') return { outcome: 'resolved', cycles: cycle };
     }
-    return { outcome: 'incomplete', cycles: history.length >= limit ? history.length : limit };
+    return { outcome: 'incomplete', cycles: historyLength >= limit ? historyLength : limit };
   });
 }
