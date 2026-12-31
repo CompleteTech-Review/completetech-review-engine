@@ -41,6 +41,15 @@ export type StructuredLogNestedFieldsDiagnostic =
       readonly path: readonly string[];
       readonly beforeType: StructuredLogNestedPrimitive;
       readonly afterType: StructuredLogNestedPrimitive;
+    }
+  | {
+      readonly code: 'changed-container-type';
+      readonly event: string;
+      readonly path: readonly string[];
+      readonly beforeType: StructuredLogNestedField['type'];
+      readonly afterType: StructuredLogNestedField['type'];
+      readonly beforeVersion: string;
+      readonly afterVersion: string;
     };
 
 export interface StructuredLogNestedFieldsResult {
@@ -188,6 +197,18 @@ export function compareStructuredLogNestedFields(
       }
       if (oldField.required && !newField.required) {
         push({ code: 'required-became-optional', event, path });
+      }
+      if ((oldField.type === 'object') !== (newField.type === 'object')) {
+        push({
+          code: 'changed-container-type',
+          event,
+          path,
+          beforeType: oldField.type,
+          afterType: newField.type,
+          beforeVersion: before.version,
+          afterVersion: after.version,
+        });
+        continue;
       }
       if (
         PRIMITIVES.has(oldField.type) &&
