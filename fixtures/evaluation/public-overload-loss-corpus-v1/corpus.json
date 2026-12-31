@@ -1,0 +1,355 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "public-overload-loss-corpus-v1",
+  "agentId": "releaseguard",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic offline caller-normalized callable signature inventories for compareReleaseOverloadLoss. No compilation, package execution, source extraction, assignability analysis, provenance, or live model execution is represented.",
+  "cases": [
+    {
+      "id": "retained-function-loses-overload-keeps-implementation",
+      "description": "A retained function loses one public overload while its implementation signature remains present.",
+      "base": {
+        "packageName": "@fictional/widgets",
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": ".",
+            "exportedName": "openWidget",
+            "callableKind": "function",
+            "extraction": "resolved",
+            "declarationsComplete": true,
+            "signatures": [
+              { "identity": "path-string", "role": "overload" },
+              { "identity": "path-options", "role": "overload" },
+              { "identity": "implementation-union", "role": "implementation" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "packageName": "@fictional/widgets",
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": ".",
+            "exportedName": "openWidget",
+            "callableKind": "function",
+            "extraction": "resolved",
+            "declarationsComplete": true,
+            "signatures": [
+              { "identity": "path-options", "role": "overload" },
+              { "identity": "implementation-union", "role": "implementation" }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "overload-lost",
+          "packageName": "@fictional/widgets",
+          "subpath": ".",
+          "exportedName": "openWidget",
+          "callableKind": "function",
+          "lostSignatureIdentity": "path-string",
+          "alternativesRemain": true,
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "constructor-loses-several-overloads",
+      "description": "A retained constructor loses two overloads while one alternate overload remains.",
+      "base": {
+        "packageName": "@fictional/widgets",
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": ".",
+            "exportedName": "Widget",
+            "callableKind": "constructor",
+            "extraction": "resolved",
+            "declarationsComplete": true,
+            "signatures": [
+              { "identity": "new-string", "role": "overload" },
+              { "identity": "new-number", "role": "overload" },
+              { "identity": "new-options", "role": "overload" },
+              { "identity": "constructor-implementation", "role": "implementation" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "packageName": "@fictional/widgets",
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": ".",
+            "exportedName": "Widget",
+            "callableKind": "constructor",
+            "extraction": "resolved",
+            "declarationsComplete": true,
+            "signatures": [
+              { "identity": "new-options", "role": "overload" },
+              { "identity": "constructor-implementation", "role": "implementation" }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "overload-lost",
+          "packageName": "@fictional/widgets",
+          "subpath": ".",
+          "exportedName": "Widget",
+          "callableKind": "constructor",
+          "lostSignatureIdentity": "new-number",
+          "alternativesRemain": true,
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "overload-lost",
+          "packageName": "@fictional/widgets",
+          "subpath": ".",
+          "exportedName": "Widget",
+          "callableKind": "constructor",
+          "lostSignatureIdentity": "new-string",
+          "alternativesRemain": true,
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "declarations-reordered-without-loss",
+      "description": "Function overload and implementation declarations are reordered with no signature loss.",
+      "base": {
+        "packageName": "@fictional/widgets",
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": ".",
+            "exportedName": "formatWidget",
+            "callableKind": "function",
+            "extraction": "resolved",
+            "declarationsComplete": true,
+            "signatures": [
+              { "identity": "format-string", "role": "overload" },
+              { "identity": "format-number", "role": "overload" },
+              { "identity": "format-implementation", "role": "implementation" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "packageName": "@fictional/widgets",
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": ".",
+            "exportedName": "formatWidget",
+            "callableKind": "function",
+            "extraction": "resolved",
+            "declarationsComplete": true,
+            "signatures": [
+              { "identity": "format-implementation", "role": "implementation" },
+              { "identity": "format-number", "role": "overload" },
+              { "identity": "format-string", "role": "overload" }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "corrected-version-preserves-overloads",
+      "description": "The corrected head restores every overload from the base declaration.",
+      "base": {
+        "packageName": "@fictional/widgets",
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": "./corrected",
+            "exportedName": "createWidget",
+            "callableKind": "function",
+            "extraction": "resolved",
+            "declarationsComplete": true,
+            "signatures": [
+              { "identity": "create-string", "role": "overload" },
+              { "identity": "create-options", "role": "overload" },
+              { "identity": "create-implementation", "role": "implementation" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "packageName": "@fictional/widgets",
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": "./corrected",
+            "exportedName": "createWidget",
+            "callableKind": "function",
+            "extraction": "resolved",
+            "declarationsComplete": true,
+            "signatures": [
+              { "identity": "create-options", "role": "overload" },
+              { "identity": "create-string", "role": "overload" },
+              { "identity": "create-implementation", "role": "implementation" }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "same-signature-identity-is-attributed-by-subpath",
+      "description": "The same lost identity appears under two package subpaths, but only the changed subpath is labeled.",
+      "base": {
+        "packageName": "@fictional/widgets",
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": ".",
+            "exportedName": "parseWidget",
+            "callableKind": "function",
+            "extraction": "resolved",
+            "declarationsComplete": true,
+            "signatures": [
+              { "identity": "parse-string", "role": "overload" },
+              { "identity": "parse-implementation", "role": "implementation" }
+            ]
+          },
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": "./compat",
+            "exportedName": "parseWidget",
+            "callableKind": "function",
+            "extraction": "resolved",
+            "declarationsComplete": true,
+            "signatures": [
+              { "identity": "parse-string", "role": "overload" },
+              { "identity": "parse-implementation", "role": "implementation" }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "packageName": "@fictional/widgets",
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": ".",
+            "exportedName": "parseWidget",
+            "callableKind": "function",
+            "extraction": "resolved",
+            "declarationsComplete": true,
+            "signatures": [{ "identity": "parse-implementation", "role": "implementation" }]
+          },
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": "./compat",
+            "exportedName": "parseWidget",
+            "callableKind": "function",
+            "extraction": "resolved",
+            "declarationsComplete": true,
+            "signatures": [
+              { "identity": "parse-string", "role": "overload" },
+              { "identity": "parse-implementation", "role": "implementation" }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "overload-lost",
+          "packageName": "@fictional/widgets",
+          "subpath": ".",
+          "exportedName": "parseWidget",
+          "callableKind": "function",
+          "lostSignatureIdentity": "parse-string",
+          "alternativesRemain": false,
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    }
+  ],
+  "unresolvedCases": [
+    {
+      "id": "incomplete-inventory",
+      "base": {
+        "packageName": "@fictional/widgets",
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": ".",
+            "exportedName": "openWidget",
+            "callableKind": "function",
+            "extraction": "resolved",
+            "declarationsComplete": true,
+            "signatures": [{ "identity": "path-string", "role": "overload" }]
+          }
+        ]
+      },
+      "head": {
+        "packageName": "@fictional/widgets",
+        "inventoryComplete": false,
+        "declarations": [
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": ".",
+            "exportedName": "openWidget",
+            "callableKind": "function",
+            "extraction": "resolved",
+            "declarationsComplete": true,
+            "signatures": []
+          }
+        ]
+      },
+      "expectedCodes": ["incomplete-inventory"]
+    },
+    {
+      "id": "ambiguous-extraction",
+      "base": {
+        "packageName": "@fictional/widgets",
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": "./ambiguous",
+            "exportedName": "openWidget",
+            "callableKind": "function",
+            "extraction": "resolved",
+            "declarationsComplete": true,
+            "signatures": [{ "identity": "path-string", "role": "overload" }]
+          }
+        ]
+      },
+      "head": {
+        "packageName": "@fictional/widgets",
+        "inventoryComplete": true,
+        "declarations": [
+          {
+            "packageName": "@fictional/widgets",
+            "subpath": "./ambiguous",
+            "exportedName": "openWidget",
+            "callableKind": "function",
+            "extraction": "ambiguous",
+            "declarationsComplete": true,
+            "signatures": [{ "identity": "path-options", "role": "overload" }]
+          }
+        ]
+      },
+      "expectedCodes": ["ambiguous-extraction"]
+    }
+  ]
+}
