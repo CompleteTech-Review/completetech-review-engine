@@ -1,0 +1,641 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "inherited-swap-with-override",
+      "status": "complete",
+      "before": {
+        "openapi": "3.1.0",
+        "info": { "title": "Parcel search", "version": "1.0.0" },
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "filter",
+                "in": "query",
+                "required": false,
+                "style": "deepObject",
+                "explode": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "region": { "type": "string" },
+                    "status": { "type": "string" },
+                    "priority": { "type": "string" }
+                  },
+                  "required": ["region", "priority"]
+                }
+              }
+            ],
+            "get": { "responses": { "200": { "description": "OK" } } },
+            "head": { "responses": { "200": { "description": "OK" } } },
+            "post": {
+              "parameters": [
+                {
+                  "name": "filter",
+                  "in": "query",
+                  "required": false,
+                  "style": "deepObject",
+                  "explode": true,
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "region": { "type": "string" },
+                      "status": { "type": "string" },
+                      "priority": { "type": "string" }
+                    },
+                    "required": ["region", "priority"]
+                  }
+                }
+              ],
+              "responses": { "200": { "description": "OK" } }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "info": { "title": "Parcel search", "version": "1.0.0" },
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "filter",
+                "in": "query",
+                "required": false,
+                "style": "deepObject",
+                "explode": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "region": { "type": "string" },
+                    "status": { "type": "string" },
+                    "priority": { "type": "string" }
+                  },
+                  "required": ["region", "status"]
+                }
+              }
+            ],
+            "get": { "responses": { "200": { "description": "OK" } } },
+            "head": { "responses": { "200": { "description": "OK" } } },
+            "post": {
+              "parameters": [
+                {
+                  "name": "filter",
+                  "in": "query",
+                  "required": false,
+                  "style": "deepObject",
+                  "explode": true,
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "region": { "type": "string" },
+                      "status": { "type": "string" },
+                      "priority": { "type": "string" }
+                    },
+                    "required": ["region", "priority"]
+                  }
+                }
+              ],
+              "responses": { "200": { "description": "OK" } }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "new-required-deep-object-field",
+          "path": "/orders",
+          "method": "get",
+          "parameter": { "name": "filter", "in": "query" },
+          "field": "status",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "new-required-deep-object-field",
+          "path": "/orders",
+          "method": "head",
+          "parameter": { "name": "filter", "in": "query" },
+          "field": "status",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "opposite-method-swaps",
+      "status": "complete",
+      "before": {
+        "openapi": "3.1.0",
+        "info": { "title": "Parcel search", "version": "1.0.0" },
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "filter",
+                "in": "query",
+                "required": false,
+                "style": "deepObject",
+                "explode": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "region": { "type": "string" },
+                    "status": { "type": "string" },
+                    "priority": { "type": "string" }
+                  },
+                  "required": ["region"]
+                }
+              }
+            ],
+            "get": { "responses": { "200": { "description": "OK" } } },
+            "post": {
+              "parameters": [
+                {
+                  "name": "filter",
+                  "in": "query",
+                  "required": false,
+                  "style": "deepObject",
+                  "explode": true,
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "region": { "type": "string" },
+                      "status": { "type": "string" },
+                      "priority": { "type": "string" }
+                    },
+                    "required": ["status"]
+                  }
+                }
+              ],
+              "responses": { "200": { "description": "OK" } }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "info": { "title": "Parcel search", "version": "1.0.0" },
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "filter",
+                "in": "query",
+                "required": false,
+                "style": "deepObject",
+                "explode": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "region": { "type": "string" },
+                    "status": { "type": "string" },
+                    "priority": { "type": "string" }
+                  },
+                  "required": ["status"]
+                }
+              }
+            ],
+            "get": { "responses": { "200": { "description": "OK" } } },
+            "post": {
+              "parameters": [
+                {
+                  "name": "filter",
+                  "in": "query",
+                  "required": false,
+                  "style": "deepObject",
+                  "explode": true,
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "region": { "type": "string" },
+                      "status": { "type": "string" },
+                      "priority": { "type": "string" }
+                    },
+                    "required": ["region"]
+                  }
+                }
+              ],
+              "responses": { "200": { "description": "OK" } }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "new-required-deep-object-field",
+          "path": "/orders",
+          "method": "get",
+          "parameter": { "name": "filter", "in": "query" },
+          "field": "status",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "new-required-deep-object-field",
+          "path": "/orders",
+          "method": "post",
+          "parameter": { "name": "filter", "in": "query" },
+          "field": "region",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "opposite-parameter-swaps",
+      "status": "complete",
+      "before": {
+        "openapi": "3.1.0",
+        "info": { "title": "Parcel search", "version": "1.0.0" },
+        "paths": {
+          "/routes": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "from",
+                  "in": "query",
+                  "required": false,
+                  "style": "deepObject",
+                  "explode": true,
+                  "schema": {
+                    "type": "object",
+                    "properties": { "city": { "type": "string" }, "zone": { "type": "string" } },
+                    "required": ["city"]
+                  }
+                },
+                {
+                  "name": "to",
+                  "in": "query",
+                  "required": false,
+                  "style": "deepObject",
+                  "explode": true,
+                  "schema": {
+                    "type": "object",
+                    "properties": { "city": { "type": "string" }, "zone": { "type": "string" } },
+                    "required": ["zone"]
+                  }
+                }
+              ],
+              "responses": { "200": { "description": "OK" } }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "info": { "title": "Parcel search", "version": "1.0.0" },
+        "paths": {
+          "/routes": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "from",
+                  "in": "query",
+                  "required": false,
+                  "style": "deepObject",
+                  "explode": true,
+                  "schema": {
+                    "type": "object",
+                    "properties": { "city": { "type": "string" }, "zone": { "type": "string" } },
+                    "required": ["zone"]
+                  }
+                },
+                {
+                  "name": "to",
+                  "in": "query",
+                  "required": false,
+                  "style": "deepObject",
+                  "explode": true,
+                  "schema": {
+                    "type": "object",
+                    "properties": { "city": { "type": "string" }, "zone": { "type": "string" } },
+                    "required": ["city"]
+                  }
+                }
+              ],
+              "responses": { "200": { "description": "OK" } }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "new-required-deep-object-field",
+          "path": "/routes",
+          "method": "get",
+          "parameter": { "name": "from", "in": "query" },
+          "field": "zone",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "new-required-deep-object-field",
+          "path": "/routes",
+          "method": "get",
+          "parameter": { "name": "to", "in": "query" },
+          "field": "city",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "clean-masked-change",
+      "status": "complete",
+      "before": {
+        "openapi": "3.1.0",
+        "info": { "title": "Parcel search", "version": "1.0.0" },
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "filter",
+                "in": "query",
+                "required": false,
+                "style": "deepObject",
+                "explode": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "region": { "type": "string" },
+                    "status": { "type": "string" },
+                    "priority": { "type": "string" }
+                  },
+                  "required": ["priority"]
+                }
+              }
+            ],
+            "get": {
+              "parameters": [
+                {
+                  "name": "filter",
+                  "in": "query",
+                  "required": false,
+                  "style": "deepObject",
+                  "explode": true,
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "region": { "type": "string" },
+                      "status": { "type": "string" },
+                      "priority": { "type": "string" }
+                    },
+                    "required": ["status"]
+                  }
+                }
+              ],
+              "responses": { "200": { "description": "OK" } }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "info": { "title": "Parcel search", "version": "1.0.0" },
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "filter",
+                "in": "query",
+                "required": false,
+                "style": "deepObject",
+                "explode": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "region": { "type": "string" },
+                    "status": { "type": "string" },
+                    "priority": { "type": "string" }
+                  },
+                  "required": ["region"]
+                }
+              }
+            ],
+            "get": {
+              "parameters": [
+                {
+                  "name": "filter",
+                  "in": "query",
+                  "required": false,
+                  "style": "deepObject",
+                  "explode": true,
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "region": { "type": "string" },
+                      "status": { "type": "string" },
+                      "priority": { "type": "string" }
+                    },
+                    "required": ["status"]
+                  }
+                }
+              ],
+              "responses": { "200": { "description": "OK" } }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "clean-optional-addition",
+      "status": "complete",
+      "before": {
+        "openapi": "3.1.0",
+        "info": { "title": "Parcel search", "version": "1.0.0" },
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "filter",
+                "in": "query",
+                "required": false,
+                "style": "deepObject",
+                "explode": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "region": { "type": "string" },
+                    "priority": { "type": "string" }
+                  },
+                  "required": ["region", "priority"]
+                }
+              }
+            ],
+            "get": { "responses": { "200": { "description": "OK" } } },
+            "post": { "responses": { "200": { "description": "OK" } } }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "info": { "title": "Parcel search", "version": "1.0.0" },
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "filter",
+                "in": "query",
+                "required": false,
+                "style": "deepObject",
+                "explode": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "region": { "type": "string" },
+                    "status": { "type": "string" },
+                    "priority": { "type": "string" }
+                  },
+                  "required": ["priority", "region"]
+                }
+              }
+            ],
+            "get": { "responses": { "200": { "description": "OK" } } },
+            "post": { "responses": { "200": { "description": "OK" } } }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "ambiguous-before",
+      "status": "inconclusive",
+      "before": {
+        "openapi": "3.1.0",
+        "info": { "title": "Parcel search", "version": "1.0.0" },
+        "paths": {
+          "/orders": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "filter",
+                  "in": "query",
+                  "required": false,
+                  "style": "deepObject",
+                  "explode": true,
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "region": { "type": "string" },
+                      "status": { "type": "string" },
+                      "priority": { "type": "string" }
+                    },
+                    "required": ["priority"]
+                  }
+                },
+                {
+                  "name": "filter",
+                  "in": "query",
+                  "required": false,
+                  "style": "deepObject",
+                  "explode": true,
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "region": { "type": "string" },
+                      "status": { "type": "string" },
+                      "priority": { "type": "string" }
+                    },
+                    "required": ["region"]
+                  }
+                }
+              ],
+              "responses": { "200": { "description": "OK" } }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "info": { "title": "Parcel search", "version": "1.0.0" },
+        "paths": {
+          "/orders": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "filter",
+                  "in": "query",
+                  "required": false,
+                  "style": "deepObject",
+                  "explode": true,
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "region": { "type": "string" },
+                      "status": { "type": "string" },
+                      "priority": { "type": "string" }
+                    },
+                    "required": ["status"]
+                  }
+                }
+              ],
+              "responses": { "200": { "description": "OK" } }
+            }
+          }
+        }
+      },
+      "expected": [{ "code": "inconclusive" }]
+    },
+    {
+      "id": "referenced-after",
+      "status": "inconclusive",
+      "before": {
+        "openapi": "3.1.0",
+        "info": { "title": "Parcel search", "version": "1.0.0" },
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "filter",
+                "in": "query",
+                "required": false,
+                "style": "deepObject",
+                "explode": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "region": { "type": "string" },
+                    "status": { "type": "string" },
+                    "priority": { "type": "string" }
+                  },
+                  "required": ["priority"]
+                }
+              }
+            ],
+            "get": { "responses": { "200": { "description": "OK" } } },
+            "post": { "responses": { "200": { "description": "OK" } } }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "info": { "title": "Parcel search", "version": "1.0.0" },
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "filter",
+                "in": "query",
+                "required": false,
+                "style": "deepObject",
+                "explode": true,
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "region": { "type": "string" },
+                    "status": { "type": "string" },
+                    "priority": { "type": "string" }
+                  },
+                  "required": ["status"]
+                }
+              }
+            ],
+            "get": { "responses": { "200": { "description": "OK" } } },
+            "post": {
+              "parameters": [{ "$ref": "#/components/parameters/Filter" }],
+              "responses": { "200": { "description": "OK" } }
+            }
+          }
+        }
+      },
+      "expected": [{ "code": "inconclusive" }]
+    }
+  ]
+}
