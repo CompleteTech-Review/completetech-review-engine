@@ -1,0 +1,503 @@
+{
+  "version": 1,
+  "corpusId": "backoff-reduction-corpus-v1",
+  "cases": [
+    {
+      "id": "initial-delay-shrinks",
+      "description": "Only the normalized initial delay is reduced.",
+      "before": {
+        "complete": true,
+        "policies": [
+          {
+            "identity": "billing:charge",
+            "source": {
+              "repository": "sample",
+              "revision": "base123",
+              "path": "src/retry.ts",
+              "line": 12
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 100,
+            "maximumBackoff": 1600
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "policies": [
+          {
+            "identity": "billing:charge",
+            "source": {
+              "repository": "sample",
+              "revision": "head123",
+              "path": "src/retry.ts",
+              "line": 18
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 40,
+            "maximumBackoff": 1600
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "reduced-initial-wait",
+          "identity": "billing:charge",
+          "beforeValue": 100,
+          "afterValue": 40,
+          "unit": "ms",
+          "beforeSource": {
+            "repository": "sample",
+            "revision": "base123",
+            "path": "src/retry.ts",
+            "line": 12
+          },
+          "afterSource": {
+            "repository": "sample",
+            "revision": "head123",
+            "path": "src/retry.ts",
+            "line": 18
+          },
+          "evidenceLevel": "static_tool",
+          "validatorVersion": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "maximum-delay-shrinks",
+      "description": "Only the normalized maximum delay is reduced.",
+      "before": {
+        "complete": true,
+        "policies": [
+          {
+            "identity": "billing:charge",
+            "source": {
+              "repository": "sample",
+              "revision": "base123",
+              "path": "src/retry.ts",
+              "line": 12
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 100,
+            "maximumBackoff": 1600
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "policies": [
+          {
+            "identity": "billing:charge",
+            "source": {
+              "repository": "sample",
+              "revision": "head123",
+              "path": "src/retry.ts",
+              "line": 18
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 100,
+            "maximumBackoff": 800
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "reduced-maximum-backoff",
+          "identity": "billing:charge",
+          "beforeValue": 1600,
+          "afterValue": 800,
+          "unit": "ms",
+          "beforeSource": {
+            "repository": "sample",
+            "revision": "base123",
+            "path": "src/retry.ts",
+            "line": 12
+          },
+          "afterSource": {
+            "repository": "sample",
+            "revision": "head123",
+            "path": "src/retry.ts",
+            "line": 18
+          },
+          "evidenceLevel": "static_tool",
+          "validatorVersion": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "both-delays-shrink",
+      "description": "Initial and maximum delays shrink independently and both are labeled.",
+      "before": {
+        "complete": true,
+        "policies": [
+          {
+            "identity": "billing:charge",
+            "source": {
+              "repository": "sample",
+              "revision": "base123",
+              "path": "src/retry.ts",
+              "line": 12
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 100,
+            "maximumBackoff": 1600
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "policies": [
+          {
+            "identity": "billing:charge",
+            "source": {
+              "repository": "sample",
+              "revision": "head123",
+              "path": "src/retry.ts",
+              "line": 18
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 40,
+            "maximumBackoff": 800
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "reduced-initial-wait",
+          "identity": "billing:charge",
+          "beforeValue": 100,
+          "afterValue": 40,
+          "unit": "ms",
+          "beforeSource": {
+            "repository": "sample",
+            "revision": "base123",
+            "path": "src/retry.ts",
+            "line": 12
+          },
+          "afterSource": {
+            "repository": "sample",
+            "revision": "head123",
+            "path": "src/retry.ts",
+            "line": 18
+          },
+          "evidenceLevel": "static_tool",
+          "validatorVersion": "1.0.0"
+        },
+        {
+          "code": "reduced-maximum-backoff",
+          "identity": "billing:charge",
+          "beforeValue": 1600,
+          "afterValue": 800,
+          "unit": "ms",
+          "beforeSource": {
+            "repository": "sample",
+            "revision": "base123",
+            "path": "src/retry.ts",
+            "line": 12
+          },
+          "afterSource": {
+            "repository": "sample",
+            "revision": "head123",
+            "path": "src/retry.ts",
+            "line": 18
+          },
+          "evidenceLevel": "static_tool",
+          "validatorVersion": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "corrected-policy",
+      "description": "A previously reduced declaration is restored to the base effective waits.",
+      "before": {
+        "complete": true,
+        "policies": [
+          {
+            "identity": "billing:charge",
+            "source": {
+              "repository": "sample",
+              "revision": "base123",
+              "path": "src/retry.ts",
+              "line": 12
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 40,
+            "maximumBackoff": 800
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "policies": [
+          {
+            "identity": "billing:charge",
+            "source": {
+              "repository": "sample",
+              "revision": "head123",
+              "path": "src/retry.ts",
+              "line": 18
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 100,
+            "maximumBackoff": 1600
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "unchanged-effective-waits",
+      "description": "Source moved but normalized effective waits remain unchanged.",
+      "before": {
+        "complete": true,
+        "policies": [
+          {
+            "identity": "billing:charge",
+            "source": {
+              "repository": "sample",
+              "revision": "base123",
+              "path": "src/retry.ts",
+              "line": 12
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 100,
+            "maximumBackoff": 1600
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "policies": [
+          {
+            "identity": "billing:charge",
+            "source": {
+              "repository": "sample",
+              "revision": "head123",
+              "path": "src/retry.ts",
+              "line": 18
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 100,
+            "maximumBackoff": 1600
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "similar-names-distinct-scopes",
+      "description": "Similarly named operations in different scopes retain distinct identities.",
+      "before": {
+        "complete": true,
+        "policies": [
+          {
+            "identity": "orders:retry",
+            "source": {
+              "repository": "sample",
+              "revision": "base123",
+              "path": "src/retry.ts",
+              "line": 10
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 100,
+            "maximumBackoff": 1600
+          },
+          {
+            "identity": "refunds:retry",
+            "source": {
+              "repository": "sample",
+              "revision": "base123",
+              "path": "src/retry.ts",
+              "line": 20
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 200,
+            "maximumBackoff": 2400
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "policies": [
+          {
+            "identity": "orders:retry",
+            "source": {
+              "repository": "sample",
+              "revision": "head123",
+              "path": "src/retry.ts",
+              "line": 16
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 50,
+            "maximumBackoff": 1600
+          },
+          {
+            "identity": "refunds:retry",
+            "source": {
+              "repository": "sample",
+              "revision": "head123",
+              "path": "src/retry.ts",
+              "line": 26
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 200,
+            "maximumBackoff": 1200
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "reduced-initial-wait",
+          "identity": "orders:retry",
+          "beforeValue": 100,
+          "afterValue": 50,
+          "unit": "ms",
+          "beforeSource": {
+            "repository": "sample",
+            "revision": "base123",
+            "path": "src/retry.ts",
+            "line": 10
+          },
+          "afterSource": {
+            "repository": "sample",
+            "revision": "head123",
+            "path": "src/retry.ts",
+            "line": 16
+          },
+          "evidenceLevel": "static_tool",
+          "validatorVersion": "1.0.0"
+        },
+        {
+          "code": "reduced-maximum-backoff",
+          "identity": "refunds:retry",
+          "beforeValue": 2400,
+          "afterValue": 1200,
+          "unit": "ms",
+          "beforeSource": {
+            "repository": "sample",
+            "revision": "base123",
+            "path": "src/retry.ts",
+            "line": 20
+          },
+          "afterSource": {
+            "repository": "sample",
+            "revision": "head123",
+            "path": "src/retry.ts",
+            "line": 26
+          },
+          "evidenceLevel": "static_tool",
+          "validatorVersion": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-duplicate-identity",
+      "description": "Duplicate normalized identities make the comparison unavailable.",
+      "before": {
+        "complete": true,
+        "policies": [
+          {
+            "identity": "billing:charge",
+            "source": {
+              "repository": "sample",
+              "revision": "base123",
+              "path": "src/retry.ts",
+              "line": 12
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 100,
+            "maximumBackoff": 1600
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "policies": [
+          {
+            "identity": "billing:charge",
+            "source": {
+              "repository": "sample",
+              "revision": "head123",
+              "path": "src/retry.ts",
+              "line": 18
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 40,
+            "maximumBackoff": 1600
+          },
+          {
+            "identity": "billing:charge",
+            "source": {
+              "repository": "sample",
+              "revision": "head123",
+              "path": "src/retry.ts",
+              "line": 19
+            },
+            "defaultsResolved": true,
+            "maxAttempts": 4,
+            "strategy": "exponential",
+            "unit": "ms",
+            "initialWait": 30,
+            "maximumBackoff": 1600
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "inconclusive",
+          "reason": "ambiguous-identity",
+          "evidenceLevel": "static_tool",
+          "validatorVersion": "1.0.0"
+        }
+      ]
+    }
+  ]
+}
