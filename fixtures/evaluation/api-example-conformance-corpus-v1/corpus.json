@@ -1,0 +1,705 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "stale-example-after-enum-contraction",
+      "category": "defect",
+      "expectedStatus": "complete",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Order list",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": ["order-open-val", "order-closed-val"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "legacy": {
+                          "summary": "legacy-summary-before",
+                          "value": {
+                            "status": "order-closed-val"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Order list",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": ["order-open-val"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "legacy": {
+                          "summary": "legacy-summary-after",
+                          "value": {
+                            "status": "order-closed-val"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "invalid-response-example-enum",
+          "path": "/orders",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "exampleName": "legacy",
+          "property": "status",
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "forbiddenSubstrings": [
+        "order-open-val",
+        "order-closed-val",
+        "legacy-summary-before",
+        "legacy-summary-after"
+      ]
+    },
+    {
+      "id": "edited-example-outside-unchanged-enum",
+      "category": "defect",
+      "expectedStatus": "complete",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/subscriptions": {
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Subscription",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "plan": {
+                            "type": "string",
+                            "enum": ["starter-plan", "team-plan"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "active": {
+                          "summary": "plan-summary-before",
+                          "description": "plan-desc-before",
+                          "value": {
+                            "plan": "starter-plan"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/subscriptions": {
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Subscription",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "plan": {
+                            "type": "string",
+                            "enum": ["starter-plan", "team-plan"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "active": {
+                          "summary": "plan-summary-after",
+                          "description": "plan-desc-after",
+                          "value": {
+                            "plan": "enterprise-unlisted"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "invalid-response-example-enum",
+          "path": "/subscriptions",
+          "method": "post",
+          "status": "200",
+          "mediaType": "application/json",
+          "exampleName": "active",
+          "property": "plan",
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "forbiddenSubstrings": [
+        "starter-plan",
+        "team-plan",
+        "enterprise-unlisted",
+        "plan-summary-before",
+        "plan-summary-after",
+        "plan-desc-before",
+        "plan-desc-after"
+      ]
+    },
+    {
+      "id": "repaired-example-with-enum-contraction",
+      "category": "clean",
+      "expectedStatus": "complete",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/invoices": {
+            "patch": {
+              "responses": {
+                "200": {
+                  "description": "Invoice",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["draft-inv", "issued-inv"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "current": {
+                          "value": {
+                            "state": "draft-inv"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/invoices": {
+            "patch": {
+              "responses": {
+                "200": {
+                  "description": "Invoice",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["issued-inv"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "current": {
+                          "value": {
+                            "state": "issued-inv"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [],
+      "forbiddenSubstrings": ["draft-inv", "issued-inv"]
+    },
+    {
+      "id": "identical-property-in-distinct-scopes",
+      "category": "defect",
+      "expectedStatus": "complete",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Job status",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["queued-job", "done-job"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "sample": {
+                          "value": {
+                            "state": "done-job"
+                          }
+                        }
+                      }
+                    },
+                    "text/plain": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["text-only-old"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "sample": {
+                          "value": {
+                            "state": "text-only-stale"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "201": {
+                  "description": "Job created",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["queued-job", "done-job"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "sample": {
+                          "value": {
+                            "state": "queued-job"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/jobs": {
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Job status",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["queued-job"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "sample": {
+                          "value": {
+                            "state": "done-job"
+                          }
+                        }
+                      }
+                    },
+                    "text/plain": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["text-only-old"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "sample": {
+                          "value": {
+                            "state": "text-only-stale"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "201": {
+                  "description": "Job created",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": ["queued-job", "done-job"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "sample": {
+                          "value": {
+                            "state": "queued-job"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "invalid-response-example-enum",
+          "path": "/jobs",
+          "method": "post",
+          "status": "200",
+          "mediaType": "application/json",
+          "exampleName": "sample",
+          "property": "state",
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "forbiddenSubstrings": ["queued-job", "done-job", "text-only-old", "text-only-stale"]
+    },
+    {
+      "id": "valid-zero-and-false-values",
+      "category": "clean",
+      "expectedStatus": "complete",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/flags": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Flags",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "retries": {
+                            "type": "integer",
+                            "enum": [0, 1]
+                          },
+                          "ratio": {
+                            "type": "number",
+                            "enum": [0, 0.5]
+                          },
+                          "enabled": {
+                            "type": "boolean",
+                            "enum": [false, true]
+                          },
+                          "label": {
+                            "type": "string",
+                            "enum": ["zero-token", "false-token"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "defaults": {
+                          "value": {
+                            "retries": 0,
+                            "ratio": 0,
+                            "enabled": false,
+                            "label": "zero-token"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/flags": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Flags",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "retries": {
+                            "type": "integer",
+                            "enum": [0, 1]
+                          },
+                          "ratio": {
+                            "type": "number",
+                            "enum": [0, 0.5]
+                          },
+                          "enabled": {
+                            "type": "boolean",
+                            "enum": [false, true]
+                          },
+                          "label": {
+                            "type": "string",
+                            "enum": ["zero-token", "false-token"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "defaults": {
+                          "value": {
+                            "retries": 0,
+                            "ratio": 0,
+                            "enabled": false,
+                            "label": "zero-token"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [],
+      "forbiddenSubstrings": ["zero-token", "false-token"]
+    },
+    {
+      "id": "external-example-unresolved",
+      "category": "external-unresolved",
+      "expectedStatus": "complete",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/exports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Export",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "format": {
+                            "type": "string",
+                            "enum": ["csv-export", "pdf-export"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "remote": {
+                          "externalValue": "https://example.invalid/export-before.json"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/exports": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Export",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "format": {
+                            "type": "string",
+                            "enum": ["csv-export"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "remote": {
+                          "externalValue": "https://example.invalid/export-after.json"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [],
+      "forbiddenSubstrings": [
+        "csv-export",
+        "pdf-export",
+        "https://example.invalid/export-before.json",
+        "https://example.invalid/export-after.json",
+        "export-before",
+        "export-after"
+      ]
+    },
+    {
+      "id": "unsupported-schema-ref",
+      "category": "inconclusive",
+      "expectedStatus": "inconclusive",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/accounts": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Account",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "tier": {
+                            "type": "string",
+                            "enum": ["basic-tier", "pro-tier"]
+                          }
+                        }
+                      },
+                      "examples": {
+                        "sample": {
+                          "value": {
+                            "tier": "basic-tier"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/accounts": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Account",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "tier": {
+                            "$ref": "#/components/schemas/AccountTier"
+                          }
+                        }
+                      },
+                      "examples": {
+                        "sample": {
+                          "value": {
+                            "tier": "basic-tier"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ],
+      "forbiddenSubstrings": [
+        "basic-tier",
+        "pro-tier",
+        "#/components/schemas/AccountTier",
+        "AccountTier"
+      ]
+    }
+  ]
+}
