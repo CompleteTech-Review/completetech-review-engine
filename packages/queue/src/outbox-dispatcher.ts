@@ -133,7 +133,9 @@ export class OutboxDispatcher {
   async dispatchOnce(
     options: { reference?: Reference; signal?: AbortSignal } = {},
   ): Promise<OutboxDispatchResult> {
-    const targetedReference = options.reference ? { ...options.reference } : undefined;
+    const rawReference = options.reference;
+    const targetedReference = rawReference ? { ...rawReference } : undefined;
+    const callerSignal = options.signal;
     const result: OutboxDispatchResult = {
       claimed: 0,
       queued: 0,
@@ -145,14 +147,14 @@ export class OutboxDispatcher {
     // Reserve capacity before any async work: no unbounded waiters or overlapping
     // batches. Targeted HTTP passes can share these same fixed worker slots.
     const workers = Math.min(
-      options.reference ? 1 : this.options.concurrency,
+      targetedReference ? 1 : this.options.concurrency,
       this.options.concurrency - this.activeWorkers,
     );
-    if (workers === 0 || options.signal?.aborted) return { ...result, unavailable: true };
+    if (workers === 0 || callerSignal?.aborted) return { ...result, unavailable: true };
     this.activeWorkers += workers;
-    const deadline = AbortSignal.timeout(this.options.deadlineMs);
-    const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
     try {
+      const deadline = AbortSignal.timeout(this.options.deadlineMs);
+      const signal = callerSignal ? AbortSignal.any([callerSignal, deadline]) : deadline;
       let leases: OutboxLease[] & { unavailable?: boolean };
       const claimStarted = performance.now();
       try {
