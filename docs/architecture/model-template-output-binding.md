@@ -1,0 +1,7 @@
+# Model output to prompt template bindings
+
+`compareModelTemplateOutputBindings` compares decoded before and after object schemas with explicitly supplied template input bindings. Each binding names a template, a required input, and a property path represented as an array of segments. Segment arrays preserve property names that contain dots. A binding may declare a fallback; such a fallback makes an optional schema path usable for that input.
+
+The supported schema subset contains nested object `type`, `properties`, and `required` fields, plus local single-name references through `$defs` or `definitions`. It does not interpret arrays, unions, nullable values, external references, or schema composition keywords. Inputs must be plain decoded data; the helper applies node, depth, width, binding, and string limits and rejects malformed or unresolved evidence as one fixed inconclusive result. A missing property is inconclusive because the helper cannot identify a newly optional property from incomplete path evidence.
+
+For matching template input bindings with unchanged paths and no fallback, the helper reports a change only when every path segment was required before and an intermediate or final segment is not required after. It preserves the template identifier and first affected segment, emits deterministic diagnostics, and never includes output values or prompt contents. Results remain `model_inferred`: the helper does not authenticate caller inventories, run a prompt, or establish runtime behavior.
