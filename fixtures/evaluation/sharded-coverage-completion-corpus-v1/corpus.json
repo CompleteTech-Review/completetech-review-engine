@@ -1,0 +1,628 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "sharded-coverage-completion-corpus-v1",
+  "scope": "Synthetic offline replay for composeTestpilotReportShards with successive shard receipt, no network, no live CI, no passing-test inference.",
+  "binding": {
+    "repository": "acme/checkout",
+    "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "provenance": {
+    "toolName": "coverage-collector",
+    "toolVersion": "1.0.0",
+    "tier": 1
+  },
+  "changedFiles": [
+    {
+      "path": "src/checkout.ts",
+      "lines": [{ "start": 10, "end": 15 }]
+    },
+    {
+      "path": "src/uninstrumented.ts",
+      "lines": [{ "start": 1, "end": 4 }]
+    },
+    {
+      "path": "src/absent.ts",
+      "lines": [{ "start": 20, "end": 22 }]
+    }
+  ],
+  "expectedInventory": [
+    {
+      "binding": {
+        "repository": "acme/checkout",
+        "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "testId": "test-alpha",
+      "executionId": "exec-alpha-1",
+      "shardId": "shard-1"
+    },
+    {
+      "binding": {
+        "repository": "acme/checkout",
+        "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "testId": "test-alpha",
+      "executionId": "exec-alpha-1",
+      "shardId": "shard-2"
+    },
+    {
+      "binding": {
+        "repository": "acme/checkout",
+        "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "testId": "test-beta",
+      "executionId": "exec-beta-1",
+      "shardId": "shard-1"
+    },
+    {
+      "binding": {
+        "repository": "acme/checkout",
+        "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "testId": "test-beta",
+      "executionId": "exec-beta-1",
+      "shardId": "shard-2"
+    }
+  ],
+  "shards": [
+    {
+      "id": "alpha-1",
+      "testId": "test-alpha",
+      "executionId": "exec-alpha-1",
+      "shardId": "shard-1",
+      "format": "lcov",
+      "content": "TN:\nSF:src/checkout.ts\nDA:10,0\nDA:11,0\nDA:12,0\nDA:13,0\nDA:14,0\nDA:15,0\nLF:6\nLH:0\nend_of_record\nSF:src/uninstrumented.ts\nLF:0\nLH:0\nend_of_record\n"
+    },
+    {
+      "id": "alpha-2",
+      "testId": "test-alpha",
+      "executionId": "exec-alpha-1",
+      "shardId": "shard-2",
+      "format": "cobertura-xml",
+      "content": "<coverage lines-valid=\"3\" lines-covered=\"3\" line-rate=\"1.0\"><packages><package><classes><class filename=\"src/checkout.ts\"><lines><line number=\"10\" hits=\"1\"/><line number=\"11\" hits=\"1\"/><line number=\"12\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+    },
+    {
+      "id": "beta-1",
+      "testId": "test-beta",
+      "executionId": "exec-beta-1",
+      "shardId": "shard-1",
+      "format": "lcov",
+      "content": "TN:\nSF:src/checkout.ts\nDA:10,0\nDA:11,0\nDA:12,0\nDA:13,1\nDA:14,1\nDA:15,1\nLF:6\nLH:3\nend_of_record\nSF:src/uninstrumented.ts\nLF:0\nLH:0\nend_of_record\n"
+    }
+  ],
+  "arrivalOrders": {
+    "successive": ["alpha-1", "alpha-2", "beta-1"],
+    "alternatives": [
+      ["beta-1", "alpha-2", "alpha-1"],
+      ["alpha-2", "beta-1", "alpha-1"]
+    ]
+  },
+  "unavailableCases": {
+    "absentFiles": ["src/absent.ts"],
+    "uninstrumentedFiles": ["src/uninstrumented.ts"],
+    "missingFinalShards": [
+      {
+        "testId": "test-beta",
+        "executionId": "exec-beta-1",
+        "shardId": "shard-2"
+      }
+    ]
+  },
+  "prefixes": [
+    {
+      "id": "prefix-0-none",
+      "deliveredShardIds": [],
+      "complete": false,
+      "summary": {
+        "changedLines": 13,
+        "coveredLines": 0,
+        "expectedShards": 4,
+        "receivedShards": 0,
+        "missingShards": 4
+      },
+      "missing": [
+        { "testId": "test-alpha", "executionId": "exec-alpha-1", "shardId": "shard-1" },
+        { "testId": "test-alpha", "executionId": "exec-alpha-1", "shardId": "shard-2" },
+        { "testId": "test-beta", "executionId": "exec-beta-1", "shardId": "shard-1" },
+        { "testId": "test-beta", "executionId": "exec-beta-1", "shardId": "shard-2" }
+      ],
+      "tests": [
+        {
+          "testId": "test-alpha",
+          "executionId": "exec-alpha-1",
+          "complete": false,
+          "expectedShardIds": ["shard-1", "shard-2"],
+          "receivedShardIds": [],
+          "missingShardIds": ["shard-1", "shard-2"]
+        },
+        {
+          "testId": "test-beta",
+          "executionId": "exec-beta-1",
+          "complete": false,
+          "expectedShardIds": ["shard-1", "shard-2"],
+          "receivedShardIds": [],
+          "missingShardIds": ["shard-1", "shard-2"]
+        }
+      ],
+      "files": [
+        {
+          "path": "src/absent.ts",
+          "covered": [],
+          "tests": [
+            {
+              "testId": "test-alpha",
+              "executionId": "exec-alpha-1",
+              "complete": false,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            },
+            {
+              "testId": "test-beta",
+              "executionId": "exec-beta-1",
+              "complete": false,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            }
+          ]
+        },
+        {
+          "path": "src/checkout.ts",
+          "covered": [],
+          "tests": [
+            {
+              "testId": "test-alpha",
+              "executionId": "exec-alpha-1",
+              "complete": false,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            },
+            {
+              "testId": "test-beta",
+              "executionId": "exec-beta-1",
+              "complete": false,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            }
+          ]
+        },
+        {
+          "path": "src/uninstrumented.ts",
+          "covered": [],
+          "tests": [
+            {
+              "testId": "test-alpha",
+              "executionId": "exec-alpha-1",
+              "complete": false,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            },
+            {
+              "testId": "test-beta",
+              "executionId": "exec-beta-1",
+              "complete": false,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prefix-1-alpha-misses",
+      "deliveredShardIds": ["alpha-1"],
+      "complete": false,
+      "summary": {
+        "changedLines": 13,
+        "coveredLines": 0,
+        "expectedShards": 4,
+        "receivedShards": 1,
+        "missingShards": 3
+      },
+      "missing": [
+        { "testId": "test-alpha", "executionId": "exec-alpha-1", "shardId": "shard-2" },
+        { "testId": "test-beta", "executionId": "exec-beta-1", "shardId": "shard-1" },
+        { "testId": "test-beta", "executionId": "exec-beta-1", "shardId": "shard-2" }
+      ],
+      "tests": [
+        {
+          "testId": "test-alpha",
+          "executionId": "exec-alpha-1",
+          "complete": false,
+          "expectedShardIds": ["shard-1", "shard-2"],
+          "receivedShardIds": ["shard-1"],
+          "missingShardIds": ["shard-2"]
+        },
+        {
+          "testId": "test-beta",
+          "executionId": "exec-beta-1",
+          "complete": false,
+          "expectedShardIds": ["shard-1", "shard-2"],
+          "receivedShardIds": [],
+          "missingShardIds": ["shard-1", "shard-2"]
+        }
+      ],
+      "files": [
+        {
+          "path": "src/absent.ts",
+          "covered": [],
+          "tests": [
+            {
+              "testId": "test-alpha",
+              "executionId": "exec-alpha-1",
+              "complete": false,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            },
+            {
+              "testId": "test-beta",
+              "executionId": "exec-beta-1",
+              "complete": false,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            }
+          ]
+        },
+        {
+          "path": "src/checkout.ts",
+          "covered": [],
+          "tests": [
+            {
+              "testId": "test-alpha",
+              "executionId": "exec-alpha-1",
+              "complete": false,
+              "reported": true,
+              "uncovered": [{ "start": 10, "end": 15 }],
+              "notInstrumented": []
+            },
+            {
+              "testId": "test-beta",
+              "executionId": "exec-beta-1",
+              "complete": false,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            }
+          ]
+        },
+        {
+          "path": "src/uninstrumented.ts",
+          "covered": [],
+          "tests": [
+            {
+              "testId": "test-alpha",
+              "executionId": "exec-alpha-1",
+              "complete": false,
+              "reported": true,
+              "uncovered": [],
+              "notInstrumented": [{ "start": 1, "end": 4 }]
+            },
+            {
+              "testId": "test-beta",
+              "executionId": "exec-beta-1",
+              "complete": false,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prefix-2-alpha-partial-hits",
+      "deliveredShardIds": ["alpha-1", "alpha-2"],
+      "complete": false,
+      "summary": {
+        "changedLines": 13,
+        "coveredLines": 3,
+        "expectedShards": 4,
+        "receivedShards": 2,
+        "missingShards": 2
+      },
+      "missing": [
+        { "testId": "test-beta", "executionId": "exec-beta-1", "shardId": "shard-1" },
+        { "testId": "test-beta", "executionId": "exec-beta-1", "shardId": "shard-2" }
+      ],
+      "tests": [
+        {
+          "testId": "test-alpha",
+          "executionId": "exec-alpha-1",
+          "complete": true,
+          "expectedShardIds": ["shard-1", "shard-2"],
+          "receivedShardIds": ["shard-1", "shard-2"],
+          "missingShardIds": []
+        },
+        {
+          "testId": "test-beta",
+          "executionId": "exec-beta-1",
+          "complete": false,
+          "expectedShardIds": ["shard-1", "shard-2"],
+          "receivedShardIds": [],
+          "missingShardIds": ["shard-1", "shard-2"]
+        }
+      ],
+      "files": [
+        {
+          "path": "src/absent.ts",
+          "covered": [],
+          "tests": [
+            {
+              "testId": "test-alpha",
+              "executionId": "exec-alpha-1",
+              "complete": true,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            },
+            {
+              "testId": "test-beta",
+              "executionId": "exec-beta-1",
+              "complete": false,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            }
+          ]
+        },
+        {
+          "path": "src/checkout.ts",
+          "covered": [{ "start": 10, "end": 12, "testIds": ["test-alpha"] }],
+          "tests": [
+            {
+              "testId": "test-alpha",
+              "executionId": "exec-alpha-1",
+              "complete": true,
+              "reported": true,
+              "uncovered": [{ "start": 13, "end": 15 }],
+              "notInstrumented": []
+            },
+            {
+              "testId": "test-beta",
+              "executionId": "exec-beta-1",
+              "complete": false,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            }
+          ]
+        },
+        {
+          "path": "src/uninstrumented.ts",
+          "covered": [],
+          "tests": [
+            {
+              "testId": "test-alpha",
+              "executionId": "exec-alpha-1",
+              "complete": true,
+              "reported": true,
+              "uncovered": [],
+              "notInstrumented": [{ "start": 1, "end": 4 }]
+            },
+            {
+              "testId": "test-beta",
+              "executionId": "exec-beta-1",
+              "complete": false,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prefix-3-all-lines-hit-still-incomplete",
+      "deliveredShardIds": ["alpha-1", "alpha-2", "beta-1"],
+      "complete": false,
+      "summary": {
+        "changedLines": 13,
+        "coveredLines": 6,
+        "expectedShards": 4,
+        "receivedShards": 3,
+        "missingShards": 1
+      },
+      "missing": [{ "testId": "test-beta", "executionId": "exec-beta-1", "shardId": "shard-2" }],
+      "tests": [
+        {
+          "testId": "test-alpha",
+          "executionId": "exec-alpha-1",
+          "complete": true,
+          "expectedShardIds": ["shard-1", "shard-2"],
+          "receivedShardIds": ["shard-1", "shard-2"],
+          "missingShardIds": []
+        },
+        {
+          "testId": "test-beta",
+          "executionId": "exec-beta-1",
+          "complete": false,
+          "expectedShardIds": ["shard-1", "shard-2"],
+          "receivedShardIds": ["shard-1"],
+          "missingShardIds": ["shard-2"]
+        }
+      ],
+      "files": [
+        {
+          "path": "src/absent.ts",
+          "covered": [],
+          "tests": [
+            {
+              "testId": "test-alpha",
+              "executionId": "exec-alpha-1",
+              "complete": true,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            },
+            {
+              "testId": "test-beta",
+              "executionId": "exec-beta-1",
+              "complete": false,
+              "reported": false,
+              "uncovered": [],
+              "notInstrumented": []
+            }
+          ]
+        },
+        {
+          "path": "src/checkout.ts",
+          "covered": [
+            { "start": 10, "end": 12, "testIds": ["test-alpha"] },
+            { "start": 13, "end": 15, "testIds": ["test-beta"] }
+          ],
+          "tests": [
+            {
+              "testId": "test-alpha",
+              "executionId": "exec-alpha-1",
+              "complete": true,
+              "reported": true,
+              "uncovered": [{ "start": 13, "end": 15 }],
+              "notInstrumented": []
+            },
+            {
+              "testId": "test-beta",
+              "executionId": "exec-beta-1",
+              "complete": false,
+              "reported": true,
+              "uncovered": [{ "start": 10, "end": 12 }],
+              "notInstrumented": []
+            }
+          ]
+        },
+        {
+          "path": "src/uninstrumented.ts",
+          "covered": [],
+          "tests": [
+            {
+              "testId": "test-alpha",
+              "executionId": "exec-alpha-1",
+              "complete": true,
+              "reported": true,
+              "uncovered": [],
+              "notInstrumented": [{ "start": 1, "end": 4 }]
+            },
+            {
+              "testId": "test-beta",
+              "executionId": "exec-beta-1",
+              "complete": false,
+              "reported": true,
+              "uncovered": [],
+              "notInstrumented": [{ "start": 1, "end": 4 }]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "handLabels": {
+    "completeIdentities": [
+      {
+        "kind": "aggregate-completeness",
+        "prefixId": "prefix-0-none",
+        "complete": false,
+        "coveredLines": 0,
+        "receivedShards": 0,
+        "missingShards": 4
+      },
+      {
+        "kind": "aggregate-completeness",
+        "prefixId": "prefix-1-alpha-misses",
+        "complete": false,
+        "coveredLines": 0,
+        "receivedShards": 1,
+        "missingShards": 3
+      },
+      {
+        "kind": "aggregate-completeness",
+        "prefixId": "prefix-2-alpha-partial-hits",
+        "complete": false,
+        "coveredLines": 3,
+        "receivedShards": 2,
+        "missingShards": 2
+      },
+      {
+        "kind": "aggregate-completeness",
+        "prefixId": "prefix-3-all-lines-hit-still-incomplete",
+        "complete": false,
+        "coveredLines": 6,
+        "receivedShards": 3,
+        "missingShards": 1
+      },
+      {
+        "kind": "covered-range",
+        "prefixId": "prefix-2-alpha-partial-hits",
+        "path": "src/checkout.ts",
+        "start": 10,
+        "end": 12,
+        "testIds": ["test-alpha"]
+      },
+      {
+        "kind": "covered-range",
+        "prefixId": "prefix-3-all-lines-hit-still-incomplete",
+        "path": "src/checkout.ts",
+        "start": 10,
+        "end": 12,
+        "testIds": ["test-alpha"]
+      },
+      {
+        "kind": "covered-range",
+        "prefixId": "prefix-3-all-lines-hit-still-incomplete",
+        "path": "src/checkout.ts",
+        "start": 13,
+        "end": 15,
+        "testIds": ["test-beta"]
+      },
+      {
+        "kind": "test-file-status",
+        "prefixId": "prefix-1-alpha-misses",
+        "path": "src/checkout.ts",
+        "testId": "test-alpha",
+        "executionId": "exec-alpha-1",
+        "complete": false,
+        "reported": true,
+        "uncovered": [{ "start": 10, "end": 15 }],
+        "notInstrumented": []
+      },
+      {
+        "kind": "test-file-status",
+        "prefixId": "prefix-2-alpha-partial-hits",
+        "path": "src/checkout.ts",
+        "testId": "test-alpha",
+        "executionId": "exec-alpha-1",
+        "complete": true,
+        "reported": true,
+        "uncovered": [{ "start": 13, "end": 15 }],
+        "notInstrumented": []
+      },
+      {
+        "kind": "test-file-status",
+        "prefixId": "prefix-3-all-lines-hit-still-incomplete",
+        "path": "src/checkout.ts",
+        "testId": "test-alpha",
+        "executionId": "exec-alpha-1",
+        "complete": true,
+        "reported": true,
+        "uncovered": [{ "start": 13, "end": 15 }],
+        "notInstrumented": []
+      },
+      {
+        "kind": "test-file-status",
+        "prefixId": "prefix-3-all-lines-hit-still-incomplete",
+        "path": "src/checkout.ts",
+        "testId": "test-beta",
+        "executionId": "exec-beta-1",
+        "complete": false,
+        "reported": true,
+        "uncovered": [{ "start": 10, "end": 12 }],
+        "notInstrumented": []
+      }
+    ],
+    "unavailableCount": 3
+  }
+}
