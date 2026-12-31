@@ -87,6 +87,9 @@ key, serialize concurrent attempts, schedule a retry, sanitize a body or perform
 GitHub write. The pure tests establish its decision table with synthetic receipts and a
 fake clock; they do not prove live GitHub uniqueness or the correctness of the caller's
 observations. The integrated publisher still owns those controls and fault tests.
+The [sequential body revision replay](retry-sequential-body-revisions.md) records a
+focused local transcript with two deliberate edits, per-write receipt binding, deadline
+retry and authority withdrawal.
 
 ## Pending and completed writes
 
