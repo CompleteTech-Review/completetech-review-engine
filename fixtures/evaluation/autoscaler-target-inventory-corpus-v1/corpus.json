@@ -1,0 +1,435 @@
+[
+  {
+    "id": "complete-present-support-known",
+    "headSha": "1111111111111111111111111111111111111111",
+    "clusterScope": "cluster-east",
+    "changes": [
+      {
+        "file": "deploy/web-hpa.yaml",
+        "line": 11,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "web-hpa", "namespace": "payments" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "web" }
+          }
+        }
+      },
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "line": 22,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "worker-hpa", "namespace": "payments" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "worker" }
+          }
+        }
+      },
+      {
+        "file": "deploy/ledger-hpa.yaml",
+        "line": 33,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "ledger-hpa", "namespace": "billing" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "ledger" }
+          }
+        }
+      }
+    ],
+    "inventory": {
+      "headSha": "1111111111111111111111111111111111111111",
+      "clusterScope": "cluster-east",
+      "complete": true,
+      "targets": [
+        {
+          "namespace": "payments",
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "web",
+          "scaleSubresource": "supported"
+        },
+        {
+          "namespace": "payments",
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "worker",
+          "scaleSubresource": "unsupported"
+        },
+        { "namespace": "billing", "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "ledger" }
+      ]
+    },
+    "expected": [
+      {
+        "file": "deploy/web-hpa.yaml",
+        "line": 11,
+        "code": "target-declared",
+        "scalingSupport": "supported"
+      },
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "line": 22,
+        "code": "target-declared",
+        "scalingSupport": "unsupported"
+      },
+      {
+        "file": "deploy/ledger-hpa.yaml",
+        "line": 33,
+        "code": "target-declared",
+        "scalingSupport": "unknown"
+      }
+    ]
+  },
+  {
+    "id": "incomplete-coverage-and-identity-mismatch",
+    "headSha": "2222222222222222222222222222222222222222",
+    "clusterScope": "cluster-east",
+    "changes": [
+      {
+        "file": "deploy/web-hpa.yaml",
+        "line": 11,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "web-hpa", "namespace": "payments" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "web" }
+          }
+        }
+      },
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "line": 22,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "worker-hpa", "namespace": "payments" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "worker" }
+          }
+        }
+      },
+      {
+        "file": "deploy/ledger-hpa.yaml",
+        "line": 33,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "ledger-hpa", "namespace": "billing" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "ledger" }
+          }
+        }
+      }
+    ],
+    "inventory": {
+      "headSha": "2222222222222222222222222222222222222222",
+      "clusterScope": "cluster-east",
+      "complete": false,
+      "targets": [
+        {
+          "namespace": "payments",
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "web",
+          "scaleSubresource": "supported"
+        },
+        {
+          "namespace": "billing",
+          "apiVersion": "apps/v1",
+          "kind": "StatefulSet",
+          "name": "ledger"
+        },
+        {
+          "namespace": "other-payments",
+          "apiVersion": "apps/v1beta1",
+          "kind": "Deployment",
+          "name": "worker"
+        }
+      ]
+    },
+    "expected": [
+      {
+        "file": "deploy/web-hpa.yaml",
+        "line": 11,
+        "code": "target-declared",
+        "scalingSupport": "supported"
+      },
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "line": 22,
+        "code": "coverage-unknown",
+        "scalingSupport": "unknown"
+      },
+      {
+        "file": "deploy/ledger-hpa.yaml",
+        "line": 33,
+        "code": "target-declared",
+        "scalingSupport": "unknown"
+      }
+    ]
+  },
+  {
+    "id": "complete-confirmed-absence",
+    "headSha": "3333333333333333333333333333333333333333",
+    "clusterScope": "cluster-east",
+    "changes": [
+      {
+        "file": "deploy/web-hpa.yaml",
+        "line": 11,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "web-hpa", "namespace": "payments" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "web" }
+          }
+        }
+      },
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "line": 22,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "worker-hpa", "namespace": "payments" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "worker" }
+          }
+        }
+      },
+      {
+        "file": "deploy/ledger-hpa.yaml",
+        "line": 33,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "ledger-hpa", "namespace": "billing" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "ledger" }
+          }
+        }
+      }
+    ],
+    "inventory": {
+      "headSha": "3333333333333333333333333333333333333333",
+      "clusterScope": "cluster-east",
+      "complete": true,
+      "targets": [
+        {
+          "namespace": "payments",
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "web",
+          "scaleSubresource": "supported"
+        },
+        {
+          "namespace": "billing",
+          "apiVersion": "apps/v1",
+          "kind": "StatefulSet",
+          "name": "ledger"
+        }
+      ]
+    },
+    "expected": [
+      {
+        "file": "deploy/web-hpa.yaml",
+        "line": 11,
+        "code": "target-declared",
+        "scalingSupport": "supported"
+      },
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "line": 22,
+        "code": "target-absent",
+        "scalingSupport": "unknown"
+      },
+      {
+        "file": "deploy/ledger-hpa.yaml",
+        "line": 33,
+        "code": "target-declared",
+        "scalingSupport": "unknown"
+      }
+    ]
+  },
+  {
+    "id": "restored-worker-target",
+    "headSha": "4444444444444444444444444444444444444444",
+    "clusterScope": "cluster-east",
+    "changes": [
+      {
+        "file": "deploy/web-hpa.yaml",
+        "line": 11,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "web-hpa", "namespace": "payments" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "web" }
+          }
+        }
+      },
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "line": 22,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "worker-hpa", "namespace": "payments" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "worker" }
+          }
+        }
+      },
+      {
+        "file": "deploy/ledger-hpa.yaml",
+        "line": 33,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "ledger-hpa", "namespace": "billing" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "ledger" }
+          }
+        }
+      }
+    ],
+    "inventory": {
+      "headSha": "4444444444444444444444444444444444444444",
+      "clusterScope": "cluster-east",
+      "complete": true,
+      "targets": [
+        {
+          "namespace": "payments",
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "web",
+          "scaleSubresource": "supported"
+        },
+        {
+          "namespace": "payments",
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "worker",
+          "scaleSubresource": "supported"
+        },
+        { "namespace": "billing", "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "ledger" }
+      ]
+    },
+    "expected": [
+      {
+        "file": "deploy/web-hpa.yaml",
+        "line": 11,
+        "code": "target-declared",
+        "scalingSupport": "supported"
+      },
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "line": 22,
+        "code": "target-declared",
+        "scalingSupport": "supported"
+      },
+      {
+        "file": "deploy/ledger-hpa.yaml",
+        "line": 33,
+        "code": "target-declared",
+        "scalingSupport": "unknown"
+      }
+    ]
+  },
+  {
+    "id": "conflict-and-unrelated-absent",
+    "headSha": "5555555555555555555555555555555555555555",
+    "clusterScope": "cluster-east",
+    "changes": [
+      {
+        "file": "deploy/web-hpa.yaml",
+        "line": 11,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "web-hpa", "namespace": "payments" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "web" }
+          }
+        }
+      },
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "line": 22,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "worker-hpa", "namespace": "payments" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "worker" }
+          }
+        }
+      },
+      {
+        "file": "deploy/ledger-hpa.yaml",
+        "line": 33,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "ledger-hpa", "namespace": "billing" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "StatefulSet", "name": "ledger" }
+          }
+        }
+      }
+    ],
+    "inventory": {
+      "headSha": "5555555555555555555555555555555555555555",
+      "clusterScope": "cluster-east",
+      "complete": true,
+      "targets": [
+        {
+          "namespace": "payments",
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "web",
+          "scaleSubresource": "supported"
+        },
+        {
+          "namespace": "payments",
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "web",
+          "scaleSubresource": "unsupported"
+        },
+        {
+          "namespace": "payments",
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "worker",
+          "scaleSubresource": "supported"
+        }
+      ]
+    },
+    "expected": [
+      {
+        "file": "deploy/web-hpa.yaml",
+        "line": 11,
+        "code": "inventory-conflict",
+        "scalingSupport": "unknown"
+      },
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "line": 22,
+        "code": "target-declared",
+        "scalingSupport": "supported"
+      },
+      {
+        "file": "deploy/ledger-hpa.yaml",
+        "line": 33,
+        "code": "coverage-unknown",
+        "scalingSupport": "unknown"
+      }
+    ]
+  }
+]
