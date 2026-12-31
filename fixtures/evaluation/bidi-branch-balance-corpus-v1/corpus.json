@@ -1,0 +1,402 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "split-siblings",
+      "input": {
+        "messages": [
+          {
+            "key": "cart.items",
+            "location": { "file": "locales/ar.json", "line": 8, "column": 5 },
+            "status": "parsed",
+            "segments": [
+              { "kind": "text", "value": "Cart " },
+              { "kind": "interpolation" },
+              {
+                "kind": "choice",
+                "complete": true,
+                "branches": [
+                  { "selector": "one", "segments": [{ "kind": "text", "value": "\u2066item" }] },
+                  {
+                    "selector": "other",
+                    "segments": [
+                      { "kind": "interpolation" },
+                      { "kind": "text", "value": " items\u2069" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "uncertainty": [],
+        "diagnostics": [
+          {
+            "code": "unclosed-isolate",
+            "messageKey": "cart.items",
+            "location": { "file": "locales/ar.json", "line": 8, "column": 5 },
+            "segmentIndex": 2,
+            "isolate": "LRI",
+            "branchPath": ["one"]
+          },
+          {
+            "code": "unmatched-pdi",
+            "messageKey": "cart.items",
+            "location": { "file": "locales/ar.json", "line": 8, "column": 5 },
+            "segmentIndex": 2,
+            "branchPath": ["other"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "repaired-siblings",
+      "input": {
+        "messages": [
+          {
+            "key": "cart.items",
+            "location": { "file": "locales/ar.json", "line": 8, "column": 5 },
+            "status": "parsed",
+            "segments": [
+              { "kind": "text", "value": "Cart " },
+              { "kind": "interpolation" },
+              {
+                "kind": "choice",
+                "complete": true,
+                "branches": [
+                  {
+                    "selector": "one",
+                    "segments": [{ "kind": "text", "value": "\u2066item\u2069" }]
+                  },
+                  {
+                    "selector": "other",
+                    "segments": [
+                      { "kind": "text", "value": "\u2066" },
+                      { "kind": "interpolation" },
+                      { "kind": "text", "value": " items\u2069" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": { "status": "checked", "uncertainty": [], "diagnostics": [] }
+    },
+    {
+      "id": "nested-alternatives",
+      "input": {
+        "messages": [
+          {
+            "key": "inbox.preview",
+            "location": { "file": "locales/he.json", "line": 14 },
+            "status": "parsed",
+            "segments": [
+              { "kind": "text", "value": "Inbox " },
+              {
+                "kind": "choice",
+                "complete": true,
+                "branches": [
+                  {
+                    "selector": "short",
+                    "segments": [
+                      {
+                        "kind": "choice",
+                        "complete": true,
+                        "branches": [
+                          {
+                            "selector": "one",
+                            "segments": [{ "kind": "text", "value": "\u2067new" }]
+                          },
+                          {
+                            "selector": "other",
+                            "segments": [{ "kind": "text", "value": "new\u2069" }]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "long",
+                    "segments": [{ "kind": "text", "value": "\u2067new messages\u2069" }]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "uncertainty": [],
+        "diagnostics": [
+          {
+            "code": "unclosed-isolate",
+            "messageKey": "inbox.preview",
+            "location": { "file": "locales/he.json", "line": 14 },
+            "segmentIndex": 1,
+            "isolate": "RLI",
+            "branchPath": ["short", "one"]
+          },
+          {
+            "code": "unmatched-pdi",
+            "messageKey": "inbox.preview",
+            "location": { "file": "locales/he.json", "line": 14 },
+            "segmentIndex": 1,
+            "branchPath": ["short", "other"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "successive-choices",
+      "input": {
+        "messages": [
+          {
+            "key": "receipt.total",
+            "location": { "file": "locales/ar.json", "line": 23, "column": 9 },
+            "status": "parsed",
+            "segments": [
+              { "kind": "text", "value": "\u2068Total " },
+              {
+                "kind": "choice",
+                "complete": true,
+                "branches": [
+                  { "selector": "one", "segments": [{ "kind": "text", "value": "\u2066" }] },
+                  { "selector": "other", "segments": [{ "kind": "text", "value": "Sum " }] }
+                ]
+              },
+              { "kind": "interpolation" },
+              {
+                "kind": "choice",
+                "complete": true,
+                "branches": [
+                  { "selector": "compact", "segments": [{ "kind": "text", "value": "\u2069" }] },
+                  { "selector": "full", "segments": [{ "kind": "text", "value": " USD" }] }
+                ]
+              },
+              { "kind": "text", "value": "\u2069" }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "uncertainty": [],
+        "diagnostics": [
+          {
+            "code": "unclosed-isolate",
+            "messageKey": "receipt.total",
+            "location": { "file": "locales/ar.json", "line": 23, "column": 9 },
+            "segmentIndex": 0,
+            "isolate": "FSI",
+            "branchPath": ["one", "full"]
+          },
+          {
+            "code": "unmatched-pdi",
+            "messageKey": "receipt.total",
+            "location": { "file": "locales/ar.json", "line": 23, "column": 9 },
+            "segmentIndex": 4,
+            "branchPath": ["other", "compact"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-outer-pdi",
+      "input": {
+        "messages": [
+          {
+            "key": "profile.name",
+            "location": { "file": "locales/he.json", "line": 32, "column": 3 },
+            "status": "parsed",
+            "segments": [
+              { "kind": "text", "value": "Name " },
+              { "kind": "text", "value": "\u2067" },
+              { "kind": "text", "value": "\u2068" },
+              { "kind": "interpolation" },
+              { "kind": "text", "value": "\u2069" }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "uncertainty": [],
+        "diagnostics": [
+          {
+            "code": "unclosed-isolate",
+            "messageKey": "profile.name",
+            "location": { "file": "locales/he.json", "line": 32, "column": 3 },
+            "segmentIndex": 1,
+            "isolate": "RLI"
+          }
+        ]
+      }
+    },
+    {
+      "id": "nested-interpolation",
+      "input": {
+        "messages": [
+          {
+            "key": "profile.name",
+            "location": { "file": "locales/he.json", "line": 32, "column": 3 },
+            "status": "parsed",
+            "segments": [
+              { "kind": "text", "value": "Name " },
+              { "kind": "text", "value": "\u2067" },
+              { "kind": "text", "value": "\u2068" },
+              { "kind": "interpolation" },
+              { "kind": "text", "value": "\u2069\u2069" }
+            ]
+          }
+        ]
+      },
+      "expected": { "status": "checked", "uncertainty": [], "diagnostics": [] }
+    },
+    {
+      "id": "adjacent-messages",
+      "input": {
+        "messages": [
+          {
+            "key": "order.title",
+            "location": { "file": "locales/ar.json", "line": 40 },
+            "status": "parsed",
+            "segments": [{ "kind": "text", "value": "\u2066Order" }, { "kind": "interpolation" }]
+          },
+          {
+            "key": "order.detail",
+            "location": { "file": "locales/ar.json", "line": 41 },
+            "status": "parsed",
+            "segments": [{ "kind": "interpolation" }, { "kind": "text", "value": " details\u2069" }]
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "uncertainty": [],
+        "diagnostics": [
+          {
+            "code": "unmatched-pdi",
+            "messageKey": "order.detail",
+            "location": { "file": "locales/ar.json", "line": 41 },
+            "segmentIndex": 1
+          },
+          {
+            "code": "unclosed-isolate",
+            "messageKey": "order.title",
+            "location": { "file": "locales/ar.json", "line": 40 },
+            "segmentIndex": 0,
+            "isolate": "LRI"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ordinary-rtl",
+      "input": {
+        "messages": [
+          {
+            "key": "greeting",
+            "location": { "file": "locales/ar.json", "line": 2 },
+            "status": "parsed",
+            "segments": [
+              { "kind": "text", "value": "\u0645\u0631\u062d\u0628\u0627 " },
+              { "kind": "interpolation" }
+            ]
+          },
+          {
+            "key": "welcome",
+            "location": { "file": "locales/he.json", "line": 5 },
+            "status": "parsed",
+            "segments": [{ "kind": "text", "value": "\u05e9\u05dc\u05d5\u05dd" }]
+          }
+        ]
+      },
+      "expected": { "status": "checked", "uncertainty": [], "diagnostics": [] }
+    },
+    {
+      "id": "incomplete-with-finding",
+      "input": {
+        "messages": [
+          {
+            "key": "cart.items",
+            "location": { "file": "locales/ar.json", "line": 8, "column": 5 },
+            "status": "parsed",
+            "segments": [
+              { "kind": "text", "value": "Cart " },
+              { "kind": "interpolation" },
+              {
+                "kind": "choice",
+                "complete": false,
+                "branches": [
+                  { "selector": "one", "segments": [{ "kind": "text", "value": "\u2066item" }] }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "uncertain",
+        "uncertainty": ["incomplete-branches"],
+        "diagnostics": [
+          {
+            "code": "unclosed-isolate",
+            "messageKey": "cart.items",
+            "location": { "file": "locales/ar.json", "line": 8, "column": 5 },
+            "segmentIndex": 2,
+            "isolate": "LRI",
+            "branchPath": ["one"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-without-finding",
+      "input": {
+        "messages": [
+          {
+            "key": "inbox.preview",
+            "location": { "file": "locales/he.json", "line": 14 },
+            "status": "parsed",
+            "segments": [
+              { "kind": "text", "value": "Inbox " },
+              {
+                "kind": "choice",
+                "complete": true,
+                "branches": [
+                  {
+                    "selector": "short",
+                    "segments": [
+                      {
+                        "kind": "choice",
+                        "complete": false,
+                        "branches": [
+                          {
+                            "selector": "one",
+                            "segments": [{ "kind": "text", "value": "\u2067new\u2069" }]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  { "selector": "long", "segments": [{ "kind": "text", "value": "new messages" }] }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "uncertain",
+        "uncertainty": ["incomplete-branches"],
+        "diagnostics": []
+      }
+    }
+  ]
+}
