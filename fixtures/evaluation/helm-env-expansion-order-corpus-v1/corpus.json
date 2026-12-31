@@ -1,0 +1,630 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "ordinary-twins",
+      "category": "seeded",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "containers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "ZONE", "value": "west" },
+                      { "name": "TAG", "value": "queue-$(ZONE)" }
+                    ]
+                  },
+                  {
+                    "name": "mirror",
+                    "env": [
+                      { "name": "ZONE", "value": "west" },
+                      { "name": "TAG", "value": "queue-$(ZONE)" }
+                    ]
+                  }
+                ],
+                "initContainers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "ZONE", "value": "west" },
+                      { "name": "TAG", "value": "queue-$(ZONE)" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "namespace": "default",
+                "containers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "ZONE", "value": "west" },
+                      { "name": "TAG", "value": "queue-$(ZONE)" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "containers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "TAG", "value": "queue-$(ZONE)" },
+                      { "name": "ZONE", "value": "west" }
+                    ]
+                  },
+                  {
+                    "name": "mirror",
+                    "env": [
+                      { "name": "ZONE", "value": "west" },
+                      { "name": "TAG", "value": "queue-$(ZONE)" }
+                    ]
+                  }
+                ],
+                "initContainers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "ZONE", "value": "west" },
+                      { "name": "TAG", "value": "queue-$(ZONE)" }
+                    ]
+                  }
+                ]
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "namespace": "default",
+                "containers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "ZONE", "value": "west" },
+                      { "name": "TAG", "value": "queue-$(ZONE)" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "findings": [
+        {
+          "apiVersion": "apps/v1",
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 0,
+          "evidenceLevel": "static_tool",
+          "workload": "Deployment/queue",
+          "containerScope": "container",
+          "container": "writer",
+          "consumerName": "TAG",
+          "sourceName": "ZONE",
+          "sourceKind": "value",
+          "previousConsumerIndex": 1,
+          "previousSourceIndex": 0,
+          "consumerIndex": 0,
+          "sourceIndex": 1,
+          "useCount": 1
+        }
+      ]
+    },
+    {
+      "id": "init-twin",
+      "category": "seeded",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "namespace": "default",
+                "containers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "ZONE", "value": "west" },
+                      { "name": "TAG", "value": "queue-$(ZONE)" }
+                    ]
+                  }
+                ],
+                "initContainers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "ZONE", "value": "west" },
+                      { "name": "TAG", "value": "queue-$(ZONE)" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "namespace": "default",
+                "containers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "ZONE", "value": "west" },
+                      { "name": "TAG", "value": "queue-$(ZONE)" }
+                    ]
+                  }
+                ],
+                "initContainers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "TAG", "value": "queue-$(ZONE)" },
+                      { "name": "ZONE", "value": "west" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "findings": [
+        {
+          "apiVersion": "apps/v1",
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 0,
+          "evidenceLevel": "static_tool",
+          "workload": "Deployment/queue",
+          "namespace": "default",
+          "containerScope": "initContainer",
+          "container": "writer",
+          "consumerName": "TAG",
+          "sourceName": "ZONE",
+          "sourceKind": "value",
+          "previousConsumerIndex": 1,
+          "previousSourceIndex": 0,
+          "consumerIndex": 0,
+          "sourceIndex": 1,
+          "useCount": 1
+        }
+      ]
+    },
+    {
+      "id": "multiple-sources",
+      "category": "seeded",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "name": "index",
+                "namespace": "batch",
+                "containers": [
+                  {
+                    "name": "worker",
+                    "env": [
+                      { "name": "ROOT", "value": "records" },
+                      {
+                        "name": "POD",
+                        "valueFrom": { "fieldRef": { "fieldPath": "metadata.name" } }
+                      },
+                      { "name": "SHARD", "value": "east" },
+                      { "name": "TARGET", "value": "$(ROOT)/$(POD)/$$$(SHARD)/$(POD)/$$(SHARD)" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "name": "index",
+                "namespace": "batch",
+                "containers": [
+                  {
+                    "name": "worker",
+                    "env": [
+                      { "name": "ROOT", "value": "records" },
+                      { "name": "TARGET", "value": "$(ROOT)/$(POD)/$$$(SHARD)/$(POD)/$$(SHARD)" },
+                      { "name": "SHARD", "value": "east" },
+                      {
+                        "name": "POD",
+                        "valueFrom": { "fieldRef": { "fieldPath": "metadata.name" } }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "findings": [
+        {
+          "apiVersion": "apps/v1",
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 0,
+          "evidenceLevel": "static_tool",
+          "workload": "StatefulSet/index",
+          "namespace": "batch",
+          "containerScope": "container",
+          "container": "worker",
+          "consumerName": "TARGET",
+          "sourceName": "POD",
+          "sourceKind": "valueFrom",
+          "previousConsumerIndex": 3,
+          "previousSourceIndex": 1,
+          "consumerIndex": 1,
+          "sourceIndex": 3,
+          "useCount": 2
+        },
+        {
+          "apiVersion": "apps/v1",
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 0,
+          "evidenceLevel": "static_tool",
+          "workload": "StatefulSet/index",
+          "namespace": "batch",
+          "containerScope": "container",
+          "container": "worker",
+          "consumerName": "TARGET",
+          "sourceName": "SHARD",
+          "sourceKind": "value",
+          "previousConsumerIndex": 3,
+          "previousSourceIndex": 2,
+          "consumerIndex": 1,
+          "sourceIndex": 2,
+          "useCount": 1
+        }
+      ]
+    },
+    {
+      "id": "safe-reorder",
+      "category": "clean",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "name": "index",
+                "namespace": "batch",
+                "containers": [
+                  {
+                    "name": "worker",
+                    "env": [
+                      { "name": "ROOT", "value": "records" },
+                      {
+                        "name": "POD",
+                        "valueFrom": { "fieldRef": { "fieldPath": "metadata.name" } }
+                      },
+                      { "name": "SHARD", "value": "east" },
+                      { "name": "TARGET", "value": "$(ROOT)/$(POD)/$$$(SHARD)/$(POD)/$$(SHARD)" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "name": "index",
+                "namespace": "batch",
+                "containers": [
+                  {
+                    "name": "worker",
+                    "env": [
+                      { "name": "SHARD", "value": "east" },
+                      { "name": "ROOT", "value": "records" },
+                      {
+                        "name": "POD",
+                        "valueFrom": { "fieldRef": { "fieldPath": "metadata.name" } }
+                      },
+                      { "name": "TARGET", "value": "$(ROOT)/$(POD)/$$$(SHARD)/$(POD)/$$(SHARD)" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "id": "escaped-dollars",
+      "category": "clean",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "containers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "ZONE", "value": "west" },
+                      { "name": "TAG", "value": "$$(ZONE)/$$$$(ZONE)" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "containers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "TAG", "value": "$$(ZONE)/$$$$(ZONE)" },
+                      { "name": "ZONE", "value": "west" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "id": "baseline-gaps",
+      "category": "baseline",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "containers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "ZONE", "value": "west" },
+                      { "name": "KEY", "value": "$(ABSENT)/$(REGION)/$(LATE)" },
+                      { "name": "LATE", "value": "pending" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "containers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "KEY", "value": "$(ABSENT)/$(REGION)/$(LATE)" },
+                      { "name": "LATE", "value": "pending" },
+                      { "name": "REGION", "value": "north" },
+                      { "name": "ZONE", "value": "west" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "id": "shell-expansions",
+      "category": "unsupported",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "containers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "ZONE", "value": "west" },
+                      { "name": "TAG", "value": "$ZONE/${ZONE}" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "containers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "TAG", "value": "$ZONE/${ZONE}" },
+                      { "name": "ZONE", "value": "west" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "findings": []
+    },
+    {
+      "id": "malformed-expansions",
+      "category": "unsupported",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "containers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "ZONE", "value": "west" },
+                      { "name": "TAG", "value": "$(ZONE:alt)/$(ZONE" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "queue",
+                "containers": [
+                  {
+                    "name": "writer",
+                    "env": [
+                      { "name": "TAG", "value": "$(ZONE:alt)/$(ZONE" },
+                      { "name": "ZONE", "value": "west" }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "findings": []
+    }
+  ]
+}
