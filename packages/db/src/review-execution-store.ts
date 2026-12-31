@@ -229,6 +229,7 @@ interface RunRow {
   repository: string;
   pull_request_number: number;
   repository_id: string;
+  repository_installation_id: string;
   capture_verified: boolean;
   capture_installation_id: string | null;
   capture_app_namespace: string | null;
@@ -407,10 +408,13 @@ export function openReviewExecutionStore(
               repository_id: string;
               pull_number: number;
               capture_installation_id: string | null;
+              repository_installation_id: string;
             }>(
-              `SELECT r.repository_id,p.github_pr_number AS pull_number,s.capture_installation_id
+              `SELECT r.repository_id,p.github_pr_number AS pull_number,s.capture_installation_id,
+                      repo.installation_id AS repository_installation_id
              FROM review_runs r JOIN pull_requests p ON p.id=r.pull_request_id AND p.tenant_id=r.tenant_id
              JOIN commit_snapshots s ON s.id=r.commit_snapshot_id AND s.tenant_id=r.tenant_id
+             JOIN repositories repo ON repo.id=r.repository_id AND repo.tenant_id=r.tenant_id
              WHERE r.id=$1 AND r.tenant_id=$2 AND r.head_sha=$3`,
               [request.runId, request.tenantId, request.expectedHeadSha],
             );
@@ -424,17 +428,20 @@ export function openReviewExecutionStore(
               coordinate.pull_number,
             );
             // Lifecycle locks installation before repository and binding. This hint
-            // is revalidated against the locked snapshot and active binding below.
-            if (coordinate.capture_installation_id) {
+            // is revalidated against the locked snapshot, repository and active state below.
+            const installationHint =
+              coordinate.capture_installation_id ?? coordinate.repository_installation_id;
+            if (installationHint) {
               const installation = await queries.query<{ id: string }>(
                 'SELECT id FROM installations WHERE tenant_id=$1 AND id=$2 FOR SHARE',
-                [request.tenantId, coordinate.capture_installation_id],
+                [request.tenantId, installationHint],
               );
               if (installation.rows.length !== 1) throw new ReviewExecutionStoreError('conflict');
             }
             const selected = await queries.query<RunRow>(
               `SELECT r.id,r.status,r.decision,r.head_sha,s.files,p.github_pr_number AS pull_request_number,
-                  repo.full_name AS repository,r.repository_id,r.commit_snapshot_id,r.repository_config_snapshot_id,
+                  repo.full_name AS repository,r.repository_id,repo.installation_id AS repository_installation_id,
+                  r.commit_snapshot_id,r.repository_config_snapshot_id,
                   (s.capture_document IS NOT NULL) AS capture_verified,
                   s.capture_installation_id,s.capture_app_namespace,s.capture_github_app_id::text
            FROM review_runs r JOIN commit_snapshots s ON s.id=r.commit_snapshot_id AND s.tenant_id=r.tenant_id
@@ -466,7 +473,8 @@ export function openReviewExecutionStore(
             }
             if (
               row.repository_id !== coordinate.repository_id ||
-              row.capture_installation_id !== coordinate.capture_installation_id
+              row.capture_installation_id !== coordinate.capture_installation_id ||
+              row.repository_installation_id !== coordinate.repository_installation_id
             )
               throw new ReviewExecutionStoreError('conflict');
             // Admission is a historical event. A queued verified capture must still
@@ -584,6 +592,19 @@ export function openReviewExecutionStore(
               startedRun = transitionReviewRun(initial, running);
             } catch {
               throw new ReviewExecutionStoreError('conflict');
+            }
+            // A fresh legacy full-text execution has no verified capture binding,
+            // so check the repository's existing installation in the same tenant
+            // before claiming the run or invoking the callback. Committed receipts
+            // above remain replayable after a later suspension.
+            if (!row.capture_verified && row.repository_installation_id) {
+              const active = await queries.query<{ id: string }>(
+                `SELECT id FROM installations
+                 WHERE tenant_id=$1 AND id=$2 AND suspended_at IS NULL
+                 FOR SHARE`,
+                [request.tenantId, row.repository_installation_id],
+              );
+              if (active.rows.length !== 1) throw new ReviewExecutionStoreError('conflict');
             }
             if (observed && !preflight) {
               preflight = await observed.bind(queries, {
