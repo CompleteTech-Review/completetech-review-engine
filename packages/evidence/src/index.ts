@@ -104,6 +104,11 @@ export {
   type ReleaseGuardCiReport,
 } from './releaseguard-ci.js';
 export {
+  evaluateReleasePlatformTestBinding,
+  type ReleasePlatformTestReport,
+  type ReleasePlatformTestFinding,
+} from './release-platform-test-binding.js';
+export {
   evaluateSpecTraceCi,
   type SpecTraceCiScope,
   type SpecTraceCiFinding,
