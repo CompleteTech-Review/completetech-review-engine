@@ -98,14 +98,26 @@ export async function commitWorkflowNodeCompletion(
   if (result.kind === 'unavailable') return { kind: 'not_committed', reason: 'unavailable' };
   if (result.kind === 'already_completed')
     return { kind: 'not_committed', reason: 'already_completed' };
-  if (!replay.ready.includes(result.record.nodeId))
+  const resultNodeId = result.record.nodeId;
+  const resultOutcome = result.outcome;
+  const recordStatus = result.record.status;
+  if (
+    (resultOutcome === 'succeeded' && recordStatus !== 'succeeded') ||
+    (resultOutcome === 'handler_failed' && recordStatus !== 'failed')
+  ) {
+    throw new Error('Completion result record does not match its outcome');
+  }
+  if (!replay.ready.includes(resultNodeId))
     throw new Error('Completion result is stale or not ready');
 
   const ledger: WorkflowCompletionLedger = {
     key: predecessor.key,
     version: predecessor.version,
     contentDigest: predecessor.contentDigest,
-    records: [...predecessor.records.map((record) => ({ ...record })), { ...result.record }],
+    records: [
+      ...predecessor.records.map((record) => ({ ...record })),
+      { nodeId: resultNodeId, status: recordStatus },
+    ],
   };
   replayWorkflowGraph(document, input.contentDigest, ledger);
 
@@ -113,9 +125,30 @@ export async function commitWorkflowNodeCompletion(
   for (const key of Object.keys(snapshot.outputs.values)) {
     outputs[key] = input.copyOutput(snapshot.outputs.values[key]);
   }
-  if (result.outcome === 'succeeded')
-    outputs[result.record.nodeId] = input.copyOutput(result.output);
-  else delete outputs[result.record.nodeId];
+  if (resultOutcome === 'succeeded') {
+    outputs[resultNodeId] = input.copyOutput(result.output);
+  } else delete outputs[resultNodeId];
+
+  const committedLedger: WorkflowCompletionLedger = {
+    key: ledger.key,
+    version: ledger.version,
+    contentDigest: ledger.contentDigest,
+    records: ledger.records.map((record) => ({ ...record })),
+  };
+  const committedOutputs: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const key of Object.keys(outputs)) {
+    committedOutputs[key] = input.copyOutput(outputs[key]);
+  }
+  const portLedger: WorkflowCompletionLedger = {
+    key: ledger.key,
+    version: ledger.version,
+    contentDigest: ledger.contentDigest,
+    records: ledger.records.map((record) => ({ ...record })),
+  };
+  const portOutputs: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const key of Object.keys(outputs)) {
+    portOutputs[key] = input.copyOutput(outputs[key]);
+  }
 
   let acknowledgment: 'committed' | 'conflict' | 'acknowledgement_unknown';
   try {
@@ -127,12 +160,12 @@ export async function commitWorkflowNodeCompletion(
         ...predecessor,
         records: predecessor.records.map((record) => ({ ...record })),
       },
-      ledger,
-      outputs,
+      ledger: portLedger,
+      outputs: portOutputs,
     });
   } catch {
     return { kind: 'acknowledgement_unknown' };
   }
   if (acknowledgment !== 'committed') return { kind: acknowledgment };
-  return { kind: 'committed', ledger, outputs };
+  return { kind: 'committed', ledger: committedLedger, outputs: committedOutputs };
 }
