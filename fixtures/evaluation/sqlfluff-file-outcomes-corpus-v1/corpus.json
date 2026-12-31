@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "toolVersion": "3.4.2",
+  "cases": [
+    {
+      "id": "mixed-migration",
+      "reviewedFiles": [
+        "migrations/001_clean.sql",
+        "migrations/002_changed.sql",
+        "migrations/003_parse.sql",
+        "migrations/004_template.sql"
+      ],
+      "changedLines": [
+        { "path": "migrations/002_changed.sql", "lines": [{ "start": 20, "end": 20 }] }
+      ],
+      "lintFiles": [
+        {
+          "filepath": "migrations/004_template.sql",
+          "violations": [{ "code": "TMP", "start_line_no": 1, "start_line_pos": 1 }]
+        },
+        {
+          "filepath": "migrations/002_changed.sql",
+          "violations": [
+            { "code": "LT01", "start_line_no": 19, "start_line_pos": 8 },
+            { "code": "LT02", "start_line_no": 20, "start_line_pos": 1 }
+          ]
+        },
+        { "filepath": "migrations/001_clean.sql", "violations": [] },
+        {
+          "filepath": "migrations/003_parse.sql",
+          "violations": [{ "code": "PRS", "start_line_no": 1, "start_line_pos": 1 }]
+        }
+      ],
+      "expectedFiles": [
+        { "path": "migrations/001_clean.sql", "status": "succeeded" },
+        { "path": "migrations/002_changed.sql", "status": "succeeded" },
+        { "path": "migrations/003_parse.sql", "status": "failed", "failure": "parsing" },
+        { "path": "migrations/004_template.sql", "status": "failed", "failure": "templating" }
+      ],
+      "expectedDiagnostics": [
+        {
+          "path": "migrations/002_changed.sql",
+          "line": 19,
+          "position": 8,
+          "code": "LT01",
+          "changeMatch": "changed_file",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "path": "migrations/002_changed.sql",
+          "line": 20,
+          "position": 1,
+          "code": "LT02",
+          "changeMatch": "changed_line",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "corrected-revision",
+      "reviewedFiles": [
+        "migrations/001_clean.sql",
+        "migrations/002_changed.sql",
+        "migrations/003_parse.sql",
+        "migrations/004_template.sql"
+      ],
+      "changedLines": [
+        { "path": "migrations/002_changed.sql", "lines": [{ "start": 20, "end": 20 }] }
+      ],
+      "lintFiles": [
+        { "filepath": "migrations/001_clean.sql", "violations": [] },
+        { "filepath": "migrations/002_changed.sql", "violations": [] },
+        { "filepath": "migrations/003_parse.sql", "violations": [] },
+        { "filepath": "migrations/004_template.sql", "violations": [] }
+      ],
+      "expectedFiles": [
+        { "path": "migrations/001_clean.sql", "status": "succeeded" },
+        { "path": "migrations/002_changed.sql", "status": "succeeded" },
+        { "path": "migrations/003_parse.sql", "status": "succeeded" },
+        { "path": "migrations/004_template.sql", "status": "succeeded" }
+      ],
+      "expectedDiagnostics": []
+    },
+    {
+      "id": "missing-file-output",
+      "reviewedFiles": ["migrations/001_clean.sql", "migrations/002_changed.sql"],
+      "changedLines": [],
+      "lintFiles": [{ "filepath": "migrations/001_clean.sql", "violations": [] }],
+      "availability": "unavailable",
+      "expectedFiles": [],
+      "expectedDiagnostics": []
+    },
+    {
+      "id": "conflicting-file-failures",
+      "reviewedFiles": ["migrations/001_clean.sql", "migrations/002_changed.sql"],
+      "changedLines": [],
+      "lintFiles": [
+        {
+          "filepath": "migrations/001_clean.sql",
+          "violations": [
+            { "code": "PRS", "start_line_no": 1, "start_line_pos": 1 },
+            { "code": "TMP", "start_line_no": 1, "start_line_pos": 1 }
+          ]
+        },
+        { "filepath": "migrations/002_changed.sql", "violations": [] }
+      ],
+      "availability": "unavailable",
+      "expectedFiles": [],
+      "expectedDiagnostics": []
+    }
+  ]
+}
