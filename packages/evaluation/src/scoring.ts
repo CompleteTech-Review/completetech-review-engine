@@ -39,6 +39,8 @@ export function scoreEvaluationCase(
     invalid();
   }
   if (!Array.isArray(input.expected) || input.expected.length > 1000) invalid();
+  const identityOf = (file: string, severity: string, title: string, line: number | undefined) =>
+    JSON.stringify([file, severity, title, line ?? null]);
   const expectedIdentities = new Set<string>();
   for (const expected of input.expected) {
     if (
@@ -50,12 +52,7 @@ export function scoreEvaluationCase(
       (expected.line !== undefined && (!integer(expected.line) || expected.line < 1))
     )
       invalid();
-    const identity = JSON.stringify([
-      expected.file,
-      expected.severity,
-      expected.title,
-      expected.line ?? null,
-    ]);
+    const identity = identityOf(expected.file, expected.severity, expected.title, expected.line);
     if (expectedIdentities.has(identity)) invalid();
     expectedIdentities.add(identity);
   }
@@ -120,8 +117,6 @@ export function scoreEvaluationCase(
       invalid();
     evaluations.set(evaluation.findingId, evaluation.blocking);
   }
-  const identityOf = (file: string, severity: string, title: string, line: number | undefined) =>
-    JSON.stringify([file, severity, title, line ?? null]);
   const validatedFindings = result.findings.map((value) => {
     const parsed = FindingSchema.safeParse(value);
     if (!parsed.success) invalid();
@@ -147,26 +142,16 @@ export function scoreEvaluationCase(
     if (choices.length > 1 && new Set(choices).size > 1) invalid();
   }
 
-  const unmatched = new Set(input.expected.map((_, index) => index));
   let truePositives = 0;
   let falsePositives = 0;
   let blockingTruePositives = 0;
   let blockingFalsePositives = 0;
   for (const finding of validatedFindings) {
-    const match = [...unmatched].find((index) => {
-      const expected = input.expected[index]!;
-      return (
-        expected.file === finding.file &&
-        expected.severity === finding.severity &&
-        expected.title === finding.title &&
-        expected.line === finding.line
-      );
-    });
-    if (match === undefined) {
+    const identity = identityOf(finding.file, finding.severity, finding.title, finding.line);
+    if (!expectedIdentities.delete(identity)) {
       falsePositives++;
       if (evaluations.get(finding.id)) blockingFalsePositives++;
     } else {
-      unmatched.delete(match);
       truePositives++;
       if (evaluations.get(finding.id)) blockingTruePositives++;
     }
@@ -179,7 +164,7 @@ export function scoreEvaluationCase(
     status: 'completed',
     truePositives,
     falsePositives,
-    falseNegatives: unmatched.size,
+    falseNegatives: expectedIdentities.size,
     blockingTruePositives,
     blockingFalsePositives,
     expectedFindings: input.expected.length,
