@@ -137,6 +137,10 @@ function attemptSignature(attempt: AttemptRecord): string {
   ]);
 }
 
+function compareIdentity(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 function classifyAttempt(
   attempt: AttemptRecord,
   run: RunRecord,
@@ -273,7 +277,10 @@ export function evaluateTestPilotPropertyFailures(input: TestPilotPropertySnapsh
     if (
       !current ||
       run.sequence > current.run.sequence ||
-      (run.sequence === current.run.sequence && attempt.attempt > current.attempt.attempt)
+      (run.sequence === current.run.sequence && attempt.attempt > current.attempt.attempt) ||
+      (run.sequence === current.run.sequence &&
+        attempt.attempt === current.attempt.attempt &&
+        compareIdentity(run.runId, current.run.runId) < 0)
     ) {
       latestByProperty.set(propertyKey, { attempt, run });
     }
@@ -282,7 +289,14 @@ export function evaluateTestPilotPropertyFailures(input: TestPilotPropertySnapsh
   const properties: ProjectedPropertyEvidence[] = [];
   const ciEvidence: Parameters<typeof evaluateTestPilotCi>[0]['evidence'] = [];
 
-  for (const { attempt, run } of latestByProperty.values()) {
+  const latestProperties = [...latestByProperty.values()].sort(
+    (left, right) =>
+      compareIdentity(left.attempt.tool, right.attempt.tool) ||
+      compareIdentity(left.attempt.suiteId, right.attempt.suiteId) ||
+      compareIdentity(left.attempt.caseId, right.attempt.caseId),
+  );
+
+  for (const { attempt, run } of latestProperties) {
     const evidenceId = propertyEvidenceId(attempt);
     const { classification, source, outcome } = classifyAttempt(attempt, run);
     const attested = attempt.attested && run.attested;
