@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "binding": {
+    "repository": "org/repo",
+    "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "cases": [
+    {
+      "id": "overlapping-ranges",
+      "changedFiles": [
+        {
+          "path": "alpha.ts",
+          "lines": [
+            { "start": 1, "end": 3 },
+            { "start": 5, "end": 5 }
+          ]
+        },
+        { "path": "beta.ts", "lines": [{ "start": 1, "end": 5 }] }
+      ],
+      "reports": [
+        {
+          "testId": "test-a",
+          "files": [{ "path": "alpha.ts", "content": "DA:1,1\nDA:2,1\nDA:3,0\nDA:5,1\n" }]
+        },
+        {
+          "testId": "test-b",
+          "files": [
+            { "path": "alpha.ts", "content": "DA:2,1\nDA:3,1\n" },
+            { "path": "beta.ts", "content": "DA:1,1\nDA:2,0\nDA:4,1\n" }
+          ]
+        },
+        {
+          "testId": "test-c",
+          "files": [{ "path": "beta.ts", "content": "DA:1,1\nDA:3,0\nDA:5,0\n" }]
+        }
+      ],
+      "expected": {
+        "covered": [
+          { "path": "alpha.ts", "line": 1, "testId": "test-a" },
+          { "path": "alpha.ts", "line": 2, "testId": "test-a" },
+          { "path": "alpha.ts", "line": 2, "testId": "test-b" },
+          { "path": "alpha.ts", "line": 3, "testId": "test-b" },
+          { "path": "alpha.ts", "line": 5, "testId": "test-a" },
+          { "path": "beta.ts", "line": 1, "testId": "test-b" },
+          { "path": "beta.ts", "line": 1, "testId": "test-c" },
+          { "path": "beta.ts", "line": 4, "testId": "test-b" }
+        ],
+        "uncovered": [
+          { "path": "alpha.ts", "line": 3, "testId": "test-a" },
+          { "path": "beta.ts", "line": 2, "testId": "test-b" },
+          { "path": "beta.ts", "line": 3, "testId": "test-c" },
+          { "path": "beta.ts", "line": 5, "testId": "test-c" }
+        ],
+        "notInstrumented": [
+          { "path": "alpha.ts", "line": 1, "testId": "test-b" },
+          { "path": "alpha.ts", "line": 5, "testId": "test-b" },
+          { "path": "beta.ts", "line": 3, "testId": "test-b" },
+          { "path": "beta.ts", "line": 5, "testId": "test-b" },
+          { "path": "beta.ts", "line": 2, "testId": "test-c" },
+          { "path": "beta.ts", "line": 4, "testId": "test-c" }
+        ],
+        "absent": [
+          { "path": "alpha.ts", "testId": "test-c" },
+          { "path": "beta.ts", "testId": "test-a" }
+        ]
+      }
+    },
+    {
+      "id": "clean-permutation-split-ranges",
+      "changedFiles": [
+        {
+          "path": "alpha.ts",
+          "lines": [
+            { "start": 1, "end": 1 },
+            { "start": 2, "end": 3 },
+            { "start": 5, "end": 5 }
+          ]
+        },
+        {
+          "path": "beta.ts",
+          "lines": [
+            { "start": 1, "end": 2 },
+            { "start": 3, "end": 5 }
+          ]
+        }
+      ],
+      "reports": [
+        {
+          "testId": "test-c",
+          "files": [{ "path": "beta.ts", "content": "DA:1,1\nDA:3,0\nDA:5,0\n" }]
+        },
+        {
+          "testId": "test-a",
+          "files": [{ "path": "alpha.ts", "content": "DA:1,1\nDA:2,1\nDA:3,0\nDA:5,1\n" }]
+        },
+        {
+          "testId": "test-b",
+          "files": [
+            { "path": "beta.ts", "content": "DA:1,1\nDA:2,0\nDA:4,1\n" },
+            { "path": "alpha.ts", "content": "DA:2,1\nDA:3,1\n" }
+          ]
+        }
+      ],
+      "expected": {
+        "covered": [
+          { "path": "alpha.ts", "line": 1, "testId": "test-a" },
+          { "path": "alpha.ts", "line": 2, "testId": "test-a" },
+          { "path": "alpha.ts", "line": 2, "testId": "test-b" },
+          { "path": "alpha.ts", "line": 3, "testId": "test-b" },
+          { "path": "alpha.ts", "line": 5, "testId": "test-a" },
+          { "path": "beta.ts", "line": 1, "testId": "test-b" },
+          { "path": "beta.ts", "line": 1, "testId": "test-c" },
+          { "path": "beta.ts", "line": 4, "testId": "test-b" }
+        ],
+        "uncovered": [
+          { "path": "alpha.ts", "line": 3, "testId": "test-a" },
+          { "path": "beta.ts", "line": 2, "testId": "test-b" },
+          { "path": "beta.ts", "line": 3, "testId": "test-c" },
+          { "path": "beta.ts", "line": 5, "testId": "test-c" }
+        ],
+        "notInstrumented": [
+          { "path": "alpha.ts", "line": 1, "testId": "test-b" },
+          { "path": "alpha.ts", "line": 5, "testId": "test-b" },
+          { "path": "beta.ts", "line": 3, "testId": "test-b" },
+          { "path": "beta.ts", "line": 5, "testId": "test-b" },
+          { "path": "beta.ts", "line": 2, "testId": "test-c" },
+          { "path": "beta.ts", "line": 4, "testId": "test-c" }
+        ],
+        "absent": [
+          { "path": "alpha.ts", "testId": "test-c" },
+          { "path": "beta.ts", "testId": "test-a" }
+        ]
+      }
+    }
+  ]
+}
