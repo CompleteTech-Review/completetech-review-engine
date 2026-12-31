@@ -1,0 +1,580 @@
+{
+  "version": 1,
+  "validatorVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "shared-routes-across-services",
+      "before": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "east.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "source": { "file": "proto/east.proto", "line": 7 },
+                "primaryHttpBinding": {
+                  "verb": "PATCH",
+                  "path": "/v1/books/{id}",
+                  "body": "book",
+                  "source": { "file": "proto/east.proto", "line": 9 }
+                },
+                "additionalHttpBindings": [
+                  {
+                    "verb": "PUT",
+                    "path": "/v1/books/{id}",
+                    "body": "book",
+                    "source": { "file": "proto/east.proto", "line": 12 }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "fullName": "west.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "source": { "file": "proto/west.proto", "line": 37 },
+                "primaryHttpBinding": {
+                  "verb": "PATCH",
+                  "path": "/v1/books/{id}",
+                  "body": "book",
+                  "source": { "file": "proto/west.proto", "line": 39 }
+                },
+                "additionalHttpBindings": [
+                  {
+                    "verb": "PUT",
+                    "path": "/v1/books/{id}",
+                    "body": "book",
+                    "source": { "file": "proto/west.proto", "line": 42 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "west.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "source": { "file": "proto/west.proto", "line": 43 },
+                "primaryHttpBinding": {
+                  "verb": "PUT",
+                  "path": "/v1/books/{id}",
+                  "body": "book",
+                  "source": { "file": "proto/west.proto", "line": 45 }
+                },
+                "additionalHttpBindings": [
+                  {
+                    "verb": "PATCH",
+                    "path": "/v1/books/{id}",
+                    "body": "book.details",
+                    "source": { "file": "proto/west.proto", "line": 48 }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "fullName": "east.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "source": { "file": "proto/east.proto", "line": 18 },
+                "primaryHttpBinding": {
+                  "verb": "PATCH",
+                  "path": "/v1/books/{id}",
+                  "body": "book",
+                  "source": { "file": "proto/east.proto", "line": 20 }
+                },
+                "additionalHttpBindings": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "compared",
+        "diagnostics": [
+          {
+            "code": "removed-binding",
+            "fullName": "east.v1.Books",
+            "methodName": "Update",
+            "verb": "PUT",
+            "path": "/v1/books/{id}",
+            "body": "book",
+            "beforeSource": { "file": "proto/east.proto", "line": 12 },
+            "afterSource": { "file": "proto/east.proto", "line": 18 },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "changed-body-selector",
+            "fullName": "west.v1.Books",
+            "methodName": "Update",
+            "verb": "PATCH",
+            "path": "/v1/books/{id}",
+            "beforeBody": "book",
+            "afterBody": "book.details",
+            "beforeSource": { "file": "proto/west.proto", "line": 39 },
+            "afterSource": { "file": "proto/west.proto", "line": 48 },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "swap-with-two-losses",
+      "before": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "library.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "source": { "file": "proto/books.proto", "line": 10 },
+                "primaryHttpBinding": {
+                  "verb": "PATCH",
+                  "path": "/v1/books/{id}",
+                  "body": "book",
+                  "source": { "file": "proto/books.proto", "line": 12 }
+                },
+                "additionalHttpBindings": [
+                  {
+                    "verb": "POST",
+                    "path": "/v1/books/{id}:revise",
+                    "body": "*",
+                    "source": { "file": "proto/books.proto", "line": 15 }
+                  },
+                  { "verb": "POST", "path": "/v1/legacy/books/{id}:revise", "body": "*" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "library.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "source": { "file": "proto/catalog.proto", "line": 24 },
+                "primaryHttpBinding": {
+                  "verb": "POST",
+                  "path": "/v1/books/{id}:revise",
+                  "body": "*",
+                  "source": { "file": "proto/catalog.proto", "line": 26 }
+                },
+                "additionalHttpBindings": [
+                  {
+                    "verb": "PATCH",
+                    "path": "/v1/books/{id}",
+                    "body": "*",
+                    "source": { "file": "proto/catalog.proto", "line": 29 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "compared",
+        "diagnostics": [
+          {
+            "code": "changed-body-selector",
+            "fullName": "library.v1.Books",
+            "methodName": "Update",
+            "verb": "PATCH",
+            "path": "/v1/books/{id}",
+            "beforeBody": "book",
+            "afterBody": "*",
+            "beforeSource": { "file": "proto/books.proto", "line": 12 },
+            "afterSource": { "file": "proto/catalog.proto", "line": 29 },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "removed-binding",
+            "fullName": "library.v1.Books",
+            "methodName": "Update",
+            "verb": "POST",
+            "path": "/v1/legacy/books/{id}:revise",
+            "body": "*",
+            "afterSource": { "file": "proto/catalog.proto", "line": 24 },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "swap-and-reorder",
+      "before": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "library.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "primaryHttpBinding": { "verb": "PATCH", "path": "/v1/books/{id}", "body": "book" },
+                "additionalHttpBindings": [
+                  { "verb": "PUT", "path": "/v1/books/{id}", "body": "book" },
+                  { "verb": "POST", "path": "/v1/books/{id}:revise", "body": "*" },
+                  { "verb": "POST", "path": "/v1/legacy/books/{id}:revise", "body": "*" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "library.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "clientStreaming": false,
+                "serverStreaming": false,
+                "primaryHttpBinding": {
+                  "verb": "POST",
+                  "path": "/v1/books/{id}:revise",
+                  "body": "*"
+                },
+                "additionalHttpBindings": [
+                  { "verb": "POST", "path": "/v1/legacy/books/{id}:revise", "body": "*" },
+                  { "verb": "PATCH", "path": "/v1/books/{id}", "body": "book" },
+                  { "verb": "PUT", "path": "/v1/books/{id}", "body": "book" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": { "status": "compared", "diagnostics": [] }
+    },
+    {
+      "id": "additional-route",
+      "before": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "library.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "primaryHttpBinding": {
+                  "verb": "POST",
+                  "path": "/v1/books/{id}:revise",
+                  "body": "*"
+                },
+                "additionalHttpBindings": [
+                  { "verb": "PATCH", "path": "/v1/books/{id}", "body": "book" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "library.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "primaryHttpBinding": {
+                  "verb": "POST",
+                  "path": "/v1/books/{id}:revise",
+                  "body": "*"
+                },
+                "additionalHttpBindings": [
+                  { "verb": "PATCH", "path": "/v1/books/{id}", "body": "book" },
+                  { "verb": "POST", "path": "/v1/legacy/books/{id}:revise", "body": "*" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": { "status": "compared", "diagnostics": [] }
+    },
+    {
+      "id": "changed-signatures",
+      "before": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "library.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "primaryHttpBinding": { "verb": "PATCH", "path": "/v1/books/{id}", "body": "book" },
+                "additionalHttpBindings": [
+                  { "verb": "PUT", "path": "/v1/books/{id}", "body": "book" }
+                ]
+              },
+              {
+                "name": "Revise",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "primaryHttpBinding": {
+                  "verb": "POST",
+                  "path": "/v1/books/{id}:revise",
+                  "body": "*"
+                },
+                "additionalHttpBindings": [
+                  { "verb": "POST", "path": "/v1/legacy/books/{id}:revise", "body": "*" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "library.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v2.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "primaryHttpBinding": { "verb": "PATCH", "path": "/v1/books/{id}", "body": "*" },
+                "additionalHttpBindings": []
+              },
+              {
+                "name": "Revise",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "serverStreaming": true,
+                "primaryHttpBinding": {
+                  "verb": "POST",
+                  "path": "/v1/books/{id}:revise",
+                  "body": "*"
+                },
+                "additionalHttpBindings": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": { "status": "compared", "diagnostics": [] }
+    },
+    {
+      "id": "partial-with-visible-change",
+      "before": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "library.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "source": { "file": "proto/books.proto", "line": 10 },
+                "primaryHttpBinding": {
+                  "verb": "PATCH",
+                  "path": "/v1/books/{id}",
+                  "body": "book",
+                  "source": { "file": "proto/books.proto", "line": 12 }
+                },
+                "additionalHttpBindings": [
+                  {
+                    "verb": "POST",
+                    "path": "/v1/books/{id}:revise",
+                    "body": "*",
+                    "source": { "file": "proto/books.proto", "line": 15 }
+                  },
+                  { "verb": "POST", "path": "/v1/legacy/books/{id}:revise", "body": "*" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "incomplete",
+        "services": [
+          {
+            "fullName": "library.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "source": { "file": "proto/catalog.proto", "line": 24 },
+                "primaryHttpBinding": {
+                  "verb": "POST",
+                  "path": "/v1/books/{id}:revise",
+                  "body": "*",
+                  "source": { "file": "proto/catalog.proto", "line": 26 }
+                },
+                "additionalHttpBindings": [
+                  {
+                    "verb": "PATCH",
+                    "path": "/v1/books/{id}",
+                    "body": "*",
+                    "source": { "file": "proto/catalog.proto", "line": 29 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          { "code": "inventory-incomplete", "side": "after", "evidenceLevel": "static_tool" },
+          {
+            "code": "changed-body-selector",
+            "fullName": "library.v1.Books",
+            "methodName": "Update",
+            "verb": "PATCH",
+            "path": "/v1/books/{id}",
+            "beforeBody": "book",
+            "afterBody": "*",
+            "beforeSource": { "file": "proto/books.proto", "line": 12 },
+            "afterSource": { "file": "proto/catalog.proto", "line": 29 },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-service",
+      "before": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "library.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "primaryHttpBinding": { "verb": "PATCH", "path": "/v1/books/{id}", "body": "book" },
+                "additionalHttpBindings": [
+                  { "verb": "PUT", "path": "/v1/books/{id}", "body": "book" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "library.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "primaryHttpBinding": { "verb": "PATCH", "path": "/v1/books/{id}", "body": "book" },
+                "additionalHttpBindings": []
+              }
+            ],
+            "incomplete": true
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          {
+            "code": "incomplete-service",
+            "fullName": "library.v1.Books",
+            "side": "after",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-annotations",
+      "before": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "library.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "primaryHttpBinding": {
+                  "verb": "POST",
+                  "path": "/v1/books/{id}:revise",
+                  "body": "*"
+                },
+                "additionalHttpBindings": [
+                  { "verb": "POST", "path": "/v1/legacy/books/{id}:revise", "body": "*" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "unknown",
+        "services": [
+          {
+            "fullName": "library.v1.Books",
+            "methods": [
+              {
+                "name": "Update",
+                "requestType": "library.v1.UpdateRequest",
+                "responseType": "library.v1.Book",
+                "additionalHttpBindings": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          { "code": "inventory-unknown", "side": "after", "evidenceLevel": "static_tool" }
+        ]
+      }
+    }
+  ]
+}
