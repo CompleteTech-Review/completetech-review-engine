@@ -1,0 +1,607 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "linger-turns-alone-fit-into-overrun",
+      "status": "complete",
+      "input": {
+        "queue": {
+          "scope": "billing",
+          "name": "invoices",
+          "revision": "queue@v1",
+          "location": {
+            "file": "queues.yaml",
+            "line": 10
+          },
+          "maxCollectionDelay": {
+            "value": 1500,
+            "unit": "milliseconds"
+          }
+        },
+        "consumers": [
+          {
+            "scope": "billing",
+            "name": "invoice-worker",
+            "revision": "queue@v1",
+            "location": {
+              "file": "invoice-worker.yaml",
+              "line": 20
+            },
+            "deliveryLatencyAllowance": {
+              "value": 2000,
+              "unit": "milliseconds"
+            },
+            "processingBound": {
+              "kind": "known",
+              "value": 1000,
+              "unit": "milliseconds"
+            }
+          }
+        ]
+      },
+      "expectedObservations": [
+        {
+          "code": "possible-overrun",
+          "queue": {
+            "scope": "billing",
+            "name": "invoices"
+          },
+          "consumer": "invoice-worker",
+          "revision": "queue@v1",
+          "file": "invoice-worker.yaml",
+          "line": 20,
+          "evidenceLevel": "model_inferred",
+          "lingerMilliseconds": "1500",
+          "processingBoundMilliseconds": "1000",
+          "allowanceMilliseconds": "2000",
+          "requiredMilliseconds": "2500",
+          "overrunMilliseconds": "500",
+          "explanation": "The supplied maximum collection delay plus processing bound exceeds the caller-declared delivery latency allowance; this is a possible configuration overrun, not an observed failure."
+        }
+      ]
+    },
+    {
+      "id": "exact-combined-fit",
+      "status": "complete",
+      "input": {
+        "queue": {
+          "scope": "billing",
+          "name": "exact",
+          "revision": "queue@v1",
+          "location": {
+            "file": "queues.yaml",
+            "line": 10
+          },
+          "maxCollectionDelay": {
+            "value": 1,
+            "unit": "seconds"
+          }
+        },
+        "consumers": [
+          {
+            "scope": "billing",
+            "name": "exact-worker",
+            "revision": "queue@v1",
+            "location": {
+              "file": "exact-worker.yaml",
+              "line": 20
+            },
+            "deliveryLatencyAllowance": {
+              "value": 3,
+              "unit": "seconds"
+            },
+            "processingBound": {
+              "kind": "known",
+              "value": 2,
+              "unit": "seconds"
+            }
+          }
+        ]
+      },
+      "expectedObservations": [
+        {
+          "code": "within-allowance",
+          "queue": {
+            "scope": "billing",
+            "name": "exact"
+          },
+          "consumer": "exact-worker",
+          "revision": "queue@v1",
+          "file": "exact-worker.yaml",
+          "line": 20,
+          "evidenceLevel": "model_inferred",
+          "lingerMilliseconds": "1000",
+          "processingBoundMilliseconds": "2000",
+          "allowanceMilliseconds": "3000",
+          "requiredMilliseconds": "3000",
+          "overrunMilliseconds": "0",
+          "explanation": "The supplied maximum collection delay plus processing bound fits within the caller-declared delivery latency allowance."
+        }
+      ]
+    },
+    {
+      "id": "one-millisecond-overrun",
+      "status": "complete",
+      "input": {
+        "queue": {
+          "scope": "billing",
+          "name": "tight",
+          "revision": "queue@v1",
+          "location": {
+            "file": "queues.yaml",
+            "line": 10
+          },
+          "maxCollectionDelay": {
+            "value": 1,
+            "unit": "seconds"
+          }
+        },
+        "consumers": [
+          {
+            "scope": "billing",
+            "name": "tight-worker",
+            "revision": "queue@v1",
+            "location": {
+              "file": "tight-worker.yaml",
+              "line": 20
+            },
+            "deliveryLatencyAllowance": {
+              "value": 3000,
+              "unit": "milliseconds"
+            },
+            "processingBound": {
+              "kind": "known",
+              "value": 2001,
+              "unit": "milliseconds"
+            }
+          }
+        ]
+      },
+      "expectedObservations": [
+        {
+          "code": "possible-overrun",
+          "queue": {
+            "scope": "billing",
+            "name": "tight"
+          },
+          "consumer": "tight-worker",
+          "revision": "queue@v1",
+          "file": "tight-worker.yaml",
+          "line": 20,
+          "evidenceLevel": "model_inferred",
+          "lingerMilliseconds": "1000",
+          "processingBoundMilliseconds": "2001",
+          "allowanceMilliseconds": "3000",
+          "requiredMilliseconds": "3001",
+          "overrunMilliseconds": "1",
+          "explanation": "The supplied maximum collection delay plus processing bound exceeds the caller-declared delivery latency allowance; this is a possible configuration overrun, not an observed failure."
+        }
+      ]
+    },
+    {
+      "id": "zero-linger",
+      "status": "complete",
+      "input": {
+        "queue": {
+          "scope": "billing",
+          "name": "immediate",
+          "revision": "queue@v1",
+          "location": {
+            "file": "queues.yaml",
+            "line": 10
+          },
+          "maxCollectionDelay": {
+            "value": 0,
+            "unit": "milliseconds"
+          }
+        },
+        "consumers": [
+          {
+            "scope": "billing",
+            "name": "immediate-worker",
+            "revision": "queue@v1",
+            "location": {
+              "file": "immediate-worker.yaml",
+              "line": 20
+            },
+            "deliveryLatencyAllowance": {
+              "value": 2,
+              "unit": "seconds"
+            },
+            "processingBound": {
+              "kind": "known",
+              "value": 2,
+              "unit": "seconds"
+            }
+          }
+        ]
+      },
+      "expectedObservations": [
+        {
+          "code": "within-allowance",
+          "queue": {
+            "scope": "billing",
+            "name": "immediate"
+          },
+          "consumer": "immediate-worker",
+          "revision": "queue@v1",
+          "file": "immediate-worker.yaml",
+          "line": 20,
+          "evidenceLevel": "model_inferred",
+          "lingerMilliseconds": "0",
+          "processingBoundMilliseconds": "2000",
+          "allowanceMilliseconds": "2000",
+          "requiredMilliseconds": "2000",
+          "overrunMilliseconds": "0",
+          "explanation": "The supplied maximum collection delay plus processing bound fits within the caller-declared delivery latency allowance."
+        }
+      ]
+    },
+    {
+      "id": "same-queue-name-scope-alpha",
+      "status": "complete",
+      "input": {
+        "queue": {
+          "scope": "scope-alpha",
+          "name": "events",
+          "revision": "queue@v1",
+          "location": {
+            "file": "queues.yaml",
+            "line": 10
+          },
+          "maxCollectionDelay": {
+            "value": 5,
+            "unit": "milliseconds"
+          }
+        },
+        "consumers": [
+          {
+            "scope": "scope-alpha",
+            "name": "consumer",
+            "revision": "queue@v1",
+            "location": {
+              "file": "consumer.yaml",
+              "line": 20
+            },
+            "deliveryLatencyAllowance": {
+              "value": 20,
+              "unit": "milliseconds"
+            },
+            "processingBound": {
+              "kind": "known",
+              "value": 10,
+              "unit": "milliseconds"
+            }
+          }
+        ]
+      },
+      "expectedObservations": [
+        {
+          "code": "within-allowance",
+          "queue": {
+            "scope": "scope-alpha",
+            "name": "events"
+          },
+          "consumer": "consumer",
+          "revision": "queue@v1",
+          "file": "consumer.yaml",
+          "line": 20,
+          "evidenceLevel": "model_inferred",
+          "lingerMilliseconds": "5",
+          "processingBoundMilliseconds": "10",
+          "allowanceMilliseconds": "20",
+          "requiredMilliseconds": "15",
+          "overrunMilliseconds": "0",
+          "explanation": "The supplied maximum collection delay plus processing bound fits within the caller-declared delivery latency allowance."
+        }
+      ]
+    },
+    {
+      "id": "same-queue-name-scope-beta",
+      "status": "complete",
+      "input": {
+        "queue": {
+          "scope": "scope-beta",
+          "name": "events",
+          "revision": "queue@v1",
+          "location": {
+            "file": "queues.yaml",
+            "line": 10
+          },
+          "maxCollectionDelay": {
+            "value": 5,
+            "unit": "milliseconds"
+          }
+        },
+        "consumers": [
+          {
+            "scope": "scope-beta",
+            "name": "consumer",
+            "revision": "queue@v1",
+            "location": {
+              "file": "consumer.yaml",
+              "line": 20
+            },
+            "deliveryLatencyAllowance": {
+              "value": 12,
+              "unit": "milliseconds"
+            },
+            "processingBound": {
+              "kind": "known",
+              "value": 10,
+              "unit": "milliseconds"
+            }
+          }
+        ]
+      },
+      "expectedObservations": [
+        {
+          "code": "possible-overrun",
+          "queue": {
+            "scope": "scope-beta",
+            "name": "events"
+          },
+          "consumer": "consumer",
+          "revision": "queue@v1",
+          "file": "consumer.yaml",
+          "line": 20,
+          "evidenceLevel": "model_inferred",
+          "lingerMilliseconds": "5",
+          "processingBoundMilliseconds": "10",
+          "allowanceMilliseconds": "12",
+          "requiredMilliseconds": "15",
+          "overrunMilliseconds": "3",
+          "explanation": "The supplied maximum collection delay plus processing bound exceeds the caller-declared delivery latency allowance; this is a possible configuration overrun, not an observed failure."
+        }
+      ]
+    },
+    {
+      "id": "consumers-share-allowance-independently",
+      "status": "complete",
+      "input": {
+        "queue": {
+          "scope": "orders",
+          "name": "dispatch",
+          "revision": "queue@v1",
+          "location": {
+            "file": "queues.yaml",
+            "line": 10
+          },
+          "maxCollectionDelay": {
+            "value": 1,
+            "unit": "seconds"
+          }
+        },
+        "consumers": [
+          {
+            "scope": "orders",
+            "name": "fast-consumer",
+            "revision": "queue@v1",
+            "location": {
+              "file": "fast-consumer.yaml",
+              "line": 20
+            },
+            "deliveryLatencyAllowance": {
+              "value": 3000,
+              "unit": "milliseconds"
+            },
+            "processingBound": {
+              "kind": "known",
+              "value": 1000,
+              "unit": "milliseconds"
+            }
+          },
+          {
+            "scope": "orders",
+            "name": "slow-consumer",
+            "revision": "queue@v1",
+            "location": {
+              "file": "slow-consumer.yaml",
+              "line": 20
+            },
+            "deliveryLatencyAllowance": {
+              "value": 3,
+              "unit": "seconds"
+            },
+            "processingBound": {
+              "kind": "known",
+              "value": 2500,
+              "unit": "milliseconds"
+            }
+          }
+        ]
+      },
+      "expectedObservations": [
+        {
+          "code": "within-allowance",
+          "queue": {
+            "scope": "orders",
+            "name": "dispatch"
+          },
+          "consumer": "fast-consumer",
+          "revision": "queue@v1",
+          "file": "fast-consumer.yaml",
+          "line": 20,
+          "evidenceLevel": "model_inferred",
+          "lingerMilliseconds": "1000",
+          "processingBoundMilliseconds": "1000",
+          "allowanceMilliseconds": "3000",
+          "requiredMilliseconds": "2000",
+          "overrunMilliseconds": "0",
+          "explanation": "The supplied maximum collection delay plus processing bound fits within the caller-declared delivery latency allowance."
+        },
+        {
+          "code": "possible-overrun",
+          "queue": {
+            "scope": "orders",
+            "name": "dispatch"
+          },
+          "consumer": "slow-consumer",
+          "revision": "queue@v1",
+          "file": "slow-consumer.yaml",
+          "line": 20,
+          "evidenceLevel": "model_inferred",
+          "lingerMilliseconds": "1000",
+          "processingBoundMilliseconds": "2500",
+          "allowanceMilliseconds": "3000",
+          "requiredMilliseconds": "3500",
+          "overrunMilliseconds": "500",
+          "explanation": "The supplied maximum collection delay plus processing bound exceeds the caller-declared delivery latency allowance; this is a possible configuration overrun, not an observed failure."
+        }
+      ]
+    },
+    {
+      "id": "missing-processing-bound",
+      "status": "inconclusive",
+      "input": {
+        "queue": {
+          "scope": "billing",
+          "name": "unknown",
+          "revision": "queue@v1",
+          "location": {
+            "file": "queues.yaml",
+            "line": 10
+          },
+          "maxCollectionDelay": {
+            "value": 1,
+            "unit": "seconds"
+          }
+        },
+        "consumers": [
+          {
+            "scope": "billing",
+            "name": "unknown-worker",
+            "revision": "queue@v1",
+            "location": {
+              "file": "unknown-worker.yaml",
+              "line": 20
+            },
+            "deliveryLatencyAllowance": {
+              "value": 5,
+              "unit": "seconds"
+            },
+            "processingBound": {
+              "kind": "missing"
+            }
+          }
+        ]
+      },
+      "expectedObservations": [
+        {
+          "code": "processing-bound-missing",
+          "queue": {
+            "scope": "billing",
+            "name": "unknown"
+          },
+          "consumer": "unknown-worker",
+          "revision": "queue@v1",
+          "file": "unknown-worker.yaml",
+          "line": 20,
+          "evidenceLevel": "model_inferred",
+          "lingerMilliseconds": "1000",
+          "allowanceMilliseconds": "5000",
+          "explanation": "No caller-declared processing bound is available, so total delivery latency cannot be compared."
+        }
+      ]
+    },
+    {
+      "id": "beyond-safe-integer-precision",
+      "status": "complete",
+      "input": {
+        "queue": {
+          "scope": "precision",
+          "name": "long-delay",
+          "revision": "queue@v1",
+          "location": {
+            "file": "queues.yaml",
+            "line": 10
+          },
+          "maxCollectionDelay": {
+            "value": 1,
+            "unit": "seconds"
+          }
+        },
+        "consumers": [
+          {
+            "scope": "precision",
+            "name": "long-worker",
+            "revision": "queue@v1",
+            "location": {
+              "file": "long-worker.yaml",
+              "line": 20
+            },
+            "deliveryLatencyAllowance": {
+              "value": 9007199254740991,
+              "unit": "milliseconds"
+            },
+            "processingBound": {
+              "kind": "known",
+              "value": 9007199254740991,
+              "unit": "milliseconds"
+            }
+          }
+        ]
+      },
+      "expectedObservations": [
+        {
+          "code": "possible-overrun",
+          "queue": {
+            "scope": "precision",
+            "name": "long-delay"
+          },
+          "consumer": "long-worker",
+          "revision": "queue@v1",
+          "file": "long-worker.yaml",
+          "line": 20,
+          "evidenceLevel": "model_inferred",
+          "lingerMilliseconds": "1000",
+          "processingBoundMilliseconds": "9007199254740991",
+          "allowanceMilliseconds": "9007199254740991",
+          "requiredMilliseconds": "9007199254741991",
+          "overrunMilliseconds": "1000",
+          "explanation": "The supplied maximum collection delay plus processing bound exceeds the caller-declared delivery latency allowance; this is a possible configuration overrun, not an observed failure."
+        }
+      ]
+    },
+    {
+      "id": "mismatched-revision",
+      "status": "rejected",
+      "input": {
+        "queue": {
+          "scope": "billing",
+          "name": "stale",
+          "revision": "queue@v1",
+          "location": {
+            "file": "queues.yaml",
+            "line": 10
+          },
+          "maxCollectionDelay": {
+            "value": 1,
+            "unit": "seconds"
+          }
+        },
+        "consumers": [
+          {
+            "scope": "billing",
+            "name": "stale-worker",
+            "revision": "queue@old",
+            "location": {
+              "file": "stale-worker.yaml",
+              "line": 20
+            },
+            "deliveryLatencyAllowance": {
+              "value": 3,
+              "unit": "seconds"
+            },
+            "processingBound": {
+              "kind": "known",
+              "value": 1,
+              "unit": "seconds"
+            }
+          }
+        ]
+      },
+      "expectedObservations": []
+    }
+  ]
+}
