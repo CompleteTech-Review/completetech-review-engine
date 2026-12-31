@@ -1,0 +1,343 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "inherited-by-both",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/trails": {
+            "parameters": [{ "name": "via", "in": "query" }],
+            "get": {},
+            "post": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/trails": {
+            "parameters": [{ "name": "via", "in": "query", "allowReserved": true }],
+            "get": {},
+            "post": {}
+          }
+        }
+      },
+      "operations": [
+        {
+          "path": "/trails",
+          "method": "get",
+          "parameter": { "name": "via", "in": "query" },
+          "before": false,
+          "after": true
+        },
+        {
+          "path": "/trails",
+          "method": "post",
+          "parameter": { "name": "via", "in": "query" },
+          "before": false,
+          "after": true
+        }
+      ],
+      "expected": [
+        {
+          "code": "changed-query-allow-reserved",
+          "path": "/trails",
+          "method": "get",
+          "parameter": { "name": "via", "in": "query" },
+          "before": false,
+          "after": true,
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "changed-query-allow-reserved",
+          "path": "/trails",
+          "method": "post",
+          "parameter": { "name": "via", "in": "query" },
+          "before": false,
+          "after": true,
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "override-added",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/trails": {
+            "parameters": [{ "name": "via", "in": "query", "allowReserved": false }],
+            "get": {},
+            "post": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/trails": {
+            "parameters": [{ "name": "via", "in": "query", "allowReserved": true }],
+            "get": { "parameters": [{ "name": "via", "in": "query" }] },
+            "post": {}
+          }
+        }
+      },
+      "operations": [
+        {
+          "path": "/trails",
+          "method": "get",
+          "parameter": { "name": "via", "in": "query" },
+          "before": false,
+          "after": false
+        },
+        {
+          "path": "/trails",
+          "method": "post",
+          "parameter": { "name": "via", "in": "query" },
+          "before": false,
+          "after": true
+        }
+      ],
+      "expected": [
+        {
+          "code": "changed-query-allow-reserved",
+          "path": "/trails",
+          "method": "post",
+          "parameter": { "name": "via", "in": "query" },
+          "before": false,
+          "after": true,
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "opposite-directions",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/trails": {
+            "parameters": [{ "name": "via", "in": "query", "allowReserved": true }],
+            "get": { "parameters": [{ "name": "via", "in": "query", "allowReserved": false }] },
+            "post": { "parameters": [{ "name": "via", "in": "header", "allowReserved": false }] }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/trails": {
+            "parameters": [{ "name": "via", "in": "query", "allowReserved": false }],
+            "get": { "parameters": [{ "name": "via", "in": "query", "allowReserved": true }] },
+            "post": { "parameters": [{ "name": "via", "in": "header", "allowReserved": true }] }
+          }
+        }
+      },
+      "operations": [
+        {
+          "path": "/trails",
+          "method": "get",
+          "parameter": { "name": "via", "in": "query" },
+          "before": false,
+          "after": true
+        },
+        {
+          "path": "/trails",
+          "method": "post",
+          "parameter": { "name": "via", "in": "query" },
+          "before": true,
+          "after": false
+        }
+      ],
+      "expected": [
+        {
+          "code": "changed-query-allow-reserved",
+          "path": "/trails",
+          "method": "get",
+          "parameter": { "name": "via", "in": "query" },
+          "before": false,
+          "after": true,
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "changed-query-allow-reserved",
+          "path": "/trails",
+          "method": "post",
+          "parameter": { "name": "via", "in": "query" },
+          "before": true,
+          "after": false,
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "override-removed",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/trails": {
+            "parameters": [{ "name": "via", "in": "query" }],
+            "get": { "parameters": [{ "name": "via", "in": "query", "allowReserved": true }] },
+            "post": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/trails": {
+            "parameters": [{ "name": "via", "in": "query" }],
+            "get": {},
+            "post": {}
+          }
+        }
+      },
+      "operations": [
+        {
+          "path": "/trails",
+          "method": "get",
+          "parameter": { "name": "via", "in": "query" },
+          "before": true,
+          "after": false
+        },
+        {
+          "path": "/trails",
+          "method": "post",
+          "parameter": { "name": "via", "in": "query" },
+          "before": false,
+          "after": false
+        }
+      ],
+      "expected": [
+        {
+          "code": "changed-query-allow-reserved",
+          "path": "/trails",
+          "method": "get",
+          "parameter": { "name": "via", "in": "query" },
+          "before": true,
+          "after": false,
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "omitted-and-false",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/walks": {
+            "parameters": [{ "name": "region", "in": "query" }],
+            "get": {},
+            "post": { "parameters": [{ "name": "region", "in": "query", "allowReserved": false }] }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/walks": {
+            "parameters": [{ "name": "region", "in": "query", "allowReserved": false }],
+            "get": {},
+            "post": { "parameters": [{ "name": "region", "in": "query" }] }
+          }
+        }
+      },
+      "operations": [
+        {
+          "path": "/walks",
+          "method": "get",
+          "parameter": { "name": "region", "in": "query" },
+          "before": false,
+          "after": false
+        },
+        {
+          "path": "/walks",
+          "method": "post",
+          "parameter": { "name": "region", "in": "query" },
+          "before": false,
+          "after": false
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "header-only",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/walks": {
+            "parameters": [{ "name": "region", "in": "query", "allowReserved": true }],
+            "get": { "parameters": [{ "name": "region", "in": "header", "allowReserved": true }] },
+            "post": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/walks": {
+            "parameters": [{ "name": "region", "in": "query", "allowReserved": true }],
+            "get": { "parameters": [{ "name": "region", "in": "header", "allowReserved": false }] },
+            "post": {}
+          }
+        }
+      },
+      "operations": [
+        {
+          "path": "/walks",
+          "method": "get",
+          "parameter": { "name": "region", "in": "query" },
+          "before": true,
+          "after": true
+        },
+        {
+          "path": "/walks",
+          "method": "post",
+          "parameter": { "name": "region", "in": "query" },
+          "before": true,
+          "after": true
+        }
+      ],
+      "expected": []
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "parameter-reference",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/trails": { "parameters": [{ "name": "via", "in": "query" }], "get": {}, "post": {} }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/trails": {
+            "parameters": [{ "name": "via", "in": "query", "allowReserved": true }],
+            "get": {},
+            "post": { "parameters": [{ "$ref": "#/components/parameters/Via" }] }
+          }
+        }
+      }
+    },
+    {
+      "id": "duplicate-query",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/walks": {
+            "parameters": [
+              { "name": "region", "in": "query" },
+              { "name": "region", "in": "query", "allowReserved": true }
+            ],
+            "get": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": { "/walks": { "parameters": [{ "name": "region", "in": "query" }], "get": {} } }
+      }
+    }
+  ]
+}
