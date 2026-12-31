@@ -61,6 +61,17 @@ function fingerprint(input: AnswerDraftRevisionInput): string {
   return JSON.stringify([canonical(input.answer.command), canonical(input.revision)]);
 }
 
+function cloneDraftVersion(version: OwnedDraftVersion): OwnedDraftVersion {
+  return {
+    sessionKey: version.sessionKey,
+    version: version.version,
+    answerRef: version.answerRef,
+    answerFingerprint: version.answerFingerprint,
+    canonicalJson: version.canonicalJson,
+    hash: version.hash,
+  };
+}
+
 function parsedVersion(version: OwnedDraftVersion): ParsedPlannerPreview {
   if (
     !version ||
@@ -94,13 +105,21 @@ export function reviseDraftFromAnswer(input: AnswerDraftRevisionInput): AnswerDr
   )
     throw new Error('invalid accepted answer binding');
 
-  const versions = [...previous.versions];
-  if (versions.length !== previous.version) throw new Error('invalid draft history');
-  for (let index = 0; index < versions.length; index += 1) {
-    const existing = versions[index]!;
+  if (previous.versions.length !== previous.version) throw new Error('invalid draft history');
+  const versions: OwnedDraftVersion[] = [];
+  const seenAnswerRefs = new Set<string>();
+  for (let index = 0; index < previous.versions.length; index += 1) {
+    const raw = previous.versions[index];
+    if (!raw) throw new Error('invalid draft history');
+    const existing = cloneDraftVersion(raw);
     if (existing.version !== index + 1 || existing.sessionKey !== previous.sessionKey)
       throw new Error('invalid draft history');
     parsedVersion(existing);
+    if (existing.answerRef !== null) {
+      if (seenAnswerRefs.has(existing.answerRef)) throw new Error('ambiguous answer reference');
+      seenAnswerRefs.add(existing.answerRef);
+    }
+    versions.push(existing);
   }
   const answerFingerprint = fingerprint(input);
   const priorUse = versions.find((version) => version.answerRef === answer.ref);
