@@ -1,0 +1,7 @@
+# Offline token cost neutral threshold
+
+`estimateTokenCostsNeutralThreshold` calculates the smallest whole number of output tokens whose reduction offsets a supplied increase in input tokens for each explicit model and pricing revision. It uses the pinned input and output minor-unit numerators from that revision. The shared `tokensPerRate` denominator cancels, so the threshold is the exact ceiling of `inputTokensAdded * inputMinor / outputMinor`; arithmetic uses `bigint` and does not convert through floating point.
+
+Each comparison supplies an input growth count and the output reduction allowance available. The result reports the required reduction, whether it fits the allowance, and a clear outcome for no input growth, free input growth, a normal threshold, or a zero output rate. A zero output rate cannot offset positive input cost and has no finite threshold. Missing model/revision rates produce `missing-price` diagnostics without a comparison. Counts and rates follow `estimateTokenCosts` canonical unsigned decimal string bounds (up to 30 digits); the existing estimator validates rates, provenance and revision identity.
+
+This is an offline estimate based solely on caller supplied rates and counts. It does not fetch or verify prices, tokenize text, bill usage, convert currencies, or claim actual savings. Results retain the supplied currency; rates are assumed to be comparable minor-unit prices for the same currency and pinned revision.
