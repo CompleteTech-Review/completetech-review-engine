@@ -15,6 +15,11 @@ export interface ScopingReplay {
 function invalid(): never {
   throw new Error('Invalid scoping replay');
 }
+function addSafe(total: number, value: number): number {
+  const next = total + value;
+  if (!Number.isSafeInteger(next)) invalid();
+  return next;
+}
 function matchingAnswers(actual: string[], expected: string[]): boolean {
   if (!Array.isArray(actual) || actual.length !== expected.length) return false;
   const supplied = new Set(actual);
@@ -95,6 +100,7 @@ export function scoreScopingReplay(corpus: ScopingCorpus, replay: ScopingReplay)
   const requirementsExpected = cases.reduce((sum, item) => sum + item.requirementsExpected, 0);
   const contradictionsCount = cases.reduce((sum, item) => sum + item.contradictionsCount, 0);
   const contradictionsExpected = cases.reduce((sum, item) => sum + item.contradictionsExpected, 0);
+  const totalRounds = cases.reduce((sum, item) => addSafe(sum, item.roundsToCompletion ?? 0), 0);
   return {
     version: 1 as const,
     fixtureVersion: corpus.version,
@@ -107,9 +113,7 @@ export function scoreScopingReplay(corpus: ScopingCorpus, replay: ScopingReplay)
       contradictionsExpected,
       requirementCoverage: complete ? rate(requirementsCovered, requirementsExpected) : null,
       contradictionsCaught: complete ? rate(contradictionsCount, contradictionsExpected) : null,
-      meanRoundsToCompletion: complete
-        ? cases.reduce((sum, item) => sum + item.roundsToCompletion!, 0) / cases.length
-        : null,
+      meanRoundsToCompletion: complete ? totalRounds / cases.length : null,
     },
   };
 }

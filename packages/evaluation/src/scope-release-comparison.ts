@@ -32,6 +32,12 @@ function invalid(): never {
   throw new Error('Invalid scoping release comparison');
 }
 
+function addSafe(total: number, value: number): number {
+  const next = total + value;
+  if (!Number.isSafeInteger(next)) invalid();
+  return next;
+}
+
 function identifier(value: unknown): value is string {
   return (
     typeof value === 'string' && value.trim() === value && value.length > 0 && value.length <= 200
@@ -42,20 +48,18 @@ function compareMetric(
   baseline: Metric['baseline'],
   candidate: Metric['candidate'],
   maxAdverseChange: number,
-  adverseSign: 1 | -1,
+  adverseNumerator: number,
 ): Metric {
   if (baseline.score === null || candidate.score === null) {
     return { baseline, candidate, change: null, result: 'incomparable' };
   }
   const change = candidate.score - baseline.score;
-  const adverseChange = change * adverseSign;
-  const boundarySlack =
-    Number.EPSILON * Math.max(1, Math.abs(baseline.score), Math.abs(candidate.score)) * 8;
+  const adverseChange = adverseNumerator / baseline.denominator;
   return {
     baseline,
     candidate,
     change,
-    result: adverseChange > maxAdverseChange + boundarySlack ? 'regression' : 'within-tolerance',
+    result: adverseChange > maxAdverseChange ? 'regression' : 'within-tolerance',
   };
 }
 
@@ -90,11 +94,11 @@ export function compareScopingReleases(input: ScopeReleaseComparisonInput) {
   const candidate = candidateReport.aggregate;
   const caseCount = input.corpus.cases.length;
   const baselineRounds = baselineReport.cases.reduce(
-    (sum, item) => sum + (item.roundsToCompletion ?? 0),
+    (sum, item) => addSafe(sum, item.roundsToCompletion ?? 0),
     0,
   );
   const candidateRounds = candidateReport.cases.reduce(
-    (sum, item) => sum + (item.roundsToCompletion ?? 0),
+    (sum, item) => addSafe(sum, item.roundsToCompletion ?? 0),
     0,
   );
 
@@ -111,7 +115,7 @@ export function compareScopingReleases(input: ScopeReleaseComparisonInput) {
         denominator: candidate.contradictionsExpected,
       },
       limits.contradictionsCaught,
-      -1,
+      baseline.contradictionsCount - candidate.contradictionsCount,
     ),
     requirementCoverage: compareMetric(
       {
@@ -125,7 +129,7 @@ export function compareScopingReleases(input: ScopeReleaseComparisonInput) {
         denominator: candidate.requirementsExpected,
       },
       limits.requirementCoverage,
-      -1,
+      baseline.requirementsCovered - candidate.requirementsCovered,
     ),
     roundsToCompletion: compareMetric(
       {
@@ -139,7 +143,7 @@ export function compareScopingReleases(input: ScopeReleaseComparisonInput) {
         denominator: caseCount,
       },
       limits.roundsToCompletion,
-      1,
+      candidateRounds - baselineRounds,
     ),
   };
   const values = Object.values(metrics);
