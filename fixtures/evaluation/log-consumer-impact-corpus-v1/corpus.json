@@ -1,0 +1,254 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "remove-latency-field",
+      "revision": "field-removal",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  { "name": "trace_id", "type": "string", "required": true, "nullable": false },
+                  { "name": "latency_ms", "type": "number", "required": true, "nullable": false }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "1.1.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  { "name": "trace_id", "type": "string", "required": true, "nullable": false }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "audit_sink",
+            "schemaVersion": "audit-v3",
+            "requirements": [{ "event": "request", "field": "trace_id", "requiresNonNull": true }]
+          },
+          {
+            "id": "metrics_sink",
+            "schemaVersion": "metrics-v2",
+            "requirements": [{ "event": "request", "field": "latency_ms", "requiresNonNull": true }]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "missing-field",
+          "consumerId": "metrics_sink",
+          "schemaVersion": "metrics-v2",
+          "event": "request",
+          "field": "latency_ms",
+          "state": "newly-incompatible"
+        }
+      ]
+    },
+    {
+      "id": "make-latency-nullable",
+      "revision": "nullability-change",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.1.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  { "name": "latency_ms", "type": "number", "required": true, "nullable": false }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "1.2.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  { "name": "latency_ms", "type": "number", "required": true, "nullable": true }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "metrics_sink",
+            "schemaVersion": "metrics-v2",
+            "requirements": [{ "event": "request", "field": "latency_ms", "requiresNonNull": true }]
+          },
+          {
+            "id": "warehouse_sink",
+            "schemaVersion": "warehouse-v5",
+            "requirements": [
+              { "event": "request", "field": "latency_ms", "requiresNonNull": false }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "not-guaranteed",
+          "consumerId": "metrics_sink",
+          "schemaVersion": "metrics-v2",
+          "event": "request",
+          "field": "latency_ms",
+          "state": "newly-incompatible"
+        }
+      ]
+    },
+    {
+      "id": "delete-request-event",
+      "revision": "event-deletion",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.2.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  { "name": "trace_id", "type": "string", "required": true, "nullable": false },
+                  { "name": "latency_ms", "type": "number", "required": true, "nullable": false }
+                ]
+              }
+            ]
+          }
+        },
+        "after": { "complete": true, "contract": { "version": "2.0.0", "events": [] } },
+        "consumers": [
+          {
+            "id": "audit_sink",
+            "schemaVersion": "audit-v3",
+            "requirements": [{ "event": "request", "field": "trace_id", "requiresNonNull": true }]
+          },
+          {
+            "id": "metrics_sink",
+            "schemaVersion": "metrics-v2",
+            "requirements": [{ "event": "request", "field": "latency_ms", "requiresNonNull": true }]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "missing-event",
+          "consumerId": "audit_sink",
+          "schemaVersion": "audit-v3",
+          "event": "request",
+          "field": "trace_id",
+          "state": "newly-incompatible"
+        },
+        {
+          "code": "missing-event",
+          "consumerId": "metrics_sink",
+          "schemaVersion": "metrics-v2",
+          "event": "request",
+          "field": "latency_ms",
+          "state": "newly-incompatible"
+        }
+      ]
+    },
+    {
+      "id": "stale-consumer-version-existing-mismatch",
+      "revision": "stale-consumer",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "0.8.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  { "name": "legacy_code", "type": "string", "required": true, "nullable": true }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  { "name": "legacy_code", "type": "string", "required": true, "nullable": true }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "legacy_exporter",
+            "schemaVersion": "consumer-v1",
+            "requirements": [
+              { "event": "request", "field": "legacy_code", "requiresNonNull": true }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "not-guaranteed",
+          "consumerId": "legacy_exporter",
+          "schemaVersion": "consumer-v1",
+          "event": "request",
+          "field": "legacy_code",
+          "state": "existing-mismatch"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-consumer-inventory",
+      "revision": "partial-inventory",
+      "input": {
+        "before": {
+          "complete": false,
+          "contract": {
+            "version": "2.0.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  { "name": "trace_id", "type": "string", "required": true, "nullable": false }
+                ]
+              }
+            ]
+          }
+        },
+        "after": { "complete": true, "contract": { "version": "2.1.0", "events": [] } },
+        "consumers": [
+          {
+            "id": "audit_sink",
+            "schemaVersion": "audit-v3",
+            "requirements": [{ "event": "request", "field": "trace_id", "requiresNonNull": true }]
+          }
+        ]
+      },
+      "expected": [{ "code": "inconclusive" }]
+    }
+  ]
+}
