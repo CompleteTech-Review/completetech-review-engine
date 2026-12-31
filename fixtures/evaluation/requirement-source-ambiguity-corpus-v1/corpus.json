@@ -1,0 +1,240 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "conflict-disappears-and-reference-is-lost",
+      "before": {
+        "inventoryComplete": true,
+        "scenarios": [
+          {
+            "path": "features/billing.feature",
+            "line": 14,
+            "name": "applies the account credit",
+            "references": [
+              { "kind": "issue", "identifier": "acme/shop#42" },
+              { "kind": "project_requirement", "identifier": "acme/shop#42" },
+              { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-7" },
+              { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-7" }
+            ]
+          },
+          {
+            "path": "features/billing.feature",
+            "line": 14,
+            "name": "applies the account credit",
+            "references": [
+              { "kind": "issue", "identifier": "acme/shop#42" },
+              { "kind": "project_requirement", "identifier": "acme/shop#42" }
+            ]
+          }
+        ],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "acme/shop#42", "source": "linked-issue" },
+          { "kind": "issue", "identifier": "acme/shop#42", "source": "project-field" },
+          { "kind": "project_requirement", "identifier": "acme/shop#42", "source": "roadmap-item" },
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/roadmap/REQ-7",
+            "source": "roadmap-item"
+          }
+        ]
+      },
+      "after": {
+        "inventoryComplete": true,
+        "scenarios": [
+          {
+            "path": "features/billing.feature",
+            "line": 14,
+            "name": "applies the account credit",
+            "references": [
+              { "kind": "issue", "identifier": "acme/shop#42" },
+              { "kind": "project_requirement", "identifier": "acme/shop#42" }
+            ]
+          }
+        ],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "acme/shop#42", "source": "linked-issue" },
+          { "kind": "project_requirement", "identifier": "acme/shop#42", "source": "roadmap-item" },
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/roadmap/REQ-7",
+            "source": "roadmap-item"
+          }
+        ]
+      },
+      "expected": {
+        "before": [
+          {
+            "kind": "issue",
+            "identifier": "acme/shop#42",
+            "source": "linked-issue",
+            "status": "ambiguous",
+            "scenarios": [],
+            "candidates": [
+              { "kind": "issue", "identifier": "acme/shop#42", "source": "linked-issue" },
+              { "kind": "issue", "identifier": "acme/shop#42", "source": "project-field" }
+            ]
+          },
+          {
+            "kind": "issue",
+            "identifier": "acme/shop#42",
+            "source": "project-field",
+            "status": "ambiguous",
+            "scenarios": [],
+            "candidates": [
+              { "kind": "issue", "identifier": "acme/shop#42", "source": "linked-issue" },
+              { "kind": "issue", "identifier": "acme/shop#42", "source": "project-field" }
+            ]
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/roadmap/REQ-7",
+            "source": "roadmap-item",
+            "status": "referenced",
+            "scenarios": [
+              {
+                "path": "features/billing.feature",
+                "line": 14,
+                "scenario": "applies the account credit",
+                "evidenceLevel": "model_inferred"
+              }
+            ]
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/shop#42",
+            "source": "roadmap-item",
+            "status": "referenced",
+            "scenarios": [
+              {
+                "path": "features/billing.feature",
+                "line": 14,
+                "scenario": "applies the account credit",
+                "evidenceLevel": "model_inferred"
+              }
+            ]
+          }
+        ],
+        "after": [
+          {
+            "kind": "issue",
+            "identifier": "acme/shop#42",
+            "source": "linked-issue",
+            "status": "referenced",
+            "scenarios": [
+              {
+                "path": "features/billing.feature",
+                "line": 14,
+                "scenario": "applies the account credit",
+                "evidenceLevel": "model_inferred"
+              }
+            ]
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/roadmap/REQ-7",
+            "source": "roadmap-item",
+            "status": "unreferenced",
+            "scenarios": []
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "acme/shop#42",
+            "source": "roadmap-item",
+            "status": "referenced",
+            "scenarios": [
+              {
+                "path": "features/billing.feature",
+                "line": 14,
+                "scenario": "applies the account credit",
+                "evidenceLevel": "model_inferred"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedNewUnreferenced": [
+        {
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-7",
+          "source": "roadmap-item"
+        }
+      ]
+    },
+    {
+      "id": "partial-scan-keeps-absence-unknown",
+      "before": {
+        "inventoryComplete": true,
+        "scenarios": [
+          {
+            "path": "features/refunds.feature",
+            "line": 8,
+            "name": "returns a settled payment",
+            "references": [{ "kind": "issue", "identifier": "acme/shop#81" }]
+          }
+        ],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "acme/shop#81", "source": "linked-issue" },
+          { "kind": "issue", "identifier": "acme/shop#82", "source": "linked-issue" }
+        ]
+      },
+      "after": {
+        "inventoryComplete": false,
+        "scenarios": [],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "acme/shop#81", "source": "linked-issue" },
+          { "kind": "issue", "identifier": "acme/shop#82", "source": "linked-issue" },
+          { "kind": "issue", "identifier": "acme/shop#83", "source": "linked-issue" }
+        ]
+      },
+      "expected": {
+        "before": [
+          {
+            "kind": "issue",
+            "identifier": "acme/shop#81",
+            "source": "linked-issue",
+            "status": "referenced",
+            "scenarios": [
+              {
+                "path": "features/refunds.feature",
+                "line": 8,
+                "scenario": "returns a settled payment",
+                "evidenceLevel": "model_inferred"
+              }
+            ]
+          },
+          {
+            "kind": "issue",
+            "identifier": "acme/shop#82",
+            "source": "linked-issue",
+            "status": "unreferenced",
+            "scenarios": []
+          }
+        ],
+        "after": [
+          {
+            "kind": "issue",
+            "identifier": "acme/shop#81",
+            "source": "linked-issue",
+            "status": "unknown",
+            "scenarios": []
+          },
+          {
+            "kind": "issue",
+            "identifier": "acme/shop#82",
+            "source": "linked-issue",
+            "status": "unknown",
+            "scenarios": []
+          },
+          {
+            "kind": "issue",
+            "identifier": "acme/shop#83",
+            "source": "linked-issue",
+            "status": "unknown",
+            "scenarios": []
+          }
+        ]
+      },
+      "expectedNewUnreferenced": []
+    }
+  ]
+}
