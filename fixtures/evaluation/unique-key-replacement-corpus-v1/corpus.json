@@ -1,0 +1,269 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "wider-replacement-addition-and-weakening",
+      "head": "seeded",
+      "before": {
+        "complete": true,
+        "tables": [{ "schema": "app", "table": "memberships" }],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "memberships",
+            "name": "uq_member_team",
+            "columns": ["member_id", "team_id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [{ "schema": "app", "table": "memberships" }],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "memberships",
+            "name": "uq_member_team_role",
+            "columns": ["member_id", "team_id", "role"]
+          }
+        ]
+      },
+      "expectedAdded": [
+        {
+          "code": "unique-constraint-added",
+          "schema": "app",
+          "table": "memberships",
+          "columns": ["member_id", "role", "team_id"],
+          "sources": [{ "path": "migrations/014_replace_membership_key.sql", "line": 8 }]
+        }
+      ],
+      "expectedWeakened": [
+        {
+          "code": "unique-constraint-weakened",
+          "schema": "app",
+          "table": "memberships",
+          "columns": ["member_id", "team_id"],
+          "sources": [{ "path": "migrations/014_replace_membership_key.sql", "line": 8 }]
+        }
+      ]
+    },
+    {
+      "id": "narrower-key-addition-preserves-old-guarantee",
+      "head": "clean",
+      "before": {
+        "complete": true,
+        "tables": [{ "schema": "app", "table": "memberships" }],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "memberships",
+            "name": "uq_member_team",
+            "columns": ["member_id", "team_id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [{ "schema": "app", "table": "memberships" }],
+        "constraints": [
+          { "schema": "app", "table": "memberships", "name": "uq_member", "columns": ["member_id"] }
+        ]
+      },
+      "expectedAdded": [
+        {
+          "code": "unique-constraint-added",
+          "schema": "app",
+          "table": "memberships",
+          "columns": ["member_id"],
+          "sources": [{ "path": "migrations/015_narrow_membership_key.sql", "line": 11 }]
+        }
+      ],
+      "expectedWeakened": []
+    },
+    {
+      "id": "candidate-keys-one-preserves-old-guarantee",
+      "head": "clean",
+      "before": {
+        "complete": true,
+        "tables": [{ "schema": "app", "table": "membership_roles" }],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "membership_roles",
+            "name": "uq_member_team",
+            "columns": ["member_id", "team_id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [{ "schema": "app", "table": "membership_roles" }],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "membership_roles",
+            "name": "uq_wider",
+            "columns": ["member_id", "team_id", "role"]
+          },
+          {
+            "schema": "app",
+            "table": "membership_roles",
+            "name": "uq_preserving",
+            "columns": ["member_id", "team_id"]
+          },
+          {
+            "schema": "app",
+            "table": "membership_roles",
+            "name": "uq_member_role",
+            "columns": ["member_id", "role"]
+          }
+        ]
+      },
+      "expectedAdded": [
+        {
+          "code": "unique-constraint-added",
+          "schema": "app",
+          "table": "membership_roles",
+          "columns": ["member_id", "role"],
+          "sources": [{ "path": "migrations/016_candidate_keys.sql", "line": 20 }]
+        },
+        {
+          "code": "unique-constraint-added",
+          "schema": "app",
+          "table": "membership_roles",
+          "columns": ["member_id", "role", "team_id"],
+          "sources": [{ "path": "migrations/016_candidate_keys.sql", "line": 20 }]
+        }
+      ],
+      "expectedWeakened": []
+    },
+    {
+      "id": "pure-column-reorder-is-unchanged",
+      "head": "clean",
+      "before": {
+        "complete": true,
+        "tables": [{ "schema": "app", "table": "memberships" }],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "memberships",
+            "name": "uq_member_team",
+            "columns": ["member_id", "team_id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [{ "schema": "app", "table": "memberships" }],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "memberships",
+            "name": "renamed_key",
+            "columns": ["team_id", "member_id"]
+          }
+        ]
+      },
+      "expectedAdded": [],
+      "expectedWeakened": []
+    },
+    {
+      "id": "schema-qualified-retained-and-removed-tables",
+      "head": "seeded",
+      "before": {
+        "complete": true,
+        "tables": [
+          { "schema": "one", "table": "accounts" },
+          { "schema": "two", "table": "accounts" },
+          { "schema": "app", "table": "legacy" }
+        ],
+        "constraints": [
+          { "schema": "one", "table": "accounts", "name": "uq_one_email", "columns": ["email"] },
+          { "schema": "two", "table": "accounts", "name": "uq_two_code", "columns": ["code"] },
+          { "schema": "app", "table": "legacy", "name": "uq_legacy_ref", "columns": ["reference"] }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          { "schema": "one", "table": "accounts" },
+          { "schema": "two", "table": "accounts" }
+        ],
+        "constraints": [
+          {
+            "schema": "one",
+            "table": "accounts",
+            "name": "uq_one_email_new",
+            "columns": ["email", "tenant_id"]
+          },
+          {
+            "schema": "two",
+            "table": "accounts",
+            "name": "uq_two_code_v2",
+            "columns": ["code"]
+          }
+        ]
+      },
+      "expectedAdded": [
+        {
+          "code": "unique-constraint-added",
+          "schema": "one",
+          "table": "accounts",
+          "columns": ["email", "tenant_id"],
+          "sources": [{ "path": "migrations/017_account_keys.sql", "line": 5 }]
+        }
+      ],
+      "expectedWeakened": [
+        {
+          "code": "unique-constraint-weakened",
+          "schema": "one",
+          "table": "accounts",
+          "columns": ["email"],
+          "sources": [{ "path": "migrations/017_account_keys.sql", "line": 5 }]
+        }
+      ]
+    },
+    {
+      "id": "partial-inventory-withholds-confirmation",
+      "head": "seeded",
+      "before": {
+        "complete": false,
+        "tables": [{ "schema": "app", "table": "memberships" }],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "memberships",
+            "name": "uq_member_team",
+            "columns": ["member_id", "team_id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [{ "schema": "app", "table": "memberships" }],
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "memberships",
+            "name": "uq_member_team_role",
+            "columns": ["member_id", "team_id", "role"]
+          }
+        ]
+      },
+      "expectedAdded": [
+        {
+          "code": "unique-constraint-inventory-incomplete",
+          "side": "before",
+          "sources": [{ "path": "migrations/018_partial_inventory.sql", "line": 3 }]
+        }
+      ],
+      "expectedWeakened": [
+        {
+          "code": "unique-constraint-inventory-incomplete",
+          "side": "before",
+          "sources": [{ "path": "migrations/018_partial_inventory.sql", "line": 3 }]
+        }
+      ]
+    }
+  ]
+}
