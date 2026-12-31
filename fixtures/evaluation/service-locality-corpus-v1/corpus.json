@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "local-disjoint-and-overlap",
+      "effectiveNamespace": "shop",
+      "renderRevision": "locality-render-001",
+      "resources": [
+        { "documentIndex": 0, "apiVersion": "v1", "kind": "Service", "name": "catalog" },
+        {
+          "documentIndex": 1,
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "catalog-near"
+        },
+        {
+          "documentIndex": 2,
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "catalog-far"
+        },
+        { "documentIndex": 3, "apiVersion": "apps/v1", "kind": "Deployment", "name": "checkout" }
+      ],
+      "services": [
+        { "documentIndex": 0, "selector": { "app": "catalog" }, "internalTrafficPolicy": "Local" }
+      ],
+      "workloads": [
+        {
+          "documentIndex": 1,
+          "labels": { "app": "catalog" },
+          "allowedNodes": ["node-a", "node-b"]
+        },
+        {
+          "documentIndex": 2,
+          "labels": { "app": "catalog", "tier": "backend" },
+          "allowedNodes": ["node-c"]
+        }
+      ],
+      "clients": [{ "documentIndex": 3, "allowedNodes": ["node-a"] }],
+      "labels": [
+        {
+          "service": ["templates/catalog.yaml", 0],
+          "client": ["templates/catalog.yaml", 3],
+          "workload": ["templates/catalog.yaml", 2]
+        }
+      ]
+    },
+    {
+      "id": "cluster-policy-clean",
+      "effectiveNamespace": "shop",
+      "renderRevision": "locality-render-002",
+      "resources": [
+        { "documentIndex": 0, "apiVersion": "v1", "kind": "Service", "name": "catalog" },
+        { "documentIndex": 1, "apiVersion": "apps/v1", "kind": "Deployment", "name": "catalog" },
+        { "documentIndex": 2, "apiVersion": "apps/v1", "kind": "Deployment", "name": "checkout" }
+      ],
+      "services": [
+        { "documentIndex": 0, "selector": { "app": "catalog" }, "internalTrafficPolicy": "Cluster" }
+      ],
+      "workloads": [
+        { "documentIndex": 1, "labels": { "app": "catalog" }, "allowedNodes": ["node-b"] }
+      ],
+      "clients": [{ "documentIndex": 2, "allowedNodes": ["node-a"] }],
+      "labels": []
+    },
+    {
+      "id": "selector-mismatch-clean",
+      "effectiveNamespace": "shop",
+      "renderRevision": "locality-render-003",
+      "resources": [
+        { "documentIndex": 0, "apiVersion": "v1", "kind": "Service", "name": "catalog" },
+        { "documentIndex": 1, "apiVersion": "apps/v1", "kind": "Deployment", "name": "catalog" },
+        { "documentIndex": 2, "apiVersion": "apps/v1", "kind": "Deployment", "name": "checkout" }
+      ],
+      "services": [
+        { "documentIndex": 0, "selector": { "app": "catalog" }, "internalTrafficPolicy": "Local" }
+      ],
+      "workloads": [
+        { "documentIndex": 1, "labels": { "app": "other" }, "allowedNodes": ["node-b"] }
+      ],
+      "clients": [{ "documentIndex": 2, "allowedNodes": ["node-a"] }],
+      "labels": []
+    },
+    {
+      "id": "namespace-isolation-clean",
+      "effectiveNamespace": "shop",
+      "renderRevision": "locality-render-004",
+      "resources": [
+        {
+          "documentIndex": 0,
+          "apiVersion": "v1",
+          "kind": "Service",
+          "name": "catalog",
+          "namespace": "blue"
+        },
+        {
+          "documentIndex": 1,
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "catalog",
+          "namespace": "green"
+        },
+        {
+          "documentIndex": 2,
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "checkout",
+          "namespace": "blue"
+        }
+      ],
+      "services": [
+        { "documentIndex": 0, "selector": { "app": "catalog" }, "internalTrafficPolicy": "Local" }
+      ],
+      "workloads": [
+        { "documentIndex": 1, "labels": { "app": "catalog" }, "allowedNodes": ["node-b"] }
+      ],
+      "clients": [{ "documentIndex": 2, "allowedNodes": ["node-a"] }],
+      "labels": []
+    },
+    {
+      "id": "effective-namespace-fallback-conflict",
+      "effectiveNamespace": "shop",
+      "renderRevision": "locality-render-005",
+      "resources": [
+        { "documentIndex": 0, "apiVersion": "v1", "kind": "Service", "name": "catalog" },
+        { "documentIndex": 1, "apiVersion": "apps/v1", "kind": "Deployment", "name": "catalog" },
+        { "documentIndex": 2, "apiVersion": "apps/v1", "kind": "Deployment", "name": "checkout" }
+      ],
+      "services": [
+        { "documentIndex": 0, "selector": { "app": "catalog" }, "internalTrafficPolicy": "Local" }
+      ],
+      "workloads": [
+        { "documentIndex": 1, "labels": { "app": "catalog" }, "allowedNodes": ["node-b"] }
+      ],
+      "clients": [{ "documentIndex": 2, "allowedNodes": ["node-a"] }],
+      "labels": [
+        {
+          "service": ["templates/catalog.yaml", 0],
+          "client": ["templates/catalog.yaml", 2],
+          "workload": ["templates/catalog.yaml", 1]
+        }
+      ]
+    }
+  ],
+  "unavailableCases": [
+    { "id": "client-placement-unknown", "reason": "client allowed-node set not supplied" },
+    {
+      "id": "selected-workload-placement-unknown",
+      "reason": "selected workload allowed-node set not supplied"
+    }
+  ]
+}
