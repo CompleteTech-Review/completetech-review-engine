@@ -1,0 +1,278 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "exact-deadline-fit",
+      "status": "complete",
+      "input": {
+        "workloads": [
+          {
+            "kind": "Deployment",
+            "namespace": "alpha",
+            "name": "exact",
+            "scope": "resolved",
+            "deadlineMs": 500,
+            "groups": [
+              {
+                "scheduling": "sequential",
+                "hooks": [
+                  {
+                    "name": "shared",
+                    "timeoutMs": 200,
+                    "source": { "file": "alpha.yaml", "line": 10 }
+                  },
+                  {
+                    "name": "finish",
+                    "timeoutMs": 300,
+                    "source": { "file": "alpha.yaml", "line": 11 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "within-budget"
+    },
+    {
+      "id": "later-group-first-overrun",
+      "status": "complete",
+      "input": {
+        "workloads": [
+          {
+            "kind": "Deployment",
+            "namespace": "alpha",
+            "name": "later-overrun",
+            "scope": "resolved",
+            "deadlineMs": 700,
+            "groups": [
+              {
+                "scheduling": "sequential",
+                "hooks": [
+                  {
+                    "name": "shared",
+                    "timeoutMs": 250,
+                    "source": { "file": "alpha.yaml", "line": 20 }
+                  },
+                  {
+                    "name": "middle",
+                    "timeoutMs": 300,
+                    "source": { "file": "alpha.yaml", "line": 21 }
+                  }
+                ]
+              },
+              {
+                "scheduling": "sequential",
+                "hooks": [
+                  {
+                    "name": "shared",
+                    "timeoutMs": 200,
+                    "source": { "file": "alpha.yaml", "line": 30 }
+                  },
+                  {
+                    "name": "tail",
+                    "timeoutMs": 900,
+                    "source": { "file": "alpha.yaml", "line": 31 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "possible-overrun",
+      "expectedFinding": {
+        "workload": "Deployment/alpha/later-overrun",
+        "hook": "shared",
+        "timeoutMs": 200,
+        "remainingBeforeHookMs": 150,
+        "file": "alpha.yaml",
+        "line": 30,
+        "excessMs": 50
+      }
+    },
+    {
+      "id": "same-hook-independent-clean-workload",
+      "status": "complete",
+      "input": {
+        "workloads": [
+          {
+            "kind": "Deployment",
+            "namespace": "beta",
+            "name": "independent",
+            "scope": "resolved",
+            "deadlineMs": 700,
+            "groups": [
+              {
+                "scheduling": "sequential",
+                "hooks": [
+                  {
+                    "name": "shared",
+                    "timeoutMs": 250,
+                    "source": { "file": "beta.yaml", "line": 20 }
+                  }
+                ]
+              },
+              {
+                "scheduling": "sequential",
+                "hooks": [
+                  {
+                    "name": "shared",
+                    "timeoutMs": 200,
+                    "source": { "file": "beta.yaml", "line": 30 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "within-budget"
+    },
+    {
+      "id": "zero-duration-hooks",
+      "status": "complete",
+      "input": {
+        "workloads": [
+          {
+            "kind": "Deployment",
+            "namespace": "alpha",
+            "name": "zero",
+            "scope": "resolved",
+            "deadlineMs": 0,
+            "groups": [
+              {
+                "scheduling": "sequential",
+                "hooks": [
+                  { "name": "shared", "timeoutMs": 0, "source": { "file": "zero.yaml", "line": 4 } }
+                ]
+              },
+              { "scheduling": "sequential", "hooks": [] }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "within-budget"
+    },
+    {
+      "id": "missing-timeout-remains-uncertain",
+      "status": "inconclusive",
+      "input": {
+        "workloads": [
+          {
+            "kind": "Deployment",
+            "namespace": "alpha",
+            "name": "missing",
+            "scope": "resolved",
+            "deadlineMs": 100,
+            "groups": [
+              {
+                "scheduling": "sequential",
+                "hooks": [{ "name": "shared", "source": { "file": "missing.yaml", "line": 8 } }]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "unknown",
+      "expectedUncertainty": ["missing-hook-timeout"]
+    },
+    {
+      "id": "parallel-group-remains-uncertain",
+      "status": "inconclusive",
+      "input": {
+        "workloads": [
+          {
+            "kind": "Deployment",
+            "namespace": "alpha",
+            "name": "parallel",
+            "scope": "resolved",
+            "deadlineMs": 100,
+            "groups": [
+              {
+                "scheduling": "parallel",
+                "hooks": [
+                  {
+                    "name": "shared",
+                    "timeoutMs": 80,
+                    "source": { "file": "parallel.yaml", "line": 8 }
+                  },
+                  {
+                    "name": "other",
+                    "timeoutMs": 80,
+                    "source": { "file": "parallel.yaml", "line": 9 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "unknown",
+      "expectedUncertainty": ["unsupported-parallel-scheduling"]
+    },
+    {
+      "id": "unresolved-workload-remains-uncertain",
+      "status": "inconclusive",
+      "input": {
+        "workloads": [
+          {
+            "kind": "Deployment",
+            "namespace": "alpha",
+            "name": "unresolved",
+            "scope": "unresolved",
+            "deadlineMs": 100,
+            "groups": [
+              {
+                "scheduling": "sequential",
+                "hooks": [
+                  {
+                    "name": "shared",
+                    "timeoutMs": 200,
+                    "source": { "file": "unresolved.yaml", "line": 8 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "unknown",
+      "expectedUncertainty": ["unresolved-workload-scope"]
+    },
+    {
+      "id": "unsafe-cumulative-total-remains-uncertain",
+      "status": "inconclusive",
+      "input": {
+        "workloads": [
+          {
+            "kind": "Deployment",
+            "namespace": "alpha",
+            "name": "overflow",
+            "scope": "resolved",
+            "deadlineMs": 9007199254740991,
+            "groups": [
+              {
+                "scheduling": "sequential",
+                "hooks": [
+                  {
+                    "name": "shared",
+                    "timeoutMs": 9007199254740991,
+                    "source": { "file": "overflow.yaml", "line": 8 }
+                  },
+                  {
+                    "name": "next",
+                    "timeoutMs": 1,
+                    "source": { "file": "overflow.yaml", "line": 9 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "unknown",
+      "expectedUncertainty": ["duration-overflow"]
+    }
+  ]
+}
