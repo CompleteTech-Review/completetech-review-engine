@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "cargo-dormant-cycle-activation-corpus-v1",
+  "adapterVersion": "1.0.0",
+  "workspace": {
+    "packages": [
+      { "id": "studio", "name": "paper-studio", "version": "1.0.0" },
+      { "id": "amber", "name": "amber-paint", "version": "1.0.0" },
+      { "id": "blue", "name": "blue-paint", "version": "1.0.0" }
+    ],
+    "workspace_members": ["studio", "amber", "blue"],
+    "resolve": {
+      "nodes": [
+        { "id": "studio", "deps": [{ "pkg": "amber" }, { "pkg": "blue" }] },
+        { "id": "amber", "deps": [] },
+        { "id": "blue", "deps": [] }
+      ]
+    }
+  },
+  "fixedEdges": [
+    ["studio/launch", "studio/bundle"],
+    ["studio/bundle", "amber/ink"],
+    ["amber/ink", "amber/wash"],
+    ["amber/wash", "amber/ink"],
+    ["blue/ink", "blue/wash"]
+  ],
+  "bridge": ["studio/bundle", "blue/ink"],
+  "blueReturn": ["blue/wash", "blue/ink"],
+  "snapshots": {
+    "idle": { "roots": ["studio/quiet"], "linked": false },
+    "idleLinked": { "roots": ["studio/quiet"], "linked": true },
+    "active": { "roots": ["studio/quiet", "studio/launch"], "linked": false },
+    "activeLinked": { "roots": ["studio/quiet", "studio/launch"], "linked": true },
+    "openBlue": { "roots": ["studio/quiet", "studio/launch"], "linked": true, "openBlue": true },
+    "unknown": { "roots": ["missing/launch"], "linked": true }
+  },
+  "cases": [
+    {
+      "id": "edge-without-root",
+      "base": "idle",
+      "head": "idleLinked",
+      "label": "clean",
+      "groups": [
+        { "status": "dormant", "members": ["amber/ink", "amber/wash"], "witness": [] },
+        { "status": "dormant", "members": ["blue/ink", "blue/wash"], "witness": [] }
+      ]
+    },
+    {
+      "id": "root-only",
+      "base": "idle",
+      "head": "active",
+      "label": "positive",
+      "groups": [
+        {
+          "status": "newly_reachable",
+          "members": ["amber/ink", "amber/wash"],
+          "witness": ["studio/launch", "studio/bundle", "amber/ink", "amber/wash", "amber/ink"]
+        },
+        { "status": "dormant", "members": ["blue/ink", "blue/wash"], "witness": [] }
+      ]
+    },
+    {
+      "id": "edge-only",
+      "base": "active",
+      "head": "activeLinked",
+      "label": "positive",
+      "groups": [
+        {
+          "status": "pre_existing_reachable",
+          "members": ["amber/ink", "amber/wash"],
+          "witness": ["studio/launch", "studio/bundle", "amber/ink", "amber/wash", "amber/ink"]
+        },
+        {
+          "status": "newly_reachable",
+          "members": ["blue/ink", "blue/wash"],
+          "witness": ["studio/launch", "studio/bundle", "blue/ink", "blue/wash", "blue/ink"]
+        }
+      ]
+    },
+    {
+      "id": "both-changes",
+      "base": "idle",
+      "head": "activeLinked",
+      "label": "positive",
+      "groups": [
+        {
+          "status": "newly_reachable",
+          "members": ["amber/ink", "amber/wash"],
+          "witness": ["studio/launch", "studio/bundle", "amber/ink", "amber/wash", "amber/ink"]
+        },
+        {
+          "status": "newly_reachable",
+          "members": ["blue/ink", "blue/wash"],
+          "witness": ["studio/launch", "studio/bundle", "blue/ink", "blue/wash", "blue/ink"]
+        }
+      ]
+    },
+    {
+      "id": "add-return-edge",
+      "base": "openBlue",
+      "head": "activeLinked",
+      "label": "positive",
+      "groups": [
+        {
+          "status": "pre_existing_reachable",
+          "members": ["amber/ink", "amber/wash"],
+          "witness": ["studio/launch", "studio/bundle", "amber/ink", "amber/wash", "amber/ink"]
+        },
+        {
+          "status": "new_cycle",
+          "members": ["blue/ink", "blue/wash"],
+          "witness": ["studio/launch", "studio/bundle", "blue/ink", "blue/wash", "blue/ink"]
+        }
+      ]
+    },
+    {
+      "id": "unchanged-reachable",
+      "base": "activeLinked",
+      "head": "activeLinked",
+      "label": "clean",
+      "groups": [
+        {
+          "status": "pre_existing_reachable",
+          "members": ["amber/ink", "amber/wash"],
+          "witness": ["studio/launch", "studio/bundle", "amber/ink", "amber/wash", "amber/ink"]
+        },
+        {
+          "status": "pre_existing_reachable",
+          "members": ["blue/ink", "blue/wash"],
+          "witness": ["studio/launch", "studio/bundle", "blue/ink", "blue/wash", "blue/ink"]
+        }
+      ]
+    },
+    {
+      "id": "remove-bridge",
+      "base": "activeLinked",
+      "head": "active",
+      "label": "clean",
+      "groups": [
+        {
+          "status": "pre_existing_reachable",
+          "members": ["amber/ink", "amber/wash"],
+          "witness": ["studio/launch", "studio/bundle", "amber/ink", "amber/wash", "amber/ink"]
+        },
+        { "status": "dormant", "members": ["blue/ink", "blue/wash"], "witness": [] }
+      ]
+    },
+    {
+      "id": "remove-root",
+      "base": "activeLinked",
+      "head": "idleLinked",
+      "label": "clean",
+      "groups": [
+        { "status": "dormant", "members": ["amber/ink", "amber/wash"], "witness": [] },
+        { "status": "dormant", "members": ["blue/ink", "blue/wash"], "witness": [] }
+      ]
+    }
+  ],
+  "unsupported": [
+    {
+      "base": "unknown",
+      "head": "activeLinked",
+      "diagnostics": [
+        { "code": "unknown_feature_root", "side": "base" },
+        { "code": "unresolved_feature_package", "side": "base" }
+      ]
+    },
+    {
+      "base": "activeLinked",
+      "head": "unknown",
+      "diagnostics": [
+        { "code": "unknown_feature_root", "side": "head" },
+        { "code": "unresolved_feature_package", "side": "head" }
+      ]
+    }
+  ]
+}
