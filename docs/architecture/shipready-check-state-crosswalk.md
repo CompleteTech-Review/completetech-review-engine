@@ -1,0 +1,7 @@
+# ShipReady check state crosswalk
+
+`packages/review/test/shipready-check-state-crosswalk.test.ts` is a golden table for the full supported check-run state and conclusion vocabulary as it flows through `assessRequiredChecksFromReaders` and into `explainShipReadyWithRequiredChecks`. Each row uses two distinct required contexts: `Build` pinned to integration 101 and an independent passing `Deploy` pinned to integration 202. Assertions spell out the per-context assessment, aggregate readiness, blocker and uncertainty lists, and exact narrative.
+
+The table follows the required-check policy in [ShipReady required checks](shipready-required-checks.md): every non-completed status (`queued`, `in_progress`, `waiting`, `requested`, `pending`) is pending; completed `success`, `neutral`, and `skipped` pass; completed `failure`, `timed_out`, `cancelled`, `action_required`, `startup_failure`, and `stale` fail; any other completed conclusion is unknown. Malformed status/conclusion pairs and incomplete reads produce unknown coverage with no check rows, so they cannot be narrated as an all-clear. A required context absent from inventory, including a same-name run from a different pinned app, is missing and blocks. An unrelated successful run has no effect.
+
+This is an offline deterministic policy and rendering regression table. It does not cover rerun ordering, ruleset merging, live GitHub calls, authorization or freshness guarantees, or policy changes. It establishes no live API behavior.
