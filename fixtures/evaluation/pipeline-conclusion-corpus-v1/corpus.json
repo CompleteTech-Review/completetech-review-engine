@@ -1,0 +1,282 @@
+{
+  "version": 1,
+  "scope": { "repositoryId": 42, "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+  "workflowIds": [".github/workflows/build.yml", ".github/workflows/test.yml"],
+  "cases": [
+    {
+      "id": "completed-conclusions-mixed-history",
+      "pages": [
+        {
+          "cursor": null,
+          "nextCursor": "page-2",
+          "complete": false,
+          "records": [
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 2001,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 2001,
+              "attempt": 2,
+              "status": "completed",
+              "conclusion": "failure"
+            },
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 2002,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 2003,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "cancelled"
+            },
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 2004,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "skipped"
+            },
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 2005,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "timed_out"
+            }
+          ]
+        },
+        {
+          "cursor": "page-2",
+          "nextCursor": null,
+          "complete": true,
+          "records": [
+            {
+              "workflowId": ".github/workflows/test.yml",
+              "runId": 2101,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "neutral"
+            },
+            {
+              "workflowId": ".github/workflows/test.yml",
+              "runId": 2102,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "stale"
+            },
+            {
+              "workflowId": ".github/workflows/test.yml",
+              "runId": 2103,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "action_required"
+            },
+            {
+              "workflowId": ".github/workflows/test.yml",
+              "runId": 2104,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "startup_failure"
+            },
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 2004,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "skipped"
+            },
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 2999,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "success",
+              "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            },
+            {
+              "workflowId": ".github/workflows/other.yml",
+              "runId": 2998,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 2001,
+          "attempt": 2,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 2002,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 2003,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "cancelled"
+        },
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 2004,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 2005,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "timed_out"
+        },
+        {
+          "workflowId": ".github/workflows/test.yml",
+          "runId": 2101,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "neutral"
+        },
+        {
+          "workflowId": ".github/workflows/test.yml",
+          "runId": 2102,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "stale"
+        },
+        {
+          "workflowId": ".github/workflows/test.yml",
+          "runId": 2103,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "action_required"
+        },
+        {
+          "workflowId": ".github/workflows/test.yml",
+          "runId": 2104,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "startup_failure"
+        }
+      ],
+      "expectedStatus": "completed",
+      "expectedCounts": { "deduplicated": 1, "otherHead": 1, "unrelatedWorkflow": 1 },
+      "unavailable": []
+    },
+    {
+      "id": "pending-rerun-after-success",
+      "pages": [
+        {
+          "cursor": null,
+          "nextCursor": null,
+          "complete": true,
+          "records": [
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 2201,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "success"
+            },
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 2201,
+              "attempt": 2,
+              "status": "in_progress",
+              "conclusion": null
+            },
+            {
+              "workflowId": ".github/workflows/test.yml",
+              "runId": 2202,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "workflowId": ".github/workflows/test.yml",
+          "runId": 2202,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "expectedStatus": "pending",
+      "expectedCounts": { "deduplicated": 0, "otherHead": 0, "unrelatedWorkflow": 0 },
+      "unavailable": [
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 2201,
+          "reason": "latest-attempt-pending"
+        }
+      ]
+    },
+    {
+      "id": "truncated-history",
+      "pages": [
+        {
+          "cursor": null,
+          "nextCursor": "page-missing",
+          "complete": false,
+          "records": [
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 2301,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "failure"
+            },
+            {
+              "workflowId": ".github/workflows/test.yml",
+              "runId": 2302,
+              "attempt": 1,
+              "status": "completed",
+              "conclusion": "success"
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 2301,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "workflowId": ".github/workflows/test.yml",
+          "runId": 2302,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "expectedStatus": "incomplete",
+      "expectedCounts": { "deduplicated": 0, "otherHead": 0, "unrelatedWorkflow": 0 },
+      "unavailable": [{ "reason": "whole-history-completion-unproven" }]
+    }
+  ]
+}
