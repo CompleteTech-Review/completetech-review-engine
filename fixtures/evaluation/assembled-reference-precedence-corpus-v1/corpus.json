@@ -1,0 +1,633 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "assembled-reference-precedence-corpus-v1",
+  "agentId": "docsmith",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic offline comparisons of normalized Markdown reference uses and definitions in explicit fragment orders. No rendering, extraction or network checks.",
+  "cases": [
+    {
+      "id": "two-output-swap",
+      "description": "Both editions include the introduction and common links. Only the guide moves its own links ahead of the common ones. The earlier source line wins inside that fragment.",
+      "input": {
+        "fragments": [
+          {
+            "id": "intro",
+            "name": "intro.md",
+            "uses": [
+              {
+                "occurrenceId": "quick-intro",
+                "fragmentId": "intro",
+                "documentPath": "out/quick.md",
+                "line": 3,
+                "label": "setup"
+              },
+              {
+                "occurrenceId": "quick-recap",
+                "fragmentId": "intro",
+                "documentPath": "out/quick.md",
+                "line": 18,
+                "label": "setup"
+              },
+              {
+                "occurrenceId": "guide-intro",
+                "fragmentId": "intro",
+                "documentPath": "out/guide.md",
+                "line": 3,
+                "label": "setup"
+              },
+              {
+                "occurrenceId": "guide-recap",
+                "fragmentId": "intro",
+                "documentPath": "out/guide.md",
+                "line": 18,
+                "label": "setup"
+              }
+            ],
+            "definitions": []
+          },
+          {
+            "id": "guide-links",
+            "name": "guide-links.md",
+            "uses": [],
+            "definitions": [
+              {
+                "fragmentId": "guide-links",
+                "documentPath": "out/guide.md",
+                "line": 16,
+                "label": "setup",
+                "destination": "/archive.md"
+              },
+              {
+                "fragmentId": "guide-links",
+                "documentPath": "out/guide.md",
+                "line": 4,
+                "label": "setup",
+                "destination": "/guide.md#setup"
+              }
+            ]
+          },
+          {
+            "id": "common",
+            "name": "common.md",
+            "uses": [],
+            "definitions": [
+              {
+                "fragmentId": "common",
+                "documentPath": "out/guide.md",
+                "line": 9,
+                "label": "setup",
+                "destination": "/start.md"
+              },
+              {
+                "fragmentId": "common",
+                "documentPath": "out/quick.md",
+                "line": 9,
+                "label": "setup",
+                "destination": "/start.md"
+              }
+            ]
+          },
+          {
+            "id": "quick-links",
+            "name": "quick-links.md",
+            "uses": [],
+            "definitions": [
+              {
+                "fragmentId": "quick-links",
+                "documentPath": "out/quick.md",
+                "line": 12,
+                "label": "setup",
+                "destination": "/quick.md#setup"
+              }
+            ]
+          }
+        ],
+        "beforeOrder": ["intro", "quick-links", "common", "guide-links"],
+        "afterOrder": ["intro", "quick-links", "guide-links", "common"]
+      },
+      "expectedComplete": true,
+      "expected": [
+        {
+          "caseId": "two-output-swap",
+          "use": {
+            "occurrenceId": "guide-intro",
+            "fragmentId": "intro",
+            "documentPath": "out/guide.md",
+            "line": 3,
+            "label": "setup"
+          },
+          "beforeDefinition": {
+            "fragmentId": "common",
+            "documentPath": "out/guide.md",
+            "line": 9,
+            "destination": "/start.md"
+          },
+          "afterDefinition": {
+            "fragmentId": "guide-links",
+            "documentPath": "out/guide.md",
+            "line": 4,
+            "destination": "/guide.md#setup"
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "caseId": "two-output-swap",
+          "use": {
+            "occurrenceId": "guide-recap",
+            "fragmentId": "intro",
+            "documentPath": "out/guide.md",
+            "line": 18,
+            "label": "setup"
+          },
+          "beforeDefinition": {
+            "fragmentId": "common",
+            "documentPath": "out/guide.md",
+            "line": 9,
+            "destination": "/start.md"
+          },
+          "afterDefinition": {
+            "fragmentId": "guide-links",
+            "documentPath": "out/guide.md",
+            "line": 4,
+            "destination": "/guide.md#setup"
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "repeated-fragment",
+      "description": "The same tip is included twice in one manual. Both copies of the link change target, even though the source name and line coincide.",
+      "input": {
+        "fragments": [
+          {
+            "id": "tip-bottom",
+            "name": "tip.md",
+            "uses": [
+              {
+                "occurrenceId": "tip-second",
+                "fragmentId": "tip-bottom",
+                "documentPath": "out/manual.md",
+                "line": 2,
+                "label": "help"
+              }
+            ],
+            "definitions": []
+          },
+          {
+            "id": "tip-top",
+            "name": "tip.md",
+            "uses": [
+              {
+                "occurrenceId": "tip-first",
+                "fragmentId": "tip-top",
+                "documentPath": "out/manual.md",
+                "line": 2,
+                "label": "help"
+              }
+            ],
+            "definitions": []
+          },
+          {
+            "id": "faq",
+            "name": "faq.md",
+            "uses": [],
+            "definitions": [
+              {
+                "fragmentId": "faq",
+                "documentPath": "out/manual.md",
+                "line": 11,
+                "label": "help",
+                "destination": "/faq.md#help"
+              }
+            ]
+          },
+          {
+            "id": "support",
+            "name": "support.md",
+            "uses": [],
+            "definitions": [
+              {
+                "fragmentId": "support",
+                "documentPath": "out/manual.md",
+                "line": 7,
+                "label": "help",
+                "destination": "/support.md"
+              }
+            ]
+          }
+        ],
+        "beforeOrder": ["tip-top", "support", "faq", "tip-bottom"],
+        "afterOrder": ["tip-top", "faq", "support", "tip-bottom"]
+      },
+      "expectedComplete": true,
+      "expected": [
+        {
+          "caseId": "repeated-fragment",
+          "use": {
+            "occurrenceId": "tip-first",
+            "fragmentId": "tip-top",
+            "documentPath": "out/manual.md",
+            "line": 2,
+            "label": "help"
+          },
+          "beforeDefinition": {
+            "fragmentId": "support",
+            "documentPath": "out/manual.md",
+            "line": 7,
+            "destination": "/support.md"
+          },
+          "afterDefinition": {
+            "fragmentId": "faq",
+            "documentPath": "out/manual.md",
+            "line": 11,
+            "destination": "/faq.md#help"
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "caseId": "repeated-fragment",
+          "use": {
+            "occurrenceId": "tip-second",
+            "fragmentId": "tip-bottom",
+            "documentPath": "out/manual.md",
+            "line": 2,
+            "label": "help"
+          },
+          "beforeDefinition": {
+            "fragmentId": "support",
+            "documentPath": "out/manual.md",
+            "line": 7,
+            "destination": "/support.md"
+          },
+          "afterDefinition": {
+            "fragmentId": "faq",
+            "documentPath": "out/manual.md",
+            "line": 11,
+            "destination": "/faq.md#help"
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "removed-use",
+      "description": "One of two links to the same label is deleted. Only the surviving use belongs to the shared inventory.",
+      "useHistory": {
+        "before": [
+          {
+            "occurrenceId": "still-linked",
+            "fragmentId": "tour",
+            "documentPath": "out/tour.md",
+            "line": 3,
+            "label": "map"
+          },
+          {
+            "occurrenceId": "deleted-link",
+            "fragmentId": "tour",
+            "documentPath": "out/tour.md",
+            "line": 8,
+            "label": "map"
+          }
+        ],
+        "after": [
+          {
+            "occurrenceId": "still-linked",
+            "fragmentId": "tour",
+            "documentPath": "out/tour.md",
+            "line": 3,
+            "label": "map"
+          }
+        ]
+      },
+      "input": {
+        "fragments": [
+          {
+            "id": "tour",
+            "name": "tour.md",
+            "uses": [
+              {
+                "occurrenceId": "still-linked",
+                "fragmentId": "tour",
+                "documentPath": "out/tour.md",
+                "line": 3,
+                "label": "map"
+              }
+            ],
+            "definitions": [
+              {
+                "fragmentId": "tour",
+                "documentPath": "out/tour.md",
+                "line": 12,
+                "label": "map",
+                "destination": "/map.md#north"
+              }
+            ]
+          },
+          {
+            "id": "appendix",
+            "name": "appendix.md",
+            "uses": [],
+            "definitions": [
+              {
+                "fragmentId": "appendix",
+                "documentPath": "out/tour.md",
+                "line": 5,
+                "label": "map",
+                "destination": "/map.md#south"
+              }
+            ]
+          }
+        ],
+        "beforeOrder": ["tour", "appendix"],
+        "afterOrder": ["appendix", "tour"]
+      },
+      "expectedComplete": true,
+      "expected": [
+        {
+          "caseId": "removed-use",
+          "use": {
+            "occurrenceId": "still-linked",
+            "fragmentId": "tour",
+            "documentPath": "out/tour.md",
+            "line": 3,
+            "label": "map"
+          },
+          "beforeDefinition": {
+            "fragmentId": "tour",
+            "documentPath": "out/tour.md",
+            "line": 12,
+            "destination": "/map.md#north"
+          },
+          "afterDefinition": {
+            "fragmentId": "appendix",
+            "documentPath": "out/tour.md",
+            "line": 5,
+            "destination": "/map.md#south"
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "identical-destinations",
+      "description": "Different winning definitions lead to exactly the same heading.",
+      "input": {
+        "fragments": [
+          {
+            "id": "front",
+            "name": "front.md",
+            "uses": [
+              {
+                "occurrenceId": "terms-link",
+                "fragmentId": "front",
+                "documentPath": "out/book.md",
+                "line": 3,
+                "label": "terms"
+              }
+            ],
+            "definitions": [
+              {
+                "fragmentId": "front",
+                "documentPath": "out/book.md",
+                "line": 4,
+                "label": "terms",
+                "destination": "/legal.md#terms"
+              }
+            ]
+          },
+          {
+            "id": "back",
+            "name": "back.md",
+            "uses": [],
+            "definitions": [
+              {
+                "fragmentId": "back",
+                "documentPath": "out/book.md",
+                "line": 14,
+                "label": "terms",
+                "destination": "/legal.md#terms"
+              }
+            ]
+          }
+        ],
+        "beforeOrder": ["front", "back"],
+        "afterOrder": ["back", "front"]
+      },
+      "expectedComplete": true,
+      "expected": []
+    },
+    {
+      "id": "shadowed-swap",
+      "description": "Two later definitions exchange places behind an unchanged first definition.",
+      "input": {
+        "fragments": [
+          {
+            "id": "index",
+            "name": "index.md",
+            "uses": [
+              {
+                "occurrenceId": "index-link",
+                "fragmentId": "index",
+                "documentPath": "out/index.md",
+                "line": 1,
+                "label": "home"
+              }
+            ],
+            "definitions": [
+              {
+                "fragmentId": "index",
+                "documentPath": "out/index.md",
+                "line": 20,
+                "label": "home",
+                "destination": "/index.md"
+              }
+            ]
+          },
+          {
+            "id": "news",
+            "name": "news.md",
+            "uses": [],
+            "definitions": [
+              {
+                "fragmentId": "news",
+                "documentPath": "out/index.md",
+                "line": 2,
+                "label": "home",
+                "destination": "/news.md"
+              }
+            ]
+          },
+          {
+            "id": "events",
+            "name": "events.md",
+            "uses": [],
+            "definitions": [
+              {
+                "fragmentId": "events",
+                "documentPath": "out/index.md",
+                "line": 3,
+                "label": "home",
+                "destination": "/events.md"
+              }
+            ]
+          }
+        ],
+        "beforeOrder": ["index", "news", "events"],
+        "afterOrder": ["index", "events", "news"]
+      },
+      "expectedComplete": true,
+      "expected": []
+    },
+    {
+      "id": "foreign-label-only",
+      "description": "The only setup definitions trade places in a different output from the unresolved link.",
+      "input": {
+        "fragments": [
+          {
+            "id": "notes",
+            "name": "notes.md",
+            "uses": [
+              {
+                "occurrenceId": "notes-setup",
+                "fragmentId": "notes",
+                "documentPath": "out/notes.md",
+                "line": 3,
+                "label": "setup"
+              }
+            ],
+            "definitions": []
+          },
+          {
+            "id": "lab",
+            "name": "lab.md",
+            "uses": [],
+            "definitions": [
+              {
+                "fragmentId": "lab",
+                "documentPath": "out/course.md",
+                "line": 2,
+                "label": "setup",
+                "destination": "/lab.md"
+              }
+            ]
+          },
+          {
+            "id": "lesson",
+            "name": "lesson.md",
+            "uses": [],
+            "definitions": [
+              {
+                "fragmentId": "lesson",
+                "documentPath": "out/course.md",
+                "line": 4,
+                "label": "setup",
+                "destination": "/lesson.md"
+              }
+            ]
+          }
+        ],
+        "beforeOrder": ["notes", "lab", "lesson"],
+        "afterOrder": ["notes", "lesson", "lab"]
+      },
+      "expectedComplete": true,
+      "expected": []
+    },
+    {
+      "id": "missing-before-order",
+      "description": "The original assembly order is absent despite two candidate definitions.",
+      "input": {
+        "fragments": [
+          {
+            "id": "basics",
+            "name": "basics.md",
+            "uses": [
+              {
+                "occurrenceId": "basics-link",
+                "fragmentId": "basics",
+                "documentPath": "out/intro.md",
+                "line": 4,
+                "label": "start"
+              }
+            ],
+            "definitions": [
+              {
+                "fragmentId": "basics",
+                "documentPath": "out/intro.md",
+                "line": 10,
+                "label": "start",
+                "destination": "/basics.md"
+              }
+            ]
+          },
+          {
+            "id": "advanced",
+            "name": "advanced.md",
+            "uses": [],
+            "definitions": [
+              {
+                "fragmentId": "advanced",
+                "documentPath": "out/intro.md",
+                "line": 9,
+                "label": "start",
+                "destination": "/advanced.md"
+              }
+            ]
+          }
+        ],
+        "afterOrder": ["advanced", "basics"]
+      },
+      "expectedComplete": false,
+      "expected": []
+    },
+    {
+      "id": "partial-after-order",
+      "description": "Both competitors appear to swap but the new assembly omits the footer.",
+      "input": {
+        "fragments": [
+          {
+            "id": "install",
+            "name": "install.md",
+            "uses": [
+              {
+                "occurrenceId": "install-link",
+                "fragmentId": "install",
+                "documentPath": "out/install.md",
+                "line": 7,
+                "label": "build"
+              }
+            ],
+            "definitions": [
+              {
+                "fragmentId": "install",
+                "documentPath": "out/install.md",
+                "line": 8,
+                "label": "build",
+                "destination": "/local.md"
+              }
+            ]
+          },
+          {
+            "id": "compile",
+            "name": "compile.md",
+            "uses": [],
+            "definitions": [
+              {
+                "fragmentId": "compile",
+                "documentPath": "out/install.md",
+                "line": 2,
+                "label": "build",
+                "destination": "/source.md"
+              }
+            ]
+          },
+          { "id": "footer", "name": "footer.md", "uses": [], "definitions": [] }
+        ],
+        "beforeOrder": ["install", "compile", "footer"],
+        "afterOrder": ["compile", "install"]
+      },
+      "expectedComplete": false,
+      "expected": []
+    }
+  ]
+}
