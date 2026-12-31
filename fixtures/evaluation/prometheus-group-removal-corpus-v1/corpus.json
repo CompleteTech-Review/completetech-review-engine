@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "prometheus-group-removal-corpus-v1",
+  "scope": "Fictional complete rule inventories projected independently into alert-loss and recording-rule-loss comparisons. No PromQL evaluation or runtime monitoring is represented.",
+  "base": [
+    {
+      "ruleset": "prod",
+      "group": "retired",
+      "kind": "alert",
+      "name": "DroppedAlert",
+      "file": "rules/retired.yml",
+      "line": 4
+    },
+    {
+      "ruleset": "prod",
+      "group": "retired",
+      "kind": "alert",
+      "name": "DroppedAlert",
+      "file": "rules/retired-extra.yml",
+      "line": 19
+    },
+    {
+      "ruleset": "prod",
+      "group": "retired",
+      "kind": "alert",
+      "name": "SharedMetric",
+      "file": "rules/retired.yml",
+      "line": 9
+    },
+    {
+      "ruleset": "prod",
+      "group": "retired",
+      "kind": "recording",
+      "name": "SharedMetric",
+      "labels": [
+        { "name": "region", "value": "west" },
+        { "name": "tier", "value": "gold" }
+      ],
+      "file": "rules/retired.yml",
+      "line": 14
+    },
+    {
+      "ruleset": "prod",
+      "group": "retired",
+      "kind": "recording",
+      "name": "queue_depth:by_state",
+      "labels": [{ "name": "state", "value": "ready" }],
+      "file": "rules/retired.yml",
+      "line": 21
+    },
+    {
+      "ruleset": "prod",
+      "group": "retired",
+      "kind": "recording",
+      "name": "queue_depth:by_state",
+      "labels": [{ "name": "state", "value": "blocked" }],
+      "file": "rules/retired.yml",
+      "line": 22
+    },
+    {
+      "ruleset": "prod",
+      "group": "active",
+      "kind": "alert",
+      "name": "MovedAlert",
+      "file": "rules/alerts-old.yml",
+      "line": 30
+    },
+    {
+      "ruleset": "prod",
+      "group": "active",
+      "kind": "recording",
+      "name": "request_rate:by_method",
+      "labels": [{ "name": "method", "value": "GET" }],
+      "file": "rules/recordings-old.yml",
+      "line": 33
+    }
+  ],
+  "head": [
+    {
+      "ruleset": "prod",
+      "group": "elsewhere",
+      "kind": "alert",
+      "name": "SharedMetric",
+      "file": "rules/elsewhere.yml",
+      "line": 7
+    },
+    {
+      "ruleset": "prod",
+      "group": "elsewhere",
+      "kind": "recording",
+      "name": "SharedMetric",
+      "labels": [
+        { "name": "region", "value": "west" },
+        { "name": "tier", "value": "gold" }
+      ],
+      "file": "rules/elsewhere.yml",
+      "line": 11
+    },
+    {
+      "ruleset": "prod",
+      "group": "active",
+      "kind": "alert",
+      "name": "MovedAlert",
+      "file": "generated/alerts.yml",
+      "line": 8
+    },
+    {
+      "ruleset": "prod",
+      "group": "active",
+      "kind": "recording",
+      "name": "request_rate:by_method",
+      "labels": [{ "name": "method", "value": "GET" }],
+      "file": "generated/recordings.yml",
+      "line": 12
+    }
+  ],
+  "expected": {
+    "alerts": [
+      {
+        "ruleset": "prod",
+        "group": "retired",
+        "alert": "DroppedAlert",
+        "previousLocations": [
+          { "file": "rules/retired-extra.yml", "line": 19 },
+          { "file": "rules/retired.yml", "line": 4 }
+        ]
+      },
+      {
+        "ruleset": "prod",
+        "group": "retired",
+        "alert": "SharedMetric",
+        "previousLocations": [{ "file": "rules/retired.yml", "line": 9 }]
+      }
+    ],
+    "recordings": [
+      {
+        "ruleset": "prod",
+        "group": "retired",
+        "series": "SharedMetric",
+        "labels": [
+          { "name": "region", "value": "west" },
+          { "name": "tier", "value": "gold" }
+        ],
+        "previousLocations": [{ "file": "rules/retired.yml", "line": 14 }]
+      },
+      {
+        "ruleset": "prod",
+        "group": "retired",
+        "series": "queue_depth:by_state",
+        "labels": [{ "name": "state", "value": "blocked" }],
+        "previousLocations": [{ "file": "rules/retired.yml", "line": 22 }]
+      },
+      {
+        "ruleset": "prod",
+        "group": "retired",
+        "series": "queue_depth:by_state",
+        "labels": [{ "name": "state", "value": "ready" }],
+        "previousLocations": [{ "file": "rules/retired.yml", "line": 21 }]
+      }
+    ]
+  }
+}
