@@ -1,0 +1,560 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "split-blue",
+      "label": "defect",
+      "changedMemberId": "app",
+      "base": {
+        "workspace_members": ["tools", "app"],
+        "packages": [
+          { "id": "tools", "name": "tools", "version": "0.1.0", "source": null },
+          { "id": "app", "name": "app", "version": "0.1.0", "source": null },
+          { "id": "bridge", "name": "bridge", "version": "0.1.0", "source": null },
+          { "id": "old-a", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "old-b", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "blue", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "green", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "next", "name": "codec", "version": "3.0.0", "source": "registry" }
+        ],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "tools",
+              "deps": [
+                { "pkg": "next", "name": "preview" },
+                { "pkg": "green", "name": "reader" },
+                { "pkg": "blue", "name": "writer" }
+              ]
+            },
+            {
+              "id": "app",
+              "deps": [
+                { "pkg": "old-b", "name": "legacy" },
+                { "pkg": "bridge", "name": "transport" }
+              ]
+            },
+            { "id": "bridge", "deps": [{ "pkg": "old-a", "name": "compat" }] },
+            { "id": "old-a", "deps": [] },
+            { "id": "old-b", "deps": [] },
+            { "id": "blue", "deps": [] },
+            { "id": "green", "deps": [] },
+            { "id": "next", "deps": [] }
+          ]
+        }
+      },
+      "head": {
+        "workspace_members": ["tools", "app"],
+        "packages": [
+          { "id": "tools", "name": "tools", "version": "0.1.0", "source": null },
+          { "id": "app", "name": "app", "version": "0.1.0", "source": null },
+          { "id": "bridge", "name": "bridge", "version": "0.1.0", "source": null },
+          { "id": "old-a", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "old-b", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "blue", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "green", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "next", "name": "codec", "version": "3.0.0", "source": "registry" }
+        ],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "tools",
+              "deps": [
+                { "pkg": "next", "name": "preview" },
+                { "pkg": "green", "name": "reader" }
+              ]
+            },
+            {
+              "id": "app",
+              "deps": [
+                { "pkg": "old-b", "name": "legacy" },
+                { "pkg": "bridge", "name": "transport" }
+              ]
+            },
+            {
+              "id": "bridge",
+              "deps": [
+                { "pkg": "old-a", "name": "compat" },
+                { "pkg": "blue", "name": "wire" }
+              ]
+            },
+            { "id": "old-a", "deps": [] },
+            { "id": "old-b", "deps": [] },
+            { "id": "blue", "deps": [] },
+            { "id": "green", "deps": [] },
+            { "id": "next", "deps": [] }
+          ]
+        }
+      },
+      "expected": {
+        "preExistingSplitCount": 0,
+        "splits": [
+          {
+            "name": "codec",
+            "source": "registry",
+            "baseVersions": ["1.0.0"],
+            "headVersions": ["1.0.0", "2.0.0"],
+            "versions": [
+              {
+                "version": "1.0.0",
+                "packageIds": ["old-a", "old-b"],
+                "shortestPathPackageIds": ["app", "old-b"],
+                "shortestPath": [
+                  { "fromPackageId": "app", "toPackageId": "old-b", "edgeName": "legacy" }
+                ]
+              },
+              {
+                "version": "2.0.0",
+                "packageIds": ["blue"],
+                "shortestPathPackageIds": ["app", "bridge", "blue"],
+                "shortestPath": [
+                  { "fromPackageId": "app", "toPackageId": "bridge", "edgeName": "transport" },
+                  { "fromPackageId": "bridge", "toPackageId": "blue", "edgeName": "wire" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "split-green",
+      "label": "defect",
+      "changedMemberId": "app",
+      "base": {
+        "workspace_members": ["tools", "app"],
+        "packages": [
+          { "id": "tools", "name": "tools", "version": "0.1.0", "source": null },
+          { "id": "app", "name": "app", "version": "0.1.0", "source": null },
+          { "id": "bridge", "name": "bridge", "version": "0.1.0", "source": null },
+          { "id": "old-a", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "old-b", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "blue", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "green", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "next", "name": "codec", "version": "3.0.0", "source": "registry" }
+        ],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "tools",
+              "deps": [
+                { "pkg": "next", "name": "preview" },
+                { "pkg": "green", "name": "reader" },
+                { "pkg": "blue", "name": "writer" }
+              ]
+            },
+            {
+              "id": "app",
+              "deps": [
+                { "pkg": "old-b", "name": "legacy" },
+                { "pkg": "bridge", "name": "transport" }
+              ]
+            },
+            { "id": "bridge", "deps": [{ "pkg": "old-a", "name": "compat" }] },
+            { "id": "old-a", "deps": [] },
+            { "id": "old-b", "deps": [] },
+            { "id": "blue", "deps": [] },
+            { "id": "green", "deps": [] },
+            { "id": "next", "deps": [] }
+          ]
+        }
+      },
+      "head": {
+        "workspace_members": ["tools", "app"],
+        "packages": [
+          { "id": "tools", "name": "tools", "version": "0.1.0", "source": null },
+          { "id": "app", "name": "app", "version": "0.1.0", "source": null },
+          { "id": "bridge", "name": "bridge", "version": "0.1.0", "source": null },
+          { "id": "old-a", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "old-b", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "blue", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "green", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "next", "name": "codec", "version": "3.0.0", "source": "registry" }
+        ],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "tools",
+              "deps": [
+                { "pkg": "next", "name": "preview" },
+                { "pkg": "blue", "name": "writer" }
+              ]
+            },
+            {
+              "id": "app",
+              "deps": [
+                { "pkg": "old-b", "name": "legacy" },
+                { "pkg": "bridge", "name": "transport" }
+              ]
+            },
+            {
+              "id": "bridge",
+              "deps": [
+                { "pkg": "old-a", "name": "compat" },
+                { "pkg": "green", "name": "wire" }
+              ]
+            },
+            { "id": "old-a", "deps": [] },
+            { "id": "old-b", "deps": [] },
+            { "id": "blue", "deps": [] },
+            { "id": "green", "deps": [] },
+            { "id": "next", "deps": [] }
+          ]
+        }
+      },
+      "expected": {
+        "preExistingSplitCount": 0,
+        "splits": [
+          {
+            "name": "codec",
+            "source": "registry",
+            "baseVersions": ["1.0.0"],
+            "headVersions": ["1.0.0", "2.0.0"],
+            "versions": [
+              {
+                "version": "1.0.0",
+                "packageIds": ["old-a", "old-b"],
+                "shortestPathPackageIds": ["app", "old-b"],
+                "shortestPath": [
+                  { "fromPackageId": "app", "toPackageId": "old-b", "edgeName": "legacy" }
+                ]
+              },
+              {
+                "version": "2.0.0",
+                "packageIds": ["green"],
+                "shortestPathPackageIds": ["app", "bridge", "green"],
+                "shortestPath": [
+                  { "fromPackageId": "app", "toPackageId": "bridge", "edgeName": "transport" },
+                  { "fromPackageId": "bridge", "toPackageId": "green", "edgeName": "wire" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "split-shortcut",
+      "label": "defect",
+      "changedMemberId": "app",
+      "base": {
+        "workspace_members": ["tools", "app"],
+        "packages": [
+          { "id": "tools", "name": "tools", "version": "0.1.0", "source": null },
+          { "id": "app", "name": "app", "version": "0.1.0", "source": null },
+          { "id": "bridge", "name": "bridge", "version": "0.1.0", "source": null },
+          { "id": "old-a", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "old-b", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "blue", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "green", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "next", "name": "codec", "version": "3.0.0", "source": "registry" }
+        ],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "tools",
+              "deps": [
+                { "pkg": "next", "name": "preview" },
+                { "pkg": "green", "name": "reader" },
+                { "pkg": "blue", "name": "writer" }
+              ]
+            },
+            {
+              "id": "app",
+              "deps": [
+                { "pkg": "old-b", "name": "legacy" },
+                { "pkg": "bridge", "name": "transport" }
+              ]
+            },
+            { "id": "bridge", "deps": [{ "pkg": "old-a", "name": "compat" }] },
+            { "id": "old-a", "deps": [] },
+            { "id": "old-b", "deps": [] },
+            { "id": "blue", "deps": [] },
+            { "id": "green", "deps": [] },
+            { "id": "next", "deps": [] }
+          ]
+        }
+      },
+      "head": {
+        "workspace_members": ["tools", "app"],
+        "packages": [
+          { "id": "tools", "name": "tools", "version": "0.1.0", "source": null },
+          { "id": "app", "name": "app", "version": "0.1.0", "source": null },
+          { "id": "bridge", "name": "bridge", "version": "0.1.0", "source": null },
+          { "id": "old-a", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "old-b", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "blue", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "green", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "next", "name": "codec", "version": "3.0.0", "source": "registry" }
+        ],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "tools",
+              "deps": [
+                { "pkg": "next", "name": "preview" },
+                { "pkg": "green", "name": "reader" }
+              ]
+            },
+            {
+              "id": "app",
+              "deps": [
+                { "pkg": "old-a", "name": "legacy" },
+                { "pkg": "bridge", "name": "transport" }
+              ]
+            },
+            {
+              "id": "bridge",
+              "deps": [
+                { "pkg": "old-b", "name": "compat" },
+                { "pkg": "blue", "name": "wire" }
+              ]
+            },
+            { "id": "old-a", "deps": [] },
+            { "id": "old-b", "deps": [] },
+            { "id": "blue", "deps": [] },
+            { "id": "green", "deps": [] },
+            { "id": "next", "deps": [] }
+          ]
+        }
+      },
+      "expected": {
+        "preExistingSplitCount": 0,
+        "splits": [
+          {
+            "name": "codec",
+            "source": "registry",
+            "baseVersions": ["1.0.0"],
+            "headVersions": ["1.0.0", "2.0.0"],
+            "versions": [
+              {
+                "version": "1.0.0",
+                "packageIds": ["old-a", "old-b"],
+                "shortestPathPackageIds": ["app", "old-a"],
+                "shortestPath": [
+                  { "fromPackageId": "app", "toPackageId": "old-a", "edgeName": "legacy" }
+                ]
+              },
+              {
+                "version": "2.0.0",
+                "packageIds": ["blue"],
+                "shortestPathPackageIds": ["app", "bridge", "blue"],
+                "shortestPath": [
+                  { "fromPackageId": "app", "toPackageId": "bridge", "edgeName": "transport" },
+                  { "fromPackageId": "bridge", "toPackageId": "blue", "edgeName": "wire" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "other-member-only",
+      "label": "clean",
+      "changedMemberId": "tools",
+      "base": {
+        "workspace_members": ["tools", "app"],
+        "packages": [
+          { "id": "tools", "name": "tools", "version": "0.1.0", "source": null },
+          { "id": "app", "name": "app", "version": "0.1.0", "source": null },
+          { "id": "bridge", "name": "bridge", "version": "0.1.0", "source": null },
+          { "id": "old-a", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "old-b", "name": "codec", "version": "1.0.0", "source": "registry" }
+        ],
+        "resolve": {
+          "nodes": [
+            { "id": "tools", "deps": [{ "pkg": "old-b", "name": "reader" }] },
+            {
+              "id": "app",
+              "deps": [
+                { "pkg": "old-b", "name": "legacy" },
+                { "pkg": "bridge", "name": "transport" }
+              ]
+            },
+            { "id": "bridge", "deps": [{ "pkg": "old-a", "name": "compat" }] },
+            { "id": "old-a", "deps": [] },
+            { "id": "old-b", "deps": [] }
+          ]
+        }
+      },
+      "head": {
+        "workspace_members": ["tools", "app"],
+        "packages": [
+          { "id": "tools", "name": "tools", "version": "0.1.0", "source": null },
+          { "id": "app", "name": "app", "version": "0.1.0", "source": null },
+          { "id": "bridge", "name": "bridge", "version": "0.1.0", "source": null },
+          { "id": "old-a", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "old-b", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "blue", "name": "codec", "version": "2.0.0", "source": "registry" }
+        ],
+        "resolve": {
+          "nodes": [
+            { "id": "tools", "deps": [{ "pkg": "old-a", "name": "reader" }] },
+            {
+              "id": "app",
+              "deps": [
+                { "pkg": "old-b", "name": "legacy" },
+                { "pkg": "bridge", "name": "transport" }
+              ]
+            },
+            {
+              "id": "bridge",
+              "deps": [
+                { "pkg": "old-a", "name": "compat" },
+                { "pkg": "blue", "name": "wire" }
+              ]
+            },
+            { "id": "old-a", "deps": [] },
+            { "id": "old-b", "deps": [] },
+            { "id": "blue", "deps": [] }
+          ]
+        }
+      },
+      "expected": { "preExistingSplitCount": 0, "splits": [] }
+    },
+    {
+      "id": "already-split",
+      "label": "clean",
+      "changedMemberId": "app",
+      "base": {
+        "workspace_members": ["tools", "app"],
+        "packages": [
+          { "id": "tools", "name": "tools", "version": "0.1.0", "source": null },
+          { "id": "app", "name": "app", "version": "0.1.0", "source": null },
+          { "id": "bridge", "name": "bridge", "version": "0.1.0", "source": null },
+          { "id": "old-a", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "old-b", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "blue", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "green", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "next", "name": "codec", "version": "3.0.0", "source": "registry" }
+        ],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "tools",
+              "deps": [
+                { "pkg": "next", "name": "preview" },
+                { "pkg": "green", "name": "reader" }
+              ]
+            },
+            {
+              "id": "app",
+              "deps": [
+                { "pkg": "old-b", "name": "legacy" },
+                { "pkg": "bridge", "name": "transport" }
+              ]
+            },
+            {
+              "id": "bridge",
+              "deps": [
+                { "pkg": "old-a", "name": "compat" },
+                { "pkg": "blue", "name": "wire" }
+              ]
+            },
+            { "id": "old-a", "deps": [] },
+            { "id": "old-b", "deps": [] },
+            { "id": "blue", "deps": [] },
+            { "id": "green", "deps": [] },
+            { "id": "next", "deps": [] }
+          ]
+        }
+      },
+      "head": {
+        "workspace_members": ["tools", "app"],
+        "packages": [
+          { "id": "tools", "name": "tools", "version": "0.1.0", "source": null },
+          { "id": "app", "name": "app", "version": "0.1.0", "source": null },
+          { "id": "bridge", "name": "bridge", "version": "0.1.0", "source": null },
+          { "id": "old-a", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "old-b", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "blue", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "green", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "next", "name": "codec", "version": "3.0.0", "source": "registry" }
+        ],
+        "resolve": {
+          "nodes": [
+            { "id": "tools", "deps": [{ "pkg": "green", "name": "reader" }] },
+            {
+              "id": "app",
+              "deps": [
+                { "pkg": "old-b", "name": "legacy" },
+                { "pkg": "bridge", "name": "transport" },
+                { "pkg": "next", "name": "preview" }
+              ]
+            },
+            {
+              "id": "bridge",
+              "deps": [
+                { "pkg": "old-a", "name": "compat" },
+                { "pkg": "blue", "name": "wire" }
+              ]
+            },
+            { "id": "old-a", "deps": [] },
+            { "id": "old-b", "deps": [] },
+            { "id": "blue", "deps": [] },
+            { "id": "green", "deps": [] },
+            { "id": "next", "deps": [] }
+          ]
+        }
+      },
+      "expected": { "preExistingSplitCount": 1, "splits": [] }
+    },
+    {
+      "id": "coordinated-upgrade",
+      "label": "clean",
+      "changedMemberId": "app",
+      "base": {
+        "workspace_members": ["tools", "app"],
+        "packages": [
+          { "id": "tools", "name": "tools", "version": "0.1.0", "source": null },
+          { "id": "app", "name": "app", "version": "0.1.0", "source": null },
+          { "id": "bridge", "name": "bridge", "version": "0.1.0", "source": null },
+          { "id": "old-a", "name": "codec", "version": "1.0.0", "source": "registry" },
+          { "id": "old-b", "name": "codec", "version": "1.0.0", "source": "registry" }
+        ],
+        "resolve": {
+          "nodes": [
+            { "id": "tools", "deps": [{ "pkg": "old-b", "name": "reader" }] },
+            {
+              "id": "app",
+              "deps": [
+                { "pkg": "old-b", "name": "legacy" },
+                { "pkg": "bridge", "name": "transport" }
+              ]
+            },
+            { "id": "bridge", "deps": [{ "pkg": "old-a", "name": "compat" }] },
+            { "id": "old-a", "deps": [] },
+            { "id": "old-b", "deps": [] }
+          ]
+        }
+      },
+      "head": {
+        "workspace_members": ["tools", "app"],
+        "packages": [
+          { "id": "tools", "name": "tools", "version": "0.1.0", "source": null },
+          { "id": "app", "name": "app", "version": "0.1.0", "source": null },
+          { "id": "bridge", "name": "bridge", "version": "0.1.0", "source": null },
+          { "id": "blue", "name": "codec", "version": "2.0.0", "source": "registry" },
+          { "id": "green", "name": "codec", "version": "2.0.0", "source": "registry" }
+        ],
+        "resolve": {
+          "nodes": [
+            { "id": "tools", "deps": [{ "pkg": "blue", "name": "reader" }] },
+            {
+              "id": "app",
+              "deps": [
+                { "pkg": "blue", "name": "legacy" },
+                { "pkg": "bridge", "name": "transport" }
+              ]
+            },
+            { "id": "bridge", "deps": [{ "pkg": "green", "name": "compat" }] },
+            { "id": "blue", "deps": [] },
+            { "id": "green", "deps": [] }
+          ]
+        }
+      },
+      "expected": { "preExistingSplitCount": 0, "splits": [] }
+    }
+  ]
+}
