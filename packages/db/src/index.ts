@@ -32,6 +32,7 @@ export {
   ChangeAuditError,
   listTenantAuditEvents,
   writeChangeAudit,
+  writeChangeAuditInTransaction,
   type ChangeAuditCategory,
   type ChangeAuditDetails,
   type ChangeAuditEvent,
@@ -224,6 +225,7 @@ export {
   type PoolDefinition,
   type TierMapping,
   type TierMappingWithMembers,
+  type AuditedTierRegistration,
 } from './model-pool-store.js';
 
 export {
