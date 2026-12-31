@@ -65,8 +65,36 @@ export interface OfflineToolPackExecutorOptions {
   readonly budgets: ToolPackBudgets;
 }
 
-function validBudgets(value: ToolPackBudgets): boolean {
-  return Object.values(value).every((amount) => Number.isSafeInteger(amount) && amount > 0);
+const budgetKeys = ['cpuMillis', 'memoryBytes', 'filesystemBytes', 'timeMillis'] as const;
+const typedArrayPrototype = Object.getPrototypeOf(Uint8Array.prototype);
+const typedArrayBuffer = Object.getOwnPropertyDescriptor(typedArrayPrototype, 'buffer')!.get!;
+const typedArrayByteOffset = Object.getOwnPropertyDescriptor(
+  typedArrayPrototype,
+  'byteOffset',
+)!.get!;
+const typedArrayByteLength = Object.getOwnPropertyDescriptor(
+  typedArrayPrototype,
+  'byteLength',
+)!.get!;
+
+function captureBudgets(value: ToolPackBudgets): ToolPackBudgets {
+  if (
+    value === null ||
+    typeof value !== 'object' ||
+    Reflect.ownKeys(value).length !== budgetKeys.length ||
+    budgetKeys.some((key) => !Object.hasOwn(value, key))
+  )
+    throw new TypeError('Tool pack budgets must define exactly four positive safe integers');
+
+  const captured = {
+    cpuMillis: value.cpuMillis,
+    memoryBytes: value.memoryBytes,
+    filesystemBytes: value.filesystemBytes,
+    timeMillis: value.timeMillis,
+  };
+  if (budgetKeys.some((key) => !Number.isSafeInteger(captured[key]) || captured[key] <= 0))
+    throw new TypeError('Tool pack budgets must define exactly four positive safe integers');
+  return Object.freeze(captured);
 }
 
 function makeRequest(input: ToolPackExecution, budgets: ToolPackBudgets): SandboxPackRequest {
@@ -83,7 +111,7 @@ function makeRequest(input: ToolPackExecution, budgets: ToolPackBudgets): Sandbo
     }),
     scratch: Object.freeze({ access: 'read-write' as const, fresh: true as const }),
     maxReportBytes: input.maxReportBytes,
-    budgets: Object.freeze({ ...budgets }),
+    budgets,
     egress: 'proxy-only' as const,
   });
 }
@@ -120,17 +148,29 @@ export function createOfflineToolPackExecutor({
   backend,
   budgets,
 }: OfflineToolPackExecutorOptions): ToolPackPorts['execute'] {
-  if (!validBudgets(budgets))
-    throw new TypeError('Tool pack budgets must be positive safe integers');
+  const capturedBudgets = captureBudgets(budgets);
   return async (input, signal) => {
-    const request = makeRequest(input, budgets);
+    const request = makeRequest(input, capturedBudgets);
     let session: SandboxPackSession | undefined;
     try {
       session = await backend.acquire(request, signal);
       if (signal?.aborted) throw new Error('Tool pack execution cancelled');
       if (!confirmed(session, request))
         throw new Error('Sandbox isolation or snapshot binding was not confirmed');
-      return await runUntilAbort(session, signal);
+      const result = await runUntilAbort(session, signal);
+      if (result.status !== 'succeeded') return result;
+      const report = result.report;
+      if (!(report instanceof Uint8Array)) return result;
+      const buffer = typedArrayBuffer.call(report) as ArrayBufferLike;
+      const byteOffset = typedArrayByteOffset.call(report) as number;
+      const byteLength = typedArrayByteLength.call(report) as number;
+      const reportSnapshot = new Uint8Array(buffer, byteOffset, byteLength).slice();
+      const repositoryRoot = result.repositoryRoot;
+      return {
+        ...result,
+        report: reportSnapshot,
+        ...(repositoryRoot === undefined ? {} : { repositoryRoot }),
+      };
     } finally {
       if (session) await session.dispose();
     }
