@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "timeOrigin": "2026-01-01T00:00:00Z",
+  "windowSeconds": 5,
+  "capacity": 6,
+  "cases": [
+    {
+      "id": "cross-bucket",
+      "caches": [
+        {
+          "environment": "prod",
+          "resource": "catalog",
+          "entries": [
+            { "offsetSeconds": 6, "keyCount": 3 },
+            { "offsetSeconds": 0, "keyCount": 1 },
+            { "offsetSeconds": 4, "keyCount": 4 },
+            { "offsetSeconds": 9, "keyCount": 2 }
+          ],
+          "expected": { "status": "capacity-exceeded", "peakKeyCount": 7, "window": [4, 9] }
+        },
+        {
+          "environment": "staging",
+          "resource": "catalog",
+          "entries": [{ "offsetSeconds": 4, "keyCount": 3 }],
+          "expected": { "status": "within-capacity", "peakKeyCount": 3, "window": [4, 9] }
+        },
+        {
+          "environment": "prod",
+          "resource": "search",
+          "entries": [{ "offsetSeconds": 6, "keyCount": 4 }],
+          "expected": { "status": "within-capacity", "peakKeyCount": 4, "window": [6, 11] }
+        }
+      ]
+    },
+    {
+      "id": "simultaneous",
+      "caches": [
+        {
+          "environment": "staging",
+          "resource": "catalog",
+          "entries": [
+            { "offsetSeconds": 2, "keyCount": 2 },
+            { "offsetSeconds": 2, "keyCount": 3 },
+            { "offsetSeconds": 2, "keyCount": 3 }
+          ],
+          "expected": { "status": "capacity-exceeded", "peakKeyCount": 8, "window": [2, 7] }
+        }
+      ]
+    },
+    {
+      "id": "staggered-repair",
+      "caches": [
+        {
+          "environment": "staging",
+          "resource": "catalog",
+          "entries": [
+            { "offsetSeconds": 2, "keyCount": 2 },
+            { "offsetSeconds": 5, "keyCount": 3 },
+            { "offsetSeconds": 10, "keyCount": 3 }
+          ],
+          "expected": { "status": "within-capacity", "peakKeyCount": 5, "window": [2, 7] }
+        }
+      ]
+    },
+    {
+      "id": "one-window-apart",
+      "caches": [
+        {
+          "environment": "prod",
+          "resource": "catalog",
+          "entries": [
+            { "offsetSeconds": 2, "keyCount": 4 },
+            { "offsetSeconds": 7, "keyCount": 4 }
+          ],
+          "expected": { "status": "within-capacity", "peakKeyCount": 4, "window": [2, 7] }
+        }
+      ]
+    },
+    {
+      "id": "at-capacity",
+      "caches": [
+        {
+          "environment": "prod",
+          "resource": "catalog",
+          "entries": [
+            { "offsetSeconds": 0, "keyCount": 3 },
+            { "offsetSeconds": 4, "keyCount": 3 },
+            { "offsetSeconds": 5, "keyCount": 3 }
+          ],
+          "expected": { "status": "within-capacity", "peakKeyCount": 6, "window": [0, 5] }
+        }
+      ]
+    },
+    {
+      "id": "mixed-timing",
+      "caches": [
+        {
+          "environment": "prod",
+          "resource": "search",
+          "entries": [
+            { "offsetSeconds": 1, "keyCount": 4 },
+            { "offsetSeconds": null, "keyCount": 2 },
+            { "offsetSeconds": 1, "keyCount": 4 }
+          ],
+          "expected": { "status": "timing-unknown" }
+        },
+        {
+          "environment": "staging",
+          "resource": "search",
+          "entries": [
+            { "offsetSeconds": 6, "keyCount": 4 },
+            { "offsetSeconds": 4, "keyCount": 4 },
+            { "offsetSeconds": 1, "keyCount": 4 }
+          ],
+          "expected": { "status": "capacity-exceeded", "peakKeyCount": 8, "window": [1, 6] }
+        },
+        {
+          "environment": "prod",
+          "resource": "catalog",
+          "entries": [
+            { "offsetSeconds": 0, "keyCount": 5 },
+            { "offsetSeconds": 1, "keyCount": 2 },
+            { "offsetSeconds": 5, "keyCount": 4 },
+            { "offsetSeconds": 8, "keyCount": 5 }
+          ],
+          "expected": { "status": "capacity-exceeded", "peakKeyCount": 9, "window": [5, 10] }
+        }
+      ]
+    }
+  ]
+}
