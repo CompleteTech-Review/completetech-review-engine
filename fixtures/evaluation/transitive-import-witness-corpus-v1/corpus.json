@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "transitive-import-witness-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic complete paired module graphs; labels cover newly affected retained callers, directness and deterministic shortest witnesses.",
+  "cases": [
+    {
+      "id": "intermediary-diamond-cycle-and-edge-changes",
+      "description": "A maintained target gains retained callers through an intermediary, diamond routes, and a cycle; existing reachability, a new module, and an unrelated removal are controls.",
+      "target": "target",
+      "base": [
+        { "module": "target", "imports": [] },
+        { "module": "intermediary", "imports": [] },
+        { "module": "retainedCaller", "imports": ["intermediary"] },
+        { "module": "diamondA", "imports": [] },
+        { "module": "diamondB", "imports": [] },
+        { "module": "diamondCaller", "imports": ["diamondB", "diamondA"] },
+        { "module": "cycleA", "imports": ["cycleB"] },
+        { "module": "cycleB", "imports": ["cycleA"] },
+        { "module": "indirectRoute", "imports": ["target"] },
+        { "module": "becomesDirect", "imports": ["indirectRoute"] },
+        { "module": "freshCaller", "imports": [] },
+        { "module": "unrelatedSource", "imports": ["unrelatedSink"] },
+        { "module": "unrelatedSink", "imports": [] }
+      ],
+      "head": [
+        { "module": "target", "imports": [] },
+        { "module": "intermediary", "imports": ["target"] },
+        { "module": "retainedCaller", "imports": ["intermediary"] },
+        { "module": "diamondA", "imports": ["target"] },
+        { "module": "diamondB", "imports": ["target"] },
+        { "module": "diamondCaller", "imports": ["diamondB", "diamondA"] },
+        { "module": "cycleA", "imports": ["cycleB"] },
+        { "module": "cycleB", "imports": ["cycleA", "target"] },
+        { "module": "indirectRoute", "imports": ["target"] },
+        { "module": "becomesDirect", "imports": ["indirectRoute", "target"] },
+        { "module": "freshCaller", "imports": ["target"] },
+        { "module": "unrelatedSource", "imports": [] },
+        { "module": "unrelatedSink", "imports": [] },
+        { "module": "newModule", "imports": ["target"] }
+      ],
+      "labels": [
+        { "module": "cycleA", "kind": "indirect", "chain": ["cycleA", "cycleB", "target"] },
+        { "module": "cycleB", "kind": "direct", "chain": ["cycleB", "target"] },
+        { "module": "diamondA", "kind": "direct", "chain": ["diamondA", "target"] },
+        { "module": "diamondB", "kind": "direct", "chain": ["diamondB", "target"] },
+        {
+          "module": "diamondCaller",
+          "kind": "indirect",
+          "chain": ["diamondCaller", "diamondA", "target"]
+        },
+        { "module": "freshCaller", "kind": "direct", "chain": ["freshCaller", "target"] },
+        { "module": "intermediary", "kind": "direct", "chain": ["intermediary", "target"] },
+        {
+          "module": "retainedCaller",
+          "kind": "indirect",
+          "chain": ["retainedCaller", "intermediary", "target"]
+        }
+      ]
+    }
+  ],
+  "invalidInputs": [
+    {
+      "id": "dangling-head-import",
+      "target": "target",
+      "base": [
+        { "module": "target", "imports": [] },
+        { "module": "caller", "imports": [] }
+      ],
+      "head": [
+        { "module": "target", "imports": [] },
+        { "module": "caller", "imports": ["missingModule"] }
+      ]
+    }
+  ]
+}
