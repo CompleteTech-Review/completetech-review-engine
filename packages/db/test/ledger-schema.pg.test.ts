@@ -3,7 +3,11 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { isOperationalArchiveCandidate, type HistoryRetentionRow } from '@ctr/core';
-import { inventoryReferences, runReservationReference } from './support/retention-rehearsal.js';
+import {
+  inventoryReferences,
+  runLedgerEvidence,
+  runReservationReference,
+} from './support/retention-rehearsal.js';
 import { discoverMigrations } from '../src/migrations.js';
 import { withMigrationFixture } from './support/migration-fixture.js';
 
@@ -61,12 +65,43 @@ describe.runIf(enabled)('billing ledger schema on PostgreSQL', () => {
         `SELECT ${t('reserve_usage')}($1,$2,$3,'retention-fixture',5,100) AS id`,
         [tenant, account.rows[0]!.id, run],
       );
+      const reservationId = reservation.rows[0]!.id;
+      await f.admin.query(
+        `INSERT INTO ${t('usage_events')}(tenant_id,reservation_id,review_run_id,kind,units,cost_micros,idempotency_key) VALUES($1,$2,$3,'review',1,10,'retention-event')`,
+        [tenant, reservationId, run],
+      );
+      const settlement = await f.admin.query<{ id: string }>(
+        `INSERT INTO ${t('usage_settlements')}(tenant_id,reservation_id,currency,settled_units,settled_cost_micros) VALUES($1,$2,'USD',1,10) RETURNING id`,
+        [tenant, reservationId],
+      );
+      const unrelatedRun = randomUUID();
+      await f.admin.query(
+        `INSERT INTO ${t('review_runs')}(id,tenant_id,repository_id,pull_request_id,commit_snapshot_id,head_sha,status,idempotency_key) VALUES($1,$2,$3,$4,$5,$6,'completed','retention-unrelated-run')`,
+        [unrelatedRun, tenant, repo, pr, snapshot, sha],
+      );
+      const unrelatedReservation = await f.admin.query<{ id: string }>(
+        `SELECT ${t('reserve_usage')}($1,$2,$3,'retention-unrelated',2,20) AS id`,
+        [tenant, account.rows[0]!.id, unrelatedRun],
+      );
+      const otherTenant = randomUUID();
+      await f.admin.query(
+        `INSERT INTO ${t('tenants')}(id,slug,name) VALUES($1,$1::text,'Other fixture tenant')`,
+        [otherTenant],
+      );
+      const otherAccount = await f.admin.query<{ id: string }>(
+        `INSERT INTO ${t('usage_ledger_accounts')}(tenant_id,review_unit_balance,monetary_balance_micros,safety_reserve_units) VALUES($1,100,1000,0) RETURNING id`,
+        [otherTenant],
+      );
+      await f.admin.query(
+        `SELECT ${t('reserve_usage')}($1,$2,NULL,'retention-other-tenant',2,20)`,
+        [otherTenant, otherAccount.rows[0]!.id],
+      );
       const client = await f.admin.connect();
       try {
         await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
         const before = await client.query(
-          `SELECT (SELECT row_to_json(r) FROM ${t('review_runs')} r WHERE id=$1) AS run, (SELECT row_to_json(r) FROM ${t('usage_reservations')} r WHERE id=$2) AS reservation`,
-          [run, reservation.rows[0]!.id],
+          `SELECT (SELECT row_to_json(r) FROM ${t('review_runs')} r WHERE id=$1) AS run, (SELECT row_to_json(r) FROM ${t('usage_reservations')} r WHERE id=$2) AS reservation, (SELECT row_to_json(e) FROM ${t('usage_events')} e WHERE reservation_id=$2 AND tenant_id=$3) AS event, (SELECT row_to_json(s) FROM ${t('usage_settlements')} s WHERE reservation_id=$2 AND tenant_id=$3) AS settlement`,
+          [run, reservationId, tenant],
         );
         const proof = await runReservationReference(client, f.schema, tenant, run);
         expect(proof.constraints).toContainEqual({
@@ -75,9 +110,58 @@ describe.runIf(enabled)('billing ledger schema on PostgreSQL', () => {
           delete_action: 'c',
         });
         expect(proof.reservationIds).toEqual([reservation.rows[0]!.id]);
+        const ledger = await runLedgerEvidence(client, f.schema, tenant, run);
+        expect(ledger.events).toHaveLength(1);
+        expect(ledger.events[0]!.reservation_id).toBe(reservationId);
+        expect(ledger.settlements).toEqual([
+          { id: settlement.rows[0]!.id, reservation_id: reservationId },
+        ]);
+        expect(await runLedgerEvidence(client, f.schema, tenant, unrelatedRun)).toEqual({
+          reservationIds: [unrelatedReservation.rows[0]!.id],
+          events: [],
+          settlements: [],
+        });
+        expect(await runLedgerEvidence(client, f.schema, otherTenant, run)).toEqual({
+          reservationIds: [],
+          events: [],
+          settlements: [],
+        });
+        const ledgerEdges = await inventoryReferences(client, f.schema, 'review_runs');
+        expect(ledgerEdges).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              parent_table: 'review_runs',
+              child_table: 'usage_reservations',
+              parent_columns: ['id', 'tenant_id'],
+              child_columns: ['review_run_id', 'tenant_id'],
+              delete_action: 'c',
+            }),
+            expect.objectContaining({
+              parent_table: 'review_runs',
+              child_table: 'usage_events',
+              parent_columns: ['id', 'tenant_id'],
+              child_columns: ['review_run_id', 'tenant_id'],
+              delete_action: 'c',
+            }),
+            expect.objectContaining({
+              parent_table: 'usage_reservations',
+              child_table: 'usage_events',
+              parent_columns: ['id', 'tenant_id'],
+              child_columns: ['reservation_id', 'tenant_id'],
+              delete_action: 'c',
+            }),
+            expect.objectContaining({
+              parent_table: 'usage_reservations',
+              child_table: 'usage_settlements',
+              parent_columns: ['id', 'tenant_id'],
+              child_columns: ['reservation_id', 'tenant_id'],
+              delete_action: 'r',
+            }),
+          ]),
+        );
         const at = 200 * 86400000;
         const rootId = `review_runs:${tenant}:${run}`;
-        const childId = `usage_reservations:${tenant}:${proof.reservationIds[0]}`;
+        const childId = `usage_reservations:${tenant}:${reservationId}`;
         const row = (id: string): HistoryRetentionRow => ({
           id,
           tier: 'operational',
@@ -89,19 +173,40 @@ describe.runIf(enabled)('billing ledger schema on PostgreSQL', () => {
           dependenciesComplete: true,
           referencingIds: [],
         });
-        // Fictional classification/holds and completeness exercise only the pure calculator.
-        const parent = { ...row(rootId), referencingIds: [childId] };
-        const child = row(childId);
+        // Observed row relationships are classified as retained ledger history under ADR-0013.
+        const eventId = `usage_events:${tenant}:${ledger.events[0]!.id}`;
+        const settlementId = `usage_settlements:${tenant}:${ledger.settlements[0]!.id}`;
+        const parent = { ...row(rootId), referencingIds: [childId, eventId] };
+        const child = { ...row(childId), referencingIds: [eventId, settlementId] };
+        const event = { ...row(eventId), tier: 'other' as const };
+        const settled = { ...row(settlementId), tier: 'other' as const };
         const assess = (rows: HistoryRetentionRow[]) =>
           isOperationalArchiveCandidate({ rows, rootId, at });
-        expect(assess([parent, child])).toBe(true); // Synthetic positive control, not a ledger classification.
-        expect(assess([parent, { ...child, tier: 'other' }])).toBe(false);
-        expect(assess([parent, { ...child, recordHold: 'held' }])).toBe(false);
-        expect(assess([parent])).toBe(false);
-        expect(assess([{ ...parent, dependenciesComplete: false }, child])).toBe(false);
+        expect(assess([parent, child, event, settled])).toBe(false);
+        // Synthetic all-operational control isolates the hold and completeness behavior.
+        const operationalGraph = [
+          parent,
+          child,
+          { ...event, tier: 'operational' as const },
+          { ...settled, tier: 'operational' as const },
+        ];
+        expect(assess(operationalGraph)).toBe(true);
+        expect(
+          assess([
+            parent,
+            child,
+            { ...event, tier: 'operational' as const, recordHold: 'held' },
+            { ...settled, tier: 'operational' as const },
+          ]),
+        ).toBe(false);
+        expect(assess([parent, child, event])).toBe(false); // Missing settlement visibility is inconclusive.
+        expect(assess([{ ...parent, dependenciesComplete: false }, child, event, settled])).toBe(
+          false,
+        );
+        expect(assess([parent, { ...child, referencingIds: [eventId] }, event])).toBe(false);
         const after = await client.query(
-          `SELECT (SELECT row_to_json(r) FROM ${t('review_runs')} r WHERE id=$1) AS run, (SELECT row_to_json(r) FROM ${t('usage_reservations')} r WHERE id=$2) AS reservation`,
-          [run, reservation.rows[0]!.id],
+          `SELECT (SELECT row_to_json(r) FROM ${t('review_runs')} r WHERE id=$1) AS run, (SELECT row_to_json(r) FROM ${t('usage_reservations')} r WHERE id=$2) AS reservation, (SELECT row_to_json(e) FROM ${t('usage_events')} e WHERE reservation_id=$2 AND tenant_id=$3) AS event, (SELECT row_to_json(s) FROM ${t('usage_settlements')} s WHERE reservation_id=$2 AND tenant_id=$3) AS settlement`,
+          [run, reservationId, tenant],
         );
         expect(after.rows).toEqual(before.rows);
       } finally {
