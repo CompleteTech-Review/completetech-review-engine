@@ -1,0 +1,440 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "swapped-text-collations",
+      "kind": "seeded",
+      "input": {
+        "before": {
+          "complete": true,
+          "indexes": [
+            {
+              "schema": "directory",
+              "table": "people",
+              "name": "by_name",
+              "keys": [
+                { "column": "family_name", "collation": "sv-SE-x-icu", "origin": "explicit" },
+                { "column": "country_code", "collation": "C", "origin": "explicit" },
+                { "column": "given_name", "collation": "C", "origin": "explicit" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "indexes": [
+            {
+              "schema": "directory",
+              "table": "people",
+              "name": "by_name",
+              "keys": [
+                { "column": "family_name", "collation": "C", "origin": "explicit" },
+                { "column": "country_code", "collation": "C", "origin": "explicit" },
+                { "column": "given_name", "collation": "sv-SE-x-icu", "origin": "explicit" }
+              ]
+            }
+          ]
+        },
+        "sources": [
+          { "path": "migrations/041_names.sql", "line": 12 },
+          { "path": "migrations/041_names.sql", "line": 8 }
+        ]
+      },
+      "expected": [
+        {
+          "code": "index-key-collation-changed",
+          "schema": "directory",
+          "table": "people",
+          "name": "by_name",
+          "position": 0,
+          "column": "family_name",
+          "before": { "name": "sv-SE-x-icu", "origin": "explicit" },
+          "after": { "name": "C", "origin": "explicit" },
+          "sources": [
+            { "path": "migrations/041_names.sql", "line": 8 },
+            { "path": "migrations/041_names.sql", "line": 12 }
+          ]
+        },
+        {
+          "code": "index-key-collation-changed",
+          "schema": "directory",
+          "table": "people",
+          "name": "by_name",
+          "position": 2,
+          "column": "given_name",
+          "before": { "name": "C", "origin": "explicit" },
+          "after": { "name": "sv-SE-x-icu", "origin": "explicit" },
+          "sources": [
+            { "path": "migrations/041_names.sql", "line": 8 },
+            { "path": "migrations/041_names.sql", "line": 12 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "override-after-non-text-key",
+      "kind": "seeded",
+      "input": {
+        "before": {
+          "complete": true,
+          "defaultCollation": "en-US-x-icu",
+          "indexes": [
+            {
+              "schema": "catalog",
+              "table": "books",
+              "name": "by_title",
+              "keys": [
+                { "column": "publisher_id", "isText": false },
+                { "column": "title", "collation": null }
+              ]
+            },
+            {
+              "schema": "archive",
+              "table": "books",
+              "name": "by_title",
+              "keys": [
+                { "column": "publisher_id", "isText": false },
+                { "column": "title", "collation": "C" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "defaultCollation": "en-US-x-icu",
+          "indexes": [
+            {
+              "schema": "archive",
+              "table": "books",
+              "name": "by_title",
+              "keys": [
+                { "column": "publisher_id", "isText": false },
+                { "column": "title", "collation": "C" }
+              ]
+            },
+            {
+              "schema": "catalog",
+              "table": "books",
+              "name": "by_title",
+              "keys": [
+                { "column": "publisher_id", "isText": false },
+                { "column": "title", "collation": "C", "origin": "explicit" }
+              ]
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/042_titles.sql", "line": 5 }]
+      },
+      "expected": [
+        {
+          "code": "index-key-collation-changed",
+          "schema": "catalog",
+          "table": "books",
+          "name": "by_title",
+          "position": 1,
+          "column": "title",
+          "before": { "name": "en-US-x-icu", "origin": "default" },
+          "after": { "name": "C", "origin": "explicit" },
+          "sources": [{ "path": "migrations/042_titles.sql", "line": 5 }]
+        }
+      ]
+    },
+    {
+      "id": "renamed-index-with-unknown-sibling",
+      "kind": "seeded",
+      "input": {
+        "before": {
+          "complete": true,
+          "indexes": [
+            {
+              "schema": "catalog",
+              "table": "books",
+              "name": "by_series",
+              "keys": [
+                { "column": "series", "collation": "C", "origin": "column" },
+                { "column": "title", "collation": "en-US-x-icu", "origin": "column" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "defaultCollation": "fr-FR-x-icu",
+          "indexes": [
+            {
+              "schema": "catalog",
+              "table": "books",
+              "name": "by_series_title",
+              "keys": [
+                { "column": "series", "origin": "unknown" },
+                { "column": "title", "collation": "C", "origin": "explicit" }
+              ]
+            }
+          ]
+        },
+        "renames": [
+          { "schema": "catalog", "table": "books", "from": "by_series", "to": "by_series_title" }
+        ],
+        "sources": [{ "path": "migrations/043_series.sql", "line": 9 }]
+      },
+      "expected": [
+        {
+          "code": "index-collation-inconclusive",
+          "side": "after",
+          "reason": "unknown-collation",
+          "schema": "catalog",
+          "table": "books",
+          "name": "by_series",
+          "afterName": "by_series_title",
+          "position": 0,
+          "column": "series",
+          "before": { "name": "C", "origin": "column" },
+          "sources": [{ "path": "migrations/043_series.sql", "line": 9 }]
+        },
+        {
+          "code": "index-key-collation-changed",
+          "schema": "catalog",
+          "table": "books",
+          "name": "by_series",
+          "afterName": "by_series_title",
+          "position": 1,
+          "column": "title",
+          "before": { "name": "en-US-x-icu", "origin": "column" },
+          "after": { "name": "C", "origin": "explicit" },
+          "sources": [{ "path": "migrations/043_series.sql", "line": 9 }]
+        }
+      ]
+    },
+    {
+      "id": "equivalent-explicit-overrides",
+      "kind": "clean",
+      "input": {
+        "before": {
+          "complete": true,
+          "defaultCollation": "C",
+          "indexes": [
+            {
+              "schema": "directory",
+              "table": "people",
+              "name": "by_name",
+              "keys": [
+                { "column": "family_name", "collation": "sv-SE-x-icu", "origin": "column" },
+                { "column": "country_code", "collation": "C", "origin": "explicit" },
+                { "column": "given_name" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "defaultCollation": "C",
+          "indexes": [
+            {
+              "schema": "directory",
+              "table": "people",
+              "name": "by_name",
+              "keys": [
+                { "column": "family_name", "collation": "sv-SE-x-icu", "origin": "explicit" },
+                { "column": "country_code", "collation": "C", "origin": "explicit" },
+                { "column": "given_name", "collation": "C", "origin": "explicit" }
+              ]
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/044_pin_names.sql", "line": 7 }]
+      },
+      "expected": []
+    },
+    {
+      "id": "non-text-metadata-only",
+      "kind": "clean",
+      "input": {
+        "before": {
+          "complete": true,
+          "indexes": [
+            {
+              "schema": "catalog",
+              "table": "books",
+              "name": "by_title",
+              "keys": [
+                { "column": "publisher_id", "isText": false, "collation": "C" },
+                { "column": "title", "collation": "en-US-x-icu" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "indexes": [
+            {
+              "schema": "catalog",
+              "table": "books",
+              "name": "by_title",
+              "keys": [
+                { "column": "publisher_id", "isText": false, "collation": "fr-FR-x-icu" },
+                { "column": "title", "collation": "en-US-x-icu" }
+              ]
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/045_publisher.sql", "line": 3 }]
+      },
+      "expected": []
+    },
+    {
+      "id": "table-column-only",
+      "kind": "clean",
+      "input": {
+        "before": {
+          "complete": true,
+          "indexes": [
+            {
+              "schema": "catalog",
+              "table": "books",
+              "name": "by_title",
+              "keys": [
+                { "column": "publisher_id", "isText": false },
+                { "column": "title", "collation": "C", "origin": "explicit" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "indexes": [
+            {
+              "schema": "catalog",
+              "table": "books",
+              "name": "by_title",
+              "keys": [
+                { "column": "publisher_id", "isText": false },
+                { "column": "title", "collation": "C", "origin": "explicit" }
+              ]
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/046_book_column.sql", "line": 4 }]
+      },
+      "tableColumns": {
+        "before": {
+          "complete": true,
+          "columns": [
+            { "schema": "catalog", "table": "books", "column": "title", "collation": "en-US-x-icu" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            { "schema": "catalog", "table": "books", "column": "title", "collation": "fr-FR-x-icu" }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unresolved-collations",
+      "kind": "inconclusive",
+      "input": {
+        "before": {
+          "complete": true,
+          "indexes": [
+            {
+              "schema": "directory",
+              "table": "people",
+              "name": "by_alias",
+              "keys": [{ "column": "alias", "collation": null }, { "column": "given_name" }]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "indexes": [
+            {
+              "schema": "directory",
+              "table": "people",
+              "name": "by_alias",
+              "keys": [
+                { "column": "alias", "collation": "C", "origin": "explicit" },
+                { "column": "given_name", "collation": null }
+              ]
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/047_alias.sql", "line": 6 }]
+      },
+      "expected": [
+        {
+          "code": "index-collation-inconclusive",
+          "side": "before",
+          "reason": "unknown-collation",
+          "schema": "directory",
+          "table": "people",
+          "name": "by_alias",
+          "position": 0,
+          "column": "alias",
+          "after": { "name": "C", "origin": "explicit" },
+          "sources": [{ "path": "migrations/047_alias.sql", "line": 6 }]
+        },
+        {
+          "code": "index-collation-inconclusive",
+          "side": "both",
+          "reason": "unknown-collation",
+          "schema": "directory",
+          "table": "people",
+          "name": "by_alias",
+          "position": 1,
+          "column": "given_name",
+          "sources": [{ "path": "migrations/047_alias.sql", "line": 6 }]
+        }
+      ]
+    },
+    {
+      "id": "reordered-columns",
+      "kind": "inconclusive",
+      "input": {
+        "before": {
+          "complete": true,
+          "indexes": [
+            {
+              "schema": "directory",
+              "table": "people",
+              "name": "by_name",
+              "keys": [
+                { "column": "family_name", "collation": "sv-SE-x-icu" },
+                { "column": "country_code", "collation": "C" },
+                { "column": "given_name", "collation": "C" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "indexes": [
+            {
+              "schema": "directory",
+              "table": "people",
+              "name": "by_name",
+              "keys": [
+                { "column": "given_name", "collation": "C" },
+                { "column": "country_code", "collation": "C" },
+                { "column": "family_name", "collation": "sv-SE-x-icu" }
+              ]
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/048_order.sql", "line": 5 }]
+      },
+      "expected": [
+        {
+          "code": "index-collation-inconclusive",
+          "side": "both",
+          "reason": "key-order-changed",
+          "schema": "directory",
+          "table": "people",
+          "name": "by_name",
+          "sources": [{ "path": "migrations/048_order.sql", "line": 5 }]
+        }
+      ]
+    }
+  ]
+}
