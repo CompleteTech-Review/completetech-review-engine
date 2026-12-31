@@ -1,0 +1,372 @@
+{
+  "version": 1,
+  "provenance": { "status": "executed", "tool": "aria-lint", "toolVersion": "1.0.0" },
+  "mappings": {
+    "version": "2026.1",
+    "rules": [
+      {
+        "tool": "aria-lint",
+        "toolVersion": "1.0.0",
+        "rule": "multiple-sorted-headers",
+        "findingType": "aria",
+        "wcag": ["4.1.2"]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "competing-row-column-sorts-shared-header-and-file",
+      "changedFiles": [
+        {
+          "path": "src/tables.tsx",
+          "lines": [
+            { "start": 10, "end": 11 },
+            { "start": 30, "end": 30 }
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "ownerId": "grid-a",
+          "role": "columnheader",
+          "sortValue": "ascending",
+          "dynamic": false,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/tables.tsx", "line": 10, "column": 3 }
+        },
+        {
+          "ownerId": "grid-a",
+          "role": "rowheader",
+          "sortValue": "descending",
+          "dynamic": false,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/tables.tsx", "line": 11, "column": 3 }
+        },
+        {
+          "ownerId": "grid-b",
+          "role": "columnheader",
+          "sortValue": "ascending",
+          "dynamic": false,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/tables.tsx", "line": 30, "column": 3 }
+        },
+        {
+          "ownerId": "grid-b",
+          "role": "columnheader",
+          "sortValue": "descending",
+          "dynamic": false,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/tables.tsx", "line": 31, "column": 3 }
+        }
+      ],
+      "expectedLocations": [
+        {
+          "path": "src/tables.tsx",
+          "line": 10,
+          "column": 3,
+          "ownerId": "grid-a",
+          "role": "columnheader",
+          "rule": "multiple-sorted-headers",
+          "mapping": "mapped",
+          "wcag": ["4.1.2"],
+          "change": "changed_line",
+          "diagnostic": true
+        },
+        {
+          "path": "src/tables.tsx",
+          "line": 11,
+          "column": 3,
+          "ownerId": "grid-a",
+          "role": "rowheader",
+          "rule": "multiple-sorted-headers",
+          "mapping": "mapped",
+          "wcag": ["4.1.2"],
+          "change": "changed_line",
+          "diagnostic": true
+        },
+        {
+          "path": "src/tables.tsx",
+          "line": 30,
+          "column": 3,
+          "ownerId": "grid-b",
+          "role": "columnheader",
+          "rule": "multiple-sorted-headers",
+          "mapping": "mapped",
+          "wcag": ["4.1.2"],
+          "change": "changed_line",
+          "diagnostic": true
+        },
+        {
+          "path": "src/tables.tsx",
+          "line": 31,
+          "column": 3,
+          "ownerId": "grid-b",
+          "role": "columnheader",
+          "rule": "multiple-sorted-headers",
+          "mapping": "mapped",
+          "wcag": ["4.1.2"],
+          "change": "changed_file",
+          "diagnostic": false
+        }
+      ]
+    },
+    {
+      "id": "one-active-sort-in-each-of-two-tables-is-clean",
+      "changedFiles": [{ "path": "src/shared-table.tsx", "lines": [{ "start": 1, "end": 20 }] }],
+      "observations": [
+        {
+          "ownerId": "table-left",
+          "role": "columnheader",
+          "sortValue": "ascending",
+          "dynamic": false,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/shared-table.tsx", "line": 4 }
+        },
+        {
+          "ownerId": "table-right",
+          "role": "columnheader",
+          "sortValue": "descending",
+          "dynamic": false,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/shared-table.tsx", "line": 14 }
+        }
+      ],
+      "expectedLocations": [
+        {
+          "path": "src/shared-table.tsx",
+          "line": 4,
+          "ownerId": "table-left",
+          "role": "columnheader",
+          "rule": "multiple-sorted-headers",
+          "mapping": "mapped",
+          "wcag": ["4.1.2"],
+          "change": "changed_line",
+          "diagnostic": false
+        },
+        {
+          "path": "src/shared-table.tsx",
+          "line": 14,
+          "ownerId": "table-right",
+          "role": "columnheader",
+          "rule": "multiple-sorted-headers",
+          "mapping": "mapped",
+          "wcag": ["4.1.2"],
+          "change": "changed_line",
+          "diagnostic": false
+        }
+      ]
+    },
+    {
+      "id": "explicit-none-is-inactive",
+      "changedFiles": [{ "path": "src/results.tsx", "lines": [{ "start": 1, "end": 8 }] }],
+      "observations": [
+        {
+          "ownerId": "results",
+          "role": "columnheader",
+          "sortValue": "ascending",
+          "dynamic": false,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/results.tsx", "line": 3 }
+        },
+        {
+          "ownerId": "results",
+          "role": "columnheader",
+          "sortValue": "none",
+          "dynamic": false,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/results.tsx", "line": 4 }
+        }
+      ],
+      "expectedLocations": [
+        {
+          "path": "src/results.tsx",
+          "line": 3,
+          "ownerId": "results",
+          "role": "columnheader",
+          "rule": "multiple-sorted-headers",
+          "mapping": "mapped",
+          "wcag": ["4.1.2"],
+          "change": "changed_line",
+          "diagnostic": false
+        },
+        {
+          "path": "src/results.tsx",
+          "line": 4,
+          "ownerId": "results",
+          "role": "columnheader",
+          "rule": "multiple-sorted-headers",
+          "mapping": "mapped",
+          "wcag": ["4.1.2"],
+          "change": "changed_line",
+          "diagnostic": false
+        }
+      ]
+    },
+    {
+      "id": "dynamic-and-unresolved-owners-remain-uncertain",
+      "changedFiles": [{ "path": "src/dynamic.tsx", "lines": [{ "start": 1, "end": 20 }] }],
+      "observations": [
+        {
+          "ownerId": null,
+          "role": "columnheader",
+          "sortValue": "ascending",
+          "dynamic": false,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/dynamic.tsx", "line": 2 }
+        },
+        {
+          "ownerId": "dynamic-table",
+          "role": "columnheader",
+          "sortValue": "ascending",
+          "dynamic": true,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/dynamic.tsx", "line": 3 }
+        },
+        {
+          "ownerId": "dynamic-table",
+          "role": "columnheader",
+          "sortValue": "descending",
+          "dynamic": false,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/dynamic.tsx", "line": 4 }
+        }
+      ],
+      "expectedLocations": [
+        {
+          "path": "src/dynamic.tsx",
+          "line": 2,
+          "ownerId": null,
+          "role": "columnheader",
+          "rule": "multiple-sorted-headers",
+          "mapping": "mapped",
+          "wcag": ["4.1.2"],
+          "change": "changed_line",
+          "diagnostic": false
+        },
+        {
+          "path": "src/dynamic.tsx",
+          "line": 3,
+          "ownerId": "dynamic-table",
+          "role": "columnheader",
+          "rule": "multiple-sorted-headers",
+          "mapping": "mapped",
+          "wcag": ["4.1.2"],
+          "change": "changed_line",
+          "diagnostic": false
+        },
+        {
+          "path": "src/dynamic.tsx",
+          "line": 4,
+          "ownerId": "dynamic-table",
+          "role": "columnheader",
+          "rule": "multiple-sorted-headers",
+          "mapping": "mapped",
+          "wcag": ["4.1.2"],
+          "change": "changed_line",
+          "diagnostic": false
+        }
+      ],
+      "expectedUncertain": 2
+    },
+    {
+      "id": "duplicate-evidence-collapses-by-location",
+      "changedFiles": [{ "path": "src/duplicate.tsx", "lines": [{ "start": 5, "end": 6 }] }],
+      "observations": [
+        {
+          "ownerId": "duplicate-table",
+          "role": "columnheader",
+          "sortValue": "ascending",
+          "dynamic": false,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/duplicate.tsx", "line": 5 }
+        },
+        {
+          "ownerId": "duplicate-table",
+          "role": "columnheader",
+          "sortValue": "ascending",
+          "dynamic": false,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/duplicate.tsx", "line": 5 }
+        },
+        {
+          "ownerId": "duplicate-table",
+          "role": "columnheader",
+          "sortValue": "descending",
+          "dynamic": false,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/duplicate.tsx", "line": 6 }
+        }
+      ],
+      "expectedLocations": [
+        {
+          "path": "src/duplicate.tsx",
+          "line": 5,
+          "ownerId": "duplicate-table",
+          "role": "columnheader",
+          "rule": "multiple-sorted-headers",
+          "mapping": "mapped",
+          "wcag": ["4.1.2"],
+          "change": "changed_line",
+          "diagnostic": true
+        },
+        {
+          "path": "src/duplicate.tsx",
+          "line": 6,
+          "ownerId": "duplicate-table",
+          "role": "columnheader",
+          "rule": "multiple-sorted-headers",
+          "mapping": "mapped",
+          "wcag": ["4.1.2"],
+          "change": "changed_line",
+          "diagnostic": true
+        }
+      ]
+    },
+    {
+      "id": "corrected-head-has-one-active-sort",
+      "changedFiles": [{ "path": "src/corrected.tsx", "lines": [{ "start": 7, "end": 8 }] }],
+      "observations": [
+        {
+          "ownerId": "corrected-table",
+          "role": "columnheader",
+          "sortValue": "ascending",
+          "dynamic": false,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/corrected.tsx", "line": 7 }
+        },
+        {
+          "ownerId": "corrected-table",
+          "role": "columnheader",
+          "sortValue": "none",
+          "dynamic": false,
+          "rule": "multiple-sorted-headers",
+          "location": { "path": "src/corrected.tsx", "line": 8 }
+        }
+      ],
+      "expectedLocations": [
+        {
+          "path": "src/corrected.tsx",
+          "line": 7,
+          "ownerId": "corrected-table",
+          "role": "columnheader",
+          "rule": "multiple-sorted-headers",
+          "mapping": "mapped",
+          "wcag": ["4.1.2"],
+          "change": "changed_line",
+          "diagnostic": false
+        },
+        {
+          "path": "src/corrected.tsx",
+          "line": 8,
+          "ownerId": "corrected-table",
+          "role": "columnheader",
+          "rule": "multiple-sorted-headers",
+          "mapping": "mapped",
+          "wcag": ["4.1.2"],
+          "change": "changed_line",
+          "diagnostic": false
+        }
+      ]
+    }
+  ]
+}
