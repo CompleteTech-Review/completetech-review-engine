@@ -1,0 +1,379 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "background-requirement-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline synthetic normalized Gherkin locations and authorized requirement targets. Labels are scenario locations and requirement-target observations; no parser, external corpus, threshold, or release gate is included.",
+  "cases": [
+    {
+      "id": "feature-background-duplicate-titles-endpoint",
+      "description": "A feature background edit touches only the inclusive endpoint; same-titled scenarios remain distinct and an adjacent background is untouched.",
+      "input": {
+        "features": [
+          {
+            "path": "features/orders.feature",
+            "backgroundSteps": [{ "line": 5 }, { "line": 9 }],
+            "rules": [{ "id": "payments", "backgroundSteps": [{ "line": 20 }] }],
+            "scenarios": [
+              {
+                "line": 12,
+                "name": "same title",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-1" }
+                ]
+              },
+              {
+                "line": 17,
+                "name": "same title",
+                "ruleId": "payments",
+                "references": [{ "kind": "issue", "identifier": "acme/shop#7" }]
+              },
+              {
+                "line": 26,
+                "name": "unaffected",
+                "ruleId": "payments",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-2" }
+                ]
+              }
+            ],
+            "changedRanges": [{ "start": 5, "end": 5 }]
+          }
+        ],
+        "linkedTargets": [
+          { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-1" },
+          { "kind": "issue", "identifier": "acme/shop#7" },
+          { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-2" }
+        ],
+        "inventoryComplete": true,
+        "scopeComplete": true
+      },
+      "expectedScenarios": [
+        {
+          "path": "features/orders.feature",
+          "line": 12,
+          "name": "same title",
+          "scope": "complete"
+        },
+        {
+          "path": "features/orders.feature",
+          "line": 17,
+          "name": "same title",
+          "scope": "complete"
+        },
+        { "path": "features/orders.feature", "line": 26, "name": "unaffected", "scope": "complete" }
+      ],
+      "expectedTargets": [
+        {
+          "path": "features/orders.feature",
+          "line": 12,
+          "scenario": "same title",
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-1",
+          "status": "resolved"
+        },
+        {
+          "path": "features/orders.feature",
+          "line": 17,
+          "scenario": "same title",
+          "kind": "issue",
+          "identifier": "acme/shop#7",
+          "status": "resolved"
+        },
+        {
+          "path": "features/orders.feature",
+          "line": 26,
+          "scenario": "unaffected",
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-2",
+          "status": "resolved"
+        }
+      ]
+    },
+    {
+      "id": "inner-rule-only",
+      "description": "An inner rule background edit affects only scenarios explicitly assigned to that rule.",
+      "input": {
+        "features": [
+          {
+            "path": "features/rules.feature",
+            "backgroundSteps": [{ "line": 2 }],
+            "rules": [
+              { "id": "payments", "backgroundSteps": [{ "line": 12 }] },
+              { "id": "returns", "backgroundSteps": [{ "line": 22 }] }
+            ],
+            "scenarios": [
+              {
+                "line": 15,
+                "name": "same title",
+                "ruleId": "payments",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-3" }
+                ]
+              },
+              {
+                "line": 25,
+                "name": "same title",
+                "ruleId": "returns",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-4" }
+                ]
+              },
+              {
+                "line": 32,
+                "name": "standalone",
+                "ruleId": "returns",
+                "references": [{ "kind": "issue", "identifier": "acme/shop#8" }]
+              }
+            ],
+            "changedRanges": [{ "start": 12, "end": 12 }]
+          }
+        ],
+        "linkedTargets": [{ "kind": "project_requirement", "identifier": "acme/roadmap/REQ-3" }],
+        "inventoryComplete": true,
+        "scopeComplete": true
+      },
+      "expectedScenarios": [
+        { "path": "features/rules.feature", "line": 15, "name": "same title", "scope": "complete" }
+      ],
+      "expectedTargets": [
+        {
+          "path": "features/rules.feature",
+          "line": 15,
+          "scenario": "same title",
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-3",
+          "status": "resolved"
+        }
+      ]
+    },
+    {
+      "id": "simultaneous-feature-and-rule-deduplicates",
+      "description": "Feature-wide and inner-rule edits select a member scenario once, retaining a standalone scenario once too.",
+      "input": {
+        "features": [
+          {
+            "path": "features/combined.feature",
+            "backgroundSteps": [{ "line": 3 }],
+            "rules": [
+              { "id": "shipping", "backgroundSteps": [{ "line": 13 }] },
+              { "id": "returns", "backgroundSteps": [{ "line": 23 }] }
+            ],
+            "scenarios": [
+              {
+                "line": 18,
+                "name": "member",
+                "ruleId": "shipping",
+                "references": [{ "kind": "issue", "identifier": "acme/shop#9" }]
+              },
+              {
+                "line": 28,
+                "name": "outside rule",
+                "ruleId": "returns",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-5" }
+                ]
+              }
+            ],
+            "changedRanges": [
+              { "start": 3, "end": 3 },
+              { "start": 13, "end": 13 }
+            ]
+          }
+        ],
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "acme/shop#9" },
+          { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-5" }
+        ],
+        "inventoryComplete": true,
+        "scopeComplete": true
+      },
+      "expectedScenarios": [
+        { "path": "features/combined.feature", "line": 18, "name": "member", "scope": "complete" },
+        {
+          "path": "features/combined.feature",
+          "line": 28,
+          "name": "outside rule",
+          "scope": "complete"
+        }
+      ],
+      "expectedTargets": [
+        {
+          "path": "features/combined.feature",
+          "line": 18,
+          "scenario": "member",
+          "kind": "issue",
+          "identifier": "acme/shop#9",
+          "status": "resolved"
+        },
+        {
+          "path": "features/combined.feature",
+          "line": 28,
+          "scenario": "outside rule",
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-5",
+          "status": "resolved"
+        }
+      ]
+    },
+    {
+      "id": "unknown-rule-membership",
+      "description": "Missing rule membership is surfaced as an incomplete candidate when an inner rule background changes.",
+      "input": {
+        "features": [
+          {
+            "path": "features/unknown.feature",
+            "backgroundSteps": [],
+            "rules": [{ "id": "payments", "backgroundSteps": [{ "line": 10 }] }],
+            "scenarios": [
+              {
+                "line": 16,
+                "name": "unmapped",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-6" }
+                ]
+              }
+            ],
+            "changedRanges": [{ "start": 10, "end": 10 }]
+          }
+        ],
+        "linkedTargets": [{ "kind": "project_requirement", "identifier": "acme/roadmap/REQ-6" }],
+        "inventoryComplete": true,
+        "scopeComplete": true
+      },
+      "expectedScenarios": [
+        {
+          "path": "features/unknown.feature",
+          "line": 16,
+          "name": "unmapped",
+          "scope": "incomplete"
+        }
+      ],
+      "expectedTargets": [
+        {
+          "path": "features/unknown.feature",
+          "line": 16,
+          "scenario": "unmapped",
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-6",
+          "status": "resolved"
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-authorized-target",
+      "description": "A changed feature background finds a target with two independently authorized candidates.",
+      "input": {
+        "features": [
+          {
+            "path": "features/ambiguous.feature",
+            "backgroundSteps": [{ "line": 4 }],
+            "rules": [],
+            "scenarios": [
+              {
+                "line": 9,
+                "name": "ambiguous",
+                "references": [{ "kind": "issue", "identifier": "acme/shop#10" }]
+              }
+            ],
+            "changedRanges": [{ "start": 4, "end": 4 }]
+          }
+        ],
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "acme/shop#10", "source": "issue-body" },
+          { "kind": "issue", "identifier": "acme/shop#10", "source": "projects" }
+        ],
+        "inventoryComplete": true,
+        "scopeComplete": true
+      },
+      "expectedScenarios": [
+        {
+          "path": "features/ambiguous.feature",
+          "line": 9,
+          "name": "ambiguous",
+          "scope": "complete"
+        }
+      ],
+      "expectedTargets": [
+        {
+          "path": "features/ambiguous.feature",
+          "line": 9,
+          "scenario": "ambiguous",
+          "kind": "issue",
+          "identifier": "acme/shop#10",
+          "status": "ambiguous"
+        }
+      ]
+    },
+    {
+      "id": "missing-target-incomplete-inventory",
+      "description": "A changed feature background with no authorized target remains unknown when inventory is incomplete.",
+      "input": {
+        "features": [
+          {
+            "path": "features/missing.feature",
+            "backgroundSteps": [{ "line": 6 }],
+            "rules": [],
+            "scenarios": [
+              {
+                "line": 11,
+                "name": "missing target",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-7" }
+                ]
+              }
+            ],
+            "changedRanges": [{ "start": 6, "end": 6 }]
+          }
+        ],
+        "linkedTargets": [],
+        "inventoryComplete": false,
+        "scopeComplete": true
+      },
+      "expectedScenarios": [
+        {
+          "path": "features/missing.feature",
+          "line": 11,
+          "name": "missing target",
+          "scope": "complete"
+        }
+      ],
+      "expectedTargets": [
+        {
+          "path": "features/missing.feature",
+          "line": 11,
+          "scenario": "missing target",
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-7",
+          "status": "unknown"
+        }
+      ]
+    },
+    {
+      "id": "clean-negative-adjacent-range",
+      "description": "A changed range touching neither feature nor rule background yields no scenario or target observations.",
+      "input": {
+        "features": [
+          {
+            "path": "features/clean.feature",
+            "backgroundSteps": [{ "line": 3 }],
+            "rules": [{ "id": "returns", "backgroundSteps": [{ "line": 12 }] }],
+            "scenarios": [
+              {
+                "line": 17,
+                "name": "clean",
+                "ruleId": "returns",
+                "references": [{ "kind": "issue", "identifier": "acme/shop#11" }]
+              }
+            ],
+            "changedRanges": [{ "start": 13, "end": 13 }]
+          }
+        ],
+        "linkedTargets": [{ "kind": "issue", "identifier": "acme/shop#11" }],
+        "inventoryComplete": true,
+        "scopeComplete": true
+      },
+      "expectedScenarios": [],
+      "expectedTargets": []
+    }
+  ]
+}
