@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "description": "Synthetic offline revision pairs with independent usage labels for VisualGuard compareDesignTokenAliasDepth.",
+  "cases": [
+    {
+      "id": "shared-suffix-one-theme",
+      "category": "scored",
+      "input": {
+        "maxDepth": 2,
+        "before": {
+          "themes": [
+            {
+              "name": "light",
+              "file": "themes/light.json",
+              "complete": true,
+              "tokens": [
+                { "key": "button.fill", "alias": "surface" },
+                { "key": "panel.fill", "alias": "surface" },
+                { "key": "surface", "alias": "paper" },
+                { "key": "paper" }
+              ]
+            },
+            {
+              "name": "dark",
+              "file": "themes/dark.json",
+              "complete": true,
+              "tokens": [
+                { "key": "button.fill", "alias": "surface" },
+                { "key": "panel.fill", "alias": "surface" },
+                { "key": "surface", "alias": "ink" },
+                { "key": "ink" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "themes": [
+            {
+              "name": "light",
+              "file": "themes/light.json",
+              "complete": true,
+              "tokens": [
+                { "key": "button.fill", "alias": "surface" },
+                { "key": "panel.fill", "alias": "surface" },
+                { "key": "surface", "alias": "canvas" },
+                { "key": "canvas", "alias": "neutral" },
+                { "key": "neutral", "alias": "paper" },
+                { "key": "paper" }
+              ]
+            },
+            {
+              "name": "dark",
+              "file": "themes/dark.json",
+              "complete": true,
+              "tokens": [
+                { "key": "button.fill", "alias": "surface" },
+                { "key": "panel.fill", "alias": "surface" },
+                { "key": "surface", "alias": "ink" },
+                { "key": "ink" }
+              ]
+            }
+          ]
+        },
+        "usages": [
+          { "theme": "light", "file": "src/button.css", "line": 12, "key": "button.fill" },
+          { "theme": "dark", "file": "src/button.css", "line": 12, "key": "button.fill" },
+          { "theme": "light", "file": "src/button.css", "line": 28, "key": "button.fill" },
+          { "theme": "dark", "file": "src/button.css", "line": 28, "key": "button.fill" },
+          { "theme": "light", "file": "src/panel.css", "line": 9, "key": "panel.fill" },
+          { "theme": "dark", "file": "src/panel.css", "line": 9, "key": "panel.fill" },
+          { "theme": "light", "file": "src/page.css", "line": 6, "key": "surface" },
+          { "theme": "dark", "file": "src/page.css", "line": 6, "key": "surface" }
+        ]
+      },
+      "expected": [
+        {
+          "code": "alias-depth-exceeded",
+          "theme": "light",
+          "themeFile": "themes/light.json",
+          "file": "src/button.css",
+          "line": 12,
+          "key": "button.fill",
+          "maxDepth": 2,
+          "beforeDepth": 2,
+          "afterDepth": 4,
+          "beforeTerminalKey": "paper",
+          "afterTerminalKey": "paper"
+        },
+        {
+          "code": "alias-depth-exceeded",
+          "theme": "light",
+          "themeFile": "themes/light.json",
+          "file": "src/button.css",
+          "line": 28,
+          "key": "button.fill",
+          "maxDepth": 2,
+          "beforeDepth": 2,
+          "afterDepth": 4,
+          "beforeTerminalKey": "paper",
+          "afterTerminalKey": "paper"
+        },
+        {
+          "code": "alias-depth-exceeded",
+          "theme": "light",
+          "themeFile": "themes/light.json",
+          "file": "src/panel.css",
+          "line": 9,
+          "key": "panel.fill",
+          "maxDepth": 2,
+          "beforeDepth": 2,
+          "afterDepth": 4,
+          "beforeTerminalKey": "paper",
+          "afterTerminalKey": "paper"
+        },
+        {
+          "code": "alias-depth-exceeded",
+          "theme": "light",
+          "themeFile": "themes/light.json",
+          "file": "src/page.css",
+          "line": 6,
+          "key": "surface",
+          "maxDepth": 2,
+          "beforeDepth": 1,
+          "afterDepth": 3,
+          "beforeTerminalKey": "paper",
+          "afterTerminalKey": "paper"
+        }
+      ]
+    },
+    {
+      "id": "reaches-cap-exactly",
+      "category": "scored",
+      "input": {
+        "maxDepth": 2,
+        "before": {
+          "themes": [
+            {
+              "name": "light",
+              "file": "themes/light.json",
+              "complete": true,
+              "tokens": [{ "key": "outline", "alias": "blue" }, { "key": "blue" }]
+            }
+          ]
+        },
+        "after": {
+          "themes": [
+            {
+              "name": "light",
+              "file": "themes/light.json",
+              "complete": true,
+              "tokens": [
+                { "key": "outline", "alias": "accent" },
+                { "key": "accent", "alias": "blue" },
+                { "key": "blue" }
+              ]
+            }
+          ]
+        },
+        "usages": [{ "theme": "light", "file": "src/input.css", "line": 7, "key": "outline" }]
+      },
+      "expected": []
+    },
+    {
+      "id": "unchanged-over-cap",
+      "category": "scored",
+      "input": {
+        "maxDepth": 1,
+        "before": {
+          "themes": [
+            {
+              "name": "dark",
+              "file": "themes/dark.json",
+              "complete": true,
+              "tokens": [
+                { "key": "caption", "alias": "muted" },
+                { "key": "muted", "alias": "silver" },
+                { "key": "silver" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "themes": [
+            {
+              "name": "dark",
+              "file": "themes/dark.json",
+              "complete": true,
+              "tokens": [
+                { "key": "caption", "alias": "muted" },
+                { "key": "muted", "alias": "silver" },
+                { "key": "silver" }
+              ]
+            }
+          ]
+        },
+        "usages": [{ "theme": "dark", "file": "src/chart.css", "line": 15, "key": "caption" }]
+      },
+      "expected": []
+    },
+    {
+      "id": "repaired-chain",
+      "category": "scored",
+      "input": {
+        "maxDepth": 1,
+        "before": {
+          "themes": [
+            {
+              "name": "dark",
+              "file": "themes/dark.json",
+              "complete": true,
+              "tokens": [
+                { "key": "caption", "alias": "muted" },
+                { "key": "muted", "alias": "silver" },
+                { "key": "silver" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "themes": [
+            {
+              "name": "dark",
+              "file": "themes/dark.json",
+              "complete": true,
+              "tokens": [{ "key": "caption", "alias": "silver" }, { "key": "silver" }]
+            }
+          ]
+        },
+        "usages": [{ "theme": "dark", "file": "src/chart.css", "line": 15, "key": "caption" }]
+      },
+      "expected": []
+    },
+    {
+      "id": "cycle-after",
+      "category": "unavailable",
+      "input": {
+        "maxDepth": 2,
+        "before": {
+          "themes": [
+            {
+              "name": "light",
+              "file": "themes/light.json",
+              "complete": true,
+              "tokens": [
+                { "key": "panel.fill", "alias": "surface" },
+                { "key": "surface", "alias": "paper" },
+                { "key": "paper" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "themes": [
+            {
+              "name": "light",
+              "file": "themes/light.json",
+              "complete": true,
+              "tokens": [
+                { "key": "panel.fill", "alias": "surface" },
+                { "key": "surface", "alias": "paper" },
+                { "key": "paper", "alias": "surface" }
+              ]
+            }
+          ]
+        },
+        "usages": [
+          { "theme": "light", "file": "src/panel.css", "line": 9, "key": "panel.fill" },
+          { "theme": "light", "file": "src/print.css", "line": 4, "key": "paper" }
+        ]
+      },
+      "expected": [
+        {
+          "code": "unresolved-chain",
+          "reason": "alias-cycle",
+          "side": "after",
+          "theme": "light",
+          "themeFile": "themes/light.json",
+          "file": "src/panel.css",
+          "line": 9,
+          "key": "panel.fill",
+          "reference": "surface"
+        },
+        {
+          "code": "unresolved-chain",
+          "reason": "alias-cycle",
+          "side": "after",
+          "theme": "light",
+          "themeFile": "themes/light.json",
+          "file": "src/print.css",
+          "line": 4,
+          "key": "paper",
+          "reference": "paper"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-theme-before",
+      "category": "unavailable",
+      "input": {
+        "maxDepth": 1,
+        "before": {
+          "themes": [
+            {
+              "name": "dark",
+              "file": "themes/night.json",
+              "complete": false,
+              "tokens": [{ "key": "caption", "alias": "silver" }, { "key": "silver" }]
+            }
+          ]
+        },
+        "after": {
+          "themes": [
+            {
+              "name": "dark",
+              "file": "themes/dark.json",
+              "complete": true,
+              "tokens": [
+                { "key": "caption", "alias": "muted" },
+                { "key": "muted", "alias": "silver" },
+                { "key": "silver" }
+              ]
+            }
+          ]
+        },
+        "usages": [{ "theme": "dark", "file": "src/chart.css", "line": 15, "key": "caption" }]
+      },
+      "expected": [
+        {
+          "code": "unresolved-chain",
+          "reason": "incomplete-theme",
+          "side": "before",
+          "theme": "dark",
+          "themeFile": "themes/night.json",
+          "file": "src/chart.css",
+          "line": 15,
+          "key": "caption"
+        }
+      ]
+    }
+  ]
+}
