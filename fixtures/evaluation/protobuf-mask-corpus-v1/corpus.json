@@ -1,0 +1,351 @@
+{
+  "version": 1,
+  "revisions": {
+    "catalog-base": {
+      "status": "complete",
+      "messages": [
+        {
+          "fullName": "catalog.v1.Node",
+          "fields": [
+            {
+              "name": "parent",
+              "number": 1,
+              "kind": "message",
+              "repeated": false,
+              "messageType": "catalog.v1.Node"
+            },
+            {
+              "name": "detail",
+              "number": 2,
+              "kind": "message",
+              "repeated": false,
+              "messageType": "catalog.v1.Detail"
+            }
+          ]
+        },
+        {
+          "fullName": "catalog.v1.Detail",
+          "fields": [{ "name": "title", "number": 7, "kind": "scalar", "repeated": false }]
+        },
+        {
+          "fullName": "archive.v1.Node",
+          "fields": [
+            {
+              "name": "parent",
+              "number": 1,
+              "kind": "message",
+              "repeated": false,
+              "messageType": "archive.v1.Node"
+            },
+            {
+              "name": "detail",
+              "number": 2,
+              "kind": "message",
+              "repeated": false,
+              "messageType": "archive.v1.Detail"
+            }
+          ]
+        },
+        {
+          "fullName": "archive.v1.Detail",
+          "fields": [{ "name": "title", "number": 7, "kind": "scalar", "repeated": false }]
+        }
+      ]
+    },
+    "catalog-renamed": {
+      "status": "complete",
+      "messages": [
+        {
+          "fullName": "catalog.v1.Node",
+          "fields": [
+            {
+              "name": "parent",
+              "number": 1,
+              "kind": "message",
+              "repeated": false,
+              "messageType": "catalog.v1.Node"
+            },
+            {
+              "name": "detail",
+              "number": 2,
+              "kind": "message",
+              "repeated": false,
+              "messageType": "catalog.v1.Detail"
+            }
+          ]
+        },
+        {
+          "fullName": "catalog.v1.Detail",
+          "fields": [{ "name": "heading", "number": 7, "kind": "scalar", "repeated": false }]
+        },
+        {
+          "fullName": "archive.v1.Node",
+          "fields": [
+            {
+              "name": "parent",
+              "number": 1,
+              "kind": "message",
+              "repeated": false,
+              "messageType": "archive.v1.Node"
+            },
+            {
+              "name": "detail",
+              "number": 2,
+              "kind": "message",
+              "repeated": false,
+              "messageType": "archive.v1.Detail"
+            }
+          ]
+        },
+        {
+          "fullName": "archive.v1.Detail",
+          "fields": [{ "name": "title", "number": 7, "kind": "scalar", "repeated": false }]
+        }
+      ]
+    },
+    "catalog-missing-detail": {
+      "status": "complete",
+      "messages": [
+        {
+          "fullName": "catalog.v1.Node",
+          "fields": [
+            {
+              "name": "parent",
+              "number": 1,
+              "kind": "message",
+              "repeated": false,
+              "messageType": "catalog.v1.Node"
+            },
+            {
+              "name": "detail",
+              "number": 2,
+              "kind": "message",
+              "repeated": false,
+              "messageType": "catalog.v1.Detail"
+            }
+          ]
+        },
+        {
+          "fullName": "archive.v1.Detail",
+          "fields": [{ "name": "title", "number": 7, "kind": "scalar", "repeated": false }]
+        }
+      ]
+    },
+    "tree-base": {
+      "status": "complete",
+      "messages": [
+        {
+          "fullName": "tree.v1.Node",
+          "fields": [
+            {
+              "name": "parent",
+              "number": 1,
+              "kind": "message",
+              "repeated": false,
+              "messageType": "tree.v1.Node"
+            },
+            { "name": "title", "number": 2, "kind": "scalar", "repeated": false }
+          ]
+        }
+      ]
+    },
+    "tree-repeated": {
+      "status": "complete",
+      "messages": [
+        {
+          "fullName": "tree.v1.Node",
+          "fields": [
+            {
+              "name": "parent",
+              "number": 1,
+              "kind": "message",
+              "repeated": true,
+              "messageType": "tree.v1.Node"
+            },
+            { "name": "title", "number": 2, "kind": "scalar", "repeated": false }
+          ]
+        }
+      ]
+    },
+    "tree-repeated-renamed": {
+      "status": "complete",
+      "messages": [
+        {
+          "fullName": "tree.v1.Node",
+          "fields": [
+            {
+              "name": "parent",
+              "number": 1,
+              "kind": "message",
+              "repeated": true,
+              "messageType": "tree.v1.Node"
+            },
+            { "name": "heading", "number": 2, "kind": "scalar", "repeated": false }
+          ]
+        }
+      ]
+    },
+    "clean-base": {
+      "status": "complete",
+      "messages": [
+        {
+          "fullName": "index.v1.Entry",
+          "fields": [
+            {
+              "name": "link",
+              "number": 1,
+              "kind": "message",
+              "repeated": false,
+              "messageType": "index.v1.Entry"
+            },
+            { "name": "tags", "number": 2, "kind": "scalar", "repeated": true }
+          ]
+        }
+      ]
+    },
+    "clean-head": {
+      "status": "complete",
+      "messages": [
+        {
+          "fullName": "index.v1.Entry",
+          "fields": [
+            {
+              "name": "link",
+              "number": 1,
+              "kind": "message",
+              "repeated": true,
+              "messageType": "index.v1.Entry"
+            },
+            { "name": "tags", "number": 2, "kind": "scalar", "repeated": true }
+          ]
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "nested-rename",
+      "before": "catalog-base",
+      "after": "catalog-renamed",
+      "paths": [
+        { "rootMessage": "catalog.v1.Node", "path": "parent.parent.detail.title" },
+        { "rootMessage": "archive.v1.Node", "path": "parent.parent.detail.title" },
+        { "rootMessage": "catalog.v1.Node", "path": "detail.title" },
+        { "rootMessage": "archive.v1.Node", "path": "detail.title" }
+      ],
+      "labels": [
+        {
+          "rootMessage": "catalog.v1.Node",
+          "path": "detail.title",
+          "parentMessage": "catalog.v1.Detail",
+          "segment": "title",
+          "segmentIndex": 1,
+          "reason": "missing-field"
+        },
+        {
+          "rootMessage": "catalog.v1.Node",
+          "path": "parent.parent.detail.title",
+          "parentMessage": "catalog.v1.Detail",
+          "segment": "title",
+          "segmentIndex": 3,
+          "reason": "missing-field"
+        }
+      ]
+    },
+    {
+      "id": "repeated-parent",
+      "before": "tree-base",
+      "after": "tree-repeated",
+      "paths": [
+        { "rootMessage": "tree.v1.Node", "path": "parent" },
+        { "rootMessage": "tree.v1.Node", "path": "parent.title" },
+        { "rootMessage": "tree.v1.Node", "path": "parent.parent.title" }
+      ],
+      "labels": [
+        {
+          "rootMessage": "tree.v1.Node",
+          "path": "parent.title",
+          "parentMessage": "tree.v1.Node",
+          "segment": "parent",
+          "segmentIndex": 0,
+          "reason": "repeated-intermediate"
+        },
+        {
+          "rootMessage": "tree.v1.Node",
+          "path": "parent.parent.title",
+          "parentMessage": "tree.v1.Node",
+          "segment": "parent",
+          "segmentIndex": 0,
+          "reason": "repeated-intermediate"
+        }
+      ]
+    },
+    {
+      "id": "repeated-and-renamed",
+      "before": "tree-base",
+      "after": "tree-repeated-renamed",
+      "paths": [{ "rootMessage": "tree.v1.Node", "path": "parent.parent.title" }],
+      "labels": [
+        {
+          "rootMessage": "tree.v1.Node",
+          "path": "parent.parent.title",
+          "parentMessage": "tree.v1.Node",
+          "segment": "parent",
+          "segmentIndex": 0,
+          "reason": "repeated-intermediate"
+        }
+      ]
+    },
+    {
+      "id": "terminal-and-preexisting",
+      "before": "clean-base",
+      "after": "clean-head",
+      "paths": [
+        { "rootMessage": "index.v1.Entry", "path": "link" },
+        { "rootMessage": "index.v1.Entry", "path": "tags" },
+        { "rootMessage": "index.v1.Entry", "path": "tags.value" },
+        { "rootMessage": "index.v1.Entry", "path": "link.unknown" }
+      ],
+      "labels": []
+    },
+    {
+      "id": "repaired-masks",
+      "before": "tree-repeated-renamed",
+      "after": "tree-base",
+      "paths": [
+        { "rootMessage": "tree.v1.Node", "path": "parent.title" },
+        { "rootMessage": "tree.v1.Node", "path": "parent.parent.title" }
+      ],
+      "labels": []
+    },
+    {
+      "id": "updated-masks",
+      "before": "catalog-base",
+      "after": "catalog-renamed",
+      "paths": [
+        { "rootMessage": "catalog.v1.Node", "path": "detail.heading" },
+        { "rootMessage": "catalog.v1.Node", "path": "parent.parent.detail.heading" }
+      ],
+      "labels": []
+    },
+    {
+      "id": "missing-descriptor",
+      "before": "catalog-base",
+      "after": "catalog-missing-detail",
+      "paths": [{ "rootMessage": "catalog.v1.Node", "path": "parent.parent.detail.title" }],
+      "labels": [],
+      "notices": [
+        {
+          "code": "missing-descriptor",
+          "side": "after",
+          "rootMessage": "catalog.v1.Node",
+          "path": "parent.parent.detail.title",
+          "messageFullName": "catalog.v1.Detail",
+          "segment": "title",
+          "segmentIndex": 3,
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    }
+  ]
+}
