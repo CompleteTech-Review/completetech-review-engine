@@ -1,0 +1,9 @@
+# Offline OpenAPI response property names
+
+`compareOpenApiResponsePropertyNames` compares caller decoded OpenAPI 3.1 documents and reports widened allowed property names on retained inline JSON response maps. `complete` covers only this bounded subset and does not establish API compatibility. `inconclusive` returns one fixed diagnostic for unsupported or ambiguous relevant schemas. Invalid, cyclic, non-JSON or oversized input throws `invalid or oversized input`.
+
+The supported map schema has `type: object`, no declared `properties`, and either an inline `propertyNames` object containing only a nonempty finite string `enum`, or no `propertyNames` restriction. `additionalProperties: false` is a closed map and is inconclusive; an omitted or non-false value permits arbitrary keys. References, composition, other property-name constraints and other schema keywords are inconclusive. The value schema does not participate in key comparison, so changing map value types alone produces no diagnostic.
+
+Operations match by exact path and method, responses by exact successful status, and media types case-insensitively by exact canonical spelling. Both `application/json` and `+json` media types are considered. Widening reports only names newly present in the finite enum; removing that enum reports that the previous finite names are now unrestricted. Tightening, enum reordering, added or removed operations, statuses, media types and maps produce no diagnostics. Results are sorted deterministically and inputs are not mutated.
+
+Both documents are bounded to 20,000 visited values, depth 12, 1,000 keys per object or elements per array, and 512 UTF-16 units per string or key. There is no network resolution or external fetching. The caller must supply complete trusted documents, detect duplicate JSON keys discarded during parsing and associate documents with the correct revisions. This helper does not resolve references or claim broad compatibility.
