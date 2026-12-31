@@ -1,0 +1,7 @@
+# i18next context and plural matrix evidence
+
+`checkI18nextContextPluralMatrix` compares caller-resolved tuple-to-key mappings against an independently supplied list of required combinations for each locale. A combination names its locale, namespace, base key, context, and CLDR category. Its exact `resourceKey` comes from the caller. Locale-specific required lists can therefore use different CLDR categories, including an explicit `zero` category, without this checker deriving categories or suffixes.
+
+Coverage is checked for each complete tuple. A category present for one context does not satisfy the same category required for another context. Namespace and locale are part of the identity, and resource keys are opaque strings. A conflicting mapping for a required tuple or a resource key shared by distinct tuples is reported as ambiguous. A required tuple with no supplied resolved mapping is unresolved and inconclusive.
+
+The target inventory is keyed by locale and namespace. A missing key in a complete inventory is `missing-plural-combination`; an absent namespace or missing key in an incomplete inventory is `unknown-plural-combination` and makes the result inconclusive. Duplicate inventories are rejected. Inputs are bounded by counts, string lengths, aggregate characters, and diagnostics. Results are deterministic, versioned, offline structural evidence with a `static_tool` ceiling. The checker does not run i18next, calculate CLDR rules, infer fallback behavior, or establish translation quality or CI execution.
