@@ -1,0 +1,7 @@
+# dbt version default drift evidence
+
+`compareDbtVersionDefaultDrift` compares bounded, caller-decoded node records from base and head. It groups versioned models by the stable `(package_name, name)` identity, reads caller-resolved `latest_version`, and reports an unpinned consumer only when its resolved reference and `depends_on.nodes` edge both agree with the declared target on each side. Findings include the consumer ID and the old and new target unique IDs. Explicitly pinned references are left intact.
+
+The input limit is 5,000 nodes and 20,000 dependency edges per snapshot. IDs, package/model names, versions, duplicate identities, and reference shapes are validated. Missing, conflicting, or unresolved default metadata produces `unknown-version-default`; absent or ambiguous consumer ref metadata produces `incomplete-reference-lineage`; a target not confirmed by the version inventory and dependency edge produces `unverified-resolved-target`. These cases remain unknown and are not attributed as redirects. Output ordering is deterministic and carries validator version `1.0.0` and `model_inferred` evidence.
+
+This is offline structural evidence only. The caller must decode manifests and provide the effective resolved ref records; the helper does not run dbt, evaluate Jinja, parse SQL, establish runtime behavior, or inspect warehouse state. It cannot establish why a manifest changed or whether a consumer's intended contract permits the new default.
