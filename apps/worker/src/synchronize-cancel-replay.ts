@@ -26,6 +26,14 @@ function sameScope(a: SynchronizeObservation, b: SynchronizeObservation): boolea
   return a.tenant === b.tenant && a.repository === b.repository && a.pullRequest === b.pullRequest;
 }
 
+function sameObservation(a: SynchronizeObservation, b: SynchronizeObservation): boolean {
+  return sameScope(a, b) && a.order === b.order && a.head === b.head;
+}
+
+function runKey(run: ModelCallRun): string {
+  return JSON.stringify([run.tenantId, run.repositoryId, run.pullNumber, run.runId, run.headSha]);
+}
+
 function matchesRun(entry: TrustedSynchronizeRun): boolean {
   return (
     entry.run.tenantId === entry.observation.tenant &&
@@ -78,11 +86,23 @@ export function createSynchronizeCancelReplay(input: {
       throw new Error('Invalid released synchronize observation');
     }
 
-    const selected = inventory
+    const normalized = new Map<string, TrustedSynchronizeRun>();
+    for (const entry of inventory) {
+      if (!matchesRun(entry) || !sameScope(entry.observation, observation)) continue;
+      const key = runKey(entry.run);
+      const existing = normalized.get(key);
+      if (existing) {
+        if (!sameObservation(existing.observation, entry.observation)) {
+          throw new Error('Conflicting synchronize order evidence for model call run');
+        }
+        continue;
+      }
+      normalized.set(key, entry);
+    }
+
+    const selected = [...normalized.values()]
       .filter(
         (entry) =>
-          matchesRun(entry) &&
-          sameScope(entry.observation, observation) &&
           entry.observation.order < observation.order &&
           entry.observation.head !== observation.head,
       )
