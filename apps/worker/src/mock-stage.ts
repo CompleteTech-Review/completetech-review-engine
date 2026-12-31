@@ -4,14 +4,17 @@ import type { ReviewInput } from '@ctr/review';
 
 export { executeMockStage, executeObservedMockStage, type MockStageResult } from '@ctr/review';
 
-/** Run controlled stages sequentially under one wall-clock budget. */
+/** Run controlled stages sequentially under one shared timeout budget. */
 export async function executeMockStageSequence(
   input: ReviewInput,
   timeoutMs: number,
   signal: AbortSignal,
   observed: boolean,
 ): Promise<MockStageResult> {
-  const deadline = Date.now() + timeoutMs;
+  const wallDeadline = Date.now() + timeoutMs;
+  const monotonicDeadline = performance.now() + timeoutMs;
+  const remainingMs = (): number =>
+    Math.floor(Math.min(wallDeadline - Date.now(), monotonicDeadline - performance.now()));
   const stages = observed ? [executeMockStage, executeObservedMockStage] : [executeMockStage];
   let result: MockStageResult | undefined;
   const incomplete = (reason: 'cancelled' | 'deadline_exceeded'): MockStageResult => ({
@@ -22,7 +25,7 @@ export async function executeMockStageSequence(
   });
   for (const stage of stages) {
     if (signal.aborted) return incomplete('cancelled');
-    const remaining = deadline - Date.now();
+    const remaining = remainingMs();
     if (remaining < 1) return incomplete('deadline_exceeded');
     result = await stage(input, Math.min(remaining, 10000), signal);
     if (result.executionStatus !== 'completed') return result;
@@ -30,6 +33,6 @@ export async function executeMockStageSequence(
   // A stage may settle after its deadline or after cancellation without honoring
   // the signal; never let that late completion publish a passing result.
   if (signal.aborted) return incomplete('cancelled');
-  if (deadline - Date.now() < 1) return incomplete('deadline_exceeded');
+  if (remainingMs() < 1) return incomplete('deadline_exceeded');
   return result!;
 }
