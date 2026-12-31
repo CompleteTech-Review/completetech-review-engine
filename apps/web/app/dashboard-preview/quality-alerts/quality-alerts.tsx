@@ -318,8 +318,14 @@ function ObservationDetails({ label, point }: { label: string; point: Observatio
   );
 }
 
-function TrendLink({ observation }: { observation: Observation }) {
-  const match = uniqueSeriesObservation(seriesObservations, observation);
+function TrendLink({
+  observation,
+  series,
+}: {
+  observation: Observation;
+  series: readonly Observation[];
+}) {
+  const match = uniqueSeriesObservation(series, observation);
   if (!match) return null;
   return (
     <p>
@@ -332,7 +338,13 @@ function TrendLink({ observation }: { observation: Observation }) {
   );
 }
 
-export function QualityAlerts({ data = qualityAlertsFixture }: { data?: PreviewData }) {
+export function QualityAlerts({
+  data = qualityAlertsFixture,
+  series = seriesObservations,
+}: {
+  data?: PreviewData;
+  series?: readonly Observation[];
+}) {
   const agents = [...new Set(data.alerts.map((alert) => alert.current.agentId))];
   const { resolvedByKey, resolvedList } = resolveFindings(data.alerts, data.findings ?? [], agents);
   return (
@@ -365,7 +377,7 @@ export function QualityAlerts({ data = qualityAlertsFixture }: { data?: PreviewD
                 </p>
                 <ObservationDetails label="Prior snapshot" point={alert.previous} />
                 <ObservationDetails label="Current snapshot" point={alert.current} />
-                <TrendLink observation={alert.current} />
+                <TrendLink observation={alert.current} series={series} />
               </li>
             ))}
           </ul>
