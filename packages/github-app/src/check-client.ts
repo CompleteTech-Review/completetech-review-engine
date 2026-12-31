@@ -684,7 +684,20 @@ export function createCheckRunClientInternal(
         annotations: Object.freeze(annotations),
       });
     },
-    async appendAnnotations(id, output, annotations, signal): Promise<void> {
+    async appendAnnotations(
+      id,
+      output,
+      annotations,
+      signal,
+      expectedCheck?: Readonly<{
+        id: number;
+        headSha: string;
+        name: string;
+        externalId: string;
+        detailsUrl: string;
+        status: 'in_progress';
+      }>,
+    ): Promise<void> {
       if (closed) return fail('closed');
       if (uncertain.has(id)) return fail('uncertain');
       if (appending.has(id) || pendingUpdates.has(id)) return fail('busy');
@@ -737,6 +750,16 @@ export function createCheckRunClientInternal(
         );
         const initial = metadata(initialResponse, undefined, id);
         if (initial.status !== 'in_progress') return fail('request');
+        if (
+          expectedCheck &&
+          (initial.id !== expectedCheck.id ||
+            initial.headSha !== expectedCheck.headSha ||
+            initial.name !== expectedCheck.name ||
+            initial.externalId !== expectedCheck.externalId ||
+            initial.detailsUrl !== expectedCheck.detailsUrl ||
+            initial.status !== expectedCheck.status)
+        )
+          return fail('response');
         let expectedCount = annotationCount(initialResponse);
         if (!Number.isSafeInteger(expectedCount + items.length)) return fail('response');
         for (let offset = 0; offset < items.length; offset += 50) {
