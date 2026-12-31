@@ -1,0 +1,238 @@
+{
+  "version": 1,
+  "scope": "Fictional complete component inventories and synthetic clone reports replayed through detectCloneComponentSpread; no jscpd execution.",
+  "cases": [
+    {
+      "id": "newly-connected-components",
+      "description": "A changed copied block connects independently owned alpha and beta files; an unchanged same-component copy is ignored.",
+      "base": {
+        "pairs": [],
+        "components": [
+          { "path": "src/alpha/a.ts", "component": "alpha" },
+          { "path": "src/alpha/b.ts", "component": "alpha" },
+          { "path": "src/beta/a.ts", "component": "beta" }
+        ]
+      },
+      "head": {
+        "pairs": [
+          {
+            "first": { "path": "src/alpha/a.ts", "start": 10, "end": 20 },
+            "second": { "path": "src/beta/a.ts", "start": 30, "end": 40 }
+          },
+          {
+            "first": { "path": "src/alpha/a.ts", "start": 50, "end": 60 },
+            "second": { "path": "src/alpha/b.ts", "start": 70, "end": 80 }
+          }
+        ],
+        "components": [
+          { "path": "src/alpha/a.ts", "component": "alpha" },
+          { "path": "src/alpha/b.ts", "component": "alpha" },
+          { "path": "src/beta/a.ts", "component": "beta" }
+        ]
+      },
+      "changedFiles": [{ "path": "src/beta/a.ts", "lines": [{ "start": 35, "end": 35 }] }],
+      "expected": [
+        {
+          "components": ["alpha", "beta"],
+          "status": "newly_connected",
+          "affectedFiles": ["src/alpha/a.ts", "src/beta/a.ts"],
+          "basePairCount": 0,
+          "headPairCount": 1,
+          "baseFileCount": 0,
+          "headFileCount": 2
+        }
+      ]
+    },
+    {
+      "id": "existing-pair-expands-with-duplicate-observations",
+      "description": "A second copied block expands an existing component pair; reversed and duplicate observations normalize to two distinct pairs.",
+      "base": {
+        "pairs": [
+          {
+            "first": { "path": "lib/alpha/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "lib/beta/a.ts", "start": 1, "end": 10 }
+          }
+        ],
+        "components": [
+          { "path": "lib/alpha/a.ts", "component": "alpha" },
+          { "path": "lib/beta/a.ts", "component": "beta" },
+          { "path": "lib/beta/b.ts", "component": "beta" }
+        ]
+      },
+      "head": {
+        "pairs": [
+          {
+            "first": { "path": "lib/alpha/a.ts", "start": 1, "end": 10 },
+            "second": { "path": "lib/beta/a.ts", "start": 1, "end": 10 }
+          },
+          {
+            "first": { "path": "lib/beta/b.ts", "start": 20, "end": 30 },
+            "second": { "path": "lib/alpha/a.ts", "start": 20, "end": 30 }
+          },
+          {
+            "first": { "path": "lib/alpha/a.ts", "start": 20, "end": 30 },
+            "second": { "path": "lib/beta/b.ts", "start": 20, "end": 30 }
+          }
+        ],
+        "components": [
+          { "path": "lib/alpha/a.ts", "component": "alpha" },
+          { "path": "lib/beta/a.ts", "component": "beta" },
+          { "path": "lib/beta/b.ts", "component": "beta" }
+        ]
+      },
+      "changedFiles": [{ "path": "lib/beta/b.ts", "lines": [{ "start": 25, "end": 25 }] }],
+      "expected": [
+        {
+          "components": ["alpha", "beta"],
+          "status": "expanded_pair",
+          "affectedFiles": ["lib/alpha/a.ts", "lib/beta/a.ts", "lib/beta/b.ts"],
+          "basePairCount": 1,
+          "headPairCount": 2,
+          "baseFileCount": 2,
+          "headFileCount": 3
+        }
+      ]
+    },
+    {
+      "id": "existing-pair-grows-across-additional-files",
+      "description": "The existing pair gains a clone spanning two additional files in the same independently owned components.",
+      "base": {
+        "pairs": [
+          {
+            "first": { "path": "packages/alpha/core.ts", "start": 5, "end": 15 },
+            "second": { "path": "packages/beta/core.ts", "start": 5, "end": 15 }
+          }
+        ],
+        "components": [
+          { "path": "packages/alpha/core.ts", "component": "alpha" },
+          { "path": "packages/beta/core.ts", "component": "beta" },
+          { "path": "packages/alpha/adapter.ts", "component": "alpha" },
+          { "path": "packages/beta/adapter.ts", "component": "beta" }
+        ]
+      },
+      "head": {
+        "pairs": [
+          {
+            "first": { "path": "packages/alpha/core.ts", "start": 5, "end": 15 },
+            "second": { "path": "packages/beta/core.ts", "start": 5, "end": 15 }
+          },
+          {
+            "first": { "path": "packages/alpha/adapter.ts", "start": 40, "end": 55 },
+            "second": { "path": "packages/beta/adapter.ts", "start": 60, "end": 75 }
+          }
+        ],
+        "components": [
+          { "path": "packages/alpha/core.ts", "component": "alpha" },
+          { "path": "packages/beta/core.ts", "component": "beta" },
+          { "path": "packages/alpha/adapter.ts", "component": "alpha" },
+          { "path": "packages/beta/adapter.ts", "component": "beta" }
+        ]
+      },
+      "changedFiles": [
+        { "path": "packages/alpha/adapter.ts", "lines": [{ "start": 48, "end": 49 }] }
+      ],
+      "expected": [
+        {
+          "components": ["alpha", "beta"],
+          "status": "expanded_pair",
+          "affectedFiles": [
+            "packages/alpha/adapter.ts",
+            "packages/alpha/core.ts",
+            "packages/beta/adapter.ts",
+            "packages/beta/core.ts"
+          ],
+          "basePairCount": 1,
+          "headPairCount": 2,
+          "baseFileCount": 2,
+          "headFileCount": 4
+        }
+      ]
+    },
+    {
+      "id": "unchanged-within-component-duplication",
+      "description": "Unchanged duplicate blocks owned by one component do not produce a cross-component detection.",
+      "base": {
+        "pairs": [
+          {
+            "first": { "path": "service/a.ts", "start": 1, "end": 9 },
+            "second": { "path": "service/b.ts", "start": 2, "end": 10 }
+          }
+        ],
+        "components": [
+          { "path": "service/a.ts", "component": "service" },
+          { "path": "service/b.ts", "component": "service" }
+        ]
+      },
+      "head": {
+        "pairs": [
+          {
+            "first": { "path": "service/a.ts", "start": 1, "end": 9 },
+            "second": { "path": "service/b.ts", "start": 2, "end": 10 }
+          }
+        ],
+        "components": [
+          { "path": "service/a.ts", "component": "service" },
+          { "path": "service/b.ts", "component": "service" }
+        ]
+      },
+      "changedFiles": [{ "path": "service/a.ts", "lines": [{ "start": 4, "end": 4 }] }],
+      "expected": []
+    },
+    {
+      "id": "changed-lines-outside-copied-region",
+      "description": "A cross-component duplicate remains unreported when changed head lines fall outside both copied blocks.",
+      "base": {
+        "pairs": [],
+        "components": [
+          { "path": "app/a.ts", "component": "app" },
+          { "path": "shared/b.ts", "component": "shared" }
+        ]
+      },
+      "head": {
+        "pairs": [
+          {
+            "first": { "path": "app/a.ts", "start": 10, "end": 20 },
+            "second": { "path": "shared/b.ts", "start": 30, "end": 40 }
+          }
+        ],
+        "components": [
+          { "path": "app/a.ts", "component": "app" },
+          { "path": "shared/b.ts", "component": "shared" }
+        ]
+      },
+      "changedFiles": [{ "path": "app/a.ts", "lines": [{ "start": 100, "end": 105 }] }],
+      "expected": []
+    },
+    {
+      "id": "corrected-head-removes-cross-component-copy",
+      "description": "A corrected head no longer contains the formerly cross-component clone, so no spread is detected.",
+      "base": {
+        "pairs": [
+          {
+            "first": { "path": "web/view.ts", "start": 10, "end": 20 },
+            "second": { "path": "api/view.ts", "start": 10, "end": 20 }
+          }
+        ],
+        "components": [
+          { "path": "web/view.ts", "component": "web" },
+          { "path": "api/view.ts", "component": "api" }
+        ]
+      },
+      "head": {
+        "pairs": [],
+        "components": [
+          { "path": "web/view.ts", "component": "web" },
+          { "path": "api/view.ts", "component": "api" }
+        ]
+      },
+      "changedFiles": [{ "path": "api/view.ts", "lines": [{ "start": 10, "end": 20 }] }],
+      "expected": []
+    },
+    {
+      "id": "incomplete-head-report-unavailable",
+      "description": "An incomplete clone report cannot be scored by this detector.",
+      "unavailable": "head clone report is incomplete; detector requires complete trusted snapshots",
+      "expected": []
+    }
+  ]
+}
