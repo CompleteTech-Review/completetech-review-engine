@@ -269,11 +269,41 @@ function checkPublication(result: MockReviewResult, publication: DryRunPayload):
 
 function checkNoiseBudget(result: MockReviewResult, publication: DryRunPayload): void {
   const policy = result.policy.values;
+  const resultAssessment = result.instructionAssessment;
+  const publicationAssessment = publication.instructionAssessment;
+  if ((resultAssessment === undefined) !== (publicationAssessment === undefined)) invalid();
   const excluded = new Set<string>();
-  for (const assessment of [result.instructionAssessment, publication.instructionAssessment]) {
-    if (assessment === undefined) continue;
-    if (assessment.headSha !== result.headSha || !Array.isArray(assessment.findingIds)) invalid();
-    for (const id of assessment.findingIds) excluded.add(id);
+  if (resultAssessment !== undefined && publicationAssessment !== undefined) {
+    const assessment = resultAssessment;
+    if (
+      assessment.producer !== 'custom-instruction-assessment' ||
+      assessment.sourceKind !== 'mock_input' ||
+      assessment.file !== 'custom-instructions' ||
+      assessment.version !== 'ctr-custom-instruction/v1' ||
+      assessment.headSha !== result.headSha ||
+      !Array.isArray(assessment.findingIds) ||
+      publicationAssessment.producer !== assessment.producer ||
+      publicationAssessment.sourceKind !== assessment.sourceKind ||
+      publicationAssessment.file !== assessment.file ||
+      publicationAssessment.version !== assessment.version ||
+      publicationAssessment.headSha !== assessment.headSha ||
+      !Array.isArray(publicationAssessment.findingIds) ||
+      assessment.findingIds.length !== publicationAssessment.findingIds.length ||
+      assessment.findingIds.some((id, index) => id !== publicationAssessment.findingIds[index])
+    )
+      invalid();
+
+    const occurrences = new Map<string, number>();
+    for (const finding of result.findings) {
+      occurrences.set(finding.id, (occurrences.get(finding.id) ?? 0) + 1);
+    }
+    const assessed = new Map<string, number>();
+    for (const id of assessment.findingIds) {
+      const count = (assessed.get(id) ?? 0) + 1;
+      if (count > (occurrences.get(id) ?? 0)) invalid();
+      assessed.set(id, count);
+      excluded.add(id);
+    }
   }
 
   const { total, inline, summaryOnly } = publication.summary.findings;
