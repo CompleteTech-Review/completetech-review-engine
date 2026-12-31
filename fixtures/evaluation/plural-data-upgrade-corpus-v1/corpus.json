@@ -1,0 +1,440 @@
+{
+  "corpusId": "plural-data-upgrade-corpus-v1",
+  "validatorVersion": "1.0.0",
+  "previousCldrData": {
+    "version": "fiction-1",
+    "locales": {
+      "qaa-ZZ": { "cardinal": ["one", "other"], "ordinal": ["other"] },
+      "qab-ZZ": { "cardinal": ["one", "few", "other"], "ordinal": ["two", "other"] },
+      "qac-ZZ": { "cardinal": ["one", "other"], "ordinal": ["one", "other"] },
+      "qad-ZZ": { "cardinal": ["one", "other"], "ordinal": ["other"] }
+    }
+  },
+  "nextCldrData": {
+    "version": "fiction-2",
+    "locales": {
+      "qaa-ZZ": { "cardinal": ["other", "zero", "one"], "ordinal": ["two", "other"] },
+      "qab-ZZ": { "cardinal": ["other", "one", "few"], "ordinal": ["other", "two"] },
+      "qac-ZZ": { "cardinal": ["many", "other", "few", "one"], "ordinal": ["other", "one", "two"] },
+      "qad": { "cardinal": ["zero", "one", "other"], "ordinal": ["two", "other"] }
+    }
+  },
+  "cases": [
+    {
+      "id": "nested-cardinal-gap",
+      "input": {
+        "targetLocale": "qaa-ZZ",
+        "target": [
+          {
+            "id": "draw.count",
+            "location": { "file": "messages/draw.json", "line": 6, "column": 5 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "view",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "team",
+                    "arguments": [
+                      {
+                        "name": "tickets",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "=0", "arguments": [] },
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "tickets",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "zero", "arguments": [] },
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "addedCategories": { "cardinal": ["zero"], "ordinal": ["two"] },
+        "diagnostics": [
+          {
+            "code": "newly-applicable-category-fallback",
+            "messageId": "draw.count",
+            "location": { "file": "messages/draw.json", "line": 6, "column": 5 },
+            "argument": "tickets",
+            "argumentKind": "plural",
+            "category": "zero",
+            "path": ["view", "team", "tickets"],
+            "reason": "relies-on-other"
+          }
+        ]
+      }
+    },
+    {
+      "id": "nested-ordinal-gap",
+      "input": {
+        "targetLocale": "qaa-ZZ",
+        "target": [
+          {
+            "id": "draw.place",
+            "location": { "file": "messages/draw.json", "line": 12, "column": 5 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "view",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "team",
+                    "arguments": [
+                      {
+                        "name": "tickets",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "zero", "arguments": [] },
+                          {
+                            "selector": "one",
+                            "arguments": [
+                              {
+                                "name": "rank",
+                                "kind": "selectordinal",
+                                "branches": [
+                                  { "selector": "=2", "arguments": [] },
+                                  { "selector": "other", "arguments": [] }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "selector": "other",
+                            "arguments": [
+                              {
+                                "name": "rank",
+                                "kind": "selectordinal",
+                                "branches": [
+                                  { "selector": "two", "arguments": [] },
+                                  { "selector": "other", "arguments": [] }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "addedCategories": { "cardinal": ["zero"], "ordinal": ["two"] },
+        "diagnostics": [
+          {
+            "code": "newly-applicable-category-fallback",
+            "messageId": "draw.place",
+            "location": { "file": "messages/draw.json", "line": 12, "column": 5 },
+            "argument": "rank",
+            "argumentKind": "selectordinal",
+            "category": "two",
+            "path": ["view", "team", "tickets", "one", "rank"],
+            "reason": "relies-on-other"
+          }
+        ]
+      }
+    },
+    {
+      "id": "translated-branches",
+      "input": {
+        "targetLocale": "qaa-ZZ",
+        "target": [
+          {
+            "id": "draw.place",
+            "location": { "file": "messages/draw.json", "line": 12, "column": 5 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "view",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "team",
+                    "arguments": [
+                      {
+                        "name": "tickets",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "zero", "arguments": [] },
+                          {
+                            "selector": "one",
+                            "arguments": [
+                              {
+                                "name": "rank",
+                                "kind": "selectordinal",
+                                "branches": [
+                                  { "selector": "=2", "arguments": [] },
+                                  { "selector": "two", "arguments": [] },
+                                  { "selector": "other", "arguments": [] }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "selector": "other",
+                            "arguments": [
+                              {
+                                "name": "rank",
+                                "kind": "selectordinal",
+                                "branches": [
+                                  { "selector": "two", "arguments": [] },
+                                  { "selector": "other", "arguments": [] }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "addedCategories": { "cardinal": ["zero"], "ordinal": ["two"] },
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "partial-coverage",
+      "input": {
+        "targetLocale": "qac-ZZ",
+        "target": [
+          {
+            "id": "draw.results",
+            "location": { "file": "messages/draw.json", "line": 17, "column": 5 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "tickets",
+                "kind": "plural",
+                "branches": [
+                  { "selector": "one", "arguments": [] },
+                  { "selector": "few", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              },
+              {
+                "name": "rank",
+                "kind": "selectordinal",
+                "branches": [
+                  { "selector": "one", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "addedCategories": { "cardinal": ["few", "many"], "ordinal": ["two"] },
+        "diagnostics": [
+          {
+            "code": "newly-applicable-category-fallback",
+            "messageId": "draw.results",
+            "location": { "file": "messages/draw.json", "line": 17, "column": 5 },
+            "argument": "tickets",
+            "argumentKind": "plural",
+            "category": "many",
+            "path": ["tickets"],
+            "reason": "relies-on-other"
+          },
+          {
+            "code": "newly-applicable-category-fallback",
+            "messageId": "draw.results",
+            "location": { "file": "messages/draw.json", "line": 17, "column": 5 },
+            "argument": "rank",
+            "argumentKind": "selectordinal",
+            "category": "two",
+            "path": ["rank"],
+            "reason": "relies-on-other"
+          }
+        ]
+      }
+    },
+    {
+      "id": "repeated-cardinal",
+      "input": {
+        "targetLocale": "qaa-ZZ",
+        "target": [
+          {
+            "id": "draw.summary",
+            "location": { "file": "messages/draw.json", "line": 21, "column": 5 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "tickets",
+                "kind": "plural",
+                "branches": [
+                  { "selector": "one", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              },
+              {
+                "name": "tickets",
+                "kind": "plural",
+                "branches": [
+                  { "selector": "one", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "addedCategories": { "cardinal": ["zero"], "ordinal": ["two"] },
+        "diagnostics": [
+          {
+            "code": "newly-applicable-category-fallback",
+            "messageId": "draw.summary",
+            "location": { "file": "messages/draw.json", "line": 21, "column": 5 },
+            "argument": "tickets",
+            "argumentKind": "plural",
+            "category": "zero",
+            "path": ["tickets"],
+            "reason": "relies-on-other"
+          },
+          {
+            "code": "newly-applicable-category-fallback",
+            "messageId": "draw.summary",
+            "location": { "file": "messages/draw.json", "line": 21, "column": 5 },
+            "argument": "tickets",
+            "argumentKind": "plural",
+            "category": "zero",
+            "path": ["tickets"],
+            "reason": "relies-on-other"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unchanged-sets",
+      "input": {
+        "targetLocale": "qab-ZZ",
+        "target": [
+          {
+            "id": "draw.results",
+            "location": { "file": "messages/draw.json", "line": 17, "column": 5 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "tickets",
+                "kind": "plural",
+                "branches": [
+                  { "selector": "one", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              },
+              {
+                "name": "rank",
+                "kind": "selectordinal",
+                "branches": [{ "selector": "other", "arguments": [] }]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "addedCategories": { "cardinal": [], "ordinal": [] },
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "missing-locale",
+      "input": {
+        "targetLocale": "qad-ZZ",
+        "target": [
+          {
+            "id": "draw.results",
+            "location": { "file": "messages/draw.json", "line": 17, "column": 5 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "tickets",
+                "kind": "plural",
+                "branches": [
+                  { "selector": "one", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              },
+              {
+                "name": "rank",
+                "kind": "selectordinal",
+                "branches": [{ "selector": "other", "arguments": [] }]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "addedCategories": { "cardinal": [], "ordinal": [] },
+        "diagnostics": [
+          { "code": "missing-locale-data", "reason": "target-locale-missing-in-next-cldr-data" }
+        ]
+      }
+    },
+    {
+      "id": "unsupported-syntax",
+      "input": {
+        "targetLocale": "qaa-ZZ",
+        "target": [
+          {
+            "id": "draw.banner",
+            "location": { "file": "messages/draw.json", "line": 27, "column": 5 },
+            "status": "unsupported",
+            "reason": "custom-tag"
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "addedCategories": { "cardinal": ["zero"], "ordinal": ["two"] },
+        "diagnostics": [
+          {
+            "code": "unsupported-syntax",
+            "messageId": "draw.banner",
+            "location": { "file": "messages/draw.json", "line": 27, "column": 5 },
+            "reason": "custom-tag"
+          }
+        ]
+      }
+    }
+  ]
+}
