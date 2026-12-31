@@ -78,19 +78,6 @@ export async function decideRecordedFallbackSubstitution(
   input: RecordedFallbackInput,
   port: FallbackReceiptPort,
 ): Promise<RecordedFallbackResult> {
-  if (
-    !input ||
-    !UUID.test(input.tenantId) ||
-    !validIdentity(input.runId) ||
-    !validIdentity(input.stage) ||
-    !validIdentity(input.decisionId) ||
-    !input.listReference ||
-    !UUID.test(input.listReference.id) ||
-    !Number.isSafeInteger(input.listReference.version) ||
-    input.listReference.version < 1
-  )
-    return { outcome: 'incomplete', reason: 'invalid_input' };
-
   // Snapshot every caller-owned value before the first await so an in-flight
   // decision cannot be retargeted or have its eligibility policy changed.
   let tenantId: string;
@@ -103,11 +90,16 @@ export async function decideRecordedFallbackSubstitution(
   let blockedModels: FallbackSubstitutionConstraints['blockedModels'];
   let otherReviewerFingerprints: readonly string[];
   try {
+    if (!input) return { outcome: 'incomplete', reason: 'invalid_input' };
     tenantId = input.tenantId;
     runId = input.runId;
     stage = input.stage;
     decisionId = input.decisionId;
-    listReference = Object.freeze({ ...input.listReference });
+    const suppliedListReference = input.listReference;
+    if (!suppliedListReference) return { outcome: 'incomplete', reason: 'invalid_input' };
+    const listId = suppliedListReference.id;
+    const listVersion = suppliedListReference.version;
+    listReference = Object.freeze({ id: listId, version: listVersion });
     snapshot = Object.freeze(
       structuredClone(input.snapshot).map((item) =>
         Object.freeze({ ...item, reference: snapshotModelReference(item.reference) }),
@@ -119,6 +111,16 @@ export async function decideRecordedFallbackSubstitution(
   } catch {
     return { outcome: 'incomplete', reason: 'invalid_input' };
   }
+  if (
+    !UUID.test(tenantId) ||
+    !validIdentity(runId) ||
+    !validIdentity(stage) ||
+    !validIdentity(decisionId) ||
+    !UUID.test(listReference.id) ||
+    !Number.isSafeInteger(listReference.version) ||
+    listReference.version < 1
+  )
+    return { outcome: 'incomplete', reason: 'invalid_input' };
 
   let list: VersionedFallbackList | null;
   try {
