@@ -17,6 +17,16 @@ export type ShipReadyRuleRevalidationReaders = Readonly<{
   readChecks(headSha: string): Promise<CheckInventory>;
 }>;
 
+export type ShipReadyCheckInventorySnapshot = Readonly<
+  { complete: true; value: CheckInventory } | { complete: false }
+>;
+
+export type ShipReadyCheckCoverageRevalidationReaders = Readonly<
+  Omit<ShipReadyRuleRevalidationReaders, 'readChecks'> & {
+    readChecks(headSha: string): Promise<ShipReadyCheckInventorySnapshot>;
+  }
+>;
+
 type Requirement = BaseBranchRulesProjection['requirements'][number];
 
 function unknownAssessment(): ReturnType<typeof assessRequiredChecks> {
@@ -120,9 +130,9 @@ async function observe<T>(read: () => Promise<T>): Promise<T | undefined> {
  * and the complete base-branch requirement snapshot stay unchanged across the
  * check inventory read.
  */
-export async function assessRequiredChecksWithRuleRevalidation(
+async function assessWithRuleRevalidation(
   input: ShipReadyCheckBinding,
-  readers: ShipReadyRuleRevalidationReaders,
+  readers: ShipReadyCheckCoverageRevalidationReaders,
 ) {
   let binding: ShipReadyCheckBinding;
   try {
@@ -171,5 +181,24 @@ export async function assessRequiredChecksWithRuleRevalidation(
     return unknownAssessment();
   }
 
-  return assessRequiredChecks(binding, beforeRules, { complete: true, value: checksSnapshot });
+  return assessRequiredChecks(binding, beforeRules, checksSnapshot);
+}
+
+/** Preserve the legacy complete-inventory reader contract. */
+export async function assessRequiredChecksWithRuleRevalidation(
+  input: ShipReadyCheckBinding,
+  readers: ShipReadyRuleRevalidationReaders,
+) {
+  return assessWithRuleRevalidation(input, {
+    ...readers,
+    readChecks: async (headSha) => ({ complete: true, value: await readers.readChecks(headSha) }),
+  });
+}
+
+/** Revalidate rules and the binding while preserving explicit check coverage completeness. */
+export async function assessRequiredChecksWithCheckCoverageRevalidation(
+  input: ShipReadyCheckBinding,
+  readers: ShipReadyCheckCoverageRevalidationReaders,
+) {
+  return assessWithRuleRevalidation(input, readers);
 }
