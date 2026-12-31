@@ -1,11 +1,12 @@
 import Link from 'next/link';
+import { findExampleRequirement, exampleRegisterSessions } from '../planning/example-register';
 
 type Question = {
   number: number;
   owner: string;
   prompt: string;
   answer?: string;
-  requirement?: { text: string; version: string };
+  requirement?: { key: string; version: string };
 };
 
 type ExampleSession = {
@@ -28,7 +29,7 @@ const sessions: readonly ExampleSession[] = [
             owner: 'DocSmith',
             prompt: 'How should the team find entries?',
             answer: 'Search the catalog by name.',
-            requirement: { text: 'Keep a searchable catalog', version: '1' },
+            requirement: { key: 'REQ-01', version: '1' },
           },
         ],
       },
@@ -41,7 +42,7 @@ const sessions: readonly ExampleSession[] = [
             owner: 'DataSteward',
             prompt: 'What should happen when entries change?',
             answer: 'Keep a record of catalog changes.',
-            requirement: { text: 'Track catalog changes', version: '2' },
+            requirement: { key: 'REQ-02', version: '2' },
           },
         ],
       },
@@ -60,7 +61,7 @@ const sessions: readonly ExampleSession[] = [
             owner: 'DocSmith',
             prompt: 'How should the team find entries?',
             answer: 'Find entries by category; treat <script>example</script> as text.',
-            requirement: { text: 'Keep a searchable catalog', version: '1' },
+            requirement: { key: 'REQ-01', version: '1' },
           },
         ],
       },
@@ -79,7 +80,7 @@ const sessions: readonly ExampleSession[] = [
             owner: 'DocSmith',
             prompt: 'How should the team find entries?',
             answer: 'Search the catalog by name.',
-            requirement: { text: 'Keep a searchable catalog', version: '1' },
+            requirement: { key: 'REQ-01', version: '1' },
           },
           { number: 2, owner: 'DocSmith', prompt: 'Who will maintain the entries?' },
         ],
@@ -103,7 +104,7 @@ export default async function InterviewPage({
       <p>Example data only. This preview does not connect to GitHub or represent your access.</p>
       <nav aria-label="Example interview sessions">
         <ul>
-          {sessions.map((item) => (
+          {exampleRegisterSessions.map((item) => (
             <li key={item.id}>
               <Link
                 href={`/dashboard-preview/interview?session=${item.id}`}
@@ -126,29 +127,41 @@ export default async function InterviewPage({
               <p>
                 <strong>Specialist engagement:</strong> {round.engagement}
               </p>
-              {round.questions.map((question) => (
-                <article key={question.number}>
-                  <h4>
-                    Question {question.number}: {question.prompt}
-                  </h4>
-                  <p>Question owner: {question.owner}</p>
-                  <p>Answer: {question.answer ?? 'No answer recorded'}</p>
-                  <p>
-                    {question.requirement ? (
-                      <>
-                        Draft requirement:{' '}
-                        <Link
-                          href={`/dashboard-preview/planning?session=${session.id}&version=${question.requirement.version}`}
-                        >
-                          {question.requirement.text} (version {question.requirement.version})
-                        </Link>
-                      </>
-                    ) : (
-                      'No draft requirement linked'
-                    )}
-                  </p>
-                </article>
-              ))}
+              {round.questions.map((question) => {
+                const requirement = question.requirement
+                  ? findExampleRequirement(
+                      session.id,
+                      question.requirement.version,
+                      question.requirement.key,
+                    )
+                  : undefined;
+                return (
+                  <article key={question.number}>
+                    <h4>
+                      Question {question.number}: {question.prompt}
+                    </h4>
+                    <p>Question owner: {question.owner}</p>
+                    <p>Answer: {question.answer ?? 'No answer recorded'}</p>
+                    <p>
+                      {question.requirement && requirement ? (
+                        <>
+                          Draft requirement:{' '}
+                          <Link
+                            href={`/dashboard-preview/planning?session=${session.id}&version=${question.requirement.version}&requirement=${question.requirement.key}#${question.requirement.key}`}
+                          >
+                            {requirement.key}: {requirement.text} (version{' '}
+                            {question.requirement.version})
+                          </Link>
+                        </>
+                      ) : question.requirement ? (
+                        'Linked draft requirement is unavailable'
+                      ) : (
+                        'No draft requirement linked'
+                      )}
+                    </p>
+                  </article>
+                );
+              })}
             </section>
           ))}
         </>
