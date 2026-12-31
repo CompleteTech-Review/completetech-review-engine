@@ -1,0 +1,9 @@
+# dbt incremental key nullability
+
+This internal comparison identifies retained dbt incremental models whose effective `unique_key` is unchanged while a key column loses a declared not-null constraint, a direct enabled `not_null` test, or both. Findings are reported by package-qualified dbt `unique_id` and by key component. Composite key order does not affect matching. A protection that remains is not reported as lost.
+
+The caller supplies base and head inventories after resolving dbt configuration. Each model's `materialization` and `unique_key` must represent its effective configuration. `columns` must list every model column and whether the project declares a not-null constraint. `tests` must list direct tests with resolved enabled state, test type, and associated column. A missing array means the inventory is unknown; an empty array means it is complete and contains no entries. The top-level `complete` flag describes model inventory completeness.
+
+The comparison considers only matching package-qualified model IDs that remain incremental and retain the same set of simple column names in `unique_key`. Reordering composite keys is accepted. Expression keys, changed keys, absent key metadata, and missing column or test inventories are diagnostic and do not produce findings for the unresolved comparison. Disabled tests do not provide protection. Tests are associated only through caller-supplied direct-test metadata; indirect tests and tests whose column cannot be resolved are outside this input contract.
+
+Evidence is always `model_inferred`: the comparison reads normalized metadata and does not invoke dbt, execute tests, inspect model SQL, query data, or establish that duplicate or null rows exist. Correctness depends on the caller providing complete, accurate inventories and effective configuration for both revisions.
