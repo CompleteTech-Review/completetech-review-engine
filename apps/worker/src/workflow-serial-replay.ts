@@ -118,16 +118,22 @@ export async function runWorkflowSerialReplay(
 ): Promise<WorkflowSerialReplayResult> {
   const { selection, runId, contentDigest, event, copyOutput, store, router, handlers, finish } =
     input;
+  const tenantId = selection.tenantId;
+  const versionId = selection.versionId;
+  const templateKey = selection.templateKey;
+  const expectedDigest = selection.expectedDigest;
+  const eventType = event?.type;
+  const eventAdmitted = event?.admitted;
   if (typeof runId !== 'string' || runId.length === 0 || runId.trim() !== runId) {
     throw new Error('Invalid run id');
   }
   if (
-    typeof selection.tenantId !== 'string' ||
-    selection.tenantId.length === 0 ||
-    selection.tenantId.trim() !== selection.tenantId ||
-    typeof selection.versionId !== 'string' ||
-    selection.versionId.length === 0 ||
-    selection.versionId.trim() !== selection.versionId
+    typeof tenantId !== 'string' ||
+    tenantId.length === 0 ||
+    tenantId.trim() !== tenantId ||
+    typeof versionId !== 'string' ||
+    versionId.length === 0 ||
+    versionId.trim() !== versionId
   ) {
     throw new Error('Invalid pinned workflow selection');
   }
@@ -135,23 +141,33 @@ export async function runWorkflowSerialReplay(
     throw new Error('Invalid content digest');
   }
   const graph = WorkflowDocumentSchema.parse(input.document);
-  if (selection.templateKey !== graph.key || selection.expectedDigest !== contentDigest) {
+  if (templateKey !== graph.key || expectedDigest !== contentDigest) {
     throw new Error('Pinned workflow selection mismatch');
   }
-  if (event?.type !== 'pull_request' || event.admitted !== true) {
+  if (eventType !== 'pull_request' || eventAdmitted !== true) {
     throw new Error('Admitted pull request event required');
   }
+  const pinnedSelection: PinnedWorkflowSelection = Object.freeze({
+    tenantId,
+    versionId,
+    templateKey,
+    expectedDigest,
+  });
+  const admittedEvent: { type: 'pull_request'; admitted: true } = Object.freeze({
+    type: eventType,
+    admitted: eventAdmitted,
+  });
   const stepLimit = input.maxSteps ?? graph.nodes.length;
   if (!Number.isInteger(stepLimit) || stepLimit < 0 || stepLimit > graph.nodes.length) {
     throw new Error('maxSteps must be an integer between 0 and the graph node count');
   }
 
   let snapshot = await store.readSnapshot({
-    tenantId: selection.tenantId,
+    tenantId,
     runId,
-    versionId: selection.versionId,
+    versionId,
   });
-  assertSnapshotBinding(snapshot, selection, runId, graph, contentDigest);
+  assertSnapshotBinding(snapshot, pinnedSelection, runId, graph, contentDigest);
   let replay = replayWorkflowGraph(graph, contentDigest, snapshot.ledger.ledger);
 
   const dispatchedNodeIds: string[] = [];
@@ -180,7 +196,7 @@ export async function runWorkflowSerialReplay(
       contentDigest,
       ledger: snapshot.ledger.ledger,
       nodeId,
-      event,
+      event: admittedEvent,
       outputs: snapshot.outputs.values,
       copyOutput,
       ...(router !== undefined ? { router } : {}),
@@ -196,11 +212,11 @@ export async function runWorkflowSerialReplay(
 
     if (dispatchResult.kind === 'already_completed') {
       const authoritativeSnapshot = await store.readSnapshot({
-        tenantId: selection.tenantId,
+        tenantId,
         runId,
-        versionId: selection.versionId,
+        versionId,
       });
-      assertSnapshotBinding(authoritativeSnapshot, selection, runId, graph, contentDigest);
+      assertSnapshotBinding(authoritativeSnapshot, pinnedSelection, runId, graph, contentDigest);
       const authoritativeReplay = replayWorkflowGraph(
         graph,
         contentDigest,
@@ -222,7 +238,7 @@ export async function runWorkflowSerialReplay(
     }
 
     const commitResult = await commitWorkflowNodeCompletion({
-      selection,
+      selection: pinnedSelection,
       runId,
       document: graph,
       contentDigest,
@@ -237,15 +253,15 @@ export async function runWorkflowSerialReplay(
     if (commitResult.kind === 'committed') {
       snapshot = {
         ledger: {
-          tenantId: selection.tenantId,
+          tenantId,
           runId,
-          versionId: selection.versionId,
+          versionId,
           ledger: commitResult.ledger,
         },
         outputs: {
-          tenantId: selection.tenantId,
+          tenantId,
           runId,
-          versionId: selection.versionId,
+          versionId,
           values: commitResult.outputs,
         },
       };
@@ -255,11 +271,11 @@ export async function runWorkflowSerialReplay(
 
     if (commitResult.kind === 'conflict' || commitResult.kind === 'acknowledgement_unknown') {
       const authoritativeSnapshot = await store.readSnapshot({
-        tenantId: selection.tenantId,
+        tenantId,
         runId,
-        versionId: selection.versionId,
+        versionId,
       });
-      assertSnapshotBinding(authoritativeSnapshot, selection, runId, graph, contentDigest);
+      assertSnapshotBinding(authoritativeSnapshot, pinnedSelection, runId, graph, contentDigest);
       const authoritativeReplay = replayWorkflowGraph(
         graph,
         contentDigest,
