@@ -1,0 +1,301 @@
+{
+  "version": 1,
+  "requirements": [
+    { "unique_id": "snapshot.alpha.customers" },
+    { "unique_id": "snapshot.beta.customers" }
+  ],
+  "alpha": [
+    {
+      "id": "seeded-current-only",
+      "observations": [
+        {
+          "unique_id": "snapshot.alpha.customers",
+          "path": "delete/alpha.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": false,
+          "source": { "file": "inventory.yml", "line": 2 }
+        }
+      ],
+      "expected": {
+        "unique_id": "snapshot.alpha.customers",
+        "complete": "current-only",
+        "incomplete": "unknown-evidence",
+        "paths": ["delete/alpha.yml"],
+        "sources": [{ "file": "inventory.yml", "line": 2 }]
+      }
+    },
+    {
+      "id": "clean",
+      "observations": [
+        {
+          "unique_id": "snapshot.alpha.customers",
+          "path": "delete/alpha.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": true,
+          "source": { "file": "inventory.yml", "line": 2 }
+        }
+      ],
+      "expected": {
+        "unique_id": "snapshot.alpha.customers",
+        "complete": "covered",
+        "incomplete": "unknown-evidence",
+        "paths": ["delete/alpha.yml"],
+        "sources": [{ "file": "inventory.yml", "line": 2 }]
+      }
+    },
+    {
+      "id": "seeded-absent",
+      "observations": [],
+      "expected": {
+        "unique_id": "snapshot.alpha.customers",
+        "complete": "missing-path",
+        "incomplete": "unknown-evidence",
+        "paths": [],
+        "sources": []
+      }
+    },
+    {
+      "id": "seeded-no-current",
+      "observations": [
+        {
+          "unique_id": "snapshot.alpha.customers",
+          "path": "delete/alpha.yml",
+          "currentRowsCovered": false,
+          "historicalRowsCovered": true,
+          "source": { "file": "inventory.yml", "line": 2 }
+        }
+      ],
+      "expected": {
+        "unique_id": "snapshot.alpha.customers",
+        "complete": "no-current-coverage",
+        "incomplete": "unknown-evidence",
+        "paths": ["delete/alpha.yml"],
+        "sources": [{ "file": "inventory.yml", "line": 2 }]
+      }
+    },
+    {
+      "id": "unknown-history",
+      "observations": [
+        {
+          "unique_id": "snapshot.alpha.customers",
+          "path": "delete/alpha.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": null,
+          "source": { "file": "inventory.yml", "line": 2 }
+        }
+      ],
+      "expected": {
+        "unique_id": "snapshot.alpha.customers",
+        "complete": "unknown-history",
+        "incomplete": "unknown-evidence",
+        "paths": ["delete/alpha.yml"],
+        "sources": [{ "file": "inventory.yml", "line": 2 }]
+      }
+    },
+    {
+      "id": "clean-duplicate",
+      "observations": [
+        {
+          "unique_id": "snapshot.alpha.customers",
+          "path": "delete/alpha.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": true,
+          "source": { "file": "inventory.yml", "line": 12 }
+        },
+        {
+          "unique_id": "snapshot.alpha.customers",
+          "path": "delete/alpha.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": true,
+          "source": { "file": "inventory.yml", "line": 2 }
+        }
+      ],
+      "expected": {
+        "unique_id": "snapshot.alpha.customers",
+        "complete": "covered",
+        "incomplete": "unknown-evidence",
+        "paths": ["delete/alpha.yml"],
+        "sources": [
+          { "file": "inventory.yml", "line": 2 },
+          { "file": "inventory.yml", "line": 12 }
+        ]
+      }
+    },
+    {
+      "id": "conflict",
+      "observations": [
+        {
+          "unique_id": "snapshot.alpha.customers",
+          "path": "delete/alpha.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": true,
+          "source": { "file": "inventory.yml", "line": 2 }
+        },
+        {
+          "unique_id": "snapshot.alpha.customers",
+          "path": "delete/alpha.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": false,
+          "source": { "file": "audit.yml", "line": 21 }
+        }
+      ],
+      "expected": {
+        "unique_id": "snapshot.alpha.customers",
+        "complete": "conflicting-records",
+        "incomplete": "conflicting-records",
+        "paths": ["delete/alpha.yml"],
+        "sources": [
+          { "file": "audit.yml", "line": 21 },
+          { "file": "inventory.yml", "line": 2 }
+        ]
+      }
+    }
+  ],
+  "beta": [
+    {
+      "id": "seeded-current-only",
+      "observations": [
+        {
+          "unique_id": "snapshot.beta.customers",
+          "path": "delete/beta.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": false,
+          "source": { "file": "inventory.yml", "line": 5 }
+        }
+      ],
+      "expected": {
+        "unique_id": "snapshot.beta.customers",
+        "complete": "current-only",
+        "incomplete": "unknown-evidence",
+        "paths": ["delete/beta.yml"],
+        "sources": [{ "file": "inventory.yml", "line": 5 }]
+      }
+    },
+    {
+      "id": "clean",
+      "observations": [
+        {
+          "unique_id": "snapshot.beta.customers",
+          "path": "delete/beta.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": true,
+          "source": { "file": "inventory.yml", "line": 5 }
+        }
+      ],
+      "expected": {
+        "unique_id": "snapshot.beta.customers",
+        "complete": "covered",
+        "incomplete": "unknown-evidence",
+        "paths": ["delete/beta.yml"],
+        "sources": [{ "file": "inventory.yml", "line": 5 }]
+      }
+    },
+    {
+      "id": "seeded-absent",
+      "observations": [],
+      "expected": {
+        "unique_id": "snapshot.beta.customers",
+        "complete": "missing-path",
+        "incomplete": "unknown-evidence",
+        "paths": [],
+        "sources": []
+      }
+    },
+    {
+      "id": "seeded-no-current",
+      "observations": [
+        {
+          "unique_id": "snapshot.beta.customers",
+          "path": "delete/beta.yml",
+          "currentRowsCovered": false,
+          "historicalRowsCovered": true,
+          "source": { "file": "inventory.yml", "line": 5 }
+        }
+      ],
+      "expected": {
+        "unique_id": "snapshot.beta.customers",
+        "complete": "no-current-coverage",
+        "incomplete": "unknown-evidence",
+        "paths": ["delete/beta.yml"],
+        "sources": [{ "file": "inventory.yml", "line": 5 }]
+      }
+    },
+    {
+      "id": "unknown-history",
+      "observations": [
+        {
+          "unique_id": "snapshot.beta.customers",
+          "path": "delete/beta.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": null,
+          "source": { "file": "inventory.yml", "line": 5 }
+        }
+      ],
+      "expected": {
+        "unique_id": "snapshot.beta.customers",
+        "complete": "unknown-history",
+        "incomplete": "unknown-evidence",
+        "paths": ["delete/beta.yml"],
+        "sources": [{ "file": "inventory.yml", "line": 5 }]
+      }
+    },
+    {
+      "id": "clean-duplicate",
+      "observations": [
+        {
+          "unique_id": "snapshot.beta.customers",
+          "path": "delete/beta.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": true,
+          "source": { "file": "inventory.yml", "line": 5 }
+        },
+        {
+          "unique_id": "snapshot.beta.customers",
+          "path": "delete/beta.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": true,
+          "source": { "file": "audit.yml", "line": 14 }
+        }
+      ],
+      "expected": {
+        "unique_id": "snapshot.beta.customers",
+        "complete": "covered",
+        "incomplete": "unknown-evidence",
+        "paths": ["delete/beta.yml"],
+        "sources": [
+          { "file": "audit.yml", "line": 14 },
+          { "file": "inventory.yml", "line": 5 }
+        ]
+      }
+    },
+    {
+      "id": "conflict",
+      "observations": [
+        {
+          "unique_id": "snapshot.beta.customers",
+          "path": "delete/beta.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": true,
+          "source": { "file": "inventory.yml", "line": 5 }
+        },
+        {
+          "unique_id": "snapshot.beta.customers",
+          "path": "delete/archive.yml",
+          "currentRowsCovered": true,
+          "historicalRowsCovered": true,
+          "source": { "file": "audit.yml", "line": 14 }
+        }
+      ],
+      "expected": {
+        "unique_id": "snapshot.beta.customers",
+        "complete": "conflicting-records",
+        "incomplete": "conflicting-records",
+        "paths": ["delete/archive.yml", "delete/beta.yml"],
+        "sources": [
+          { "file": "audit.yml", "line": 14 },
+          { "file": "inventory.yml", "line": 5 }
+        ]
+      }
+    }
+  ]
+}
