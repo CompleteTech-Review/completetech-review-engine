@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "rule-validation-test-corpus-v1",
+  "scope": "Fictional caller-normalized rule validation and alert test observations. No Prometheus service or promtool process is run.",
+  "cases": [
+    {
+      "id": "checked-negative-only",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "rules": [
+        {
+          "file": "rules/api.yml",
+          "group": "api",
+          "alert": "Latency",
+          "labels": { "severity": "page" }
+        }
+      ],
+      "ruleFiles": ["rules/api.yml"],
+      "ruleResults": [{ "path": "rules/api.yml", "diagnostics": [] }],
+      "testRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "testFiles": ["rules/api.yml"],
+      "observations": [
+        {
+          "id": "api-no-alert",
+          "file": "rules/api.yml",
+          "group": "api",
+          "alert": "Latency",
+          "outcome": "passed",
+          "expectation": "no_alert"
+        }
+      ],
+      "expected": {
+        "status": "complete",
+        "ruleFiles": [{ "path": "rules/api.yml", "status": "checked" }],
+        "alerts": [
+          {
+            "file": "rules/api.yml",
+            "group": "api",
+            "alert": "Latency",
+            "ruleFileStatus": "checked",
+            "testStatus": "negative_only",
+            "passingNoAlert": ["api-no-alert"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-rule-output-with-firing",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "rules": [
+        {
+          "file": "rules/worker.yml",
+          "group": "worker",
+          "alert": "QueueStalled",
+          "labels": { "severity": "ticket" }
+        }
+      ],
+      "ruleFiles": ["rules/worker.yml"],
+      "ruleResults": [],
+      "testRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "testFiles": ["rules/worker.yml"],
+      "observations": [
+        {
+          "id": "worker-fires",
+          "file": "rules/worker.yml",
+          "group": "worker",
+          "alert": "QueueStalled",
+          "outcome": "passed",
+          "expectation": "firing",
+          "expectedLabels": { "severity": "ticket" }
+        }
+      ],
+      "expected": {
+        "status": "incomplete",
+        "ruleFiles": [{ "path": "rules/worker.yml", "status": "missing-output" }],
+        "alerts": [
+          {
+            "file": "rules/worker.yml",
+            "group": "worker",
+            "alert": "QueueStalled",
+            "ruleFileStatus": "missing-output",
+            "testStatus": "covered",
+            "passingFiring": ["worker-fires"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "same-alert-name-distinct-groups",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "rules": [
+        {
+          "file": "rules/shared.yml",
+          "group": "api",
+          "alert": "Latency",
+          "labels": { "severity": "page" }
+        },
+        {
+          "file": "rules/shared.yml",
+          "group": "worker",
+          "alert": "Latency",
+          "labels": { "severity": "ticket" }
+        }
+      ],
+      "ruleFiles": ["rules/shared.yml"],
+      "ruleResults": [{ "path": "rules/shared.yml", "diagnostics": [] }],
+      "testRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "testFiles": ["rules/shared.yml"],
+      "observations": [
+        {
+          "id": "api-fires",
+          "file": "rules/shared.yml",
+          "group": "api",
+          "alert": "Latency",
+          "outcome": "passed",
+          "expectation": "firing",
+          "expectedLabels": { "severity": "page" }
+        },
+        {
+          "id": "worker-fires",
+          "file": "rules/shared.yml",
+          "group": "worker",
+          "alert": "Latency",
+          "outcome": "passed",
+          "expectation": "firing",
+          "expectedLabels": { "severity": "ticket" }
+        }
+      ],
+      "expected": {
+        "status": "complete",
+        "ruleFiles": [{ "path": "rules/shared.yml", "status": "checked" }],
+        "alerts": [
+          {
+            "file": "rules/shared.yml",
+            "group": "api",
+            "alert": "Latency",
+            "ruleFileStatus": "checked",
+            "testStatus": "covered",
+            "passingFiring": ["api-fires"]
+          },
+          {
+            "file": "rules/shared.yml",
+            "group": "worker",
+            "alert": "Latency",
+            "ruleFileStatus": "checked",
+            "testStatus": "covered",
+            "passingFiring": ["worker-fires"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "firing-label-mismatch",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "rules": [
+        {
+          "file": "rules/cache.yml",
+          "group": "cache",
+          "alert": "CacheFull",
+          "labels": { "severity": "page" }
+        }
+      ],
+      "ruleFiles": ["rules/cache.yml"],
+      "ruleResults": [{ "path": "rules/cache.yml", "diagnostics": [] }],
+      "testRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "testFiles": ["rules/cache.yml"],
+      "observations": [
+        {
+          "id": "cache-wrong-severity",
+          "file": "rules/cache.yml",
+          "group": "cache",
+          "alert": "CacheFull",
+          "outcome": "passed",
+          "expectation": "firing",
+          "expectedLabels": { "severity": "ticket" }
+        }
+      ],
+      "expected": {
+        "status": "complete",
+        "ruleFiles": [{ "path": "rules/cache.yml", "status": "checked" }],
+        "alerts": [
+          {
+            "file": "rules/cache.yml",
+            "group": "cache",
+            "alert": "CacheFull",
+            "ruleFileStatus": "checked",
+            "testStatus": "label_mismatch",
+            "labelMismatches": ["cache-wrong-severity"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "same-name-wrong-group-does-not-cover",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "rules": [
+        {
+          "file": "rules/identity.yml",
+          "group": "api",
+          "alert": "Latency",
+          "labels": { "severity": "page" }
+        }
+      ],
+      "ruleFiles": ["rules/identity.yml"],
+      "ruleResults": [{ "path": "rules/identity.yml", "diagnostics": [] }],
+      "testRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "testFiles": ["rules/identity.yml"],
+      "observations": [
+        {
+          "id": "wrong-group-same-name",
+          "file": "rules/identity.yml",
+          "group": "worker",
+          "alert": "Latency",
+          "outcome": "passed",
+          "expectation": "firing",
+          "expectedLabels": { "severity": "page" }
+        }
+      ],
+      "expected": {
+        "status": "complete",
+        "ruleFiles": [{ "path": "rules/identity.yml", "status": "checked" }],
+        "alerts": [
+          {
+            "file": "rules/identity.yml",
+            "group": "api",
+            "alert": "Latency",
+            "ruleFileStatus": "checked",
+            "testStatus": "untested"
+          }
+        ]
+      }
+    },
+    {
+      "id": "different-test-revision",
+      "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "rules": [
+        {
+          "file": "rules/revision.yml",
+          "group": "api",
+          "alert": "Latency",
+          "labels": { "severity": "page" }
+        }
+      ],
+      "ruleFiles": ["rules/revision.yml"],
+      "ruleResults": [{ "path": "rules/revision.yml", "diagnostics": [] }],
+      "testRevision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "testFiles": ["rules/revision.yml"],
+      "observations": [
+        {
+          "id": "other-revision-fires",
+          "file": "rules/revision.yml",
+          "group": "api",
+          "alert": "Latency",
+          "outcome": "passed",
+          "expectation": "firing",
+          "expectedLabels": { "severity": "page" }
+        }
+      ],
+      "expected": {
+        "status": "revision-mismatch",
+        "ruleFiles": [{ "path": "rules/revision.yml", "status": "checked" }],
+        "alerts": [
+          {
+            "file": "rules/revision.yml",
+            "group": "api",
+            "alert": "Latency",
+            "ruleFileStatus": "checked",
+            "testStatus": "unavailable"
+          }
+        ]
+      }
+    }
+  ]
+}
