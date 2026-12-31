@@ -1,4 +1,28 @@
 import type { ToolPackExecution, ToolPackPorts } from './tool-pack-runner.js';
+import {
+  resolvePackagePreparation,
+  type PackagePreparationInput,
+  type PackagePreparationRequest,
+  type TrustedPackagePreparationProfile,
+} from './sandbox-install-policy.js';
+
+export interface SandboxPackagePreparationBackend {
+  prepare(request: PackagePreparationRequest, signal?: AbortSignal): Promise<void>;
+}
+
+/** Resolve policy completely before dispatch; refused operations have no backend side effects. */
+export function createSandboxPackagePreparationDispatcher(options: {
+  readonly backend: SandboxPackagePreparationBackend;
+  readonly trustedProfiles: Readonly<Record<string, TrustedPackagePreparationProfile>>;
+}) {
+  return async (input: PackagePreparationInput, signal?: AbortSignal) => {
+    const decision = resolvePackagePreparation(input, options.trustedProfiles);
+    if (decision.status === 'refused') return decision;
+    if (signal?.aborted) return Object.freeze({ status: 'cancelled' as const });
+    await options.backend.prepare(decision.request, signal);
+    return decision;
+  };
+}
 
 export interface ToolPackBudgets {
   readonly cpuMillis: number;
