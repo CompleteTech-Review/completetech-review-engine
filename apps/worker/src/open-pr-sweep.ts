@@ -101,8 +101,59 @@ function assertPageBudget(
   }
 }
 
+type RunPorts =
+  | {
+      readonly mode: 'paged';
+      readonly receiver: OpenPrSweepPorts;
+      readonly installationPage: NonNullable<OpenPrSweepPorts['installationPage']>;
+      readonly repositoryPage: NonNullable<OpenPrSweepPorts['repositoryPage']>;
+      readonly openHeadPage: NonNullable<OpenPrSweepPorts['openHeadPage']>;
+      readonly enqueue: OpenPrSweepPorts['enqueue'];
+    }
+  | {
+      readonly mode: 'legacy';
+      readonly receiver: OpenPrSweepPorts;
+      readonly installations: OpenPrSweepPorts['installations'];
+      readonly openHeads: OpenPrSweepPorts['openHeads'];
+      readonly enqueue: OpenPrSweepPorts['enqueue'];
+    };
+
+function captureRunPorts(ports: OpenPrSweepPorts): RunPorts | null {
+  const installationPage = ports.installationPage;
+  const repositoryPage = ports.repositoryPage;
+  const openHeadPage = ports.openHeadPage;
+  if (
+    installationPage !== undefined &&
+    repositoryPage !== undefined &&
+    openHeadPage !== undefined
+  ) {
+    return {
+      mode: 'paged',
+      receiver: ports,
+      installationPage,
+      repositoryPage,
+      openHeadPage,
+      enqueue: ports.enqueue,
+    };
+  }
+  if (
+    installationPage !== undefined ||
+    repositoryPage !== undefined ||
+    openHeadPage !== undefined
+  ) {
+    return null;
+  }
+  return {
+    mode: 'legacy',
+    receiver: ports,
+    installations: ports.installations,
+    openHeads: ports.openHeads,
+    enqueue: ports.enqueue,
+  };
+}
+
 async function* installations(
-  ports: OpenPrSweepPorts,
+  runPorts: RunPorts,
   maxPagesPerListing: number | undefined,
 ): AsyncGenerator<
   | {
@@ -111,9 +162,9 @@ async function* installations(
     }
   | { error: true }
 > {
-  if (!ports.installationPage || !ports.repositoryPage) {
-    if (!ports.installations) throw new Error('Installation page reader is unavailable');
-    for await (const source of ports.installations()) {
+  if (runPorts.mode === 'legacy') {
+    if (!runPorts.installations) throw new Error('Installation page reader is unavailable');
+    for await (const source of runPorts.installations.call(runPorts.receiver)) {
       try {
         const installation = Object.freeze({
           tenantId: source.tenantId,
@@ -135,7 +186,7 @@ async function* installations(
   let pagesRead = 0;
   const installationCursors = new Set<string>();
   do {
-    const page = await ports.installationPage(after);
+    const page = await runPorts.installationPage.call(runPorts.receiver, after);
     pagesRead++;
     const rawInstallations = page.installations;
     const next = continuation(page.next, installationCursors);
@@ -161,7 +212,11 @@ async function* installations(
         let repositoryPagesRead = 0;
         const repositoryCursors = new Set<string>();
         do {
-          const repositoryPage = await ports.repositoryPage(installation, repositoryAfter);
+          const repositoryPage = await runPorts.repositoryPage.call(
+            runPorts.receiver,
+            installation,
+            repositoryAfter,
+          );
           repositoryPagesRead++;
           const scope = repositoryPage.installationId;
           const rawRepositories = repositoryPage.repositories;
@@ -196,14 +251,14 @@ async function* installations(
 }
 
 async function* openHeads(
-  ports: OpenPrSweepPorts,
+  runPorts: RunPorts,
   installation: SweepInstallation,
   repositoryId: string,
   maxPagesPerListing: number | undefined,
 ): AsyncGenerator<SweepHead | { error: true }> {
-  if (!ports.openHeadPage) {
-    if (!ports.openHeads) throw new Error('Open-head page reader is unavailable');
-    for await (const source of ports.openHeads(installation)) {
+  if (runPorts.mode === 'legacy') {
+    if (!runPorts.openHeads) throw new Error('Open-head page reader is unavailable');
+    for await (const source of runPorts.openHeads.call(runPorts.receiver, installation)) {
       try {
         yield Object.freeze({
           repositoryId: source.repositoryId,
@@ -220,7 +275,12 @@ async function* openHeads(
   let pagesRead = 0;
   const cursors = new Set<string>();
   do {
-    const page = await ports.openHeadPage(installation, repositoryId, after);
+    const page = await runPorts.openHeadPage.call(
+      runPorts.receiver,
+      installation,
+      repositoryId,
+      after,
+    );
     pagesRead++;
     const scope = page.repositoryId;
     const rawHeads = page.heads;
@@ -248,17 +308,13 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
     running = true;
     const result: SweepResult = { admitted: 0, reused: 0, failed: 0 };
     try {
-      const pageReaderCount = [
-        ports.installationPage,
-        ports.repositoryPage,
-        ports.openHeadPage,
-      ].filter((reader) => reader !== undefined).length;
-      if (pageReaderCount !== 0 && pageReaderCount !== 3) {
+      const runPorts = captureRunPorts(ports);
+      if (runPorts === null) {
         result.failed++;
         return result;
       }
       try {
-        for await (const entry of installations(ports, maxPagesPerListing)) {
+        for await (const entry of installations(runPorts, maxPagesPerListing)) {
           if ('error' in entry) {
             result.failed++;
             continue;
@@ -266,7 +322,7 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
           const { installation, repositoryId } = entry;
           try {
             for await (const head of openHeads(
-              ports,
+              runPorts,
               installation,
               repositoryId,
               maxPagesPerListing,
@@ -284,7 +340,7 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
                   !/^[0-9a-f]{40}$/.test(head.headSha)
                 )
                   throw new Error('Invalid sweep binding');
-                const status = await ports.enqueue(installation, head);
+                const status = await runPorts.enqueue.call(runPorts.receiver, installation, head);
                 if (status === 'admitted') result.admitted++;
                 else if (status === 'reused') result.reused++;
                 else result.failed++;
