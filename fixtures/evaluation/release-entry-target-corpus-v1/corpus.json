@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "retained-export-target-absent-from-package",
+      "base": {
+        "packageName": "@fictional/runtime",
+        "inventoryComplete": true,
+        "targets": [{ "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" }],
+        "packedFiles": ["dist/index.js"]
+      },
+      "head": {
+        "packageName": "@fictional/runtime",
+        "inventoryComplete": true,
+        "targets": [{ "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" }],
+        "packedFiles": []
+      },
+      "expected": [
+        {
+          "packageName": "@fictional/runtime",
+          "subpath": ".",
+          "condition": "import",
+          "targetPath": "dist/index.js",
+          "isDeclaration": false
+        }
+      ]
+    },
+    {
+      "id": "missing-types-with-present-runtime",
+      "base": {
+        "packageName": "@fictional/types",
+        "inventoryComplete": true,
+        "targets": [
+          { "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" },
+          { "subpath": ".", "condition": "types", "targetPath": "./dist/index.d.ts" }
+        ],
+        "packedFiles": ["dist/index.js", "dist/index.d.ts"]
+      },
+      "head": {
+        "packageName": "@fictional/types",
+        "inventoryComplete": true,
+        "targets": [
+          { "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" },
+          { "subpath": ".", "condition": "types", "targetPath": "./dist/index.d.ts" }
+        ],
+        "packedFiles": ["dist/index.js"]
+      },
+      "expected": [
+        {
+          "packageName": "@fictional/types",
+          "subpath": ".",
+          "condition": "types",
+          "targetPath": "dist/index.d.ts",
+          "isDeclaration": true
+        }
+      ]
+    },
+    {
+      "id": "shared-targets-are-scoped-to-subpath",
+      "base": {
+        "packageName": "@fictional/shared",
+        "inventoryComplete": true,
+        "targets": [
+          { "subpath": ".", "condition": "import", "targetPath": "./dist/shared.js" },
+          { "subpath": "./feature", "condition": "import", "targetPath": "./dist/shared.js" }
+        ],
+        "packedFiles": ["dist/shared.js"]
+      },
+      "head": {
+        "packageName": "@fictional/shared",
+        "inventoryComplete": true,
+        "targets": [
+          { "subpath": ".", "condition": "import", "targetPath": "./dist/shared.js" },
+          { "subpath": "./feature", "condition": "import", "targetPath": "./dist/shared.js" }
+        ],
+        "packedFiles": []
+      },
+      "expected": [
+        {
+          "packageName": "@fictional/shared",
+          "subpath": ".",
+          "condition": "import",
+          "targetPath": "dist/shared.js",
+          "isDeclaration": false
+        },
+        {
+          "packageName": "@fictional/shared",
+          "subpath": "./feature",
+          "condition": "import",
+          "targetPath": "dist/shared.js",
+          "isDeclaration": false
+        }
+      ]
+    },
+    {
+      "id": "same-relative-path-in-another-package-is-independent",
+      "base": {
+        "packageName": "@fictional/one",
+        "inventoryComplete": true,
+        "targets": [{ "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" }],
+        "packedFiles": ["dist/index.js"]
+      },
+      "head": {
+        "packageName": "@fictional/one",
+        "inventoryComplete": true,
+        "targets": [{ "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" }],
+        "packedFiles": []
+      },
+      "otherPackage": {
+        "packageName": "@fictional/two",
+        "inventoryComplete": true,
+        "targets": [{ "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" }],
+        "packedFiles": ["dist/index.js"]
+      },
+      "expected": [
+        {
+          "packageName": "@fictional/one",
+          "subpath": ".",
+          "condition": "import",
+          "targetPath": "dist/index.js",
+          "isDeclaration": false
+        }
+      ]
+    },
+    {
+      "id": "corrected-package-includes-all-declared-targets",
+      "base": {
+        "packageName": "@fictional/corrected",
+        "inventoryComplete": true,
+        "targets": [{ "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" }],
+        "packedFiles": ["dist/index.js"]
+      },
+      "head": {
+        "packageName": "@fictional/corrected",
+        "inventoryComplete": true,
+        "targets": [{ "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" }],
+        "packedFiles": ["dist/index.js"]
+      },
+      "expected": []
+    },
+    {
+      "id": "incomplete-inventory-does-not-claim-missing-file",
+      "base": {
+        "packageName": "@fictional/incomplete",
+        "inventoryComplete": true,
+        "targets": [{ "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" }],
+        "packedFiles": ["dist/index.js"]
+      },
+      "head": {
+        "packageName": "@fictional/incomplete",
+        "inventoryComplete": false,
+        "targets": [{ "subpath": ".", "condition": "import", "targetPath": "./dist/index.js" }],
+        "packedFiles": []
+      },
+      "expected": []
+    }
+  ]
+}
