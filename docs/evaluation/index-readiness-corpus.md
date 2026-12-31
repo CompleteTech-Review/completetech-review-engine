@@ -1,0 +1,7 @@
+# Migration index readiness corpus v1
+
+This fictional, offline corpus replays `compareMigrationIndexAvailability` against PostgreSQL style index snapshots. It checks independent validity and readiness losses, simultaneous loss, an already invalid index, recovery, a removed index and identical index and table names in separate schemas. It also includes visible candidates with missing flags and an incomplete inventory; these cases remain unknown and are reported outside confirmed transition scoring.
+
+Labels are independently authored transition records. Each match requires the diagnostic code plus the complete schema, table and index name, and each diagnostic's migration source locations are checked separately. The replay uses one to one matching, including duplicate labels, and confirms that a deliberately incorrect table label produces one false positive and one false negative.
+
+On the confirmed cases in this corpus, the replay reports 6 true positives, 0 false positives and 0 false negatives: precision 1.0 and recall 1.0. The two unavailable cases are `missing-flag-visible-candidate` and `incomplete-inventory-visible-candidate`; their unknown diagnostics remain visible and they are excluded from precision and recall. These are measurements of this synthetic corpus, not a quality floor or a claim about live PostgreSQL behavior. The helper is called directly and no database is started.
