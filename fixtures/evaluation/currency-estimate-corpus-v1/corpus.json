@@ -1,0 +1,333 @@
+{
+  "version": 1,
+  "description": "Offline CostWise multi-model, multi-currency token estimate fixtures. Contains inputs and provenance only; independently authored expected labels and exact fractions live in expected.json.",
+  "cases": [
+    {
+      "id": "seeded-missing-revision-nearby-priced",
+      "kind": "seeded",
+      "summary": "Multiple models across EUR, JPY and USD with sub-minor fractions and a missing price on model-alpha rev-2026-04-unpriced while nearby rev-2026-03 is priced.",
+      "provenance": {
+        "repository": "fixture-costwise-corpus",
+        "revision": "case-01-seeded"
+      },
+      "rates": [
+        {
+          "model": "model-alpha",
+          "revision": "rev-2026-03",
+          "currency": "USD",
+          "tokensPerRate": "1000",
+          "inputMinor": "3",
+          "outputMinor": "7"
+        },
+        {
+          "model": "model-beta",
+          "revision": "rev-2026-04",
+          "currency": "EUR",
+          "tokensPerRate": "3000",
+          "inputMinor": "1",
+          "outputMinor": "2"
+        },
+        {
+          "model": "model-gamma",
+          "revision": "rev-2026-04",
+          "currency": "JPY",
+          "tokensPerRate": "1000",
+          "inputMinor": "5",
+          "outputMinor": "11"
+        },
+        {
+          "model": "model-delta",
+          "revision": "rev-2026-04",
+          "currency": "USD",
+          "tokensPerRate": "600",
+          "inputMinor": "1",
+          "outputMinor": "1"
+        }
+      ],
+      "projections": [
+        {
+          "model": "model-alpha",
+          "revision": "rev-2026-03",
+          "before": { "input": "100", "output": "20" },
+          "after": { "input": "101", "output": "19" }
+        },
+        {
+          "model": "model-alpha",
+          "revision": "rev-2026-04-unpriced",
+          "before": { "input": "50", "output": "10" },
+          "after": { "input": "52", "output": "10" }
+        },
+        {
+          "model": "model-beta",
+          "revision": "rev-2026-04",
+          "before": { "input": "200", "output": "50" },
+          "after": { "input": "201", "output": "49" }
+        },
+        {
+          "model": "model-gamma",
+          "revision": "rev-2026-04",
+          "before": { "input": "10", "output": "10" },
+          "after": { "input": "10", "output": "11" }
+        },
+        {
+          "model": "model-delta",
+          "revision": "rev-2026-04",
+          "before": { "input": "10", "output": "10" },
+          "after": { "input": "11", "output": "9" }
+        }
+      ]
+    },
+    {
+      "id": "corrected-revision-all-priced",
+      "kind": "corrected",
+      "summary": "Corrected revision of seeded-missing-revision-nearby-priced with a pinned USD rate for model-alpha rev-2026-04-unpriced.",
+      "provenance": {
+        "repository": "fixture-costwise-corpus",
+        "revision": "case-02-corrected"
+      },
+      "rates": [
+        {
+          "model": "model-alpha",
+          "revision": "rev-2026-03",
+          "currency": "USD",
+          "tokensPerRate": "1000",
+          "inputMinor": "3",
+          "outputMinor": "7"
+        },
+        {
+          "model": "model-alpha",
+          "revision": "rev-2026-04-unpriced",
+          "currency": "USD",
+          "tokensPerRate": "1000",
+          "inputMinor": "4",
+          "outputMinor": "8"
+        },
+        {
+          "model": "model-beta",
+          "revision": "rev-2026-04",
+          "currency": "EUR",
+          "tokensPerRate": "3000",
+          "inputMinor": "1",
+          "outputMinor": "2"
+        },
+        {
+          "model": "model-gamma",
+          "revision": "rev-2026-04",
+          "currency": "JPY",
+          "tokensPerRate": "1000",
+          "inputMinor": "5",
+          "outputMinor": "11"
+        },
+        {
+          "model": "model-delta",
+          "revision": "rev-2026-04",
+          "currency": "USD",
+          "tokensPerRate": "600",
+          "inputMinor": "1",
+          "outputMinor": "1"
+        }
+      ],
+      "projections": [
+        {
+          "model": "model-alpha",
+          "revision": "rev-2026-03",
+          "before": { "input": "100", "output": "20" },
+          "after": { "input": "101", "output": "19" }
+        },
+        {
+          "model": "model-alpha",
+          "revision": "rev-2026-04-unpriced",
+          "before": { "input": "50", "output": "10" },
+          "after": { "input": "52", "output": "10" }
+        },
+        {
+          "model": "model-beta",
+          "revision": "rev-2026-04",
+          "before": { "input": "200", "output": "50" },
+          "after": { "input": "201", "output": "49" }
+        },
+        {
+          "model": "model-gamma",
+          "revision": "rev-2026-04",
+          "before": { "input": "10", "output": "10" },
+          "after": { "input": "10", "output": "11" }
+        },
+        {
+          "model": "model-delta",
+          "revision": "rev-2026-04",
+          "before": { "input": "10", "output": "10" },
+          "after": { "input": "11", "output": "9" }
+        }
+      ]
+    },
+    {
+      "id": "clean-sub-minor-multicurrency",
+      "kind": "clean",
+      "summary": "Independent clean change across EUR, GBP and USD with sub-minor increases and reductions that would disappear if rounded early.",
+      "provenance": {
+        "repository": "fixture-costwise-corpus",
+        "revision": "case-03-clean"
+      },
+      "rates": [
+        {
+          "model": "model-x",
+          "revision": "rev-c1",
+          "currency": "EUR",
+          "tokensPerRate": "1000000",
+          "inputMinor": "1",
+          "outputMinor": "3"
+        },
+        {
+          "model": "model-y",
+          "revision": "rev-c1",
+          "currency": "EUR",
+          "tokensPerRate": "1500000",
+          "inputMinor": "1",
+          "outputMinor": "2"
+        },
+        {
+          "model": "model-z",
+          "revision": "rev-c1",
+          "currency": "GBP",
+          "tokensPerRate": "1000",
+          "inputMinor": "7",
+          "outputMinor": "13"
+        },
+        {
+          "model": "model-w",
+          "revision": "rev-c1",
+          "currency": "USD",
+          "tokensPerRate": "1000",
+          "inputMinor": "1",
+          "outputMinor": "1"
+        }
+      ],
+      "projections": [
+        {
+          "model": "model-x",
+          "revision": "rev-c1",
+          "before": { "input": "1000", "output": "2000" },
+          "after": { "input": "1001", "output": "1999" }
+        },
+        {
+          "model": "model-y",
+          "revision": "rev-c1",
+          "before": { "input": "500", "output": "500" },
+          "after": { "input": "502", "output": "499" }
+        },
+        {
+          "model": "model-z",
+          "revision": "rev-c1",
+          "before": { "input": "100", "output": "100" },
+          "after": { "input": "103", "output": "98" }
+        },
+        {
+          "model": "model-w",
+          "revision": "rev-c1",
+          "before": { "input": "0", "output": "0" },
+          "after": { "input": "1", "output": "0" }
+        }
+      ]
+    },
+    {
+      "id": "clean-zero-change-unpriced",
+      "kind": "clean",
+      "summary": "Independent clean change with an unpriced zero-change projection alongside priced EUR and USD changes.",
+      "provenance": {
+        "repository": "fixture-costwise-corpus",
+        "revision": "case-04-clean"
+      },
+      "rates": [
+        {
+          "model": "model-priced-usd",
+          "revision": "rev-u1",
+          "currency": "USD",
+          "tokensPerRate": "6",
+          "inputMinor": "1",
+          "outputMinor": "5"
+        },
+        {
+          "model": "model-priced-eur",
+          "revision": "rev-u1",
+          "currency": "EUR",
+          "tokensPerRate": "4",
+          "inputMinor": "3",
+          "outputMinor": "1"
+        }
+      ],
+      "projections": [
+        {
+          "model": "model-unchanged",
+          "revision": "rev-u1",
+          "before": { "input": "500", "output": "250" },
+          "after": { "input": "500", "output": "250" }
+        },
+        {
+          "model": "model-priced-usd",
+          "revision": "rev-u1",
+          "before": { "input": "10", "output": "4" },
+          "after": { "input": "11", "output": "3" }
+        },
+        {
+          "model": "model-priced-eur",
+          "revision": "rev-u1",
+          "before": { "input": "8", "output": "2" },
+          "after": { "input": "8", "output": "0" }
+        }
+      ]
+    },
+    {
+      "id": "seeded-two-missing-partial-only",
+      "kind": "seeded",
+      "summary": "Two missing-price diagnostics (one with a nearby priced revision, one entirely unpriced) alongside priced EUR and USD estimates.",
+      "provenance": {
+        "repository": "fixture-costwise-corpus",
+        "revision": "case-05-seeded"
+      },
+      "rates": [
+        {
+          "model": "model-alpha",
+          "revision": "rev-2026-03",
+          "currency": "USD",
+          "tokensPerRate": "1000",
+          "inputMinor": "3",
+          "outputMinor": "7"
+        },
+        {
+          "model": "model-eta",
+          "revision": "rev-2026-05",
+          "currency": "EUR",
+          "tokensPerRate": "2000",
+          "inputMinor": "1",
+          "outputMinor": "3"
+        }
+      ],
+      "projections": [
+        {
+          "model": "model-alpha",
+          "revision": "rev-2026-03",
+          "before": { "input": "10", "output": "20" },
+          "after": { "input": "12", "output": "19" }
+        },
+        {
+          "model": "model-alpha",
+          "revision": "rev-2026-05-unpriced",
+          "before": { "input": "0", "output": "0" },
+          "after": { "input": "1", "output": "0" }
+        },
+        {
+          "model": "model-epsilon",
+          "revision": "rev-2026-05",
+          "before": { "input": "5", "output": "5" },
+          "after": { "input": "5", "output": "4" }
+        },
+        {
+          "model": "model-eta",
+          "revision": "rev-2026-05",
+          "before": { "input": "100", "output": "100" },
+          "after": { "input": "101", "output": "99" }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,323 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "source-freshness-corpus-v1",
+  "agentId": "datasteward",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline synthetic paired dbt source freshness manifests for DataSteward evaluation. Inputs only; expected labels live in labels.json.",
+  "cases": [
+    {
+      "id": "mixed-packages-warn-removed-error-relaxed",
+      "description": "Mixes fully qualified sources across separate packages; removes warn_after and relaxes error_after on source.billing.raw.orders in one revision while leaving source.analytics.raw.orders unchanged and tightening source.commerce.raw.events.",
+      "base": {
+        "sources": [
+          {
+            "unique_id": "source.billing.raw.orders",
+            "resource_type": "source",
+            "package_name": "billing",
+            "freshness": {
+              "warn_after": { "count": 30, "period": "minute" },
+              "error_after": { "count": 2, "period": "hour" }
+            }
+          },
+          {
+            "unique_id": "source.analytics.raw.orders",
+            "resource_type": "source",
+            "package_name": "analytics",
+            "freshness": {
+              "warn_after": { "count": 1, "period": "hour" },
+              "error_after": { "count": 2, "period": "hour" }
+            }
+          },
+          {
+            "unique_id": "source.commerce.raw.events",
+            "resource_type": "source",
+            "package_name": "commerce",
+            "freshness": {
+              "warn_after": { "count": 60, "period": "minute" },
+              "error_after": { "count": 6, "period": "hour" }
+            }
+          }
+        ]
+      },
+      "head": {
+        "sources": [
+          {
+            "unique_id": "source.billing.raw.orders",
+            "resource_type": "source",
+            "package_name": "billing",
+            "freshness": {
+              "warn_after": null,
+              "error_after": { "count": 4, "period": "hour" }
+            }
+          },
+          {
+            "unique_id": "source.analytics.raw.orders",
+            "resource_type": "source",
+            "package_name": "analytics",
+            "freshness": {
+              "warn_after": { "count": 60, "period": "minute" },
+              "error_after": { "count": 120, "period": "minute" }
+            }
+          },
+          {
+            "unique_id": "source.commerce.raw.events",
+            "resource_type": "source",
+            "package_name": "commerce",
+            "freshness": {
+              "warn_after": { "count": 30, "period": "minute" },
+              "error_after": { "count": 360, "period": "minute" }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "explicit-clearing",
+      "description": "Explicitly clears resolved freshness metadata to null, removing both warn_after and error_after thresholds.",
+      "base": {
+        "sources": [
+          {
+            "unique_id": "source.identity.raw.users",
+            "resource_type": "source",
+            "package_name": "identity",
+            "freshness": {
+              "warn_after": { "count": 1, "period": "hour" },
+              "error_after": { "count": 6, "period": "hour" }
+            }
+          }
+        ]
+      },
+      "head": {
+        "sources": [
+          {
+            "unique_id": "source.identity.raw.users",
+            "resource_type": "source",
+            "package_name": "identity",
+            "freshness": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "unavailable-inherited-metadata",
+      "description": "Covers unresolved inherited freshness, omitted effective freshness metadata, and an omitted effective threshold. None may be reported as threshold removal.",
+      "base": {
+        "sources": [
+          {
+            "unique_id": "source.warehouse.raw.sessions",
+            "resource_type": "source",
+            "package_name": "warehouse",
+            "freshness": {
+              "warn_after": { "count": 1, "period": "hour" },
+              "error_after": { "count": 4, "period": "hour" }
+            }
+          },
+          {
+            "unique_id": "source.warehouse.raw.invoices",
+            "resource_type": "source",
+            "package_name": "warehouse",
+            "freshness": {
+              "warn_after": { "count": 30, "period": "minute" },
+              "error_after": { "count": 2, "period": "hour" }
+            }
+          },
+          {
+            "unique_id": "source.warehouse.raw.shipments",
+            "resource_type": "source",
+            "package_name": "warehouse",
+            "freshness": {
+              "warn_after": { "count": 1, "period": "hour" },
+              "error_after": { "count": 2, "period": "hour" }
+            }
+          }
+        ]
+      },
+      "head": {
+        "sources": [
+          {
+            "unique_id": "source.warehouse.raw.sessions",
+            "resource_type": "source",
+            "package_name": "warehouse",
+            "freshness": {
+              "warn_after": null,
+              "error_after": null
+            },
+            "freshness_resolved": false
+          },
+          {
+            "unique_id": "source.warehouse.raw.invoices",
+            "resource_type": "source",
+            "package_name": "warehouse"
+          },
+          {
+            "unique_id": "source.warehouse.raw.shipments",
+            "resource_type": "source",
+            "package_name": "warehouse",
+            "freshness": {
+              "error_after": { "count": 2, "period": "hour" }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "equivalent-units-clean",
+      "description": "Changes threshold units across minutes, hours, and days without altering effective duration.",
+      "base": {
+        "sources": [
+          {
+            "unique_id": "source.ledger.raw.entries",
+            "resource_type": "source",
+            "package_name": "ledger",
+            "freshness": {
+              "warn_after": { "count": 1, "period": "hour" },
+              "error_after": { "count": 1, "period": "day" }
+            }
+          },
+          {
+            "unique_id": "source.ledger.raw.accounts",
+            "resource_type": "source",
+            "package_name": "ledger",
+            "freshness": {
+              "warn_after": { "count": 120, "period": "minute" },
+              "error_after": { "count": 48, "period": "hour" }
+            }
+          }
+        ]
+      },
+      "head": {
+        "sources": [
+          {
+            "unique_id": "source.ledger.raw.entries",
+            "resource_type": "source",
+            "package_name": "ledger",
+            "freshness": {
+              "warn_after": { "count": 60, "period": "minute" },
+              "error_after": { "count": 24, "period": "hour" }
+            }
+          },
+          {
+            "unique_id": "source.ledger.raw.accounts",
+            "resource_type": "source",
+            "package_name": "ledger",
+            "freshness": {
+              "warn_after": { "count": 2, "period": "hour" },
+              "error_after": { "count": 2, "period": "day" }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-revision-clean",
+      "description": "Corrected head for the multi-package revision: restores warn_after and error_after on source.billing.raw.orders using equivalent minute units.",
+      "base": {
+        "sources": [
+          {
+            "unique_id": "source.billing.raw.orders",
+            "resource_type": "source",
+            "package_name": "billing",
+            "freshness": {
+              "warn_after": { "count": 30, "period": "minute" },
+              "error_after": { "count": 2, "period": "hour" }
+            }
+          },
+          {
+            "unique_id": "source.analytics.raw.orders",
+            "resource_type": "source",
+            "package_name": "analytics",
+            "freshness": {
+              "warn_after": { "count": 1, "period": "hour" },
+              "error_after": { "count": 2, "period": "hour" }
+            }
+          },
+          {
+            "unique_id": "source.commerce.raw.events",
+            "resource_type": "source",
+            "package_name": "commerce",
+            "freshness": {
+              "warn_after": { "count": 60, "period": "minute" },
+              "error_after": { "count": 6, "period": "hour" }
+            }
+          }
+        ]
+      },
+      "head": {
+        "sources": [
+          {
+            "unique_id": "source.billing.raw.orders",
+            "resource_type": "source",
+            "package_name": "billing",
+            "freshness": {
+              "warn_after": { "count": 30, "period": "minute" },
+              "error_after": { "count": 120, "period": "minute" }
+            }
+          },
+          {
+            "unique_id": "source.analytics.raw.orders",
+            "resource_type": "source",
+            "package_name": "analytics",
+            "freshness": {
+              "warn_after": { "count": 60, "period": "minute" },
+              "error_after": { "count": 120, "period": "minute" }
+            }
+          },
+          {
+            "unique_id": "source.commerce.raw.events",
+            "resource_type": "source",
+            "package_name": "commerce",
+            "freshness": {
+              "warn_after": { "count": 30, "period": "minute" },
+              "error_after": { "count": 360, "period": "minute" }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "independent-clean-changes",
+      "description": "Tightens an error threshold, adds a previously absent warning threshold, retires one source, and introduces a new source with disabled freshness.",
+      "base": {
+        "sources": [
+          {
+            "unique_id": "source.marketing.raw.clicks",
+            "resource_type": "source",
+            "package_name": "marketing",
+            "freshness": {
+              "warn_after": null,
+              "error_after": { "count": 4, "period": "hour" }
+            }
+          },
+          {
+            "unique_id": "source.marketing.raw.retired",
+            "resource_type": "source",
+            "package_name": "marketing",
+            "freshness": {
+              "warn_after": { "count": 1, "period": "hour" },
+              "error_after": { "count": 2, "period": "hour" }
+            }
+          }
+        ]
+      },
+      "head": {
+        "sources": [
+          {
+            "unique_id": "source.marketing.raw.clicks",
+            "resource_type": "source",
+            "package_name": "marketing",
+            "freshness": {
+              "warn_after": { "count": 30, "period": "minute" },
+              "error_after": { "count": 2, "period": "hour" }
+            }
+          },
+          {
+            "unique_id": "source.marketing.raw.campaigns",
+            "resource_type": "source",
+            "package_name": "marketing",
+            "freshness": null
+          }
+        ]
+      }
+    }
+  ]
+}

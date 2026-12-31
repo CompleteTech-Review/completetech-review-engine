@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "source-freshness-corpus-v1",
+  "cases": [
+    {
+      "id": "mixed-packages-warn-removed-error-relaxed",
+      "scored": true,
+      "findings": [
+        {
+          "code": "tolerance-increased",
+          "source_id": "source.billing.raw.orders",
+          "field": "error_after",
+          "base_minutes": 120,
+          "head_minutes": 240
+        },
+        {
+          "code": "threshold-removed",
+          "source_id": "source.billing.raw.orders",
+          "field": "warn_after",
+          "base_minutes": 30,
+          "head_minutes": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "id": "explicit-clearing",
+      "scored": true,
+      "findings": [
+        {
+          "code": "threshold-removed",
+          "source_id": "source.identity.raw.users",
+          "field": "error_after",
+          "base_minutes": 360,
+          "head_minutes": null
+        },
+        {
+          "code": "threshold-removed",
+          "source_id": "source.identity.raw.users",
+          "field": "warn_after",
+          "base_minutes": 60,
+          "head_minutes": null
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "id": "unavailable-inherited-metadata",
+      "scored": false,
+      "findings": [],
+      "diagnostics": [
+        {
+          "code": "unavailable-effective-freshness",
+          "source_id": "source.warehouse.raw.invoices",
+          "side": "head",
+          "reason": "missing-effective-metadata"
+        },
+        {
+          "code": "unavailable-effective-freshness",
+          "source_id": "source.warehouse.raw.sessions",
+          "side": "head",
+          "reason": "unresolved-freshness"
+        },
+        {
+          "code": "unavailable-effective-freshness",
+          "source_id": "source.warehouse.raw.shipments",
+          "side": "head",
+          "field": "warn_after",
+          "reason": "missing-effective-threshold"
+        }
+      ]
+    },
+    {
+      "id": "equivalent-units-clean",
+      "scored": true,
+      "findings": [],
+      "diagnostics": []
+    },
+    {
+      "id": "corrected-revision-clean",
+      "scored": true,
+      "findings": [],
+      "diagnostics": []
+    },
+    {
+      "id": "independent-clean-changes",
+      "scored": true,
+      "findings": [],
+      "diagnostics": []
+    }
+  ]
+}
