@@ -1,0 +1,646 @@
+{
+  "version": 1,
+  "inventories": {
+    "overlap": [
+      {
+        "repository": "vault-a",
+        "policyId": "nightly",
+        "revision": "r7",
+        "groupId": "data",
+        "snapshotId": "s4",
+        "host": "alpha",
+        "path": "/db",
+        "tags": ["weekly", "green"]
+      },
+      {
+        "repository": "vault-a",
+        "policyId": "nightly",
+        "revision": "r7",
+        "groupId": "data",
+        "snapshotId": "s3",
+        "host": "alpha",
+        "path": "/logs",
+        "tags": ["daily", "green"]
+      },
+      {
+        "repository": "vault-a",
+        "policyId": "nightly",
+        "revision": "r7",
+        "groupId": "data",
+        "snapshotId": "s2",
+        "host": "beta",
+        "path": "/db",
+        "tags": ["daily", "green"]
+      },
+      {
+        "repository": "vault-a",
+        "policyId": "nightly",
+        "revision": "r7",
+        "groupId": "data",
+        "snapshotId": "s1",
+        "host": "alpha",
+        "path": "/db",
+        "tags": ["blue", "daily"]
+      },
+      {
+        "repository": "vault-b",
+        "policyId": "nightly",
+        "revision": "r7",
+        "groupId": "data",
+        "snapshotId": "s1",
+        "host": "alpha",
+        "path": "/db",
+        "tags": ["green", "daily"]
+      },
+      {
+        "repository": "vault-a",
+        "policyId": "nightly",
+        "revision": "r6",
+        "groupId": "data",
+        "snapshotId": "s1",
+        "host": "alpha",
+        "path": "/db",
+        "tags": ["green", "daily"]
+      },
+      {
+        "repository": "vault-a",
+        "policyId": "weekly",
+        "revision": "r7",
+        "groupId": "data",
+        "snapshotId": "s1",
+        "host": "alpha",
+        "path": "/db",
+        "tags": ["green", "daily"]
+      },
+      {
+        "repository": "vault-a",
+        "policyId": "nightly",
+        "revision": "r7",
+        "groupId": "mirror",
+        "snapshotId": "s1",
+        "host": "alpha",
+        "path": "/db",
+        "tags": ["green", "daily"]
+      }
+    ],
+    "independent": [
+      {
+        "repository": "vault-c",
+        "policyId": "archive",
+        "revision": "r2",
+        "groupId": "reports",
+        "snapshotId": "c3",
+        "host": "gamma",
+        "path": "/reports",
+        "tags": ["weekly"]
+      },
+      {
+        "repository": "vault-c",
+        "policyId": "archive",
+        "revision": "r2",
+        "groupId": "reports",
+        "snapshotId": "c2",
+        "host": "delta",
+        "path": "/reports",
+        "tags": ["monthly"]
+      },
+      {
+        "repository": "vault-c",
+        "policyId": "archive",
+        "revision": "r2",
+        "groupId": "reports",
+        "snapshotId": "c1",
+        "host": "delta",
+        "path": "/ledger",
+        "tags": ["weekly", "audit"]
+      }
+    ],
+    "empty": []
+  },
+  "cases": [
+    {
+      "id": "any-tag-aligned",
+      "inventory": "overlap",
+      "inventoryComplete": true,
+      "membershipResolved": true,
+      "policy": {
+        "repository": "vault-a",
+        "policyId": "nightly",
+        "revision": "r7",
+        "groupId": "data",
+        "retentionCount": 2,
+        "filters": {
+          "host": {
+            "semantics": "any-exact",
+            "values": ["alpha"]
+          },
+          "path": {
+            "semantics": "any-exact",
+            "values": ["/db"]
+          },
+          "tags": {
+            "semantics": "any-exact",
+            "values": ["daily", "green"]
+          }
+        },
+        "source": {
+          "file": "synthetic/nightly.yaml",
+          "line": 12
+        }
+      },
+      "expected": {
+        "assessment": {
+          "repository": "vault-a",
+          "policyId": "nightly",
+          "revision": "r7",
+          "groupId": "data",
+          "retentionCount": 2,
+          "groupMemberCount": 4,
+          "source": {
+            "file": "synthetic/nightly.yaml",
+            "line": 12
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred",
+          "status": "aligned",
+          "eligibleCount": 2,
+          "eligibleSnapshotIds": ["s1", "s4"]
+        },
+        "findings": []
+      }
+    },
+    {
+      "id": "daily-partial",
+      "inventory": "overlap",
+      "inventoryComplete": true,
+      "membershipResolved": true,
+      "policy": {
+        "repository": "vault-a",
+        "policyId": "nightly",
+        "revision": "r7",
+        "groupId": "data",
+        "retentionCount": 2,
+        "filters": {
+          "host": {
+            "semantics": "any-exact",
+            "values": ["alpha"]
+          },
+          "path": {
+            "semantics": "any-exact",
+            "values": ["/db"]
+          },
+          "tags": {
+            "semantics": "all-exact",
+            "values": ["daily"]
+          }
+        },
+        "source": {
+          "file": "synthetic/nightly.yaml",
+          "line": 12
+        }
+      },
+      "expected": {
+        "assessment": {
+          "repository": "vault-a",
+          "policyId": "nightly",
+          "revision": "r7",
+          "groupId": "data",
+          "retentionCount": 2,
+          "groupMemberCount": 4,
+          "source": {
+            "file": "synthetic/nightly.yaml",
+            "line": 12
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred",
+          "status": "partial",
+          "eligibleCount": 1,
+          "eligibleSnapshotIds": ["s1"]
+        },
+        "findings": [
+          {
+            "repository": "vault-a",
+            "policyId": "nightly",
+            "revision": "r7",
+            "groupId": "data",
+            "retentionCount": 2,
+            "groupMemberCount": 4,
+            "kind": "partial",
+            "eligibleCount": 1,
+            "summary": "Restic policy nightly at revision r7 has 1 eligible group members for retention count 2.",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "all-tags-empty",
+      "inventory": "overlap",
+      "inventoryComplete": true,
+      "membershipResolved": true,
+      "policy": {
+        "repository": "vault-a",
+        "policyId": "nightly",
+        "revision": "r7",
+        "groupId": "data",
+        "retentionCount": 2,
+        "filters": {
+          "host": {
+            "semantics": "any-exact",
+            "values": ["alpha"]
+          },
+          "path": {
+            "semantics": "any-exact",
+            "values": ["/db"]
+          },
+          "tags": {
+            "semantics": "all-exact",
+            "values": ["daily", "green"]
+          }
+        },
+        "source": {
+          "file": "synthetic/nightly.yaml",
+          "line": 12
+        }
+      },
+      "expected": {
+        "assessment": {
+          "repository": "vault-a",
+          "policyId": "nightly",
+          "revision": "r7",
+          "groupId": "data",
+          "retentionCount": 2,
+          "groupMemberCount": 4,
+          "source": {
+            "file": "synthetic/nightly.yaml",
+            "line": 12
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred",
+          "status": "filtered-empty",
+          "eligibleCount": 0,
+          "eligibleSnapshotIds": []
+        },
+        "findings": [
+          {
+            "repository": "vault-a",
+            "policyId": "nightly",
+            "revision": "r7",
+            "groupId": "data",
+            "retentionCount": 2,
+            "groupMemberCount": 4,
+            "kind": "filtered-empty",
+            "eligibleCount": 0,
+            "summary": "Restic policy nightly at revision r7 has no eligible members in group data after its explicit filters.",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "other-path-partial",
+      "inventory": "overlap",
+      "inventoryComplete": true,
+      "membershipResolved": true,
+      "policy": {
+        "repository": "vault-a",
+        "policyId": "nightly",
+        "revision": "r7",
+        "groupId": "data",
+        "retentionCount": 2,
+        "filters": {
+          "host": {
+            "semantics": "any-exact",
+            "values": ["alpha"]
+          },
+          "path": {
+            "semantics": "any-exact",
+            "values": ["/logs"]
+          },
+          "tags": {
+            "semantics": "all-exact",
+            "values": ["daily", "green"]
+          }
+        },
+        "source": {
+          "file": "synthetic/nightly.yaml",
+          "line": 12
+        }
+      },
+      "expected": {
+        "assessment": {
+          "repository": "vault-a",
+          "policyId": "nightly",
+          "revision": "r7",
+          "groupId": "data",
+          "retentionCount": 2,
+          "groupMemberCount": 4,
+          "source": {
+            "file": "synthetic/nightly.yaml",
+            "line": 12
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred",
+          "status": "partial",
+          "eligibleCount": 1,
+          "eligibleSnapshotIds": ["s3"]
+        },
+        "findings": [
+          {
+            "repository": "vault-a",
+            "policyId": "nightly",
+            "revision": "r7",
+            "groupId": "data",
+            "retentionCount": 2,
+            "groupMemberCount": 4,
+            "kind": "partial",
+            "eligibleCount": 1,
+            "summary": "Restic policy nightly at revision r7 has 1 eligible group members for retention count 2.",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "independent-clean",
+      "inventory": "independent",
+      "inventoryComplete": true,
+      "membershipResolved": true,
+      "policy": {
+        "repository": "vault-c",
+        "policyId": "archive",
+        "revision": "r2",
+        "groupId": "reports",
+        "retentionCount": 2,
+        "filters": {
+          "host": {
+            "semantics": "any-exact",
+            "values": ["delta"]
+          },
+          "path": {
+            "semantics": "any-exact",
+            "values": ["/reports", "/ledger"]
+          },
+          "tags": {
+            "semantics": "any-exact",
+            "values": ["weekly", "monthly"]
+          }
+        },
+        "source": {
+          "file": "synthetic/archive.yaml",
+          "line": 6
+        }
+      },
+      "expected": {
+        "assessment": {
+          "repository": "vault-c",
+          "policyId": "archive",
+          "revision": "r2",
+          "groupId": "reports",
+          "status": "aligned",
+          "retentionCount": 2,
+          "groupMemberCount": 3,
+          "eligibleCount": 2,
+          "eligibleSnapshotIds": ["c1", "c2"],
+          "source": {
+            "file": "synthetic/archive.yaml",
+            "line": 6
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred"
+        },
+        "findings": []
+      }
+    },
+    {
+      "id": "known-empty",
+      "inventory": "empty",
+      "inventoryComplete": true,
+      "membershipResolved": true,
+      "policy": {
+        "repository": "vault-a",
+        "policyId": "nightly",
+        "revision": "r7",
+        "groupId": "data",
+        "retentionCount": 2,
+        "filters": {
+          "host": {
+            "semantics": "any-exact",
+            "values": ["alpha"]
+          },
+          "path": {
+            "semantics": "any-exact",
+            "values": ["/db"]
+          },
+          "tags": {
+            "semantics": "all-exact",
+            "values": ["daily", "green"]
+          }
+        },
+        "source": {
+          "file": "synthetic/nightly.yaml",
+          "line": 12
+        }
+      },
+      "expected": {
+        "assessment": {
+          "repository": "vault-a",
+          "policyId": "nightly",
+          "revision": "r7",
+          "groupId": "data",
+          "retentionCount": 2,
+          "groupMemberCount": 0,
+          "source": {
+            "file": "synthetic/nightly.yaml",
+            "line": 12
+          },
+          "uncertaintyReasons": [],
+          "evidenceLevel": "model_inferred",
+          "status": "empty-inventory",
+          "eligibleCount": 0,
+          "eligibleSnapshotIds": []
+        },
+        "findings": []
+      }
+    },
+    {
+      "id": "unresolved",
+      "inventory": "overlap",
+      "inventoryComplete": true,
+      "membershipResolved": false,
+      "policy": {
+        "repository": "vault-a",
+        "policyId": "nightly",
+        "revision": "r7",
+        "groupId": "data",
+        "retentionCount": 2,
+        "filters": {
+          "host": {
+            "semantics": "any-exact",
+            "values": ["alpha"]
+          },
+          "path": {
+            "semantics": "any-exact",
+            "values": ["/db"]
+          },
+          "tags": {
+            "semantics": "all-exact",
+            "values": ["daily"]
+          }
+        },
+        "source": {
+          "file": "synthetic/nightly.yaml",
+          "line": 12
+        }
+      },
+      "expected": {
+        "assessment": {
+          "repository": "vault-a",
+          "policyId": "nightly",
+          "revision": "r7",
+          "groupId": "data",
+          "retentionCount": 2,
+          "groupMemberCount": null,
+          "source": {
+            "file": "synthetic/nightly.yaml",
+            "line": 12
+          },
+          "uncertaintyReasons": ["unresolved-membership"],
+          "evidenceLevel": "model_inferred",
+          "status": "unresolved-membership",
+          "eligibleCount": null,
+          "eligibleSnapshotIds": null
+        },
+        "findings": []
+      }
+    },
+    {
+      "id": "incomplete",
+      "inventory": "overlap",
+      "inventoryComplete": false,
+      "membershipResolved": true,
+      "policy": {
+        "repository": "vault-a",
+        "policyId": "nightly",
+        "revision": "r7",
+        "groupId": "data",
+        "retentionCount": 2,
+        "filters": {
+          "host": {
+            "semantics": "any-exact",
+            "values": ["alpha"]
+          },
+          "path": {
+            "semantics": "any-exact",
+            "values": ["/db"]
+          },
+          "tags": {
+            "semantics": "all-exact",
+            "values": ["daily"]
+          }
+        },
+        "source": {
+          "file": "synthetic/nightly.yaml",
+          "line": 12
+        }
+      },
+      "expected": {
+        "assessment": {
+          "repository": "vault-a",
+          "policyId": "nightly",
+          "revision": "r7",
+          "groupId": "data",
+          "retentionCount": 2,
+          "groupMemberCount": 4,
+          "source": {
+            "file": "synthetic/nightly.yaml",
+            "line": 12
+          },
+          "uncertaintyReasons": ["incomplete-inventory"],
+          "evidenceLevel": "model_inferred",
+          "status": "unknown",
+          "eligibleCount": 1,
+          "eligibleSnapshotIds": ["s1"]
+        },
+        "findings": [
+          {
+            "repository": "vault-a",
+            "policyId": "nightly",
+            "revision": "r7",
+            "groupId": "data",
+            "retentionCount": 2,
+            "groupMemberCount": 4,
+            "kind": "unknown",
+            "eligibleCount": 1,
+            "summary": "Restic policy nightly at revision r7 cannot be aligned (incomplete-inventory).",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-tags",
+      "inventory": "overlap",
+      "inventoryComplete": true,
+      "membershipResolved": true,
+      "policy": {
+        "repository": "vault-a",
+        "policyId": "nightly",
+        "revision": "r7",
+        "groupId": "data",
+        "retentionCount": 2,
+        "filters": {
+          "host": {
+            "semantics": "any-exact",
+            "values": ["alpha"]
+          },
+          "path": {
+            "semantics": "any-exact",
+            "values": ["/db"]
+          },
+          "tags": {
+            "semantics": "unknown",
+            "values": ["daily", "green"]
+          }
+        },
+        "source": {
+          "file": "synthetic/nightly.yaml",
+          "line": 12
+        }
+      },
+      "expected": {
+        "assessment": {
+          "repository": "vault-a",
+          "policyId": "nightly",
+          "revision": "r7",
+          "groupId": "data",
+          "retentionCount": 2,
+          "groupMemberCount": 4,
+          "source": {
+            "file": "synthetic/nightly.yaml",
+            "line": 12
+          },
+          "uncertaintyReasons": ["unknown-filter-semantics"],
+          "evidenceLevel": "model_inferred",
+          "status": "unknown",
+          "eligibleCount": null,
+          "eligibleSnapshotIds": null
+        },
+        "findings": [
+          {
+            "repository": "vault-a",
+            "policyId": "nightly",
+            "revision": "r7",
+            "groupId": "data",
+            "retentionCount": 2,
+            "groupMemberCount": 4,
+            "kind": "unknown",
+            "eligibleCount": null,
+            "summary": "Restic policy nightly at revision r7 cannot be aligned (unknown-filter-semantics).",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    }
+  ]
+}
