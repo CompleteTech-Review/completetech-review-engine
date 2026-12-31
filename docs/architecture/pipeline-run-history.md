@@ -18,6 +18,12 @@ single repository and head SHA.
 - Bounds are enforced (`PIPELINE_RUN_HISTORY_MAX_WORKFLOWS = 64`,
   `PIPELINE_RUN_HISTORY_MAX_RECORDS = 500`, workflow ID length `<= 256`, no
   control characters or lone surrogates).
+- The direct input path reads repository ID and head SHA once when parsing each
+  scope, then captures one bounded row of scalar values for each record. Validation,
+  stale-head and workflow filtering, duplicate detection, grouping, and latest-attempt
+  selection all use that same captured row. Caller-provided records should therefore
+  be treated as input snapshots; changing getters cannot revise a value after it has
+  been validated.
 
 ## Attempts, retries, and duplicates
 
