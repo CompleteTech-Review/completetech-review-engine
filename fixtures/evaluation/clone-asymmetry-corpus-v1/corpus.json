@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "scope": "Synthetic CleanCode PRs with caller-supplied clone mappings and independently labeled head spans.",
+  "cases": [
+    {
+      "id": "both-copies-moved",
+      "description": "Both fee calculations move to lines 70–74 in different files. Only the web calculation changes. The batch edits flank its copy.",
+      "input": {
+        "basePairs": [
+          {
+            "first": { "path": "fees/batch.ts", "start": 8, "end": 12 },
+            "second": { "path": "fees/web.ts", "start": 24, "end": 28 }
+          }
+        ],
+        "mappings": [
+          {
+            "base": { "path": "fees/web.ts", "start": 24, "end": 28 },
+            "head": { "path": "api/fees.ts", "start": 70, "end": 74 }
+          },
+          {
+            "base": { "path": "fees/batch.ts", "start": 8, "end": 12 },
+            "head": { "path": "jobs/fees.ts", "start": 70, "end": 74 }
+          }
+        ],
+        "changedLines": {
+          "complete": true,
+          "files": [
+            {
+              "path": "jobs/fees.ts",
+              "lines": [
+                { "start": 69, "end": 69 },
+                { "start": 75, "end": 75 }
+              ]
+            },
+            { "path": "api/fees.ts", "lines": [{ "start": 72, "end": 72 }] }
+          ]
+        }
+      },
+      "labels": [
+        {
+          "changed": { "path": "api/fees.ts", "start": 70, "end": 74 },
+          "unchanged": { "path": "jobs/fees.ts", "start": 70, "end": 74 }
+        }
+      ]
+    },
+    {
+      "id": "shared-middle-copy",
+      "description": "Only the middle discount rule changes at its last line. Each outside copy has an adjacent edit. The report repeats both pairs in reverse.",
+      "input": {
+        "basePairs": [
+          {
+            "first": { "path": "discount.ts", "start": 30, "end": 34 },
+            "second": { "path": "discount.ts", "start": 20, "end": 24 }
+          },
+          {
+            "first": { "path": "discount.ts", "start": 20, "end": 24 },
+            "second": { "path": "discount.ts", "start": 10, "end": 14 }
+          },
+          {
+            "first": { "path": "discount.ts", "start": 20, "end": 24 },
+            "second": { "path": "discount.ts", "start": 30, "end": 34 }
+          },
+          {
+            "first": { "path": "discount.ts", "start": 10, "end": 14 },
+            "second": { "path": "discount.ts", "start": 20, "end": 24 }
+          }
+        ],
+        "mappings": [
+          {
+            "base": { "path": "discount.ts", "start": 10, "end": 14 },
+            "head": { "path": "discount.ts", "start": 41, "end": 45 }
+          },
+          {
+            "base": { "path": "discount.ts", "start": 20, "end": 24 },
+            "head": { "path": "discount.ts", "start": 55, "end": 59 }
+          },
+          {
+            "base": { "path": "discount.ts", "start": 30, "end": 34 },
+            "head": { "path": "discount.ts", "start": 80, "end": 84 }
+          }
+        ],
+        "changedLines": {
+          "complete": true,
+          "files": [
+            {
+              "path": "discount.ts",
+              "lines": [
+                { "start": 46, "end": 46 },
+                { "start": 59, "end": 59 },
+                { "start": 79, "end": 79 }
+              ]
+            }
+          ]
+        }
+      },
+      "labels": [
+        {
+          "changed": { "path": "discount.ts", "start": 55, "end": 59 },
+          "unchanged": { "path": "discount.ts", "start": 41, "end": 45 }
+        },
+        {
+          "changed": { "path": "discount.ts", "start": 55, "end": 59 },
+          "unchanged": { "path": "discount.ts", "start": 80, "end": 84 }
+        }
+      ]
+    },
+    {
+      "id": "coordinated-edit",
+      "description": "The same PR updates the opening line of both relocated fee calculations.",
+      "input": {
+        "basePairs": [
+          {
+            "first": { "path": "fees/batch.ts", "start": 8, "end": 12 },
+            "second": { "path": "fees/web.ts", "start": 24, "end": 28 }
+          }
+        ],
+        "mappings": [
+          {
+            "base": { "path": "fees/batch.ts", "start": 8, "end": 12 },
+            "head": { "path": "jobs/fees.ts", "start": 70, "end": 74 }
+          },
+          {
+            "base": { "path": "fees/web.ts", "start": 24, "end": 28 },
+            "head": { "path": "api/fees.ts", "start": 70, "end": 74 }
+          }
+        ],
+        "changedLines": {
+          "complete": true,
+          "files": [
+            { "path": "jobs/fees.ts", "lines": [{ "start": 70, "end": 70 }] },
+            { "path": "api/fees.ts", "lines": [{ "start": 70, "end": 70 }] }
+          ]
+        }
+      },
+      "labels": []
+    },
+    {
+      "id": "adjacent-edits-only",
+      "description": "Edits bracket one moved copy and touch its old line numbers. Both mapped copies remain intact.",
+      "input": {
+        "basePairs": [
+          {
+            "first": { "path": "discount.ts", "start": 10, "end": 14 },
+            "second": { "path": "discount.ts", "start": 20, "end": 24 }
+          }
+        ],
+        "mappings": [
+          {
+            "base": { "path": "discount.ts", "start": 10, "end": 14 },
+            "head": { "path": "discount.ts", "start": 41, "end": 45 }
+          },
+          {
+            "base": { "path": "discount.ts", "start": 20, "end": 24 },
+            "head": { "path": "discount.ts", "start": 55, "end": 59 }
+          }
+        ],
+        "changedLines": {
+          "complete": true,
+          "files": [
+            {
+              "path": "discount.ts",
+              "lines": [
+                { "start": 12, "end": 12 },
+                { "start": 40, "end": 40 },
+                { "start": 46, "end": 46 }
+              ]
+            }
+          ]
+        }
+      },
+      "labels": []
+    }
+  ],
+  "incomplete": [
+    {
+      "id": "overlapping-targets",
+      "description": "Two head spans share line 45. Even the pair with a disjoint target must be suppressed.",
+      "input": {
+        "basePairs": [
+          {
+            "first": { "path": "discount.ts", "start": 10, "end": 14 },
+            "second": { "path": "discount.ts", "start": 30, "end": 34 }
+          },
+          {
+            "first": { "path": "discount.ts", "start": 10, "end": 14 },
+            "second": { "path": "discount.ts", "start": 20, "end": 24 }
+          }
+        ],
+        "mappings": [
+          {
+            "base": { "path": "discount.ts", "start": 10, "end": 14 },
+            "head": { "path": "discount.ts", "start": 41, "end": 45 }
+          },
+          {
+            "base": { "path": "discount.ts", "start": 20, "end": 24 },
+            "head": { "path": "discount.ts", "start": 45, "end": 49 }
+          },
+          {
+            "base": { "path": "discount.ts", "start": 30, "end": 34 },
+            "head": { "path": "discount.ts", "start": 80, "end": 84 }
+          }
+        ],
+        "changedLines": {
+          "complete": true,
+          "files": [{ "path": "discount.ts", "lines": [{ "start": 43, "end": 43 }] }]
+        }
+      },
+      "reason": "ambiguous_mapping"
+    },
+    {
+      "id": "missing-counterpart",
+      "description": "The changed web calculation has a mapping but the batch calculation has none.",
+      "input": {
+        "basePairs": [
+          {
+            "first": { "path": "fees/batch.ts", "start": 8, "end": 12 },
+            "second": { "path": "fees/web.ts", "start": 24, "end": 28 }
+          }
+        ],
+        "mappings": [
+          {
+            "base": { "path": "fees/web.ts", "start": 24, "end": 28 },
+            "head": { "path": "api/fees.ts", "start": 70, "end": 74 }
+          }
+        ],
+        "changedLines": {
+          "complete": true,
+          "files": [{ "path": "api/fees.ts", "lines": [{ "start": 72, "end": 72 }] }]
+        }
+      },
+      "reason": "incomplete_mappings"
+    }
+  ]
+}
