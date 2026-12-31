@@ -1,0 +1,933 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "retained-old-only",
+      "input": {
+        "baseline": {
+          "inventoryComplete": true,
+          "requiredVolumes": [
+            {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v1"
+            }
+          ],
+          "schedules": [
+            {
+              "namespace": "velero",
+              "name": "nightly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "east", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": {
+                "kind": "explicit",
+                "included": [
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v1"
+                  }
+                ],
+                "excluded": []
+              },
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            }
+          ],
+          "alternateMechanisms": []
+        },
+        "current": {
+          "inventoryComplete": true,
+          "requiredVolumes": [
+            {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v2"
+            }
+          ],
+          "schedules": [
+            {
+              "namespace": "velero",
+              "name": "nightly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "east", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": {
+                "kind": "explicit",
+                "included": [
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v1"
+                  }
+                ],
+                "excluded": []
+              },
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            }
+          ],
+          "alternateMechanisms": []
+        }
+      },
+      "expected": [
+        {
+          "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+          "volumeName": "journal",
+          "beforeClaimName": "ledger-v1",
+          "afterClaimName": "ledger-v2",
+          "status": "unknown",
+          "baselineStatus": "covered",
+          "baselineCoverage": {
+            "volume": {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v1"
+            },
+            "status": "covered",
+            "workloadDefinitionSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "coveringSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "excludingSchedules": [],
+            "alternateMechanisms": [],
+            "sources": [{ "file": "backup/schedules.yaml", "line": 12 }],
+            "uncertaintyReasons": [],
+            "evidenceLevel": "model_inferred"
+          },
+          "currentCoverage": {
+            "volume": {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v2"
+            },
+            "status": "unknown",
+            "workloadDefinitionSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "coveringSchedules": [],
+            "excludingSchedules": [],
+            "alternateMechanisms": [],
+            "sources": [{ "file": "backup/schedules.yaml", "line": 12 }],
+            "uncertaintyReasons": ["volume-identity-mismatch"],
+            "evidenceLevel": "model_inferred"
+          },
+          "staleClaimReferences": [
+            {
+              "kind": "schedule",
+              "namespace": "velero",
+              "name": "nightly",
+              "selection": "included",
+              "state": "enabled",
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "both-claims-covered",
+      "input": {
+        "baseline": {
+          "inventoryComplete": true,
+          "requiredVolumes": [
+            {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v1"
+            }
+          ],
+          "schedules": [
+            {
+              "namespace": "velero",
+              "name": "nightly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "east", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": {
+                "kind": "explicit",
+                "included": [
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v1"
+                  }
+                ],
+                "excluded": []
+              },
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            }
+          ],
+          "alternateMechanisms": []
+        },
+        "current": {
+          "inventoryComplete": true,
+          "requiredVolumes": [
+            {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v2"
+            }
+          ],
+          "schedules": [
+            {
+              "namespace": "velero",
+              "name": "nightly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "east", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": {
+                "kind": "explicit",
+                "included": [
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v1"
+                  },
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v2"
+                  }
+                ],
+                "excluded": []
+              },
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            }
+          ],
+          "alternateMechanisms": []
+        }
+      },
+      "expected": [
+        {
+          "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+          "volumeName": "journal",
+          "beforeClaimName": "ledger-v1",
+          "afterClaimName": "ledger-v2",
+          "status": "covered",
+          "baselineStatus": "covered",
+          "baselineCoverage": {
+            "volume": {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v1"
+            },
+            "status": "covered",
+            "workloadDefinitionSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "coveringSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "excludingSchedules": [],
+            "alternateMechanisms": [],
+            "sources": [{ "file": "backup/schedules.yaml", "line": 12 }],
+            "uncertaintyReasons": [],
+            "evidenceLevel": "model_inferred"
+          },
+          "currentCoverage": {
+            "volume": {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v2"
+            },
+            "status": "covered",
+            "workloadDefinitionSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "coveringSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "excludingSchedules": [],
+            "alternateMechanisms": [],
+            "sources": [{ "file": "backup/schedules.yaml", "line": 12 }],
+            "uncertaintyReasons": [],
+            "evidenceLevel": "model_inferred"
+          },
+          "staleClaimReferences": [
+            {
+              "kind": "schedule",
+              "namespace": "velero",
+              "name": "nightly",
+              "selection": "included",
+              "state": "enabled",
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "namespace-isolation",
+      "input": {
+        "baseline": {
+          "inventoryComplete": true,
+          "requiredVolumes": [
+            {
+              "workload": { "namespace": "west", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v1"
+            },
+            {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v1"
+            }
+          ],
+          "schedules": [
+            {
+              "namespace": "velero",
+              "name": "hourly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "west", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": {
+                "kind": "explicit",
+                "included": [
+                  {
+                    "workload": { "namespace": "west", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v1"
+                  }
+                ],
+                "excluded": []
+              },
+              "source": { "file": "backup/schedules.yaml", "line": 34 }
+            },
+            {
+              "namespace": "velero",
+              "name": "nightly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "east", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": {
+                "kind": "explicit",
+                "included": [
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v1"
+                  }
+                ],
+                "excluded": []
+              },
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            }
+          ],
+          "alternateMechanisms": []
+        },
+        "current": {
+          "inventoryComplete": true,
+          "requiredVolumes": [
+            {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v2"
+            },
+            {
+              "workload": { "namespace": "west", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v2"
+            }
+          ],
+          "schedules": [
+            {
+              "namespace": "velero",
+              "name": "nightly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "east", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": {
+                "kind": "explicit",
+                "included": [
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v1"
+                  }
+                ],
+                "excluded": []
+              },
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            },
+            {
+              "namespace": "velero",
+              "name": "hourly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "west", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": {
+                "kind": "explicit",
+                "included": [
+                  {
+                    "workload": { "namespace": "west", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v2"
+                  }
+                ],
+                "excluded": []
+              },
+              "source": { "file": "backup/schedules.yaml", "line": 34 }
+            }
+          ],
+          "alternateMechanisms": []
+        }
+      },
+      "expected": [
+        {
+          "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+          "volumeName": "journal",
+          "beforeClaimName": "ledger-v1",
+          "afterClaimName": "ledger-v2",
+          "status": "unknown",
+          "baselineStatus": "covered",
+          "baselineCoverage": {
+            "volume": {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v1"
+            },
+            "status": "covered",
+            "workloadDefinitionSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "coveringSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "excludingSchedules": [],
+            "alternateMechanisms": [],
+            "sources": [{ "file": "backup/schedules.yaml", "line": 12 }],
+            "uncertaintyReasons": [],
+            "evidenceLevel": "model_inferred"
+          },
+          "currentCoverage": {
+            "volume": {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v2"
+            },
+            "status": "unknown",
+            "workloadDefinitionSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "coveringSchedules": [],
+            "excludingSchedules": [],
+            "alternateMechanisms": [],
+            "sources": [{ "file": "backup/schedules.yaml", "line": 12 }],
+            "uncertaintyReasons": ["volume-identity-mismatch"],
+            "evidenceLevel": "model_inferred"
+          },
+          "staleClaimReferences": [
+            {
+              "kind": "schedule",
+              "namespace": "velero",
+              "name": "nightly",
+              "selection": "included",
+              "state": "enabled",
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "workload": { "namespace": "west", "kind": "Deployment", "name": "ledger" },
+          "volumeName": "journal",
+          "beforeClaimName": "ledger-v1",
+          "afterClaimName": "ledger-v2",
+          "status": "covered",
+          "baselineStatus": "covered",
+          "baselineCoverage": {
+            "volume": {
+              "workload": { "namespace": "west", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v1"
+            },
+            "status": "covered",
+            "workloadDefinitionSchedules": [
+              { "namespace": "velero", "name": "hourly", "id": "velero/hourly" }
+            ],
+            "coveringSchedules": [
+              { "namespace": "velero", "name": "hourly", "id": "velero/hourly" }
+            ],
+            "excludingSchedules": [],
+            "alternateMechanisms": [],
+            "sources": [{ "file": "backup/schedules.yaml", "line": 34 }],
+            "uncertaintyReasons": [],
+            "evidenceLevel": "model_inferred"
+          },
+          "currentCoverage": {
+            "volume": {
+              "workload": { "namespace": "west", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v2"
+            },
+            "status": "covered",
+            "workloadDefinitionSchedules": [
+              { "namespace": "velero", "name": "hourly", "id": "velero/hourly" }
+            ],
+            "coveringSchedules": [
+              { "namespace": "velero", "name": "hourly", "id": "velero/hourly" }
+            ],
+            "excludingSchedules": [],
+            "alternateMechanisms": [],
+            "sources": [{ "file": "backup/schedules.yaml", "line": 34 }],
+            "uncertaintyReasons": [],
+            "evidenceLevel": "model_inferred"
+          },
+          "staleClaimReferences": [],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "conflicting-declarations",
+      "input": {
+        "baseline": {
+          "inventoryComplete": true,
+          "requiredVolumes": [
+            {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v1"
+            }
+          ],
+          "schedules": [
+            {
+              "namespace": "velero",
+              "name": "nightly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "east", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": {
+                "kind": "explicit",
+                "included": [
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v1"
+                  }
+                ],
+                "excluded": []
+              },
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            },
+            {
+              "namespace": "velero",
+              "name": "nightly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "east", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": {
+                "kind": "explicit",
+                "included": [
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v1"
+                  },
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v2"
+                  }
+                ],
+                "excluded": []
+              },
+              "source": { "file": "backup/schedules.yaml", "line": 46 }
+            }
+          ],
+          "alternateMechanisms": []
+        },
+        "current": {
+          "inventoryComplete": true,
+          "requiredVolumes": [
+            {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v2"
+            }
+          ],
+          "schedules": [
+            {
+              "namespace": "velero",
+              "name": "nightly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "east", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": {
+                "kind": "explicit",
+                "included": [
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v1"
+                  },
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v2"
+                  }
+                ],
+                "excluded": []
+              },
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            },
+            {
+              "namespace": "velero",
+              "name": "nightly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "east", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": {
+                "kind": "explicit",
+                "included": [
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v2"
+                  }
+                ],
+                "excluded": []
+              },
+              "source": { "file": "backup/schedules.yaml", "line": 46 }
+            }
+          ],
+          "alternateMechanisms": []
+        }
+      },
+      "expected": [
+        {
+          "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+          "volumeName": "journal",
+          "beforeClaimName": "ledger-v1",
+          "afterClaimName": "ledger-v2",
+          "status": "unknown",
+          "baselineStatus": "unknown",
+          "baselineCoverage": {
+            "volume": {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v1"
+            },
+            "status": "unknown",
+            "workloadDefinitionSchedules": [],
+            "coveringSchedules": [],
+            "excludingSchedules": [],
+            "alternateMechanisms": [],
+            "sources": [
+              { "file": "backup/schedules.yaml", "line": 12 },
+              { "file": "backup/schedules.yaml", "line": 46 }
+            ],
+            "uncertaintyReasons": ["conflicting-declarations"],
+            "evidenceLevel": "model_inferred"
+          },
+          "currentCoverage": {
+            "volume": {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v2"
+            },
+            "status": "unknown",
+            "workloadDefinitionSchedules": [],
+            "coveringSchedules": [],
+            "excludingSchedules": [],
+            "alternateMechanisms": [],
+            "sources": [
+              { "file": "backup/schedules.yaml", "line": 12 },
+              { "file": "backup/schedules.yaml", "line": 46 }
+            ],
+            "uncertaintyReasons": ["conflicting-declarations"],
+            "evidenceLevel": "model_inferred"
+          },
+          "staleClaimReferences": [
+            {
+              "kind": "schedule",
+              "namespace": "velero",
+              "name": "nightly",
+              "selection": "included",
+              "state": "enabled",
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "replacement-excluded",
+      "input": {
+        "baseline": {
+          "inventoryComplete": true,
+          "requiredVolumes": [
+            {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v1"
+            }
+          ],
+          "schedules": [
+            {
+              "namespace": "velero",
+              "name": "nightly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "east", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": {
+                "kind": "explicit",
+                "included": [
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v1"
+                  }
+                ],
+                "excluded": []
+              },
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            }
+          ],
+          "alternateMechanisms": []
+        },
+        "current": {
+          "inventoryComplete": true,
+          "requiredVolumes": [
+            {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v2"
+            }
+          ],
+          "schedules": [
+            {
+              "namespace": "velero",
+              "name": "nightly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "east", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": {
+                "kind": "explicit",
+                "included": [
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v1"
+                  }
+                ],
+                "excluded": [
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v2"
+                  }
+                ]
+              },
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            }
+          ],
+          "alternateMechanisms": []
+        }
+      },
+      "expected": [
+        {
+          "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+          "volumeName": "journal",
+          "beforeClaimName": "ledger-v1",
+          "afterClaimName": "ledger-v2",
+          "status": "excluded",
+          "baselineStatus": "covered",
+          "baselineCoverage": {
+            "volume": {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v1"
+            },
+            "status": "covered",
+            "workloadDefinitionSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "coveringSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "excludingSchedules": [],
+            "alternateMechanisms": [],
+            "sources": [{ "file": "backup/schedules.yaml", "line": 12 }],
+            "uncertaintyReasons": [],
+            "evidenceLevel": "model_inferred"
+          },
+          "currentCoverage": {
+            "volume": {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v2"
+            },
+            "status": "excluded",
+            "workloadDefinitionSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "coveringSchedules": [],
+            "excludingSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "alternateMechanisms": [],
+            "sources": [{ "file": "backup/schedules.yaml", "line": 12 }],
+            "uncertaintyReasons": [],
+            "evidenceLevel": "model_inferred"
+          },
+          "staleClaimReferences": [
+            {
+              "kind": "schedule",
+              "namespace": "velero",
+              "name": "nightly",
+              "selection": "included",
+              "state": "enabled",
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "replacement-absent",
+      "input": {
+        "baseline": {
+          "inventoryComplete": true,
+          "requiredVolumes": [
+            {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v1"
+            }
+          ],
+          "schedules": [
+            {
+              "namespace": "velero",
+              "name": "nightly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "east", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": {
+                "kind": "explicit",
+                "included": [
+                  {
+                    "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+                    "volumeName": "journal",
+                    "claimName": "ledger-v1"
+                  }
+                ],
+                "excluded": []
+              },
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            }
+          ],
+          "alternateMechanisms": []
+        },
+        "current": {
+          "inventoryComplete": true,
+          "requiredVolumes": [
+            {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v2"
+            }
+          ],
+          "schedules": [
+            {
+              "namespace": "velero",
+              "name": "nightly",
+              "state": "enabled",
+              "selection": {
+                "kind": "explicit",
+                "workloads": [{ "namespace": "east", "kind": "Deployment", "name": "ledger" }]
+              },
+              "volumeData": { "kind": "explicit", "included": [], "excluded": [] },
+              "source": { "file": "backup/schedules.yaml", "line": 12 }
+            }
+          ],
+          "alternateMechanisms": []
+        }
+      },
+      "expected": [
+        {
+          "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+          "volumeName": "journal",
+          "beforeClaimName": "ledger-v1",
+          "afterClaimName": "ledger-v2",
+          "status": "absent",
+          "baselineStatus": "covered",
+          "baselineCoverage": {
+            "volume": {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v1"
+            },
+            "status": "covered",
+            "workloadDefinitionSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "coveringSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "excludingSchedules": [],
+            "alternateMechanisms": [],
+            "sources": [{ "file": "backup/schedules.yaml", "line": 12 }],
+            "uncertaintyReasons": [],
+            "evidenceLevel": "model_inferred"
+          },
+          "currentCoverage": {
+            "volume": {
+              "workload": { "namespace": "east", "kind": "Deployment", "name": "ledger" },
+              "volumeName": "journal",
+              "claimName": "ledger-v2"
+            },
+            "status": "absent",
+            "workloadDefinitionSchedules": [
+              { "namespace": "velero", "name": "nightly", "id": "velero/nightly" }
+            ],
+            "coveringSchedules": [],
+            "excludingSchedules": [],
+            "alternateMechanisms": [],
+            "sources": [{ "file": "backup/schedules.yaml", "line": 12 }],
+            "uncertaintyReasons": [],
+            "evidenceLevel": "model_inferred"
+          },
+          "staleClaimReferences": [],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    }
+  ]
+}
