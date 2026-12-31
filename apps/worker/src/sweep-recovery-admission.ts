@@ -49,6 +49,26 @@ function isUnpaddedId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.trim() === value;
 }
 
+function parseRecoveryOutcome(outcome: unknown): 'admitted' | 'reused' {
+  if (!outcome || typeof outcome !== 'object' || Array.isArray(outcome)) {
+    throw new Error('Open PR head recovery failed: invalid receipt');
+  }
+  const candidate = outcome as { readonly status?: unknown; readonly runId?: unknown };
+  const status = candidate.status;
+  if (status === 'admitted' || status === 'reused') {
+    const receipt: { readonly status: 'admitted' | 'reused'; readonly runId: unknown } =
+      Object.freeze({ status, runId: candidate.runId });
+    if (!isUnpaddedId(receipt.runId)) {
+      throw new Error('Open PR head recovery failed: invalid receipt');
+    }
+    return receipt.status;
+  }
+  if (status === 'unresolved' || status === 'snapshot-mismatch') {
+    throw new Error(`Open PR head recovery failed: ${status}`);
+  }
+  throw new Error('Open PR head recovery failed: invalid receipt');
+}
+
 /**
  * Create a `createOpenPrSweep` enqueue adapter that resolves each numbered pull
  * request to its internal ID, verifies exact identity agreement, and delegates
@@ -100,9 +120,6 @@ export function createSweepRecoveryEnqueue(ports: SweepRecoveryAdmissionPorts) {
       resolveSnapshot: ports.resolveSnapshot,
       admitOnce: ports.admitOnce,
     });
-    if (outcome.status === 'admitted' || outcome.status === 'reused') {
-      return outcome.status;
-    }
-    throw new Error(`Open PR head recovery failed: ${outcome.status}`);
+    return parseRecoveryOutcome(outcome);
   };
 }

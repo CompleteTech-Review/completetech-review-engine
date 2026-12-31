@@ -43,10 +43,14 @@ export type QueueOptions = {
 };
 
 export function encodeReference(reference: Reference): string {
-  if (reference.version !== 1 || !/^[A-Za-z0-9_-]{1,128}$/.test(reference.id)) {
+  if (!reference || typeof reference !== 'object' || Array.isArray(reference)) {
     throw new Error('Invalid queue reference');
   }
-  return JSON.stringify({ version: 1, id: reference.id });
+  const { version, id } = reference;
+  if (version !== 1 || typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) {
+    throw new Error('Invalid queue reference');
+  }
+  return JSON.stringify({ version, id });
 }
 
 export function decodeReference(body: string): Reference {
