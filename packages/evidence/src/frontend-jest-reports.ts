@@ -109,6 +109,11 @@ export function normalizeFrontendJestReport(
       const ancestors = array(assertion.ancestorTitles, 64).map(label);
       const name = [...ancestors, title].join(' ');
       if (name.length > 1024) return invalid();
+      if (
+        (file.status === 'passed' && assertion.status === 'failed') ||
+        (file.status === 'pending' && assertion.status !== 'pending' && assertion.status !== 'todo')
+      )
+        return invalid();
       const status: TestStatus =
         assertion.status === 'passed'
           ? 'passed'
