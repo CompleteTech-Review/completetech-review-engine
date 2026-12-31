@@ -1,0 +1,260 @@
+{
+  "version": 1,
+  "event": "request.completed",
+  "fieldPath": "route.label",
+  "producers": {
+    "original": {
+      "maxEmitted": 64,
+      "unit": "bytes",
+      "location": { "path": "api/request.ts", "line": 18 }
+    },
+    "intermediate": {
+      "maxEmitted": 80,
+      "unit": "bytes",
+      "location": { "path": "api/request.ts", "line": 21 }
+    },
+    "expanded": {
+      "maxEmitted": 96,
+      "unit": "bytes",
+      "location": { "path": "api/request.ts", "line": 24 }
+    },
+    "unspecified": { "unit": "bytes", "location": { "path": "api/request.ts", "line": 25 } },
+    "characters": {
+      "maxEmitted": 96,
+      "unit": "characters",
+      "location": { "path": "api/request.ts", "line": 26 }
+    }
+  },
+  "consumers": {
+    "archiveOld": {
+      "id": "archive",
+      "maxAccepted": 80,
+      "unit": "bytes",
+      "location": { "path": "sinks/archive.ts", "line": 11 }
+    },
+    "archiveNew": {
+      "id": "archive",
+      "maxAccepted": 96,
+      "unit": "bytes",
+      "location": { "path": "sinks/archive.ts", "line": 15 }
+    },
+    "indexOld": {
+      "id": "index",
+      "maxAccepted": 64,
+      "unit": "bytes",
+      "location": { "path": "sinks/index.ts", "line": 32 }
+    },
+    "indexNew": {
+      "id": "index",
+      "maxAccepted": 112,
+      "unit": "bytes",
+      "location": { "path": "sinks/index.ts", "line": 36 }
+    }
+  },
+  "snapshots": {
+    "base": {
+      "producer": "original",
+      "consumers": ["archiveOld", "indexOld"],
+      "complete": true,
+      "rejectedBy": []
+    },
+    "producerFirst": {
+      "producer": "expanded",
+      "consumers": ["archiveOld", "indexOld"],
+      "complete": true,
+      "rejectedBy": ["archive", "index"]
+    },
+    "consumersFirst": {
+      "producer": "original",
+      "consumers": ["archiveNew", "indexNew"],
+      "complete": true,
+      "rejectedBy": []
+    },
+    "final": {
+      "producer": "expanded",
+      "consumers": ["archiveNew", "indexNew"],
+      "complete": true,
+      "rejectedBy": []
+    },
+    "indexUpdated": {
+      "producer": "expanded",
+      "consumers": ["archiveOld", "indexNew"],
+      "complete": true,
+      "rejectedBy": ["archive"]
+    },
+    "priorMismatch": {
+      "producer": "intermediate",
+      "consumers": ["archiveOld", "indexOld"],
+      "complete": true,
+      "rejectedBy": ["index"]
+    },
+    "missingBound": {
+      "producer": "unspecified",
+      "consumers": ["archiveOld", "indexOld"],
+      "complete": true,
+      "rejectedBy": null
+    },
+    "differentUnit": {
+      "producer": "characters",
+      "consumers": ["archiveOld", "indexOld"],
+      "complete": true,
+      "rejectedBy": null
+    },
+    "partial": {
+      "producer": "expanded",
+      "consumers": ["archiveOld", "indexOld"],
+      "complete": false,
+      "rejectedBy": null
+    }
+  },
+  "cases": [
+    {
+      "before": "base",
+      "after": "producerFirst",
+      "outcome": "mismatch",
+      "expected": [
+        {
+          "code": "incompatible-length",
+          "state": "newly-incompatible",
+          "event": "request.completed",
+          "fieldPath": "route.label",
+          "unit": "bytes",
+          "maxEmittedBefore": 64,
+          "maxEmittedAfter": 96,
+          "maxAcceptedBefore": 64,
+          "maxAcceptedAfter": 64,
+          "causes": ["producer-widened"],
+          "producerLocations": [
+            { "path": "api/request.ts", "line": 18 },
+            { "path": "api/request.ts", "line": 24 }
+          ],
+          "consumerLocations": [
+            { "path": "sinks/index.ts", "line": 32 },
+            { "path": "sinks/index.ts", "line": 32 }
+          ]
+        }
+      ]
+    },
+    { "before": "producerFirst", "after": "final", "outcome": "clean", "expected": [] },
+    { "before": "base", "after": "consumersFirst", "outcome": "clean", "expected": [] },
+    { "before": "consumersFirst", "after": "final", "outcome": "clean", "expected": [] },
+    { "before": "base", "after": "final", "outcome": "clean", "expected": [] },
+    {
+      "before": "producerFirst",
+      "after": "indexUpdated",
+      "outcome": "mismatch",
+      "expected": [
+        {
+          "code": "incompatible-length",
+          "state": "existing-mismatch",
+          "event": "request.completed",
+          "fieldPath": "route.label",
+          "unit": "bytes",
+          "maxEmittedBefore": 96,
+          "maxEmittedAfter": 96,
+          "maxAcceptedBefore": 64,
+          "maxAcceptedAfter": 80,
+          "causes": [],
+          "producerLocations": [
+            { "path": "api/request.ts", "line": 24 },
+            { "path": "api/request.ts", "line": 24 }
+          ],
+          "consumerLocations": [
+            { "path": "sinks/archive.ts", "line": 11 },
+            { "path": "sinks/index.ts", "line": 32 }
+          ]
+        }
+      ]
+    },
+    { "before": "indexUpdated", "after": "final", "outcome": "clean", "expected": [] },
+    {
+      "before": "final",
+      "after": "indexUpdated",
+      "outcome": "mismatch",
+      "expected": [
+        {
+          "code": "incompatible-length",
+          "state": "newly-incompatible",
+          "event": "request.completed",
+          "fieldPath": "route.label",
+          "unit": "bytes",
+          "maxEmittedBefore": 96,
+          "maxEmittedAfter": 96,
+          "maxAcceptedBefore": 96,
+          "maxAcceptedAfter": 80,
+          "causes": ["consumer-narrowed"],
+          "producerLocations": [
+            { "path": "api/request.ts", "line": 24 },
+            { "path": "api/request.ts", "line": 24 }
+          ],
+          "consumerLocations": [
+            { "path": "sinks/archive.ts", "line": 11 },
+            { "path": "sinks/archive.ts", "line": 15 }
+          ]
+        }
+      ]
+    },
+    {
+      "before": "base",
+      "after": "priorMismatch",
+      "outcome": "mismatch",
+      "expected": [
+        {
+          "code": "incompatible-length",
+          "state": "newly-incompatible",
+          "event": "request.completed",
+          "fieldPath": "route.label",
+          "unit": "bytes",
+          "maxEmittedBefore": 64,
+          "maxEmittedAfter": 80,
+          "maxAcceptedBefore": 64,
+          "maxAcceptedAfter": 64,
+          "causes": ["producer-widened"],
+          "producerLocations": [
+            { "path": "api/request.ts", "line": 18 },
+            { "path": "api/request.ts", "line": 21 }
+          ],
+          "consumerLocations": [
+            { "path": "sinks/index.ts", "line": 32 },
+            { "path": "sinks/index.ts", "line": 32 }
+          ]
+        }
+      ]
+    },
+    {
+      "before": "priorMismatch",
+      "after": "producerFirst",
+      "outcome": "mismatch",
+      "expected": [
+        {
+          "code": "incompatible-length",
+          "state": "existing-mismatch",
+          "event": "request.completed",
+          "fieldPath": "route.label",
+          "unit": "bytes",
+          "maxEmittedBefore": 80,
+          "maxEmittedAfter": 96,
+          "maxAcceptedBefore": 64,
+          "maxAcceptedAfter": 64,
+          "causes": ["producer-widened"],
+          "producerLocations": [
+            { "path": "api/request.ts", "line": 21 },
+            { "path": "api/request.ts", "line": 24 }
+          ],
+          "consumerLocations": [
+            { "path": "sinks/index.ts", "line": 32 },
+            { "path": "sinks/index.ts", "line": 32 }
+          ]
+        }
+      ]
+    },
+    { "before": "base", "after": "missingBound", "outcome": "unknown", "expected": [] },
+    { "before": "base", "after": "differentUnit", "outcome": "unknown", "expected": [] },
+    {
+      "before": "base",
+      "after": "partial",
+      "outcome": "inconclusive",
+      "expected": [{ "code": "inconclusive" }]
+    }
+  ]
+}
