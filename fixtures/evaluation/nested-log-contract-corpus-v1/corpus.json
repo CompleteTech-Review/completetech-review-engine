@@ -1,0 +1,509 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "evolving-contract-breaking-fields",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  {
+                    "name": "context",
+                    "type": "object",
+                    "required": true,
+                    "properties": [
+                      {
+                        "name": "userId",
+                        "type": "string",
+                        "required": true
+                      },
+                      {
+                        "name": "status",
+                        "type": "string",
+                        "required": true
+                      },
+                      {
+                        "name": "legacy",
+                        "type": "object",
+                        "required": true,
+                        "properties": [
+                          {
+                            "name": "code",
+                            "type": "number",
+                            "required": true
+                          },
+                          {
+                            "name": "detail",
+                            "type": "string",
+                            "required": true
+                          }
+                        ]
+                      },
+                      {
+                        "name": "left",
+                        "type": "object",
+                        "required": true,
+                        "properties": [
+                          {
+                            "name": "id",
+                            "type": "string",
+                            "required": true
+                          }
+                        ]
+                      },
+                      {
+                        "name": "right",
+                        "type": "object",
+                        "required": true,
+                        "properties": [
+                          {
+                            "name": "id",
+                            "type": "number",
+                            "required": true
+                          }
+                        ]
+                      },
+                      {
+                        "name": "literal.branch",
+                        "type": "object",
+                        "required": true,
+                        "properties": [
+                          {
+                            "name": "id",
+                            "type": "boolean",
+                            "required": true
+                          }
+                        ]
+                      },
+                      {
+                        "name": "literal",
+                        "type": "object",
+                        "required": true,
+                        "properties": [
+                          {
+                            "name": "branch",
+                            "type": "object",
+                            "required": true,
+                            "properties": [
+                              {
+                                "name": "id",
+                                "type": "boolean",
+                                "required": true
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  {
+                    "name": "context",
+                    "type": "object",
+                    "required": true,
+                    "properties": [
+                      {
+                        "name": "userId",
+                        "type": "string",
+                        "required": false
+                      },
+                      {
+                        "name": "status",
+                        "type": "number",
+                        "required": true
+                      },
+                      {
+                        "name": "left",
+                        "type": "object",
+                        "required": true,
+                        "properties": [
+                          {
+                            "name": "id",
+                            "type": "number",
+                            "required": true
+                          }
+                        ]
+                      },
+                      {
+                        "name": "right",
+                        "type": "object",
+                        "required": true,
+                        "properties": [
+                          {
+                            "name": "id",
+                            "type": "boolean",
+                            "required": true
+                          }
+                        ]
+                      },
+                      {
+                        "name": "literal.branch",
+                        "type": "object",
+                        "required": true,
+                        "properties": [
+                          {
+                            "name": "id",
+                            "type": "boolean",
+                            "required": true
+                          }
+                        ]
+                      },
+                      {
+                        "name": "literal",
+                        "type": "object",
+                        "required": true,
+                        "properties": [
+                          {
+                            "name": "branch",
+                            "type": "object",
+                            "required": true,
+                            "properties": [
+                              {
+                                "name": "id",
+                                "type": "boolean",
+                                "required": true
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "required-became-optional",
+          "event": "request",
+          "path": ["context", "userId"]
+        },
+        {
+          "code": "changed-field-type",
+          "event": "request",
+          "path": ["context", "status"],
+          "beforeType": "string",
+          "afterType": "number"
+        },
+        {
+          "code": "removed-required-field",
+          "event": "request",
+          "path": ["context", "legacy"]
+        },
+        {
+          "code": "changed-field-type",
+          "event": "request",
+          "path": ["context", "left", "id"],
+          "beforeType": "string",
+          "afterType": "number"
+        },
+        {
+          "code": "changed-field-type",
+          "event": "request",
+          "path": ["context", "right", "id"],
+          "beforeType": "number",
+          "afterType": "boolean"
+        }
+      ]
+    },
+    {
+      "id": "repaired-contract-clean",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  {
+                    "name": "context",
+                    "type": "object",
+                    "required": true,
+                    "properties": [
+                      {
+                        "name": "userId",
+                        "type": "string",
+                        "required": true
+                      },
+                      {
+                        "name": "status",
+                        "type": "string",
+                        "required": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.1.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  {
+                    "name": "context",
+                    "type": "object",
+                    "required": true,
+                    "properties": [
+                      {
+                        "name": "userId",
+                        "type": "string",
+                        "required": true
+                      },
+                      {
+                        "name": "status",
+                        "type": "string",
+                        "required": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "reordered-contract-clean",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  {
+                    "name": "context",
+                    "type": "object",
+                    "required": true,
+                    "properties": [
+                      {
+                        "name": "alpha",
+                        "type": "string",
+                        "required": true
+                      },
+                      {
+                        "name": "beta",
+                        "type": "number",
+                        "required": false
+                      }
+                    ]
+                  },
+                  {
+                    "name": "traceId",
+                    "type": "string",
+                    "required": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "1.1.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  {
+                    "name": "traceId",
+                    "type": "string",
+                    "required": true
+                  },
+                  {
+                    "name": "context",
+                    "type": "object",
+                    "required": true,
+                    "properties": [
+                      {
+                        "name": "beta",
+                        "type": "number",
+                        "required": false
+                      },
+                      {
+                        "name": "alpha",
+                        "type": "string",
+                        "required": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "malformed-contract-input",
+      "invalid": true,
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  {
+                    "name": "box",
+                    "type": "object",
+                    "required": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2",
+            "events": [
+              {
+                "name": "request",
+                "fields": []
+              }
+            ]
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "overdeep-contract-input",
+      "invalid": true,
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  {
+                    "name": "level0",
+                    "type": "object",
+                    "required": true,
+                    "properties": [
+                      {
+                        "name": "level1",
+                        "type": "object",
+                        "required": true,
+                        "properties": [
+                          {
+                            "name": "level2",
+                            "type": "object",
+                            "required": true,
+                            "properties": [
+                              {
+                                "name": "level3",
+                                "type": "object",
+                                "required": true,
+                                "properties": [
+                                  {
+                                    "name": "level4",
+                                    "type": "object",
+                                    "required": true,
+                                    "properties": [
+                                      {
+                                        "name": "level5",
+                                        "type": "object",
+                                        "required": true,
+                                        "properties": [
+                                          {
+                                            "name": "level6",
+                                            "type": "object",
+                                            "required": true,
+                                            "properties": [
+                                              {
+                                                "name": "level7",
+                                                "type": "object",
+                                                "required": true,
+                                                "properties": [
+                                                  {
+                                                    "name": "level8",
+                                                    "type": "object",
+                                                    "required": true,
+                                                    "properties": [
+                                                      {
+                                                        "name": "leaf",
+                                                        "type": "string",
+                                                        "required": true
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2",
+            "events": [
+              {
+                "name": "request",
+                "fields": []
+              }
+            ]
+          }
+        }
+      },
+      "expected": []
+    }
+  ]
+}
