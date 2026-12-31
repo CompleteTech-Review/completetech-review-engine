@@ -1,0 +1,256 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "opposite-sibling-changes",
+      "before": {
+        "type": "object",
+        "properties": {
+          "request": { "type": "object", "properties": {}, "additionalProperties": true },
+          "response": { "type": "object", "properties": {}, "additionalProperties": false }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "request": { "type": "object", "properties": {}, "additionalProperties": false },
+          "response": { "type": "object", "properties": {}, "additionalProperties": true }
+        }
+      },
+      "expected": [
+        { "code": "newly-rejects-extra-keys", "path": ["request"] },
+        { "code": "ceased-rejecting-extra-keys", "path": ["response"] }
+      ]
+    },
+    {
+      "id": "dotted-name-and-nested-path",
+      "before": {
+        "type": "object",
+        "properties": {
+          "metrics.latency": { "type": "object", "properties": {} },
+          "metrics": {
+            "type": "object",
+            "properties": { "latency": { "type": "object", "properties": {} } }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "metrics.latency": { "type": "object", "properties": {}, "additionalProperties": false },
+          "metrics": {
+            "type": "object",
+            "properties": {
+              "latency": { "type": "object", "properties": {}, "additionalProperties": false }
+            }
+          }
+        }
+      },
+      "expected": [
+        { "code": "newly-rejects-extra-keys", "path": ["metrics.latency"] },
+        { "code": "newly-rejects-extra-keys", "path": ["metrics", "latency"] }
+      ]
+    },
+    {
+      "id": "root-begins-rejecting",
+      "before": { "type": "object", "properties": { "ok": { "type": "boolean" } } },
+      "after": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean" } },
+        "additionalProperties": false
+      },
+      "expected": [{ "code": "newly-rejects-extra-keys", "path": [] }]
+    },
+    {
+      "id": "reordered-property-declarations",
+      "before": {
+        "type": "object",
+        "properties": {
+          "zeta": { "type": "object", "properties": {} },
+          "alpha": { "type": "object", "properties": {}, "additionalProperties": false }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "alpha": { "type": "object", "properties": {}, "additionalProperties": false },
+          "zeta": { "type": "object", "properties": {} }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unchanged-pair",
+      "before": {
+        "type": "object",
+        "properties": {
+          "stable": { "type": "object", "properties": {}, "additionalProperties": false }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "stable": { "type": "object", "properties": {}, "additionalProperties": false }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unsupported-schema-vocabulary",
+      "before": {
+        "type": "object",
+        "properties": { "item": { "type": "object", "properties": {} } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "item": { "type": "object", "properties": {}, "patternProperties": {} } }
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    },
+    {
+      "id": "over-depth-pair",
+      "before": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "object",
+            "properties": {
+              "b": {
+                "type": "object",
+                "properties": {
+                  "c": {
+                    "type": "object",
+                    "properties": {
+                      "d": {
+                        "type": "object",
+                        "properties": {
+                          "e": {
+                            "type": "object",
+                            "properties": {
+                              "f": {
+                                "type": "object",
+                                "properties": {
+                                  "g": {
+                                    "type": "object",
+                                    "properties": {
+                                      "h": {
+                                        "type": "object",
+                                        "properties": {
+                                          "i": {
+                                            "type": "object",
+                                            "properties": {
+                                              "j": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "k": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "l": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "m": {
+                                                            "type": "object",
+                                                            "properties": {}
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "object",
+            "properties": {
+              "b": {
+                "type": "object",
+                "properties": {
+                  "c": {
+                    "type": "object",
+                    "properties": {
+                      "d": {
+                        "type": "object",
+                        "properties": {
+                          "e": {
+                            "type": "object",
+                            "properties": {
+                              "f": {
+                                "type": "object",
+                                "properties": {
+                                  "g": {
+                                    "type": "object",
+                                    "properties": {
+                                      "h": {
+                                        "type": "object",
+                                        "properties": {
+                                          "i": {
+                                            "type": "object",
+                                            "properties": {
+                                              "j": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "k": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "l": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "m": {
+                                                            "type": "object",
+                                                            "properties": {},
+                                                            "additionalProperties": false
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    }
+  ]
+}
