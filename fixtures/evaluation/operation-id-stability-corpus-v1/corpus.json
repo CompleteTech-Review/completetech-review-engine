@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-operation-id-regressions",
+      "head": "seeded",
+      "baseRevision": "opid-base-01",
+      "headRevision": "opid-seeded-02",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/users": {
+            "get": { "operationId": "listUsers" },
+            "post": { "operationId": "createUser" }
+          },
+          "/users/{id}": { "get": { "operationId": "readUser" } },
+          "/legacy": {
+            "get": { "operationId": "legacyLookup" },
+            "post": { "operationId": "legacyLookup" }
+          },
+          "/retired": { "get": { "operationId": "retiredRoute" } }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/users": {
+            "get": { "operationId": "createUser" },
+            "post": { "operationId": "listUsers" },
+            "put": { "operationId": "newlyNamedOperation" }
+          },
+          "/users/{id}": { "get": {} },
+          "/legacy": {
+            "get": { "operationId": "legacyLookup" },
+            "post": { "operationId": "legacyLookup" }
+          },
+          "/collision": {
+            "get": { "operationId": "sharedNewId" },
+            "post": { "operationId": "sharedNewId" }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "changed-operation-id",
+          "path": "/users",
+          "method": "get",
+          "previousOperationId": "listUsers",
+          "operationId": "createUser",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "changed-operation-id",
+          "path": "/users",
+          "method": "post",
+          "previousOperationId": "createUser",
+          "operationId": "listUsers",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "removed-operation-id",
+          "path": "/users/{id}",
+          "method": "get",
+          "operationId": "readUser",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "duplicate-operation-id",
+          "path": "/collision",
+          "method": "get",
+          "operationId": "sharedNewId",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "duplicate-operation-id",
+          "path": "/collision",
+          "method": "post",
+          "operationId": "sharedNewId",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "corrected-seeded-revision",
+      "head": "seeded-corrected",
+      "baseRevision": "opid-seeded-02",
+      "headRevision": "opid-corrected-03",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/users": {
+            "get": { "operationId": "createUser" },
+            "post": { "operationId": "listUsers" },
+            "put": { "operationId": "newlyNamedOperation" }
+          },
+          "/users/{id}": { "get": {} },
+          "/legacy": {
+            "get": { "operationId": "legacyLookup" },
+            "post": { "operationId": "legacyLookup" }
+          },
+          "/collision": {
+            "get": { "operationId": "sharedNewId" },
+            "post": { "operationId": "sharedNewId" }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/users": {
+            "get": { "operationId": "listUsers" },
+            "post": { "operationId": "createUser" },
+            "put": { "operationId": "newlyNamedOperation" }
+          },
+          "/users/{id}": { "get": { "operationId": "readUser" } },
+          "/legacy": {
+            "get": { "operationId": "legacyLookup" },
+            "post": { "operationId": "legacyLookup" }
+          },
+          "/retired": { "get": { "operationId": "retiredRoute" } }
+        }
+      },
+      "expected": [
+        {
+          "code": "changed-operation-id",
+          "path": "/users",
+          "method": "get",
+          "previousOperationId": "createUser",
+          "operationId": "listUsers",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "changed-operation-id",
+          "path": "/users",
+          "method": "post",
+          "previousOperationId": "listUsers",
+          "operationId": "createUser",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "independent-clean-revision",
+      "head": "clean",
+      "baseRevision": "opid-clean-base-04",
+      "headRevision": "opid-clean-head-05",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": { "/health": { "get": { "operationId": "healthCheck" } } }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/health": {
+            "get": { "operationId": "healthCheck" },
+            "post": { "operationId": "newlyNamedHealthOperation" }
+          },
+          "/status": { "get": { "operationId": "statusCheck" } }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unsupported-decoded-document",
+      "head": "unsupported",
+      "baseRevision": "opid-unsupported-base-06",
+      "headRevision": "opid-unsupported-head-07",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": { "/health": { "get": { "operationId": "healthCheck" } } }
+      },
+      "after": { "openapi": "3.0.3", "paths": { "/health": { "$ref": "#/paths/elsewhere" } } },
+      "expected": [{ "code": "inconclusive" }]
+    }
+  ]
+}
