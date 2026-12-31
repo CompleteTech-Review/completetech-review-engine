@@ -1,0 +1,7 @@
+# Aggregate annotation text boundaries
+
+`packages/evaluation/test/annotation-text-boundaries.test.ts` runs the aggregate check lifecycle through the real `@ctr/github-app` client and an entirely local controlled `fetch` transport. Each case creates an ephemeral RSA key and synthetic installation token. The transport records route and decoded JSON payloads without retaining authorization headers or making remote requests.
+
+The matrix sends 49, 50, 51, and 100 distinguishable annotations. It checks batch sizes at the 50 item boundary, annotation fields and order after decoding each request body, and one terminal completion with no empty trailing batch. Summary coverage includes exactly 65,535 Unicode code points, ending in a supplementary character, and an over-limit string whose retained prefix ends with a supplementary character after a combining sequence. The truncation marker keeps the final summary within 65,535 code points.
+
+A failure case accepts both annotation batches for 51 annotations, then loses the completion response after the controlled server has accepted the terminal transition. The lifecycle reports `update_uncertain`; another completion attempt is rejected before any request, so it cannot append the annotations a second time. These tests establish behavior against the modeled local transport. Live GitHub behavior, real installation credentials, and recovery reconciliation are not verified here.
