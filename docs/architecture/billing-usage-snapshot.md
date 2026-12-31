@@ -7,13 +7,24 @@ snapshot identity and complete row count. Every page request carries that identi
 each response must repeat it. The adapter rejects malformed or repeated cursors, empty
 intermediate pages, early termination, extra rows, and any final count mismatch.
 
-The adapter first requires a verified billing-admin context with a tenant UUID, so a
-denied request does not open the source. It buffers and verifies the complete snapshot
-before invoking the existing exporter, and closes an opened source whether reading,
-validation, or export succeeds or fails. A read or close failure returns `unavailable`
-without CSV bytes. The exporter remains responsible for validating individual rows,
-filtering the half-open settlement period, grouping, exact integer totals, sorting, and
-CSV escaping.
+The adapter checks the verified billing-admin grant and tenant UUID before opening
+the source. It captures that context and both period boundaries before calling
+`open`, then captures the snapshot identity and count before the first page read.
+Later changes to the caller's objects or the open handle cannot redirect the export
+or change the expected count.
+
+A reader may reuse its row buffer on the next page read. Each row must describe one
+contribution when the adapter receives the page. Before requesting another page, the
+adapter copies only `id`, `tenantId`, `repository`, `preset`, `units` and `settledAt`
+from each row, reading each field once. It verifies the complete snapshot before
+passing the copies to the [CSV exporter](billing-usage-csv.md). The exporter also
+reads each field once from direct readers and uses those values for validation,
+duplicate detection by contribution ID, filtering on `[from, to)`, grouping and
+exact integer totals. It validates rows outside the period too.
+
+The adapter closes an opened source on success and failure. A read, validation or
+close failure returns `unavailable` without CSV bytes, even if formatting finished
+before the failure.
 
 The source is an integration seam. No ledger query, allocation policy, payment data,
 authentication implementation, or public route is defined here. A production caller
