@@ -1,0 +1,426 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "scoped-inheritance-and-reused-names",
+      "input": {
+        "features": [
+          {
+            "location": { "path": "features/billing.feature", "line": 1 },
+            "tags": [
+              {
+                "name": "@req-feature",
+                "location": { "path": "features/billing.feature", "line": 1 }
+              }
+            ],
+            "rules": [
+              {
+                "location": { "path": "features/billing.feature", "line": 4 },
+                "tags": [
+                  {
+                    "name": "@req-rule-a",
+                    "location": { "path": "features/billing.feature", "line": 3 }
+                  }
+                ],
+                "scenarios": [
+                  {
+                    "name": "renews workspace plan",
+                    "location": { "path": "features/billing.feature", "line": 6 },
+                    "tags": [
+                      {
+                        "name": "@req-scenario",
+                        "location": { "path": "features/billing.feature", "line": 5 }
+                      },
+                      {
+                        "name": "@req-feature",
+                        "location": { "path": "features/billing.feature", "line": 5 }
+                      },
+                      {
+                        "name": "@wip-review",
+                        "location": { "path": "features/billing.feature", "line": 5 }
+                      }
+                    ],
+                    "examples": [
+                      {
+                        "name": "annual seats",
+                        "location": { "path": "features/billing.feature", "line": 8 },
+                        "tags": [
+                          {
+                            "name": "@req-examples",
+                            "location": { "path": "features/billing.feature", "line": 7 }
+                          }
+                        ]
+                      },
+                      {
+                        "name": "monthly seats",
+                        "location": { "path": "features/billing.feature", "line": 11 },
+                        "tags": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "location": { "path": "features/billing.feature", "line": 14 },
+                "tags": [],
+                "scenarios": [
+                  {
+                    "name": "renews workspace plan",
+                    "location": { "path": "features/billing.feature", "line": 15 },
+                    "tags": [
+                      {
+                        "name": "@req-feature",
+                        "location": { "path": "features/billing.feature", "line": 15 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "location": { "path": "features/audit.feature", "line": 1 },
+            "tags": [],
+            "scenarios": [
+              {
+                "name": "renews workspace plan",
+                "location": { "path": "features/audit.feature", "line": 3 },
+                "tags": [
+                  {
+                    "name": "@req-audit",
+                    "location": { "path": "features/audit.feature", "line": 2 }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "tagMappings": [
+          {
+            "tag": "@req-feature",
+            "references": [{ "kind": "issue", "identifier": "north/billing#10" }]
+          },
+          {
+            "tag": "@req-rule-a",
+            "references": [{ "kind": "project_requirement", "identifier": "north/roadmap/REQ-101" }]
+          },
+          {
+            "tag": "@req-scenario",
+            "references": [{ "kind": "issue", "identifier": "north/billing#11" }]
+          },
+          {
+            "tag": "@req-examples",
+            "references": [{ "kind": "issue", "identifier": "north/billing#12" }]
+          },
+          {
+            "tag": "@req-audit",
+            "references": [{ "kind": "project_requirement", "identifier": "north/roadmap/REQ-102" }]
+          }
+        ],
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "north/billing#10" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-101" },
+          { "kind": "issue", "identifier": "north/billing#11" },
+          { "kind": "issue", "identifier": "north/billing#12" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-102" }
+        ],
+        "inventoryComplete": true
+      },
+      "expected": {
+        "trace": {
+          "resolved": [
+            {
+              "path": "features/audit.feature",
+              "line": 3,
+              "scenario": "renews workspace plan",
+              "kind": "project_requirement",
+              "identifier": "north/roadmap/REQ-102",
+              "evidenceLevel": "model_inferred"
+            },
+            {
+              "path": "features/billing.feature",
+              "line": 8,
+              "scenario": "renews workspace plan",
+              "kind": "issue",
+              "identifier": "north/billing#10",
+              "evidenceLevel": "model_inferred"
+            },
+            {
+              "path": "features/billing.feature",
+              "line": 8,
+              "scenario": "renews workspace plan",
+              "kind": "issue",
+              "identifier": "north/billing#11",
+              "evidenceLevel": "model_inferred"
+            },
+            {
+              "path": "features/billing.feature",
+              "line": 8,
+              "scenario": "renews workspace plan",
+              "kind": "issue",
+              "identifier": "north/billing#12",
+              "evidenceLevel": "model_inferred"
+            },
+            {
+              "path": "features/billing.feature",
+              "line": 8,
+              "scenario": "renews workspace plan",
+              "kind": "project_requirement",
+              "identifier": "north/roadmap/REQ-101",
+              "evidenceLevel": "model_inferred"
+            },
+            {
+              "path": "features/billing.feature",
+              "line": 11,
+              "scenario": "renews workspace plan",
+              "kind": "issue",
+              "identifier": "north/billing#10",
+              "evidenceLevel": "model_inferred"
+            },
+            {
+              "path": "features/billing.feature",
+              "line": 11,
+              "scenario": "renews workspace plan",
+              "kind": "issue",
+              "identifier": "north/billing#11",
+              "evidenceLevel": "model_inferred"
+            },
+            {
+              "path": "features/billing.feature",
+              "line": 11,
+              "scenario": "renews workspace plan",
+              "kind": "project_requirement",
+              "identifier": "north/roadmap/REQ-101",
+              "evidenceLevel": "model_inferred"
+            },
+            {
+              "path": "features/billing.feature",
+              "line": 15,
+              "scenario": "renews workspace plan",
+              "kind": "issue",
+              "identifier": "north/billing#10",
+              "evidenceLevel": "model_inferred"
+            }
+          ],
+          "ambiguous": [],
+          "missing": []
+        },
+        "unmapped": [
+          {
+            "path": "features/billing.feature",
+            "line": 8,
+            "scenario": "renews workspace plan",
+            "tag": "@wip-review",
+            "tagLocation": { "path": "features/billing.feature", "line": 5 }
+          },
+          {
+            "path": "features/billing.feature",
+            "line": 11,
+            "scenario": "renews workspace plan",
+            "tag": "@wip-review",
+            "tagLocation": { "path": "features/billing.feature", "line": 5 }
+          }
+        ],
+        "ambiguousMappings": []
+      }
+    },
+    {
+      "id": "ambiguous-tag-two-authorized-targets",
+      "input": {
+        "features": [
+          {
+            "location": { "path": "features/shared.feature", "line": 1 },
+            "tags": [],
+            "scenarios": [
+              {
+                "name": "exports billing summary",
+                "location": { "path": "features/shared.feature", "line": 4 },
+                "tags": [
+                  {
+                    "name": "@shared",
+                    "location": { "path": "features/shared.feature", "line": 2 }
+                  },
+                  {
+                    "name": "@clean",
+                    "location": { "path": "features/shared.feature", "line": 3 }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "tagMappings": [
+          {
+            "tag": "@shared",
+            "references": [
+              { "kind": "project_requirement", "identifier": "north/roadmap/REQ-202" },
+              { "kind": "issue", "identifier": "north/billing#20" }
+            ]
+          },
+          {
+            "tag": "@clean",
+            "references": [{ "kind": "issue", "identifier": "north/billing#21" }]
+          }
+        ],
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "north/billing#20" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-202" },
+          { "kind": "issue", "identifier": "north/billing#21" }
+        ],
+        "inventoryComplete": true
+      },
+      "expected": {
+        "trace": {
+          "resolved": [
+            {
+              "path": "features/shared.feature",
+              "line": 4,
+              "scenario": "exports billing summary",
+              "kind": "issue",
+              "identifier": "north/billing#21",
+              "evidenceLevel": "model_inferred"
+            }
+          ],
+          "ambiguous": [],
+          "missing": []
+        },
+        "unmapped": [],
+        "ambiguousMappings": [
+          {
+            "path": "features/shared.feature",
+            "line": 4,
+            "scenario": "exports billing summary",
+            "tag": "@shared",
+            "tagLocation": { "path": "features/shared.feature", "line": 2 },
+            "candidates": [
+              { "kind": "issue", "identifier": "north/billing#20" },
+              { "kind": "project_requirement", "identifier": "north/roadmap/REQ-202" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-inventory-unknown-targets",
+      "input": {
+        "features": [
+          {
+            "location": { "path": "features/retention.feature", "line": 1 },
+            "tags": [
+              {
+                "name": "@req-known",
+                "location": { "path": "features/retention.feature", "line": 1 }
+              }
+            ],
+            "rules": [
+              {
+                "location": { "path": "features/retention.feature", "line": 3 },
+                "tags": [],
+                "scenarios": [
+                  {
+                    "name": "archives closed accounts",
+                    "location": { "path": "features/retention.feature", "line": 5 },
+                    "tags": [
+                      {
+                        "name": "@req-unknown",
+                        "location": { "path": "features/retention.feature", "line": 4 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "tagMappings": [
+          {
+            "tag": "@req-known",
+            "references": [{ "kind": "issue", "identifier": "north/billing#30" }]
+          },
+          {
+            "tag": "@req-unknown",
+            "references": [{ "kind": "project_requirement", "identifier": "north/roadmap/REQ-303" }]
+          }
+        ],
+        "linkedTargets": [{ "kind": "issue", "identifier": "north/billing#30" }],
+        "inventoryComplete": false
+      },
+      "expected": {
+        "trace": {
+          "resolved": [
+            {
+              "path": "features/retention.feature",
+              "line": 5,
+              "scenario": "archives closed accounts",
+              "kind": "issue",
+              "identifier": "north/billing#30",
+              "evidenceLevel": "model_inferred"
+            }
+          ],
+          "ambiguous": [],
+          "missing": [
+            {
+              "path": "features/retention.feature",
+              "line": 5,
+              "scenario": "archives closed accounts",
+              "kind": "project_requirement",
+              "identifier": "north/roadmap/REQ-303",
+              "status": "unknown"
+            }
+          ]
+        },
+        "unmapped": [],
+        "ambiguousMappings": []
+      }
+    },
+    {
+      "id": "complete-inventory-missing-target",
+      "input": {
+        "features": [
+          {
+            "location": { "path": "features/cancellation.feature", "line": 1 },
+            "tags": [],
+            "scenarios": [
+              {
+                "name": "cancels trial subscription",
+                "location": { "path": "features/cancellation.feature", "line": 3 },
+                "tags": [
+                  {
+                    "name": "@req-dropped",
+                    "location": { "path": "features/cancellation.feature", "line": 2 }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "tagMappings": [
+          {
+            "tag": "@req-dropped",
+            "references": [{ "kind": "issue", "identifier": "north/billing#40" }]
+          }
+        ],
+        "linkedTargets": [],
+        "inventoryComplete": true
+      },
+      "expected": {
+        "trace": {
+          "resolved": [],
+          "ambiguous": [],
+          "missing": [
+            {
+              "path": "features/cancellation.feature",
+              "line": 3,
+              "scenario": "cancels trial subscription",
+              "kind": "issue",
+              "identifier": "north/billing#40",
+              "status": "missing"
+            }
+          ]
+        },
+        "unmapped": [],
+        "ambiguousMappings": []
+      }
+    }
+  ]
+}
