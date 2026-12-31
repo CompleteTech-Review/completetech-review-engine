@@ -14,6 +14,24 @@ export interface AcceptanceDropCandidate {
 
 const dimensions = ['agentId', 'preset', 'provider', 'model', 'modelRevision'] as const;
 
+type PointSnapshot = FeedbackPrecisionSeriesPoint;
+
+function snapshotPoint(point: FeedbackPrecisionSeriesPoint): PointSnapshot {
+  return {
+    agentId: point.agentId,
+    preset: point.preset,
+    provider: point.provider,
+    model: point.model,
+    modelRevision: point.modelRevision,
+    asOf: point.asOf,
+    findings: point.findings,
+    accepted: point.accepted,
+    rejected: point.rejected,
+    undetermined: point.undetermined,
+    precision: point.precision,
+  };
+}
+
 function instant(value: string): { seconds: number; fraction: string } {
   const match = /^(\d{4}|\+\d{6})-(\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?Z$/.exec(value);
   if (!match) throw new Error('Invalid observation time');
@@ -28,7 +46,7 @@ function instant(value: string): { seconds: number; fraction: string } {
   return { seconds, fraction: (match[3] ?? '').replace(/0+$/, '') };
 }
 
-function validate(point: FeedbackPrecisionSeriesPoint): void {
+function validate(point: PointSnapshot): void {
   for (const key of dimensions) {
     const value = point[key];
     if (value !== null && (typeof value !== 'string' || value.trim().length === 0)) {
@@ -53,45 +71,55 @@ export function acceptanceDrop(
   findingIds: readonly string[],
   options: AcceptanceDropOptions,
 ): AcceptanceDropCandidate | null {
+  const tolerance = options.tolerance;
+  const minimumDecisions = options.minimumDecisions;
   if (
-    !Number.isFinite(options.tolerance) ||
-    options.tolerance < 0 ||
-    options.tolerance > 1 ||
-    !Number.isSafeInteger(options.minimumDecisions) ||
-    options.minimumDecisions < 1
+    !Number.isFinite(tolerance) ||
+    tolerance < 0 ||
+    tolerance > 1 ||
+    !Number.isSafeInteger(minimumDecisions) ||
+    minimumDecisions < 1
   ) {
     throw new Error('Invalid acceptance drop options');
   }
-  if (!Array.isArray(findingIds) || findingIds.some((id) => typeof id !== 'string' || !id.trim())) {
+  if (!Array.isArray(findingIds)) {
     throw new Error('Invalid finding IDs');
   }
+  const capturedFindingIds: string[] = [];
+  for (let index = 0; index < findingIds.length; index += 1) {
+    const id: unknown = findingIds[index];
+    if (typeof id !== 'string' || !id.trim()) throw new Error('Invalid finding IDs');
+    capturedFindingIds.push(id);
+  }
   if (previous === null || current === null) return null;
-  validate(previous);
-  validate(current);
-  const before = instant(previous.asOf);
-  const after = instant(current.asOf);
+  const beforePoint = snapshotPoint(previous);
+  const afterPoint = snapshotPoint(current);
+  validate(beforePoint);
+  validate(afterPoint);
+  const before = instant(beforePoint.asOf);
+  const after = instant(afterPoint.asOf);
   if (
     before.seconds > after.seconds ||
     (before.seconds === after.seconds && before.fraction >= after.fraction)
   ) {
     throw new Error('Observations must be in chronological order');
   }
-  if (dimensions.some((key) => previous[key] === null || previous[key] !== current[key]))
+  if (dimensions.some((key) => beforePoint[key] === null || beforePoint[key] !== afterPoint[key]))
     return null;
   if (
-    previous.accepted + previous.rejected < options.minimumDecisions ||
-    current.accepted + current.rejected < options.minimumDecisions ||
-    previous.precision === null ||
-    current.precision === null
+    beforePoint.accepted + beforePoint.rejected < minimumDecisions ||
+    afterPoint.accepted + afterPoint.rejected < minimumDecisions ||
+    beforePoint.precision === null ||
+    afterPoint.precision === null
   )
     return null;
-  const previousTotal = BigInt(previous.accepted) + BigInt(previous.rejected);
-  const currentTotal = BigInt(current.accepted) + BigInt(current.rejected);
+  const previousTotal = BigInt(beforePoint.accepted) + BigInt(beforePoint.rejected);
+  const currentTotal = BigInt(afterPoint.accepted) + BigInt(afterPoint.rejected);
   const numerator =
-    BigInt(previous.accepted) * currentTotal - BigInt(current.accepted) * previousTotal;
+    BigInt(beforePoint.accepted) * currentTotal - BigInt(afterPoint.accepted) * previousTotal;
   const denominator = previousTotal * currentTotal;
   // Interpret the caller's number by its shortest decimal representation.
-  const [mantissa, exponent = '0'] = options.tolerance.toString().split('e');
+  const [mantissa, exponent = '0'] = tolerance.toString().split('e');
   const [whole, fraction = ''] = mantissa!.split('.');
   const toleranceInteger = BigInt(whole! + fraction);
   const scale = fraction.length - Number(exponent);
@@ -101,9 +129,9 @@ export function acceptanceDrop(
   if (numerator * toleranceDenominator <= toleranceNumerator * denominator) return null;
   const drop = Number(numerator) / Number(denominator);
   return {
-    previous: { ...previous },
-    current: { ...current },
+    previous: beforePoint,
+    current: afterPoint,
     drop,
-    findingIds: [...new Set(findingIds)].sort(),
+    findingIds: [...new Set(capturedFindingIds)].sort(),
   };
 }
