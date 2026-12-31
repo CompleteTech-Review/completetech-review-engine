@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "description": "Fictional normalized queue inputs with independently calculated drain budgets and exact labels.",
+  "cases": [
+    {
+      "id": "partial-second-one-millisecond-shortfall",
+      "queue": { "scope": "billing", "name": "invoices-partial" },
+      "input": {
+        "snapshot": {
+          "queue": { "scope": "billing", "name": "invoices-partial" },
+          "revision": "queue@rounding-v1",
+          "location": { "file": "queues.yaml", "line": 10 },
+          "retentionMilliseconds": 1000,
+          "oldestAge": { "kind": "known", "milliseconds": 0 },
+          "backlogMessages": 1001
+        },
+        "capacity": {
+          "queue": { "scope": "billing", "name": "invoices-partial" },
+          "revision": "queue@rounding-v1",
+          "netDrainThroughput": { "kind": "known", "messagesPerSecond": 1000 }
+        }
+      },
+      "expected": {
+        "code": "projected-shortfall",
+        "projectedDrainMilliseconds": "1001",
+        "remainingLifetimeMilliseconds": "1000",
+        "shortfallMilliseconds": "1"
+      },
+      "correctedRate": 1001,
+      "correctedExpected": {
+        "code": "within-retention",
+        "projectedDrainMilliseconds": "1000",
+        "remainingLifetimeMilliseconds": "1000",
+        "shortfallMilliseconds": "0"
+      }
+    },
+    {
+      "id": "exact-fit",
+      "queue": { "scope": "billing", "name": "invoices-exact" },
+      "input": {
+        "snapshot": {
+          "queue": { "scope": "billing", "name": "invoices-exact" },
+          "revision": "queue@rounding-v1",
+          "location": { "file": "queues.yaml", "line": 20 },
+          "retentionMilliseconds": 5000,
+          "oldestAge": { "kind": "known", "milliseconds": 1000 },
+          "backlogMessages": 4000
+        },
+        "capacity": {
+          "queue": { "scope": "billing", "name": "invoices-exact" },
+          "revision": "queue@rounding-v1",
+          "netDrainThroughput": { "kind": "known", "messagesPerSecond": 1000 }
+        }
+      },
+      "expected": {
+        "code": "within-retention",
+        "projectedDrainMilliseconds": "4000",
+        "remainingLifetimeMilliseconds": "4000",
+        "shortfallMilliseconds": "0"
+      }
+    },
+    {
+      "id": "oldest-message-already-expired",
+      "queue": { "scope": "billing", "name": "invoices-expired" },
+      "input": {
+        "snapshot": {
+          "queue": { "scope": "billing", "name": "invoices-expired" },
+          "revision": "queue@rounding-v1",
+          "location": { "file": "queues.yaml", "line": 30 },
+          "retentionMilliseconds": 5000,
+          "oldestAge": { "kind": "known", "milliseconds": 5001 },
+          "backlogMessages": 10
+        },
+        "capacity": {
+          "queue": { "scope": "billing", "name": "invoices-expired" },
+          "revision": "queue@rounding-v1",
+          "netDrainThroughput": { "kind": "known", "messagesPerSecond": 10 }
+        }
+      },
+      "expected": { "code": "already-expired", "remainingLifetimeMilliseconds": "0" },
+      "unresolved": true
+    },
+    {
+      "id": "empty-queue",
+      "queue": { "scope": "billing", "name": "invoices-empty" },
+      "input": {
+        "snapshot": {
+          "queue": { "scope": "billing", "name": "invoices-empty" },
+          "revision": "queue@rounding-v1",
+          "location": { "file": "queues.yaml", "line": 40 },
+          "retentionMilliseconds": 5000,
+          "oldestAge": { "kind": "unknown" },
+          "backlogMessages": 0
+        },
+        "capacity": {
+          "queue": { "scope": "billing", "name": "invoices-empty" },
+          "revision": "queue@rounding-v1",
+          "netDrainThroughput": { "kind": "missing" }
+        }
+      },
+      "expected": { "code": "empty-queue" },
+      "unresolved": true
+    },
+    {
+      "id": "age-missing",
+      "queue": { "scope": "billing", "name": "invoices-age-unknown" },
+      "input": {
+        "snapshot": {
+          "queue": { "scope": "billing", "name": "invoices-age-unknown" },
+          "revision": "queue@rounding-v1",
+          "location": { "file": "queues.yaml", "line": 50 },
+          "retentionMilliseconds": 5000,
+          "oldestAge": { "kind": "unknown" },
+          "backlogMessages": 20
+        },
+        "capacity": {
+          "queue": { "scope": "billing", "name": "invoices-age-unknown" },
+          "revision": "queue@rounding-v1",
+          "netDrainThroughput": { "kind": "known", "messagesPerSecond": 10 }
+        }
+      },
+      "expected": { "code": "age-unknown" },
+      "unresolved": true
+    },
+    {
+      "id": "throughput-missing",
+      "queue": { "scope": "billing", "name": "invoices-no-rate" },
+      "input": {
+        "snapshot": {
+          "queue": { "scope": "billing", "name": "invoices-no-rate" },
+          "revision": "queue@rounding-v1",
+          "location": { "file": "queues.yaml", "line": 60 },
+          "retentionMilliseconds": 5000,
+          "oldestAge": { "kind": "known", "milliseconds": 1000 },
+          "backlogMessages": 20
+        },
+        "capacity": {
+          "queue": { "scope": "billing", "name": "invoices-no-rate" },
+          "revision": "queue@rounding-v1",
+          "netDrainThroughput": { "kind": "missing" }
+        }
+      },
+      "expected": { "code": "capacity-missing" },
+      "unresolved": true
+    },
+    {
+      "id": "large-safe-input-bigint-intermediate",
+      "queue": { "scope": "billing", "name": "invoices-large-safe" },
+      "input": {
+        "snapshot": {
+          "queue": { "scope": "billing", "name": "invoices-large-safe" },
+          "revision": "queue@rounding-v1",
+          "location": { "file": "queues.yaml", "line": 70 },
+          "retentionMilliseconds": 9007199254740991,
+          "oldestAge": { "kind": "known", "milliseconds": 0 },
+          "backlogMessages": 9007199254740991
+        },
+        "capacity": {
+          "queue": { "scope": "billing", "name": "invoices-large-safe" },
+          "revision": "queue@rounding-v1",
+          "netDrainThroughput": { "kind": "known", "messagesPerSecond": 9007199254740991 }
+        }
+      },
+      "expected": {
+        "code": "within-retention",
+        "projectedDrainMilliseconds": "1000",
+        "remainingLifetimeMilliseconds": "9007199254740991",
+        "shortfallMilliseconds": "0"
+      }
+    }
+  ]
+}
