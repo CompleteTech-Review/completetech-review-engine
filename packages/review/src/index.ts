@@ -263,7 +263,7 @@ export { evaluateCostWiseCi } from './cost-wise-ci.js';
 export { assessShipReadyEvidence } from './ship-ready-evidence.js';
 
 export { assessModelGuardCi } from './model-guard-ci.js';
-export { evaluateSupplyShieldCi } from './supply-shield-ci.js';
+export { evaluateSupplyShieldCi, evaluateSupplyShieldFindingCi } from './supply-shield-ci.js';
 
 export {
   evaluateRecoveryGuardEvidence,
