@@ -1,0 +1,1471 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "property-counterexample-corpus-v1",
+  "scope": {
+    "installationId": 41001,
+    "repositoryId": 92002,
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "cleanCases": [
+    {
+      "id": "colliding-property-hypothesis-confirmed-only",
+      "description": "Hypothesis confirms a counterexample while fast-check passes the same property name.",
+      "changedProgram": "src/codec/roundtrip.{py,ts}",
+      "snapshot": {
+        "scope": {
+          "installationId": 41001,
+          "repositoryId": 92002,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": true,
+        "findings": [
+          { "id": "finding-py-roundtrip", "evidenceLevel": "model_inferred" },
+          { "id": "finding-ts-roundtrip", "evidenceLevel": "model_inferred" }
+        ],
+        "suites": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-py",
+            "tool": "hypothesis"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-ts",
+            "tool": "fast-check"
+          }
+        ],
+        "runs": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-py-1",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "sequence": 1,
+            "attested": true
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-ts-1",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "sequence": 1,
+            "attested": true
+          }
+        ],
+        "cases": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-py-roundtrip",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "propertyName": "roundtrip_preserves_id"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-ts-roundtrip",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "propertyName": "roundtrip_preserves_id"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "hypothesis",
+            "tier": 1,
+            "suiteId": "suite-py",
+            "runId": "run-py-1",
+            "caseId": "case-py-roundtrip",
+            "propertyName": "roundtrip_preserves_id",
+            "attempt": 1,
+            "status": "failed_confirmed",
+            "counterexampleConfirmed": true,
+            "attested": true,
+            "matchedFindingId": "finding-py-roundtrip"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "fast-check",
+            "tier": 1,
+            "suiteId": "suite-ts",
+            "runId": "run-ts-1",
+            "caseId": "case-ts-roundtrip",
+            "propertyName": "roundtrip_preserves_id",
+            "attempt": 1,
+            "status": "passed",
+            "counterexampleConfirmed": false,
+            "attested": true,
+            "matchedFindingId": "finding-ts-roundtrip"
+          }
+        ]
+      },
+      "expectedPromotedFindingIds": ["finding-py-roundtrip"],
+      "preExistingStrongerFindingIds": []
+    },
+    {
+      "id": "colliding-property-fast-check-confirmed-only",
+      "description": "fast-check confirms a counterexample while Hypothesis passes the same property name.",
+      "changedProgram": "src/ordering/sort.{py,ts}",
+      "snapshot": {
+        "scope": {
+          "installationId": 41001,
+          "repositoryId": 92002,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": true,
+        "findings": [
+          { "id": "finding-py-sort", "evidenceLevel": "model_inferred" },
+          { "id": "finding-ts-sort", "evidenceLevel": "static_tool" }
+        ],
+        "suites": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-py",
+            "tool": "hypothesis"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-ts",
+            "tool": "fast-check"
+          }
+        ],
+        "runs": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-py-1",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "sequence": 1,
+            "attested": true
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-ts-1",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "sequence": 1,
+            "attested": true
+          }
+        ],
+        "cases": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-py-sort",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "propertyName": "sort_is_idempotent"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-ts-sort",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "propertyName": "sort_is_idempotent"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "hypothesis",
+            "tier": 1,
+            "suiteId": "suite-py",
+            "runId": "run-py-1",
+            "caseId": "case-py-sort",
+            "propertyName": "sort_is_idempotent",
+            "attempt": 1,
+            "status": "passed",
+            "counterexampleConfirmed": false,
+            "attested": true,
+            "matchedFindingId": "finding-py-sort"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "fast-check",
+            "tier": 1,
+            "suiteId": "suite-ts",
+            "runId": "run-ts-1",
+            "caseId": "case-ts-sort",
+            "propertyName": "sort_is_idempotent",
+            "attempt": 1,
+            "status": "failed_confirmed",
+            "counterexampleConfirmed": true,
+            "attested": true,
+            "matchedFindingId": "finding-ts-sort"
+          }
+        ]
+      },
+      "expectedPromotedFindingIds": ["finding-ts-sort"],
+      "preExistingStrongerFindingIds": []
+    },
+    {
+      "id": "colliding-property-both-confirmed",
+      "description": "Both Hypothesis and fast-check independently confirm counterexamples for the same property name.",
+      "changedProgram": "src/encoding/inverse.{py,ts}",
+      "snapshot": {
+        "scope": {
+          "installationId": 41001,
+          "repositoryId": 92002,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": true,
+        "findings": [
+          { "id": "finding-py-codec", "evidenceLevel": "model_inferred" },
+          { "id": "finding-ts-codec", "evidenceLevel": "model_inferred" }
+        ],
+        "suites": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-py",
+            "tool": "hypothesis"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-ts",
+            "tool": "fast-check"
+          }
+        ],
+        "runs": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-py-1",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "sequence": 1,
+            "attested": true
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-ts-1",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "sequence": 1,
+            "attested": true
+          }
+        ],
+        "cases": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-py-codec",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "propertyName": "encode_decode_inverse"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-ts-codec",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "propertyName": "encode_decode_inverse"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "hypothesis",
+            "tier": 2,
+            "suiteId": "suite-py",
+            "runId": "run-py-1",
+            "caseId": "case-py-codec",
+            "propertyName": "encode_decode_inverse",
+            "attempt": 1,
+            "status": "failed_confirmed",
+            "counterexampleConfirmed": true,
+            "attested": true,
+            "matchedFindingId": "finding-py-codec"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "fast-check",
+            "tier": 2,
+            "suiteId": "suite-ts",
+            "runId": "run-ts-1",
+            "caseId": "case-ts-codec",
+            "propertyName": "encode_decode_inverse",
+            "attempt": 1,
+            "status": "failed_confirmed",
+            "counterexampleConfirmed": true,
+            "attested": true,
+            "matchedFindingId": "finding-ts-codec"
+          }
+        ]
+      },
+      "expectedPromotedFindingIds": ["finding-py-codec", "finding-ts-codec"],
+      "preExistingStrongerFindingIds": []
+    },
+    {
+      "id": "superseding-pass-same-run",
+      "description": "A passing rerun supersedes an earlier Hypothesis failure in the same run; fast-check stays confirmed.",
+      "changedProgram": "src/text/normalize.{py,ts}",
+      "snapshot": {
+        "scope": {
+          "installationId": 41001,
+          "repositoryId": 92002,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": true,
+        "findings": [
+          { "id": "finding-py-norm", "evidenceLevel": "model_inferred" },
+          { "id": "finding-ts-norm", "evidenceLevel": "model_inferred" }
+        ],
+        "suites": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-py",
+            "tool": "hypothesis"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-ts",
+            "tool": "fast-check"
+          }
+        ],
+        "runs": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-py-1",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "sequence": 1,
+            "attested": true
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-ts-1",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "sequence": 1,
+            "attested": true
+          }
+        ],
+        "cases": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-py-norm",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "propertyName": "normalize_idempotent"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-ts-norm",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "propertyName": "normalize_idempotent"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "hypothesis",
+            "tier": 1,
+            "suiteId": "suite-py",
+            "runId": "run-py-1",
+            "caseId": "case-py-norm",
+            "propertyName": "normalize_idempotent",
+            "attempt": 1,
+            "status": "failed_confirmed",
+            "counterexampleConfirmed": true,
+            "attested": true,
+            "matchedFindingId": "finding-py-norm"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "hypothesis",
+            "tier": 1,
+            "suiteId": "suite-py",
+            "runId": "run-py-1",
+            "caseId": "case-py-norm",
+            "propertyName": "normalize_idempotent",
+            "attempt": 2,
+            "status": "passed",
+            "counterexampleConfirmed": false,
+            "attested": true,
+            "matchedFindingId": "finding-py-norm"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "fast-check",
+            "tier": 1,
+            "suiteId": "suite-ts",
+            "runId": "run-ts-1",
+            "caseId": "case-ts-norm",
+            "propertyName": "normalize_idempotent",
+            "attempt": 1,
+            "status": "failed_confirmed",
+            "counterexampleConfirmed": true,
+            "attested": true,
+            "matchedFindingId": "finding-ts-norm"
+          }
+        ]
+      },
+      "expectedPromotedFindingIds": ["finding-ts-norm"],
+      "preExistingStrongerFindingIds": []
+    },
+    {
+      "id": "superseding-pass-later-run",
+      "description": "A later passing Hypothesis run supersedes an earlier confirmed failure.",
+      "changedProgram": "src/ledger/balance.{py,ts}",
+      "snapshot": {
+        "scope": {
+          "installationId": 41001,
+          "repositoryId": 92002,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": true,
+        "findings": [
+          { "id": "finding-py-balance", "evidenceLevel": "model_inferred" },
+          { "id": "finding-ts-balance", "evidenceLevel": "model_inferred" }
+        ],
+        "suites": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-py",
+            "tool": "hypothesis"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-ts",
+            "tool": "fast-check"
+          }
+        ],
+        "runs": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-py-1",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "sequence": 1,
+            "attested": true
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-py-2",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "sequence": 2,
+            "attested": true
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-ts-1",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "sequence": 1,
+            "attested": true
+          }
+        ],
+        "cases": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-py-balance",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "propertyName": "balance_never_negative"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-ts-balance",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "propertyName": "balance_never_negative"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "hypothesis",
+            "tier": 1,
+            "suiteId": "suite-py",
+            "runId": "run-py-1",
+            "caseId": "case-py-balance",
+            "propertyName": "balance_never_negative",
+            "attempt": 1,
+            "status": "failed_confirmed",
+            "counterexampleConfirmed": true,
+            "attested": true,
+            "matchedFindingId": "finding-py-balance"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "hypothesis",
+            "tier": 1,
+            "suiteId": "suite-py",
+            "runId": "run-py-2",
+            "caseId": "case-py-balance",
+            "propertyName": "balance_never_negative",
+            "attempt": 1,
+            "status": "passed",
+            "counterexampleConfirmed": false,
+            "attested": true,
+            "matchedFindingId": "finding-py-balance"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "fast-check",
+            "tier": 1,
+            "suiteId": "suite-ts",
+            "runId": "run-ts-1",
+            "caseId": "case-ts-balance",
+            "propertyName": "balance_never_negative",
+            "attempt": 1,
+            "status": "passed",
+            "counterexampleConfirmed": false,
+            "attested": true,
+            "matchedFindingId": "finding-ts-balance"
+          }
+        ]
+      },
+      "expectedPromotedFindingIds": [],
+      "preExistingStrongerFindingIds": []
+    },
+    {
+      "id": "shrink-failed-not-promoted",
+      "description": "Failed shrinking in Hypothesis does not promote while confirmed fast-check failure promotes.",
+      "changedProgram": "src/parser/format.{py,ts}",
+      "snapshot": {
+        "scope": {
+          "installationId": 41001,
+          "repositoryId": 92002,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": true,
+        "findings": [
+          { "id": "finding-py-parse", "evidenceLevel": "model_inferred" },
+          { "id": "finding-ts-parse", "evidenceLevel": "model_inferred" }
+        ],
+        "suites": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-py",
+            "tool": "hypothesis"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-ts",
+            "tool": "fast-check"
+          }
+        ],
+        "runs": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-py-1",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "sequence": 1,
+            "attested": true
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-ts-1",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "sequence": 1,
+            "attested": true
+          }
+        ],
+        "cases": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-py-parse",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "propertyName": "parse_format_roundtrip"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-ts-parse",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "propertyName": "parse_format_roundtrip"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "hypothesis",
+            "tier": 1,
+            "suiteId": "suite-py",
+            "runId": "run-py-1",
+            "caseId": "case-py-parse",
+            "propertyName": "parse_format_roundtrip",
+            "attempt": 1,
+            "status": "shrink_failed",
+            "counterexampleConfirmed": false,
+            "attested": true,
+            "matchedFindingId": "finding-py-parse"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "fast-check",
+            "tier": 1,
+            "suiteId": "suite-ts",
+            "runId": "run-ts-1",
+            "caseId": "case-ts-parse",
+            "propertyName": "parse_format_roundtrip",
+            "attempt": 1,
+            "status": "failed_confirmed",
+            "counterexampleConfirmed": true,
+            "attested": true,
+            "matchedFindingId": "finding-ts-parse"
+          }
+        ]
+      },
+      "expectedPromotedFindingIds": ["finding-ts-parse"],
+      "preExistingStrongerFindingIds": []
+    },
+    {
+      "id": "exhausted-generation-not-promoted",
+      "description": "Exhausted generation in both suites produces no promotion.",
+      "changedProgram": "src/filter/order.{py,ts}",
+      "snapshot": {
+        "scope": {
+          "installationId": 41001,
+          "repositoryId": 92002,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": true,
+        "findings": [
+          { "id": "finding-py-filter", "evidenceLevel": "model_inferred" },
+          { "id": "finding-ts-filter", "evidenceLevel": "model_inferred" }
+        ],
+        "suites": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-py",
+            "tool": "hypothesis"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-ts",
+            "tool": "fast-check"
+          }
+        ],
+        "runs": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-py-1",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "sequence": 1,
+            "attested": true
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-ts-1",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "sequence": 1,
+            "attested": true
+          }
+        ],
+        "cases": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-py-filter",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "propertyName": "filter_preserves_order"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-ts-filter",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "propertyName": "filter_preserves_order"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "hypothesis",
+            "tier": 1,
+            "suiteId": "suite-py",
+            "runId": "run-py-1",
+            "caseId": "case-py-filter",
+            "propertyName": "filter_preserves_order",
+            "attempt": 1,
+            "status": "exhausted",
+            "counterexampleConfirmed": false,
+            "attested": true,
+            "matchedFindingId": "finding-py-filter"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "fast-check",
+            "tier": 1,
+            "suiteId": "suite-ts",
+            "runId": "run-ts-1",
+            "caseId": "case-ts-filter",
+            "propertyName": "filter_preserves_order",
+            "attempt": 1,
+            "status": "exhausted",
+            "counterexampleConfirmed": false,
+            "attested": true,
+            "matchedFindingId": "finding-ts-filter"
+          }
+        ]
+      },
+      "expectedPromotedFindingIds": [],
+      "preExistingStrongerFindingIds": []
+    },
+    {
+      "id": "pre-existing-stronger-evidence-excluded",
+      "description": "Findings already at runtime_verified or test_reproduced do not count as newly earned credit.",
+      "changedProgram": "src/accounting/ledger.{py,ts}",
+      "snapshot": {
+        "scope": {
+          "installationId": 41001,
+          "repositoryId": 92002,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": true,
+        "findings": [
+          { "id": "finding-py-ledger", "evidenceLevel": "runtime_verified" },
+          { "id": "finding-ts-ledger", "evidenceLevel": "test_reproduced" },
+          { "id": "finding-ts-new", "evidenceLevel": "model_inferred" }
+        ],
+        "suites": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-py",
+            "tool": "hypothesis"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-ts",
+            "tool": "fast-check"
+          }
+        ],
+        "runs": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-py-1",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "sequence": 1,
+            "attested": true
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-ts-1",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "sequence": 1,
+            "attested": true
+          }
+        ],
+        "cases": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-py-ledger",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "propertyName": "ledger_conserves_total"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-ts-ledger",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "propertyName": "ledger_conserves_total"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-ts-new",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "propertyName": "ledger_rejects_nan"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "hypothesis",
+            "tier": 1,
+            "suiteId": "suite-py",
+            "runId": "run-py-1",
+            "caseId": "case-py-ledger",
+            "propertyName": "ledger_conserves_total",
+            "attempt": 1,
+            "status": "failed_confirmed",
+            "counterexampleConfirmed": true,
+            "attested": true,
+            "matchedFindingId": "finding-py-ledger"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "fast-check",
+            "tier": 1,
+            "suiteId": "suite-ts",
+            "runId": "run-ts-1",
+            "caseId": "case-ts-ledger",
+            "propertyName": "ledger_conserves_total",
+            "attempt": 1,
+            "status": "failed_confirmed",
+            "counterexampleConfirmed": true,
+            "attested": true,
+            "matchedFindingId": "finding-ts-ledger"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "fast-check",
+            "tier": 1,
+            "suiteId": "suite-ts",
+            "runId": "run-ts-1",
+            "caseId": "case-ts-new",
+            "propertyName": "ledger_rejects_nan",
+            "attempt": 1,
+            "status": "failed_confirmed",
+            "counterexampleConfirmed": true,
+            "attested": true,
+            "matchedFindingId": "finding-ts-new"
+          }
+        ]
+      },
+      "expectedPromotedFindingIds": ["finding-ts-new"],
+      "preExistingStrongerFindingIds": ["finding-py-ledger", "finding-ts-ledger"]
+    },
+    {
+      "id": "unattested-failure-not-promoted",
+      "description": "Unattested confirmed failure in Hypothesis does not earn promotion credit.",
+      "changedProgram": "src/auth/expiry.{py,ts}",
+      "snapshot": {
+        "scope": {
+          "installationId": 41001,
+          "repositoryId": 92002,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": true,
+        "findings": [
+          { "id": "finding-py-expiry", "evidenceLevel": "model_inferred" },
+          { "id": "finding-ts-expiry", "evidenceLevel": "model_inferred" }
+        ],
+        "suites": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-py",
+            "tool": "hypothesis"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-ts",
+            "tool": "fast-check"
+          }
+        ],
+        "runs": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-py-1",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "sequence": 1,
+            "attested": true
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-ts-1",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "sequence": 1,
+            "attested": true
+          }
+        ],
+        "cases": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-py-expiry",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "propertyName": "token_expiry_monotonic"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-ts-expiry",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "propertyName": "token_expiry_monotonic"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "hypothesis",
+            "tier": 1,
+            "suiteId": "suite-py",
+            "runId": "run-py-1",
+            "caseId": "case-py-expiry",
+            "propertyName": "token_expiry_monotonic",
+            "attempt": 1,
+            "status": "failed_confirmed",
+            "counterexampleConfirmed": true,
+            "attested": false,
+            "matchedFindingId": "finding-py-expiry"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "fast-check",
+            "tier": 1,
+            "suiteId": "suite-ts",
+            "runId": "run-ts-1",
+            "caseId": "case-ts-expiry",
+            "propertyName": "token_expiry_monotonic",
+            "attempt": 1,
+            "status": "passed",
+            "counterexampleConfirmed": false,
+            "attested": true,
+            "matchedFindingId": "finding-ts-expiry"
+          }
+        ]
+      },
+      "expectedPromotedFindingIds": [],
+      "preExistingStrongerFindingIds": []
+    },
+    {
+      "id": "clean-all-passing-no-credit",
+      "description": "Both suites pass the colliding property name and earn zero promotions.",
+      "changedProgram": "src/merge/commutative.{py,ts}",
+      "snapshot": {
+        "scope": {
+          "installationId": 41001,
+          "repositoryId": 92002,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": true,
+        "findings": [
+          { "id": "finding-py-merge", "evidenceLevel": "model_inferred" },
+          { "id": "finding-ts-merge", "evidenceLevel": "model_inferred" }
+        ],
+        "suites": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-py",
+            "tool": "hypothesis"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-ts",
+            "tool": "fast-check"
+          }
+        ],
+        "runs": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-py-1",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "sequence": 1,
+            "attested": true
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-ts-1",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "sequence": 1,
+            "attested": true
+          }
+        ],
+        "cases": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-py-merge",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "propertyName": "merge_commutative"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-ts-merge",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "propertyName": "merge_commutative"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "hypothesis",
+            "tier": 1,
+            "suiteId": "suite-py",
+            "runId": "run-py-1",
+            "caseId": "case-py-merge",
+            "propertyName": "merge_commutative",
+            "attempt": 1,
+            "status": "passed",
+            "counterexampleConfirmed": false,
+            "attested": true,
+            "matchedFindingId": "finding-py-merge"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "fast-check",
+            "tier": 1,
+            "suiteId": "suite-ts",
+            "runId": "run-ts-1",
+            "caseId": "case-ts-merge",
+            "propertyName": "merge_commutative",
+            "attempt": 1,
+            "status": "passed",
+            "counterexampleConfirmed": false,
+            "attested": true,
+            "matchedFindingId": "finding-ts-merge"
+          }
+        ]
+      },
+      "expectedPromotedFindingIds": [],
+      "preExistingStrongerFindingIds": []
+    }
+  ],
+  "rejectedCases": [
+    {
+      "id": "rejected-stale-head",
+      "description": "Run headSha does not match snapshot scope headSha.",
+      "expectedErrorPattern": "scope mismatch",
+      "snapshot": {
+        "scope": {
+          "installationId": 41001,
+          "repositoryId": 92002,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": true,
+        "findings": [{ "id": "finding-stale", "evidenceLevel": "model_inferred" }],
+        "suites": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-py",
+            "tool": "hypothesis"
+          }
+        ],
+        "runs": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "runId": "run-py-stale",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "sequence": 1,
+            "attested": true
+          }
+        ],
+        "cases": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-py-stale",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "propertyName": "roundtrip_preserves_id"
+          }
+        ],
+        "attempts": []
+      }
+    },
+    {
+      "id": "rejected-incomplete-snapshot",
+      "description": "Incomplete snapshot is rejected before scoring.",
+      "expectedErrorPattern": "complete",
+      "snapshot": {
+        "scope": {
+          "installationId": 41001,
+          "repositoryId": 92002,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": false,
+        "findings": [{ "id": "finding-incomplete", "evidenceLevel": "model_inferred" }],
+        "suites": [],
+        "runs": [],
+        "cases": [],
+        "attempts": []
+      }
+    },
+    {
+      "id": "rejected-contradictory-counterexample-flag",
+      "description": "failed_confirmed without counterexampleConfirmed is rejected.",
+      "expectedErrorPattern": "counterexampleConfirmed",
+      "snapshot": {
+        "scope": {
+          "installationId": 41001,
+          "repositoryId": 92002,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": true,
+        "findings": [{ "id": "finding-contradictory", "evidenceLevel": "model_inferred" }],
+        "suites": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-py",
+            "tool": "hypothesis"
+          }
+        ],
+        "runs": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-py-1",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "sequence": 1,
+            "attested": true
+          }
+        ],
+        "cases": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-py-contradictory",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "propertyName": "roundtrip_preserves_id"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "hypothesis",
+            "tier": 1,
+            "suiteId": "suite-py",
+            "runId": "run-py-1",
+            "caseId": "case-py-contradictory",
+            "propertyName": "roundtrip_preserves_id",
+            "attempt": 1,
+            "status": "failed_confirmed",
+            "counterexampleConfirmed": false,
+            "attested": true,
+            "matchedFindingId": "finding-contradictory"
+          }
+        ]
+      }
+    },
+    {
+      "id": "rejected-forbidden-example-payload",
+      "description": "Raw counterexample payload is rejected by strict schema validation.",
+      "expectedErrorPattern": "counterexample",
+      "snapshot": {
+        "scope": {
+          "installationId": 41001,
+          "repositoryId": 92002,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": true,
+        "findings": [{ "id": "finding-payload", "evidenceLevel": "model_inferred" }],
+        "suites": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-ts",
+            "tool": "fast-check"
+          }
+        ],
+        "runs": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-ts-1",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "sequence": 1,
+            "attested": true
+          }
+        ],
+        "cases": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-ts-payload",
+            "suiteId": "suite-ts",
+            "tool": "fast-check",
+            "propertyName": "roundtrip_preserves_id"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "fast-check",
+            "tier": 1,
+            "suiteId": "suite-ts",
+            "runId": "run-ts-1",
+            "caseId": "case-ts-payload",
+            "propertyName": "roundtrip_preserves_id",
+            "attempt": 1,
+            "status": "failed_confirmed",
+            "counterexampleConfirmed": true,
+            "attested": true,
+            "matchedFindingId": "finding-payload",
+            "counterexample": { "value": "redacted-example" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "rejected-conflicting-attempt-record",
+      "description": "Conflicting duplicate attempt records for the same binding and attempt are rejected.",
+      "expectedErrorPattern": "Conflicting property attempt record",
+      "snapshot": {
+        "scope": {
+          "installationId": 41001,
+          "repositoryId": 92002,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "complete": true,
+        "findings": [{ "id": "finding-conflict", "evidenceLevel": "model_inferred" }],
+        "suites": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "suiteId": "suite-py",
+            "tool": "hypothesis"
+          }
+        ],
+        "runs": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "runId": "run-py-1",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "sequence": 1,
+            "attested": true
+          }
+        ],
+        "cases": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "caseId": "case-py-conflict",
+            "suiteId": "suite-py",
+            "tool": "hypothesis",
+            "propertyName": "roundtrip_preserves_id"
+          }
+        ],
+        "attempts": [
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "hypothesis",
+            "tier": 1,
+            "suiteId": "suite-py",
+            "runId": "run-py-1",
+            "caseId": "case-py-conflict",
+            "propertyName": "roundtrip_preserves_id",
+            "attempt": 1,
+            "status": "failed_confirmed",
+            "counterexampleConfirmed": true,
+            "attested": true,
+            "matchedFindingId": "finding-conflict"
+          },
+          {
+            "installationId": 41001,
+            "repositoryId": 92002,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "tool": "hypothesis",
+            "tier": 1,
+            "suiteId": "suite-py",
+            "runId": "run-py-1",
+            "caseId": "case-py-conflict",
+            "propertyName": "roundtrip_preserves_id",
+            "attempt": 1,
+            "status": "passed",
+            "counterexampleConfirmed": false,
+            "attested": true,
+            "matchedFindingId": "finding-conflict"
+          }
+        ]
+      }
+    }
+  ],
+  "negativeControl": {
+    "description": "Transfer one promotion from the Hypothesis suite to the fast-check suite without changing total count.",
+    "caseId": "colliding-property-hypothesis-confirmed-only",
+    "removeFindingId": "finding-py-roundtrip",
+    "addFindingId": "finding-ts-roundtrip"
+  }
+}
