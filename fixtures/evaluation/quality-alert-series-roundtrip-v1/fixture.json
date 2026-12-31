@@ -1,0 +1,270 @@
+{
+  "request": {
+    "tenantId": "fixture-tenant",
+    "findings": [
+      {
+        "tenantId": "fixture-tenant",
+        "findingId": "finding-1a",
+        "reviewRunId": "run-1",
+        "agentId": "dependency-reviewer",
+        "modelProvenance": {
+          "reviewRunId": "run-1",
+          "provider": "ExampleAI",
+          "model": "ReviewModel",
+          "modelRevision": "rev-1"
+        }
+      },
+      {
+        "tenantId": "fixture-tenant",
+        "findingId": "finding-1b",
+        "reviewRunId": "run-1",
+        "agentId": "dependency-reviewer",
+        "modelProvenance": {
+          "reviewRunId": "run-1",
+          "provider": "ExampleAI",
+          "model": "ReviewModel",
+          "modelRevision": "rev-1"
+        }
+      },
+      {
+        "tenantId": "fixture-tenant",
+        "findingId": "finding-1c",
+        "reviewRunId": "run-1",
+        "agentId": "dependency-reviewer",
+        "modelProvenance": {
+          "reviewRunId": "run-1",
+          "provider": "ExampleAI",
+          "model": "ReviewModel",
+          "modelRevision": "rev-1"
+        }
+      },
+      {
+        "tenantId": "fixture-tenant",
+        "findingId": "finding-2a",
+        "reviewRunId": "run-2",
+        "agentId": "dependency-reviewer",
+        "modelProvenance": {
+          "reviewRunId": "run-2",
+          "provider": "ExampleAI",
+          "model": "ReviewModel",
+          "modelRevision": "rev-2"
+        }
+      },
+      {
+        "tenantId": "fixture-tenant",
+        "findingId": "finding-2b",
+        "reviewRunId": "run-2",
+        "agentId": "dependency-reviewer",
+        "modelProvenance": {
+          "reviewRunId": "run-2",
+          "provider": "ExampleAI",
+          "model": "ReviewModel",
+          "modelRevision": "rev-2"
+        }
+      },
+      {
+        "tenantId": "fixture-tenant",
+        "findingId": "finding-2c",
+        "reviewRunId": "run-2",
+        "agentId": "dependency-reviewer",
+        "modelProvenance": {
+          "reviewRunId": "run-2",
+          "provider": "ExampleAI",
+          "model": "ReviewModel",
+          "modelRevision": "rev-2"
+        }
+      }
+    ],
+    "signals": [
+      {
+        "findingId": "finding-1a",
+        "reviewRunId": "run-1",
+        "kind": "thumbs_up",
+        "source": "api",
+        "actorType": "user",
+        "actorId": "fixture-user",
+        "occurredAt": "2026-10-01T12:00:00Z",
+        "idempotencyKey": "signal-1a-thumbs_up"
+      },
+      {
+        "findingId": "finding-1b",
+        "reviewRunId": "run-1",
+        "kind": "dismiss",
+        "source": "api",
+        "actorType": "user",
+        "actorId": "fixture-user",
+        "occurredAt": "2026-10-01T12:00:00Z",
+        "idempotencyKey": "signal-1b-dismiss"
+      },
+      {
+        "findingId": "finding-2a",
+        "reviewRunId": "run-2",
+        "kind": "thumbs_up",
+        "source": "api",
+        "actorType": "user",
+        "actorId": "fixture-user",
+        "occurredAt": "2026-10-01T12:00:00Z",
+        "idempotencyKey": "signal-2a-thumbs_up"
+      },
+      {
+        "findingId": "finding-2b",
+        "reviewRunId": "run-2",
+        "kind": "resolve",
+        "source": "api",
+        "actorType": "user",
+        "actorId": "fixture-user",
+        "occurredAt": "2026-10-01T12:00:00Z",
+        "idempotencyKey": "signal-2b-resolve"
+      },
+      {
+        "findingId": "finding-2c",
+        "reviewRunId": "run-2",
+        "kind": "thumbs_down",
+        "source": "api",
+        "actorType": "user",
+        "actorId": "fixture-user",
+        "occurredAt": "2026-10-02T12:00:00Z",
+        "idempotencyKey": "signal-2c-thumbs_down"
+      },
+      {
+        "findingId": "finding-2b",
+        "reviewRunId": "run-2",
+        "kind": "reopen",
+        "source": "api",
+        "actorType": "user",
+        "actorId": "fixture-user",
+        "occurredAt": "2026-10-02T12:00:00Z",
+        "idempotencyKey": "signal-2b-reopen"
+      }
+    ],
+    "runs": [
+      {
+        "tenantId": "fixture-tenant",
+        "reviewRunId": "run-1",
+        "preset": "Standard"
+      },
+      {
+        "tenantId": "fixture-tenant",
+        "reviewRunId": "run-2",
+        "preset": "Standard"
+      }
+    ],
+    "boundaries": ["2026-10-01T12:00:00Z", "2026-10-02T12:00:00Z"],
+    "options": {
+      "tolerance": 0.25,
+      "minimumDecisions": 2
+    }
+  },
+  "expectedPoints": [
+    {
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-1",
+      "asOf": "2026-10-01T12:00:00Z",
+      "findings": 3,
+      "accepted": 1,
+      "rejected": 1,
+      "undetermined": 1,
+      "precision": 0.5
+    },
+    {
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-1",
+      "asOf": "2026-10-02T12:00:00Z",
+      "findings": 3,
+      "accepted": 1,
+      "rejected": 1,
+      "undetermined": 1,
+      "precision": 0.5
+    },
+    {
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-2",
+      "asOf": "2026-10-01T12:00:00Z",
+      "findings": 3,
+      "accepted": 2,
+      "rejected": 0,
+      "undetermined": 1,
+      "precision": 1
+    },
+    {
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-2",
+      "asOf": "2026-10-02T12:00:00Z",
+      "findings": 3,
+      "accepted": 1,
+      "rejected": 1,
+      "undetermined": 1,
+      "precision": 0.5
+    }
+  ],
+  "expectedCandidates": [
+    {
+      "previous": {
+        "agentId": "dependency-reviewer",
+        "preset": "Standard",
+        "provider": "ExampleAI",
+        "model": "ReviewModel",
+        "modelRevision": "rev-2",
+        "asOf": "2026-10-01T12:00:00Z",
+        "findings": 3,
+        "accepted": 2,
+        "rejected": 0,
+        "undetermined": 1,
+        "precision": 1
+      },
+      "current": {
+        "agentId": "dependency-reviewer",
+        "preset": "Standard",
+        "provider": "ExampleAI",
+        "model": "ReviewModel",
+        "modelRevision": "rev-2",
+        "asOf": "2026-10-02T12:00:00Z",
+        "findings": 3,
+        "accepted": 1,
+        "rejected": 1,
+        "undetermined": 1,
+        "precision": 0.5
+      },
+      "drop": 0.5,
+      "findingIds": ["finding-2b", "finding-2c"]
+    }
+  ],
+  "findingDetails": [
+    {
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-2",
+      "asOf": "2026-10-02T12:00:00Z",
+      "findingId": "finding-2b",
+      "title": "Unpinned example library",
+      "outcome": "undetermined",
+      "summary": "The reviewer reopened the resolved thread."
+    },
+    {
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-2",
+      "asOf": "2026-10-02T12:00:00Z",
+      "findingId": "finding-2c",
+      "title": "Duplicate example dependency",
+      "outcome": "rejected",
+      "summary": "The reviewer gave the finding a thumbs down."
+    }
+  ]
+}
