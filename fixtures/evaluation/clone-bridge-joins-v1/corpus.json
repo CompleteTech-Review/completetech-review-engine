@@ -1,0 +1,414 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "changed-bridge",
+      "input": {
+        "base": {
+          "complete": true,
+          "pairs": [
+            {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 }
+            },
+            {
+              "first": { "id": "d", "path": "src/tax.ts", "start": 30, "end": 35 },
+              "second": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 }
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "pairs": [
+            {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "b", "path": "src/refunds.ts", "start": 40, "end": 45 }
+            },
+            {
+              "first": { "id": "c", "path": "src/sales.ts", "start": 50, "end": 55 },
+              "second": { "id": "d", "path": "src/tax.ts", "start": 30, "end": 35 }
+            },
+            {
+              "first": { "id": "b", "path": "src/refunds.ts", "start": 40, "end": 45 },
+              "second": { "id": "c", "path": "src/sales.ts", "start": 50, "end": 55 }
+            }
+          ]
+        },
+        "changedFiles": [{ "path": "src/sales.ts", "lines": [{ "start": 53, "end": 53 }] }]
+      },
+      "expected": [
+        {
+          "first": {
+            "id": "b",
+            "path": "src/refunds.ts",
+            "start": 40,
+            "end": 45,
+            "overlapsChangedLines": false
+          },
+          "second": {
+            "id": "c",
+            "path": "src/sales.ts",
+            "start": 50,
+            "end": 55,
+            "overlapsChangedLines": true
+          },
+          "firstFamily": {
+            "rootId": "a",
+            "blockCount": 2,
+            "pairCount": 1,
+            "representative": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+            "witnessPair": {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 }
+            }
+          },
+          "secondFamily": {
+            "rootId": "c",
+            "blockCount": 2,
+            "pairCount": 1,
+            "representative": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 },
+            "witnessPair": {
+              "first": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 },
+              "second": { "id": "d", "path": "src/tax.ts", "start": 30, "end": 35 }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "bridge-outside-changed-lines",
+      "input": {
+        "base": {
+          "complete": true,
+          "pairs": [
+            {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 }
+            },
+            {
+              "first": { "id": "d", "path": "src/tax.ts", "start": 30, "end": 35 },
+              "second": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 }
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "pairs": [
+            {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "b", "path": "src/refunds.ts", "start": 40, "end": 45 }
+            },
+            {
+              "first": { "id": "c", "path": "src/sales.ts", "start": 50, "end": 55 },
+              "second": { "id": "d", "path": "src/tax.ts", "start": 30, "end": 35 }
+            },
+            {
+              "first": { "id": "b", "path": "src/refunds.ts", "start": 40, "end": 45 },
+              "second": { "id": "c", "path": "src/sales.ts", "start": 50, "end": 55 }
+            }
+          ]
+        },
+        "changedFiles": [{ "path": "src/sales.ts", "lines": [{ "start": 27, "end": 27 }] }]
+      },
+      "expected": []
+    },
+    {
+      "id": "internal-shortcut",
+      "input": {
+        "base": {
+          "complete": true,
+          "pairs": [
+            {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 }
+            },
+            {
+              "first": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 },
+              "second": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 }
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "pairs": [
+            {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 }
+            },
+            {
+              "first": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 },
+              "second": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 }
+            },
+            {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 }
+            }
+          ]
+        },
+        "changedFiles": [{ "path": "src/orders.ts", "lines": [{ "start": 5, "end": 5 }] }]
+      },
+      "expected": []
+    },
+    {
+      "id": "reversed-existing-pair",
+      "input": {
+        "base": {
+          "complete": true,
+          "pairs": [
+            {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 }
+            },
+            {
+              "first": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 },
+              "second": { "id": "d", "path": "src/tax.ts", "start": 30, "end": 35 }
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "pairs": [
+            {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 }
+            },
+            {
+              "first": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 },
+              "second": { "id": "d", "path": "src/tax.ts", "start": 30, "end": 35 }
+            },
+            {
+              "first": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 },
+              "second": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 }
+            }
+          ]
+        },
+        "changedFiles": [{ "path": "src/returns.ts", "lines": [{ "start": 15, "end": 15 }] }]
+      },
+      "expected": []
+    },
+    {
+      "id": "reversed-duplicate-bridge",
+      "input": {
+        "base": {
+          "complete": true,
+          "pairs": [
+            {
+              "first": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 },
+              "second": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 }
+            },
+            {
+              "first": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 },
+              "second": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 }
+            },
+            {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 }
+            },
+            {
+              "first": { "id": "d", "path": "src/tax.ts", "start": 30, "end": 35 },
+              "second": { "id": "e", "path": "src/fees.ts", "start": 12, "end": 17 }
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "pairs": [
+            {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 }
+            },
+            {
+              "first": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 },
+              "second": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 }
+            },
+            {
+              "first": { "id": "d", "path": "src/tax.ts", "start": 30, "end": 35 },
+              "second": { "id": "e", "path": "src/fees.ts", "start": 12, "end": 17 }
+            },
+            {
+              "first": { "id": "e", "path": "src/fees.ts", "start": 12, "end": 17 },
+              "second": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 }
+            },
+            {
+              "first": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 },
+              "second": { "id": "e", "path": "src/fees.ts", "start": 12, "end": 17 }
+            }
+          ]
+        },
+        "changedFiles": [{ "path": "src/sales.ts", "lines": [{ "start": 22, "end": 22 }] }]
+      },
+      "expected": [
+        {
+          "first": {
+            "id": "c",
+            "path": "src/sales.ts",
+            "start": 22,
+            "end": 27,
+            "overlapsChangedLines": true
+          },
+          "second": {
+            "id": "e",
+            "path": "src/fees.ts",
+            "start": 12,
+            "end": 17,
+            "overlapsChangedLines": false
+          },
+          "firstFamily": {
+            "rootId": "a",
+            "blockCount": 3,
+            "pairCount": 2,
+            "representative": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+            "witnessPair": {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 }
+            }
+          },
+          "secondFamily": {
+            "rootId": "d",
+            "blockCount": 2,
+            "pairCount": 1,
+            "representative": { "id": "d", "path": "src/tax.ts", "start": 30, "end": 35 },
+            "witnessPair": {
+              "first": { "id": "d", "path": "src/tax.ts", "start": 30, "end": 35 },
+              "second": { "id": "e", "path": "src/fees.ts", "start": 12, "end": 17 }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "two-independent-joins",
+      "input": {
+        "base": {
+          "complete": true,
+          "pairs": [
+            {
+              "first": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 },
+              "second": { "id": "h", "path": "src/receipt.ts", "start": 11, "end": 16 }
+            },
+            {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "g", "path": "src/cart.ts", "start": 21, "end": 26 }
+            },
+            {
+              "first": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 },
+              "second": { "id": "d", "path": "src/tax.ts", "start": 30, "end": 35 }
+            },
+            {
+              "first": { "id": "e", "path": "src/fees.ts", "start": 12, "end": 17 },
+              "second": { "id": "f", "path": "src/billing.ts", "start": 8, "end": 13 }
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "pairs": [
+            {
+              "first": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 },
+              "second": { "id": "h", "path": "src/receipt.ts", "start": 11, "end": 16 }
+            },
+            {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "g", "path": "src/cart.ts", "start": 21, "end": 26 }
+            },
+            {
+              "first": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 },
+              "second": { "id": "d", "path": "src/tax.ts", "start": 30, "end": 35 }
+            },
+            {
+              "first": { "id": "e", "path": "src/fees.ts", "start": 12, "end": 17 },
+              "second": { "id": "f", "path": "src/billing.ts", "start": 8, "end": 13 }
+            },
+            {
+              "first": { "id": "f", "path": "src/billing.ts", "start": 8, "end": 13 },
+              "second": { "id": "d", "path": "src/tax.ts", "start": 30, "end": 35 }
+            },
+            {
+              "first": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 },
+              "second": { "id": "g", "path": "src/cart.ts", "start": 21, "end": 26 }
+            }
+          ]
+        },
+        "changedFiles": [
+          { "path": "src/returns.ts", "lines": [{ "start": 14, "end": 14 }] },
+          { "path": "src/cart.ts", "lines": [{ "start": 25, "end": 25 }] },
+          { "path": "src/tax.ts", "lines": [{ "start": 35, "end": 35 }] }
+        ]
+      },
+      "expected": [
+        {
+          "first": {
+            "id": "b",
+            "path": "src/returns.ts",
+            "start": 13,
+            "end": 18,
+            "overlapsChangedLines": true
+          },
+          "second": {
+            "id": "g",
+            "path": "src/cart.ts",
+            "start": 21,
+            "end": 26,
+            "overlapsChangedLines": true
+          },
+          "firstFamily": {
+            "rootId": "b",
+            "blockCount": 2,
+            "pairCount": 1,
+            "representative": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 },
+            "witnessPair": {
+              "first": { "id": "b", "path": "src/returns.ts", "start": 13, "end": 18 },
+              "second": { "id": "h", "path": "src/receipt.ts", "start": 11, "end": 16 }
+            }
+          },
+          "secondFamily": {
+            "rootId": "a",
+            "blockCount": 2,
+            "pairCount": 1,
+            "representative": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+            "witnessPair": {
+              "first": { "id": "a", "path": "src/orders.ts", "start": 4, "end": 9 },
+              "second": { "id": "g", "path": "src/cart.ts", "start": 21, "end": 26 }
+            }
+          }
+        },
+        {
+          "first": {
+            "id": "d",
+            "path": "src/tax.ts",
+            "start": 30,
+            "end": 35,
+            "overlapsChangedLines": true
+          },
+          "second": {
+            "id": "f",
+            "path": "src/billing.ts",
+            "start": 8,
+            "end": 13,
+            "overlapsChangedLines": false
+          },
+          "firstFamily": {
+            "rootId": "c",
+            "blockCount": 2,
+            "pairCount": 1,
+            "representative": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 },
+            "witnessPair": {
+              "first": { "id": "c", "path": "src/sales.ts", "start": 22, "end": 27 },
+              "second": { "id": "d", "path": "src/tax.ts", "start": 30, "end": 35 }
+            }
+          },
+          "secondFamily": {
+            "rootId": "e",
+            "blockCount": 2,
+            "pairCount": 1,
+            "representative": { "id": "e", "path": "src/fees.ts", "start": 12, "end": 17 },
+            "witnessPair": {
+              "first": { "id": "e", "path": "src/fees.ts", "start": 12, "end": 17 },
+              "second": { "id": "f", "path": "src/billing.ts", "start": 8, "end": 13 }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
