@@ -82,9 +82,26 @@ export function projectPostedFingerprintHistory(
 
   const snapshots: ReceiptSnapshot[] = [];
   try {
-    for (let index = 0; index < observations.length; index += 1) {
+    const inventoryExtent = observations.length;
+    const inventory: unknown[] = [];
+    for (let index = 0; index < inventoryExtent; index += 1) {
       if (!Object.hasOwn(observations, index)) return { status: 'blocked', reason: 'invalid' };
-      const observation = observations[index] as PostedFingerprintReceiptObservation | null;
+      inventory.push(observations[index]);
+    }
+
+    const membershipIsStable = (): boolean => {
+      if (observations.length !== inventoryExtent) return false;
+      for (let index = 0; index < inventoryExtent; index += 1) {
+        if (!Object.hasOwn(observations, index) || observations[index] !== inventory[index]) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    if (!membershipIsStable()) return { status: 'blocked', reason: 'invalid' };
+    for (const candidate of inventory) {
+      const observation = candidate as PostedFingerprintReceiptObservation | null;
       if (!observation || typeof observation !== 'object') {
         return { status: 'blocked', reason: 'invalid' };
       }
@@ -100,6 +117,7 @@ export function projectPostedFingerprintHistory(
         placement: observation.placement,
         outcome: observation.outcome,
       });
+      if (!membershipIsStable()) return { status: 'blocked', reason: 'invalid' };
     }
   } catch {
     return { status: 'blocked', reason: 'invalid' };
