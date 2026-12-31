@@ -4,6 +4,7 @@ import {
   type EvaluationConfiguration,
 } from '@ctr/db';
 import { aggregateEvaluationScores } from './scoring.js';
+import { isValidRecordedCaseResult } from './recorded-case-validation.js';
 
 type RecordedEvaluationConfiguration = Extract<
   EvaluationConfiguration,
@@ -107,6 +108,7 @@ export function groupedReceiptReport(inputs: readonly GroupedReceiptInput[]): Gr
       !['completed', 'failed', 'cancelled', 'timed_out', 'incomplete'].includes(r.outcome.status) ||
       !Array.isArray(r.results) ||
       r.results.length > 32 ||
+      !r.results.every(isValidRecordedCaseResult) ||
       new Set(r.results.map((x) => x.caseId)).size !== r.results.length ||
       typeof r.replayed !== 'boolean'
     )
