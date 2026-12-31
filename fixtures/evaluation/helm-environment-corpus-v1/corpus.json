@@ -1,0 +1,1120 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-configmap-key-removed",
+      "head": "seeded",
+      "input": {
+        "renderContext": {
+          "before": "prod-values-v1",
+          "after": "prod-values-v1"
+        },
+        "baseline": {
+          "chart": {
+            "name": "payments-suite",
+            "version": "1.4.0"
+          },
+          "renderRevision": "render-100",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["API_URL", "FEATURE_FLAG", "LOG_LEVEL"],
+              "source": {
+                "templatePath": "templates/payments-configmap.yaml",
+                "documentIndex": 0
+              }
+            },
+            {
+              "kind": "Secret",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["API_URL", "SIGNING_KEY"],
+              "source": {
+                "templatePath": "templates/payments-secret.yaml",
+                "documentIndex": 0
+              }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "billing",
+              "keys": ["API_URL", "BILLING_MODE"],
+              "source": {
+                "templatePath": "templates/billing-configmap.yaml",
+                "documentIndex": 0
+              }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "checkout-api",
+                "namespace": "payments",
+                "source": {
+                  "templatePath": "templates/payments-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "server",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "SECRET_API_URL",
+                      "targetKind": "Secret",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "LOG_LEVEL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "LOG_LEVEL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "OPTIONAL_TOKEN",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "OPTIONAL_TOKEN",
+                      "optional": true
+                    },
+                    {
+                      "refType": "envFrom",
+                      "targetKind": "Secret",
+                      "targetName": "external-vault-creds",
+                      "origin": "external"
+                    }
+                  ]
+                },
+                {
+                  "name": "sidecar",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "FEATURE_FLAG",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "FEATURE_FLAG"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "invoice-worker",
+                "namespace": "billing",
+                "source": {
+                  "templatePath": "templates/billing-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "worker",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "BILLING_MODE",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "BILLING_MODE"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "render": {
+          "chart": {
+            "name": "payments-suite",
+            "version": "1.4.1"
+          },
+          "renderRevision": "render-101",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["FEATURE_FLAG", "LOG_LEVEL"],
+              "source": {
+                "templatePath": "templates/payments-configmap.yaml",
+                "documentIndex": 0
+              }
+            },
+            {
+              "kind": "Secret",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["API_URL", "SIGNING_KEY"],
+              "source": {
+                "templatePath": "templates/payments-secret.yaml",
+                "documentIndex": 0
+              }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "billing",
+              "keys": ["API_URL", "BILLING_MODE"],
+              "source": {
+                "templatePath": "templates/billing-configmap.yaml",
+                "documentIndex": 0
+              }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "checkout-api",
+                "namespace": "payments",
+                "source": {
+                  "templatePath": "templates/payments-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "server",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "SECRET_API_URL",
+                      "targetKind": "Secret",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "LOG_LEVEL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "LOG_LEVEL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "OPTIONAL_TOKEN",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "OPTIONAL_TOKEN",
+                      "optional": true
+                    },
+                    {
+                      "refType": "envFrom",
+                      "targetKind": "Secret",
+                      "targetName": "external-vault-creds",
+                      "origin": "external"
+                    }
+                  ]
+                },
+                {
+                  "name": "sidecar",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "FEATURE_FLAG",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "FEATURE_FLAG"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "invoice-worker",
+                "namespace": "billing",
+                "source": {
+                  "templatePath": "templates/billing-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "worker",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "BILLING_MODE",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "BILLING_MODE"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "missingRequired": [
+          {
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "checkout-api",
+              "namespace": "payments"
+            },
+            "container": "server",
+            "targetKind": "ConfigMap",
+            "targetName": "app-config",
+            "key": "API_URL"
+          },
+          {
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "checkout-api",
+              "namespace": "payments"
+            },
+            "container": "sidecar",
+            "targetKind": "ConfigMap",
+            "targetName": "app-config",
+            "key": "API_URL"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "corrected-configmap-key-restored",
+      "head": "seeded-corrected",
+      "input": {
+        "renderContext": {
+          "before": "prod-values-v1",
+          "after": "prod-values-v1"
+        },
+        "baseline": {
+          "chart": {
+            "name": "payments-suite",
+            "version": "1.4.1"
+          },
+          "renderRevision": "render-101",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["FEATURE_FLAG", "LOG_LEVEL"],
+              "source": {
+                "templatePath": "templates/payments-configmap.yaml",
+                "documentIndex": 0
+              }
+            },
+            {
+              "kind": "Secret",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["API_URL", "SIGNING_KEY"],
+              "source": {
+                "templatePath": "templates/payments-secret.yaml",
+                "documentIndex": 0
+              }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "billing",
+              "keys": ["API_URL", "BILLING_MODE"],
+              "source": {
+                "templatePath": "templates/billing-configmap.yaml",
+                "documentIndex": 0
+              }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "checkout-api",
+                "namespace": "payments",
+                "source": {
+                  "templatePath": "templates/payments-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "server",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "SECRET_API_URL",
+                      "targetKind": "Secret",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "OPTIONAL_TOKEN",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "OPTIONAL_TOKEN",
+                      "optional": true
+                    },
+                    {
+                      "refType": "envFrom",
+                      "targetKind": "Secret",
+                      "targetName": "external-vault-creds",
+                      "origin": "external"
+                    }
+                  ]
+                },
+                {
+                  "name": "sidecar",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "FEATURE_FLAG",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "FEATURE_FLAG"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "invoice-worker",
+                "namespace": "billing",
+                "source": {
+                  "templatePath": "templates/billing-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "worker",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "BILLING_MODE",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "BILLING_MODE"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "render": {
+          "chart": {
+            "name": "payments-suite",
+            "version": "1.4.2"
+          },
+          "renderRevision": "render-102",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["API_URL", "FEATURE_FLAG", "LOG_LEVEL"],
+              "source": {
+                "templatePath": "templates/payments-configmap.yaml",
+                "documentIndex": 0
+              }
+            },
+            {
+              "kind": "Secret",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["API_URL", "SIGNING_KEY"],
+              "source": {
+                "templatePath": "templates/payments-secret.yaml",
+                "documentIndex": 0
+              }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "billing",
+              "keys": ["API_URL", "BILLING_MODE"],
+              "source": {
+                "templatePath": "templates/billing-configmap.yaml",
+                "documentIndex": 0
+              }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "checkout-api",
+                "namespace": "payments",
+                "source": {
+                  "templatePath": "templates/payments-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "server",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "SECRET_API_URL",
+                      "targetKind": "Secret",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "OPTIONAL_TOKEN",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "OPTIONAL_TOKEN",
+                      "optional": true
+                    },
+                    {
+                      "refType": "envFrom",
+                      "targetKind": "Secret",
+                      "targetName": "external-vault-creds",
+                      "origin": "external"
+                    }
+                  ]
+                },
+                {
+                  "name": "sidecar",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "FEATURE_FLAG",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "FEATURE_FLAG"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "invoice-worker",
+                "namespace": "billing",
+                "source": {
+                  "templatePath": "templates/billing-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "worker",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "BILLING_MODE",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "BILLING_MODE"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "missingRequired": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "clean-revision",
+      "head": "clean",
+      "input": {
+        "renderContext": {
+          "before": "prod-values-v1",
+          "after": "prod-values-v1"
+        },
+        "baseline": {
+          "chart": {
+            "name": "payments-suite",
+            "version": "1.4.2"
+          },
+          "renderRevision": "render-200",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["API_URL", "LOG_LEVEL"],
+              "source": {
+                "templatePath": "templates/payments-configmap.yaml",
+                "documentIndex": 0
+              }
+            },
+            {
+              "kind": "Secret",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["API_URL", "SIGNING_KEY"],
+              "source": {
+                "templatePath": "templates/payments-secret.yaml",
+                "documentIndex": 0
+              }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "billing",
+              "keys": ["API_URL", "BILLING_MODE"],
+              "source": {
+                "templatePath": "templates/billing-configmap.yaml",
+                "documentIndex": 0
+              }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "checkout-api",
+                "namespace": "payments",
+                "source": {
+                  "templatePath": "templates/payments-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "server",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "SECRET_API_URL",
+                      "targetKind": "Secret",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "OPTIONAL_TOKEN",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "OPTIONAL_TOKEN",
+                      "optional": true
+                    },
+                    {
+                      "refType": "envFrom",
+                      "targetKind": "Secret",
+                      "targetName": "external-vault-creds",
+                      "origin": "external"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "invoice-worker",
+                "namespace": "billing",
+                "source": {
+                  "templatePath": "templates/billing-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "worker",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "render": {
+          "chart": {
+            "name": "payments-suite",
+            "version": "1.4.3"
+          },
+          "renderRevision": "render-201",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["API_URL", "LOG_LEVEL", "REGION"],
+              "source": {
+                "templatePath": "templates/payments-configmap.yaml",
+                "documentIndex": 0
+              }
+            },
+            {
+              "kind": "Secret",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["API_URL", "SIGNING_KEY"],
+              "source": {
+                "templatePath": "templates/payments-secret.yaml",
+                "documentIndex": 0
+              }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "billing",
+              "keys": ["API_URL", "BILLING_MODE"],
+              "source": {
+                "templatePath": "templates/billing-configmap.yaml",
+                "documentIndex": 0
+              }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "checkout-api",
+                "namespace": "payments",
+                "source": {
+                  "templatePath": "templates/payments-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "server",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "SECRET_API_URL",
+                      "targetKind": "Secret",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "OPTIONAL_TOKEN",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "OPTIONAL_TOKEN",
+                      "optional": true
+                    },
+                    {
+                      "refType": "envFrom",
+                      "targetKind": "Secret",
+                      "targetName": "external-vault-creds",
+                      "origin": "external"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "invoice-worker",
+                "namespace": "billing",
+                "source": {
+                  "templatePath": "templates/billing-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "worker",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "missingRequired": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "incomplete-render",
+      "head": "inconclusive",
+      "input": {
+        "renderContext": {
+          "before": "prod-values-v1",
+          "after": "prod-values-v1"
+        },
+        "baseline": {
+          "chart": {
+            "name": "payments-suite",
+            "version": "1.4.0"
+          },
+          "renderRevision": "render-100",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["API_URL", "LOG_LEVEL"],
+              "source": {
+                "templatePath": "templates/payments-configmap.yaml",
+                "documentIndex": 0
+              }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "checkout-api",
+                "namespace": "payments",
+                "source": {
+                  "templatePath": "templates/payments-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "server",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "render": {
+          "chart": {
+            "name": "payments-suite",
+            "version": "1.4.1"
+          },
+          "renderRevision": "render-101-partial",
+          "completeness": "incomplete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["LOG_LEVEL"],
+              "source": {
+                "templatePath": "templates/payments-configmap.yaml",
+                "documentIndex": 0
+              }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "checkout-api",
+                "namespace": "payments",
+                "source": {
+                  "templatePath": "templates/payments-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "server",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "missingRequired": [],
+        "diagnostics": [
+          {
+            "code": "render-unavailable",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "incompatible-render-context",
+      "head": "inconclusive",
+      "input": {
+        "renderContext": {
+          "before": "staging-values-v1",
+          "after": "prod-values-v1"
+        },
+        "baseline": {
+          "chart": {
+            "name": "payments-suite",
+            "version": "1.4.0"
+          },
+          "renderRevision": "render-100",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["API_URL", "LOG_LEVEL"],
+              "source": {
+                "templatePath": "templates/payments-configmap.yaml",
+                "documentIndex": 0
+              }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "checkout-api",
+                "namespace": "payments",
+                "source": {
+                  "templatePath": "templates/payments-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "server",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "render": {
+          "chart": {
+            "name": "payments-suite",
+            "version": "1.4.1"
+          },
+          "renderRevision": "render-101",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "app-config",
+              "namespace": "payments",
+              "keys": ["LOG_LEVEL"],
+              "source": {
+                "templatePath": "templates/payments-configmap.yaml",
+                "documentIndex": 0
+              }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "checkout-api",
+                "namespace": "payments",
+                "source": {
+                  "templatePath": "templates/payments-deployment.yaml",
+                  "documentIndex": 0
+                }
+              },
+              "containers": [
+                {
+                  "name": "server",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "API_URL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "app-config",
+                      "key": "API_URL"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "missingRequired": [],
+        "diagnostics": [
+          {
+            "code": "incomparable-render-context",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    }
+  ]
+}
