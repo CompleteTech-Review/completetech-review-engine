@@ -1,0 +1,350 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "retained-composite-validation-loss",
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "tenant_customer_fk",
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["tenant_id", "id"],
+            "validation": "validated"
+          },
+          {
+            "schema": "sales",
+            "table": "invoices",
+            "name": "tenant_customer_fk",
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["tenant_id", "id"],
+            "validation": "validated"
+          },
+          {
+            "schema": "sales",
+            "table": "shipments",
+            "name": "tenant_customer_fk",
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["tenant_id", "id"],
+            "validation": "validated"
+          },
+          {
+            "schema": "sales",
+            "table": "returns",
+            "name": "tenant_customer_fk",
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["tenant_id", "id"],
+            "validation": "validated"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "tenant_customer_fk",
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["tenant_id", "id"],
+            "validation": "unvalidated"
+          },
+          {
+            "schema": "sales",
+            "table": "invoices",
+            "name": "tenant_customer_fk",
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["tenant_id", "id"],
+            "validation": "validated"
+          },
+          {
+            "schema": "sales",
+            "table": "shipments",
+            "name": "tenant_customer_fk",
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["tenant_id", "id"],
+            "validation": "unvalidated"
+          },
+          {
+            "schema": "sales",
+            "table": "returns",
+            "name": "tenant_customer_fk",
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["tenant_id", "id"],
+            "validation": "unvalidated"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/014_constraints.sql", "line": 27 }],
+      "expected": [
+        {
+          "code": "foreign-key-validation-lost",
+          "foreignKey": {
+            "schema": "sales",
+            "table": "orders",
+            "name": "tenant_customer_fk",
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["tenant_id", "id"],
+            "validation": "unvalidated"
+          },
+          "sources": [{ "path": "migrations/014_constraints.sql", "line": 27 }]
+        },
+        {
+          "code": "foreign-key-validation-lost",
+          "foreignKey": {
+            "schema": "sales",
+            "table": "shipments",
+            "name": "tenant_customer_fk",
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["tenant_id", "id"],
+            "validation": "unvalidated"
+          },
+          "sources": [{ "path": "migrations/014_constraints.sql", "line": 27 }]
+        },
+        {
+          "code": "foreign-key-validation-lost",
+          "foreignKey": {
+            "schema": "sales",
+            "table": "returns",
+            "name": "tenant_customer_fk",
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["tenant_id", "id"],
+            "validation": "unvalidated"
+          },
+          "sources": [{ "path": "migrations/014_constraints.sql", "line": 27 }]
+        }
+      ]
+    },
+    {
+      "id": "unvalidated-control-and-changed-bindings",
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "legacy_fk",
+            "sourceColumns": ["account_id", "region_id"],
+            "target": { "schema": "crm", "table": "accounts" },
+            "targetColumns": ["id", "region_id"],
+            "validation": "unvalidated"
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "source_changed_fk",
+            "sourceColumns": ["old_id"],
+            "target": { "schema": "crm", "table": "accounts" },
+            "targetColumns": ["id"],
+            "validation": "validated"
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "target_changed_fk",
+            "sourceColumns": ["account_id"],
+            "target": { "schema": "crm", "table": "accounts" },
+            "targetColumns": ["id"],
+            "validation": "validated"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "legacy_fk",
+            "sourceColumns": ["account_id", "region_id"],
+            "target": { "schema": "crm", "table": "accounts" },
+            "targetColumns": ["id", "region_id"],
+            "validation": "unvalidated"
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "source_changed_fk",
+            "sourceColumns": ["new_id"],
+            "target": { "schema": "crm", "table": "accounts" },
+            "targetColumns": ["id"],
+            "validation": "unvalidated"
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "target_changed_fk",
+            "sourceColumns": ["account_id"],
+            "target": { "schema": "crm", "table": "accounts" },
+            "targetColumns": ["account_id"],
+            "validation": "unvalidated"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/015_rebind.sql", "line": 8 }],
+      "expected": []
+    },
+    {
+      "id": "correction-revalidates-constraint",
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "orders_customer_fk",
+            "sourceColumns": ["customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["id"],
+            "validation": "unvalidated"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "orders_customer_fk",
+            "sourceColumns": ["customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["id"],
+            "validation": "validated"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/016_validate.sql", "line": 12 }],
+      "expected": []
+    },
+    {
+      "id": "missing-validation-metadata",
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "payments",
+            "name": "payment_order_fk",
+            "sourceColumns": ["order_id"],
+            "target": { "schema": "sales", "table": "orders" },
+            "targetColumns": ["id"],
+            "validation": "unknown"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "payments",
+            "name": "payment_order_fk",
+            "sourceColumns": ["order_id"],
+            "target": { "schema": "sales", "table": "orders" },
+            "targetColumns": ["id"],
+            "validation": "unvalidated"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/017_payments.sql", "line": 31 }],
+      "expected": [
+        {
+          "code": "foreign-key-validation-unknown",
+          "foreignKey": {
+            "schema": "sales",
+            "table": "payments",
+            "name": "payment_order_fk",
+            "sourceColumns": ["order_id"],
+            "target": { "schema": "sales", "table": "orders" },
+            "targetColumns": ["id"],
+            "validation": "unvalidated"
+          },
+          "sources": [{ "path": "migrations/017_payments.sql", "line": 31 }]
+        }
+      ]
+    },
+    {
+      "id": "incomplete-inventory-is-inconclusive",
+      "before": {
+        "complete": false,
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "orders_customer_fk",
+            "sourceColumns": ["customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["id"],
+            "validation": "validated"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "orders_customer_fk",
+            "sourceColumns": ["customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["id"],
+            "validation": "unvalidated"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/018_partial_scan.sql", "line": 4 }],
+      "expected": [],
+      "expectedConclusive": false
+    },
+    {
+      "id": "action-change-is-not-validation-evidence",
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "orders_customer_fk",
+            "sourceColumns": ["customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["id"],
+            "validation": "validated"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "orders_customer_fk",
+            "sourceColumns": ["customer_id"],
+            "target": { "schema": "crm", "table": "customers" },
+            "targetColumns": ["id"],
+            "validation": "validated"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/019_action_only.sql", "line": 9 }],
+      "expected": [],
+      "actionBefore": { "onDelete": "NO ACTION", "onUpdate": "NO ACTION" },
+      "actionAfter": { "onDelete": "CASCADE", "onUpdate": "NO ACTION" }
+    }
+  ]
+}
