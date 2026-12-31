@@ -536,6 +536,53 @@ test('evaluation fixture changes invalidate the warm test cache', () => {
   }
 });
 
+test('web scorer fixture changes invalidate the web test cache', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-web-fixture-'));
+  try {
+    const workspace = join(directory, 'workspace');
+    const target = join(workspace, 'packages/web');
+    const fixture = join(
+      workspace,
+      'fixtures/evaluation/quality-series-scorer-roundtrip-v1/fixture.json',
+    );
+    mkdirSync(target, { recursive: true });
+    mkdirSync(dirname(fixture), { recursive: true });
+    const packageManager = JSON.parse(
+      readFileSync(join(root, 'package.json'), 'utf8'),
+    ).packageManager;
+    writeFileSync(
+      join(workspace, 'package.json'),
+      JSON.stringify({ name: 'web-fixture-regression', private: true, packageManager }),
+    );
+    writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+    copyFileSync(join(root, 'pnpm-lock.yaml'), join(workspace, 'pnpm-lock.yaml'));
+    copyFileSync(join(root, 'turbo.json'), join(workspace, 'turbo.json'));
+    writeFileSync(
+      join(target, 'package.json'),
+      JSON.stringify({ name: '@ctr/web', scripts: { test: 'node -e ""' } }),
+    );
+    writeFileSync(fixture, 'original');
+    const init = spawnSync('git', ['init', '--quiet'], { cwd: workspace, encoding: 'utf8' });
+    assert.equal(init.status, 0, childMessage('fixture Git setup must succeed', init));
+    const add = spawnSync('git', ['add', '.'], { cwd: workspace, encoding: 'utf8' });
+    assert.equal(add.status, 0, childMessage('fixture files must be tracked', add));
+    function taskHash() {
+      const result = runTurbo(workspace, {}, ['--dry=json'], '@ctr/web');
+      assert.equal(result.status, 0, childMessage('Turbo dry-run must complete', result));
+      const task = JSON.parse(result.stdout).tasks.find(
+        (entry) => entry.taskId === '@ctr/web#test',
+      );
+      assert.ok(task?.hash);
+      return task.hash;
+    }
+    const baseline = taskHash();
+    writeFileSync(fixture, 'changed');
+    assert.notEqual(taskHash(), baseline, 'the scorer fixture must change the web test cache key');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('external review inputs each change the review test cache key', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ctr-turbo-review-inputs-'));
   try {
