@@ -1,0 +1,256 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "overlapping-ranges-count-exceeds-union",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/overlap.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "Job",
+              "name": "overlap",
+              "namespace": "demo"
+            }
+          ]
+        }
+      ],
+      "documents": [
+        {
+          "templatePath": "templates/overlap.yaml",
+          "documentIndex": 0,
+          "completionMode": "Indexed",
+          "completions": 10,
+          "successPolicy": { "rules": [{ "succeededIndexes": "1-5,3-8", "succeededCount": 9 }] }
+        }
+      ],
+      "expectedIssues": [
+        {
+          "templatePath": "templates/overlap.yaml",
+          "documentIndex": 0,
+          "ruleIndex": 0,
+          "code": "succeeded-count-unattainable"
+        }
+      ],
+      "expectedOverall": [
+        { "templatePath": "templates/overlap.yaml", "documentIndex": 0, "status": "infeasible" }
+      ]
+    },
+    {
+      "id": "index-outside-completions",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/out-of-range.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "Job",
+              "name": "out-of-range",
+              "namespace": "demo"
+            }
+          ]
+        }
+      ],
+      "documents": [
+        {
+          "templatePath": "templates/out-of-range.yaml",
+          "documentIndex": 0,
+          "completionMode": "Indexed",
+          "completions": 10,
+          "successPolicy": { "rules": [{ "succeededIndexes": "8-10", "succeededCount": 2 }] }
+        }
+      ],
+      "expectedIssues": [
+        {
+          "templatePath": "templates/out-of-range.yaml",
+          "documentIndex": 0,
+          "ruleIndex": 0,
+          "code": "index-outside-completions"
+        }
+      ],
+      "expectedOverall": [
+        {
+          "templatePath": "templates/out-of-range.yaml",
+          "documentIndex": 0,
+          "status": "infeasible"
+        }
+      ]
+    },
+    {
+      "id": "feasible-alternative-keeps-job-viable",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/alternatives.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "Job",
+              "name": "alternatives",
+              "namespace": "demo"
+            }
+          ]
+        }
+      ],
+      "documents": [
+        {
+          "templatePath": "templates/alternatives.yaml",
+          "documentIndex": 0,
+          "completionMode": "Indexed",
+          "completions": 10,
+          "successPolicy": {
+            "rules": [
+              { "succeededIndexes": "0-2", "succeededCount": 4 },
+              { "succeededIndexes": "2,5,9", "succeededCount": 3 }
+            ]
+          }
+        }
+      ],
+      "expectedIssues": [
+        {
+          "templatePath": "templates/alternatives.yaml",
+          "documentIndex": 0,
+          "ruleIndex": 0,
+          "code": "succeeded-count-unattainable"
+        }
+      ],
+      "expectedOverall": [
+        { "templatePath": "templates/alternatives.yaml", "documentIndex": 0, "status": "feasible" }
+      ]
+    },
+    {
+      "id": "sparse-valid-selection",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/sparse.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "Job",
+              "name": "sparse",
+              "namespace": "demo"
+            }
+          ]
+        }
+      ],
+      "documents": [
+        {
+          "templatePath": "templates/sparse.yaml",
+          "documentIndex": 0,
+          "completionMode": "Indexed",
+          "completions": 10,
+          "successPolicy": { "rules": [{ "succeededIndexes": "0,3,9", "succeededCount": 3 }] }
+        }
+      ],
+      "expectedIssues": [],
+      "expectedOverall": [
+        { "templatePath": "templates/sparse.yaml", "documentIndex": 0, "status": "feasible" }
+      ]
+    },
+    {
+      "id": "count-equals-completions",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/all-completions.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "Job",
+              "name": "all-completions",
+              "namespace": "demo"
+            }
+          ]
+        }
+      ],
+      "documents": [
+        {
+          "templatePath": "templates/all-completions.yaml",
+          "documentIndex": 0,
+          "completionMode": "Indexed",
+          "completions": 10,
+          "successPolicy": { "rules": [{ "succeededCount": 10 }] }
+        }
+      ],
+      "expectedIssues": [],
+      "expectedOverall": [
+        {
+          "templatePath": "templates/all-completions.yaml",
+          "documentIndex": 0,
+          "status": "feasible"
+        }
+      ]
+    },
+    {
+      "id": "malformed-rule-is-inconclusive",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/malformed.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "Job",
+              "name": "malformed",
+              "namespace": "demo"
+            }
+          ]
+        }
+      ],
+      "documents": [
+        {
+          "templatePath": "templates/malformed.yaml",
+          "documentIndex": 0,
+          "completionMode": "Indexed",
+          "completions": 10,
+          "successPolicy": { "rules": [{ "succeededIndexes": "1-3,bad", "succeededCount": 2 }] }
+        }
+      ],
+      "expectedIssues": [],
+      "expectedOverall": [
+        { "templatePath": "templates/malformed.yaml", "documentIndex": 0, "status": "unknown" }
+      ],
+      "inconclusive": "malformed-rule"
+    },
+    {
+      "id": "failed-render-unavailable",
+      "completeness": "failed",
+      "templates": [
+        {
+          "path": "templates/failed.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "batch/v1",
+              "kind": "Job",
+              "name": "failed",
+              "namespace": "demo"
+            }
+          ]
+        }
+      ],
+      "documents": [
+        {
+          "templatePath": "templates/failed.yaml",
+          "documentIndex": 0,
+          "completionMode": "Indexed",
+          "completions": 10,
+          "successPolicy": { "rules": [{ "succeededCount": 10 }] }
+        }
+      ],
+      "expectedIssues": [],
+      "expectedOverall": [],
+      "inconclusive": "failed-render"
+    }
+  ]
+}
