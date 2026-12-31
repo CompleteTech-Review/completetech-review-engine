@@ -41,10 +41,8 @@ foreign-key closure, verified archival and restricted purge under
 and its tracking issue #986. The owner and legal/tax/compliance must confirm the
 applicable statutory floors before production purge activation.
 
-The original [single-relationship rehearsal](../operations/history-retention-rehearsal.md#single-relationship-rehearsal)
-assesses the foreign key from `usage_reservations` to `review_runs`. The separate
+The [ledger descendant rehearsal](../operations/history-retention-rehearsal.md#ledger-descendant-rehearsal)
+assesses a bounded, tenant-scoped sample in a read-only transaction. The separate
 [transitive catalog inventory rehearsal](../operations/history-retention-rehearsal.md#transitive-catalog-inventory-rehearsal)
-added in #1585 follows incoming foreign keys across schemas, preserves composite-key
-column order and delete actions, and terminates on cycles. It verifies the dependency
-chain from `review_runs` through `usage_reservations` to `usage_settlements`. Both
-assessments run in read-only transactions and grant no purge authority.
+follows incoming foreign keys across schemas, preserves composite-key column order
+and delete actions, and terminates on cycles. Both assessments grant no purge authority.
