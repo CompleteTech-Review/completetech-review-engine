@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "corpusId": "stylelint-inventory-status-corpus-v1",
+  "labelRevision": 2,
+  "correctedFromRevision": 1,
+  "supersededLabel": {
+    "path": "src/a.css",
+    "rule": "declaration-no-important",
+    "line": 5,
+    "column": 2,
+    "endLine": 5,
+    "endColumn": 8,
+    "change": "changed_line"
+  },
+  "execution": {
+    "status": "executed",
+    "tier": 0,
+    "tool": "stylelint",
+    "toolVersion": "16.14.1"
+  },
+  "checkoutRoot": "/checkout/project",
+  "inventory": {
+    "complete": true,
+    "files": ["src/a.css", "src/b.css"]
+  },
+  "changedFiles": [{ "path": "src/a.css", "lines": [{ "start": 4, "end": 6 }] }],
+  "cases": [
+    {
+      "id": "clean-sibling-present",
+      "results": [
+        {
+          "source": "/checkout/project/src/a.css",
+          "warnings": [
+            {
+              "rule": "color-no-hex",
+              "line": 5,
+              "column": 2,
+              "endLine": 5,
+              "endColumn": 8,
+              "severity": "error",
+              "text": "secret warning text"
+            }
+          ],
+          "parseErrors": []
+        },
+        {
+          "source": "src/b.css",
+          "warnings": [],
+          "parseErrors": []
+        }
+      ],
+      "status": "complete",
+      "expected": [
+        {
+          "path": "src/a.css",
+          "rule": "color-no-hex",
+          "line": 5,
+          "column": 2,
+          "endLine": 5,
+          "endColumn": 8,
+          "change": "changed_line"
+        }
+      ]
+    },
+    {
+      "id": "clean-sibling-missing",
+      "results": [
+        {
+          "source": "src/a.css",
+          "warnings": [
+            {
+              "rule": "color-no-hex",
+              "line": 5,
+              "column": 2,
+              "endLine": 5,
+              "endColumn": 8,
+              "severity": "error",
+              "text": "secret warning text"
+            }
+          ],
+          "parseErrors": []
+        }
+      ],
+      "status": "incomplete",
+      "expected": []
+    },
+    {
+      "id": "ignored-sibling",
+      "results": [
+        {
+          "source": "/checkout/project/src/a.css",
+          "warnings": [
+            {
+              "rule": "color-no-hex",
+              "line": 5,
+              "column": 2,
+              "endLine": 5,
+              "endColumn": 8,
+              "severity": "error",
+              "text": "secret warning text"
+            }
+          ],
+          "parseErrors": []
+        },
+        {
+          "source": "src/b.css",
+          "ignored": true,
+          "warnings": [],
+          "parseErrors": []
+        }
+      ],
+      "status": "incomplete",
+      "expected": []
+    },
+    {
+      "id": "parse-failure-in-sibling",
+      "results": [
+        {
+          "source": "src/a.css",
+          "warnings": [
+            {
+              "rule": "color-no-hex",
+              "line": 5,
+              "column": 2,
+              "endLine": 5,
+              "endColumn": 8,
+              "severity": "error",
+              "text": "secret warning text"
+            }
+          ],
+          "parseErrors": []
+        },
+        {
+          "source": "/checkout/project/src/b.css",
+          "warnings": [],
+          "parseErrors": [{ "text": "secret parse detail" }]
+        }
+      ],
+      "status": "parse_failure",
+      "expected": []
+    }
+  ],
+  "duplicateNormalizedPaths": [
+    {
+      "source": "src/a.css",
+      "warnings": [],
+      "parseErrors": []
+    },
+    {
+      "source": "/checkout/project/src/a.css",
+      "warnings": [],
+      "parseErrors": []
+    },
+    {
+      "source": "src/b.css",
+      "warnings": [],
+      "parseErrors": []
+    }
+  ]
+}
