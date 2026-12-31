@@ -1,0 +1,9 @@
+# Offline queue retention drain fit
+
+`reviewQueueRetentionDrainFit` compares one caller-normalized queue snapshot with a caller-supplied lower bound on net drain throughput. The snapshot provides a queue identity, revision, retention duration in milliseconds, oldest-message age in milliseconds (known or unknown), backlog in messages, and a source location. The capacity record must carry the same queue identity and revision and either a positive finite integer throughput in messages per second or an explicit missing state. Mismatched identities and revisions are rejected.
+
+For a nonempty queue with known age and supplied throughput, projected full drain duration is `ceil(backlogMessages * 1000 / netDrainMessagesPerSecond)` milliseconds. The helper uses `bigint` for this calculation and returns exact duration values as decimal strings. Remaining oldest-message lifetime is `max(retentionMilliseconds - oldestAgeMilliseconds, 0)`. An exact fit is within retention; a larger projection reports the duration budget shortfall. A message age greater than retention is reported as already expired based on the supplied values.
+
+Empty queues, unknown oldest ages, missing throughput, already-expired ages, within-retention projections and projected shortfalls have distinct outcome codes. Inputs must be normalized to the stated units; the helper makes no unit conversion, broker calls, polling, workload estimates or operational threshold choices. The positive net drain lower bound and all snapshot facts are caller-supplied assumptions. A projected shortfall is not a prediction or guarantee of message loss, and an already-expired age does not establish broker deletion. Results carry `model_inferred` evidence and are not runtime capacity evidence.
+
+Focused behavior is covered by `packages/evidence/test/queue-retention-drain-fit.test.ts`.
