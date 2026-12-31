@@ -1,0 +1,299 @@
+{
+  "version": 1,
+  "scope": "Synthetic clone family fragmentation, one base family per case",
+  "cases": [
+    {
+      "id": "deleted-bridge",
+      "base": {
+        "complete": true,
+        "origin": "executed",
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "files": { "complete": true, "files": ["src/price.ts", "src/fee.ts", "src/bridge.ts"] },
+        "pairs": [
+          {
+            "first": { "path": "src/fee.ts", "start": 6, "end": 15 },
+            "second": { "path": "src/bridge.ts", "start": 8, "end": 17 }
+          },
+          {
+            "first": { "path": "src/price.ts", "start": 5, "end": 14 },
+            "second": { "path": "src/fee.ts", "start": 6, "end": 15 }
+          },
+          {
+            "first": { "path": "src/bridge.ts", "start": 8, "end": 17 },
+            "second": { "path": "src/price.ts", "start": 30, "end": 39 }
+          },
+          {
+            "first": { "path": "src/fee.ts", "start": 41, "end": 50 },
+            "second": { "path": "src/price.ts", "start": 30, "end": 39 }
+          },
+          {
+            "first": { "path": "src/fee.ts", "start": 6, "end": 15 },
+            "second": { "path": "src/price.ts", "start": 5, "end": 14 }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "origin": "executed",
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "files": { "complete": true, "files": ["src/price.ts", "src/fee.ts"] },
+        "pairs": [
+          {
+            "first": { "path": "src/price.ts", "start": 30, "end": 39 },
+            "second": { "path": "src/fee.ts", "start": 41, "end": 50 }
+          },
+          {
+            "first": { "path": "src/fee.ts", "start": 6, "end": 15 },
+            "second": { "path": "src/price.ts", "start": 5, "end": 14 }
+          },
+          {
+            "first": { "path": "src/fee.ts", "start": 41, "end": 50 },
+            "second": { "path": "src/price.ts", "start": 30, "end": 39 }
+          }
+        ]
+      },
+      "expected": {
+        "baseMembers": [
+          "src/price.ts:5-14",
+          "src/fee.ts:6-15",
+          "src/bridge.ts:8-17",
+          "src/price.ts:30-39",
+          "src/fee.ts:41-50"
+        ],
+        "survivingGroups": [
+          [
+            { "base": "src/price.ts:30-39", "head": "src/price.ts:30-39" },
+            { "base": "src/fee.ts:41-50", "head": "src/fee.ts:41-50" }
+          ],
+          [
+            { "base": "src/price.ts:5-14", "head": "src/price.ts:5-14" },
+            { "base": "src/fee.ts:6-15", "head": "src/fee.ts:6-15" }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "new-block-route",
+      "base": {
+        "complete": true,
+        "origin": "executed",
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "files": { "complete": true, "files": ["src/order.ts", "src/cart.ts", "src/quote.ts"] },
+        "pairs": [
+          {
+            "first": { "path": "src/order.ts", "start": 2, "end": 11 },
+            "second": { "path": "src/cart.ts", "start": 12, "end": 21 }
+          },
+          {
+            "first": { "path": "src/cart.ts", "start": 12, "end": 21 },
+            "second": { "path": "src/quote.ts", "start": 17, "end": 26 }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "origin": "executed",
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "files": { "complete": true, "files": ["src/order.ts", "src/quote.ts", "src/total.ts"] },
+        "pairs": [
+          {
+            "first": { "path": "src/total.ts", "start": 1, "end": 10 },
+            "second": { "path": "src/order.ts", "start": 2, "end": 11 }
+          },
+          {
+            "first": { "path": "src/quote.ts", "start": 17, "end": 26 },
+            "second": { "path": "src/total.ts", "start": 1, "end": 10 }
+          }
+        ]
+      },
+      "expected": {
+        "baseMembers": ["src/order.ts:2-11", "src/cart.ts:12-21", "src/quote.ts:17-26"],
+        "survivingGroups": [
+          [
+            { "base": "src/order.ts:2-11", "head": "src/order.ts:2-11" },
+            { "base": "src/quote.ts:17-26", "head": "src/quote.ts:17-26" }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "observed-singleton",
+      "base": {
+        "complete": true,
+        "origin": "executed",
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "files": { "complete": true, "files": ["src/order.ts", "src/cart.ts", "src/quote.ts"] },
+        "pairs": [
+          {
+            "first": { "path": "src/order.ts", "start": 2, "end": 11 },
+            "second": { "path": "src/cart.ts", "start": 12, "end": 21 }
+          },
+          {
+            "first": { "path": "src/cart.ts", "start": 12, "end": 21 },
+            "second": { "path": "src/quote.ts", "start": 17, "end": 26 }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "origin": "executed",
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "files": { "complete": true, "files": ["src/order.ts", "src/cart.ts", "src/quote.ts"] },
+        "pairs": [
+          {
+            "first": { "path": "src/cart.ts", "start": 12, "end": 21 },
+            "second": { "path": "src/order.ts", "start": 2, "end": 11 }
+          }
+        ],
+        "observedBlocks": [{ "path": "src/quote.ts", "start": 17, "end": 26 }]
+      },
+      "expected": {
+        "baseMembers": ["src/order.ts:2-11", "src/cart.ts:12-21", "src/quote.ts:17-26"],
+        "survivingGroups": [
+          [{ "base": "src/quote.ts:17-26", "head": "src/quote.ts:17-26" }],
+          [
+            { "base": "src/order.ts:2-11", "head": "src/order.ts:2-11" },
+            { "base": "src/cart.ts:12-21", "head": "src/cart.ts:12-21" }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "removed-member",
+      "base": {
+        "complete": true,
+        "origin": "executed",
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "files": { "complete": true, "files": ["src/order.ts", "src/cart.ts", "src/quote.ts"] },
+        "pairs": [
+          {
+            "first": { "path": "src/order.ts", "start": 2, "end": 11 },
+            "second": { "path": "src/cart.ts", "start": 12, "end": 21 }
+          },
+          {
+            "first": { "path": "src/cart.ts", "start": 12, "end": 21 },
+            "second": { "path": "src/quote.ts", "start": 17, "end": 26 }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "origin": "executed",
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "files": { "complete": true, "files": ["src/order.ts", "src/cart.ts", "src/quote.ts"] },
+        "pairs": [
+          {
+            "first": { "path": "src/order.ts", "start": 2, "end": 11 },
+            "second": { "path": "src/cart.ts", "start": 12, "end": 21 }
+          }
+        ]
+      },
+      "expected": {
+        "baseMembers": ["src/order.ts:2-11", "src/cart.ts:12-21", "src/quote.ts:17-26"],
+        "survivingGroups": [
+          [
+            { "base": "src/cart.ts:12-21", "head": "src/cart.ts:12-21" },
+            { "base": "src/order.ts:2-11", "head": "src/order.ts:2-11" }
+          ]
+        ]
+      }
+    },
+    {
+      "id": "one-survivor",
+      "base": {
+        "complete": true,
+        "origin": "executed",
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "files": { "complete": true, "files": ["src/cart.ts", "src/quote.ts"] },
+        "pairs": [
+          {
+            "first": { "path": "src/quote.ts", "start": 17, "end": 26 },
+            "second": { "path": "src/cart.ts", "start": 12, "end": 21 }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "origin": "executed",
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "files": { "complete": true, "files": ["src/quote.ts"] },
+        "pairs": [],
+        "observedBlocks": [{ "path": "src/quote.ts", "start": 17, "end": 26 }]
+      },
+      "expected": {
+        "baseMembers": ["src/cart.ts:12-21", "src/quote.ts:17-26"],
+        "survivingGroups": [[{ "base": "src/quote.ts:17-26", "head": "src/quote.ts:17-26" }]]
+      }
+    },
+    {
+      "id": "moved-block",
+      "base": {
+        "complete": true,
+        "origin": "executed",
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "files": { "complete": true, "files": ["src/order.ts", "src/cart.ts", "src/quote.ts"] },
+        "pairs": [
+          {
+            "first": { "path": "src/order.ts", "start": 2, "end": 11 },
+            "second": { "path": "src/cart.ts", "start": 12, "end": 21 }
+          },
+          {
+            "first": { "path": "src/cart.ts", "start": 12, "end": 21 },
+            "second": { "path": "src/quote.ts", "start": 17, "end": 26 }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "origin": "executed",
+        "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+        "files": {
+          "complete": true,
+          "files": ["src/order.ts", "src/cart.ts", "src/quote.ts", "src/archive/cart.ts"]
+        },
+        "pairs": [
+          {
+            "first": { "path": "src/order.ts", "start": 2, "end": 11 },
+            "second": { "path": "src/cart.ts", "start": 12, "end": 21 }
+          },
+          {
+            "first": { "path": "src/cart.ts", "start": 12, "end": 21 },
+            "second": { "path": "src/quote.ts", "start": 17, "end": 26 }
+          }
+        ],
+        "observedBlocks": [{ "path": "src/archive/cart.ts", "start": 68, "end": 77 }]
+      },
+      "correspondences": [
+        {
+          "base": { "path": "src/cart.ts", "start": 12, "end": 21 },
+          "head": { "path": "src/archive/cart.ts", "start": 68, "end": 77 }
+        }
+      ],
+      "expected": {
+        "baseMembers": ["src/order.ts:2-11", "src/cart.ts:12-21", "src/quote.ts:17-26"],
+        "survivingGroups": [
+          [{ "base": "src/cart.ts:12-21", "head": "src/archive/cart.ts:68-77" }],
+          [
+            { "base": "src/order.ts:2-11", "head": "src/order.ts:2-11" },
+            { "base": "src/quote.ts:17-26", "head": "src/quote.ts:17-26" }
+          ]
+        ]
+      }
+    }
+  ],
+  "rejections": [
+    {
+      "side": "base",
+      "origin": "caller_claimed",
+      "inventoryComplete": true,
+      "reason": "invalid_provenance"
+    },
+    {
+      "side": "head",
+      "origin": "model_inferred",
+      "inventoryComplete": true,
+      "reason": "invalid_provenance"
+    },
+    { "side": "head", "origin": "executed", "inventoryComplete": false, "reason": "invalid_input" }
+  ]
+}
