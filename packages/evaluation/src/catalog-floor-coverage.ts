@@ -65,8 +65,27 @@ function invalid(reason: string): never {
   throw new Error(`Invalid catalog floor coverage: ${reason}`);
 }
 
-function hasExactFields(value: object, fields: readonly string[]): boolean {
-  return Object.keys(value).sort().join('\0') === fields.join('\0');
+function snapshotDataRow(
+  value: unknown,
+  fields: readonly string[],
+): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  if (Object.getPrototypeOf(value) !== Object.prototype) return null;
+  const keys = Reflect.ownKeys(value);
+  if (
+    keys.length !== fields.length ||
+    keys.some((key) => typeof key !== 'string') ||
+    (keys as string[]).sort().join('\0') !== fields.join('\0')
+  )
+    return null;
+
+  const row: Record<string, unknown> = {};
+  for (const field of fields) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, field);
+    if (!descriptor || !descriptor.enumerable || !('value' in descriptor)) return null;
+    row[field] = descriptor.value;
+  }
+  return row;
 }
 
 function validRevision(value: unknown): value is string {
@@ -90,11 +109,10 @@ export function reportCatalogFloorCoverage(
   const floorByAgent = new Map<string, CatalogFloor>();
   const measurementByAgent = new Map<string, CatalogMeasurement>();
 
-  for (const floor of floors) {
+  for (const inputFloor of floors) {
+    const floor = snapshotDataRow(inputFloor, floorFields) as unknown as CatalogFloor | null;
     if (
       !floor ||
-      typeof floor !== 'object' ||
-      !hasExactFields(floor, floorFields) ||
       typeof floor.agentKey !== 'string' ||
       !catalogKeys.has(floor.agentKey) ||
       floorByAgent.has(floor.agentKey) ||
@@ -108,11 +126,13 @@ export function reportCatalogFloorCoverage(
     floorByAgent.set(floor.agentKey, floor);
   }
 
-  for (const measurement of measurements) {
+  for (const inputMeasurement of measurements) {
+    const measurement = snapshotDataRow(
+      inputMeasurement,
+      measurementFields,
+    ) as unknown as CatalogMeasurement | null;
     if (
       !measurement ||
-      typeof measurement !== 'object' ||
-      !hasExactFields(measurement, measurementFields) ||
       typeof measurement.agentKey !== 'string' ||
       !catalogKeys.has(measurement.agentKey) ||
       measurementByAgent.has(measurement.agentKey) ||
