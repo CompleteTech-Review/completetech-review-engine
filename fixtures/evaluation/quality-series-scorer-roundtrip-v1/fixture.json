@@ -1,0 +1,181 @@
+{
+  "findings": [
+    {
+      "findingId": "finding-a1",
+      "reviewRunId": "run-revision-1",
+      "agentId": "dependency-reviewer",
+      "modelProvenance": {
+        "reviewRunId": "run-revision-1",
+        "provider": "ExampleAI",
+        "model": "ReviewModel",
+        "modelRevision": "rev-1"
+      }
+    },
+    {
+      "findingId": "finding-a2",
+      "reviewRunId": "run-revision-1",
+      "agentId": "dependency-reviewer",
+      "modelProvenance": {
+        "reviewRunId": "run-revision-1",
+        "provider": "ExampleAI",
+        "model": "ReviewModel",
+        "modelRevision": "rev-1"
+      }
+    },
+    {
+      "findingId": "finding-a3",
+      "reviewRunId": "run-revision-1",
+      "agentId": "dependency-reviewer",
+      "modelProvenance": {
+        "reviewRunId": "run-revision-1",
+        "provider": "ExampleAI",
+        "model": "ReviewModel",
+        "modelRevision": "rev-1"
+      }
+    },
+    {
+      "findingId": "finding-b1",
+      "reviewRunId": "run-revision-2",
+      "agentId": "dependency-reviewer",
+      "modelProvenance": {
+        "reviewRunId": "run-revision-2",
+        "provider": "ExampleAI",
+        "model": "ReviewModel",
+        "modelRevision": "rev-2"
+      }
+    },
+    {
+      "findingId": "finding-unknown",
+      "reviewRunId": "run-missing-dimensions",
+      "agentId": "unknown-dimensions-agent"
+    }
+  ],
+  "trustedInputSignals": [
+    {
+      "findingId": "finding-a1",
+      "reviewRunId": "run-revision-1",
+      "kind": "resolve",
+      "source": "api",
+      "actorType": "user",
+      "actorId": "fixture-user",
+      "occurredAt": "2026-10-01T12:00:00Z",
+      "idempotencyKey": "signal-a1-resolve"
+    },
+    {
+      "findingId": "finding-a2",
+      "reviewRunId": "run-revision-1",
+      "kind": "thumbs_down",
+      "source": "api",
+      "actorType": "user",
+      "actorId": "fixture-user",
+      "occurredAt": "2026-10-01T12:00:00Z",
+      "idempotencyKey": "signal-a2-down"
+    },
+    {
+      "findingId": "finding-a2",
+      "reviewRunId": "run-revision-1",
+      "kind": "thumbs_up",
+      "source": "api",
+      "actorType": "user",
+      "actorId": "fixture-user",
+      "occurredAt": "2026-10-02T12:00:00Z",
+      "idempotencyKey": "signal-a2-up"
+    },
+    {
+      "findingId": "finding-b1",
+      "reviewRunId": "run-revision-2",
+      "kind": "dismiss",
+      "source": "api",
+      "actorType": "user",
+      "actorId": "fixture-user",
+      "occurredAt": "2026-10-01T12:00:00Z",
+      "idempotencyKey": "signal-b1-dismiss"
+    }
+  ],
+  "runs": [
+    { "reviewRunId": "run-revision-1", "preset": "Standard" },
+    { "reviewRunId": "run-revision-2", "preset": "Standard" },
+    { "reviewRunId": "run-missing-dimensions" }
+  ],
+  "boundaries": ["2026-10-01T13:00:00Z", "2026-10-03T00:00:00Z"],
+  "expectedPoints": [
+    {
+      "asOf": "2026-10-01T13:00:00Z",
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-1",
+      "findings": 3,
+      "accepted": 1,
+      "rejected": 1,
+      "undetermined": 1,
+      "precision": 0.5
+    },
+    {
+      "asOf": "2026-10-03T00:00:00Z",
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-1",
+      "findings": 3,
+      "accepted": 2,
+      "rejected": 0,
+      "undetermined": 1,
+      "precision": 1
+    },
+    {
+      "asOf": "2026-10-01T13:00:00Z",
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-2",
+      "findings": 1,
+      "accepted": 0,
+      "rejected": 1,
+      "undetermined": 0,
+      "precision": 0
+    },
+    {
+      "asOf": "2026-10-03T00:00:00Z",
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-2",
+      "findings": 1,
+      "accepted": 0,
+      "rejected": 1,
+      "undetermined": 0,
+      "precision": 0
+    },
+    {
+      "asOf": "2026-10-01T13:00:00Z",
+      "agentId": "unknown-dimensions-agent",
+      "preset": null,
+      "provider": null,
+      "model": null,
+      "modelRevision": null,
+      "findings": 1,
+      "accepted": 0,
+      "rejected": 0,
+      "undetermined": 1,
+      "precision": null
+    },
+    {
+      "asOf": "2026-10-03T00:00:00Z",
+      "agentId": "unknown-dimensions-agent",
+      "preset": null,
+      "provider": null,
+      "model": null,
+      "modelRevision": null,
+      "findings": 1,
+      "accepted": 0,
+      "rejected": 0,
+      "undetermined": 1,
+      "precision": null
+    }
+  ]
+}
