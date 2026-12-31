@@ -1,0 +1,594 @@
+{
+  "id": "spdx-reference-scope-corpus-v1",
+  "cases": [
+    {
+      "id": "shared-alias-changes",
+      "input": {
+        "before": {
+          "observations": [
+            {
+              "name": "lumen-reed",
+              "version": "1.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "north.spdx",
+              "fileReferences": ["north/leaf.ts", "north/core.ts"]
+            },
+            {
+              "name": "lumen-reed",
+              "version": "2.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "south.spdx",
+              "fileReferences": ["south/stem.ts"]
+            },
+            {
+              "name": "lumen-reed",
+              "version": "3.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "west.spdx",
+              "fileReferences": ["west/bud.ts"]
+            }
+          ],
+          "bindings": [
+            {
+              "sourceDocument": "north.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "amber",
+              "checksumIdentity": "pebble"
+            },
+            {
+              "sourceDocument": "south.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "indigo",
+              "checksumIdentity": "dune"
+            },
+            {
+              "sourceDocument": "west.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "jade",
+              "checksumIdentity": "lake"
+            }
+          ],
+          "provenance": {
+            "origin": "caller_claimed",
+            "tool": "synthetic-inventory",
+            "version": "1.0.0"
+          }
+        },
+        "after": {
+          "observations": [
+            {
+              "name": "lumen-reed",
+              "version": "1.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "north.spdx",
+              "fileReferences": ["north/bloom.ts", "north/core.ts"]
+            },
+            {
+              "name": "lumen-reed",
+              "version": "2.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "south.spdx",
+              "fileReferences": ["south/stem.ts"]
+            },
+            {
+              "name": "lumen-reed",
+              "version": "3.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "west.spdx",
+              "fileReferences": ["west/bud.ts"]
+            }
+          ],
+          "bindings": [
+            {
+              "sourceDocument": "west.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "jade",
+              "checksumIdentity": "lake"
+            },
+            {
+              "sourceDocument": "south.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "indigo",
+              "checksumIdentity": "shell"
+            },
+            {
+              "sourceDocument": "north.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "ochre",
+              "checksumIdentity": "pebble"
+            }
+          ],
+          "provenance": {
+            "origin": "caller_claimed",
+            "tool": "synthetic-inventory",
+            "version": "1.0.0"
+          }
+        }
+      },
+      "expected": {
+        "status": "compared",
+        "changes": [
+          {
+            "name": "lumen-reed",
+            "version": "1.0.0",
+            "sourceDocument": "north.spdx",
+            "documentRef": "DocumentRef-orbit",
+            "licenseRef": "LicenseRef-iris",
+            "namespaceChanged": true,
+            "checksumIdentityChanged": false,
+            "before": {
+              "namespace": "amber",
+              "checksumIdentity": "pebble"
+            },
+            "after": {
+              "namespace": "ochre",
+              "checksumIdentity": "pebble"
+            },
+            "fileReferences": ["north/bloom.ts", "north/core.ts", "north/leaf.ts"]
+          },
+          {
+            "name": "lumen-reed",
+            "version": "2.0.0",
+            "sourceDocument": "south.spdx",
+            "documentRef": "DocumentRef-orbit",
+            "licenseRef": "LicenseRef-iris",
+            "namespaceChanged": false,
+            "checksumIdentityChanged": true,
+            "before": {
+              "namespace": "indigo",
+              "checksumIdentity": "dune"
+            },
+            "after": {
+              "namespace": "indigo",
+              "checksumIdentity": "shell"
+            },
+            "fileReferences": ["south/stem.ts"]
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unchanged-aliases",
+      "input": {
+        "before": {
+          "observations": [
+            {
+              "name": "lumen-reed",
+              "version": "1.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "north.spdx",
+              "fileReferences": ["north/leaf.ts", "north/core.ts"]
+            },
+            {
+              "name": "lumen-reed",
+              "version": "2.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "south.spdx",
+              "fileReferences": ["south/stem.ts"]
+            }
+          ],
+          "bindings": [
+            {
+              "sourceDocument": "north.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "amber",
+              "checksumIdentity": "pebble"
+            },
+            {
+              "sourceDocument": "south.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "indigo",
+              "checksumIdentity": "dune"
+            }
+          ],
+          "provenance": {
+            "origin": "caller_claimed",
+            "tool": "synthetic-inventory",
+            "version": "1.0.0"
+          }
+        },
+        "after": {
+          "observations": [
+            {
+              "name": "lumen-reed",
+              "version": "1.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "north.spdx",
+              "fileReferences": ["north/leaf.ts", "north/core.ts"]
+            },
+            {
+              "name": "lumen-reed",
+              "version": "2.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "south.spdx",
+              "fileReferences": ["south/stem.ts"]
+            }
+          ],
+          "bindings": [
+            {
+              "sourceDocument": "south.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "indigo",
+              "checksumIdentity": "dune"
+            },
+            {
+              "sourceDocument": "north.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "amber",
+              "checksumIdentity": "pebble"
+            }
+          ],
+          "provenance": {
+            "origin": "caller_claimed",
+            "tool": "synthetic-inventory",
+            "version": "1.0.0"
+          }
+        }
+      },
+      "expected": {
+        "status": "compared",
+        "changes": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unused-binding-edit",
+      "input": {
+        "before": {
+          "observations": [
+            {
+              "name": "lumen-reed",
+              "version": "1.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "north.spdx",
+              "fileReferences": ["north/leaf.ts", "north/core.ts"]
+            }
+          ],
+          "bindings": [
+            {
+              "sourceDocument": "north.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "amber",
+              "checksumIdentity": "pebble"
+            },
+            {
+              "sourceDocument": "north.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-reed",
+              "namespace": "coral",
+              "checksumIdentity": "ridge"
+            }
+          ],
+          "provenance": {
+            "origin": "caller_claimed",
+            "tool": "synthetic-inventory",
+            "version": "1.0.0"
+          }
+        },
+        "after": {
+          "observations": [
+            {
+              "name": "lumen-reed",
+              "version": "1.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "north.spdx",
+              "fileReferences": ["north/leaf.ts", "north/core.ts"]
+            }
+          ],
+          "bindings": [
+            {
+              "sourceDocument": "north.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "amber",
+              "checksumIdentity": "pebble"
+            },
+            {
+              "sourceDocument": "north.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-reed",
+              "namespace": "linen",
+              "checksumIdentity": "stone"
+            }
+          ],
+          "provenance": {
+            "origin": "caller_claimed",
+            "tool": "synthetic-inventory",
+            "version": "1.0.0"
+          }
+        }
+      },
+      "expected": {
+        "status": "compared",
+        "changes": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "duplicate-binding",
+      "input": {
+        "before": {
+          "observations": [
+            {
+              "name": "lumen-reed",
+              "version": "1.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "north.spdx",
+              "fileReferences": ["north/leaf.ts", "north/core.ts"]
+            },
+            {
+              "name": "lumen-reed",
+              "version": "2.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "south.spdx",
+              "fileReferences": ["south/stem.ts"]
+            }
+          ],
+          "bindings": [
+            {
+              "sourceDocument": "north.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "amber",
+              "checksumIdentity": "pebble"
+            },
+            {
+              "sourceDocument": "north.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "ivory",
+              "checksumIdentity": "cove"
+            },
+            {
+              "sourceDocument": "south.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "indigo",
+              "checksumIdentity": "dune"
+            }
+          ],
+          "provenance": {
+            "origin": "caller_claimed",
+            "tool": "synthetic-inventory",
+            "version": "1.0.0"
+          }
+        },
+        "after": {
+          "observations": [
+            {
+              "name": "lumen-reed",
+              "version": "1.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "north.spdx",
+              "fileReferences": ["north/leaf.ts", "north/core.ts"]
+            },
+            {
+              "name": "lumen-reed",
+              "version": "2.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "south.spdx",
+              "fileReferences": ["south/stem.ts"]
+            }
+          ],
+          "bindings": [
+            {
+              "sourceDocument": "north.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "amber",
+              "checksumIdentity": "pebble"
+            },
+            {
+              "sourceDocument": "south.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "indigo",
+              "checksumIdentity": "dune"
+            }
+          ],
+          "provenance": {
+            "origin": "caller_claimed",
+            "tool": "synthetic-inventory",
+            "version": "1.0.0"
+          }
+        }
+      },
+      "expected": {
+        "status": "inconclusive",
+        "changes": [],
+        "diagnostics": [
+          {
+            "code": "ambiguous-binding",
+            "side": "before",
+            "sourceDocument": "north.spdx",
+            "documentRef": "DocumentRef-orbit",
+            "licenseRef": "LicenseRef-iris"
+          }
+        ]
+      }
+    },
+    {
+      "id": "absent-binding",
+      "input": {
+        "before": {
+          "observations": [
+            {
+              "name": "lumen-reed",
+              "version": "1.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "north.spdx",
+              "fileReferences": ["north/leaf.ts", "north/core.ts"]
+            },
+            {
+              "name": "lumen-reed",
+              "version": "2.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "south.spdx",
+              "fileReferences": ["south/stem.ts"]
+            }
+          ],
+          "bindings": [
+            {
+              "sourceDocument": "north.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "amber",
+              "checksumIdentity": "pebble"
+            },
+            {
+              "sourceDocument": "south.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "indigo",
+              "checksumIdentity": "dune"
+            }
+          ],
+          "provenance": {
+            "origin": "caller_claimed",
+            "tool": "synthetic-inventory",
+            "version": "1.0.0"
+          }
+        },
+        "after": {
+          "observations": [
+            {
+              "name": "lumen-reed",
+              "version": "1.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "north.spdx",
+              "fileReferences": ["north/leaf.ts", "north/core.ts"]
+            },
+            {
+              "name": "lumen-reed",
+              "version": "2.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "south.spdx",
+              "fileReferences": ["south/stem.ts"]
+            }
+          ],
+          "bindings": [
+            {
+              "sourceDocument": "north.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "amber",
+              "checksumIdentity": "pebble"
+            }
+          ],
+          "provenance": {
+            "origin": "caller_claimed",
+            "tool": "synthetic-inventory",
+            "version": "1.0.0"
+          }
+        }
+      },
+      "expected": {
+        "status": "inconclusive",
+        "changes": [],
+        "diagnostics": [
+          {
+            "code": "unresolved-binding",
+            "side": "after",
+            "sourceDocument": "south.spdx",
+            "documentRef": "DocumentRef-orbit",
+            "licenseRef": "LicenseRef-iris"
+          }
+        ]
+      }
+    },
+    {
+      "id": "moved-observation",
+      "input": {
+        "before": {
+          "observations": [
+            {
+              "name": "lumen-reed",
+              "version": "1.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "north.spdx",
+              "fileReferences": ["north/leaf.ts", "north/core.ts"]
+            }
+          ],
+          "bindings": [
+            {
+              "sourceDocument": "north.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "amber",
+              "checksumIdentity": "pebble"
+            },
+            {
+              "sourceDocument": "south.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "indigo",
+              "checksumIdentity": "dune"
+            }
+          ],
+          "provenance": {
+            "origin": "caller_claimed",
+            "tool": "synthetic-inventory",
+            "version": "1.0.0"
+          }
+        },
+        "after": {
+          "observations": [
+            {
+              "name": "lumen-reed",
+              "version": "1.0.0",
+              "expression": "DocumentRef-orbit:LicenseRef-iris",
+              "sourceDocument": "south.spdx",
+              "fileReferences": ["south/leaf.ts"]
+            }
+          ],
+          "bindings": [
+            {
+              "sourceDocument": "north.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "amber",
+              "checksumIdentity": "pebble"
+            },
+            {
+              "sourceDocument": "south.spdx",
+              "documentRef": "DocumentRef-orbit",
+              "licenseRef": "LicenseRef-iris",
+              "namespace": "indigo",
+              "checksumIdentity": "dune"
+            }
+          ],
+          "provenance": {
+            "origin": "caller_claimed",
+            "tool": "synthetic-inventory",
+            "version": "1.0.0"
+          }
+        }
+      },
+      "expected": {
+        "status": "inconclusive",
+        "changes": [],
+        "diagnostics": [
+          {
+            "code": "source-document-changed",
+            "name": "lumen-reed",
+            "version": "1.0.0",
+            "beforeSourceDocument": "north.spdx",
+            "afterSourceDocument": "south.spdx"
+          }
+        ]
+      }
+    }
+  ]
+}
