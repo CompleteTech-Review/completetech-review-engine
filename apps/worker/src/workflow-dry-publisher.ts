@@ -2,6 +2,46 @@ import { parsePublicationOutputs, type DryRunPayload, type MockPublishedReview }
 import type { WorkflowNodeHandlers } from './workflow-node-dispatch.js';
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/;
+const REVIEW_KEYS = ['event', 'commit_id', 'body', 'comments'] as const;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function hasExactKeys(record: Record<string, unknown>, keys: readonly string[]): boolean {
+  const actualKeys = Object.keys(record);
+  return actualKeys.length === keys.length && keys.every((key) => Object.hasOwn(record, key));
+}
+
+function matchesComment(
+  actual: unknown,
+  expected: DryRunPayload['review']['comments'][number],
+): boolean {
+  if (!isRecord(actual)) return false;
+  const expectedRecord = expected as unknown as Record<string, unknown>;
+  const expectedKeys = Object.keys(expectedRecord);
+  if (!hasExactKeys(actual, expectedKeys)) return false;
+  return expectedKeys.every((key) => Object.is(actual[key], expectedRecord[key]));
+}
+
+function matchesReview(actual: unknown, expected: DryRunPayload['review']): boolean {
+  if (!isRecord(actual) || !hasExactKeys(actual, REVIEW_KEYS)) return false;
+  if (
+    actual.event !== expected.event ||
+    actual.commit_id !== expected.commit_id ||
+    typeof actual.body !== 'string' ||
+    actual.body !== expected.body ||
+    !Array.isArray(actual.comments) ||
+    actual.comments.length !== expected.comments.length
+  ) {
+    return false;
+  }
+  const actualComments = actual.comments as unknown[];
+  return expected.comments.every((comment, index) => {
+    if (!Object.hasOwn(actualComments, index)) return false;
+    return matchesComment(actualComments[index], comment);
+  });
+}
 
 /** Minimal local-only publisher interface satisfied by MockReviewPublisher. */
 export interface LocalReviewPublisher {
@@ -97,32 +137,42 @@ export function createWorkflowDryPublisherHandler(
       throw new Error('Publication pull request number does not match expected pull request');
     }
 
+    const expectedReview = JSON.parse(JSON.stringify(parsed.review)) as DryRunPayload['review'];
+    const expectedReviewKey = parsed.summary.reviewKey;
+    const expectedRunId = parsed.runId;
+    const expectedRepository = parsed.repository;
+    const expectedPullRequestNumber = parsed.pullRequestNumber;
+    const expectedCheckName = parsed.check.name;
+    const expectedCheckConclusion = parsed.check.conclusion;
     const sanitized = JSON.parse(JSON.stringify(parsed)) as DryRunPayload;
     const published = options.publisher.publish(sanitized);
     if (
-      published.reviewKey !== parsed.summary.reviewKey ||
+      !isRecord(published) ||
+      published.reviewKey !== expectedReviewKey ||
+      typeof published.repository !== 'string' ||
       published.repository.toLowerCase() !== options.repository.toLowerCase() ||
-      published.pullRequestNumber !== options.pullRequestNumber ||
-      published.review.event !== 'COMMENT' ||
-      published.review.commit_id !== options.reviewedSha
+      published.pullRequestNumber !== options.pullRequestNumber
     ) {
       throw new Error('Published mock receipt does not match expected identity');
+    }
+    if (!matchesReview(published.review, expectedReview)) {
+      throw new Error('Published mock receipt does not match submitted review content');
     }
 
     return {
       kind: 'mock_dry_run_published',
       channel: 'github',
       mode: 'dry_run',
-      runId: parsed.runId,
-      reviewKey: published.reviewKey,
-      repository: parsed.repository,
-      pullRequestNumber: parsed.pullRequestNumber,
+      runId: expectedRunId,
+      reviewKey: expectedReviewKey,
+      repository: expectedRepository,
+      pullRequestNumber: expectedPullRequestNumber,
       reviewedSha: options.reviewedSha,
       reviewEvent: 'COMMENT',
       reviewEventPolicy: 'comment_only',
-      checkName: parsed.check.name,
-      checkConclusion: parsed.check.conclusion,
-      commentCount: parsed.review.comments.length,
+      checkName: expectedCheckName,
+      checkConclusion: expectedCheckConclusion,
+      commentCount: expectedReview.comments.length,
       dryRun: true,
     };
   };
