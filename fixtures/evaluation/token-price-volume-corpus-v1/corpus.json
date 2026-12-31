@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "description": "Synthetic offline CostWise revision pairs with independently labeled volume, rate and net changes in currency minor units.",
+  "provenance": { "repository": "sample-review", "revision": "price-study-v1" },
+  "rates": [
+    {
+      "model": "sample",
+      "revision": "r1",
+      "currency": "USD",
+      "tokensPerRate": "3",
+      "inputMinor": "1",
+      "outputMinor": "2"
+    },
+    {
+      "model": "sample",
+      "revision": "r2",
+      "currency": "USD",
+      "tokensPerRate": "3",
+      "inputMinor": "2",
+      "outputMinor": "4"
+    },
+    {
+      "model": "sample",
+      "revision": "r3",
+      "currency": "USD",
+      "tokensPerRate": "7",
+      "inputMinor": "3",
+      "outputMinor": "4"
+    },
+    {
+      "model": "sample",
+      "revision": "r4",
+      "currency": "EUR",
+      "tokensPerRate": "7",
+      "inputMinor": "3",
+      "outputMinor": "4"
+    }
+  ],
+  "cases": [
+    {
+      "id": "price-rise-offset",
+      "category": "scored",
+      "pair": {
+        "old": { "model": "sample", "revision": "r1" },
+        "new": { "model": "sample", "revision": "r2" },
+        "before": { "input": "10", "output": "4" },
+        "after": { "input": "5", "output": "2" }
+      },
+      "expected": {
+        "old": { "model": "sample", "revision": "r1", "currency": "USD", "denominator": "3" },
+        "new": { "model": "sample", "revision": "r2", "currency": "USD", "denominator": "3" },
+        "input": {
+          "volume": { "numerator": "-5", "denominator": "3" },
+          "rate": { "numerator": "5", "denominator": "3" },
+          "total": { "numerator": "0", "denominator": "1" }
+        },
+        "output": {
+          "volume": { "numerator": "-4", "denominator": "3" },
+          "rate": { "numerator": "4", "denominator": "3" },
+          "total": { "numerator": "0", "denominator": "1" }
+        },
+        "combined": { "numerator": "0", "denominator": "1" }
+      }
+    },
+    {
+      "id": "opposing-directions",
+      "category": "scored",
+      "pair": {
+        "old": { "model": "sample", "revision": "r1" },
+        "new": { "model": "sample", "revision": "r3" },
+        "before": { "input": "2", "output": "8" },
+        "after": { "input": "7", "output": "3" }
+      },
+      "expected": {
+        "old": { "model": "sample", "revision": "r1", "currency": "USD", "denominator": "3" },
+        "new": { "model": "sample", "revision": "r3", "currency": "USD", "denominator": "7" },
+        "input": {
+          "volume": { "numerator": "5", "denominator": "3" },
+          "rate": { "numerator": "2", "denominator": "3" },
+          "total": { "numerator": "7", "denominator": "3" }
+        },
+        "output": {
+          "volume": { "numerator": "-10", "denominator": "3" },
+          "rate": { "numerator": "-2", "denominator": "7" },
+          "total": { "numerator": "-76", "denominator": "21" }
+        },
+        "combined": { "numerator": "-9", "denominator": "7" }
+      }
+    },
+    {
+      "id": "unequal-denominators",
+      "category": "scored",
+      "pair": {
+        "old": { "model": "sample", "revision": "r2" },
+        "new": { "model": "sample", "revision": "r3" },
+        "before": { "input": "3", "output": "1" },
+        "after": { "input": "5", "output": "4" }
+      },
+      "expected": {
+        "old": { "model": "sample", "revision": "r2", "currency": "USD", "denominator": "3" },
+        "new": { "model": "sample", "revision": "r3", "currency": "USD", "denominator": "7" },
+        "input": {
+          "volume": { "numerator": "4", "denominator": "3" },
+          "rate": { "numerator": "-25", "denominator": "21" },
+          "total": { "numerator": "1", "denominator": "7" }
+        },
+        "output": {
+          "volume": { "numerator": "4", "denominator": "1" },
+          "rate": { "numerator": "-64", "denominator": "21" },
+          "total": { "numerator": "20", "denominator": "21" }
+        },
+        "combined": { "numerator": "23", "denominator": "21" }
+      }
+    },
+    {
+      "id": "unchanged-counts",
+      "category": "scored",
+      "pair": {
+        "old": { "model": "sample", "revision": "r3" },
+        "new": { "model": "sample", "revision": "r1" },
+        "before": { "input": "1", "output": "2" },
+        "after": { "input": "1", "output": "2" }
+      },
+      "expected": {
+        "old": { "model": "sample", "revision": "r3", "currency": "USD", "denominator": "7" },
+        "new": { "model": "sample", "revision": "r1", "currency": "USD", "denominator": "3" },
+        "input": {
+          "volume": { "numerator": "0", "denominator": "1" },
+          "rate": { "numerator": "-2", "denominator": "21" },
+          "total": { "numerator": "-2", "denominator": "21" }
+        },
+        "output": {
+          "volume": { "numerator": "0", "denominator": "1" },
+          "rate": { "numerator": "4", "denominator": "21" },
+          "total": { "numerator": "4", "denominator": "21" }
+        },
+        "combined": { "numerator": "2", "denominator": "21" }
+      }
+    },
+    {
+      "id": "zero-volume",
+      "category": "scored",
+      "pair": {
+        "old": { "model": "sample", "revision": "r3" },
+        "new": { "model": "sample", "revision": "r1" },
+        "before": { "input": "0", "output": "0" },
+        "after": { "input": "0", "output": "0" }
+      },
+      "expected": {
+        "old": { "model": "sample", "revision": "r3", "currency": "USD", "denominator": "7" },
+        "new": { "model": "sample", "revision": "r1", "currency": "USD", "denominator": "3" },
+        "input": {
+          "volume": { "numerator": "0", "denominator": "1" },
+          "rate": { "numerator": "0", "denominator": "1" },
+          "total": { "numerator": "0", "denominator": "1" }
+        },
+        "output": {
+          "volume": { "numerator": "0", "denominator": "1" },
+          "rate": { "numerator": "0", "denominator": "1" },
+          "total": { "numerator": "0", "denominator": "1" }
+        },
+        "combined": { "numerator": "0", "denominator": "1" }
+      }
+    },
+    {
+      "id": "missing-revision",
+      "category": "unavailable",
+      "pair": {
+        "old": { "model": "sample", "revision": "r3" },
+        "new": { "model": "sample", "revision": "r5" },
+        "before": { "input": "3", "output": "1" },
+        "after": { "input": "5", "output": "4" }
+      },
+      "expected": { "code": "missing-price" }
+    },
+    {
+      "id": "incompatible-currency",
+      "category": "unavailable",
+      "pair": {
+        "old": { "model": "sample", "revision": "r3" },
+        "new": { "model": "sample", "revision": "r4" },
+        "before": { "input": "3", "output": "1" },
+        "after": { "input": "5", "output": "4" }
+      },
+      "expected": { "code": "incompatible-currency" }
+    }
+  ]
+}
