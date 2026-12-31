@@ -1328,7 +1328,17 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     const accessFirst = 'fixtures/evaluation/access-first-baseline-v1/corpus.json';
     const pipeline = 'fixtures/evaluation/pipeline-guard-baseline-v1/docker-seeded.json';
     const testPilot = 'fixtures/evaluation/test-pilot-baseline-v1/corpus.json';
-    const fixtures = [fixture, resilience, apiShield, specTrace, accessFirst, pipeline, testPilot];
+    const invariantShard = 'fixtures/evaluation/invariant-shard-corpus-v1/corpus.json';
+    const fixtures = [
+      fixture,
+      resilience,
+      apiShield,
+      specTrace,
+      accessFirst,
+      pipeline,
+      testPilot,
+      invariantShard,
+    ];
     for (const file of fixtures) {
       mkdirSync(dirname(join(workspace, file)), { recursive: true });
     }
@@ -1433,6 +1443,17 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     unlinkSync(testPilotPath);
     run(/cache miss/, 1);
     copyFileSync(join(root, testPilot), testPilotPath);
+
+    const invariantShardPath = join(workspace, invariantShard);
+    const invariantShardCorpus = JSON.parse(readFileSync(invariantShardPath, 'utf8'));
+    invariantShardCorpus.invariants[0].cases[0].expectedPromotion = false;
+    writeFileSync(invariantShardPath, JSON.stringify(invariantShardCorpus));
+    run(/cache miss/);
+    run(/cache hit/);
+    unlinkSync(invariantShardPath);
+    run(/cache miss/, 1);
+    copyFileSync(join(root, invariantShard), invariantShardPath);
+    run(/cache hit/);
 
     const specTracePath = join(workspace, specTrace);
     const specTraceOriginal = readFileSync(specTracePath, 'utf8');

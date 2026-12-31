@@ -163,7 +163,8 @@
         "$TURBO_ROOT$/fixtures/evaluation/resilience-guard-baseline-v1/corpus.json",
         "$TURBO_ROOT$/fixtures/evaluation/policy-audit-baseline-v1/**",
         "$TURBO_ROOT$/fixtures/evaluation/spec-trace-baseline-v1/**",
-        "$TURBO_ROOT$/fixtures/evaluation/test-pilot-baseline-v1/corpus.json"
+        "$TURBO_ROOT$/fixtures/evaluation/test-pilot-baseline-v1/corpus.json",
+        "$TURBO_ROOT$/fixtures/evaluation/invariant-shard-corpus-v1/**"
       ],
       "env": [
         "EVIDENCE_SERVICE_TESTS_REQUIRED",
