@@ -1,0 +1,11 @@
+# APIShield contract report shard assembly
+
+`assembleApiContractShards` composes normalized report parts against a caller supplied expected `(runId, shardId)` roster before calling `bindApiContractCases`. It is an internal, pure, offline adapter; it does not parse native Schemathesis, Pact or Newman output, fetch GitHub data, or change public exports.
+
+The caller supplies the reviewed scope, authorized finding inventory, expected shard roster, received shards and finding associations independently. Every received shard must match the installation, repository and 40 character head SHA in the request and must appear in the roster. An unexpected shard, wrong run, duplicate expected identity, or scope mismatch is rejected. An incomplete roster returns `complete: false` with the missing identities and does not call the complete-snapshot binder.
+
+Exact redelivery of a shard is ignored after comparing its normalized content. A changed redelivery is rejected. Parts with the same report ID are merged while retaining that report ID and requiring one consistent tool identity. A case identity is `(reportId, caseId)`: ownership by multiple shards is rejected even when outcomes agree, and differing outcomes are reported as conflicting outcomes. Repeated case names in different reports remain independent. Aggregate composed cases are limited to 2,000.
+
+Only separately supplied associations are passed to the binder. Report contents, annotations, shard membership and case names never infer finding associations. The binder enforces matching inventory, snapshot and association scope, preserves stronger existing finding levels, and applies its existing absence wording to a complete empty roster. Only associated failed test cases can raise evidence to `test_reproduced`.
+
+These bounded fixtures establish local assembly behavior and adapter wiring only. They do not prove that shard roster or outcomes came from trusted CI, that a report ran against the reviewed head, that finding associations are correct, or that a test failure demonstrates production runtime behavior. Authentication, live-head revalidation, upload activation, integration wiring and the owner decision about permitted fields or runtime evidence remain open.
