@@ -1,0 +1,376 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "move-summary",
+      "before": [
+        {
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 9, "column": 9 },
+              "parts": [
+                { "kind": "literal", "text": "FICTIONAL_water level " },
+                { "kind": "value" }
+              ]
+            },
+            {
+              "key": "description",
+              "location": { "line": 10, "column": 9 },
+              "parts": [{ "kind": "value" }]
+            }
+          ]
+        },
+        {
+          "file": "rules/harbor.yml",
+          "group": "canals",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 25, "column": 9 },
+              "parts": [{ "kind": "value" }]
+            }
+          ]
+        },
+        {
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "LowWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 38, "column": 9 },
+              "parts": [{ "kind": "value" }]
+            }
+          ]
+        },
+        {
+          "file": "rules/inlet.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 10, "column": 9 },
+              "parts": [{ "kind": "value" }]
+            }
+          ]
+        }
+      ],
+      "after": [
+        {
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 12, "column": 9 },
+              "parts": [
+                { "kind": "label", "name": "station" },
+                { "kind": "literal", "text": " FICTIONAL_print $value costs $5" }
+              ]
+            },
+            {
+              "key": "description",
+              "location": { "line": 13, "column": 9 },
+              "parts": [
+                { "kind": "value" },
+                { "kind": "literal", "text": " FICTIONAL_repeated " },
+                { "kind": "value" }
+              ]
+            }
+          ]
+        },
+        {
+          "file": "rules/inlet.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 10, "column": 9 },
+              "parts": [{ "kind": "value" }]
+            }
+          ]
+        },
+        {
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "LowWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 38, "column": 9 },
+              "parts": [{ "kind": "value" }]
+            }
+          ]
+        },
+        {
+          "file": "rules/harbor.yml",
+          "group": "canals",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 25, "column": 9 },
+              "parts": [{ "kind": "value" }]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "code": "lost-value-reference",
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotation": "summary",
+          "beforeLocation": { "line": 9, "column": 9 },
+          "afterLocation": { "line": 12, "column": 9 }
+        }
+      ]
+    },
+    {
+      "id": "move-both-copies",
+      "before": [
+        {
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 9, "column": 9 },
+              "parts": [{ "kind": "label", "name": "station" }]
+            },
+            {
+              "key": "description",
+              "location": { "line": 10, "column": 9 },
+              "parts": [
+                { "kind": "value" },
+                { "kind": "literal", "text": " FICTIONAL_peak " },
+                { "kind": "value" }
+              ]
+            }
+          ]
+        }
+      ],
+      "after": [
+        {
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 9, "column": 9 },
+              "parts": [
+                { "kind": "value" },
+                { "kind": "label", "name": "station" },
+                { "kind": "value" }
+              ]
+            },
+            {
+              "key": "description",
+              "location": { "line": 10, "column": 9 },
+              "parts": [{ "kind": "literal", "text": "FICTIONAL_example {{ $value }}" }]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "code": "lost-value-reference",
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotation": "description",
+          "beforeLocation": { "line": 10, "column": 9 },
+          "afterLocation": { "line": 10, "column": 9 }
+        }
+      ]
+    },
+    {
+      "id": "keep-one-copy",
+      "before": [
+        {
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 9, "column": 9 },
+              "parts": [{ "kind": "value" }, { "kind": "value" }]
+            },
+            {
+              "key": "description",
+              "location": { "line": 10, "column": 9 },
+              "parts": [{ "kind": "value" }]
+            }
+          ]
+        }
+      ],
+      "after": [
+        {
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 11, "column": 9 },
+              "parts": [{ "kind": "label", "name": "station" }, { "kind": "value" }]
+            },
+            {
+              "key": "description",
+              "location": { "line": 12, "column": 9 },
+              "parts": [{ "kind": "value" }, { "kind": "value" }]
+            }
+          ]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "literal-and-label-only",
+      "before": [
+        {
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 9, "column": 9 },
+              "parts": [{ "kind": "literal", "text": "FICTIONAL_display $value" }]
+            },
+            {
+              "key": "description",
+              "location": { "line": 10, "column": 9 },
+              "parts": [{ "kind": "label", "name": "station" }]
+            }
+          ]
+        }
+      ],
+      "after": [
+        {
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 9, "column": 9 },
+              "parts": [{ "kind": "label", "name": "station" }]
+            },
+            {
+              "key": "description",
+              "location": { "line": 10, "column": 9 },
+              "parts": [{ "kind": "literal", "text": "FICTIONAL_fee $$" }]
+            }
+          ]
+        }
+      ],
+      "expected": []
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "unsupported-before",
+      "before": [
+        {
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 9, "column": 9 },
+              "parts": [
+                { "kind": "literal", "text": "FICTIONAL_before {{ range }}" },
+                { "kind": "value" },
+                { "kind": "unsupported" }
+              ]
+            }
+          ]
+        }
+      ],
+      "after": [
+        {
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 12, "column": 9 },
+              "parts": [{ "kind": "label", "name": "station" }]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "code": "unsupported-template",
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotation": "summary",
+          "location": { "line": 9, "column": 9 },
+          "side": "before"
+        }
+      ]
+    },
+    {
+      "id": "unsupported-after",
+      "before": [
+        {
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 9, "column": 9 },
+              "parts": [{ "kind": "value" }]
+            }
+          ]
+        }
+      ],
+      "after": [
+        {
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotations": [
+            {
+              "key": "summary",
+              "location": { "line": 12, "column": 9 },
+              "parts": [
+                { "kind": "literal", "text": "FICTIONAL_after {{ if $value }}" },
+                { "kind": "unsupported" }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "code": "unsupported-template",
+          "file": "rules/harbor.yml",
+          "group": "tides",
+          "alert": "HighWater",
+          "annotation": "summary",
+          "location": { "line": 12, "column": 9 },
+          "side": "after"
+        }
+      ]
+    }
+  ]
+}
