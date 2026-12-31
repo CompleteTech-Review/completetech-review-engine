@@ -1,0 +1,670 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "pipeline-sarif-change-corpus-v1",
+  "agentId": "pipeline-guard",
+  "checkerVersion": "1.0.0",
+  "evidenceLevel": "static_tool",
+  "isProductionFloor": false,
+  "replayCommand": "pnpm --filter @ctr/evidence exec vitest run test/pipeline-sarif-change-corpus.test.ts --maxWorkers=1",
+  "scope": "Synthetic offline SARIF corpus replayed through runPipelinePackReports with local tool ports. External tools are not executed. Scores measure only this deterministic fixture corpus and do not set production quality floors or CI gates.",
+  "cases": [
+    {
+      "id": "inserted-line-same-rule",
+      "description": "A new line inserted at line 4 fires the same actionlint rule that already fired on base line 4 (shifted to head line 5).",
+      "changedFiles": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "lines": [{ "start": 4, "end": 4 }]
+        }
+      ],
+      "lineCorrespondences": [
+        { "path": ".github/workflows/ci.yml", "baseLine": null, "headLine": 4 },
+        { "path": ".github/workflows/ci.yml", "baseLine": 4, "headLine": 5 }
+      ],
+      "base": {
+        "revision": "base-inserted-line",
+        "headSha": "1111111111111111111111111111111111111111",
+        "snapshotId": "44444444-4444-4444-4444-444444444401",
+        "contentHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tools": [
+          {
+            "toolId": "actionlint",
+            "version": "1.7.7",
+            "configurationRef": "pipeline-guard-actionlint",
+            "artifactId": "33333333-3333-3333-3333-333333333301",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.7\"}},\"results\":[{\"ruleId\":\"expression\",\"level\":\"error\",\"message\":{\"text\":\"existing expression issue\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/ci.yml\"},\"region\":{\"startLine\":4,\"endLine\":4}}}]}]}]}"
+          }
+        ]
+      },
+      "head": {
+        "revision": "head-inserted-line",
+        "headSha": "2222222222222222222222222222222222222222",
+        "snapshotId": "44444444-4444-4444-4444-444444444402",
+        "contentHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "tools": [
+          {
+            "toolId": "actionlint",
+            "version": "1.7.7",
+            "configurationRef": "pipeline-guard-actionlint",
+            "artifactId": "33333333-3333-3333-3333-333333333302",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.7\"}},\"results\":[{\"ruleId\":\"expression\",\"level\":\"error\",\"message\":{\"text\":\"new expression issue\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/ci.yml\"},\"region\":{\"startLine\":4,\"endLine\":4}}}]},{\"ruleId\":\"expression\",\"level\":\"error\",\"message\":{\"text\":\"existing expression issue\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/ci.yml\"},\"region\":{\"startLine\":5,\"endLine\":5}}}]}]}]}"
+          }
+        ]
+      },
+      "expectedFindings": [
+        {
+          "caseId": "inserted-line-same-rule",
+          "tool": "actionlint",
+          "rule": "expression",
+          "path": ".github/workflows/ci.yml",
+          "startLine": 4,
+          "endLine": 4,
+          "status": "new",
+          "change": "changed_line"
+        },
+        {
+          "caseId": "inserted-line-same-rule",
+          "tool": "actionlint",
+          "rule": "expression",
+          "path": ".github/workflows/ci.yml",
+          "startLine": 5,
+          "endLine": 5,
+          "status": "carried",
+          "change": "changed_file"
+        }
+      ],
+      "expectedToolComparisons": [
+        {
+          "caseId": "inserted-line-same-rule",
+          "toolId": "actionlint",
+          "status": "compared",
+          "baseVersion": "1.7.7",
+          "headVersion": "1.7.7"
+        }
+      ]
+    },
+    {
+      "id": "adjacent-repeated-rules",
+      "description": "Two adjacent unpinned-uses findings shift down by one line while a third adjacent occurrence is newly added on head line 13.",
+      "changedFiles": [
+        {
+          "path": ".github/workflows/deploy.yml",
+          "lines": [{ "start": 13, "end": 13 }]
+        }
+      ],
+      "lineCorrespondences": [
+        { "path": ".github/workflows/deploy.yml", "baseLine": 10, "headLine": 11 },
+        { "path": ".github/workflows/deploy.yml", "baseLine": 11, "headLine": 12 },
+        { "path": ".github/workflows/deploy.yml", "baseLine": null, "headLine": 13 }
+      ],
+      "base": {
+        "revision": "base-adjacent-repeated",
+        "headSha": "1111111111111111111111111111111111111112",
+        "snapshotId": "44444444-4444-4444-4444-444444444403",
+        "contentHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "tools": [
+          {
+            "toolId": "zizmor",
+            "version": "1.12.1",
+            "configurationRef": "pipeline-guard-zizmor",
+            "artifactId": "55555555-5555-5555-5555-555555555501",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"zizmor\",\"version\":\"1.12.1\"}},\"results\":[{\"ruleId\":\"unpinned-uses\",\"level\":\"warning\",\"message\":{\"text\":\"unpinned action at line 10\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/deploy.yml\"},\"region\":{\"startLine\":10,\"endLine\":10}}}]},{\"ruleId\":\"unpinned-uses\",\"level\":\"warning\",\"message\":{\"text\":\"unpinned action at line 11\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/deploy.yml\"},\"region\":{\"startLine\":11,\"endLine\":11}}}]}]}]}"
+          }
+        ]
+      },
+      "head": {
+        "revision": "head-adjacent-repeated",
+        "headSha": "2222222222222222222222222222222222222223",
+        "snapshotId": "44444444-4444-4444-4444-444444444404",
+        "contentHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "tools": [
+          {
+            "toolId": "zizmor",
+            "version": "1.12.1",
+            "configurationRef": "pipeline-guard-zizmor",
+            "artifactId": "55555555-5555-5555-5555-555555555502",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"zizmor\",\"version\":\"1.12.1\"}},\"results\":[{\"ruleId\":\"unpinned-uses\",\"level\":\"warning\",\"message\":{\"text\":\"unpinned action at line 11\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/deploy.yml\"},\"region\":{\"startLine\":11,\"endLine\":11}}}]},{\"ruleId\":\"unpinned-uses\",\"level\":\"warning\",\"message\":{\"text\":\"unpinned action at line 12\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/deploy.yml\"},\"region\":{\"startLine\":12,\"endLine\":12}}}]},{\"ruleId\":\"unpinned-uses\",\"level\":\"warning\",\"message\":{\"text\":\"new unpinned action at line 13\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/deploy.yml\"},\"region\":{\"startLine\":13,\"endLine\":13}}}]}]}]}"
+          }
+        ]
+      },
+      "expectedFindings": [
+        {
+          "caseId": "adjacent-repeated-rules",
+          "tool": "zizmor",
+          "rule": "unpinned-uses",
+          "path": ".github/workflows/deploy.yml",
+          "startLine": 11,
+          "endLine": 11,
+          "status": "carried",
+          "change": "changed_file"
+        },
+        {
+          "caseId": "adjacent-repeated-rules",
+          "tool": "zizmor",
+          "rule": "unpinned-uses",
+          "path": ".github/workflows/deploy.yml",
+          "startLine": 12,
+          "endLine": 12,
+          "status": "carried",
+          "change": "changed_file"
+        },
+        {
+          "caseId": "adjacent-repeated-rules",
+          "tool": "zizmor",
+          "rule": "unpinned-uses",
+          "path": ".github/workflows/deploy.yml",
+          "startLine": 13,
+          "endLine": 13,
+          "status": "new",
+          "change": "changed_line"
+        }
+      ],
+      "expectedToolComparisons": [
+        {
+          "caseId": "adjacent-repeated-rules",
+          "toolId": "zizmor",
+          "status": "compared",
+          "baseVersion": "1.12.1",
+          "headVersion": "1.12.1"
+        }
+      ]
+    },
+    {
+      "id": "shared-rule-id-different-tools",
+      "description": "Identical rule IDs from actionlint and zizmor on the same line do not mask each other.",
+      "changedFiles": [
+        {
+          "path": ".github/workflows/build.yml",
+          "lines": [{ "start": 6, "end": 6 }]
+        }
+      ],
+      "lineCorrespondences": [
+        { "path": ".github/workflows/build.yml", "baseLine": 6, "headLine": 6 }
+      ],
+      "base": {
+        "revision": "base-shared-rule",
+        "headSha": "1111111111111111111111111111111111111113",
+        "snapshotId": "44444444-4444-4444-4444-444444444405",
+        "contentHash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "tools": [
+          {
+            "toolId": "actionlint",
+            "version": "1.7.7",
+            "configurationRef": "pipeline-guard-actionlint",
+            "artifactId": "33333333-3333-3333-3333-333333333303",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.7\"}},\"results\":[{\"ruleId\":\"shared-check\",\"level\":\"error\",\"message\":{\"text\":\"actionlint shared-check\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/build.yml\"},\"region\":{\"startLine\":6,\"endLine\":6}}}]}]}]}"
+          },
+          {
+            "toolId": "zizmor",
+            "version": "1.12.1",
+            "configurationRef": "pipeline-guard-zizmor",
+            "artifactId": "55555555-5555-5555-5555-555555555503",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"zizmor\",\"version\":\"1.12.1\"}},\"results\":[]}]}"
+          }
+        ]
+      },
+      "head": {
+        "revision": "head-shared-rule",
+        "headSha": "2222222222222222222222222222222222222224",
+        "snapshotId": "44444444-4444-4444-4444-444444444406",
+        "contentHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "tools": [
+          {
+            "toolId": "actionlint",
+            "version": "1.7.7",
+            "configurationRef": "pipeline-guard-actionlint",
+            "artifactId": "33333333-3333-3333-3333-333333333304",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.7\"}},\"results\":[{\"ruleId\":\"shared-check\",\"level\":\"error\",\"message\":{\"text\":\"actionlint shared-check\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/build.yml\"},\"region\":{\"startLine\":6,\"endLine\":6}}}]}]}]}"
+          },
+          {
+            "toolId": "zizmor",
+            "version": "1.12.1",
+            "configurationRef": "pipeline-guard-zizmor",
+            "artifactId": "55555555-5555-5555-5555-555555555504",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"zizmor\",\"version\":\"1.12.1\"}},\"results\":[{\"ruleId\":\"shared-check\",\"level\":\"warning\",\"message\":{\"text\":\"zizmor shared-check\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/build.yml\"},\"region\":{\"startLine\":6,\"endLine\":6}}}]}]}]}"
+          }
+        ]
+      },
+      "expectedFindings": [
+        {
+          "caseId": "shared-rule-id-different-tools",
+          "tool": "actionlint",
+          "rule": "shared-check",
+          "path": ".github/workflows/build.yml",
+          "startLine": 6,
+          "endLine": 6,
+          "status": "carried",
+          "change": "changed_line"
+        },
+        {
+          "caseId": "shared-rule-id-different-tools",
+          "tool": "zizmor",
+          "rule": "shared-check",
+          "path": ".github/workflows/build.yml",
+          "startLine": 6,
+          "endLine": 6,
+          "status": "new",
+          "change": "changed_line"
+        }
+      ],
+      "expectedToolComparisons": [
+        {
+          "caseId": "shared-rule-id-different-tools",
+          "toolId": "actionlint",
+          "status": "compared",
+          "baseVersion": "1.7.7",
+          "headVersion": "1.7.7"
+        },
+        {
+          "caseId": "shared-rule-id-different-tools",
+          "toolId": "zizmor",
+          "status": "compared",
+          "baseVersion": "1.12.1",
+          "headVersion": "1.12.1"
+        }
+      ]
+    },
+    {
+      "id": "repaired-finding",
+      "description": "A hadolint finding present on base line 3 is resolved on head line 3.",
+      "changedFiles": [
+        {
+          "path": "Dockerfile",
+          "lines": [{ "start": 3, "end": 3 }]
+        }
+      ],
+      "lineCorrespondences": [{ "path": "Dockerfile", "baseLine": 3, "headLine": 3 }],
+      "base": {
+        "revision": "base-repaired",
+        "headSha": "1111111111111111111111111111111111111114",
+        "snapshotId": "44444444-4444-4444-4444-444444444407",
+        "contentHash": "1212121212121212121212121212121212121212121212121212121212121212",
+        "tools": [
+          {
+            "toolId": "hadolint",
+            "version": "2.12.0",
+            "configurationRef": "pipeline-guard-hadolint",
+            "artifactId": "66666666-6666-6666-6666-666666666601",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"hadolint\",\"version\":\"2.12.0\"}},\"results\":[{\"ruleId\":\"DL3008\",\"level\":\"warning\",\"message\":{\"text\":\"pin versions in apt get install\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"Dockerfile\"},\"region\":{\"startLine\":3,\"endLine\":3}}}]}]}]}"
+          }
+        ]
+      },
+      "head": {
+        "revision": "head-repaired",
+        "headSha": "2222222222222222222222222222222222222225",
+        "snapshotId": "44444444-4444-4444-4444-444444444408",
+        "contentHash": "3434343434343434343434343434343434343434343434343434343434343434",
+        "tools": [
+          {
+            "toolId": "hadolint",
+            "version": "2.12.0",
+            "configurationRef": "pipeline-guard-hadolint",
+            "artifactId": "66666666-6666-6666-6666-666666666602",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"hadolint\",\"version\":\"2.12.0\"}},\"results\":[]}]}"
+          }
+        ]
+      },
+      "expectedFindings": [
+        {
+          "caseId": "repaired-finding",
+          "tool": "hadolint",
+          "rule": "DL3008",
+          "path": "Dockerfile",
+          "startLine": 3,
+          "endLine": 3,
+          "status": "repaired",
+          "change": "base_only"
+        }
+      ],
+      "expectedToolComparisons": [
+        {
+          "caseId": "repaired-finding",
+          "toolId": "hadolint",
+          "status": "compared",
+          "baseVersion": "2.12.0",
+          "headVersion": "2.12.0"
+        }
+      ]
+    },
+    {
+      "id": "clean-input",
+      "description": "Both revisions are clean across actionlint, zizmor, and hadolint with matching pinned versions.",
+      "changedFiles": [
+        {
+          "path": ".github/workflows/clean.yml",
+          "lines": [{ "start": 2, "end": 2 }]
+        }
+      ],
+      "lineCorrespondences": [
+        { "path": ".github/workflows/clean.yml", "baseLine": 2, "headLine": 2 }
+      ],
+      "base": {
+        "revision": "base-clean",
+        "headSha": "1111111111111111111111111111111111111115",
+        "snapshotId": "44444444-4444-4444-4444-444444444409",
+        "contentHash": "5656565656565656565656565656565656565656565656565656565656565656",
+        "tools": [
+          {
+            "toolId": "actionlint",
+            "version": "1.7.7",
+            "configurationRef": "pipeline-guard-actionlint",
+            "artifactId": "33333333-3333-3333-3333-333333333305",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.7\"}},\"results\":[]}]}"
+          },
+          {
+            "toolId": "zizmor",
+            "version": "1.12.1",
+            "configurationRef": "pipeline-guard-zizmor",
+            "artifactId": "55555555-5555-5555-5555-555555555505",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"zizmor\",\"version\":\"1.12.1\"}},\"results\":[]}]}"
+          },
+          {
+            "toolId": "hadolint",
+            "version": "2.12.0",
+            "configurationRef": "pipeline-guard-hadolint",
+            "artifactId": "66666666-6666-6666-6666-666666666603",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"hadolint\",\"version\":\"2.12.0\"}},\"results\":[]}]}"
+          }
+        ]
+      },
+      "head": {
+        "revision": "head-clean",
+        "headSha": "2222222222222222222222222222222222222226",
+        "snapshotId": "44444444-4444-4444-4444-444444444410",
+        "contentHash": "7878787878787878787878787878787878787878787878787878787878787878",
+        "tools": [
+          {
+            "toolId": "actionlint",
+            "version": "1.7.7",
+            "configurationRef": "pipeline-guard-actionlint",
+            "artifactId": "33333333-3333-3333-3333-333333333306",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.7\"}},\"results\":[]}]}"
+          },
+          {
+            "toolId": "zizmor",
+            "version": "1.12.1",
+            "configurationRef": "pipeline-guard-zizmor",
+            "artifactId": "55555555-5555-5555-5555-555555555506",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"zizmor\",\"version\":\"1.12.1\"}},\"results\":[]}]}"
+          },
+          {
+            "toolId": "hadolint",
+            "version": "2.12.0",
+            "configurationRef": "pipeline-guard-hadolint",
+            "artifactId": "66666666-6666-6666-6666-666666666604",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"hadolint\",\"version\":\"2.12.0\"}},\"results\":[]}]}"
+          }
+        ]
+      },
+      "expectedFindings": [],
+      "expectedToolComparisons": [
+        {
+          "caseId": "clean-input",
+          "toolId": "actionlint",
+          "status": "compared",
+          "baseVersion": "1.7.7",
+          "headVersion": "1.7.7"
+        },
+        {
+          "caseId": "clean-input",
+          "toolId": "hadolint",
+          "status": "compared",
+          "baseVersion": "2.12.0",
+          "headVersion": "2.12.0"
+        },
+        {
+          "caseId": "clean-input",
+          "toolId": "zizmor",
+          "status": "compared",
+          "baseVersion": "1.12.1",
+          "headVersion": "1.12.1"
+        }
+      ]
+    },
+    {
+      "id": "changed-tool-version",
+      "description": "actionlint version changes from 1.7.7 to 1.7.8 between revisions, making its comparison inconclusive while zizmor remains comparable.",
+      "changedFiles": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "lines": [{ "start": 8, "end": 8 }]
+        }
+      ],
+      "lineCorrespondences": [{ "path": ".github/workflows/ci.yml", "baseLine": 8, "headLine": 8 }],
+      "base": {
+        "revision": "base-version-change",
+        "headSha": "1111111111111111111111111111111111111116",
+        "snapshotId": "44444444-4444-4444-4444-444444444411",
+        "contentHash": "9090909090909090909090909090909090909090909090909090909090909090",
+        "tools": [
+          {
+            "toolId": "actionlint",
+            "version": "1.7.7",
+            "configurationRef": "pipeline-guard-actionlint",
+            "artifactId": "33333333-3333-3333-3333-333333333307",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.7\"}},\"results\":[]}]}"
+          },
+          {
+            "toolId": "zizmor",
+            "version": "1.12.1",
+            "configurationRef": "pipeline-guard-zizmor",
+            "artifactId": "55555555-5555-5555-5555-555555555507",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"zizmor\",\"version\":\"1.12.1\"}},\"results\":[]}]}"
+          }
+        ]
+      },
+      "head": {
+        "revision": "head-version-change",
+        "headSha": "2222222222222222222222222222222222222227",
+        "snapshotId": "44444444-4444-4444-4444-444444444412",
+        "contentHash": "abababababababababababababababababababababababababababababababab",
+        "tools": [
+          {
+            "toolId": "actionlint",
+            "version": "1.7.8",
+            "configurationRef": "pipeline-guard-actionlint",
+            "artifactId": "33333333-3333-3333-3333-333333333308",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.8\"}},\"results\":[{\"ruleId\":\"expression\",\"level\":\"error\",\"message\":{\"text\":\"new version finding\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/ci.yml\"},\"region\":{\"startLine\":8,\"endLine\":8}}}]}]}]}"
+          },
+          {
+            "toolId": "zizmor",
+            "version": "1.12.1",
+            "configurationRef": "pipeline-guard-zizmor",
+            "artifactId": "55555555-5555-5555-5555-555555555508",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"zizmor\",\"version\":\"1.12.1\"}},\"results\":[]}]}"
+          }
+        ]
+      },
+      "expectedFindings": [
+        {
+          "caseId": "changed-tool-version",
+          "tool": "actionlint",
+          "rule": "expression",
+          "path": ".github/workflows/ci.yml",
+          "startLine": 8,
+          "endLine": 8,
+          "status": "inconclusive",
+          "change": "changed_line",
+          "reason": "tool_version_mismatch"
+        }
+      ],
+      "expectedToolComparisons": [
+        {
+          "caseId": "changed-tool-version",
+          "toolId": "actionlint",
+          "status": "inconclusive",
+          "reason": "tool_version_mismatch",
+          "baseVersion": "1.7.7",
+          "headVersion": "1.7.8"
+        },
+        {
+          "caseId": "changed-tool-version",
+          "toolId": "zizmor",
+          "status": "compared",
+          "baseVersion": "1.12.1",
+          "headVersion": "1.12.1"
+        }
+      ]
+    },
+    {
+      "id": "unmatched-line-correspondence",
+      "description": "Diagnostics on lines omitted from the explicit correspondence list remain inconclusive instead of being attributed as new or repaired.",
+      "changedFiles": [
+        {
+          "path": "Dockerfile",
+          "lines": [{ "start": 7, "end": 7 }]
+        }
+      ],
+      "lineCorrespondences": [],
+      "base": {
+        "revision": "base-unmatched",
+        "headSha": "1111111111111111111111111111111111111117",
+        "snapshotId": "44444444-4444-4444-4444-444444444413",
+        "contentHash": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "tools": [
+          {
+            "toolId": "hadolint",
+            "version": "2.12.0",
+            "configurationRef": "pipeline-guard-hadolint",
+            "artifactId": "66666666-6666-6666-6666-666666666605",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"hadolint\",\"version\":\"2.12.0\"}},\"results\":[{\"ruleId\":\"DL3009\",\"level\":\"note\",\"message\":{\"text\":\"unmapped base finding\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"Dockerfile\"},\"region\":{\"startLine\":5,\"endLine\":5}}}]}]}]}"
+          }
+        ]
+      },
+      "head": {
+        "revision": "head-unmatched",
+        "headSha": "2222222222222222222222222222222222222228",
+        "snapshotId": "44444444-4444-4444-4444-444444444414",
+        "contentHash": "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef",
+        "tools": [
+          {
+            "toolId": "hadolint",
+            "version": "2.12.0",
+            "configurationRef": "pipeline-guard-hadolint",
+            "artifactId": "66666666-6666-6666-6666-666666666606",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"hadolint\",\"version\":\"2.12.0\"}},\"results\":[{\"ruleId\":\"DL3009\",\"level\":\"note\",\"message\":{\"text\":\"unmapped head finding\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"Dockerfile\"},\"region\":{\"startLine\":7,\"endLine\":7}}}]}]}]}"
+          }
+        ]
+      },
+      "expectedFindings": [
+        {
+          "caseId": "unmatched-line-correspondence",
+          "tool": "hadolint",
+          "rule": "DL3009",
+          "path": "Dockerfile",
+          "startLine": 7,
+          "endLine": 7,
+          "status": "inconclusive",
+          "change": "changed_line",
+          "reason": "unmapped_line"
+        },
+        {
+          "caseId": "unmatched-line-correspondence",
+          "tool": "hadolint",
+          "rule": "DL3009",
+          "path": "Dockerfile",
+          "startLine": 5,
+          "endLine": 5,
+          "status": "inconclusive",
+          "change": "base_only",
+          "reason": "unmapped_line"
+        }
+      ],
+      "expectedToolComparisons": [
+        {
+          "caseId": "unmatched-line-correspondence",
+          "toolId": "hadolint",
+          "status": "compared",
+          "baseVersion": "2.12.0",
+          "headVersion": "2.12.0"
+        }
+      ]
+    },
+    {
+      "id": "failed-tool-comparison",
+      "description": "A base zizmor execution failure keeps the zizmor comparison inconclusive while sibling actionlint compares cleanly.",
+      "changedFiles": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "lines": [{ "start": 2, "end": 2 }]
+        }
+      ],
+      "lineCorrespondences": [{ "path": ".github/workflows/ci.yml", "baseLine": 2, "headLine": 2 }],
+      "base": {
+        "revision": "base-failed-tool",
+        "headSha": "1111111111111111111111111111111111111118",
+        "snapshotId": "44444444-4444-4444-4444-444444444415",
+        "contentHash": "0101010101010101010101010101010101010101010101010101010101010101",
+        "tools": [
+          {
+            "toolId": "actionlint",
+            "version": "1.7.7",
+            "configurationRef": "pipeline-guard-actionlint",
+            "artifactId": "33333333-3333-3333-3333-333333333309",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.7\"}},\"results\":[]}]}"
+          },
+          {
+            "toolId": "zizmor",
+            "version": "1.12.1",
+            "configurationRef": "pipeline-guard-zizmor",
+            "artifactId": "55555555-5555-5555-5555-555555555509",
+            "report": { "status": "failed" }
+          }
+        ]
+      },
+      "head": {
+        "revision": "head-failed-tool",
+        "headSha": "2222222222222222222222222222222222222229",
+        "snapshotId": "44444444-4444-4444-4444-444444444416",
+        "contentHash": "0202020202020202020202020202020202020202020202020202020202020202",
+        "tools": [
+          {
+            "toolId": "actionlint",
+            "version": "1.7.7",
+            "configurationRef": "pipeline-guard-actionlint",
+            "artifactId": "33333333-3333-3333-3333-333333333310",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.7\"}},\"results\":[]}]}"
+          },
+          {
+            "toolId": "zizmor",
+            "version": "1.12.1",
+            "configurationRef": "pipeline-guard-zizmor",
+            "artifactId": "55555555-5555-5555-5555-555555555510",
+            "report": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"zizmor\",\"version\":\"1.12.1\"}},\"results\":[{\"ruleId\":\"unpinned-uses\",\"level\":\"warning\",\"message\":{\"text\":\"unattributed because base failed\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/ci.yml\"},\"region\":{\"startLine\":2,\"endLine\":2}}}]}]}]}"
+          }
+        ]
+      },
+      "expectedFindings": [
+        {
+          "caseId": "failed-tool-comparison",
+          "tool": "zizmor",
+          "rule": "unpinned-uses",
+          "path": ".github/workflows/ci.yml",
+          "startLine": 2,
+          "endLine": 2,
+          "status": "inconclusive",
+          "change": "changed_line",
+          "reason": "base_failed"
+        }
+      ],
+      "expectedToolComparisons": [
+        {
+          "caseId": "failed-tool-comparison",
+          "toolId": "actionlint",
+          "status": "compared",
+          "baseVersion": "1.7.7",
+          "headVersion": "1.7.7"
+        },
+        {
+          "caseId": "failed-tool-comparison",
+          "toolId": "zizmor",
+          "status": "inconclusive",
+          "reason": "base_failed",
+          "baseVersion": "1.12.1",
+          "headVersion": "1.12.1",
+          "baseFailureReason": "execution_failed"
+        }
+      ]
+    }
+  ]
+}
