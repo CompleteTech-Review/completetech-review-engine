@@ -27,3 +27,13 @@ calls or release gate policy and does not activate live integration. Callers rem
 responsible for authorizing each reader, verifying provenance, and supplying the
 correct deployment roster. Local synthetic tests do not prove live deployment
 identity, authorization, or source freshness.
+
+Before invoking any reader, the collector snapshots every roster entry's nested
+scope, required evidence names, provenance, release evidence, artifact digest, and
+the reader selected for its environment. Requests, empty-roster handling, evidence
+assessment, and returned environment identities all use that captured deployment.
+This boundary prevents a delayed read or a synchronously mutating earlier reader
+from changing what a later environment is assessed against. A missing evidence item
+in the captured roster remains missing even if the caller later adds it; an empty
+required roster remains empty. Returned scopes are independent copies of the
+captured scopes.

@@ -35,16 +35,25 @@ export type ShipReadyEnvironmentHealthInput = {
  * environment and deployment identity requested from that environment's reader.
  */
 export async function collectShipReadyEnvironmentHealth(input: ShipReadyEnvironmentHealthInput) {
-  const targets = input.targets.map((target) => ({
-    ...target,
-    environment: environmentName.parse(target.environment),
-  }));
+  // Capture the complete deployment roster before invoking any caller supplied reader.
+  // A reader may run synchronously until its first await and mutate caller-owned inputs.
+  const targets = input.targets.map((target) => {
+    const environment = environmentName.parse(target.environment);
+    return {
+      environment,
+      scope: structuredClone(target.scope),
+      expectedArtifactDigest: target.expectedArtifactDigest,
+      required: [...target.required],
+      provenance: target.provenance === null ? null : structuredClone(target.provenance),
+      releaseEvidence: structuredClone(target.releaseEvidence),
+      reader: input.healthReaders[environment],
+    };
+  });
   const names = targets.map(({ environment }) => environment);
   if (new Set(names).size !== names.length) throw new Error('duplicate environment');
 
   const collected = await Promise.all(
     targets.map(async (target) => {
-      const reader = input.healthReaders[target.environment];
       const assessment = await collectShipReadyEvidence({
         scope: target.scope,
         expectedArtifactDigest: target.expectedArtifactDigest,
@@ -54,8 +63,8 @@ export async function collectShipReadyEnvironmentHealth(input: ShipReadyEnvironm
         now: input.now,
         maxObservationAgeMs: input.maxObservationAgeMs,
         healthReader: async (request) => {
-          if (!reader) throw new Error('health reader unavailable');
-          const response = await reader({ environment: target.environment, ...request });
+          if (!target.reader) throw new Error('health reader unavailable');
+          const response = await target.reader({ environment: target.environment, ...request });
           const candidate = environmentObservation.parse(response);
           if (candidate.environment !== target.environment) return null;
           const { environment: _environment, ...observation } = candidate;
