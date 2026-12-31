@@ -1,0 +1,9 @@
+# Journey success without feedback
+
+`detectJourneySuccessWithoutFeedback` checks caller-normalized baseline and current journey graphs. A submission is an edge explicitly marked `submission`; it is retained only when baseline and current have the same `(from, to, actionId)` submission identity. The submission edge must include a validated source location. Successful destinations and feedback markers are supplied explicitly. A feedback marker acknowledges only its exact `actionId`, and counts when its node is visited after submission.
+
+For each retained submission, the baseline must have a route to a declared successful destination, and there must be no successful baseline route that avoids feedback for that action. The current graph is then searched for an unacknowledged successful route. A finding contains the shortest node path; ties are resolved by sorted node IDs and stable edge ordering. Cycles are handled by tracking visited `(node, acknowledged)` states. A graph that cannot reach a successful destination does not produce a finding.
+
+Every flow must be complete, and every edge must be explicitly `unconditional` for a conclusive result. Incomplete inventories and conditional or unknown edges yield an inconclusive result without findings. Records are validated before this decision, so malformed inputs still fail. Node IDs, action IDs and source paths have fixed limits; each flow allows at most 5,000 nodes, 10,000 edges and 5,000 feedback markers. Duplicate nodes, edges and `(nodeId, actionId)` feedback markers are rejected. Findings preserve the submission source and use `model_inferred` as their evidence ceiling.
+
+This helper analyzes normalized structure only. It does not infer visual content or user experience from node, action, edge or flow names; inspect rendered UI; authenticate graph completeness or source attribution; or activate a runtime integration. Callers remain responsible for supplying accurate normalized evidence.
