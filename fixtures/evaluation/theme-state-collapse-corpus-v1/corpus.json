@@ -1,0 +1,535 @@
+{
+  "version": 1,
+  "comparatorVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "dark-only-collapse",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#244B91" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#163572" },
+              { "key": "button.focus", "color": "#008866" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#639AFF" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#94B7FF" },
+              { "key": "button.focus", "color": "#94B7FF" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "dark",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#639AFF" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#639AFF" },
+              { "key": "button.focus", "color": "#94B7FF" }
+            ]
+          },
+          {
+            "name": "light",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#244B91" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#163572" },
+              { "key": "button.focus", "color": "#008866" }
+            ]
+          }
+        ]
+      },
+      "pairs": [
+        {
+          "component": "Button",
+          "first": {
+            "state": "default",
+            "file": "src/button.css",
+            "line": 4,
+            "key": "button.default"
+          },
+          "second": {
+            "state": "hover",
+            "file": "src/button.css",
+            "line": 10,
+            "key": "button.hover"
+          }
+        },
+        {
+          "component": "Button",
+          "first": {
+            "state": "default",
+            "file": "src/button.css",
+            "line": 4,
+            "key": "button.default"
+          },
+          "second": {
+            "state": "focus",
+            "file": "src/button.css",
+            "line": 16,
+            "key": "button.focus"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "code": "state-colors-collapsed",
+          "theme": "dark",
+          "themeFile": "themes/buttons.json",
+          "component": "Button",
+          "first": {
+            "state": "default",
+            "file": "src/button.css",
+            "line": 4,
+            "key": "button.default"
+          },
+          "second": {
+            "state": "hover",
+            "file": "src/button.css",
+            "line": 10,
+            "key": "button.hover"
+          },
+          "beforeColors": ["#639AFF", "#94B7FF"],
+          "afterColor": "#639AFF",
+          "evidenceCeiling": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "light-only-opaque-equivalence",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/links.json",
+            "complete": true,
+            "tokens": [
+              { "key": "link.default", "alias": "text.primary" },
+              { "key": "text.primary", "alias": "ink" },
+              { "key": "ink", "color": "#1a2B3Cff" },
+              { "key": "link.hover", "alias": "text.interactive" },
+              { "key": "text.interactive", "alias": "accent" },
+              { "key": "accent", "color": "#316e96" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/links.json",
+            "complete": true,
+            "tokens": [
+              { "key": "link.default", "alias": "text.primary" },
+              { "key": "text.primary", "alias": "ink" },
+              { "key": "ink", "color": "#CADEFF" },
+              { "key": "link.hover", "alias": "text.interactive" },
+              { "key": "text.interactive", "alias": "accent" },
+              { "key": "accent", "color": "#EDF4FF" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/links.json",
+            "complete": true,
+            "tokens": [
+              { "key": "link.default", "alias": "text.primary" },
+              { "key": "text.primary", "alias": "ink" },
+              { "key": "ink", "color": "#1a2b3c" },
+              { "key": "link.hover", "alias": "text.interactive" },
+              { "key": "text.interactive", "alias": "accent" },
+              { "key": "accent", "color": "#1A2B3CFF" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/links.json",
+            "complete": true,
+            "tokens": [
+              { "key": "link.default", "alias": "text.primary" },
+              { "key": "text.primary", "alias": "ink" },
+              { "key": "ink", "color": "#CADEFF" },
+              { "key": "link.hover", "alias": "text.interactive" },
+              { "key": "text.interactive", "alias": "accent" },
+              { "key": "accent", "color": "#EDF4FF" }
+            ]
+          }
+        ]
+      },
+      "pairs": [
+        {
+          "component": "Link",
+          "first": { "state": "default", "file": "src/link.css", "line": 7, "key": "link.default" },
+          "second": { "state": "hover", "file": "src/link.css", "line": 12, "key": "link.hover" }
+        }
+      ],
+      "expected": [
+        {
+          "code": "state-colors-collapsed",
+          "theme": "light",
+          "themeFile": "themes/links.json",
+          "component": "Link",
+          "first": { "state": "default", "file": "src/link.css", "line": 7, "key": "link.default" },
+          "second": { "state": "hover", "file": "src/link.css", "line": 12, "key": "link.hover" },
+          "beforeColors": ["#1A2B3C", "#316E96"],
+          "afterColor": "#1A2B3C",
+          "evidenceCeiling": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "renamed-aliases",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#244B91" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#163572" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#639AFF" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#94B7FF" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "action.idle" },
+              { "key": "action.idle", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#244B91" },
+              { "key": "button.hover", "alias": "action.over" },
+              { "key": "action.over", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#163572" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "action.idle" },
+              { "key": "action.idle", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#639AFF" },
+              { "key": "button.hover", "alias": "action.over" },
+              { "key": "action.over", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#94B7FF" }
+            ]
+          }
+        ]
+      },
+      "pairs": [
+        {
+          "component": "Button",
+          "first": {
+            "state": "default",
+            "file": "src/button.css",
+            "line": 4,
+            "key": "button.default"
+          },
+          "second": {
+            "state": "hover",
+            "file": "src/button.css",
+            "line": 10,
+            "key": "button.hover"
+          }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "existing-collapse",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#244B91" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#163572" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#639affFF" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#639AFF" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#244B91" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#163572" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#639AFF" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#639AFF" }
+            ]
+          }
+        ]
+      },
+      "pairs": [
+        {
+          "component": "Button",
+          "first": {
+            "state": "default",
+            "file": "src/button.css",
+            "line": 4,
+            "key": "button.default"
+          },
+          "second": {
+            "state": "hover",
+            "file": "src/button.css",
+            "line": 10,
+            "key": "button.hover"
+          }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "incomplete-theme",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#244B91" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#163572" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#639AFF" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#94B7FF" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#244B91" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#163572" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/buttons.json",
+            "complete": false,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#639AFF" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#639AFF" }
+            ]
+          }
+        ]
+      },
+      "pairs": [
+        {
+          "component": "Button",
+          "first": {
+            "state": "default",
+            "file": "src/button.css",
+            "line": 4,
+            "key": "button.default"
+          },
+          "second": {
+            "state": "hover",
+            "file": "src/button.css",
+            "line": 10,
+            "key": "button.hover"
+          }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "restored-distinction",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#244B91" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#163572" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#639AFF" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#639AFF" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#244B91" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#163572" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/buttons.json",
+            "complete": true,
+            "tokens": [
+              { "key": "button.default", "alias": "surface.base" },
+              { "key": "surface.base", "alias": "blue.400" },
+              { "key": "blue.400", "color": "#639AFF" },
+              { "key": "button.hover", "alias": "surface.highlight" },
+              { "key": "surface.highlight", "alias": "blue.500" },
+              { "key": "blue.500", "color": "#94B7FF" }
+            ]
+          }
+        ]
+      },
+      "pairs": [
+        {
+          "component": "Button",
+          "first": {
+            "state": "default",
+            "file": "src/button.css",
+            "line": 4,
+            "key": "button.default"
+          },
+          "second": {
+            "state": "hover",
+            "file": "src/button.css",
+            "line": 10,
+            "key": "button.hover"
+          }
+        }
+      ],
+      "expected": []
+    }
+  ]
+}
