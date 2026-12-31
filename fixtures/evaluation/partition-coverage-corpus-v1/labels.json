@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "split-interior-gap",
+      "scorable": true,
+      "expectedGaps": [
+        {
+          "schema": "app",
+          "table": "events",
+          "partitionKey": "tenant_bucket",
+          "lostRange": { "lowerInclusive": "140", "upperExclusive": "150" }
+        }
+      ],
+      "expectedInconclusive": [],
+      "expectedSources": [{ "path": "migrations/040_split_events.sql", "line": 12 }]
+    },
+    {
+      "id": "lost-boundary-value",
+      "scorable": true,
+      "expectedGaps": [
+        {
+          "schema": "app",
+          "table": "events",
+          "partitionKey": "seq_id",
+          "lostRange": { "lowerInclusive": "100", "upperExclusive": "101" }
+        }
+      ],
+      "expectedInconclusive": [],
+      "expectedSources": [{ "path": "migrations/041_events_boundary.sql", "line": 19 }]
+    },
+    {
+      "id": "multiple-disjoint-losses",
+      "scorable": true,
+      "expectedGaps": [
+        {
+          "schema": "app",
+          "table": "ledger_entries",
+          "partitionKey": "entry_id",
+          "lostRange": { "lowerInclusive": "50", "upperExclusive": "60" }
+        },
+        {
+          "schema": "app",
+          "table": "ledger_entries",
+          "partitionKey": "entry_id",
+          "lostRange": { "lowerInclusive": "199", "upperExclusive": "200" }
+        },
+        {
+          "schema": "app",
+          "table": "ledger_entries",
+          "partitionKey": "entry_id",
+          "lostRange": { "lowerInclusive": "200", "upperExclusive": "201" }
+        },
+        {
+          "schema": "app",
+          "table": "ledger_entries",
+          "partitionKey": "entry_id",
+          "lostRange": { "lowerInclusive": "350", "upperExclusive": "400" }
+        }
+      ],
+      "expectedInconclusive": [],
+      "expectedSources": [{ "path": "migrations/042_ledger_repartition.sql", "line": 28 }]
+    },
+    {
+      "id": "preexisting-gap-excluded",
+      "scorable": true,
+      "expectedGaps": [
+        {
+          "schema": "app",
+          "table": "telemetry",
+          "partitionKey": "bucket_id",
+          "lostRange": { "lowerInclusive": "50", "upperExclusive": "60" }
+        }
+      ],
+      "expectedInconclusive": [],
+      "expectedSources": [{ "path": "migrations/043_telemetry_split.sql", "line": 15 }]
+    },
+    {
+      "id": "adjacent-replacement-clean",
+      "scorable": true,
+      "expectedGaps": [],
+      "expectedInconclusive": [],
+      "expectedSources": [{ "path": "migrations/044_sessions_replace.sql", "line": 8 }]
+    },
+    {
+      "id": "rebalanced-split-clean",
+      "scorable": true,
+      "expectedGaps": [],
+      "expectedInconclusive": [],
+      "expectedSources": [{ "path": "migrations/045_metrics_rebalance.sql", "line": 22 }]
+    },
+    {
+      "id": "corrected-revision-clean",
+      "scorable": true,
+      "expectedGaps": [],
+      "expectedInconclusive": [],
+      "expectedSources": [{ "path": "migrations/046_jobs_corrected.sql", "line": 31 }]
+    },
+    {
+      "id": "independent-clean-default-fallback",
+      "scorable": true,
+      "expectedGaps": [],
+      "expectedInconclusive": [],
+      "expectedSources": [{ "path": "migrations/047_webhooks_default.sql", "line": 6 }]
+    },
+    {
+      "id": "independent-clean-multi-table-rename",
+      "scorable": true,
+      "expectedGaps": [],
+      "expectedInconclusive": [],
+      "expectedSources": [{ "path": "migrations/048_orders_merge.sql", "line": 17 }]
+    },
+    {
+      "id": "incomplete-before-inventory",
+      "scorable": false,
+      "expectedGaps": [],
+      "expectedInconclusive": [{ "code": "inconclusive", "reason": "incomplete-inventory" }],
+      "expectedSources": [{ "path": "migrations/049_incomplete_before.sql", "line": 5 }]
+    },
+    {
+      "id": "incomplete-after-inventory",
+      "scorable": false,
+      "expectedGaps": [],
+      "expectedInconclusive": [{ "code": "inconclusive", "reason": "incomplete-inventory" }],
+      "expectedSources": [{ "path": "migrations/050_incomplete_after.sql", "line": 9 }]
+    },
+    {
+      "id": "changed-partition-key-inconclusive",
+      "scorable": false,
+      "expectedGaps": [],
+      "expectedInconclusive": [
+        {
+          "code": "inconclusive",
+          "reason": "changed-partition-key",
+          "schema": "app",
+          "table": "events"
+        }
+      ],
+      "expectedSources": [{ "path": "migrations/051_key_change.sql", "line": 14 }]
+    },
+    {
+      "id": "dropped-default-partition-inconclusive",
+      "scorable": false,
+      "expectedGaps": [],
+      "expectedInconclusive": [
+        {
+          "code": "inconclusive",
+          "reason": "default-coverage-unknown",
+          "schema": "app",
+          "table": "audit_logs"
+        }
+      ],
+      "expectedSources": [{ "path": "migrations/052_drop_default.sql", "line": 21 }]
+    }
+  ]
+}
