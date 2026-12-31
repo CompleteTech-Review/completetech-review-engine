@@ -1,0 +1,532 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "rich-text-tags-corpus-v1",
+  "agentId": "evidence",
+  "checkerVersion": "1.0.0",
+  "scope": "Versioned synthetic observations of already parsed ICU rich text tags. No raw markup parsing, ICU execution, translation policy, or runtime behavior is evaluated. Incomplete inventory evidence is labeled unknown.",
+  "cases": [
+    {
+      "id": "clean-translated",
+      "description": "Same tag structure with translated content omitted from parsed observations.",
+      "input": {
+        "source": [
+          {
+            "messageId": "welcome",
+            "location": {
+              "file": "en.json",
+              "line": 2,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "b"
+              },
+              {
+                "id": "em",
+                "children": [
+                  {
+                    "id": "strong"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "welcome",
+            "location": {
+              "file": "fr.json",
+              "line": 7,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "em",
+                "children": [
+                  {
+                    "id": "strong"
+                  }
+                ]
+              },
+              {
+                "id": "b"
+              }
+            ]
+          }
+        ],
+        "requiredMessageIds": ["welcome"],
+        "sourceComplete": true,
+        "targetComplete": true
+      },
+      "expected": []
+    },
+    {
+      "id": "branch-local-omission",
+      "description": "The overall tag identifiers overlap, but the other selector branch is missing one occurrence and has an extra replacement.",
+      "input": {
+        "source": [
+          {
+            "messageId": "count",
+            "location": {
+              "file": "en.json",
+              "line": 10,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "plural",
+                "branches": [
+                  {
+                    "selector": "one",
+                    "tags": [
+                      {
+                        "id": "b"
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "tags": [
+                      {
+                        "id": "b"
+                      },
+                      {
+                        "id": "i"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "count",
+            "location": {
+              "file": "fr.json",
+              "line": 14,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "plural",
+                "branches": [
+                  {
+                    "selector": "one",
+                    "tags": [
+                      {
+                        "id": "b"
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "tags": [
+                      {
+                        "id": "b"
+                      },
+                      {
+                        "id": "strong"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "requiredMessageIds": ["count"],
+        "sourceComplete": true,
+        "targetComplete": true
+      },
+      "expected": [
+        {
+          "code": "missing-tag",
+          "messageId": "count",
+          "tagId": "i",
+          "tagPath": ["plural", "other", "i"],
+          "sourceLocation": {
+            "file": "en.json",
+            "line": 10,
+            "column": 3
+          },
+          "targetLocation": {
+            "file": "fr.json",
+            "line": 14,
+            "column": 3
+          }
+        },
+        {
+          "code": "extra-tag",
+          "messageId": "count",
+          "tagId": "strong",
+          "tagPath": ["plural", "other", "strong"],
+          "sourceLocation": {
+            "file": "en.json",
+            "line": 10,
+            "column": 3
+          },
+          "targetLocation": {
+            "file": "fr.json",
+            "line": 14,
+            "column": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "missing-repeated-occurrence",
+      "description": "Repeated same-name root tags are counted, so dropping one is visible.",
+      "input": {
+        "source": [
+          {
+            "messageId": "repeat",
+            "location": {
+              "file": "en.json",
+              "line": 4,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "b"
+              },
+              {
+                "id": "b"
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "repeat",
+            "location": {
+              "file": "fr.json",
+              "line": 8,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "b"
+              }
+            ]
+          }
+        ],
+        "requiredMessageIds": ["repeat"],
+        "sourceComplete": true,
+        "targetComplete": true
+      },
+      "expected": [
+        {
+          "code": "missing-tag",
+          "messageId": "repeat",
+          "tagId": "b",
+          "tagPath": ["b"],
+          "sourceLocation": {
+            "file": "en.json",
+            "line": 4,
+            "column": 3
+          },
+          "targetLocation": {
+            "file": "fr.json",
+            "line": 8,
+            "column": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "extra-occurrence",
+      "description": "An added occurrence of a known tag is reported.",
+      "input": {
+        "source": [
+          {
+            "messageId": "extra",
+            "location": {
+              "file": "en.json",
+              "line": 5,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "link"
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "extra",
+            "location": {
+              "file": "fr.json",
+              "line": 9,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "link"
+              },
+              {
+                "id": "link"
+              }
+            ]
+          }
+        ],
+        "requiredMessageIds": ["extra"],
+        "sourceComplete": true,
+        "targetComplete": true
+      },
+      "expected": [
+        {
+          "code": "extra-tag",
+          "messageId": "extra",
+          "tagId": "link",
+          "tagPath": ["link"],
+          "sourceLocation": {
+            "file": "en.json",
+            "line": 5,
+            "column": 3
+          },
+          "targetLocation": {
+            "file": "fr.json",
+            "line": 9,
+            "column": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "nested-location",
+      "description": "Moving a child tag out of its parent reports the extra and missing paths with both message locations.",
+      "input": {
+        "source": [
+          {
+            "messageId": "nested",
+            "location": {
+              "file": "en.json",
+              "line": 12,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "strong",
+                "children": [
+                  {
+                    "id": "link"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "nested",
+            "location": {
+              "file": "fr.json",
+              "line": 18,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "strong"
+              },
+              {
+                "id": "link"
+              }
+            ]
+          }
+        ],
+        "requiredMessageIds": ["nested"],
+        "sourceComplete": true,
+        "targetComplete": true
+      },
+      "expected": [
+        {
+          "code": "extra-tag",
+          "messageId": "nested",
+          "tagId": "link",
+          "tagPath": ["link"],
+          "sourceLocation": {
+            "file": "en.json",
+            "line": 12,
+            "column": 3
+          },
+          "targetLocation": {
+            "file": "fr.json",
+            "line": 18,
+            "column": 3
+          }
+        },
+        {
+          "code": "missing-tag",
+          "messageId": "nested",
+          "tagId": "link",
+          "tagPath": ["strong", "link"],
+          "sourceLocation": {
+            "file": "en.json",
+            "line": 12,
+            "column": 3
+          },
+          "targetLocation": {
+            "file": "fr.json",
+            "line": 18,
+            "column": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "message-scoped-identifiers",
+      "description": "The same tag name occurs in two messages; only the omission in the second message is labeled.",
+      "input": {
+        "source": [
+          {
+            "messageId": "first",
+            "location": {
+              "file": "en.json",
+              "line": 20,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "b"
+              }
+            ]
+          },
+          {
+            "messageId": "second",
+            "location": {
+              "file": "en.json",
+              "line": 21,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "b"
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "first",
+            "location": {
+              "file": "fr.json",
+              "line": 30,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "b"
+              }
+            ]
+          },
+          {
+            "messageId": "second",
+            "location": {
+              "file": "fr.json",
+              "line": 31,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": []
+          }
+        ],
+        "requiredMessageIds": ["first", "second"],
+        "sourceComplete": true,
+        "targetComplete": true
+      },
+      "expected": [
+        {
+          "code": "missing-tag",
+          "messageId": "second",
+          "tagId": "b",
+          "tagPath": ["b"],
+          "sourceLocation": {
+            "file": "en.json",
+            "line": 21,
+            "column": 3
+          },
+          "targetLocation": {
+            "file": "fr.json",
+            "line": 31,
+            "column": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "incomplete-required-message-set",
+      "description": "A required message absent from an explicitly incomplete target inventory is unknown, not a positive missing-message finding.",
+      "input": {
+        "source": [
+          {
+            "messageId": "present",
+            "location": {
+              "file": "en.json",
+              "line": 40,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": []
+          },
+          {
+            "messageId": "pending",
+            "location": {
+              "file": "en.json",
+              "line": 41,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": [
+              {
+                "id": "i"
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "messageId": "present",
+            "location": {
+              "file": "fr.json",
+              "line": 50,
+              "column": 3
+            },
+            "status": "parsed",
+            "tags": []
+          }
+        ],
+        "requiredMessageIds": ["present", "pending"],
+        "sourceComplete": true,
+        "targetComplete": false
+      },
+      "expected": [
+        {
+          "code": "unknown-message",
+          "messageId": "pending",
+          "sourceLocation": {
+            "file": "en.json",
+            "line": 41,
+            "column": 3
+          }
+        }
+      ]
+    }
+  ]
+}
