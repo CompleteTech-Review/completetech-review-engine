@@ -47,17 +47,22 @@ function validText(value: unknown, max: number): value is string {
   );
 }
 
-function validBinding(value: unknown): value is DependencyReviewBinding {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const candidate = value as DependencyReviewBinding;
-  return (
-    validText(candidate.repository, REPOSITORY_LIMIT) &&
-    repository.test(candidate.repository) &&
-    typeof candidate.baseSha === 'string' &&
-    sha.test(candidate.baseSha) &&
-    typeof candidate.headSha === 'string' &&
-    sha.test(candidate.headSha)
-  );
+function snapshotBinding(value: unknown): DependencyReviewBinding | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const candidate = value as Record<string, unknown>;
+  const repo = candidate.repository;
+  const baseSha = candidate.baseSha;
+  const headSha = candidate.headSha;
+  if (
+    !validText(repo, REPOSITORY_LIMIT) ||
+    !repository.test(repo) ||
+    typeof baseSha !== 'string' ||
+    !sha.test(baseSha) ||
+    typeof headSha !== 'string' ||
+    !sha.test(headSha)
+  )
+    return null;
+  return { repository: repo, baseSha, headSha };
 }
 
 function sameBinding(left: DependencyReviewBinding, right: DependencyReviewBinding): boolean {
@@ -82,53 +87,65 @@ export function normalizeDependencyReviewDelta(
   trusted: DependencyReviewBinding,
   input: DependencyReviewInput,
 ): NormalizedDependencyReviewDelta {
+  const trustedBinding = snapshotBinding(trusted);
+  if (!trustedBinding || !input || typeof input !== 'object' || Array.isArray(input))
+    throw new Error('invalid dependency review input');
+
+  const envelopeBinding = snapshotBinding(input.binding);
+  const complete = input.complete;
+  const rawChanges = input.changes;
   if (
-    !validBinding(trusted) ||
-    !input ||
-    typeof input !== 'object' ||
-    Array.isArray(input) ||
-    !validBinding(input.binding) ||
-    !sameBinding(trusted, input.binding) ||
-    typeof input.complete !== 'boolean' ||
-    !Array.isArray(input.changes) ||
-    input.changes.length > RECORD_LIMIT
+    !envelopeBinding ||
+    !sameBinding(trustedBinding, envelopeBinding) ||
+    typeof complete !== 'boolean' ||
+    !Array.isArray(rawChanges) ||
+    rawChanges.length > RECORD_LIMIT
   )
     throw new Error('invalid dependency review input');
 
   const byIdentity = new Map<string, Omit<DependencyReviewChange, keyof DependencyReviewBinding>>();
-  for (const change of input.changes) {
+  for (let index = 0; index < rawChanges.length; index += 1) {
+    const change = rawChanges[index] as unknown;
+    if (!change || typeof change !== 'object' || Array.isArray(change))
+      throw new Error('invalid dependency review input');
+
+    const candidate = change as Record<string, unknown>;
+    const repo = candidate.repository;
+    const baseSha = candidate.baseSha;
+    const headSha = candidate.headSha;
+    const packageName = candidate.packageName;
+    const ecosystem = candidate.ecosystem;
+    const manifest = candidate.manifest;
+    const action = candidate.action;
+    const version = candidate.version;
+    const source = candidate.source;
+
     if (
-      !change ||
-      typeof change !== 'object' ||
-      Array.isArray(change) ||
-      !sameBinding(trusted, change) ||
-      !validText(change.packageName, PACKAGE_LIMIT) ||
-      !packageNameToken.test(change.packageName) ||
-      !validText(change.ecosystem, 64) ||
-      !/^[A-Za-z][A-Za-z0-9._+-]*$/u.test(change.ecosystem) ||
-      !validManifest(change.manifest) ||
-      (change.action !== 'added' && change.action !== 'removed') ||
-      !validText(change.version, VERSION_LIMIT) ||
-      !token.test(change.version) ||
-      !validText(change.source, SOURCE_LIMIT) ||
-      !token.test(change.source)
+      repo !== trustedBinding.repository ||
+      baseSha !== trustedBinding.baseSha ||
+      headSha !== trustedBinding.headSha ||
+      !validText(packageName, PACKAGE_LIMIT) ||
+      !packageNameToken.test(packageName) ||
+      !validText(ecosystem, 64) ||
+      !/^[A-Za-z][A-Za-z0-9._+-]*$/u.test(ecosystem) ||
+      !validManifest(manifest) ||
+      (action !== 'added' && action !== 'removed') ||
+      !validText(version, VERSION_LIMIT) ||
+      !token.test(version) ||
+      !validText(source, SOURCE_LIMIT) ||
+      !token.test(source)
     )
       throw new Error('invalid dependency review input');
 
     const normalized = {
-      packageName: change.packageName,
-      ecosystem: change.ecosystem,
-      manifest: change.manifest,
-      action: change.action,
-      version: change.version,
-      source: change.source,
+      packageName,
+      ecosystem,
+      manifest,
+      action,
+      version,
+      source,
     } as const;
-    const identity = JSON.stringify([
-      normalized.ecosystem,
-      normalized.packageName,
-      normalized.manifest,
-      normalized.action,
-    ]);
+    const identity = JSON.stringify([ecosystem, packageName, manifest, action]);
     const prior = byIdentity.get(identity);
     if (prior && JSON.stringify(prior) !== JSON.stringify(normalized))
       throw new Error('invalid dependency review input');
@@ -156,8 +173,12 @@ export function normalizeDependencyReviewDelta(
   });
   return Object.freeze({
     validatorVersion: DEPENDENCY_REVIEW_DELTA_VERSION,
-    binding: Object.freeze({ ...trusted }),
-    complete: input.complete,
+    binding: Object.freeze({
+      repository: trustedBinding.repository,
+      baseSha: trustedBinding.baseSha,
+      headSha: trustedBinding.headSha,
+    }),
+    complete,
     changes: Object.freeze(changes.map((change) => Object.freeze(change))),
   });
 }
