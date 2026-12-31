@@ -38,6 +38,9 @@ describe('quality alerts preview', () => {
     expect(html).toContain('80.0%');
     expect(html).toContain('50.0%');
     expect(html).toContain('30.0 percentage points');
+    expect(html).toContain('88.9%');
+    expect(html).toContain('75.0%');
+    expect(html).toContain('13.9 percentage points');
     expect(html).toContain('8 accepted, 2 rejected, 2 undetermined');
     expect(html).toContain('default');
     expect(html).toContain('example-model');
