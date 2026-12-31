@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { AgentStages, type AgentStagesData } from './agent-stages';
 import { FusionMemberCards, type FusionMemberRecordView } from './fusion-member-cards';
 import { ReviewOutcomes, reviewOutcomesFixture } from './review-outcomes';
@@ -64,6 +65,9 @@ export default function ReviewPage() {
     <main className={`shell ${styles.review}`}>
       <h1>Pull request review preview</h1>
       <p>Example data only. This preview does not connect to GitHub or represent your access.</p>
+      <p>
+        <Link href="/dashboard-preview/review/queued">View queued review estimate</Link>
+      </p>
       <ReviewSummary />
       <StageGraph stages={stages} />
       <section aria-label="Agent timelines">
