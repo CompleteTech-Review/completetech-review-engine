@@ -1,0 +1,326 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "workload-selected-data-omitted",
+      "description": "An enabled schedule selects a workload definition but has no volume data inclusion.",
+      "input": {
+        "inventoryComplete": true,
+        "requiredVolumes": [
+          {
+            "workload": { "namespace": "payments", "kind": "StatefulSet", "name": "ledger" },
+            "volumeName": "data",
+            "claimName": "ledger-data"
+          }
+        ],
+        "schedules": [
+          {
+            "namespace": "velero",
+            "name": "daily",
+            "state": "enabled",
+            "selection": {
+              "kind": "explicit",
+              "workloads": [{ "namespace": "payments", "kind": "StatefulSet", "name": "ledger" }]
+            },
+            "volumeData": { "kind": "explicit", "included": [], "excluded": [] },
+            "source": { "file": "fixtures/velero/daily.yaml", "line": 12 }
+          }
+        ],
+        "alternateMechanisms": []
+      },
+      "labels": [
+        {
+          "volume": {
+            "workload": { "namespace": "payments", "kind": "StatefulSet", "name": "ledger" },
+            "volumeName": "data",
+            "claimName": "ledger-data"
+          },
+          "status": "absent",
+          "workloadDefinitionSchedules": ["velero/daily"],
+          "coveringSchedules": [],
+          "excludingSchedules": [],
+          "alternateMechanisms": []
+        }
+      ]
+    },
+    {
+      "id": "explicit-volume-exclusion",
+      "description": "An enabled schedule explicitly excludes the required persistent volume.",
+      "input": {
+        "inventoryComplete": true,
+        "requiredVolumes": [
+          {
+            "workload": { "namespace": "payments", "kind": "StatefulSet", "name": "ledger" },
+            "volumeName": "data",
+            "claimName": "ledger-data"
+          }
+        ],
+        "schedules": [
+          {
+            "namespace": "velero",
+            "name": "daily",
+            "state": "enabled",
+            "selection": {
+              "kind": "explicit",
+              "workloads": [{ "namespace": "payments", "kind": "StatefulSet", "name": "ledger" }]
+            },
+            "volumeData": {
+              "kind": "explicit",
+              "included": [],
+              "excluded": [
+                {
+                  "workload": { "namespace": "payments", "kind": "StatefulSet", "name": "ledger" },
+                  "volumeName": "data",
+                  "claimName": "ledger-data"
+                }
+              ]
+            },
+            "source": { "file": "fixtures/velero/excluded.yaml", "line": 19 }
+          }
+        ],
+        "alternateMechanisms": []
+      },
+      "labels": [
+        {
+          "volume": {
+            "workload": { "namespace": "payments", "kind": "StatefulSet", "name": "ledger" },
+            "volumeName": "data",
+            "claimName": "ledger-data"
+          },
+          "status": "excluded",
+          "workloadDefinitionSchedules": ["velero/daily"],
+          "coveringSchedules": [],
+          "excludingSchedules": ["velero/daily"],
+          "alternateMechanisms": []
+        }
+      ]
+    },
+    {
+      "id": "disabled-schedule-includes-volume",
+      "description": "A disabled schedule includes the volume but cannot establish active coverage.",
+      "input": {
+        "inventoryComplete": true,
+        "requiredVolumes": [
+          {
+            "workload": { "namespace": "payments", "kind": "StatefulSet", "name": "ledger" },
+            "volumeName": "data",
+            "claimName": "ledger-data"
+          }
+        ],
+        "schedules": [
+          {
+            "namespace": "velero",
+            "name": "paused",
+            "state": "disabled",
+            "selection": {
+              "kind": "explicit",
+              "workloads": [{ "namespace": "payments", "kind": "StatefulSet", "name": "ledger" }]
+            },
+            "volumeData": {
+              "kind": "explicit",
+              "included": [
+                {
+                  "workload": { "namespace": "payments", "kind": "StatefulSet", "name": "ledger" },
+                  "volumeName": "data",
+                  "claimName": "ledger-data"
+                }
+              ],
+              "excluded": []
+            },
+            "source": { "file": "fixtures/velero/paused.yaml", "line": 7 }
+          }
+        ],
+        "alternateMechanisms": []
+      },
+      "labels": [
+        {
+          "volume": {
+            "workload": { "namespace": "payments", "kind": "StatefulSet", "name": "ledger" },
+            "volumeName": "data",
+            "claimName": "ledger-data"
+          },
+          "status": "disabled-only",
+          "workloadDefinitionSchedules": ["velero/paused"],
+          "coveringSchedules": [],
+          "excludingSchedules": [],
+          "alternateMechanisms": []
+        }
+      ]
+    },
+    {
+      "id": "unknown-volume-data-selection",
+      "description": "The workload is selected but the effective volume data selection is unknown.",
+      "input": {
+        "inventoryComplete": true,
+        "requiredVolumes": [
+          {
+            "workload": { "namespace": "payments", "kind": "StatefulSet", "name": "ledger" },
+            "volumeName": "data",
+            "claimName": "ledger-data"
+          }
+        ],
+        "schedules": [
+          {
+            "namespace": "velero",
+            "name": "unresolved",
+            "state": "enabled",
+            "selection": {
+              "kind": "explicit",
+              "workloads": [{ "namespace": "payments", "kind": "StatefulSet", "name": "ledger" }]
+            },
+            "volumeData": { "kind": "unknown" },
+            "source": { "file": "fixtures/velero/unresolved.yaml", "line": 23 }
+          }
+        ],
+        "alternateMechanisms": []
+      },
+      "labels": [
+        {
+          "volume": {
+            "workload": { "namespace": "payments", "kind": "StatefulSet", "name": "ledger" },
+            "volumeName": "data",
+            "claimName": "ledger-data"
+          },
+          "status": "unknown",
+          "workloadDefinitionSchedules": ["velero/unresolved"],
+          "coveringSchedules": [],
+          "excludingSchedules": [],
+          "alternateMechanisms": [],
+          "unavailable": true
+        }
+      ]
+    },
+    {
+      "id": "another-active-schedule-covers-same-volume",
+      "description": "One schedule omits data while another enabled schedule explicitly includes it.",
+      "input": {
+        "inventoryComplete": true,
+        "requiredVolumes": [
+          {
+            "workload": { "namespace": "payments", "kind": "StatefulSet", "name": "ledger" },
+            "volumeName": "data",
+            "claimName": "ledger-data"
+          }
+        ],
+        "schedules": [
+          {
+            "namespace": "velero-a",
+            "name": "daily",
+            "state": "enabled",
+            "selection": {
+              "kind": "explicit",
+              "workloads": [{ "namespace": "payments", "kind": "StatefulSet", "name": "ledger" }]
+            },
+            "volumeData": { "kind": "explicit", "included": [], "excluded": [] },
+            "source": { "file": "fixtures/velero/primary.yaml", "line": 10 }
+          },
+          {
+            "namespace": "velero-b",
+            "name": "weekly",
+            "state": "enabled",
+            "selection": {
+              "kind": "explicit",
+              "workloads": [{ "namespace": "payments", "kind": "StatefulSet", "name": "ledger" }]
+            },
+            "volumeData": {
+              "kind": "explicit",
+              "included": [
+                {
+                  "workload": { "namespace": "payments", "kind": "StatefulSet", "name": "ledger" },
+                  "volumeName": "data",
+                  "claimName": "ledger-data"
+                }
+              ],
+              "excluded": []
+            },
+            "source": { "file": "fixtures/velero/secondary.yaml", "line": 31 }
+          }
+        ],
+        "alternateMechanisms": []
+      },
+      "labels": [
+        {
+          "volume": {
+            "workload": { "namespace": "payments", "kind": "StatefulSet", "name": "ledger" },
+            "volumeName": "data",
+            "claimName": "ledger-data"
+          },
+          "status": "covered",
+          "workloadDefinitionSchedules": ["velero-a/daily", "velero-b/weekly"],
+          "coveringSchedules": ["velero-b/weekly"],
+          "excludingSchedules": [],
+          "alternateMechanisms": []
+        }
+      ]
+    },
+    {
+      "id": "same-workload-name-separate-namespaces",
+      "description": "Identically named workloads in separate namespaces have distinct volume outcomes.",
+      "input": {
+        "inventoryComplete": true,
+        "requiredVolumes": [
+          {
+            "workload": { "namespace": "blue", "kind": "StatefulSet", "name": "cache" },
+            "volumeName": "data",
+            "claimName": "cache-data"
+          },
+          {
+            "workload": { "namespace": "green", "kind": "StatefulSet", "name": "cache" },
+            "volumeName": "data",
+            "claimName": "cache-data"
+          }
+        ],
+        "schedules": [
+          {
+            "namespace": "velero",
+            "name": "blue-only",
+            "state": "enabled",
+            "selection": {
+              "kind": "explicit",
+              "workloads": [{ "namespace": "blue", "kind": "StatefulSet", "name": "cache" }]
+            },
+            "volumeData": {
+              "kind": "explicit",
+              "included": [
+                {
+                  "workload": { "namespace": "blue", "kind": "StatefulSet", "name": "cache" },
+                  "volumeName": "data",
+                  "claimName": "cache-data"
+                }
+              ],
+              "excluded": []
+            },
+            "source": { "file": "fixtures/velero/namespaces.yaml", "line": 15 }
+          }
+        ],
+        "alternateMechanisms": []
+      },
+      "labels": [
+        {
+          "volume": {
+            "workload": { "namespace": "blue", "kind": "StatefulSet", "name": "cache" },
+            "volumeName": "data",
+            "claimName": "cache-data"
+          },
+          "status": "covered",
+          "workloadDefinitionSchedules": ["velero/blue-only"],
+          "coveringSchedules": ["velero/blue-only"],
+          "excludingSchedules": [],
+          "alternateMechanisms": []
+        },
+        {
+          "volume": {
+            "workload": { "namespace": "green", "kind": "StatefulSet", "name": "cache" },
+            "volumeName": "data",
+            "claimName": "cache-data"
+          },
+          "status": "absent",
+          "workloadDefinitionSchedules": [],
+          "coveringSchedules": [],
+          "excludingSchedules": [],
+          "alternateMechanisms": []
+        }
+      ]
+    }
+  ]
+}
