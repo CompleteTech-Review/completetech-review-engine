@@ -1,0 +1,178 @@
+{
+  "version": 1,
+  "description": "Synthetic queue snapshots and independent drain-fit labels for reviewQueueRetentionDrainFit.",
+  "cases": [
+    {
+      "id": "fractional-second-ceils-millisecond",
+      "snapshot": {
+        "queue": { "scope": "billing", "name": "fractional" },
+        "revision": "queue@v1",
+        "location": { "file": "queues.yaml", "line": 11 },
+        "retentionMilliseconds": 1000,
+        "oldestAge": { "kind": "known", "milliseconds": 0 },
+        "backlogMessages": 1
+      },
+      "capacity": {
+        "queue": { "scope": "billing", "name": "fractional" },
+        "revision": "queue@v1",
+        "netDrainThroughput": { "kind": "known", "messagesPerSecond": 3 }
+      },
+      "expected": {
+        "code": "within-retention",
+        "projectedDrainMilliseconds": "334",
+        "remainingLifetimeMilliseconds": "1000",
+        "shortfallMilliseconds": "0"
+      },
+      "shortfallLabel": false,
+      "unavailable": false
+    },
+    {
+      "id": "exact-fit",
+      "snapshot": {
+        "queue": { "scope": "billing", "name": "exact" },
+        "revision": "queue@v2",
+        "location": { "file": "queues.yaml", "line": 12 },
+        "retentionMilliseconds": 5000,
+        "oldestAge": { "kind": "known", "milliseconds": 0 },
+        "backlogMessages": 5
+      },
+      "capacity": {
+        "queue": { "scope": "billing", "name": "exact" },
+        "revision": "queue@v2",
+        "netDrainThroughput": { "kind": "known", "messagesPerSecond": 1 }
+      },
+      "expected": {
+        "code": "within-retention",
+        "projectedDrainMilliseconds": "5000",
+        "remainingLifetimeMilliseconds": "5000",
+        "shortfallMilliseconds": "0"
+      },
+      "shortfallLabel": false,
+      "unavailable": false
+    },
+    {
+      "id": "one-millisecond-shortfall",
+      "snapshot": {
+        "queue": { "scope": "billing", "name": "short" },
+        "revision": "queue@v3",
+        "location": { "file": "queues.yaml", "line": 13 },
+        "retentionMilliseconds": 4999,
+        "oldestAge": { "kind": "known", "milliseconds": 0 },
+        "backlogMessages": 5
+      },
+      "capacity": {
+        "queue": { "scope": "billing", "name": "short" },
+        "revision": "queue@v3",
+        "netDrainThroughput": { "kind": "known", "messagesPerSecond": 1 }
+      },
+      "expected": {
+        "code": "projected-shortfall",
+        "projectedDrainMilliseconds": "5000",
+        "remainingLifetimeMilliseconds": "4999",
+        "shortfallMilliseconds": "1"
+      },
+      "shortfallLabel": true,
+      "unavailable": false
+    },
+    {
+      "id": "already-expired",
+      "snapshot": {
+        "queue": { "scope": "billing", "name": "expired" },
+        "revision": "queue@v4",
+        "location": { "file": "queues.yaml", "line": 14 },
+        "retentionMilliseconds": 1000,
+        "oldestAge": { "kind": "known", "milliseconds": 1001 },
+        "backlogMessages": 8
+      },
+      "capacity": {
+        "queue": { "scope": "billing", "name": "expired" },
+        "revision": "queue@v4",
+        "netDrainThroughput": { "kind": "known", "messagesPerSecond": 2 }
+      },
+      "expected": { "code": "already-expired", "remainingLifetimeMilliseconds": "0" },
+      "shortfallLabel": false,
+      "unavailable": false
+    },
+    {
+      "id": "zero-backlog",
+      "snapshot": {
+        "queue": { "scope": "billing", "name": "empty" },
+        "revision": "queue@v5",
+        "location": { "file": "queues.yaml", "line": 15 },
+        "retentionMilliseconds": 1000,
+        "oldestAge": { "kind": "unknown" },
+        "backlogMessages": 0
+      },
+      "capacity": {
+        "queue": { "scope": "billing", "name": "empty" },
+        "revision": "queue@v5",
+        "netDrainThroughput": { "kind": "missing" }
+      },
+      "expected": { "code": "empty-queue" },
+      "shortfallLabel": false,
+      "unavailable": false
+    },
+    {
+      "id": "unknown-age",
+      "snapshot": {
+        "queue": { "scope": "billing", "name": "unknown-age" },
+        "revision": "queue@v6",
+        "location": { "file": "queues.yaml", "line": 16 },
+        "retentionMilliseconds": 1000,
+        "oldestAge": { "kind": "unknown" },
+        "backlogMessages": 4
+      },
+      "capacity": {
+        "queue": { "scope": "billing", "name": "unknown-age" },
+        "revision": "queue@v6",
+        "netDrainThroughput": { "kind": "known", "messagesPerSecond": 1 }
+      },
+      "expected": { "code": "age-unknown" },
+      "shortfallLabel": null,
+      "unavailable": true
+    },
+    {
+      "id": "missing-capacity",
+      "snapshot": {
+        "queue": { "scope": "billing", "name": "no-capacity" },
+        "revision": "queue@v7",
+        "location": { "file": "queues.yaml", "line": 17 },
+        "retentionMilliseconds": 1000,
+        "oldestAge": { "kind": "known", "milliseconds": 100 },
+        "backlogMessages": 4
+      },
+      "capacity": {
+        "queue": { "scope": "billing", "name": "no-capacity" },
+        "revision": "queue@v7",
+        "netDrainThroughput": { "kind": "missing" }
+      },
+      "expected": { "code": "capacity-missing" },
+      "shortfallLabel": null,
+      "unavailable": true
+    },
+    {
+      "id": "safe-input-bigint-intermediate",
+      "snapshot": {
+        "queue": { "scope": "billing", "name": "large" },
+        "revision": "queue@v8",
+        "location": { "file": "queues.yaml", "line": 18 },
+        "retentionMilliseconds": 9007199254740991,
+        "oldestAge": { "kind": "known", "milliseconds": 0 },
+        "backlogMessages": 9007199254740991
+      },
+      "capacity": {
+        "queue": { "scope": "billing", "name": "large" },
+        "revision": "queue@v8",
+        "netDrainThroughput": { "kind": "known", "messagesPerSecond": 1 }
+      },
+      "expected": {
+        "code": "projected-shortfall",
+        "projectedDrainMilliseconds": "9007199254740991000",
+        "remainingLifetimeMilliseconds": "9007199254740991",
+        "shortfallMilliseconds": "8998192055486250009"
+      },
+      "shortfallLabel": true,
+      "unavailable": false
+    }
+  ]
+}
