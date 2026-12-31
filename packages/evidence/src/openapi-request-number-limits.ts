@@ -18,6 +18,22 @@ type Diagnostic =
       evidenceLevel: 'static_tool';
     };
 
+function hasSupportedIntegerDomain(property: NumericProperty): boolean {
+  if (property.type !== 'integer' || !property.minimum || !property.maximum) return true;
+  const { minimum, maximum } = property;
+  let first = Math.ceil(minimum.value);
+  let last = Math.floor(maximum.value);
+  const adjustsFirst = minimum.exclusive && first === minimum.value;
+  const adjustsLast = maximum.exclusive && last === maximum.value;
+  if (adjustsFirst) first++;
+  if (adjustsLast) last--;
+  return (
+    (!adjustsFirst || Number.isSafeInteger(first)) &&
+    (!adjustsLast || Number.isSafeInteger(last)) &&
+    first <= last
+  );
+}
+
 function record(value: unknown): value is Record<string, unknown> {
   return (
     value !== null &&
@@ -134,6 +150,7 @@ function numericProperty(value: unknown): NumericProperty | undefined | null {
         (result.minimum.exclusive || result.maximum.exclusive)))
   )
     return undefined;
+  if (!hasSupportedIntegerDomain(result)) return undefined;
   return result;
 }
 
