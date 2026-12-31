@@ -1,0 +1,468 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "introduced-filter",
+      "base": [
+        {
+          "unique_id": "source.pkg_alpha.raw.orders",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "absent"
+          }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.pkg_alpha.raw.orders",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "resolved",
+            "identity": "normalized:orders:region-active"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "code": "filter-introduced",
+          "source_id": "source.pkg_alpha.raw.orders"
+        }
+      ]
+    },
+    {
+      "id": "changed-filter",
+      "base": [
+        {
+          "unique_id": "source.pkg_alpha.raw.customers",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "resolved",
+            "identity": "normalized:customers:current"
+          }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.pkg_alpha.raw.customers",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "resolved",
+            "identity": "normalized:customers:current-and-verified"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "code": "filter-changed",
+          "source_id": "source.pkg_alpha.raw.customers"
+        }
+      ]
+    },
+    {
+      "id": "removed-filter",
+      "base": [
+        {
+          "unique_id": "source.pkg_alpha.raw.events",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "resolved",
+            "identity": "normalized:events:recent"
+          }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.pkg_alpha.raw.events",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "absent"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "code": "filter-removed",
+          "source_id": "source.pkg_alpha.raw.events"
+        }
+      ]
+    },
+    {
+      "id": "equivalent-inherited-filters",
+      "base": [
+        {
+          "unique_id": "source.pkg_alpha.raw.invoices",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "resolved",
+            "identity": "normalized:invoices:tenant-visible"
+          }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.pkg_alpha.raw.invoices",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "resolved",
+            "identity": "normalized:invoices:tenant-visible"
+          }
+        }
+      ],
+      "expected": [],
+      "inheritancePaths": {
+        "base": "root-project defaults",
+        "head": "package-level defaults"
+      }
+    },
+    {
+      "id": "same-source-name-two-packages",
+      "base": [
+        {
+          "unique_id": "source.pkg_alpha.raw.orders",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "absent"
+          }
+        },
+        {
+          "unique_id": "source.pkg_beta.raw.orders",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "absent"
+          }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.pkg_alpha.raw.orders",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "absent"
+          }
+        },
+        {
+          "unique_id": "source.pkg_beta.raw.orders",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "resolved",
+            "identity": "normalized:beta-orders:tenant-only"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "code": "filter-introduced",
+          "source_id": "source.pkg_beta.raw.orders"
+        }
+      ]
+    },
+    {
+      "id": "seeded-revision",
+      "base": [
+        {
+          "unique_id": "source.pkg_alpha.raw.payments",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "absent"
+          }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.pkg_alpha.raw.payments",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "resolved",
+            "identity": "normalized:payments:approved"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "code": "filter-introduced",
+          "source_id": "source.pkg_alpha.raw.payments"
+        }
+      ]
+    },
+    {
+      "id": "corrected-revision",
+      "base": [
+        {
+          "unique_id": "source.pkg_alpha.raw.payments",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "absent"
+          }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.pkg_alpha.raw.payments",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "absent"
+          }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "disabled-freshness",
+      "base": [
+        {
+          "unique_id": "source.pkg_alpha.raw.disabled",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "absent"
+          }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.pkg_alpha.raw.disabled",
+          "freshness": null,
+          "filter": {
+            "state": "resolved",
+            "identity": "normalized:disabled:opaque"
+          }
+        }
+      ],
+      "expected": [],
+      "unavailable": [
+        {
+          "code": "inactive-freshness-check",
+          "source_id": "source.pkg_alpha.raw.disabled",
+          "side": "head",
+          "reason": "disabled-check"
+        }
+      ]
+    },
+    {
+      "id": "unresolved-thresholds",
+      "base": [
+        {
+          "unique_id": "source.pkg_alpha.raw.unresolved",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "absent"
+          }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.pkg_alpha.raw.unresolved",
+          "freshness_resolved": false,
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "resolved",
+            "identity": "normalized:unresolved:opaque"
+          }
+        }
+      ],
+      "expected": [],
+      "unavailable": [
+        {
+          "code": "unavailable-effective-filter",
+          "source_id": "source.pkg_alpha.raw.unresolved",
+          "side": "head",
+          "reason": "unresolved-freshness"
+        }
+      ]
+    },
+    {
+      "id": "missing-effective-threshold",
+      "base": [
+        {
+          "unique_id": "source.pkg_alpha.raw.threshold",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "absent"
+          }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.pkg_alpha.raw.threshold",
+          "freshness": {
+            "warn_after": null
+          },
+          "filter": {
+            "state": "resolved",
+            "identity": "normalized:threshold:opaque"
+          }
+        }
+      ],
+      "expected": [],
+      "unavailable": [
+        {
+          "code": "unavailable-effective-filter",
+          "source_id": "source.pkg_alpha.raw.threshold",
+          "side": "head",
+          "reason": "missing-effective-threshold"
+        }
+      ]
+    },
+    {
+      "id": "unknown-filter-state",
+      "base": [
+        {
+          "unique_id": "source.pkg_alpha.raw.unknown",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "unknown"
+          }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.pkg_alpha.raw.unknown",
+          "freshness": {
+            "warn_after": {
+              "count": 1,
+              "period": "hour"
+            },
+            "error_after": null
+          },
+          "filter": {
+            "state": "absent"
+          }
+        }
+      ],
+      "expected": [],
+      "unavailable": [
+        {
+          "code": "unavailable-effective-filter",
+          "source_id": "source.pkg_alpha.raw.unknown",
+          "side": "base",
+          "reason": "unknown-filter"
+        }
+      ]
+    }
+  ]
+}
