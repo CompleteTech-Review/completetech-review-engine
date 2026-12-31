@@ -76,6 +76,42 @@ export function planAgentCheckResume(options: AgentCheckResumePlanOptions): Agen
     confirmations.set(confirmation.agentId, confirmation.check);
   }
 
+  const observedByExternalId = new Map<string, CheckRunRecord[]>();
+  const idOwners = new Map<number, Set<string>>();
+  const hasValidCheckId = (check: CheckRunRecord | undefined): check is CheckRunRecord =>
+    !!check && Number.isSafeInteger(check.id) && check.id > 0;
+  const recordOwner = (check: CheckRunRecord | undefined, agentId: string): void => {
+    if (!hasValidCheckId(check)) return;
+    let owners = idOwners.get(check.id);
+    if (!owners) {
+      owners = new Set<string>();
+      idOwners.set(check.id, owners);
+    }
+    owners.add(agentId);
+  };
+  const hasIdCollision = (check: CheckRunRecord | undefined): boolean =>
+    hasValidCheckId(check) && (idOwners.get(check.id)?.size ?? 0) > 1;
+
+  if (options.enabled === true) {
+    for (const check of options.inventory) {
+      if (!check || typeof check.externalId !== 'string') continue;
+      let entries = observedByExternalId.get(check.externalId);
+      if (!entries) {
+        entries = [];
+        observedByExternalId.set(check.externalId, entries);
+      }
+      entries.push(check);
+    }
+    for (const [agentId, status] of roster) {
+      if (status !== 'completed') continue;
+      const externalId = `run:${options.runId}:agent:${agentId}`;
+      for (const check of observedByExternalId.get(externalId) ?? []) {
+        recordOwner(check, agentId);
+      }
+      recordOwner(confirmations.get(agentId), agentId);
+    }
+  }
+
   const confirmedAgentIds: string[] = [];
   const unresolvedAgentIds: string[] = [];
   const remainingSpecialists: { agentId: string; status: 'completed' }[] = [];
@@ -89,17 +125,20 @@ export function planAgentCheckResume(options: AgentCheckResumePlanOptions): Agen
       detailsUrl,
     };
     const matchesExpected = (check: CheckRunRecord): boolean =>
-      !!check &&
-      Number.isSafeInteger(check.id) &&
-      check.id > 0 &&
+      hasValidCheckId(check) &&
       check.name === expected.name &&
       check.headSha === expected.headSha &&
       check.externalId === expected.externalId &&
       check.detailsUrl === expected.detailsUrl;
-    const observed = options.inventory.filter((check) => check?.externalId === expected.externalId);
+    const observed = observedByExternalId.get(expected.externalId) ?? [];
     const prior = confirmations.get(agentId);
 
-    if (observed.length > 1 || (prior && !matchesExpected(prior))) {
+    if (
+      observed.length > 1 ||
+      (prior && !matchesExpected(prior)) ||
+      hasIdCollision(prior) ||
+      observed.some(hasIdCollision)
+    ) {
       unresolvedAgentIds.push(agentId);
       continue;
     }
