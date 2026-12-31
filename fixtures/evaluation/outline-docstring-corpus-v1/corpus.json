@@ -1,0 +1,375 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "single-outline-missing-in-one-block",
+      "kind": "defect",
+      "input": {
+        "outlines": [
+          {
+            "path": "features/dispatch.feature",
+            "line": 6,
+            "name": "dispatches a templated alert",
+            "references": [{ "kind": "issue", "identifier": "north/notify#41" }],
+            "steps": [
+              {
+                "line": 7,
+                "placeholders": ["channel", "recipient"],
+                "docString": {
+                  "status": "parsed",
+                  "line": 8,
+                  "endLine": 13,
+                  "placeholders": [
+                    { "name": "recipient", "line": 10 },
+                    { "name": "template", "line": 11 }
+                  ]
+                }
+              },
+              {
+                "line": 14,
+                "placeholders": ["recipient"],
+                "docString": {
+                  "status": "parsed",
+                  "line": 15,
+                  "endLine": 18,
+                  "placeholders": [{ "name": "recipient", "line": 17 }]
+                }
+              }
+            ],
+            "examples": [
+              {
+                "line": 20,
+                "name": "email dispatch",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "north/roadmap/REQ-410" }
+                ],
+                "headers": ["channel", "recipient", "template"],
+                "rows": [
+                  { "line": 22, "cells": ["email", "alice@example.invalid", "welcome-v1"] },
+                  { "line": 23, "cells": ["email", "bob@example.invalid", "receipt-v2"] }
+                ]
+              },
+              {
+                "line": 26,
+                "name": "webhook dispatch",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "north/roadmap/REQ-411" }
+                ],
+                "headers": ["channel", "template"],
+                "rows": [{ "line": 28, "cells": ["webhook", "hook-v1"] }]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "north/notify#41" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-410" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-411" }
+        ],
+        "inventoryComplete": true
+      },
+      "expected": {
+        "bindingStatus": "complete",
+        "unboundReferences": [
+          {
+            "path": "features/dispatch.feature",
+            "outlineLine": 6,
+            "examplesLine": 26,
+            "scenario": "dispatches a templated alert",
+            "examplesName": "webhook dispatch",
+            "placeholder": "recipient"
+          }
+        ],
+        "sourceAttributions": [
+          {
+            "path": "features/dispatch.feature",
+            "outlineLine": 6,
+            "examplesLine": 26,
+            "scenario": "dispatches a templated alert",
+            "examplesName": "webhook dispatch",
+            "placeholder": "recipient",
+            "stepLines": [7, 14],
+            "docStringLines": [10, 17],
+            "sources": ["step", "doc_string"]
+          }
+        ],
+        "unavailableDiagnostics": [],
+        "usableRowLocations": [
+          {
+            "path": "features/dispatch.feature",
+            "outlineLine": 6,
+            "examplesLine": 20,
+            "rowLine": 22
+          },
+          {
+            "path": "features/dispatch.feature",
+            "outlineLine": 6,
+            "examplesLine": 20,
+            "rowLine": 23
+          }
+        ],
+        "targetStatuses": [
+          { "kind": "issue", "identifier": "north/notify#41", "status": "referenced" },
+          {
+            "kind": "project_requirement",
+            "identifier": "north/roadmap/REQ-410",
+            "status": "referenced"
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "north/roadmap/REQ-411",
+            "status": "uninstantiable"
+          }
+        ]
+      },
+      "forbiddenOutputs": [
+        "alice@example.invalid",
+        "bob@example.invalid",
+        "welcome-v1",
+        "receipt-v2",
+        "hook-v1"
+      ]
+    },
+    {
+      "id": "single-outline-restored-binding",
+      "kind": "clean",
+      "input": {
+        "outlines": [
+          {
+            "path": "features/dispatch.feature",
+            "line": 6,
+            "name": "dispatches a templated alert",
+            "references": [{ "kind": "issue", "identifier": "north/notify#41" }],
+            "steps": [
+              {
+                "line": 7,
+                "placeholders": ["channel", "recipient"],
+                "docString": {
+                  "status": "parsed",
+                  "line": 8,
+                  "endLine": 13,
+                  "placeholders": [
+                    { "name": "recipient", "line": 10 },
+                    { "name": "template", "line": 11 }
+                  ]
+                }
+              },
+              {
+                "line": 14,
+                "placeholders": ["recipient"],
+                "docString": {
+                  "status": "parsed",
+                  "line": 15,
+                  "endLine": 18,
+                  "placeholders": [{ "name": "recipient", "line": 17 }]
+                }
+              }
+            ],
+            "examples": [
+              {
+                "line": 20,
+                "name": "email dispatch",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "north/roadmap/REQ-410" }
+                ],
+                "headers": ["channel", "recipient", "template"],
+                "rows": [
+                  { "line": 22, "cells": ["email", "alice@example.invalid", "welcome-v1"] },
+                  { "line": 23, "cells": ["email", "bob@example.invalid", "receipt-v2"] }
+                ]
+              },
+              {
+                "line": 26,
+                "name": "webhook dispatch",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "north/roadmap/REQ-411" }
+                ],
+                "headers": ["channel", "template", "recipient"],
+                "rows": [
+                  { "line": 28, "cells": ["webhook", "hook-v1", "hooks.example.invalid/alerts"] }
+                ]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "north/notify#41" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-410" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-411" }
+        ],
+        "inventoryComplete": true
+      },
+      "expected": {
+        "bindingStatus": "complete",
+        "unboundReferences": [],
+        "sourceAttributions": [],
+        "unavailableDiagnostics": [],
+        "usableRowLocations": [
+          {
+            "path": "features/dispatch.feature",
+            "outlineLine": 6,
+            "examplesLine": 20,
+            "rowLine": 22
+          },
+          {
+            "path": "features/dispatch.feature",
+            "outlineLine": 6,
+            "examplesLine": 20,
+            "rowLine": 23
+          },
+          {
+            "path": "features/dispatch.feature",
+            "outlineLine": 6,
+            "examplesLine": 26,
+            "rowLine": 28
+          }
+        ],
+        "targetStatuses": [
+          { "kind": "issue", "identifier": "north/notify#41", "status": "referenced" },
+          {
+            "kind": "project_requirement",
+            "identifier": "north/roadmap/REQ-410",
+            "status": "referenced"
+          },
+          {
+            "kind": "project_requirement",
+            "identifier": "north/roadmap/REQ-411",
+            "status": "referenced"
+          }
+        ]
+      },
+      "forbiddenOutputs": [
+        "alice@example.invalid",
+        "bob@example.invalid",
+        "welcome-v1",
+        "receipt-v2",
+        "hook-v1",
+        "hooks.example.invalid/alerts"
+      ]
+    },
+    {
+      "id": "literal-angle-brackets-clean",
+      "kind": "clean",
+      "input": {
+        "outlines": [
+          {
+            "path": "features/xml-envelope.feature",
+            "line": 5,
+            "name": "sends literal angle brackets",
+            "references": [{ "kind": "issue", "identifier": "north/notify#42" }],
+            "steps": [
+              {
+                "line": 6,
+                "placeholders": [],
+                "docString": {
+                  "status": "parsed",
+                  "line": 7,
+                  "endLine": 11,
+                  "placeholders": []
+                }
+              }
+            ],
+            "examples": [
+              {
+                "line": 13,
+                "name": "xml envelope",
+                "headers": ["label"],
+                "rows": [{ "line": 15, "cells": ["<literal-tag>"] }]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [{ "kind": "issue", "identifier": "north/notify#42" }],
+        "inventoryComplete": true
+      },
+      "expected": {
+        "bindingStatus": "complete",
+        "unboundReferences": [],
+        "sourceAttributions": [],
+        "unavailableDiagnostics": [],
+        "usableRowLocations": [
+          {
+            "path": "features/xml-envelope.feature",
+            "outlineLine": 5,
+            "examplesLine": 13,
+            "rowLine": 15
+          }
+        ],
+        "targetStatuses": [
+          { "kind": "issue", "identifier": "north/notify#42", "status": "referenced" }
+        ]
+      },
+      "forbiddenOutputs": ["<literal-tag>"]
+    },
+    {
+      "id": "unavailable-parser-output",
+      "kind": "unavailable",
+      "input": {
+        "outlines": [
+          {
+            "path": "features/unparsed-payload.feature",
+            "line": 9,
+            "name": "has unavailable doc string parse",
+            "references": [{ "kind": "issue", "identifier": "north/notify#43" }],
+            "steps": [
+              {
+                "line": 10,
+                "placeholders": ["channel"],
+                "docString": {
+                  "status": "unavailable",
+                  "line": 11,
+                  "reason": "parser_unavailable"
+                }
+              }
+            ],
+            "examples": [
+              {
+                "line": 14,
+                "name": "looks complete without doc string info",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "north/roadmap/REQ-430" }
+                ],
+                "headers": ["channel"],
+                "rows": [{ "line": 16, "cells": ["sms-fallback"] }]
+              }
+            ]
+          }
+        ],
+        "authorizedTargets": [
+          { "kind": "issue", "identifier": "north/notify#43" },
+          { "kind": "project_requirement", "identifier": "north/roadmap/REQ-430" }
+        ],
+        "inventoryComplete": true
+      },
+      "expected": {
+        "bindingStatus": "unavailable",
+        "unboundReferences": [],
+        "sourceAttributions": [],
+        "unavailableDiagnostics": [
+          {
+            "code": "doc_string_parse_unavailable",
+            "path": "features/unparsed-payload.feature",
+            "outlineLine": 9,
+            "examplesLine": null,
+            "rowLine": null,
+            "scenario": "has unavailable doc string parse",
+            "stepLines": [10],
+            "docStringLine": 11,
+            "reason": "parser_unavailable",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "usableRowLocations": [],
+        "targetStatuses": [
+          { "kind": "issue", "identifier": "north/notify#43", "status": "unavailable" },
+          {
+            "kind": "project_requirement",
+            "identifier": "north/roadmap/REQ-430",
+            "status": "unavailable"
+          }
+        ]
+      },
+      "forbiddenOutputs": ["sms-fallback"]
+    }
+  ]
+}
