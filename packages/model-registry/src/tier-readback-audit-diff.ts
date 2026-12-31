@@ -94,12 +94,14 @@ const memberKey = (member: TierReadbackTier['members'][number]) =>
     member.modelIdentity,
     member.providerFingerprint,
   ]);
+const sameOrderedMembers = (a: TierReadbackTier, b: TierReadbackTier) =>
+  a.members.length === b.members.length &&
+  a.members.every((member, index) => memberKey(member) === memberKey(b.members[index]!));
 const exactContents = (a: TierReadbackTier, b: TierReadbackTier) =>
   a.tier === b.tier &&
   a.poolId === b.poolId &&
   a.poolVersion === b.poolVersion &&
-  a.members.length === b.members.length &&
-  a.members.every((member, index) => memberKey(member) === memberKey(b.members[index]!));
+  sameOrderedMembers(a, b);
 const auditMember = (
   member: TierReadbackTier['members'][number] | undefined,
 ): TierReadbackAuditMember | null =>
@@ -131,20 +133,18 @@ export function projectTierReadbackAuditDiff(
   )
     invalid();
 
-  for (const oldTier of before.tiers) {
-    const newTier = newByTier.get(oldTier.tier)!;
-    if (
-      oldTier.mappingId === newTier.mappingId &&
-      oldTier.mappingVersion === newTier.mappingVersion &&
-      !exactContents(oldTier, newTier)
-    )
-      invalid();
-    if (
-      oldTier.poolId === newTier.poolId &&
-      oldTier.poolVersion === newTier.poolVersion &&
-      !exactContents(oldTier, newTier)
-    )
-      invalid();
+  const mappingRevisions = new Map<string, TierReadbackTier>();
+  const poolRevisions = new Map<string, TierReadbackTier>();
+  for (const tier of [...before.tiers, ...after.tiers]) {
+    const mappingKey = JSON.stringify([tier.mappingId, tier.mappingVersion]);
+    const existingMapping = mappingRevisions.get(mappingKey);
+    if (existingMapping && !exactContents(existingMapping, tier)) invalid();
+    mappingRevisions.set(mappingKey, tier);
+
+    const poolKey = JSON.stringify([tier.poolId, tier.poolVersion]);
+    const existingPool = poolRevisions.get(poolKey);
+    if (existingPool && !sameOrderedMembers(existingPool, tier)) invalid();
+    poolRevisions.set(poolKey, tier);
   }
 
   const result = [...oldByTier.keys()].sort().map((tierName): TierReadbackAuditTierDiff => {

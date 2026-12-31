@@ -4,7 +4,18 @@
 by the validated readback flow and requires the caller to attest that both
 snapshots represent the same mapping scope. It rejects tenant mismatches,
 different tier sets, malformed snapshot metadata, and conflicting contents behind
-an identical mapping or pool pin.
+an identical mapping or pool pin anywhere across both snapshots.
+
+Mapping revisions (`mappingId` and `mappingVersion`) are indexed globally across
+both snapshots: reusing the same mapping revision under a different tier name or
+with a different pool pin or ordered member list is rejected. Pool revisions
+(`poolId` and `poolVersion`) are checked independently across both snapshots:
+a shared pool revision may be referenced by multiple tiers or distinct mappings
+only when its ordered member data (model ID, model version, canonical identity,
+and provider fingerprint) is identical everywhere it appears. Valid repeated
+references and distinct versions remain allowed. Rejection errors use the
+generic `Invalid tier readback audit diff` message without leaking pin or member
+details.
 
 Tier identity comes from the tier key, so the projection is stable when callers
 provide tiers in different array orders. For each tier it reports the old and new
