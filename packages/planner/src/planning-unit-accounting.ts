@@ -19,6 +19,8 @@ export interface PlanningAccountingInput {
   readonly scope: PlanningInterviewScope;
   readonly quoteUnits: number;
   readonly initialDraftVersion?: string;
+  /** Latest committed draft, including revisions that are not chargeable. */
+  readonly latestDraftVersion?: string;
   /** Committed, chargeable rewrites in commit order; duplicate deliveries are allowed. */
   readonly rewrites: readonly PlanningRewrite[];
   readonly terminal?: PlanningTerminal;
@@ -57,6 +59,7 @@ export function decidePlanningUnitAccounting(
     throw new RangeError('Expected a positive safe integer quote');
   }
   if (input.initialDraftVersion !== undefined) nonblank(input.initialDraftVersion);
+  if (input.latestDraftVersion !== undefined) nonblank(input.latestDraftVersion);
   if (!Array.isArray(input.rewrites)) throw new Error('Expected committed rewrites');
   if (input.rewrites.length > 0 && input.initialDraftVersion === undefined) {
     throw new Error('Expected the initial draft before rewrites');
@@ -78,6 +81,7 @@ export function decidePlanningUnitAccounting(
     latest = rewrite.draftVersion;
     intents.push({ key: key('rewrite', rewrite.draftVersion), kind: 'reserve', units: 1 });
   }
+  if (input.latestDraftVersion !== undefined) latest = input.latestDraftVersion;
   const total = input.quoteUnits + seen.size;
   if (!Number.isSafeInteger(total))
     throw new RangeError('Planning units exceed safe integer range');
