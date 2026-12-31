@@ -1,0 +1,615 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "allow-and-suspend",
+      "category": "seeded",
+      "before": {
+        "chart": { "name": "maintenance", "version": "1.0.0" },
+        "renderRevision": "maintenance-base",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/archives.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "blue",
+                "name": "archive",
+                "spec": { "concurrencyPolicy": "Forbid", "suspend": false }
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "green",
+                "name": "archive",
+                "spec": { "concurrencyPolicy": "Replace", "suspend": true }
+              }
+            ]
+          },
+          {
+            "path": "templates/cleanup.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "blue",
+                "name": "prune",
+                "spec": { "concurrencyPolicy": "Forbid", "suspend": false }
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "blue",
+                "name": "rotate",
+                "spec": { "concurrencyPolicy": "Forbid" }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "chart": { "name": "maintenance", "version": "1.1.0" },
+        "renderRevision": "maintenance-split",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/cleanup.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "blue",
+                "name": "rotate",
+                "spec": { "concurrencyPolicy": "Forbid", "suspend": true }
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "blue",
+                "name": "prune",
+                "spec": { "concurrencyPolicy": "Replace", "suspend": false }
+              }
+            ]
+          },
+          {
+            "path": "templates/backups.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "green",
+                "name": "archive",
+                "spec": { "concurrencyPolicy": "Replace", "suspend": false }
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "blue",
+                "name": "archive",
+                "spec": { "concurrencyPolicy": "Allow", "suspend": true }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "concurrency": [
+          {
+            "code": "concurrency-policy-changed-to-allow",
+            "apiVersion": "batch/v1",
+            "kind": "CronJob",
+            "namespace": "blue",
+            "name": "archive",
+            "beforePolicy": "Forbid",
+            "afterPolicy": "Allow",
+            "beforeDefaulted": false,
+            "afterDefaulted": false,
+            "beforeSource": { "templatePath": "templates/archives.yaml", "documentIndex": 0 },
+            "afterSource": { "templatePath": "templates/backups.yaml", "documentIndex": 1 },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "concurrency-policy-changed-between-forbid-and-replace",
+            "apiVersion": "batch/v1",
+            "kind": "CronJob",
+            "namespace": "blue",
+            "name": "prune",
+            "beforePolicy": "Forbid",
+            "afterPolicy": "Replace",
+            "beforeDefaulted": false,
+            "afterDefaulted": false,
+            "beforeSource": { "templatePath": "templates/cleanup.yaml", "documentIndex": 0 },
+            "afterSource": { "templatePath": "templates/cleanup.yaml", "documentIndex": 1 },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "suspension": [
+          {
+            "code": "cronjob-newly-suspended",
+            "apiVersion": "batch/v1",
+            "kind": "CronJob",
+            "namespace": "blue",
+            "name": "archive",
+            "beforeSuspend": false,
+            "afterSuspend": true,
+            "before": { "templatePath": "templates/archives.yaml", "documentIndex": 0 },
+            "after": { "templatePath": "templates/backups.yaml", "documentIndex": 1 },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "cronjob-newly-suspended",
+            "apiVersion": "batch/v1",
+            "kind": "CronJob",
+            "namespace": "blue",
+            "name": "rotate",
+            "beforeSuspend": false,
+            "afterSuspend": true,
+            "before": { "templatePath": "templates/cleanup.yaml", "documentIndex": 1 },
+            "after": { "templatePath": "templates/cleanup.yaml", "documentIndex": 0 },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "defaulted-policies",
+      "category": "seeded",
+      "before": {
+        "chart": { "name": "reports", "version": "2.0.0" },
+        "renderRevision": "reports-base",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/reports.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "name": "sync",
+                "spec": { "concurrencyPolicy": "Replace" }
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "name": "digest",
+                "spec": {}
+              },
+              {
+                "documentIndex": 2,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "name": "sweep",
+                "spec": { "concurrencyPolicy": "Replace", "suspend": true }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "chart": { "name": "reports", "version": "2.1.0" },
+        "renderRevision": "reports-policies",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/reports.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "name": "sync",
+                "spec": {}
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "name": "digest",
+                "spec": { "concurrencyPolicy": "Forbid" }
+              },
+              {
+                "documentIndex": 2,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "name": "sweep",
+                "spec": { "concurrencyPolicy": "Forbid", "suspend": true }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "concurrency": [
+          {
+            "code": "concurrency-policy-restricted-from-allow",
+            "apiVersion": "batch/v1",
+            "kind": "CronJob",
+            "name": "digest",
+            "beforePolicy": "Allow",
+            "afterPolicy": "Forbid",
+            "beforeDefaulted": true,
+            "afterDefaulted": false,
+            "beforeSource": { "templatePath": "templates/reports.yaml", "documentIndex": 1 },
+            "afterSource": { "templatePath": "templates/reports.yaml", "documentIndex": 1 },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "concurrency-policy-changed-between-forbid-and-replace",
+            "apiVersion": "batch/v1",
+            "kind": "CronJob",
+            "name": "sweep",
+            "beforePolicy": "Replace",
+            "afterPolicy": "Forbid",
+            "beforeDefaulted": false,
+            "afterDefaulted": false,
+            "beforeSource": { "templatePath": "templates/reports.yaml", "documentIndex": 2 },
+            "afterSource": { "templatePath": "templates/reports.yaml", "documentIndex": 2 },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "concurrency-policy-changed-to-allow",
+            "apiVersion": "batch/v1",
+            "kind": "CronJob",
+            "name": "sync",
+            "beforePolicy": "Replace",
+            "afterPolicy": "Allow",
+            "beforeDefaulted": false,
+            "afterDefaulted": true,
+            "beforeSource": { "templatePath": "templates/reports.yaml", "documentIndex": 0 },
+            "afterSource": { "templatePath": "templates/reports.yaml", "documentIndex": 0 },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "suspension": []
+      }
+    },
+    {
+      "id": "resume-and-defaults",
+      "category": "clean",
+      "before": {
+        "chart": { "name": "billing", "version": "1.0.0" },
+        "renderRevision": "billing-paused",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/billing.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "east",
+                "name": "invoice",
+                "spec": { "concurrencyPolicy": "Forbid", "suspend": true }
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "west",
+                "name": "invoice",
+                "spec": {}
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "chart": { "name": "billing", "version": "1.0.1" },
+        "renderRevision": "billing-resumed",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/billing.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "west",
+                "name": "invoice",
+                "spec": { "concurrencyPolicy": "Allow", "suspend": false }
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "east",
+                "name": "invoice",
+                "spec": { "concurrencyPolicy": "Forbid", "suspend": false }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": { "concurrency": [], "suspension": [] }
+    },
+    {
+      "id": "incomplete-head",
+      "category": "unscored",
+      "before": {
+        "chart": { "name": "exports", "version": "1.0.0" },
+        "renderRevision": "exports-base",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/exports.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "name": "publish",
+                "spec": { "concurrencyPolicy": "Forbid", "suspend": false }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "chart": { "name": "exports", "version": "1.1.0" },
+        "renderRevision": "exports-partial",
+        "completeness": "incomplete",
+        "templates": [
+          {
+            "path": "templates/exports.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "name": "publish",
+                "spec": { "concurrencyPolicy": "Allow", "suspend": true }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "concurrency": [],
+        "suspension": [],
+        "concurrencyDiagnostics": [
+          { "code": "render-unavailable", "evidenceLevel": "static_tool" }
+        ],
+        "suspensionDiagnostics": [
+          {
+            "code": "render-unavailable",
+            "revision": "after",
+            "completeness": "incomplete",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed-base",
+      "category": "unscored",
+      "before": {
+        "chart": { "name": "imports", "version": "1.0.0" },
+        "renderRevision": "imports-failed",
+        "completeness": "failed",
+        "templates": [
+          {
+            "path": "templates/imports.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "name": "load",
+                "spec": { "concurrencyPolicy": "Replace" }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "chart": { "name": "imports", "version": "1.1.0" },
+        "renderRevision": "imports-head",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/imports.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "name": "load",
+                "spec": { "concurrencyPolicy": "Forbid", "suspend": true }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "concurrency": [],
+        "suspension": [],
+        "concurrencyDiagnostics": [
+          { "code": "render-unavailable", "evidenceLevel": "static_tool" }
+        ],
+        "suspensionDiagnostics": [
+          {
+            "code": "render-unavailable",
+            "revision": "before",
+            "completeness": "failed",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ambiguous-identity",
+      "category": "unscored",
+      "before": {
+        "chart": { "name": "rotation", "version": "1.0.0" },
+        "renderRevision": "rotation-duplicates",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/rotation.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "blue",
+                "name": "rotate",
+                "spec": { "concurrencyPolicy": "Forbid" }
+              }
+            ]
+          },
+          {
+            "path": "templates/legacy.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "blue",
+                "name": "rotate",
+                "spec": { "concurrencyPolicy": "Replace" }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "chart": { "name": "rotation", "version": "1.1.0" },
+        "renderRevision": "rotation-single",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/rotation.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "blue",
+                "name": "rotate",
+                "spec": { "concurrencyPolicy": "Allow", "suspend": true }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "concurrency": [],
+        "suspension": [],
+        "concurrencyDiagnostics": [
+          {
+            "code": "ambiguous-cronjob-identity",
+            "revision": "before",
+            "apiVersion": "batch/v1",
+            "kind": "CronJob",
+            "name": "rotate",
+            "namespace": "blue",
+            "locations": [
+              { "templatePath": "templates/legacy.yaml", "documentIndex": 0 },
+              { "templatePath": "templates/rotation.yaml", "documentIndex": 0 }
+            ],
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "duplicates": [
+          {
+            "revision": "before",
+            "apiVersion": "batch/v1",
+            "kind": "CronJob",
+            "name": "rotate",
+            "namespace": "blue",
+            "locations": [
+              { "templatePath": "templates/legacy.yaml", "documentIndex": 0 },
+              { "templatePath": "templates/rotation.yaml", "documentIndex": 0 }
+            ],
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-policy-and-missing-spec",
+      "category": "unscored",
+      "before": {
+        "chart": { "name": "cache", "version": "1.0.0" },
+        "renderRevision": "cache-base",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/cache.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "green",
+                "name": "refresh"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "chart": { "name": "cache", "version": "1.1.0" },
+        "renderRevision": "cache-head",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/refresh.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "CronJob",
+                "namespace": "green",
+                "name": "refresh",
+                "spec": { "concurrencyPolicy": "Skip", "suspend": true }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "concurrency": [],
+        "suspension": [],
+        "concurrencyDiagnostics": [
+          {
+            "code": "unknown-concurrency-policy",
+            "revision": "after",
+            "apiVersion": "batch/v1",
+            "kind": "CronJob",
+            "namespace": "green",
+            "name": "refresh",
+            "source": { "templatePath": "templates/refresh.yaml", "documentIndex": 0 },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "unassessed": [
+          {
+            "apiVersion": "batch/v1",
+            "kind": "CronJob",
+            "namespace": "green",
+            "name": "refresh",
+            "reason": "before-spec-unavailable",
+            "before": { "templatePath": "templates/cache.yaml", "documentIndex": 0 },
+            "after": { "templatePath": "templates/refresh.yaml", "documentIndex": 0 },
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    }
+  ]
+}
