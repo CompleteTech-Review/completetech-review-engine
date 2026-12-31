@@ -121,12 +121,18 @@ export async function resolveBasePolicy(
   const { binding, baseBranch, baseSha, inheritedLayers, client, signal } = input;
   assert(!signal?.aborted, 'Base policy resolution cancelled');
   assert(binding && typeof binding === 'object', 'Invalid installation binding');
-  assert(binding.app === 'review' || binding.app === 'planner', 'Invalid installation binding app');
+  const bindingApp = binding.app;
+  const bindingInstallationId = binding.installationId;
+  const bindingRepositoryId = binding.repositoryId;
+  const bindingOwner = binding.owner;
+  const bindingRepo = binding.repo;
+
+  assert(bindingApp === 'review' || bindingApp === 'planner', 'Invalid installation binding app');
   assert(
-    isPositiveSafeInteger(binding.installationId) &&
-      isPositiveSafeInteger(binding.repositoryId) &&
-      isValidSegment(binding.owner) &&
-      isValidSegment(binding.repo),
+    isPositiveSafeInteger(bindingInstallationId) &&
+      isPositiveSafeInteger(bindingRepositoryId) &&
+      isValidSegment(bindingOwner) &&
+      isValidSegment(bindingRepo),
     'Invalid installation binding identity',
   );
   assert(isValidBranch(baseBranch), 'Invalid base branch');
@@ -138,44 +144,57 @@ export async function resolveBasePolicy(
   );
 
   const trustedBinding: InstallationBinding = Object.freeze({
-    app: binding.app,
-    installationId: binding.installationId,
-    repositoryId: binding.repositoryId,
-    owner: binding.owner,
-    repo: binding.repo,
+    app: bindingApp,
+    installationId: bindingInstallationId,
+    repositoryId: bindingRepositoryId,
+    owner: bindingOwner,
+    repo: bindingRepo,
   });
   const layers = snapshotInheritedLayers(inheritedLayers);
 
   const source = await client.read({ baseBranch, baseSha }, signal);
   assert(!signal?.aborted, 'Base policy resolution cancelled');
   assert(source && typeof source === 'object', 'Invalid base policy source');
+  const sourceSnapshot = Object.freeze({
+    app: source.app,
+    installationId: source.installationId,
+    repositoryId: source.repositoryId,
+    owner: source.owner,
+    repo: source.repo,
+    baseBranch: source.baseBranch,
+    baseSha: source.baseSha,
+    path: source.path,
+    blobSha: source.blobSha,
+    content: source.content,
+  });
+
   assert(
-    source.app === trustedBinding.app &&
-      source.installationId === trustedBinding.installationId &&
-      source.repositoryId === trustedBinding.repositoryId &&
-      source.owner === trustedBinding.owner &&
-      source.repo === trustedBinding.repo,
+    sourceSnapshot.app === trustedBinding.app &&
+      sourceSnapshot.installationId === trustedBinding.installationId &&
+      sourceSnapshot.repositoryId === trustedBinding.repositoryId &&
+      sourceSnapshot.owner === trustedBinding.owner &&
+      sourceSnapshot.repo === trustedBinding.repo,
     'Base policy source repository mismatch',
   );
   assert(
-    source.baseBranch === baseBranch && source.baseSha === baseSha,
+    sourceSnapshot.baseBranch === baseBranch && sourceSnapshot.baseSha === baseSha,
     'Base policy source base identity mismatch',
   );
-  assert(source.path === BASE_POLICY_PATH, 'Base policy source path mismatch');
+  assert(sourceSnapshot.path === BASE_POLICY_PATH, 'Base policy source path mismatch');
   assert(
-    typeof source.blobSha === 'string' && SHA_PATTERN.test(source.blobSha),
+    typeof sourceSnapshot.blobSha === 'string' && SHA_PATTERN.test(sourceSnapshot.blobSha),
     'Invalid base policy blob SHA',
   );
-  assert(typeof source.content === 'string', 'Invalid base policy content');
+  assert(typeof sourceSnapshot.content === 'string', 'Invalid base policy content');
 
-  const blob = computeBlobSha(source.content);
+  const blob = computeBlobSha(sourceSnapshot.content);
   assert(
-    blob.byteLength <= MAX_CONFIG_BYTES && blob.roundTrips && blob.sha === source.blobSha,
+    blob.byteLength <= MAX_CONFIG_BYTES && blob.roundTrips && blob.sha === sourceSnapshot.blobSha,
     'Base policy blob integrity mismatch',
   );
 
-  const configuration = parseRepositoryPolicyYaml(source.content);
-  const resolved = resolveRepositoryPolicy(configuration, source.blobSha, layers);
+  const configuration = parseRepositoryPolicyYaml(sourceSnapshot.content);
+  const resolved = resolveRepositoryPolicy(configuration, sourceSnapshot.blobSha, layers);
 
   return Object.freeze({
     binding: Object.freeze({
@@ -183,7 +202,7 @@ export async function resolveBasePolicy(
       baseBranch,
       baseSha,
       path: BASE_POLICY_PATH,
-      blobSha: source.blobSha,
+      blobSha: sourceSnapshot.blobSha,
     }),
     configuration: resolved.configuration,
     policy: resolved.policy,
