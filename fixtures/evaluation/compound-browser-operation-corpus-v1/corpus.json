@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "compound-browser-operation-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Versioned synthetic browser support matrix for offline compound-operation scoring. No network data or browser execution.",
+  "input": {
+    "operations": [
+      {
+        "id": "combined-workflow",
+        "requirements": [
+          {
+            "feature": "api.shared",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r42",
+              "path": "src/workflow.ts",
+              "line": 10
+            }
+          },
+          {
+            "feature": "api.alpha",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r42",
+              "path": "src/workflow.ts",
+              "line": 21
+            }
+          },
+          {
+            "feature": "api.beta",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r42",
+              "path": "src/workflow.ts",
+              "line": 35
+            }
+          }
+        ]
+      },
+      {
+        "id": "shared-feature",
+        "requirements": [
+          {
+            "feature": "api.shared",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r42",
+              "path": "src/workflow.ts",
+              "line": 10
+            }
+          },
+          {
+            "feature": "api.gamma",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r42",
+              "path": "src/preview.ts",
+              "line": 18
+            }
+          }
+        ]
+      },
+      {
+        "id": "conflict-check",
+        "requirements": [
+          {
+            "feature": "api.gamma",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r42",
+              "path": "src/preview.ts",
+              "line": 18
+            }
+          }
+        ]
+      },
+      { "id": "empty", "requirements": [] }
+    ],
+    "targets": [
+      { "browser": "northstar", "version": "1" },
+      { "browser": "northstar", "version": "2" },
+      { "browser": "southstar", "version": "1" },
+      { "browser": "eaststar", "version": "7" }
+    ],
+    "table": {
+      "revision": "synthetic-matrix-2026-12",
+      "entries": [
+        { "feature": "api.shared", "browser": "northstar", "version": "1", "support": "supported" },
+        { "feature": "api.shared", "browser": "northstar", "version": "2", "support": "supported" },
+        { "feature": "api.shared", "browser": "southstar", "version": "1", "support": "supported" },
+        { "feature": "api.shared", "browser": "eaststar", "version": "7", "support": "supported" },
+        { "feature": "api.alpha", "browser": "northstar", "version": "1", "support": "supported" },
+        {
+          "feature": "api.alpha",
+          "browser": "northstar",
+          "version": "2",
+          "support": "unsupported"
+        },
+        {
+          "feature": "api.alpha",
+          "browser": "southstar",
+          "version": "1",
+          "support": "unsupported"
+        },
+        { "feature": "api.beta", "browser": "northstar", "version": "1", "support": "unsupported" },
+        { "feature": "api.beta", "browser": "northstar", "version": "2", "support": "supported" },
+        {
+          "feature": "api.beta",
+          "browser": "southstar",
+          "version": "1",
+          "support": "supported",
+          "flags": ["prefix-required"]
+        },
+        { "feature": "api.gamma", "browser": "eaststar", "version": "7", "support": "supported" },
+        { "feature": "api.gamma", "browser": "southstar", "version": "1", "support": "supported" },
+        { "feature": "api.gamma", "browser": "southstar", "version": "1", "support": "unsupported" }
+      ]
+    }
+  },
+  "expected": [
+    {
+      "operationId": "combined-workflow",
+      "result": {
+        "target": { "browser": "northstar", "version": "1" },
+        "status": "incompatible",
+        "blockingPrerequisites": [
+          {
+            "feature": "api.beta",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r42",
+              "path": "src/workflow.ts",
+              "line": 35
+            },
+            "target": { "browser": "northstar", "version": "1" },
+            "status": "unsupported",
+            "reason": "table-unsupported",
+            "flags": [],
+            "tableRevision": "synthetic-matrix-2026-12"
+          }
+        ]
+      }
+    },
+    {
+      "operationId": "combined-workflow",
+      "result": {
+        "target": { "browser": "northstar", "version": "2" },
+        "status": "incompatible",
+        "blockingPrerequisites": [
+          {
+            "feature": "api.alpha",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r42",
+              "path": "src/workflow.ts",
+              "line": 21
+            },
+            "target": { "browser": "northstar", "version": "2" },
+            "status": "unsupported",
+            "reason": "table-unsupported",
+            "flags": [],
+            "tableRevision": "synthetic-matrix-2026-12"
+          }
+        ]
+      }
+    },
+    {
+      "operationId": "combined-workflow",
+      "result": {
+        "target": { "browser": "southstar", "version": "1" },
+        "status": "incompatible",
+        "blockingPrerequisites": [
+          {
+            "feature": "api.alpha",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r42",
+              "path": "src/workflow.ts",
+              "line": 21
+            },
+            "target": { "browser": "southstar", "version": "1" },
+            "status": "unsupported",
+            "reason": "table-unsupported",
+            "flags": [],
+            "tableRevision": "synthetic-matrix-2026-12"
+          },
+          {
+            "feature": "api.beta",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r42",
+              "path": "src/workflow.ts",
+              "line": 35
+            },
+            "target": { "browser": "southstar", "version": "1" },
+            "status": "partial",
+            "reason": "support-flags",
+            "flags": ["prefix-required"],
+            "tableRevision": "synthetic-matrix-2026-12"
+          }
+        ]
+      }
+    },
+    {
+      "operationId": "shared-feature",
+      "result": {
+        "target": { "browser": "eaststar", "version": "7" },
+        "status": "supported",
+        "blockingPrerequisites": []
+      }
+    },
+    {
+      "operationId": "conflict-check",
+      "result": {
+        "target": { "browser": "eaststar", "version": "7" },
+        "status": "supported",
+        "blockingPrerequisites": []
+      }
+    }
+  ],
+  "expectedUnknownCount": 11
+}
