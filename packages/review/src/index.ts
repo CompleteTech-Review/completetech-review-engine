@@ -240,6 +240,7 @@ export {
 
 export { assessInfraSentryCi } from './infra-sentry-ci.js';
 export { assessAccessFirstPlaywrightJunit } from './accessfirst-playwright-junit.js';
+export { assessAccessFirstPlaywrightProject } from './accessfirst-project-attribution.js';
 
 export {
   PLATFORM_SCOUT_FINDING_TYPES,
