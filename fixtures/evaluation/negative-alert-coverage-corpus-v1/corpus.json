@@ -1,0 +1,507 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "last-negative-removed",
+      "rules": [
+        {
+          "file": "rules/api.yml",
+          "group": "primary",
+          "alert": "HighLatency",
+          "labels": {
+            "severity": "page"
+          }
+        },
+        {
+          "file": "rules/api.yml",
+          "group": "canary",
+          "alert": "HighLatency",
+          "labels": {
+            "severity": "page"
+          }
+        }
+      ],
+      "before": {
+        "status": "available",
+        "revision": "base",
+        "ruleFiles": ["rules/api.yml"],
+        "cases": [
+          {
+            "id": "slow-request",
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "firing",
+            "expectedLabels": {
+              "severity": "page"
+            }
+          },
+          {
+            "id": "fast-request",
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "no_alert"
+          },
+          {
+            "id": "quiet",
+            "file": "rules/api.yml",
+            "group": "canary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "no_alert"
+          }
+        ]
+      },
+      "after": {
+        "status": "available",
+        "revision": "head",
+        "ruleFiles": ["rules/api.yml"],
+        "cases": [
+          {
+            "id": "slow-request",
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "firing",
+            "expectedLabels": {
+              "severity": "page"
+            }
+          },
+          {
+            "id": "quiet-renamed",
+            "file": "rules/api.yml",
+            "group": "canary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "no_alert"
+          }
+        ]
+      },
+      "expected": {
+        "status": "compared",
+        "alerts": [
+          {
+            "file": "rules/api.yml",
+            "group": "canary",
+            "alert": "HighLatency",
+            "labels": {
+              "severity": "page"
+            },
+            "status": "retained",
+            "removedPassingNoAlert": ["quiet"],
+            "remainingPassingNoAlert": ["quiet-renamed"],
+            "retainedFailed": []
+          },
+          {
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "labels": {
+              "severity": "page"
+            },
+            "status": "lost",
+            "removedPassingNoAlert": ["fast-request"],
+            "remainingPassingNoAlert": [],
+            "retainedFailed": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "last-negative-failed",
+      "rules": [
+        {
+          "file": "rules/api.yml",
+          "group": "primary",
+          "alert": "HighLatency",
+          "labels": {
+            "severity": "page"
+          }
+        },
+        {
+          "file": "rules/worker.yml",
+          "group": "primary",
+          "alert": "HighLatency",
+          "labels": {
+            "severity": "page"
+          }
+        }
+      ],
+      "before": {
+        "status": "available",
+        "revision": "base",
+        "ruleFiles": ["rules/api.yml", "rules/worker.yml"],
+        "cases": [
+          {
+            "id": "api-idle",
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "no_alert"
+          },
+          {
+            "id": "worker-idle",
+            "file": "rules/worker.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "no_alert"
+          },
+          {
+            "id": "worker-fast",
+            "file": "rules/worker.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "no_alert"
+          }
+        ]
+      },
+      "after": {
+        "status": "available",
+        "revision": "head",
+        "ruleFiles": ["rules/api.yml", "rules/worker.yml"],
+        "cases": [
+          {
+            "id": "api-idle",
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "failed",
+            "expectation": "no_alert"
+          },
+          {
+            "id": "new-failure",
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "failed",
+            "expectation": "no_alert"
+          },
+          {
+            "id": "worker-idle",
+            "file": "rules/worker.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "failed",
+            "expectation": "no_alert"
+          },
+          {
+            "id": "worker-fast",
+            "file": "rules/worker.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "no_alert"
+          }
+        ]
+      },
+      "expected": {
+        "status": "compared",
+        "alerts": [
+          {
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "labels": {
+              "severity": "page"
+            },
+            "status": "lost",
+            "removedPassingNoAlert": ["api-idle"],
+            "remainingPassingNoAlert": [],
+            "retainedFailed": ["api-idle"]
+          },
+          {
+            "file": "rules/worker.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "labels": {
+              "severity": "page"
+            },
+            "status": "retained",
+            "removedPassingNoAlert": ["worker-idle"],
+            "remainingPassingNoAlert": ["worker-fast"],
+            "retainedFailed": ["worker-idle"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "one-of-two-removed",
+      "rules": [
+        {
+          "file": "rules/api.yml",
+          "group": "primary",
+          "alert": "HighErrors",
+          "labels": {
+            "severity": "page"
+          }
+        }
+      ],
+      "before": {
+        "status": "available",
+        "revision": "base",
+        "ruleFiles": ["rules/api.yml"],
+        "cases": [
+          {
+            "id": "zero-errors",
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighErrors",
+            "outcome": "passed",
+            "expectation": "no_alert"
+          },
+          {
+            "id": "below-threshold",
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighErrors",
+            "outcome": "passed",
+            "expectation": "no_alert"
+          }
+        ]
+      },
+      "after": {
+        "status": "available",
+        "revision": "head",
+        "ruleFiles": ["rules/api.yml"],
+        "cases": [
+          {
+            "id": "below-threshold",
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighErrors",
+            "outcome": "passed",
+            "expectation": "no_alert"
+          }
+        ]
+      },
+      "expected": {
+        "status": "compared",
+        "alerts": [
+          {
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighErrors",
+            "labels": {
+              "severity": "page"
+            },
+            "status": "retained",
+            "removedPassingNoAlert": ["zero-errors"],
+            "remainingPassingNoAlert": ["below-threshold"],
+            "retainedFailed": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "negative-restored",
+      "rules": [
+        {
+          "file": "rules/api.yml",
+          "group": "primary",
+          "alert": "HighLatency",
+          "labels": {
+            "severity": "page"
+          }
+        },
+        {
+          "file": "rules/api.yml",
+          "group": "canary",
+          "alert": "HighLatency",
+          "labels": {
+            "severity": "page"
+          }
+        }
+      ],
+      "before": {
+        "status": "available",
+        "revision": "base",
+        "ruleFiles": ["rules/api.yml"],
+        "cases": [
+          {
+            "id": "slow-request",
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "firing",
+            "expectedLabels": {
+              "severity": "page"
+            }
+          },
+          {
+            "id": "fast-request",
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "no_alert"
+          },
+          {
+            "id": "quiet",
+            "file": "rules/api.yml",
+            "group": "canary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "no_alert"
+          }
+        ]
+      },
+      "after": {
+        "status": "available",
+        "revision": "head",
+        "ruleFiles": ["rules/api.yml"],
+        "cases": [
+          {
+            "id": "slow-request",
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "firing",
+            "expectedLabels": {
+              "severity": "page"
+            }
+          },
+          {
+            "id": "quiet-renamed",
+            "file": "rules/api.yml",
+            "group": "canary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "no_alert"
+          },
+          {
+            "id": "fast-request",
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "no_alert"
+          }
+        ]
+      },
+      "expected": {
+        "status": "compared",
+        "alerts": [
+          {
+            "file": "rules/api.yml",
+            "group": "canary",
+            "alert": "HighLatency",
+            "labels": {
+              "severity": "page"
+            },
+            "status": "retained",
+            "removedPassingNoAlert": ["quiet"],
+            "remainingPassingNoAlert": ["quiet-renamed"],
+            "retainedFailed": []
+          },
+          {
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "labels": {
+              "severity": "page"
+            },
+            "status": "retained",
+            "removedPassingNoAlert": [],
+            "remainingPassingNoAlert": ["fast-request"],
+            "retainedFailed": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "head-unavailable",
+      "rules": [
+        {
+          "file": "rules/api.yml",
+          "group": "primary",
+          "alert": "HighLatency",
+          "labels": {
+            "severity": "page"
+          }
+        }
+      ],
+      "before": {
+        "status": "available",
+        "revision": "base",
+        "ruleFiles": ["rules/api.yml"],
+        "cases": [
+          {
+            "id": "fast-request",
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "no_alert"
+          }
+        ]
+      },
+      "after": {
+        "status": "unavailable"
+      },
+      "expected": {
+        "status": "compared",
+        "alerts": [
+          {
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "labels": {
+              "severity": "page"
+            },
+            "status": "unavailable",
+            "removedPassingNoAlert": [],
+            "remainingPassingNoAlert": [],
+            "retainedFailed": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "base-unavailable",
+      "rules": [
+        {
+          "file": "rules/api.yml",
+          "group": "primary",
+          "alert": "HighLatency",
+          "labels": {
+            "severity": "page"
+          }
+        }
+      ],
+      "before": {
+        "status": "unavailable"
+      },
+      "after": {
+        "status": "available",
+        "revision": "head",
+        "ruleFiles": ["rules/api.yml"],
+        "cases": [
+          {
+            "id": "slow-request",
+            "file": "rules/api.yml",
+            "group": "primary",
+            "alert": "HighLatency",
+            "outcome": "passed",
+            "expectation": "firing",
+            "expectedLabels": {
+              "severity": "page"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "status": "unavailable",
+        "alerts": []
+      }
+    }
+  ]
+}
