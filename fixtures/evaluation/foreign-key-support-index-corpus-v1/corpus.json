@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "foreignKeys": [
+    {
+      "schema": "sales",
+      "table": "orders",
+      "constraint": "store_fk",
+      "columns": ["tenant_id", "store_id"]
+    },
+    {
+      "schema": "sales",
+      "table": "orders",
+      "constraint": "customer_fk",
+      "columns": ["tenant_id", "customer_id"]
+    },
+    {
+      "schema": "archive",
+      "table": "orders",
+      "constraint": "store_fk",
+      "columns": ["tenant_id", "store_id"]
+    },
+    {
+      "schema": "archive",
+      "table": "orders",
+      "constraint": "customer_fk",
+      "columns": ["tenant_id", "customer_id"]
+    }
+  ],
+  "sources": [
+    { "path": "migrations/032_reindex.sql", "line": 17 },
+    { "path": "migrations/031_orders.sql", "line": 8 },
+    { "path": "migrations/032_reindex.sql", "line": 4 }
+  ],
+  "expectedSources": [
+    { "path": "migrations/031_orders.sql", "line": 8 },
+    { "path": "migrations/032_reindex.sql", "line": 4 },
+    { "path": "migrations/032_reindex.sql", "line": 17 }
+  ],
+  "layouts": {
+    "customer": [
+      ["tenant_id", "customer_id"],
+      ["customer_id", "tenant_id"],
+      ["tenant_id", "customer_id", "store_id"],
+      ["customer_id", "tenant_id", "store_id"]
+    ],
+    "store": [
+      ["tenant_id", "store_id"],
+      ["store_id", "tenant_id"],
+      ["tenant_id", "store_id", "customer_id"],
+      ["store_id", "tenant_id", "customer_id"]
+    ],
+    "neither": [
+      ["tenant_id"],
+      ["customer_id"],
+      ["store_id"],
+      ["customer_id", "store_id"],
+      ["store_id", "customer_id"],
+      ["customer_id", "store_id", "tenant_id"],
+      ["store_id", "customer_id", "tenant_id"]
+    ]
+  },
+  "transitions": {
+    "customer": {
+      "customer": {},
+      "store": { "customer_fk": ["lookup_idx"] },
+      "neither": { "customer_fk": ["lookup_idx"] }
+    },
+    "store": {
+      "customer": { "store_fk": ["lookup_idx"] },
+      "store": {},
+      "neither": { "store_fk": ["lookup_idx"] }
+    },
+    "neither": { "customer": {}, "store": {}, "neither": {} }
+  },
+  "baseline": [
+    { "name": "lookup_idx", "keyColumns": ["tenant_id", "customer_id", "store_id"] },
+    { "name": "store_idx", "keyColumns": ["store_id", "tenant_id"] },
+    {
+      "name": "customer_idx",
+      "keyColumns": ["customer_id", "tenant_id"],
+      "includedColumns": ["store_id"]
+    }
+  ],
+  "cases": [
+    {
+      "id": "drop-redundant-support",
+      "schema": "sales",
+      "after": [
+        { "name": "store_idx", "keyColumns": ["store_id", "tenant_id"] },
+        {
+          "name": "customer_idx",
+          "keyColumns": ["customer_id", "tenant_id"],
+          "includedColumns": ["store_id"]
+        }
+      ],
+      "losses": {}
+    },
+    {
+      "id": "rename-and-reorder-both",
+      "schema": "sales",
+      "after": [
+        { "name": "by_store", "keyColumns": ["tenant_id", "store_id", "created_at"] },
+        { "name": "by_customer", "keyColumns": ["customer_id", "tenant_id", "store_id"] }
+      ],
+      "losses": {}
+    },
+    {
+      "id": "lose-both-customer-indexes",
+      "schema": "sales",
+      "after": [
+        { "name": "store_idx", "keyColumns": ["store_id", "tenant_id"] },
+        { "name": "lookup_idx", "keyColumns": ["created_at", "tenant_id", "customer_id"] }
+      ],
+      "losses": { "customer_fk": ["customer_idx", "lookup_idx"] }
+    },
+    {
+      "id": "include-only-replacement",
+      "schema": "sales",
+      "after": [
+        {
+          "name": "by_date",
+          "keyColumns": ["created_at"],
+          "includedColumns": ["tenant_id", "store_id", "customer_id"]
+        }
+      ],
+      "losses": { "customer_fk": ["customer_idx", "lookup_idx"], "store_fk": ["store_idx"] }
+    },
+    {
+      "id": "archive-loses-store",
+      "schema": "archive",
+      "after": [
+        { "name": "lookup_idx", "keyColumns": ["tenant_id", "customer_id", "store_id"] },
+        { "name": "store_idx", "keyColumns": ["store_id"], "includedColumns": ["tenant_id"] }
+      ],
+      "losses": { "store_fk": ["store_idx"] }
+    }
+  ],
+  "unscored": [
+    {
+      "id": "partial",
+      "complete": true,
+      "after": [
+        { "name": "store_idx", "keyColumns": ["store_id", "tenant_id"] },
+        { "name": "active_idx", "keyColumns": ["tenant_id", "customer_id"], "partial": true }
+      ],
+      "expected": [
+        {
+          "code": "foreign-key-index-coverage-uncertain",
+          "foreignKey": {
+            "schema": "sales",
+            "table": "orders",
+            "constraint": "customer_fk",
+            "columns": ["tenant_id", "customer_id"]
+          },
+          "side": "after",
+          "reasons": ["partial-index"],
+          "indexes": ["active_idx"]
+        }
+      ]
+    },
+    {
+      "id": "expression",
+      "complete": true,
+      "after": [
+        { "name": "customer_idx", "keyColumns": ["customer_id", "tenant_id"] },
+        { "name": "derived_idx", "expressions": ["coalesce(store_id, 0)"] }
+      ],
+      "expected": [
+        {
+          "code": "foreign-key-index-coverage-uncertain",
+          "foreignKey": {
+            "schema": "sales",
+            "table": "orders",
+            "constraint": "store_fk",
+            "columns": ["tenant_id", "store_id"]
+          },
+          "side": "after",
+          "reasons": ["expression-index"],
+          "indexes": ["derived_idx"]
+        }
+      ]
+    },
+    {
+      "id": "unverified",
+      "complete": true,
+      "after": [
+        { "name": "customer_idx", "keyColumns": ["customer_id", "tenant_id"] },
+        { "name": "store_idx", "keyColumns": ["store_id", "tenant_id"], "verified": false }
+      ],
+      "expected": [
+        {
+          "code": "foreign-key-index-coverage-uncertain",
+          "foreignKey": {
+            "schema": "sales",
+            "table": "orders",
+            "constraint": "store_fk",
+            "columns": ["tenant_id", "store_id"]
+          },
+          "side": "after",
+          "reasons": ["unverified-index"],
+          "indexes": ["store_idx"]
+        }
+      ]
+    },
+    {
+      "id": "incomplete",
+      "complete": false,
+      "after": [],
+      "expected": [{ "code": "foreign-key-index-inventory-incomplete", "side": "after" }]
+    }
+  ]
+}
