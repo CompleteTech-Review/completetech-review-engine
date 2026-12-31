@@ -1,0 +1,289 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "render-resource-loss-corpus-v1",
+  "scope": "Synthetic paired Helm render inventories for offline resource identity loss comparison.",
+  "cases": [
+    {
+      "id": "one-namespaced-sibling-removed",
+      "description": "One of two namespaced resources with the same kind is removed.",
+      "before": {
+        "version": "2.1.0",
+        "complete": true,
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "resources": [
+              { "index": 0, "apiVersion": "v1", "kind": "Pod", "name": "api", "namespace": "demo" },
+              {
+                "index": 1,
+                "apiVersion": "v1",
+                "kind": "Pod",
+                "name": "worker",
+                "namespace": "demo"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "version": "2.1.0",
+        "complete": true,
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "resources": [
+              { "index": 0, "apiVersion": "v1", "kind": "Pod", "name": "api", "namespace": "demo" }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "apiVersion": "v1",
+          "kind": "Pod",
+          "name": "worker",
+          "namespace": "demo",
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "template-move-and-reordered-documents",
+      "description": "Both identities survive while moving templates and changing document order and indexes.",
+      "before": {
+        "version": "2.1.0",
+        "complete": true,
+        "templates": [
+          {
+            "path": "templates/old.yaml",
+            "resources": [
+              {
+                "index": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "demo"
+              },
+              {
+                "index": 1,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "api",
+                "namespace": "demo"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "version": "2.1.0",
+        "complete": true,
+        "templates": [
+          {
+            "path": "templates/new-service.yaml",
+            "resources": [
+              {
+                "index": 4,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "api",
+                "namespace": "demo"
+              }
+            ]
+          },
+          {
+            "path": "templates/new-deployment.yaml",
+            "resources": [
+              {
+                "index": 2,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "demo"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "chart-version-change-stable-context",
+      "description": "A chart version changes while a stable render context preserves one resource and removes another.",
+      "before": {
+        "version": "2.1.0",
+        "complete": true,
+        "templates": [
+          {
+            "path": "templates/config.yaml",
+            "resources": [
+              {
+                "index": 0,
+                "apiVersion": "v1",
+                "kind": "ConfigMap",
+                "name": "settings",
+                "namespace": "demo"
+              },
+              {
+                "index": 1,
+                "apiVersion": "v1",
+                "kind": "Secret",
+                "name": "legacy",
+                "namespace": "demo"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "version": "3.0.0",
+        "complete": true,
+        "templates": [
+          {
+            "path": "templates/config.yaml",
+            "resources": [
+              {
+                "index": 3,
+                "apiVersion": "v1",
+                "kind": "ConfigMap",
+                "name": "settings",
+                "namespace": "demo"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "apiVersion": "v1",
+          "kind": "Secret",
+          "name": "legacy",
+          "namespace": "demo",
+          "templatePath": "templates/config.yaml",
+          "documentIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "explicit-namespace-change",
+      "description": "The same name in a different explicit namespace is an absent identity.",
+      "before": {
+        "version": "2.1.0",
+        "complete": true,
+        "templates": [
+          {
+            "path": "templates/service.yaml",
+            "resources": [
+              {
+                "index": 0,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "api",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "version": "2.1.0",
+        "complete": true,
+        "templates": [
+          {
+            "path": "templates/service.yaml",
+            "resources": [
+              {
+                "index": 0,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "api",
+                "namespace": "green"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "apiVersion": "v1",
+          "kind": "Service",
+          "name": "api",
+          "namespace": "blue",
+          "templatePath": "templates/service.yaml",
+          "documentIndex": 0
+        }
+      ]
+    },
+    {
+      "id": "different-render-context",
+      "description": "Different render contexts make otherwise complete inventories incomparable.",
+      "context": "other-values",
+      "before": {
+        "version": "2.1.0",
+        "complete": true,
+        "templates": [
+          {
+            "path": "templates/service.yaml",
+            "resources": [
+              {
+                "index": 0,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "api",
+                "namespace": "demo"
+              }
+            ]
+          }
+        ]
+      },
+      "after": { "version": "2.1.0", "complete": true, "templates": [] },
+      "expectedDiagnostic": "incomparable-render-context"
+    },
+    {
+      "id": "unavailable-after-render",
+      "description": "An incomplete render produces no loss observations.",
+      "before": {
+        "version": "2.1.0",
+        "complete": true,
+        "templates": [
+          {
+            "path": "templates/service.yaml",
+            "resources": [
+              {
+                "index": 0,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "api",
+                "namespace": "demo"
+              }
+            ]
+          }
+        ]
+      },
+      "after": { "version": "2.1.0", "complete": false, "templates": [] },
+      "expectedDiagnostic": "render-unavailable"
+    }
+  ],
+  "invalidCases": [
+    {
+      "id": "duplicate-identity",
+      "description": "A render with duplicate full resource identities violates the comparison contract.",
+      "before": {
+        "version": "2.1.0",
+        "complete": true,
+        "templates": [
+          {
+            "path": "templates/duplicates.yaml",
+            "resources": [
+              { "index": 0, "apiVersion": "v1", "kind": "Pod", "name": "api", "namespace": "demo" },
+              { "index": 1, "apiVersion": "v1", "kind": "Pod", "name": "api", "namespace": "demo" }
+            ]
+          }
+        ]
+      },
+      "after": { "version": "2.1.0", "complete": true, "templates": [] },
+      "expectedError": "invalid normalized input"
+    }
+  ]
+}
