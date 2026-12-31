@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "cargo-workspace-impact-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic decoded Cargo workspace metadata; labels cover newly reachable retained callers, directness, and exact shortest witness chains.",
+  "cases": [
+    {
+      "id": "new-callers-tied-paths-external-and-cycle",
+      "description": "A new target reachability edge exposes retained callers through a tied diamond and a cycle, with an external dependency and an already reachable member as controls.",
+      "targetMemberId": "pkg-target",
+      "base": {
+        "packages": [
+          { "id": "pkg-target", "name": "target" },
+          { "id": "pkg-left", "name": "left" },
+          { "id": "pkg-right", "name": "right" },
+          { "id": "pkg-caller", "name": "tiedCaller" },
+          { "id": "pkg-cycle-a", "name": "cycleA" },
+          { "id": "pkg-cycle-b", "name": "cycleB" },
+          { "id": "pkg-existing", "name": "existingCaller" },
+          { "id": "pkg-fresh", "name": "freshCaller" },
+          { "id": "pkg-external-user", "name": "externalUser" },
+          { "id": "registry-logging", "name": "logging" }
+        ],
+        "workspace_members": [
+          "pkg-target",
+          "pkg-left",
+          "pkg-right",
+          "pkg-caller",
+          "pkg-cycle-a",
+          "pkg-cycle-b",
+          "pkg-existing",
+          "pkg-fresh",
+          "pkg-external-user"
+        ],
+        "resolve": {
+          "nodes": [
+            { "id": "pkg-target", "deps": [] },
+            { "id": "pkg-left", "deps": [] },
+            { "id": "pkg-right", "deps": [] },
+            { "id": "pkg-caller", "deps": [{ "pkg": "pkg-right" }, { "pkg": "pkg-left" }] },
+            { "id": "pkg-cycle-a", "deps": [{ "pkg": "pkg-cycle-b" }] },
+            { "id": "pkg-cycle-b", "deps": [{ "pkg": "pkg-cycle-a" }] },
+            { "id": "pkg-existing", "deps": [{ "pkg": "pkg-target" }] },
+            { "id": "pkg-fresh", "deps": [] },
+            { "id": "pkg-external-user", "deps": [{ "pkg": "registry-logging" }] },
+            { "id": "registry-logging", "deps": [] }
+          ]
+        }
+      },
+      "head": {
+        "packages": [
+          { "id": "pkg-target", "name": "target" },
+          { "id": "pkg-left", "name": "left" },
+          { "id": "pkg-right", "name": "right" },
+          { "id": "pkg-caller", "name": "tiedCaller" },
+          { "id": "pkg-cycle-a", "name": "cycleA" },
+          { "id": "pkg-cycle-b", "name": "cycleB" },
+          { "id": "pkg-existing", "name": "existingCaller" },
+          { "id": "pkg-fresh", "name": "freshCaller" },
+          { "id": "pkg-external-user", "name": "externalUser" },
+          { "id": "registry-logging", "name": "logging" }
+        ],
+        "workspace_members": [
+          "pkg-target",
+          "pkg-left",
+          "pkg-right",
+          "pkg-caller",
+          "pkg-cycle-a",
+          "pkg-cycle-b",
+          "pkg-existing",
+          "pkg-fresh",
+          "pkg-external-user"
+        ],
+        "resolve": {
+          "nodes": [
+            { "id": "pkg-target", "deps": [] },
+            { "id": "pkg-left", "deps": [{ "pkg": "pkg-target" }] },
+            { "id": "pkg-right", "deps": [{ "pkg": "pkg-target" }] },
+            { "id": "pkg-caller", "deps": [{ "pkg": "pkg-right" }, { "pkg": "pkg-left" }] },
+            { "id": "pkg-cycle-a", "deps": [{ "pkg": "pkg-cycle-b" }] },
+            { "id": "pkg-cycle-b", "deps": [{ "pkg": "pkg-cycle-a" }, { "pkg": "pkg-target" }] },
+            { "id": "pkg-existing", "deps": [{ "pkg": "pkg-target" }] },
+            { "id": "pkg-fresh", "deps": [{ "pkg": "pkg-target" }] },
+            { "id": "pkg-external-user", "deps": [{ "pkg": "registry-logging" }] },
+            { "id": "registry-logging", "deps": [] }
+          ]
+        }
+      },
+      "labels": [
+        { "module": "cycleA", "kind": "indirect", "chain": ["cycleA", "cycleB", "target"] },
+        { "module": "cycleB", "kind": "direct", "chain": ["cycleB", "target"] },
+        { "module": "freshCaller", "kind": "direct", "chain": ["freshCaller", "target"] },
+        { "module": "left", "kind": "direct", "chain": ["left", "target"] },
+        { "module": "right", "kind": "direct", "chain": ["right", "target"] },
+        { "module": "tiedCaller", "kind": "indirect", "chain": ["tiedCaller", "left", "target"] }
+      ],
+      "revisions": {
+        "corrected": [
+          { "module": "cycleA", "kind": "indirect", "chain": ["cycleA", "cycleB", "target"] },
+          { "module": "cycleB", "kind": "direct", "chain": ["cycleB", "target"] },
+          { "module": "freshCaller", "kind": "direct", "chain": ["freshCaller", "target"] },
+          { "module": "left", "kind": "direct", "chain": ["left", "target"] },
+          { "module": "right", "kind": "direct", "chain": ["right", "target"] },
+          { "module": "tiedCaller", "kind": "indirect", "chain": ["tiedCaller", "left", "target"] }
+        ],
+        "deliberatelyWrong": [
+          { "module": "cycleA", "kind": "indirect", "chain": ["cycleA", "cycleB", "target"] },
+          { "module": "cycleB", "kind": "direct", "chain": ["cycleB", "target"] },
+          { "module": "freshCaller", "kind": "direct", "chain": ["freshCaller", "target"] },
+          { "module": "left", "kind": "direct", "chain": ["left", "target"] },
+          { "module": "right", "kind": "direct", "chain": ["right", "target"] },
+          { "module": "tiedCaller", "kind": "indirect", "chain": ["tiedCaller", "right", "target"] }
+        ]
+      }
+    },
+    {
+      "id": "retained-package-label-changed",
+      "description": "A retained package ID receives a changed module label, so the comparison is incomplete and has no impact conclusions.",
+      "targetMemberId": "pkg-target",
+      "base": {
+        "packages": [
+          { "id": "pkg-target", "name": "target" },
+          { "id": "pkg-caller", "name": "caller" }
+        ],
+        "workspace_members": ["pkg-target", "pkg-caller"],
+        "resolve": {
+          "nodes": [
+            { "id": "pkg-target", "deps": [] },
+            { "id": "pkg-caller", "deps": [] }
+          ]
+        }
+      },
+      "head": {
+        "packages": [
+          { "id": "pkg-target", "name": "target" },
+          { "id": "pkg-caller", "name": "renamedCaller" }
+        ],
+        "workspace_members": ["pkg-target", "pkg-caller"],
+        "resolve": {
+          "nodes": [
+            { "id": "pkg-target", "deps": [] },
+            { "id": "pkg-caller", "deps": [{ "pkg": "pkg-target" }] }
+          ]
+        }
+      },
+      "labels": [],
+      "unavailable": "module_identity_changed prevents impact conclusions"
+    }
+  ]
+}
