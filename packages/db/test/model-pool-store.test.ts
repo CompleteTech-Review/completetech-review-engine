@@ -55,6 +55,7 @@ describe.skipIf(!enabled)('pool and tier metadata in PostgreSQL', () => {
       await fixture.admin.query(
         `GRANT SELECT,INSERT,UPDATE,DELETE ON "${schema}"."${table}" TO "${role}"`,
       );
+    await fixture.admin.query(`GRANT SELECT,INSERT ON "${schema}".audit_events TO "${role}"`);
     await fixture.admin.query(
       `GRANT SELECT ON "${schema}".provider_activation_reviews TO "${role}"`,
     );
@@ -250,6 +251,83 @@ describe.skipIf(!enabled)('pool and tier metadata in PostgreSQL', () => {
         ).rows,
       ).toEqual([]);
     }
+  });
+  it('registers a tier mapping and its derived audit event atomically', async () => {
+    const { listTenantAuditEvents } = await import('../src/change-audit.js');
+    const store = createModelPoolStore(db);
+    const mapping = {
+      id: randomUUID(),
+      version: 2,
+      tierKey: 'audited-tier',
+      poolId,
+      poolVersion: 1,
+    };
+    const audit = {
+      eventId: randomUUID(),
+      actor: { type: 'system' as const, id: 'registration-worker' },
+    };
+    await expect(
+      Promise.all([
+        store.registerTierMappingAudited(a, mapping, audit),
+        store.registerTierMappingAudited(a, mapping, audit),
+      ]),
+    ).resolves.toEqual([mapping, mapping]);
+    const page = await listTenantAuditEvents(db, a, { action: 'model.registered' });
+    expect(page.events.filter((entry) => entry.id === audit.eventId)).toMatchObject([
+      {
+        tenantId: a,
+        actor: { type: 'system', id: 'registration-worker' },
+        action: 'model.registered',
+        scope: 'tenant',
+        resource: { type: 'tier_mapping', id: mapping.id },
+        details: {
+          tier_key: 'audited-tier',
+          tier_mapping_version: 2,
+          pool_id: poolId,
+          pool_version: 1,
+        },
+      },
+    ]);
+    expect(
+      (await listTenantAuditEvents(db, b)).events.some((entry) => entry.id === audit.eventId),
+    ).toBe(false);
+
+    const collision = randomUUID();
+    await db.transaction(a, (q) =>
+      q.query(
+        `INSERT INTO audit_events (id,tenant_id,actor_type,actor_id,action,scope,details) VALUES ($1,$2,'system','other','model.updated','tenant','{}'::jsonb)`,
+        [collision, a],
+      ),
+    );
+    const rolledBack = {
+      id: randomUUID(),
+      version: 1,
+      tierKey: 'rollback',
+      poolId,
+      poolVersion: 1,
+    };
+    await expect(
+      store.registerTierMappingAudited(a, rolledBack, { ...audit, eventId: collision }),
+    ).rejects.toMatchObject({ reason: 'unavailable' });
+    expect(await store.getTierMapping(a, rolledBack)).toBeNull();
+
+    const existing = { id: randomUUID(), version: 1, tierKey: 'existing', poolId, poolVersion: 1 };
+    await store.registerTierMapping(a, existing);
+    await expect(
+      store.registerTierMappingAudited(
+        a,
+        { ...existing, tierKey: 'conflict' },
+        {
+          eventId: randomUUID(),
+          actor: audit.actor,
+        },
+      ),
+    ).rejects.toMatchObject({ reason: 'conflict' });
+    expect(
+      (await listTenantAuditEvents(db, a)).events.filter(
+        (entry) => entry.resource.id === existing.id,
+      ),
+    ).toHaveLength(0);
   });
   it('retains exact pool references across opaque mapping versions', async () => {
     const { createModelPoolStore: createStore } = await import('../src/index.js');

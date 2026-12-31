@@ -1,0 +1,5 @@
+# Audited tier mapping registration
+
+`createModelPoolStore(db).registerTierMappingAudited(tenantId, mapping, audit)` records a trusted actor and caller generated event UUID together with an immutable tier mapping in one checked tenant transaction. The store derives `model.registered`, the `tier_mapping` resource, and scalar details containing the exact tier key, mapping version, pool ID, and pool version from the captured mapping value. `audit` accepts an actor (`user`, `github_app`, or `system`), `eventId`, and optional request ID; actor attribution must come from verified server authorization.
+
+An equal retry with the same mapping and event payload succeeds. A mapping definition conflict or audit event ID collision rejects the operation and rolls back any mapping inserted by that attempt. Database errors return the store's sanitized `unavailable` error. The existing `registerTierMapping` remains metadata only, and `writeChangeAudit` retains its standalone API. This operation does not activate a tier or choose inheritance, approval rules, or database grants.
