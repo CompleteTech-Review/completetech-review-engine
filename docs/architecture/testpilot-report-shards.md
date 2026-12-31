@@ -20,8 +20,18 @@ Identifiers (`testId`, `executionId`, `shardId`) must match `/^[A-Za-z0-9][A-Za-
 - For each test and changed file reported by at least one received shard, `covered` is the union of covered ranges across those shards. `uncovered` retains lines explicitly reported with zero hits in at least one shard and never covered in any shard. `notInstrumented` retains changed lines that were neither covered nor uncovered in any reporting shard. Files absent from all received shards for a test have `reported: false`.
 - Output ordering is deterministic across reordered `changedFiles`, `expected`, and `shards`. Overlapping covered lines across multiple tests are counted once in `summary.coveredLines`.
 
+## Exclusive shard ranges
+
+`analyzeTestpilotShardExclusiveRanges` is a separate internal entry point that preserves the full `composeTestpilotReportShards` output under `lineMap` while computing which changed line ranges are covered exclusively by a single received shard within each test execution.
+
+- It retains the normalized per-shard interval view from `normalizeCoverage` without re-parsing reports and sweeps sorted interval boundaries (`start` and `end + 1`) per test and changed file.
+- Exclusivity is scoped to a single `(testId, executionId)` inventory, so identical shard names under different tests never collide.
+- Identical duplicate deliveries are deduplicated before exclusivity calculation; conflicting duplicates, binding mismatches, and execution provenance mismatches are rejected.
+- When a test is missing any expected shard, its `exclusivityStatus` is `'uncertain_missing_shards'` and definitive `exclusiveCovered` ranges are suppressed (`files: []`) for that test while complete sibling tests still report their exclusive ranges.
+- It never infers a passing test or recommends dropping shards.
+
 ## Bounds and limits
 
-Inputs are bounded to 64 expected shards, 64 received shard entries, 16 MiB total received bytes (before deduplication), 1,000,000 changed-line/shard combinations, 100,000 changed-file/shard combinations, and 100,000 output range associations, in addition to `normalizeCoverage` limits. Sparse arrays are rejected, and getter-backed inputs are snapshotted once.
+Inputs are bounded to 64 expected shards, 64 received shard entries, 16 MiB total received bytes (before deduplication), 1,000,000 changed-line/shard combinations, 100,000 changed-file/shard combinations, and 100,000 output range associations (plus 100,000 retained per-shard covered intervals and 100,000 exclusive range associations in `analyzeTestpilotShardExclusiveRanges`), in addition to `normalizeCoverage` limits. Sparse arrays are rejected, and getter-backed inputs are snapshotted once.
 
 This module is internal and not exported from `@ctr/evidence` or wired into the TestPilot pack or runtime. It does not authenticate caller-supplied provenance, verify Git objects, run tests in a sandbox, or read live GitHub check runs.
