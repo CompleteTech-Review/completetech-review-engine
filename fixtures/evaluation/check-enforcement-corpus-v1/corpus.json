@@ -1,0 +1,387 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "retained-check-stops-enforcing-new-writes",
+      "description": "A retained balance CHECK changes enforcement for new writes while its existing-row validation remains true.",
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "accounts",
+            "name": "balance_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "enforcement": "enabled",
+            "validated": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "accounts",
+            "name": "balance_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "enforcement": "disabled",
+            "validated": true
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/101_account_checks.sql",
+          "line": 18
+        }
+      ],
+      "labels": {
+        "affected": [
+          {
+            "schema": "app",
+            "table": "accounts",
+            "name": "balance_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "before": "enabled",
+            "after": "disabled",
+            "sources": [
+              {
+                "path": "migrations/101_account_checks.sql",
+                "line": 18
+              }
+            ]
+          }
+        ],
+        "unavailable": false,
+        "sourceAttribution": [
+          {
+            "path": "migrations/101_account_checks.sql",
+            "line": 18
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema-and-table-name-collisions",
+      "description": "Same table and constraint names exist in another schema; only the app.accounts constraint loses enforcement.",
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "accounts",
+            "name": "balance_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "enforcement": "enabled",
+            "validated": true
+          },
+          {
+            "schema": "archive",
+            "table": "accounts",
+            "name": "balance_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "enforcement": "enabled",
+            "validated": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "accounts",
+            "name": "balance_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "enforcement": "disabled",
+            "validated": true
+          },
+          {
+            "schema": "archive",
+            "table": "accounts",
+            "name": "balance_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "enforcement": "enabled",
+            "validated": true
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/103_archive_checks.sql",
+          "line": 24
+        }
+      ],
+      "labels": {
+        "affected": [
+          {
+            "schema": "app",
+            "table": "accounts",
+            "name": "balance_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "before": "enabled",
+            "after": "disabled",
+            "sources": [
+              {
+                "path": "migrations/103_archive_checks.sql",
+                "line": 24
+              }
+            ]
+          }
+        ],
+        "unavailable": false,
+        "sourceAttribution": [
+          {
+            "path": "migrations/103_archive_checks.sql",
+            "line": 24
+          }
+        ]
+      }
+    },
+    {
+      "id": "changed-expression-identity",
+      "description": "Enforcement is disabled but the expression identity also changes, so no retained same-expression loss is labeled.",
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "ledger",
+            "name": "amount_ck",
+            "expressionIdentity": "expr-v1:positive",
+            "enforcement": "enabled",
+            "validated": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "ledger",
+            "name": "amount_ck",
+            "expressionIdentity": "expr-v2:nonnegative",
+            "enforcement": "disabled",
+            "validated": true
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/104_expression_rewrite.sql",
+          "line": 13
+        }
+      ],
+      "labels": {
+        "affected": [],
+        "unavailable": false,
+        "sourceAttribution": [
+          {
+            "path": "migrations/104_expression_rewrite.sql",
+            "line": 13
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-enforcement-information",
+      "description": "The after inventory omits enforcement information, so the transition is unavailable.",
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "total_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "enforcement": "enabled",
+            "validated": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "orders",
+            "name": "total_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "validated": true
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/105_missing_metadata.sql",
+          "line": 8
+        }
+      ],
+      "labels": {
+        "affected": [],
+        "unavailable": true,
+        "sourceAttribution": [
+          {
+            "path": "migrations/105_missing_metadata.sql",
+            "line": 8
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-inventory",
+      "description": "A visible disabled constraint is not counted because the before inventory is incomplete.",
+      "before": {
+        "complete": false,
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "events",
+            "name": "occurred_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "enforcement": "enabled",
+            "validated": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "events",
+            "name": "occurred_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "enforcement": "disabled",
+            "validated": true
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/106_partial_scan.sql",
+          "line": 31
+        }
+      ],
+      "labels": {
+        "affected": [],
+        "unavailable": true,
+        "sourceAttribution": [
+          {
+            "path": "migrations/106_partial_scan.sql",
+            "line": 31
+          }
+        ]
+      }
+    },
+    {
+      "id": "validation-only-change-preserves-enforcement",
+      "description": "Existing-row validation changes to false while enforcement for new writes remains enabled.",
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "subscriptions",
+            "name": "period_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "enforcement": "enabled",
+            "validated": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "subscriptions",
+            "name": "period_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "enforcement": "enabled",
+            "validated": false
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/107_validation_only.sql",
+          "line": 42
+        }
+      ],
+      "labels": {
+        "affected": [],
+        "unavailable": false,
+        "sourceAttribution": [
+          {
+            "path": "migrations/107_validation_only.sql",
+            "line": 42
+          }
+        ]
+      }
+    },
+    {
+      "id": "validation-change-paired-with-enforcement-loss",
+      "description": "Validation status changes alongside an enforcement loss; the observation identifies only the enforcement transition.",
+      "before": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "invoices",
+            "name": "due_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "enforcement": "enabled",
+            "validated": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "constraints": [
+          {
+            "schema": "app",
+            "table": "invoices",
+            "name": "due_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "enforcement": "disabled",
+            "validated": false
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/108_invoice_checks.sql",
+          "line": 17
+        }
+      ],
+      "labels": {
+        "affected": [
+          {
+            "schema": "app",
+            "table": "invoices",
+            "name": "due_ck",
+            "expressionIdentity": "expr-v1:positive-balance",
+            "before": "enabled",
+            "after": "disabled",
+            "sources": [
+              {
+                "path": "migrations/108_invoice_checks.sql",
+                "line": 17
+              }
+            ]
+          }
+        ],
+        "unavailable": false,
+        "sourceAttribution": [
+          {
+            "path": "migrations/108_invoice_checks.sql",
+            "line": 17
+          }
+        ]
+      }
+    }
+  ]
+}
