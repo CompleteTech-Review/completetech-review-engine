@@ -1,0 +1,184 @@
+[
+  {
+    "id": "seeded-defects",
+    "headSha": "1111111111111111111111111111111111111111",
+    "changes": [
+      {
+        "file": "deploy/team-a/api-hpa.yaml",
+        "line": 12,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "api" },
+          "spec": {
+            "metrics": [
+              {
+                "type": "Resource",
+                "resource": {
+                  "name": "cpu",
+                  "target": { "type": "Utilization", "averageUtilization": 0 }
+                }
+              },
+              {
+                "type": "Resource",
+                "resource": { "name": "memory", "target": { "type": "Utilization" } }
+              },
+              {
+                "type": "Resource",
+                "resource": {
+                  "name": "memory",
+                  "target": { "type": "AverageValue", "averageValue": "256mb" }
+                }
+              },
+              {
+                "type": "Resource",
+                "resource": {
+                  "name": "cpu",
+                  "target": {
+                    "type": "Utilization",
+                    "averageUtilization": 80,
+                    "averageValue": "500m"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "file": "deploy/team-b/api-hpa.yaml",
+        "line": 12,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "api" },
+          "spec": {
+            "metrics": [
+              {
+                "type": "Resource",
+                "resource": {
+                  "name": "cpu",
+                  "target": { "type": "AverageValue", "averageValue": "500m" }
+                }
+              },
+              {
+                "type": "Resource",
+                "resource": { "name": "memory", "target": { "type": "AverageValue" } }
+              },
+              {
+                "type": "Resource",
+                "resource": { "name": "memory", "target": { "type": "Value", "value": "256Mi" } }
+              },
+              {
+                "type": "Resource",
+                "resource": { "target": { "type": "Utilization", "averageUtilization": 60 } }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "labels": [
+      {
+        "file": "deploy/team-a/api-hpa.yaml",
+        "metricIndex": 0,
+        "resourceName": "cpu",
+        "reason": "invalid-average-utilization"
+      },
+      {
+        "file": "deploy/team-a/api-hpa.yaml",
+        "metricIndex": 1,
+        "resourceName": "memory",
+        "reason": "missing-average-utilization"
+      },
+      {
+        "file": "deploy/team-a/api-hpa.yaml",
+        "metricIndex": 3,
+        "resourceName": "cpu",
+        "reason": "inconsistent-target-fields"
+      },
+      {
+        "file": "deploy/team-b/api-hpa.yaml",
+        "metricIndex": 1,
+        "resourceName": "memory",
+        "reason": "missing-target-value"
+      },
+      { "file": "deploy/team-b/api-hpa.yaml", "metricIndex": 3, "reason": "missing-resource-name" }
+    ]
+  },
+  {
+    "id": "corrected-revision",
+    "headSha": "2222222222222222222222222222222222222222",
+    "changes": [
+      {
+        "file": "deploy/team-a/api-hpa.yaml",
+        "line": 12,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "api" },
+          "spec": {
+            "metrics": [
+              {
+                "type": "Resource",
+                "resource": {
+                  "name": "cpu",
+                  "target": { "type": "Utilization", "averageUtilization": 80 }
+                }
+              },
+              {
+                "type": "Resource",
+                "resource": {
+                  "name": "memory",
+                  "target": { "type": "Utilization", "averageUtilization": 70 }
+                }
+              },
+              {
+                "type": "Resource",
+                "resource": {
+                  "name": "memory",
+                  "target": { "type": "AverageValue", "averageValue": "256Mi" }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "labels": []
+  },
+  {
+    "id": "independent-clean-revision",
+    "headSha": "3333333333333333333333333333333333333333",
+    "changes": [
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "line": 20,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "name": "worker" },
+          "spec": {
+            "metrics": [
+              {
+                "type": "Resource",
+                "resource": {
+                  "name": "cpu",
+                  "target": { "type": "AverageValue", "averageValue": "750m" }
+                }
+              },
+              {
+                "type": "Resource",
+                "resource": {
+                  "name": "memory",
+                  "target": { "type": "Utilization", "averageUtilization": 65 }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "labels": []
+  }
+]
