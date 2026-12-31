@@ -1,0 +1,7 @@
+# Scoped merge check handoff
+
+`createScopedMergeCheckHandoff` is an offline bridge from complete scoped specialist execution to the existing aggregate check lifecycle. Before constructing the lifecycle or calling its writer, it validates exact expected agent coverage, unique receipts bound to the same merge-group head, no unfinished work, a fresh caller-supplied decision bound to the run and head, and the existing composed check schema. The decision may be at most five minutes old and cannot be future dated. The completed aggregate is supplied independently by a trusted composer; specialist receipts never determine its conclusion, and the prior PR check is never copied.
+
+The caller must establish the provenance and completeness of the scoped plan and receipts, independently compose the aggregate using all current policy and review inputs, authenticate the run and merge-group association, and provide a fresh decision for that exact run and group head. Matching fields do not authenticate those inputs. The writer must already be bound to the authorized repository. Cancellation or any ambiguous writer result propagates; callers must reconcile uncertainty before any later attempt. This helper performs no automatic retry and has no durable recovery.
+
+The aggregate lifecycle preserves the run dashboard identity (`run:<runId>` and the dashboard URL) through queued, in-progress and completed transitions. This handoff does not change the reuse path, dispatch models, publish live GitHub events or provide durable publication recovery.
