@@ -113,6 +113,10 @@ function assertValidOptions(options: AcceptanceDropOptions): void {
   }
 }
 
+function snapshotRecord(input: unknown): unknown {
+  return input !== null && typeof input === 'object' ? { ...input } : input;
+}
+
 /**
  * Connect `scoreFeedbackPrecisionSeries` to `acceptanceDrop` for two observation
  * boundaries inside one caller-authorized tenant. Groups are keyed by the full
@@ -128,39 +132,73 @@ export function detectFeedbackAcceptanceDrops(request: FeedbackAlertRequest): Fe
   if (request === null || typeof request !== 'object') {
     throw new FeedbackAlertError('request');
   }
-  const { tenantId, findings, signals, runs, boundaries, options } = request;
+  const tenantId = request.tenantId;
+  const findings = request.findings;
+  const signals = request.signals;
+  const runs = request.runs;
+  const inputBoundaries = request.boundaries;
+  const inputOptions = request.options;
   assertValidTenantId(tenantId);
-  assertValidOptions(options);
-  if (!Array.isArray(boundaries) || boundaries.length !== 2) {
+  if (!Array.isArray(inputBoundaries) || inputBoundaries.length !== 2) {
     throw new FeedbackAlertError('boundaries');
   }
   if (!Array.isArray(findings) || !Array.isArray(signals) || !Array.isArray(runs)) {
     throw new FeedbackAlertError('request');
   }
+  const boundaries: [string, string] = [inputBoundaries[0]!, inputBoundaries[1]!];
+  const options: AcceptanceDropOptions = {
+    tolerance: inputOptions?.tolerance,
+    minimumDecisions: inputOptions?.minimumDecisions,
+  };
+  assertValidOptions(options);
 
   // Enforce tenant boundary before passing any record into the scorer.
   const cleanFindings: FeedbackSeriesFinding[] = findings.map((finding) => {
-    if (finding === null || typeof finding !== 'object' || finding.tenantId !== tenantId) {
+    if (finding === null || typeof finding !== 'object') {
       throw new FeedbackAlertError('tenant_mismatch');
     }
+    const findingTenantId = finding.tenantId;
+    if (findingTenantId !== tenantId) throw new FeedbackAlertError('tenant_mismatch');
+    const findingId = finding.findingId;
+    const reviewRunId = finding.reviewRunId;
+    const agentId = finding.agentId;
+    const inputProvenance = finding.modelProvenance;
+    const modelProvenance =
+      inputProvenance === null || inputProvenance === undefined
+        ? inputProvenance
+        : {
+            reviewRunId: inputProvenance.reviewRunId,
+            provider: inputProvenance.provider,
+            model: inputProvenance.model,
+            modelRevision: inputProvenance.modelRevision,
+          };
     return {
-      findingId: finding.findingId,
-      reviewRunId: finding.reviewRunId,
-      agentId: finding.agentId,
-      modelProvenance: finding.modelProvenance,
+      findingId,
+      reviewRunId,
+      agentId,
+      modelProvenance,
     };
   });
   const cleanRuns: FeedbackRunMetadata[] = runs.map((run) => {
-    if (run === null || typeof run !== 'object' || run.tenantId !== tenantId) {
+    if (run === null || typeof run !== 'object') {
       throw new FeedbackAlertError('tenant_mismatch');
     }
+    const runTenantId = run.tenantId;
+    if (runTenantId !== tenantId) throw new FeedbackAlertError('tenant_mismatch');
+    const reviewRunId = run.reviewRunId;
+    const preset = run.preset;
     return {
-      reviewRunId: run.reviewRunId,
-      preset: run.preset,
+      reviewRunId,
+      preset,
     };
   });
+  const cleanSignals = signals.map((input) => {
+    const parsed = CapturedFeedbackSignalSchema.safeParse(snapshotRecord(input));
+    if (!parsed.success) throw new FeedbackAlertError('signal');
+    return parsed.data;
+  });
 
-  const series = scoreFeedbackPrecisionSeries(cleanFindings, signals, cleanRuns, boundaries);
+  const series = scoreFeedbackPrecisionSeries(cleanFindings, cleanSignals, cleanRuns, boundaries);
   const [firstAt, secondAt] = boundaries.map(parseInstant).sort(compareInstants) as [
     Instant,
     Instant,
@@ -205,8 +243,7 @@ export function detectFeedbackAcceptanceDrops(request: FeedbackAlertRequest): Fe
   }
 
   const signalsByFinding = new Map<string, { signal: CapturedFeedbackSignal; at: Instant }[]>();
-  for (const input of signals) {
-    const parsed = CapturedFeedbackSignalSchema.parse(input);
+  for (const parsed of cleanSignals) {
     let list = signalsByFinding.get(parsed.findingId);
     if (list === undefined) {
       list = [];
