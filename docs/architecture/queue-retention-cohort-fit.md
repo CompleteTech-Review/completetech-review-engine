@@ -1,0 +1,7 @@
+# Offline queue retention cohort fit
+
+`reviewQueueRetentionCohortFit` compares one caller-normalized queue snapshot with a caller-supplied net drain lower bound. The snapshot explicitly asserts FIFO order, carries the queue identity and revision, retention duration, total message count, and age/count cohorts ordered oldest to youngest. The capacity record must match queue identity and revision and provide either a positive integer messages-per-second lower bound or an explicit missing state. Cohort arrays are bounded to 1,000 entries; ages, counts and totals are nonnegative safe integers, and cohort counts must add up to the stated total.
+
+Equal known ages are grouped. At each known age boundary, the helper checks cumulative completion time, `ceil(cumulativeMessages × 1000 / netDrainMessagesPerSecond)`, against `max(retentionMilliseconds - ageMilliseconds, 0)`. It uses exact `bigint` arithmetic and emits durations as decimal strings. The first projected shortfall age is reported. A known age beyond retention is reported as already expired. Unknown age buckets are accepted only with a partial age inventory and remain visible as incomplete evidence; a missing rate is likewise preserved as unknown capacity.
+
+This is an offline comparison of caller-supplied assumptions. It performs no broker calls, polling or workload estimation, and establishes no delivery guarantee or observed message loss. Results remain `model_inferred` evidence. Focused behavior is covered by `packages/evidence/test/queue-retention-cohort-fit.test.ts`.
