@@ -139,6 +139,17 @@ export interface PlannerInterviewRegistration {
   readonly bodyHash: string;
   readonly questions: readonly PlannerInterviewQuestionInput[];
   readonly engagements: readonly { readonly specialistId: string; readonly reason: string }[];
+  /** Trusted steering decisions for specialists joining after an accepted earlier answer. */
+  readonly steeredEngagements?: readonly {
+    readonly specialistId: string;
+    readonly reason: string;
+    readonly steeringRule: string;
+    readonly answer: {
+      readonly roundNumber: number;
+      readonly question: number;
+      readonly optionKey: string;
+    };
+  }[];
   readonly liveAppId: number;
   readonly liveActorId: number;
   readonly liveCommentHash: string;
@@ -911,12 +922,37 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
           x.engagements.length <= 100 &&
           Array.isArray(x.questions) &&
           x.questions.length > 0 &&
-          x.questions.length <= 3,
+          x.questions.length <= 3 &&
+          (x.steeredEngagements === undefined ||
+            (Array.isArray(x.steeredEngagements) && x.steeredEngagements.length <= 100)),
       );
       requireInput(
         x.engagements.every(
           (e) => object(e) !== null && bounded(e.specialistId, 200) && bounded(e.reason, 4000),
         ) && new Set(x.engagements.map((e) => e.specialistId)).size === x.engagements.length,
+      );
+      const steeredEngagements = x.steeredEngagements ?? [];
+      requireInput(
+        steeredEngagements.every(
+          (e) =>
+            object(e) !== null &&
+            bounded(e.specialistId, 200) &&
+            bounded(e.reason, 4000) &&
+            bounded(e.steeringRule, 4000) &&
+            object(e.answer) !== null &&
+            Number.isInteger(e.answer.roundNumber) &&
+            e.answer.roundNumber >= 1 &&
+            e.answer.roundNumber < x.roundNumber &&
+            Number.isInteger(e.answer.question) &&
+            e.answer.question >= 1 &&
+            e.answer.question <= 999 &&
+            typeof e.answer.optionKey === 'string' &&
+            /^[A-Z]$/u.test(e.answer.optionKey),
+        ) &&
+          new Set(steeredEngagements.map((e) => e.specialistId)).size ===
+            steeredEngagements.length &&
+          new Set([...x.engagements, ...steeredEngagements].map((e) => e.specialistId)).size ===
+            x.engagements.length + steeredEngagements.length,
       );
       requireInput(
         x.questions.every(
@@ -928,7 +964,9 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
             Number.isInteger(v.position) &&
             v.position >= 1 &&
             v.position <= 3 &&
-            x.engagements.some((e) => e.specialistId === v.specialistId) &&
+            [...x.engagements, ...steeredEngagements].some(
+              (e) => e.specialistId === v.specialistId,
+            ) &&
             bounded(v.prompt, 4000) &&
             Array.isArray(v.options) &&
             v.options.length >= 2 &&
@@ -996,12 +1034,16 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
             ).rows
               .map((e) => ({ specialistId: String(e.specialist_id), reason: e.reason }))
               .sort((a, b) => a.specialistId.localeCompare(b.specialistId));
+            const desiredEngagements = [...x.engagements, ...steeredEngagements]
+              .map((e) => ({ specialistId: e.specialistId, reason: e.reason }))
+              .sort((a, b) => a.specialistId.localeCompare(b.specialistId));
             if (
-              !isDeepStrictEqual(
-                engagements,
-                x.engagements
-                  .map((e) => ({ specialistId: e.specialistId, reason: e.reason }))
-                  .sort((a, b) => a.specialistId.localeCompare(b.specialistId)),
+              engagements.some(
+                (e) =>
+                  !isDeepStrictEqual(
+                    desiredEngagements.find((wanted) => wanted.specialistId === e.specialistId),
+                    e,
+                  ),
               )
             )
               return bad('conflict');
@@ -1012,6 +1054,7 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
               )
             ).rows[0];
             if (prior) {
+              if (engagements.length !== desiredEngagements.length) return bad('conflict');
               const rows = (
                 await q.query<Row>(
                   'SELECT question_number,position,specialist_id,prompt,id FROM planner_interview_questions WHERE tenant_id=$1 AND round_id=$2 ORDER BY position',
@@ -1059,6 +1102,33 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
                 ? ok({ roundId: String(prior.id) })
                 : bad('conflict');
             }
+            if (
+              steeredEngagements.length &&
+              (
+                await q.query(
+                  'SELECT 1 FROM planner_interview_completions WHERE tenant_id=$1 AND interview_id=$2',
+                  [x.tenantId, interview.id],
+                )
+              ).rows.length
+            )
+              return bad('conflict');
+            for (const addition of steeredEngagements) {
+              const accepted = await q.query<Row>(
+                `SELECT a.option_key
+                   FROM planner_interview_rounds r
+                   JOIN planner_interview_round_seals s ON s.tenant_id=r.tenant_id AND s.round_id=r.id
+                   JOIN planner_interview_questions q ON q.tenant_id=r.tenant_id AND q.round_id=r.id
+                   JOIN planner_interview_answers a ON a.tenant_id=q.tenant_id AND a.question_id=q.id
+                   JOIN planner_interview_observations o ON o.tenant_id=a.tenant_id AND o.id=a.observation_id
+                  WHERE r.tenant_id=$1 AND r.interview_id=$2 AND r.round_number=$3
+                    AND q.question_number=$4 AND o.outcome='accepted'
+                  ORDER BY o.fence_id DESC
+                  LIMIT 1`,
+                [x.tenantId, interview.id, addition.answer.roundNumber, addition.answer.question],
+              );
+              if (accepted.rows[0]?.option_key !== addition.answer.optionKey)
+                return bad('conflict');
+            }
             const count = (
               await q.query<{ count: string }>(
                 'SELECT count(*)::text AS count FROM planner_interview_rounds WHERE tenant_id=$1 AND interview_id=$2',
@@ -1080,6 +1150,30 @@ export function createPlannerStore(database: TenantDatabase): PlannerStore {
                 'INSERT INTO planner_interview_engagements (tenant_id,interview_id,specialist_id,reason) VALUES ($1,$2,$3,$4)',
                 [x.tenantId, interview.id, e.specialistId, e.reason],
               );
+          } else {
+            const existingRows = (
+              await q.query<Row>(
+                'SELECT specialist_id,reason FROM planner_interview_engagements WHERE tenant_id=$1 AND interview_id=$2',
+                [x.tenantId, interview.id],
+              )
+            ).rows;
+            const existing = new Map(
+              existingRows.map((row) => [String(row.specialist_id), String(row.reason)]),
+            );
+            if (
+              existing.size !== x.engagements.length ||
+              x.engagements.some((e) => existing.get(e.specialistId) !== e.reason)
+            )
+              return bad('conflict');
+            for (const e of steeredEngagements) {
+              await q.query(
+                'INSERT INTO planner_interview_engagements (tenant_id,interview_id,specialist_id,reason) VALUES ($1,$2,$3,$4)',
+                [x.tenantId, interview.id, e.specialistId, e.reason],
+              );
+              existing.set(e.specialistId, e.reason);
+            }
+            if (existing.size !== x.engagements.length + steeredEngagements.length)
+              return bad('conflict');
           }
           const round = (
             await q.query<Row>(
