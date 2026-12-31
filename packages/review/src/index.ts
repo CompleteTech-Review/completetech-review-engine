@@ -174,6 +174,15 @@ export {
 
 export { planIncrementalReview, type IncrementalReviewInput } from './incremental-plan.js';
 export {
+  explainIncrementalReview,
+  MAX_INCREMENTAL_ATTRIBUTION_MATCHES,
+  type IncrementalAgentAttribution,
+  type IncrementalAttributionOptions,
+  type IncrementalPathMatch,
+  type IncrementalPathSide,
+  type IncrementalReviewAttribution,
+} from './incremental-path-attribution.js';
+export {
   planStaleReviewDismissals,
   type StaleReviewObservation,
   type StaleReviewPlanInput,
