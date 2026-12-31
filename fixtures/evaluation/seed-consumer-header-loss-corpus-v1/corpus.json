@@ -1,0 +1,322 @@
+{
+  "version": 1,
+  "validatorVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "partial-rename",
+      "label": "positive",
+      "input": {
+        "before": {
+          "models": [
+            { "unique_id": "model.rail.departures", "path": "models/rail/departures.sql" },
+            { "unique_id": "model.rail.fares", "path": "models/rail/fares.sql" },
+            { "unique_id": "model.ferry.docks", "path": "models/ferry/docks.sql" }
+          ],
+          "seeds": [
+            { "unique_id": "seed.rail.stops", "columns": ["stop_id", "zone"] },
+            { "unique_id": "seed.ferry.stops", "columns": ["stop_id", "zone"] }
+          ],
+          "references": [
+            {
+              "model_id": "model.rail.departures",
+              "seed_id": "seed.rail.stops",
+              "column": "zone",
+              "line": 6
+            },
+            {
+              "model_id": "model.rail.fares",
+              "seed_id": "seed.rail.stops",
+              "column": "zone",
+              "line": 9
+            },
+            {
+              "model_id": "model.ferry.docks",
+              "seed_id": "seed.ferry.stops",
+              "column": "zone",
+              "line": 12
+            }
+          ]
+        },
+        "after": {
+          "models": [
+            { "unique_id": "model.rail.departures", "path": "models/rail/departures.sql" },
+            { "unique_id": "model.rail.fares", "path": "models/rail/marts/fares.sql" },
+            { "unique_id": "model.ferry.docks", "path": "models/ferry/docks.sql" }
+          ],
+          "seeds": [
+            { "unique_id": "seed.rail.stops", "columns": ["stop_id", "fare_zone"] },
+            { "unique_id": "seed.ferry.stops", "columns": ["stop_id", "zone"] }
+          ],
+          "references": [
+            {
+              "model_id": "model.rail.departures",
+              "seed_id": "seed.rail.stops",
+              "column": "fare_zone",
+              "line": 6
+            },
+            {
+              "model_id": "model.rail.fares",
+              "seed_id": "seed.rail.stops",
+              "column": "zone",
+              "line": 17
+            },
+            {
+              "model_id": "model.ferry.docks",
+              "seed_id": "seed.ferry.stops",
+              "column": "zone",
+              "line": 12
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "unresolved-column",
+          "model_id": "model.rail.fares",
+          "seed_id": "seed.rail.stops",
+          "column": "zone",
+          "model_path": "models/rail/marts/fares.sql",
+          "line": 17,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "shared-column-removed",
+      "label": "positive",
+      "input": {
+        "before": {
+          "models": [
+            { "unique_id": "model.ferry.routes", "path": "models/ferry/routes.sql" },
+            { "unique_id": "model.ferry.docks", "path": "models/ferry/docks.sql" },
+            { "unique_id": "model.rail.fares", "path": "models/rail/fares.sql" }
+          ],
+          "seeds": [
+            { "unique_id": "seed.ferry.stops", "columns": ["stop_id", "zone"] },
+            { "unique_id": "seed.rail.stops", "columns": ["stop_id", "zone"] }
+          ],
+          "references": [
+            {
+              "model_id": "model.ferry.routes",
+              "seed_id": "seed.ferry.stops",
+              "column": "zone",
+              "line": 5
+            },
+            {
+              "model_id": "model.ferry.docks",
+              "seed_id": "seed.ferry.stops",
+              "column": "zone",
+              "line": 12
+            },
+            {
+              "model_id": "model.rail.fares",
+              "seed_id": "seed.rail.stops",
+              "column": "zone",
+              "line": 9
+            }
+          ]
+        },
+        "after": {
+          "models": [
+            { "unique_id": "model.ferry.routes", "path": "models/ferry/routes.sql" },
+            { "unique_id": "model.ferry.docks", "path": "models/ferry/docks.sql" },
+            { "unique_id": "model.rail.fares", "path": "models/rail/fares.sql" }
+          ],
+          "seeds": [
+            { "unique_id": "seed.ferry.stops", "columns": ["stop_id"] },
+            { "unique_id": "seed.rail.stops", "columns": ["stop_id", "zone"] }
+          ],
+          "references": [
+            {
+              "model_id": "model.ferry.routes",
+              "seed_id": "seed.ferry.stops",
+              "column": "zone",
+              "line": 5
+            },
+            {
+              "model_id": "model.ferry.docks",
+              "seed_id": "seed.ferry.stops",
+              "column": "zone",
+              "line": 12
+            },
+            {
+              "model_id": "model.rail.fares",
+              "seed_id": "seed.rail.stops",
+              "column": "zone",
+              "line": 9
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "unresolved-column",
+          "model_id": "model.ferry.routes",
+          "seed_id": "seed.ferry.stops",
+          "column": "zone",
+          "model_path": "models/ferry/routes.sql",
+          "line": 5,
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "unresolved-column",
+          "model_id": "model.ferry.docks",
+          "seed_id": "seed.ferry.stops",
+          "column": "zone",
+          "model_path": "models/ferry/docks.sql",
+          "line": 12,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "synchronized-rename",
+      "label": "clean",
+      "input": {
+        "before": {
+          "models": [
+            { "unique_id": "model.rail.departures", "path": "models/rail/departures.sql" },
+            { "unique_id": "model.rail.fares", "path": "models/rail/fares.sql" },
+            { "unique_id": "model.ferry.docks", "path": "models/ferry/docks.sql" }
+          ],
+          "seeds": [
+            { "unique_id": "seed.rail.stops", "columns": ["stop_id", "zone"] },
+            { "unique_id": "seed.ferry.stops", "columns": ["stop_id", "zone"] }
+          ],
+          "references": [
+            {
+              "model_id": "model.rail.departures",
+              "seed_id": "seed.rail.stops",
+              "column": "zone",
+              "line": 6
+            },
+            {
+              "model_id": "model.rail.fares",
+              "seed_id": "seed.rail.stops",
+              "column": "zone",
+              "line": 9
+            },
+            {
+              "model_id": "model.ferry.docks",
+              "seed_id": "seed.ferry.stops",
+              "column": "zone",
+              "line": 12
+            }
+          ]
+        },
+        "after": {
+          "models": [
+            { "unique_id": "model.rail.departures", "path": "models/rail/departures.sql" },
+            { "unique_id": "model.rail.fares", "path": "models/rail/marts/fares.sql" },
+            { "unique_id": "model.ferry.docks", "path": "models/ferry/docks.sql" }
+          ],
+          "seeds": [
+            { "unique_id": "seed.rail.stops", "columns": ["stop_id", "fare_zone"] },
+            { "unique_id": "seed.ferry.stops", "columns": ["stop_id", "zone"] }
+          ],
+          "references": [
+            {
+              "model_id": "model.rail.departures",
+              "seed_id": "seed.rail.stops",
+              "column": "fare_zone",
+              "line": 6
+            },
+            {
+              "model_id": "model.rail.fares",
+              "seed_id": "seed.rail.stops",
+              "column": "fare_zone",
+              "line": 17
+            },
+            {
+              "model_id": "model.ferry.docks",
+              "seed_id": "seed.ferry.stops",
+              "column": "zone",
+              "line": 12
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "reordered-headers",
+      "label": "clean",
+      "input": {
+        "before": {
+          "models": [
+            { "unique_id": "model.rail.departures", "path": "models/rail/departures.sql" },
+            { "unique_id": "model.rail.fares", "path": "models/rail/fares.sql" }
+          ],
+          "seeds": [{ "unique_id": "seed.rail.stops", "columns": ["stop_id", "zone"] }],
+          "references": [
+            {
+              "model_id": "model.rail.departures",
+              "seed_id": "seed.rail.stops",
+              "column": "stop_id",
+              "line": 7
+            },
+            {
+              "model_id": "model.rail.fares",
+              "seed_id": "seed.rail.stops",
+              "column": "zone",
+              "line": 9
+            }
+          ]
+        },
+        "after": {
+          "models": [
+            { "unique_id": "model.rail.departures", "path": "models/rail/departures.sql" },
+            { "unique_id": "model.rail.fares", "path": "models/rail/fares.sql" }
+          ],
+          "seeds": [{ "unique_id": "seed.rail.stops", "columns": ["zone", "stop_id"] }],
+          "references": [
+            {
+              "model_id": "model.rail.departures",
+              "seed_id": "seed.rail.stops",
+              "column": "stop_id",
+              "line": 7
+            },
+            {
+              "model_id": "model.rail.fares",
+              "seed_id": "seed.rail.stops",
+              "column": "zone",
+              "line": 9
+            }
+          ]
+        }
+      },
+      "expected": []
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "unbound-seed",
+      "input": {
+        "before": {
+          "models": [{ "unique_id": "model.ferry.docks", "path": "models/ferry/docks.sql" }],
+          "seeds": [{ "unique_id": "seed.ferry.stops", "columns": ["stop_id", "zone"] }],
+          "references": [
+            {
+              "model_id": "model.ferry.docks",
+              "seed_id": "seed.ferry.stops",
+              "column": "zone",
+              "line": 12
+            }
+          ]
+        },
+        "after": {
+          "models": [{ "unique_id": "model.ferry.docks", "path": "models/ferry/docks.sql" }],
+          "seeds": [{ "unique_id": "seed.rail.stops", "columns": ["stop_id", "zone"] }],
+          "references": [
+            {
+              "model_id": "model.ferry.docks",
+              "seed_id": "seed.ferry.stops",
+              "column": "zone",
+              "line": 12
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
