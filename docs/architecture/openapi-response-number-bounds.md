@@ -24,7 +24,9 @@ endpoints are exclusive when either applicable keyword is exclusive. OpenAPI
 3.0's boolean exclusivity form is unsupported and makes the comparison
 inconclusive when encountered. Contradictory or malformed ranges, missing types
 on bounded properties, references, compositions and extra schema keywords are
-unsupported.
+unsupported. Integer intervals are checked for an allowed integer when both
+bounds exist; see [empty integer domains](openapi-empty-integer-domain.md) for
+the safe arithmetic limits and inconclusive behavior.
 Composition and conditional keywords on retained properties are inconclusive even
 when the property has no numeric type; input size and depth limits still apply.
 
