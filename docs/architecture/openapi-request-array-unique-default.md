@@ -1,0 +1,7 @@
+# OpenAPI request array defaults and uniqueness
+
+`compareOpenApiRequestArrayUniqueDefaults` compares decoded OpenAPI 3.0 and 3.1 documents. It reports a retained top-level property of an inline `application/json` request object when its unchanged primitive array default contains duplicate values and `uniqueItems` changes from omitted or false to true. Diagnostics contain only the property, operation path and method, code, and `static_tool` attribution. They never contain default values.
+
+The comparator supports string, number, integer and boolean item schemas and primitive defaults made of strings, finite numbers and booleans. Array defaults are limited to 100 items. Equality is ordered and type-aware, so `1` and `"1"` remain distinct. Adding or removing a default, changing its items, changing a default, changing an operation, or starting from `uniqueItems: true` produces no diagnostic. Unsupported references, compositions, nested defaults, malformed constraints, and ambiguous relevant structures make the comparison inconclusive.
+
+Both decoded documents are bounded to 20,000 visited values, depth 12, 1,000 keys per object or elements per array, and 512 UTF-16 units per string or key. Comparison work is capped at 20,000 retained properties. This is offline static evidence only: it does not resolve references or claim how a server handles defaults or requests. Callers must provide complete trusted documents and account for duplicate JSON keys discarded during parsing.
