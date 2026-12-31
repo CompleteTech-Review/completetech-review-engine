@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "corpusId": "migration-table-rename-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Fictional complete table inventories and explicit rename maps. No SQL or database execution is involved.",
+  "cases": [
+    {
+      "id": "same-names-cross-schema-move",
+      "description": "Two schemas contain an events table; only the archive table moves to a new schema and name.",
+      "before": {
+        "complete": true,
+        "tables": [
+          { "schema": "app", "table": "events" },
+          { "schema": "archive", "table": "events" }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          { "schema": "app", "table": "events" },
+          { "schema": "history", "table": "events" }
+        ]
+      },
+      "renames": [
+        {
+          "from": { "schema": "archive", "table": "events" },
+          "to": { "schema": "history", "table": "events" }
+        }
+      ],
+      "sources": [{ "path": "migrations/041_move_events.sql", "line": 18 }],
+      "labels": { "removedTables": [] }
+    },
+    {
+      "id": "simultaneous-swap",
+      "description": "Two explicit mappings swap table names while preserving both identities through the mapping.",
+      "before": {
+        "complete": true,
+        "tables": [
+          { "schema": "app", "table": "incoming" },
+          { "schema": "app", "table": "outgoing" }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          { "schema": "app", "table": "incoming" },
+          { "schema": "app", "table": "outgoing" }
+        ]
+      },
+      "renames": [
+        {
+          "from": { "schema": "app", "table": "incoming" },
+          "to": { "schema": "app", "table": "outgoing" }
+        },
+        {
+          "from": { "schema": "app", "table": "outgoing" },
+          "to": { "schema": "app", "table": "incoming" }
+        }
+      ],
+      "sources": [{ "path": "migrations/042_swap_names.sql", "line": 9 }],
+      "labels": { "removedTables": [] }
+    },
+    {
+      "id": "real-drop-with-mapped-rename",
+      "description": "A zero-column table is renamed by explicit mapping while a separate table is actually dropped.",
+      "before": {
+        "complete": true,
+        "tables": [
+          { "schema": "app", "table": "legacy_queue" },
+          { "schema": "app", "table": "orphaned_jobs" }
+        ]
+      },
+      "after": { "complete": true, "tables": [{ "schema": "app", "table": "job_queue" }] },
+      "renames": [
+        {
+          "from": { "schema": "app", "table": "legacy_queue" },
+          "to": { "schema": "app", "table": "job_queue" }
+        }
+      ],
+      "sources": [{ "path": "migrations/043_queue_cleanup.sql", "line": 27 }],
+      "labels": { "removedTables": [{ "schema": "app", "table": "orphaned_jobs" }] }
+    },
+    {
+      "id": "corrected-rename-mapping-and-case",
+      "description": "The corrected mapping preserves the exact-case table; removing it exposes the old identity as lost.",
+      "before": { "complete": true, "tables": [{ "schema": "app", "table": "Widget" }] },
+      "after": { "complete": true, "tables": [{ "schema": "app", "table": "widget_v2" }] },
+      "renames": [
+        {
+          "from": { "schema": "app", "table": "Widget" },
+          "to": { "schema": "app", "table": "widget_v2" }
+        }
+      ],
+      "sources": [{ "path": "migrations/044_correct_widget_rename.sql", "line": 14 }],
+      "labels": { "removedTables": [] },
+      "withoutRenameLabels": [{ "schema": "app", "table": "Widget" }]
+    },
+    {
+      "id": "case-sensitive-table-identity",
+      "description": "A lowercase table remains while its uppercase peer is removed; names compare exactly.",
+      "before": {
+        "complete": true,
+        "tables": [
+          { "schema": "app", "table": "Users" },
+          { "schema": "app", "table": "users" }
+        ]
+      },
+      "after": { "complete": true, "tables": [{ "schema": "app", "table": "users" }] },
+      "renames": [],
+      "sources": [{ "path": "migrations/044a_case_sensitive_users.sql", "line": 21 }],
+      "labels": { "removedTables": [{ "schema": "app", "table": "Users" }] }
+    },
+    {
+      "id": "complete-empty-head",
+      "description": "A complete empty inventory is a valid final state and every before table is lost.",
+      "before": {
+        "complete": true,
+        "tables": [
+          { "schema": "audit", "table": "events" },
+          { "schema": "app", "table": "sessions" }
+        ]
+      },
+      "after": { "complete": true, "tables": [] },
+      "renames": [],
+      "sources": [{ "path": "migrations/045_empty_schema.sql", "line": 3 }],
+      "labels": {
+        "removedTables": [
+          { "schema": "app", "table": "sessions" },
+          { "schema": "audit", "table": "events" }
+        ]
+      }
+    }
+  ],
+  "invalidCases": [
+    {
+      "id": "incomplete-before-inventory",
+      "input": {
+        "before": { "complete": false, "tables": [{ "schema": "app", "table": "users" }] },
+        "after": { "complete": true, "tables": [] },
+        "renames": [],
+        "sources": [{ "path": "migrations/046_incomplete.sql", "line": 6 }]
+      },
+      "error": "incomplete inventory"
+    },
+    {
+      "id": "incomplete-after-inventory",
+      "input": {
+        "before": { "complete": true, "tables": [{ "schema": "app", "table": "users" }] },
+        "after": { "complete": false, "tables": [] },
+        "renames": [],
+        "sources": [{ "path": "migrations/047_incomplete.sql", "line": 8 }]
+      },
+      "error": "incomplete inventory"
+    },
+    {
+      "id": "colliding-rename-target",
+      "input": {
+        "before": {
+          "complete": true,
+          "tables": [
+            { "schema": "app", "table": "alpha" },
+            { "schema": "app", "table": "beta" }
+          ]
+        },
+        "after": { "complete": true, "tables": [{ "schema": "app", "table": "beta" }] },
+        "renames": [
+          {
+            "from": { "schema": "app", "table": "alpha" },
+            "to": { "schema": "app", "table": "beta" }
+          }
+        ],
+        "sources": [{ "path": "migrations/048_collision.sql", "line": 12 }]
+      },
+      "error": "conflicting rename"
+    }
+  ]
+}
