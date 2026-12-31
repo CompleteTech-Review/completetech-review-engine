@@ -1330,6 +1330,7 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     const accessFirst = 'fixtures/evaluation/access-first-baseline-v1/corpus.json';
     const pipeline = 'fixtures/evaluation/pipeline-guard-baseline-v1/docker-seeded.json';
     const testPilot = 'fixtures/evaluation/test-pilot-baseline-v1/corpus.json';
+    const dbtExposure = 'fixtures/evaluation/dbt-exposure-label-corpus-v1/corpus.json';
     const licenseObservation = 'fixtures/evaluation/license-observation-corpus-v1/corpus.json';
     const invariantShard = 'fixtures/evaluation/invariant-shard-corpus-v1/corpus.json';
     const repeatedQueryLimit = 'fixtures/evaluation/repeated-query-limit-corpus-v1/corpus.json';
@@ -1341,6 +1342,7 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
       accessFirst,
       pipeline,
       testPilot,
+      dbtExposure,
       licenseObservation,
       invariantShard,
       repeatedQueryLimit,
