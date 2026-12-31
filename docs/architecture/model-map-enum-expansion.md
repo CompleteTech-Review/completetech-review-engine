@@ -1,0 +1,7 @@
+# Offline ModelGuard dictionary enum expansion
+
+`compareModelMapEnumExpansion` compares decoded object schemas for changes to string enums used as schema-valued `additionalProperties`. It reports newly added alternatives with a structured property path and an added count, and reports removal of the enum constraint when the new dictionary value schema remains string-valued. Narrowing and reordered equivalent enums produce no finding. Enum strings are never copied into diagnostics.
+
+The comparison requires explicit inline schemas. References, pattern properties, malformed or duplicate enum entries, mixed enum types, unsupported schema forms, incompatible traversed property shapes, cycles, and inputs beyond the traversal limits return one `inconclusive` diagnostic without partial findings. Any pattern properties make comparison inconclusive because overlap cannot be established safely. Unresolved properties absent from either side are not treated as a comparable map pair.
+
+Inputs are capped at 20,000 visited values, depth 12, 1,000 keys per object or array, and 512 UTF-16 units per string or key. Output is capped at 512 findings. Results carry `model_inferred` evidence; the helper is deterministic, offline, and does not call providers or alter model validation. It does not validate runtime outputs or establish full JSON Schema compatibility. Focused verification uses `packages/evidence/test/model-map-enum-expansion.test.ts`.
