@@ -1,0 +1,7 @@
+# dbt retention materialization paths
+
+`projectDbtRetentionMaterializationPaths` joins explicit before and after materialization observations to the existing dbt model lineage projection and caller supplied source classification records. It reports a witness when a changed downstream model has a source path through an intermediate model whose observed transition is `ephemeral` to `table` or `incremental`. A witness contains the changed model ID, intermediate model ID, source ID, deterministic route, supplied classification IDs, and classification provenance.
+
+The projection keys every record by dbt unique ID. Shared branches are collapsed to one lexicographically stable route for each changed model, persistent intermediate, and classified source tuple. Multiple sources remain separate witnesses. Missing materialization observations do not imply persistence; views, unchanged persistent materializations, and transitions to ephemeral are excluded. Existing lineage diagnostics for unresolved references, incomplete dependencies, cycles, and traversal limits are retained.
+
+Inputs are caller decoded and normalized. Inventory IDs must match across materialization and source classification records. Record and classification entry counts are bounded, and the underlying lineage projection applies its own node, edge, and traversal bounds. Evidence is always `model_inferred`: the result describes supplied metadata only. It does not establish warehouse contents, execution, retention duration, or deletion policy.
