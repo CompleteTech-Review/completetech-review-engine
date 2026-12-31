@@ -25,6 +25,7 @@ export class SynchronizeTimerDriver {
   private readonly timers = new Map<string, { handle: unknown; order: number }>();
   private readonly active = new Set<Promise<unknown>>();
   private stopped = false;
+  private shutdown?: Promise<void>;
 
   constructor(
     private readonly coordinator: SynchronizeRecoveryCoordinator,
@@ -49,10 +50,15 @@ export class SynchronizeTimerDriver {
 
   /** Prevents new callbacks, clears timers, and waits for releases already in flight. */
   async stop(): Promise<void> {
-    if (this.stopped) return;
+    if (this.shutdown) return this.shutdown;
     this.stopped = true;
     for (const { handle } of this.timers.values()) this.scheduler.clear(handle);
     this.timers.clear();
+    this.shutdown = this.drainActiveReleases();
+    return this.shutdown;
+  }
+
+  private async drainActiveReleases(): Promise<void> {
     while (this.active.size > 0) await Promise.allSettled([...this.active]);
   }
 
