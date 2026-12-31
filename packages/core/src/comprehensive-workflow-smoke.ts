@@ -27,6 +27,47 @@ const measuredResultSchema = z.strictObject({
   costMicrousd: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
 });
 
+function awaitWithinDeadline<T>(
+  work: () => Promise<T>,
+  timeoutMs: number,
+): Promise<{ timedOut: true } | { timedOut: false; value: T }> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve({ timedOut: true });
+    }, timeoutMs);
+
+    let pending: Promise<T>;
+    try {
+      pending = Promise.resolve(work());
+    } catch (error) {
+      clearTimeout(timer);
+      if (!settled) {
+        settled = true;
+        reject(error);
+      }
+      return;
+    }
+
+    pending.then(
+      (value) => {
+        clearTimeout(timer);
+        if (settled) return;
+        settled = true;
+        resolve({ timedOut: false, value });
+      },
+      (error) => {
+        clearTimeout(timer);
+        if (settled) return;
+        settled = true;
+        reject(error);
+      },
+    );
+  });
+}
+
 export type SpecialistEvidenceReceipt = {
   agent: string;
   requiredEvidence: string[];
@@ -37,7 +78,8 @@ export type SpecialistEvidenceReceipt = {
     | 'cost_exceeded'
     | 'absent_result'
     | 'malformed_result'
-    | 'handler_failed';
+    | 'handler_failed'
+    | 'timed_out';
 };
 
 /** Offline fixture runner; callers supply the already resolved required set and synthetic handler. */
@@ -121,7 +163,23 @@ export async function runComprehensiveSmoke(
         const requiredEvidence = [...agent.evidence];
         try {
           const pinnedCeiling = agent.maxCostMicrousd;
-          const result = await handler({ ...agent, evidence: [...agent.evidence] });
+          const pinnedTimeoutMs = agent.timeoutMs;
+          const deadline = await awaitWithinDeadline(
+            () => handler({ ...agent, evidence: [...agent.evidence] }),
+            pinnedTimeoutMs,
+          );
+          if (deadline.timedOut) {
+            return {
+              ledgerStatus: 'failed' as const,
+              receipt: {
+                agent: agent.agent,
+                requiredEvidence,
+                missingEvidence: requiredEvidence,
+                status: 'timed_out' as const,
+              },
+            };
+          }
+          const result = deadline.value;
           if (result === undefined || result === null) {
             return {
               ledgerStatus: 'failed' as const,
@@ -169,7 +227,7 @@ export async function runComprehensiveSmoke(
             };
           const measured = parsedMeasured.data;
           const missingEvidence = requiredEvidence.filter(
-            (item) => !measured!.evidence.includes(item),
+            (item) => !measured.evidence.includes(item),
           );
           if (measured.costMicrousd > pinnedCeiling)
             return {
