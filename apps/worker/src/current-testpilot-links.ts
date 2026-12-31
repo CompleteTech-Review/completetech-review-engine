@@ -5,6 +5,7 @@ import {
 } from './testpilot-check-attribution.js';
 import {
   assembleCurrentTestpilotHeadEvidence,
+  checkCurrentHead,
   type TestpilotCurrentHeadReader,
   type TestpilotCurrentHeadResult,
   type TestpilotPullRequestBinding,
@@ -27,8 +28,8 @@ export type CurrentTestpilotLinksResult =
     });
 
 /**
- * Collects current-head evidence, joins independently read links, then checks the
- * PR identity and head again after the asynchronous link read.
+ * Collects current-head evidence and snapshots independent links. Rechecks the
+ * PR identity and head before attributing checks to covered lines.
  */
 export async function assembleCurrentTestpilotLinks(
   input: TestpilotPullRequestBinding,
@@ -47,51 +48,21 @@ export async function assembleCurrentTestpilotLinks(
 
   let links: TestpilotCheckLinks | undefined;
   try {
-    links = await readLinks(assembled.binding);
+    // Keep the expected identity private and detach reader-owned rows before the last read.
+    links = structuredClone(await readLinks({ ...assembled.binding }));
   } catch {
     // Link source failures do not invalidate independently collected coverage.
   }
 
-  // The existing wrapper checked immediately before link collection. This final
-  // read closes the additional freshness window introduced by reading links.
-  let rawObservation: unknown;
-  try {
-    rawObservation = await readCurrentHead();
-  } catch {
-    return withheld(assembled.binding, 'head_check_unavailable');
+  const reason = await checkCurrentHead(readCurrentHead, assembled.binding);
+  if (reason !== null) {
+    return {
+      status: 'withheld',
+      binding: assembled.binding,
+      reason,
+      evidenceLevel: 'model_inferred',
+    };
   }
-  let observed: TestpilotPullRequestBinding;
-  try {
-    const raw = rawObservation;
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
-      return withheld(assembled.binding, 'invalid_observation');
-    const record = raw as Record<string, unknown>;
-    if (
-      !Number.isSafeInteger(record.installationId) ||
-      (record.installationId as number) < 1 ||
-      !Number.isSafeInteger(record.repositoryId) ||
-      (record.repositoryId as number) < 1 ||
-      !Number.isSafeInteger(record.pullRequestNumber) ||
-      (record.pullRequestNumber as number) < 1 ||
-      typeof record.repository !== 'string' ||
-      !/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/u.test(record.repository) ||
-      typeof record.head !== 'string' ||
-      !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(record.head)
-    )
-      return withheld(assembled.binding, 'invalid_observation');
-    observed = record as unknown as TestpilotPullRequestBinding;
-  } catch {
-    return withheld(assembled.binding, 'invalid_observation');
-  }
-  if (
-    !observed ||
-    observed.installationId !== assembled.binding.installationId ||
-    observed.repositoryId !== assembled.binding.repositoryId ||
-    observed.repository !== assembled.binding.repository ||
-    observed.pullRequestNumber !== assembled.binding.pullRequestNumber
-  )
-    return withheld(assembled.binding, 'identity_mismatch');
-  if (observed.head !== assembled.binding.head) return withheld(assembled.binding, 'head_moved');
 
   const attributed = attributeTestpilotChecks(
     assembled.evidence,
@@ -105,11 +76,4 @@ export async function assembleCurrentTestpilotLinks(
         binding: assembled.binding,
         checkAttribution: { status: 'unavailable', reason: 'links_unavailable' },
       };
-}
-
-function withheld(
-  binding: TestpilotPullRequestBinding,
-  reason: 'head_moved' | 'identity_mismatch' | 'head_check_unavailable' | 'invalid_observation',
-): Extract<TestpilotCurrentHeadResult, { status: 'withheld' }> {
-  return { status: 'withheld', binding, reason, evidenceLevel: 'model_inferred' };
 }
