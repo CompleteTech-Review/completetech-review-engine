@@ -1,0 +1,363 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "split-defects",
+      "description": "PR 41 r1 selects a partial backup and filters out the captured west volume.",
+      "input": {
+        "requiredVolumes": [
+          {
+            "workload": { "namespace": "east", "kind": "StatefulSet", "name": "ledger" },
+            "volumeName": "data",
+            "claimName": "ledger-pvc"
+          },
+          {
+            "workload": { "namespace": "west", "kind": "StatefulSet", "name": "ledger" },
+            "volumeName": "data",
+            "claimName": "ledger-pvc"
+          }
+        ],
+        "selectedBackup": { "namespace": "vault-a", "name": "nightly" },
+        "backups": [
+          {
+            "namespace": "vault-b",
+            "name": "nightly",
+            "captureStatus": "known",
+            "workloadMetadata": [
+              { "namespace": "east", "kind": "StatefulSet", "name": "ledger" },
+              { "namespace": "west", "kind": "StatefulSet", "name": "ledger" }
+            ],
+            "volumeData": [
+              {
+                "workload": { "namespace": "east", "kind": "StatefulSet", "name": "ledger" },
+                "volumeName": "data",
+                "claimName": "ledger-pvc"
+              },
+              {
+                "workload": { "namespace": "west", "kind": "StatefulSet", "name": "ledger" },
+                "volumeName": "data",
+                "claimName": "ledger-pvc"
+              }
+            ],
+            "source": { "file": "inventory/vault-b/nightly.json", "line": 1 }
+          },
+          {
+            "namespace": "vault-a",
+            "name": "nightly",
+            "captureStatus": "known",
+            "workloadMetadata": [{ "namespace": "west", "kind": "StatefulSet", "name": "ledger" }],
+            "volumeData": [
+              {
+                "workload": { "namespace": "west", "kind": "StatefulSet", "name": "ledger" },
+                "volumeName": "data",
+                "claimName": "ledger-pvc"
+              }
+            ],
+            "source": { "file": "inventory/vault-a/nightly.json", "line": 1 }
+          }
+        ],
+        "restoreSelection": {
+          "kind": "explicit",
+          "included": [
+            {
+              "workload": { "namespace": "east", "kind": "StatefulSet", "name": "ledger" },
+              "volumeName": "data",
+              "claimName": "ledger-pvc"
+            }
+          ],
+          "excluded": [
+            {
+              "workload": { "namespace": "west", "kind": "StatefulSet", "name": "ledger" },
+              "volumeName": "data",
+              "claimName": "ledger-pvc"
+            }
+          ],
+          "source": { "file": "restore/split-defects.yaml", "line": 4 }
+        }
+      },
+      "labels": [
+        {
+          "namespace": "east",
+          "kind": "StatefulSet",
+          "name": "ledger",
+          "claimName": "ledger-pvc",
+          "volumeName": "data",
+          "status": "missing-source-data"
+        },
+        {
+          "namespace": "west",
+          "kind": "StatefulSet",
+          "name": "ledger",
+          "claimName": "ledger-pvc",
+          "volumeName": "data",
+          "status": "excluded-by-restore"
+        }
+      ]
+    },
+    {
+      "id": "repaired-selection",
+      "description": "PR 41 r2 selects the complete namesake backup and includes both required volumes.",
+      "input": {
+        "requiredVolumes": [
+          {
+            "workload": { "namespace": "east", "kind": "StatefulSet", "name": "ledger" },
+            "volumeName": "data",
+            "claimName": "ledger-pvc"
+          },
+          {
+            "workload": { "namespace": "west", "kind": "StatefulSet", "name": "ledger" },
+            "volumeName": "data",
+            "claimName": "ledger-pvc"
+          }
+        ],
+        "selectedBackup": { "namespace": "vault-b", "name": "nightly" },
+        "backups": [
+          {
+            "namespace": "vault-b",
+            "name": "nightly",
+            "captureStatus": "known",
+            "workloadMetadata": [
+              { "namespace": "east", "kind": "StatefulSet", "name": "ledger" },
+              { "namespace": "west", "kind": "StatefulSet", "name": "ledger" }
+            ],
+            "volumeData": [
+              {
+                "workload": { "namespace": "east", "kind": "StatefulSet", "name": "ledger" },
+                "volumeName": "data",
+                "claimName": "ledger-pvc"
+              },
+              {
+                "workload": { "namespace": "west", "kind": "StatefulSet", "name": "ledger" },
+                "volumeName": "data",
+                "claimName": "ledger-pvc"
+              }
+            ],
+            "source": { "file": "inventory/vault-b/nightly.json", "line": 1 }
+          },
+          {
+            "namespace": "vault-a",
+            "name": "nightly",
+            "captureStatus": "known",
+            "workloadMetadata": [{ "namespace": "west", "kind": "StatefulSet", "name": "ledger" }],
+            "volumeData": [
+              {
+                "workload": { "namespace": "west", "kind": "StatefulSet", "name": "ledger" },
+                "volumeName": "data",
+                "claimName": "ledger-pvc"
+              }
+            ],
+            "source": { "file": "inventory/vault-a/nightly.json", "line": 1 }
+          }
+        ],
+        "restoreSelection": {
+          "kind": "explicit",
+          "included": [
+            {
+              "workload": { "namespace": "east", "kind": "StatefulSet", "name": "ledger" },
+              "volumeName": "data",
+              "claimName": "ledger-pvc"
+            },
+            {
+              "workload": { "namespace": "west", "kind": "StatefulSet", "name": "ledger" },
+              "volumeName": "data",
+              "claimName": "ledger-pvc"
+            }
+          ],
+          "excluded": [],
+          "source": { "file": "restore/repaired-selection.yaml", "line": 4 }
+        }
+      },
+      "labels": [
+        {
+          "namespace": "east",
+          "kind": "StatefulSet",
+          "name": "ledger",
+          "claimName": "ledger-pvc",
+          "volumeName": "data",
+          "status": "fits"
+        },
+        {
+          "namespace": "west",
+          "kind": "StatefulSet",
+          "name": "ledger",
+          "claimName": "ledger-pvc",
+          "volumeName": "data",
+          "status": "fits"
+        }
+      ]
+    },
+    {
+      "id": "complete-selection",
+      "description": "Clean PR 52 includes both claims of the exports workload.",
+      "input": {
+        "requiredVolumes": [
+          {
+            "workload": { "namespace": "reports", "kind": "StatefulSet", "name": "exports" },
+            "volumeName": "queue",
+            "claimName": "queue-pvc"
+          },
+          {
+            "workload": { "namespace": "reports", "kind": "StatefulSet", "name": "exports" },
+            "volumeName": "history",
+            "claimName": "history-pvc"
+          }
+        ],
+        "selectedBackup": { "namespace": "reports-vault", "name": "weekly" },
+        "backups": [
+          {
+            "namespace": "reports-vault",
+            "name": "weekly",
+            "captureStatus": "known",
+            "workloadMetadata": [
+              { "namespace": "reports", "kind": "StatefulSet", "name": "exports" }
+            ],
+            "volumeData": [
+              {
+                "workload": { "namespace": "reports", "kind": "StatefulSet", "name": "exports" },
+                "volumeName": "queue",
+                "claimName": "queue-pvc"
+              },
+              {
+                "workload": { "namespace": "reports", "kind": "StatefulSet", "name": "exports" },
+                "volumeName": "history",
+                "claimName": "history-pvc"
+              }
+            ],
+            "source": { "file": "inventory/reports-vault/weekly.json", "line": 1 }
+          }
+        ],
+        "restoreSelection": {
+          "kind": "explicit",
+          "included": [
+            {
+              "workload": { "namespace": "reports", "kind": "StatefulSet", "name": "exports" },
+              "volumeName": "queue",
+              "claimName": "queue-pvc"
+            },
+            {
+              "workload": { "namespace": "reports", "kind": "StatefulSet", "name": "exports" },
+              "volumeName": "history",
+              "claimName": "history-pvc"
+            }
+          ],
+          "excluded": [],
+          "source": { "file": "restore/complete-selection.yaml", "line": 4 }
+        }
+      },
+      "labels": [
+        {
+          "namespace": "reports",
+          "kind": "StatefulSet",
+          "name": "exports",
+          "claimName": "queue-pvc",
+          "volumeName": "queue",
+          "status": "fits"
+        },
+        {
+          "namespace": "reports",
+          "kind": "StatefulSet",
+          "name": "exports",
+          "claimName": "history-pvc",
+          "volumeName": "history",
+          "status": "fits"
+        }
+      ]
+    },
+    {
+      "id": "metadata-only",
+      "description": "PR 63 requests records from a backup containing only the workload definition.",
+      "input": {
+        "requiredVolumes": [
+          {
+            "workload": { "namespace": "archive", "kind": "StatefulSet", "name": "index" },
+            "volumeName": "records",
+            "claimName": "records-pvc"
+          }
+        ],
+        "selectedBackup": { "namespace": "archive-vault", "name": "daily" },
+        "backups": [
+          {
+            "namespace": "archive-vault",
+            "name": "daily",
+            "captureStatus": "known",
+            "workloadMetadata": [
+              { "namespace": "archive", "kind": "StatefulSet", "name": "index" }
+            ],
+            "volumeData": [],
+            "source": { "file": "inventory/archive-vault/daily.json", "line": 1 }
+          }
+        ],
+        "restoreSelection": {
+          "kind": "explicit",
+          "included": [
+            {
+              "workload": { "namespace": "archive", "kind": "StatefulSet", "name": "index" },
+              "volumeName": "records",
+              "claimName": "records-pvc"
+            }
+          ],
+          "excluded": [],
+          "source": { "file": "restore/metadata-only.yaml", "line": 4 }
+        }
+      },
+      "labels": [
+        {
+          "namespace": "archive",
+          "kind": "StatefulSet",
+          "name": "index",
+          "claimName": "records-pvc",
+          "volumeName": "records",
+          "status": "missing-source-data"
+        }
+      ]
+    },
+    {
+      "id": "unknown-capture",
+      "description": "PR 64 has the same workload metadata but no reliable capture status.",
+      "input": {
+        "requiredVolumes": [
+          {
+            "workload": { "namespace": "archive", "kind": "StatefulSet", "name": "index" },
+            "volumeName": "records",
+            "claimName": "records-pvc"
+          }
+        ],
+        "selectedBackup": { "namespace": "archive-vault", "name": "daily" },
+        "backups": [
+          {
+            "namespace": "archive-vault",
+            "name": "daily",
+            "captureStatus": "unknown",
+            "workloadMetadata": [
+              { "namespace": "archive", "kind": "StatefulSet", "name": "index" }
+            ],
+            "volumeData": [],
+            "source": { "file": "inventory/archive-vault/daily.json", "line": 1 }
+          }
+        ],
+        "restoreSelection": {
+          "kind": "explicit",
+          "included": [
+            {
+              "workload": { "namespace": "archive", "kind": "StatefulSet", "name": "index" },
+              "volumeName": "records",
+              "claimName": "records-pvc"
+            }
+          ],
+          "excluded": [],
+          "source": { "file": "restore/unknown-capture.yaml", "line": 4 }
+        }
+      },
+      "labels": [
+        {
+          "namespace": "archive",
+          "kind": "StatefulSet",
+          "name": "index",
+          "claimName": "records-pvc",
+          "volumeName": "records",
+          "status": "unknown"
+        }
+      ]
+    }
+  ]
+}
