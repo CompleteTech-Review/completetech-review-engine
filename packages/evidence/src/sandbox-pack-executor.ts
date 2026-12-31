@@ -133,13 +133,60 @@ function runUntilAbort(session: SandboxPackSession, signal?: AbortSignal) {
     signal.addEventListener('abort', onAbort, { once: true });
   });
   // Observe late backend rejection after cancellation; its result can never reach the runner.
-  const running = Promise.resolve().then(() => {
+  let running: ReturnType<SandboxPackSession['run']>;
+  try {
     if (signal.aborted) throw new Error('Tool pack execution cancelled');
-    return session.run(signal);
-  });
+    running = Promise.resolve(session.run(signal));
+  } catch (error) {
+    running = Promise.reject(error);
+  }
   void running.catch(() => undefined);
   return Promise.race([running, cancelled]).finally(() => {
     if (onAbort) signal.removeEventListener('abort', onAbort);
+  });
+}
+
+function acquireUntilAbort(
+  backend: SandboxPackBackend,
+  request: SandboxPackRequest,
+  signal?: AbortSignal,
+): Promise<SandboxPackSession> {
+  if (!signal) return backend.acquire(request);
+  if (signal.aborted) return Promise.reject(new Error('Tool pack execution cancelled'));
+
+  let cancelled = false;
+  let onAbort: (() => void) | undefined;
+  let acquisition: Promise<SandboxPackSession>;
+  try {
+    acquisition = Promise.resolve(backend.acquire(request, signal));
+  } catch (error) {
+    acquisition = Promise.reject(error);
+  }
+  return new Promise<SandboxPackSession>((resolve, reject) => {
+    const finish = (complete: () => void) => {
+      if (onAbort) signal.removeEventListener('abort', onAbort);
+      complete();
+    };
+    onAbort = () => {
+      cancelled = true;
+      finish(() => reject(new Error('Tool pack execution cancelled')));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    if (signal.aborted) onAbort();
+    // The rejection handler consumes late acquisition failures. A late session is
+    // disposed here, after the cancelled caller has already stopped waiting.
+    void acquisition.then(
+      (session) => {
+        if (cancelled) {
+          void Promise.resolve()
+            .then(() => session.dispose())
+            .catch(() => undefined);
+          return;
+        }
+        finish(() => resolve(session));
+      },
+      (error: unknown) => finish(() => reject(error)),
+    );
   });
 }
 
@@ -153,7 +200,7 @@ export function createOfflineToolPackExecutor({
     const request = makeRequest(input, capturedBudgets);
     let session: SandboxPackSession | undefined;
     try {
-      session = await backend.acquire(request, signal);
+      session = await acquireUntilAbort(backend, request, signal);
       if (signal?.aborted) throw new Error('Tool pack execution cancelled');
       if (!confirmed(session, request))
         throw new Error('Sandbox isolation or snapshot binding was not confirmed');
