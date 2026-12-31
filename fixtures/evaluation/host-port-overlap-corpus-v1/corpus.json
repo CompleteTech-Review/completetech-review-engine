@@ -1,0 +1,257 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-three-containers",
+      "templatePath": "templates/gateway.yaml",
+      "pods": [
+        {
+          "documentIndex": 0,
+          "name": "gateway",
+          "namespace": "blue",
+          "containers": [
+            {
+              "name": "web",
+              "ports": [{ "containerPort": 80, "hostPort": 8080, "hostIP": "192.0.2.1" }]
+            },
+            {
+              "name": "api",
+              "ports": [{ "hostPort": 0 }, { "containerPort": 8081, "hostPort": 8080 }]
+            },
+            {
+              "name": "proxy",
+              "ports": [{ "hostPort": 8080, "hostIP": "0.0.0.0", "protocol": "TCP" }]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "templatePath": "templates/gateway.yaml",
+          "documentIndex": 0,
+          "workload": { "apiVersion": "v1", "kind": "Pod", "name": "gateway", "namespace": "blue" },
+          "protocol": "TCP",
+          "hostPort": 8080,
+          "overlapKind": "exact-address",
+          "first": {
+            "container": "api",
+            "portIndex": 1,
+            "hostPort": 8080,
+            "protocol": "TCP",
+            "hostIP": "0.0.0.0",
+            "hostIPSource": "omitted-wildcard"
+          },
+          "second": {
+            "container": "proxy",
+            "portIndex": 0,
+            "hostPort": 8080,
+            "protocol": "TCP",
+            "hostIP": "0.0.0.0",
+            "hostIPSource": "explicit"
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "templatePath": "templates/gateway.yaml",
+          "documentIndex": 0,
+          "workload": { "apiVersion": "v1", "kind": "Pod", "name": "gateway", "namespace": "blue" },
+          "protocol": "TCP",
+          "hostPort": 8080,
+          "overlapKind": "wildcard-overlap",
+          "first": {
+            "container": "api",
+            "portIndex": 1,
+            "hostPort": 8080,
+            "protocol": "TCP",
+            "hostIP": "0.0.0.0",
+            "hostIPSource": "omitted-wildcard"
+          },
+          "second": {
+            "container": "web",
+            "portIndex": 0,
+            "hostPort": 8080,
+            "protocol": "TCP",
+            "hostIP": "192.0.2.1",
+            "hostIPSource": "explicit"
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "templatePath": "templates/gateway.yaml",
+          "documentIndex": 0,
+          "workload": { "apiVersion": "v1", "kind": "Pod", "name": "gateway", "namespace": "blue" },
+          "protocol": "TCP",
+          "hostPort": 8080,
+          "overlapKind": "wildcard-overlap",
+          "first": {
+            "container": "proxy",
+            "portIndex": 0,
+            "hostPort": 8080,
+            "protocol": "TCP",
+            "hostIP": "0.0.0.0",
+            "hostIPSource": "explicit"
+          },
+          "second": {
+            "container": "web",
+            "portIndex": 0,
+            "hostPort": 8080,
+            "protocol": "TCP",
+            "hostIP": "192.0.2.1",
+            "hostIPSource": "explicit"
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "seeded-identical-pods",
+      "templatePath": "templates/receivers.yaml",
+      "pods": [
+        {
+          "documentIndex": 0,
+          "name": "receiver",
+          "namespace": "blue",
+          "containers": [
+            {
+              "name": "listener",
+              "ports": [
+                { "hostPort": 9000, "protocol": "UDP", "hostIP": "192.0.2.2" },
+                { "containerPort": 9000 },
+                { "hostPort": 9000, "protocol": "UDP", "hostIP": "192.0.2.2" }
+              ]
+            }
+          ]
+        },
+        {
+          "documentIndex": 1,
+          "name": "receiver",
+          "namespace": "green",
+          "containers": [
+            {
+              "name": "listener",
+              "ports": [
+                { "hostPort": 9000, "protocol": "UDP", "hostIP": "192.0.2.2" },
+                { "containerPort": 9000 },
+                { "hostPort": 9000, "protocol": "UDP", "hostIP": "192.0.2.2" }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "templatePath": "templates/receivers.yaml",
+          "documentIndex": 0,
+          "workload": {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "name": "receiver",
+            "namespace": "blue"
+          },
+          "protocol": "UDP",
+          "hostPort": 9000,
+          "overlapKind": "exact-address",
+          "first": {
+            "container": "listener",
+            "portIndex": 0,
+            "hostPort": 9000,
+            "protocol": "UDP",
+            "hostIP": "192.0.2.2",
+            "hostIPSource": "explicit"
+          },
+          "second": {
+            "container": "listener",
+            "portIndex": 2,
+            "hostPort": 9000,
+            "protocol": "UDP",
+            "hostIP": "192.0.2.2",
+            "hostIPSource": "explicit"
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "templatePath": "templates/receivers.yaml",
+          "documentIndex": 1,
+          "workload": {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "name": "receiver",
+            "namespace": "green"
+          },
+          "protocol": "UDP",
+          "hostPort": 9000,
+          "overlapKind": "exact-address",
+          "first": {
+            "container": "listener",
+            "portIndex": 0,
+            "hostPort": 9000,
+            "protocol": "UDP",
+            "hostIP": "192.0.2.2",
+            "hostIPSource": "explicit"
+          },
+          "second": {
+            "container": "listener",
+            "portIndex": 2,
+            "hostPort": 9000,
+            "protocol": "UDP",
+            "hostIP": "192.0.2.2",
+            "hostIPSource": "explicit"
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "clean-separate-pods",
+      "templatePath": "templates/replicas.yaml",
+      "pods": [
+        {
+          "documentIndex": 0,
+          "name": "east",
+          "namespace": "blue",
+          "containers": [{ "name": "api", "ports": [{ "hostPort": 8080 }] }]
+        },
+        {
+          "documentIndex": 1,
+          "name": "west",
+          "namespace": "blue",
+          "containers": [{ "name": "api", "ports": [{ "hostPort": 8080 }] }]
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "clean-disjoint-bindings",
+      "templatePath": "templates/gateway.yaml",
+      "pods": [
+        {
+          "documentIndex": 0,
+          "name": "gateway",
+          "namespace": "blue",
+          "containers": [
+            {
+              "name": "api",
+              "ports": [
+                { "hostPort": 8080, "hostIP": "192.0.2.1" },
+                { "hostPort": 8080, "protocol": "UDP" },
+                { "hostPort": 0 },
+                { "containerPort": 8080 }
+              ]
+            },
+            {
+              "name": "proxy",
+              "ports": [
+                { "hostPort": 8080, "hostIP": "192.0.2.2", "protocol": "TCP" },
+                { "hostPort": 8080, "protocol": "SCTP" },
+                { "hostPort": 8081, "hostIP": "0.0.0.0" },
+                { "hostPort": 0 },
+                { "containerPort": 8080 }
+              ]
+            }
+          ]
+        }
+      ],
+      "expected": []
+    }
+  ]
+}
