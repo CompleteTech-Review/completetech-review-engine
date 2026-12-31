@@ -1,0 +1,7 @@
+# Lock guard coverage gaps
+
+`compareLockGuardCoverageGaps` compares caller-normalized access snapshots. It reports a gap when a comparable operation and state had complete coverage by an explicitly required lock at every before access, then has both protected and unprotected accesses afterward. The result preserves one current protected witness and every current unprotected site with their locations. This includes inserted accesses such as a new early return read; stable site IDs track source access identity, while line and column values are display evidence and may move.
+
+The caller supplies stable operation, state, and required-lock identities, and must enumerate all relevant access sites in complete snapshots. An access is protected only when its known held-lock set contains its required lock. Groups are isolated by operation, state, and required lock, so another operation or unrelated state cannot supply coverage. Existing before groups are required; an entirely new operation or state is not described as a coverage transition. Unknown locksets and incomplete snapshots are inconclusive. Inputs are bounded to 1,000 accesses per snapshot, 100 held locks per access, and 256 characters per identity. Invalid or over-limit input is rejected.
+
+This offline comparison does not inspect source, infer aliases or required locks, run a detector, or establish that a race occurred. Findings are `model_inferred` and express caller-provided coverage observations only.
