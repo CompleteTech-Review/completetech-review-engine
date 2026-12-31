@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "chart": { "name": "paper-moon", "version": "1.0.0" },
+  "workload": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "namespace": "bindery",
+    "name": "press"
+  },
+  "snapshots": {
+    "original": {
+      "templateLabels": { "app": "quill", "lane": "amber" },
+      "constraints": [
+        { "topologyKey": "zone", "labelSelector": { "matchLabels": { "app": "quill" } } },
+        {
+          "topologyKey": "host",
+          "labelSelector": {
+            "matchLabels": { "lane": "amber" },
+            "matchExpressions": [{ "key": "app", "operator": "Exists" }]
+          }
+        }
+      ]
+    },
+    "zoneOnly": {
+      "templateLabels": { "app": "folio", "track": "violet" },
+      "constraints": [
+        { "topologyKey": "zone", "labelSelector": { "matchLabels": { "app": "folio" } } },
+        {
+          "topologyKey": "host",
+          "labelSelector": {
+            "matchLabels": { "lane": "amber" },
+            "matchExpressions": [{ "key": "app", "operator": "Exists" }]
+          }
+        }
+      ]
+    },
+    "both": {
+      "templateLabels": { "app": "folio", "track": "violet" },
+      "constraints": [
+        { "topologyKey": "zone", "labelSelector": { "matchLabels": { "app": "folio" } } },
+        {
+          "topologyKey": "host",
+          "labelSelector": {
+            "matchLabels": { "track": "violet" },
+            "matchExpressions": [{ "key": "app", "operator": "Exists" }]
+          }
+        }
+      ]
+    },
+    "unsupported": {
+      "templateLabels": { "app": "folio", "edition": "3" },
+      "constraints": [
+        {
+          "topologyKey": "zone",
+          "labelSelector": {
+            "matchLabels": { "app": "quill" },
+            "matchExpressions": [{ "key": "edition", "operator": "Gt", "values": ["2"] }]
+          }
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "renderRevision": "baseline",
+      "declarations": [
+        { "templatePath": "templates/press.yaml", "documentIndex": 2, "snapshot": "original" }
+      ],
+      "labels": []
+    },
+    {
+      "renderRevision": "partial-rename",
+      "declarations": [
+        { "templatePath": "templates/press.yaml", "documentIndex": 2, "snapshot": "zoneOnly" }
+      ],
+      "labels": [
+        {
+          "templatePath": "templates/press.yaml",
+          "documentIndex": 2,
+          "constraintIndex": 1,
+          "topologyKey": "host"
+        }
+      ]
+    },
+    {
+      "renderRevision": "coordinated-rename",
+      "declarations": [
+        { "templatePath": "templates/press.yaml", "documentIndex": 2, "snapshot": "both" }
+      ],
+      "labels": []
+    },
+    {
+      "renderRevision": "duplicate-declarations",
+      "declarations": [
+        { "templatePath": "templates/press.yaml", "documentIndex": 5, "snapshot": "zoneOnly" },
+        { "templatePath": "templates/press.yaml", "documentIndex": 1, "snapshot": "both" },
+        { "templatePath": "templates/press.yaml", "documentIndex": 2, "snapshot": "zoneOnly" },
+        { "templatePath": "templates/extra.yaml", "documentIndex": 2, "snapshot": "zoneOnly" }
+      ],
+      "labels": [
+        {
+          "templatePath": "templates/extra.yaml",
+          "documentIndex": 2,
+          "constraintIndex": 1,
+          "topologyKey": "host"
+        },
+        {
+          "templatePath": "templates/press.yaml",
+          "documentIndex": 2,
+          "constraintIndex": 1,
+          "topologyKey": "host"
+        },
+        {
+          "templatePath": "templates/press.yaml",
+          "documentIndex": 5,
+          "constraintIndex": 1,
+          "topologyKey": "host"
+        }
+      ]
+    }
+  ],
+  "unsupported": {
+    "renderRevision": "unsupported-operator",
+    "declarations": [
+      { "templatePath": "templates/press.yaml", "documentIndex": 2, "snapshot": "unsupported" }
+    ],
+    "labels": [
+      {
+        "templatePath": "templates/press.yaml",
+        "documentIndex": 2,
+        "constraintIndex": 0,
+        "topologyKey": "zone"
+      }
+    ]
+  }
+}
