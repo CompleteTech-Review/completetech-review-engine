@@ -607,6 +607,7 @@ test('external review inputs each change the review test cache key', () => {
       'fixtures/evidence/supply-artifact-correlation.json',
       'docs/examples/workflow-adversarial-v1.json',
       'fixtures/evaluation/scale-architect-baseline-v1/corpus.json',
+      'fixtures/evaluation/shipready-overlapping-rules-v1/corpus.json',
       'fixtures/evaluation/supply-shield-baseline-v1/corpus.json',
       'fixtures/evaluation/trustkeeper-snapshot-corpus-v1/corpus.json',
       'docs/architecture/offline-finding-arbitration.md',
