@@ -1,17 +1,10 @@
 import type { SpecialistResultStatus } from '@ctr/core';
 import { CheckRunLifecycleError, dashboardRunUrl, type CheckRunRecord } from './check-run.js';
+import { captureAgentCheckRoster, type AgentCheckRosterOptions } from './agent-check-roster.js';
 import { AGGREGATE_CHECK_NAME } from './publication-schema.js';
 
-export interface AgentCheckResumePlanOptions {
-  readonly enabled?: boolean;
+export interface AgentCheckResumePlanOptions extends AgentCheckRosterOptions {
   readonly inventoryComplete: true;
-  readonly runId: string;
-  readonly headSha: string;
-  readonly dashboardOrigin: string;
-  readonly specialists: readonly {
-    readonly agentId: string;
-    readonly status: SpecialistResultStatus;
-  }[];
   readonly uncertainAgentId?: string;
   readonly priorConfirmations?: readonly {
     readonly agentId: string;
@@ -31,33 +24,14 @@ export interface AgentCheckResumePlan {
 
 /** Reconcile prior per-agent create evidence before exposing a safe remainder. */
 export function planAgentCheckResume(options: AgentCheckResumePlanOptions): AgentCheckResumePlan {
-  if (options.enabled !== undefined && typeof options.enabled !== 'boolean') {
-    throw new CheckRunLifecycleError('configuration', 'invalid per-agent check setting');
-  }
+  const rosterSnapshot = captureAgentCheckRoster(options);
   if (options.inventoryComplete !== true || !Array.isArray(options.inventory)) {
     throw new CheckRunLifecycleError('configuration', 'complete check inventory is required');
   }
-  if (typeof options.headSha !== 'string' || !/^[0-9a-f]{40}$/.test(options.headSha)) {
-    throw new CheckRunLifecycleError('configuration', 'head SHA must be a full lowercase SHA');
-  }
-  if (!Array.isArray(options.specialists)) {
-    throw new CheckRunLifecycleError('configuration', 'invalid specialists');
-  }
-
-  const detailsUrl = dashboardRunUrl(options.dashboardOrigin, options.runId);
+  const { enabled, runId, headSha } = rosterSnapshot;
+  const detailsUrl = dashboardRunUrl(rosterSnapshot.dashboardOrigin, runId);
   const roster = new Map<string, SpecialistResultStatus>();
-  for (const specialist of options.specialists) {
-    if (
-      !specialist ||
-      typeof specialist.agentId !== 'string' ||
-      !/^[A-Za-z0-9._-]{1,100}$/.test(specialist.agentId) ||
-      specialist.agentId === '.' ||
-      specialist.agentId === '..' ||
-      roster.has(specialist.agentId) ||
-      !['completed', 'failed', 'missing', 'skipped'].includes(specialist.status)
-    ) {
-      throw new CheckRunLifecycleError('configuration', 'invalid or duplicate specialist');
-    }
+  for (const specialist of rosterSnapshot.specialists) {
     roster.set(specialist.agentId, specialist.status);
   }
   if (options.uncertainAgentId !== undefined && !roster.has(options.uncertainAgentId)) {
@@ -81,11 +55,11 @@ export function planAgentCheckResume(options: AgentCheckResumePlanOptions): Agen
   const remainingSpecialists: { agentId: string; status: 'completed' }[] = [];
 
   for (const [agentId, status] of roster) {
-    if (options.enabled !== true || status !== 'completed') continue;
+    if (!enabled || status !== 'completed') continue;
     const expected = {
       name: `${AGGREGATE_CHECK_NAME} / ${agentId}`,
-      headSha: options.headSha,
-      externalId: `run:${options.runId}:agent:${agentId}`,
+      headSha,
+      externalId: `run:${runId}:agent:${agentId}`,
       detailsUrl,
     };
     const matchesExpected = (check: CheckRunRecord): boolean =>
