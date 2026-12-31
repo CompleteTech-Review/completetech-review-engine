@@ -83,18 +83,27 @@ async function runProbe(
   signal?: AbortSignal,
   trackCompletion?: ProviderCallOptions['trackCompletion'],
 ): Promise<ProviderCapabilityProbe> {
+  let provider: string;
+  let streaming: boolean;
+  let structuredOutput: boolean;
+  try {
+    provider = adapter.provider;
+    const capabilities = adapter.capabilities;
+    streaming = capabilities.streaming;
+    structuredOutput = capabilities.structuredOutput;
+  } catch {
+    throw new ProviderError({ provider: 'provider-probe', kind: 'invalid_request' });
+  }
   if (
-    !adapter ||
-    !['mock', 'anthropic', 'vertex-anthropic', 'openai'].includes(adapter.provider) ||
-    !adapter.capabilities.streaming ||
-    !adapter.capabilities.structuredOutput ||
+    !['mock', 'anthropic', 'vertex-anthropic', 'openai'].includes(provider) ||
+    !streaming ||
+    !structuredOutput ||
     typeof model !== 'string' ||
     !model.length ||
     model.length > 256 ||
     model.trim() !== model
   )
     throw new ProviderError({ provider: 'provider-probe', kind: 'invalid_request' });
-  const provider = adapter.provider;
   const operation = new Operation(signal, 30_000, provider, trackCompletion);
   const tracking = trackCompletion === undefined ? {} : { trackCompletion };
   const invalid = () => new ProviderError({ provider, kind: 'output_invalid' });
@@ -147,20 +156,26 @@ async function runProbe(
         { signal: operation.signal, ...tracking },
       ),
     );
+    const responseProvider = response.provider;
+    const responseModel = response.model;
+    const responseFinishReason = response.finishReason;
+    const responseText = response.text;
+    const responseOutput: unknown = response.output;
+    const responseUsage = response.usage;
     if (
-      response.provider !== provider ||
-      response.model !== model ||
-      response.finishReason !== 'stop' ||
-      typeof response.text !== 'string' ||
-      Buffer.byteLength(response.text) > MAX_STREAM_BYTES
+      responseProvider !== provider ||
+      responseModel !== model ||
+      responseFinishReason !== 'stop' ||
+      typeof responseText !== 'string' ||
+      Buffer.byteLength(responseText) > MAX_STREAM_BYTES
     )
       throw invalid();
     const parsed = await operation.wait(() =>
-      parseStructuredOutput(provider, SCHEMA, response.text),
+      parseStructuredOutput(provider, SCHEMA, responseText),
     );
-    if (!SCHEMA.safeParse(response.output).success || response.output?.verdict !== parsed.verdict)
-      throw invalid();
-    const invokedUsage = usage(response.usage);
+    const outputParsed = SCHEMA.safeParse(responseOutput);
+    if (!outputParsed.success || outputParsed.data.verdict !== parsed.verdict) throw invalid();
+    const invokedUsage = usage(responseUsage);
     const events = adapter.stream(plain, { signal: operation.signal, ...tracking });
     const stream = events[Symbol.asyncIterator]();
     let completed = false;
