@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "shared-requirement-moved-to-one-branch",
+      "before": {
+        "discriminatorPath": ["kind"],
+        "unconditionalRequiredPaths": [["id"]],
+        "branches": [
+          {
+            "id": "invoice",
+            "discriminatorValue": "invoice",
+            "requiredPaths": [],
+            "declaredPaths": []
+          },
+          {
+            "id": "credit",
+            "discriminatorValue": "credit",
+            "requiredPaths": [],
+            "declaredPaths": []
+          }
+        ]
+      },
+      "after": {
+        "discriminatorPath": ["kind"],
+        "unconditionalRequiredPaths": [],
+        "branches": [
+          {
+            "id": "invoice",
+            "discriminatorValue": "invoice",
+            "requiredPaths": [["id"]],
+            "declaredPaths": [["id"]]
+          },
+          {
+            "id": "credit",
+            "discriminatorValue": "credit",
+            "requiredPaths": [],
+            "declaredPaths": []
+          }
+        ]
+      },
+      "consumers": [["id"]],
+      "labels": [
+        {
+          "branchId": "credit",
+          "discriminatorPath": ["kind"],
+          "discriminatorValue": "credit",
+          "consumerPath": ["id"]
+        }
+      ]
+    },
+    {
+      "id": "optional-parent-and-reordered-branches",
+      "before": {
+        "discriminatorPath": ["kind"],
+        "unconditionalRequiredPaths": [],
+        "branches": [
+          {
+            "id": "invoice",
+            "discriminatorValue": "invoice",
+            "requiredPaths": [["details"], ["details", "code"]],
+            "declaredPaths": [["details"], ["details", "code"]]
+          },
+          {
+            "id": "credit",
+            "discriminatorValue": "credit",
+            "requiredPaths": [["details"], ["details", "code"]],
+            "declaredPaths": [["details"], ["details", "code"]]
+          }
+        ]
+      },
+      "after": {
+        "discriminatorPath": ["kind"],
+        "unconditionalRequiredPaths": [],
+        "branches": [
+          {
+            "id": "credit",
+            "discriminatorValue": "credit",
+            "requiredPaths": [["details"], ["details", "code"]],
+            "declaredPaths": [["details"], ["details", "code"]]
+          },
+          {
+            "id": "invoice",
+            "discriminatorValue": "invoice",
+            "requiredPaths": [["details", "code"]],
+            "declaredPaths": [["details"], ["details", "code"]]
+          }
+        ]
+      },
+      "consumers": [["details", "code"]],
+      "labels": [
+        {
+          "branchId": "invoice",
+          "discriminatorPath": ["kind"],
+          "discriminatorValue": "invoice",
+          "consumerPath": ["details", "code"]
+        }
+      ]
+    },
+    {
+      "id": "never-required-control",
+      "before": {
+        "discriminatorPath": ["kind"],
+        "unconditionalRequiredPaths": [],
+        "branches": [
+          {
+            "id": "invoice",
+            "discriminatorValue": "invoice",
+            "requiredPaths": [],
+            "declaredPaths": [["memo"]]
+          }
+        ]
+      },
+      "after": {
+        "discriminatorPath": ["kind"],
+        "unconditionalRequiredPaths": [],
+        "branches": [
+          {
+            "id": "invoice",
+            "discriminatorValue": "invoice",
+            "requiredPaths": [],
+            "declaredPaths": [["memo"]]
+          }
+        ]
+      },
+      "consumers": [["memo"]],
+      "labels": []
+    },
+    {
+      "id": "overlapping-discriminator-selection",
+      "before": {
+        "discriminatorPath": ["kind"],
+        "unconditionalRequiredPaths": [],
+        "branches": [
+          {
+            "id": "first",
+            "discriminatorValue": "shared",
+            "requiredPaths": [["id"]],
+            "declaredPaths": [["id"]]
+          },
+          {
+            "id": "second",
+            "discriminatorValue": "shared",
+            "requiredPaths": [],
+            "declaredPaths": []
+          }
+        ]
+      },
+      "after": {
+        "discriminatorPath": ["kind"],
+        "unconditionalRequiredPaths": [],
+        "branches": [
+          {
+            "id": "first",
+            "discriminatorValue": "shared",
+            "requiredPaths": [],
+            "declaredPaths": [["id"]]
+          },
+          {
+            "id": "second",
+            "discriminatorValue": "shared",
+            "requiredPaths": [],
+            "declaredPaths": []
+          }
+        ]
+      },
+      "consumers": [["id"]],
+      "unavailable": "duplicate discriminator values make branch selection inconclusive"
+    }
+  ]
+}
