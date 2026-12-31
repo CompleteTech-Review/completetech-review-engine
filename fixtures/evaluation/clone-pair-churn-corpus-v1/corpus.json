@@ -1,0 +1,297 @@
+{
+  "version": 1,
+  "corpusId": "clone-pair-churn-corpus-v1",
+  "scope": "Synthetic stable block identities across successive revisions; no source-text identity inference.",
+  "transitions": [
+    {
+      "id": "moved-reversed-existing-pair",
+      "from": "r0",
+      "to": "r1",
+      "base": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "move-a", "path": "src/a.ts", "start": 4, "end": 8 },
+            "second": { "id": "move-b", "path": "src/b.ts", "start": 30, "end": 34 }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "move-b", "path": "src/b.ts", "start": 70, "end": 74 },
+            "second": { "id": "move-a", "path": "src/a.ts", "start": 40, "end": 44 }
+          }
+        ]
+      },
+      "changedFiles": [
+        { "path": "src/a.ts", "lines": [{ "start": 40, "end": 44 }] },
+        { "path": "src/b.ts", "lines": [{ "start": 70, "end": 74 }] }
+      ],
+      "expected": []
+    },
+    {
+      "id": "third-copy-joins-existing-blocks",
+      "from": "r1",
+      "to": "r2",
+      "base": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "a", "path": "lib/a.ts", "start": 10, "end": 14 },
+            "second": { "id": "b", "path": "lib/b.ts", "start": 20, "end": 24 }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "a", "path": "lib/a.ts", "start": 10, "end": 14 },
+            "second": { "id": "b", "path": "lib/b.ts", "start": 20, "end": 24 }
+          },
+          {
+            "first": { "id": "a", "path": "lib/a.ts", "start": 10, "end": 14 },
+            "second": { "id": "c", "path": "lib/c.ts", "start": 50, "end": 54 }
+          },
+          {
+            "first": { "id": "b", "path": "lib/b.ts", "start": 20, "end": 24 },
+            "second": { "id": "c", "path": "lib/c.ts", "start": 50, "end": 54 }
+          }
+        ]
+      },
+      "changedFiles": [{ "path": "lib/c.ts", "lines": [{ "start": 50, "end": 54 }] }],
+      "expected": [
+        {
+          "firstId": "a",
+          "secondId": "c",
+          "first": {
+            "id": "a",
+            "path": "lib/a.ts",
+            "start": 10,
+            "end": 14,
+            "overlapsChangedLines": false
+          },
+          "second": {
+            "id": "c",
+            "path": "lib/c.ts",
+            "start": 50,
+            "end": 54,
+            "overlapsChangedLines": true
+          }
+        },
+        {
+          "firstId": "b",
+          "secondId": "c",
+          "first": {
+            "id": "b",
+            "path": "lib/b.ts",
+            "start": 20,
+            "end": 24,
+            "overlapsChangedLines": false
+          },
+          "second": {
+            "id": "c",
+            "path": "lib/c.ts",
+            "start": 50,
+            "end": 54,
+            "overlapsChangedLines": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "pair-added",
+      "from": "r2",
+      "to": "r3",
+      "base": { "complete": true, "pairs": [] },
+      "head": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "gone-a", "path": "app/a.ts", "start": 1, "end": 3 },
+            "second": { "id": "gone-b", "path": "app/b.ts", "start": 5, "end": 7 }
+          }
+        ]
+      },
+      "changedFiles": [{ "path": "app/b.ts", "lines": [{ "start": 5, "end": 7 }] }],
+      "expected": [
+        {
+          "firstId": "gone-a",
+          "secondId": "gone-b",
+          "first": {
+            "id": "gone-a",
+            "path": "app/a.ts",
+            "start": 1,
+            "end": 3,
+            "overlapsChangedLines": false
+          },
+          "second": {
+            "id": "gone-b",
+            "path": "app/b.ts",
+            "start": 5,
+            "end": 7,
+            "overlapsChangedLines": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "pair-removed",
+      "from": "r3",
+      "to": "r4",
+      "base": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "gone-a", "path": "app/a.ts", "start": 1, "end": 3 },
+            "second": { "id": "gone-b", "path": "app/b.ts", "start": 5, "end": 7 }
+          }
+        ]
+      },
+      "head": { "complete": true, "pairs": [] },
+      "changedFiles": [{ "path": "app/b.ts", "lines": [{ "start": 5, "end": 7 }] }],
+      "expected": []
+    },
+    {
+      "id": "pair-reintroduced",
+      "from": "r4",
+      "to": "r5",
+      "base": { "complete": true, "pairs": [] },
+      "head": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "gone-b", "path": "app/b.ts", "start": 50, "end": 52 },
+            "second": { "id": "gone-a", "path": "app/a.ts", "start": 40, "end": 42 }
+          }
+        ]
+      },
+      "changedFiles": [{ "path": "app/a.ts", "lines": [{ "start": 40, "end": 42 }] }],
+      "expected": [
+        {
+          "firstId": "gone-a",
+          "secondId": "gone-b",
+          "first": {
+            "id": "gone-a",
+            "path": "app/a.ts",
+            "start": 40,
+            "end": 42,
+            "overlapsChangedLines": true
+          },
+          "second": {
+            "id": "gone-b",
+            "path": "app/b.ts",
+            "start": 50,
+            "end": 52,
+            "overlapsChangedLines": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "simultaneous-new-pairs-different-files",
+      "from": "r5",
+      "to": "r6",
+      "base": { "complete": true, "pairs": [] },
+      "head": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "left-a", "path": "one/a.ts", "start": 10, "end": 12 },
+            "second": { "id": "left-b", "path": "one/b.ts", "start": 20, "end": 22 }
+          },
+          {
+            "first": { "id": "right-a", "path": "two/a.ts", "start": 30, "end": 32 },
+            "second": { "id": "right-b", "path": "two/b.ts", "start": 40, "end": 42 }
+          }
+        ]
+      },
+      "changedFiles": [
+        { "path": "one/a.ts", "lines": [{ "start": 10, "end": 12 }] },
+        { "path": "two/b.ts", "lines": [{ "start": 40, "end": 42 }] }
+      ],
+      "expected": [
+        {
+          "firstId": "left-a",
+          "secondId": "left-b",
+          "first": {
+            "id": "left-a",
+            "path": "one/a.ts",
+            "start": 10,
+            "end": 12,
+            "overlapsChangedLines": true
+          },
+          "second": {
+            "id": "left-b",
+            "path": "one/b.ts",
+            "start": 20,
+            "end": 22,
+            "overlapsChangedLines": false
+          }
+        },
+        {
+          "firstId": "right-a",
+          "secondId": "right-b",
+          "first": {
+            "id": "right-a",
+            "path": "two/a.ts",
+            "start": 30,
+            "end": 32,
+            "overlapsChangedLines": false
+          },
+          "second": {
+            "id": "right-b",
+            "path": "two/b.ts",
+            "start": 40,
+            "end": 42,
+            "overlapsChangedLines": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "conflicting-block-coordinates-unscored",
+      "from": "r6",
+      "to": "r7",
+      "base": { "complete": true, "pairs": [] },
+      "head": {
+        "complete": true,
+        "pairs": [
+          {
+            "first": { "id": "conflict", "path": "x/a.ts", "start": 1, "end": 2 },
+            "second": { "id": "x", "path": "x/b.ts", "start": 3, "end": 4 }
+          },
+          {
+            "first": { "id": "conflict", "path": "x/other.ts", "start": 9, "end": 10 },
+            "second": { "id": "y", "path": "x/c.ts", "start": 5, "end": 6 }
+          }
+        ]
+      },
+      "changedFiles": [{ "path": "x/a.ts", "lines": [{ "start": 1, "end": 2 }] }],
+      "unavailable": "ambiguous_block_identity"
+    },
+    {
+      "id": "partial-inventory-unscored",
+      "from": "r7",
+      "to": "r8",
+      "base": { "complete": true, "pairs": [] },
+      "head": {
+        "complete": false,
+        "pairs": [
+          {
+            "first": { "id": "partial-a", "path": "p/a.ts", "start": 1, "end": 2 },
+            "second": { "id": "partial-b", "path": "p/b.ts", "start": 3, "end": 4 }
+          }
+        ]
+      },
+      "changedFiles": [{ "path": "p/a.ts", "lines": [{ "start": 1, "end": 2 }] }],
+      "unavailable": "incomplete_snapshot"
+    }
+  ],
+  "negativeControl": {
+    "transitionId": "moved-reversed-existing-pair",
+    "incorrectNaiveLabel": { "firstId": "move-a", "secondId": "move-b" }
+  }
+}
