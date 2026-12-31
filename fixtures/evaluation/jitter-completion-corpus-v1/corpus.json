@@ -1,0 +1,266 @@
+{
+  "version": 1,
+  "corpus": "jitter-completion-corpus-v1",
+  "description": "Offline integer-delay schedules for evaluating assessRetryBackoffJitterEnvelopes. The finite cases are exhaustively enumerated; unsafe arithmetic and incomplete intervals remain unknown.",
+  "cases": [
+    {
+      "id": "deadline-before-earliest-completion",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "jitter-fixture",
+          "revision": "v1",
+          "path": "src/retry/a.ts",
+          "line": 10
+        },
+        "totalAttempts": 3,
+        "perAttemptMs": 4,
+        "retryDelayBoundsMs": [
+          { "min": 1, "max": 2 },
+          { "min": 2, "max": 3 }
+        ],
+        "deadlineMs": 9
+      },
+      "expected": {
+        "status": "none-fit",
+        "shortestCaseMs": 15,
+        "longestCaseMs": 17,
+        "earliestAffectedAttempt": 2,
+        "deadlineMs": 9
+      }
+    },
+    {
+      "id": "deadline-at-final-preceding-completion-envelope",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "jitter-fixture",
+          "revision": "v1",
+          "path": "src/retry/b.ts",
+          "line": 20
+        },
+        "totalAttempts": 3,
+        "perAttemptMs": 4,
+        "retryDelayBoundsMs": [
+          { "min": 1, "max": 2 },
+          { "min": 2, "max": 3 }
+        ],
+        "deadlineMs": 10
+      },
+      "expected": {
+        "status": "none-fit",
+        "shortestCaseMs": 15,
+        "longestCaseMs": 17,
+        "earliestAffectedAttempt": 3,
+        "deadlineMs": 10
+      }
+    },
+    {
+      "id": "deadline-one-before-earliest-total",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "jitter-fixture",
+          "revision": "v1",
+          "path": "src/retry/c.ts",
+          "line": 30
+        },
+        "totalAttempts": 3,
+        "perAttemptMs": 4,
+        "retryDelayBoundsMs": [
+          { "min": 1, "max": 2 },
+          { "min": 2, "max": 3 }
+        ],
+        "deadlineMs": 14
+      },
+      "expected": {
+        "status": "none-fit",
+        "shortestCaseMs": 15,
+        "longestCaseMs": 17,
+        "earliestAffectedAttempt": 3,
+        "deadlineMs": 14
+      }
+    },
+    {
+      "id": "deadline-at-earliest-total",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "jitter-fixture",
+          "revision": "v1",
+          "path": "src/retry/d.ts",
+          "line": 40
+        },
+        "totalAttempts": 3,
+        "perAttemptMs": 4,
+        "retryDelayBoundsMs": [
+          { "min": 1, "max": 2 },
+          { "min": 2, "max": 3 }
+        ],
+        "deadlineMs": 15
+      },
+      "expected": {
+        "status": "some-fit",
+        "shortestCaseMs": 15,
+        "longestCaseMs": 17,
+        "earliestAffectedAttempt": 3,
+        "deadlineMs": 15
+      }
+    },
+    {
+      "id": "deadline-between-total-envelopes",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "jitter-fixture",
+          "revision": "v1",
+          "path": "src/retry/e.ts",
+          "line": 50
+        },
+        "totalAttempts": 3,
+        "perAttemptMs": 4,
+        "retryDelayBoundsMs": [
+          { "min": 1, "max": 2 },
+          { "min": 2, "max": 3 }
+        ],
+        "deadlineMs": 16
+      },
+      "expected": {
+        "status": "some-fit",
+        "shortestCaseMs": 15,
+        "longestCaseMs": 17,
+        "earliestAffectedAttempt": 3,
+        "deadlineMs": 16
+      }
+    },
+    {
+      "id": "deadline-at-latest-total",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "jitter-fixture",
+          "revision": "v1",
+          "path": "src/retry/f.ts",
+          "line": 60
+        },
+        "totalAttempts": 3,
+        "perAttemptMs": 4,
+        "retryDelayBoundsMs": [
+          { "min": 1, "max": 2 },
+          { "min": 2, "max": 3 }
+        ],
+        "deadlineMs": 17
+      },
+      "expected": {
+        "status": "all-fit",
+        "shortestCaseMs": 15,
+        "longestCaseMs": 17,
+        "earliestAffectedAttempt": null,
+        "deadlineMs": 17
+      }
+    },
+    {
+      "id": "final-attempt-duration-crosses-deadline",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "jitter-fixture",
+          "revision": "v1",
+          "path": "src/retry/g.ts",
+          "line": 70
+        },
+        "totalAttempts": 2,
+        "perAttemptMs": 4,
+        "retryDelayBoundsMs": [{ "min": 0, "max": 0 }],
+        "deadlineMs": 7
+      },
+      "expected": {
+        "status": "none-fit",
+        "shortestCaseMs": 8,
+        "longestCaseMs": 8,
+        "earliestAffectedAttempt": 2,
+        "deadlineMs": 7
+      }
+    },
+    {
+      "id": "single-attempt-fits",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "jitter-fixture",
+          "revision": "v1",
+          "path": "src/retry/h.ts",
+          "line": 80
+        },
+        "totalAttempts": 1,
+        "perAttemptMs": 5,
+        "retryDelayBoundsMs": [],
+        "deadlineMs": 5
+      },
+      "expected": {
+        "status": "all-fit",
+        "shortestCaseMs": 5,
+        "longestCaseMs": 5,
+        "earliestAffectedAttempt": null,
+        "deadlineMs": 5
+      }
+    },
+    {
+      "id": "single-attempt-duration-exceeds",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "jitter-fixture",
+          "revision": "v1",
+          "path": "src/retry/i.ts",
+          "line": 90
+        },
+        "totalAttempts": 1,
+        "perAttemptMs": 5,
+        "retryDelayBoundsMs": [],
+        "deadlineMs": 4
+      },
+      "expected": {
+        "status": "none-fit",
+        "shortestCaseMs": 5,
+        "longestCaseMs": 5,
+        "earliestAffectedAttempt": 1,
+        "deadlineMs": 4
+      }
+    },
+    {
+      "id": "unsafe-total-outside-enumeration",
+      "determinate": false,
+      "input": {
+        "source": {
+          "repository": "jitter-fixture",
+          "revision": "v1",
+          "path": "src/retry/j.ts",
+          "line": 100
+        },
+        "totalAttempts": 2,
+        "perAttemptMs": 9007199254740991,
+        "retryDelayBoundsMs": [{ "min": 0, "max": 1 }],
+        "deadlineMs": 9007199254740991
+      },
+      "expected": { "status": "unknown", "reason": "unsafe-arithmetic" }
+    },
+    {
+      "id": "missing-interval-stays-unknown",
+      "determinate": false,
+      "input": {
+        "source": {
+          "repository": "jitter-fixture",
+          "revision": "v1",
+          "path": "src/retry/k.ts",
+          "line": 110
+        },
+        "totalAttempts": 2,
+        "perAttemptMs": 4,
+        "retryDelayBoundsMs": [{ "min": 0 }],
+        "deadlineMs": 10
+      },
+      "expected": { "status": "unknown", "reason": "missing-evidence" }
+    }
+  ]
+}
