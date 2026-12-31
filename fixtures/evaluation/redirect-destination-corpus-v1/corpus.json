@@ -1,0 +1,490 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "redirect-destination-corpus-v1",
+  "agentId": "docsmith",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline synthetic route and anchor inventories for DocSmith's bounded Markdown redirect-chain resolver. No HTTP lookups, builds or external link checks are performed.",
+  "cases": [
+    {
+      "id": "reachable-redirect-cycle",
+      "category": "scored",
+      "description": "A source link enters a two-hop redirect cycle that loops back to docs/legacy-a.md.",
+      "input": {
+        "complete": true,
+        "files": [
+          {
+            "path": "docs/start.md",
+            "anchors": []
+          }
+        ],
+        "routes": [
+          {
+            "route": "docs/start.md",
+            "filePath": "docs/start.md"
+          }
+        ],
+        "redirects": [
+          {
+            "from": "docs/legacy-a.md",
+            "to": "legacy-b.md"
+          },
+          {
+            "from": "docs/legacy-b.md",
+            "to": "legacy-a.md"
+          }
+        ],
+        "links": [
+          {
+            "sourcePath": "docs/start.md",
+            "sourceRoute": "docs/start.md",
+            "line": 4,
+            "destination": "legacy-a.md"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "reachable-redirect-cycle",
+          "sourcePath": "docs/start.md",
+          "line": 4,
+          "finalResolution": "route:docs/legacy-a.md",
+          "code": "redirect-cycle"
+        }
+      ]
+    },
+    {
+      "id": "dangling-final-route",
+      "category": "scored",
+      "description": "A multi-hop redirect chain ends at a route absent from a complete route inventory.",
+      "input": {
+        "complete": true,
+        "files": [
+          {
+            "path": "docs/start.md",
+            "anchors": []
+          }
+        ],
+        "routes": [
+          {
+            "route": "docs/start.md",
+            "filePath": "docs/start.md"
+          }
+        ],
+        "redirects": [
+          {
+            "from": "docs/old-guide.md",
+            "to": "mid-guide.md"
+          },
+          {
+            "from": "docs/mid-guide.md",
+            "to": "removed-guide.md"
+          }
+        ],
+        "links": [
+          {
+            "sourcePath": "docs/start.md",
+            "sourceRoute": "docs/start.md",
+            "line": 7,
+            "destination": "old-guide.md"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "dangling-final-route",
+          "sourcePath": "docs/start.md",
+          "line": 7,
+          "finalResolution": "route:docs/removed-guide.md",
+          "code": "dangling-destination"
+        }
+      ]
+    },
+    {
+      "id": "disappeared-final-fragment",
+      "category": "scored",
+      "description": "A redirect chain resolves to a valid page whose anchor inventory no longer contains the requested fragment.",
+      "input": {
+        "complete": true,
+        "files": [
+          {
+            "path": "docs/start.md",
+            "anchors": ["overview"]
+          },
+          {
+            "path": "docs/target.md",
+            "anchors": ["current-section"]
+          }
+        ],
+        "routes": [
+          {
+            "route": "docs/start.md",
+            "filePath": "docs/start.md"
+          },
+          {
+            "route": "docs/target.md",
+            "filePath": "docs/target.md"
+          }
+        ],
+        "redirects": [
+          {
+            "from": "docs/moved.md",
+            "to": "target.md"
+          }
+        ],
+        "links": [
+          {
+            "sourcePath": "docs/start.md",
+            "sourceRoute": "docs/start.md",
+            "line": 10,
+            "destination": "moved.md#old-section"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "disappeared-final-fragment",
+          "sourcePath": "docs/start.md",
+          "line": 10,
+          "finalResolution": "route:docs/target.md#old-section",
+          "code": "missing-anchor"
+        }
+      ]
+    },
+    {
+      "id": "two-sources-one-chain",
+      "category": "scored",
+      "description": "Two links from different source files enter the same redirect chain and each source location is reported separately.",
+      "input": {
+        "complete": true,
+        "files": [
+          {
+            "path": "docs/alpha.md",
+            "anchors": []
+          },
+          {
+            "path": "docs/beta.md",
+            "anchors": []
+          },
+          {
+            "path": "docs/final.md",
+            "anchors": ["details"]
+          }
+        ],
+        "routes": [
+          {
+            "route": "docs/alpha.md",
+            "filePath": "docs/alpha.md"
+          },
+          {
+            "route": "docs/beta.md",
+            "filePath": "docs/beta.md"
+          },
+          {
+            "route": "docs/final.md",
+            "filePath": "docs/final.md"
+          }
+        ],
+        "redirects": [
+          {
+            "from": "docs/shared-old.md",
+            "to": "shared-mid.md"
+          },
+          {
+            "from": "docs/shared-mid.md",
+            "to": "final.md"
+          }
+        ],
+        "links": [
+          {
+            "sourcePath": "docs/alpha.md",
+            "sourceRoute": "docs/alpha.md",
+            "line": 3,
+            "destination": "shared-old.md#missing-one"
+          },
+          {
+            "sourcePath": "docs/beta.md",
+            "sourceRoute": "docs/beta.md",
+            "line": 9,
+            "destination": "shared-old.md#missing-one"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "two-sources-one-chain",
+          "sourcePath": "docs/alpha.md",
+          "line": 3,
+          "finalResolution": "route:docs/final.md#missing-one",
+          "code": "missing-anchor"
+        },
+        {
+          "caseId": "two-sources-one-chain",
+          "sourcePath": "docs/beta.md",
+          "line": 9,
+          "finalResolution": "route:docs/final.md#missing-one",
+          "code": "missing-anchor"
+        }
+      ]
+    },
+    {
+      "id": "redirect-fragment-override",
+      "category": "scored",
+      "description": "A redirect target with an explicit fragment overrides the source link fragment, making one link valid and one missing an anchor.",
+      "input": {
+        "complete": true,
+        "files": [
+          {
+            "path": "docs/start.md",
+            "anchors": []
+          },
+          {
+            "path": "docs/target.md",
+            "anchors": ["valid-anchor"]
+          }
+        ],
+        "routes": [
+          {
+            "route": "docs/start.md",
+            "filePath": "docs/start.md"
+          },
+          {
+            "route": "docs/target.md",
+            "filePath": "docs/target.md"
+          }
+        ],
+        "redirects": [
+          {
+            "from": "docs/override-ok.md",
+            "to": "target.md#valid-anchor"
+          },
+          {
+            "from": "docs/override-broken.md",
+            "to": "target.md#gone-override"
+          }
+        ],
+        "links": [
+          {
+            "sourcePath": "docs/start.md",
+            "sourceRoute": "docs/start.md",
+            "line": 5,
+            "destination": "override-ok.md#missing-orig"
+          },
+          {
+            "sourcePath": "docs/start.md",
+            "sourceRoute": "docs/start.md",
+            "line": 8,
+            "destination": "override-broken.md#valid-anchor"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "redirect-fragment-override",
+          "sourcePath": "docs/start.md",
+          "line": 8,
+          "finalResolution": "route:docs/target.md#gone-override",
+          "code": "missing-anchor"
+        }
+      ]
+    },
+    {
+      "id": "corrected-destination",
+      "category": "scored",
+      "description": "A redirect chain resolves cleanly to an existing page and present fragment, producing no diagnostics.",
+      "input": {
+        "complete": true,
+        "files": [
+          {
+            "path": "docs/start.md",
+            "anchors": []
+          },
+          {
+            "path": "docs/current.md",
+            "anchors": ["install"]
+          }
+        ],
+        "routes": [
+          {
+            "route": "docs/start.md",
+            "filePath": "docs/start.md"
+          },
+          {
+            "route": "docs/current.md",
+            "filePath": "docs/current.md"
+          }
+        ],
+        "redirects": [
+          {
+            "from": "docs/old-install.md",
+            "to": "current.md"
+          }
+        ],
+        "links": [
+          {
+            "sourcePath": "docs/start.md",
+            "sourceRoute": "docs/start.md",
+            "line": 6,
+            "destination": "old-install.md#install"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "conflicting-redirects",
+      "category": "conflicting-redirect",
+      "description": "A redirect source with multiple competing targets is reported separately as conflicting-redirect.",
+      "input": {
+        "complete": true,
+        "files": [
+          {
+            "path": "docs/start.md",
+            "anchors": []
+          },
+          {
+            "path": "docs/one.md",
+            "anchors": []
+          },
+          {
+            "path": "docs/two.md",
+            "anchors": []
+          }
+        ],
+        "routes": [
+          {
+            "route": "docs/start.md",
+            "filePath": "docs/start.md"
+          },
+          {
+            "route": "docs/one.md",
+            "filePath": "docs/one.md"
+          },
+          {
+            "route": "docs/two.md",
+            "filePath": "docs/two.md"
+          }
+        ],
+        "redirects": [
+          {
+            "from": "docs/split.md",
+            "to": "one.md"
+          },
+          {
+            "from": "docs/split.md",
+            "to": "two.md"
+          }
+        ],
+        "links": [
+          {
+            "sourcePath": "docs/start.md",
+            "sourceRoute": "docs/start.md",
+            "line": 11,
+            "destination": "split.md"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "conflicting-redirects",
+          "sourcePath": "docs/start.md",
+          "line": 11,
+          "finalResolution": "route:docs/split.md",
+          "code": "conflicting-redirect"
+        }
+      ]
+    },
+    {
+      "id": "missing-anchor-metadata",
+      "category": "missing-anchor-metadata",
+      "description": "A resolved target file without anchor metadata is reported separately as unknown-anchors.",
+      "input": {
+        "complete": true,
+        "files": [
+          {
+            "path": "docs/start.md",
+            "anchors": []
+          },
+          {
+            "path": "docs/no-anchors.md"
+          }
+        ],
+        "routes": [
+          {
+            "route": "docs/start.md",
+            "filePath": "docs/start.md"
+          },
+          {
+            "route": "docs/no-anchors.md",
+            "filePath": "docs/no-anchors.md"
+          }
+        ],
+        "redirects": [
+          {
+            "from": "docs/legacy-no-anchors.md",
+            "to": "no-anchors.md"
+          }
+        ],
+        "links": [
+          {
+            "sourcePath": "docs/start.md",
+            "sourceRoute": "docs/start.md",
+            "line": 14,
+            "destination": "legacy-no-anchors.md#section"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "missing-anchor-metadata",
+          "sourcePath": "docs/start.md",
+          "line": 14,
+          "finalResolution": "route:docs/no-anchors.md#section",
+          "code": "unknown-anchors"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-inventory",
+      "category": "incomplete-inventory",
+      "description": "An unmapped final route in an incomplete inventory is reported separately as unresolved-inventory.",
+      "input": {
+        "complete": false,
+        "files": [
+          {
+            "path": "docs/start.md",
+            "anchors": []
+          }
+        ],
+        "routes": [
+          {
+            "route": "docs/start.md",
+            "filePath": "docs/start.md"
+          }
+        ],
+        "redirects": [
+          {
+            "from": "docs/old-unlisted.md",
+            "to": "unlisted.md"
+          }
+        ],
+        "links": [
+          {
+            "sourcePath": "docs/start.md",
+            "sourceRoute": "docs/start.md",
+            "line": 18,
+            "destination": "old-unlisted.md"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "incomplete-inventory",
+          "sourcePath": "docs/start.md",
+          "line": 18,
+          "finalResolution": "route:docs/unlisted.md",
+          "code": "unresolved-inventory"
+        }
+      ]
+    }
+  ]
+}
