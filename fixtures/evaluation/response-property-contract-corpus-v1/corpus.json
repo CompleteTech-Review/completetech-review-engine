@@ -1,0 +1,338 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-requiredness-and-type-drift",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Fictional Inventory API",
+          "version": "1.0"
+        },
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Items",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer"
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "stable": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["id", "count", "state", "stable"]
+                      }
+                    }
+                  }
+                },
+                "206": {
+                  "description": "Items",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "cursor": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["cursor"]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Items",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": ["id", "version"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Fictional Inventory API",
+          "version": "1.1"
+        },
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Items",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "number"
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "stable": {
+                            "type": "boolean"
+                          },
+                          "added": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id", "state", "stable", "added"]
+                      }
+                    }
+                  }
+                },
+                "206": {
+                  "description": "Items",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "cursor": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["cursor"]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Items",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "string"
+                          },
+                          "added": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["id", "added"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedProperties": [
+        {
+          "code": "removed-required-response-property",
+          "path": "/items",
+          "method": "get",
+          "status": "200",
+          "field": "count",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "removed-required-response-property",
+          "path": "/items",
+          "method": "post",
+          "status": "200",
+          "field": "version",
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "expectedTypes": [
+        {
+          "code": "changed-response-property-type",
+          "path": "/items",
+          "method": "get",
+          "status": "200",
+          "property": "count",
+          "beforeType": "integer",
+          "afterType": "number",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "changed-response-property-type",
+          "path": "/items",
+          "method": "post",
+          "status": "200",
+          "property": "version",
+          "beforeType": "integer",
+          "afterType": "string",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "clean-property-contract-restored",
+      "head": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Items",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Items",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id", "note"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedProperties": [],
+      "expectedTypes": []
+    },
+    {
+      "id": "unsupported-response-schema-reference",
+      "head": "incomplete",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Items",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          }
+                        },
+                        "required": ["id"]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Items",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/Item"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expectedProperties": [
+        {
+          "code": "inconclusive"
+        }
+      ],
+      "expectedTypes": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    }
+  ]
+}
