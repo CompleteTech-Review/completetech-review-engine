@@ -18,6 +18,13 @@ export type {
   FeedbackSeriesFinding,
   FeedbackPrecisionSeriesPoint,
 } from './feedback-precision.js';
+export { attributeFeedbackAcceptanceDrops } from './acceptance-drop-attribution.js';
+export type {
+  AcceptanceDropAttributionResult,
+  AcceptanceDropBreakdown,
+  AcceptanceDropTransition,
+  FeedbackVerdict,
+} from './acceptance-drop-attribution.js';
 export {
   loadReadinessCorpus,
   parseReadinessCorpus,
