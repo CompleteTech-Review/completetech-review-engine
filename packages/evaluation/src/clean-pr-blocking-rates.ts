@@ -3,6 +3,7 @@ import {
   type EvaluationCaseResult,
   type EvaluationReceipt,
 } from '@ctr/db';
+import { isProxy } from 'node:util/types';
 import type { EvaluationCasePullRequestMapping } from './baseline-cost-evidence.js';
 import {
   groupedReceiptReport,
@@ -11,6 +12,10 @@ import {
 } from './grouped-receipt-report.js';
 
 export type { EvaluationCasePullRequestMapping };
+
+const MAX_EVALUATIONS = 10_000;
+const MAX_CASES_PER_RECEIPT = 32;
+const MAX_MAPPINGS = MAX_EVALUATIONS * MAX_CASES_PER_RECEIPT;
 
 export interface CleanPrBlockingRatesInput {
   readonly evaluations: readonly GroupedReceiptInput[];
@@ -51,6 +56,35 @@ const groupIdentity = (corpusDigest: string, configuration: GroupedReceiptInput[
 const runPullRequestIdentity = (runId: string, repository: string, pullRequestNumber: number) =>
   JSON.stringify([runId, repository.trim().toLowerCase(), pullRequestNumber]);
 
+function readOwnDataProperty(target: object, key: string): unknown {
+  const descriptor = Object.getOwnPropertyDescriptor(target, key);
+  if (!descriptor?.enumerable || !('value' in descriptor)) {
+    throw new Error('Invalid clean PR blocking rates input');
+  }
+  return descriptor.value;
+}
+
+function snapshotEntries<T>(value: unknown, maxLength: number): T[] {
+  // Checking every index below leaves room for only one other own key, length.
+  if (
+    isProxy(value) ||
+    !Array.isArray(value) ||
+    value.length > maxLength ||
+    Reflect.ownKeys(value).length !== value.length + 1
+  ) {
+    throw new Error('Invalid clean PR blocking rates input');
+  }
+
+  const snapshot: T[] = [];
+  for (let index = 0; index < value.length; index++) {
+    const entry = readOwnDataProperty(value, String(index));
+    // Validate before cloning so getters cannot run and limits apply per record.
+    evaluationDocumentDigest(entry);
+    snapshot.push(structuredClone(entry) as T);
+  }
+  return snapshot;
+}
+
 /**
  * Offline report of false-block rates at the mapped pull request level alongside
  * the existing clean-case metrics for each corpus and versioned agent, preset
@@ -64,15 +98,23 @@ const runPullRequestIdentity = (runId: string, repository: string, pullRequestNu
 export function cleanPrBlockingRatesReport(
   input: CleanPrBlockingRatesInput,
 ): CleanPrBlockingRatesReport {
-  if (!input || !Array.isArray(input.evaluations) || !Array.isArray(input.mappings)) {
+  if (!input || typeof input !== 'object' || isProxy(input) || Array.isArray(input)) {
     throw new Error('Invalid clean PR blocking rates input');
   }
 
-  const base = groupedReceiptReport(input.evaluations);
+  const evaluations = snapshotEntries<GroupedReceiptInput>(
+    readOwnDataProperty(input, 'evaluations'),
+    MAX_EVALUATIONS,
+  );
+  const mappings = snapshotEntries<EvaluationCasePullRequestMapping>(
+    readOwnDataProperty(input, 'mappings'),
+    MAX_MAPPINGS,
+  );
+  const base = groupedReceiptReport(evaluations);
 
   const runs = new Map<string, EvaluationReceipt>();
   const configurations = new Map<string, GroupedReceiptInput['configuration']>();
-  for (const { receipt, configuration } of input.evaluations) {
+  for (const { receipt, configuration } of evaluations) {
     if (runs.has(receipt.runId)) continue;
     runs.set(receipt.runId, receipt);
     configurations.set(receipt.runId, configuration);
@@ -114,9 +156,10 @@ export function cleanPrBlockingRatesReport(
   }
 
   const seenMappings = new Set<string>();
-  for (const raw of input.mappings) {
-    evaluationDocumentDigest(raw);
-    const mapping = JSON.parse(JSON.stringify(raw)) as EvaluationCasePullRequestMapping;
+  for (const mapping of mappings) {
+    if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) {
+      throw new Error('Invalid evaluation case pull-request mapping');
+    }
     const key = caseIdentity(mapping.evaluationRunId, mapping.caseId);
     const receipt = runs.get(mapping.evaluationRunId);
     const configuration = configurations.get(mapping.evaluationRunId);
