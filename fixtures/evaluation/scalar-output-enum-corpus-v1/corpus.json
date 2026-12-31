@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "equal-size-replacement",
+      "before": {
+        "type": "object",
+        "properties": { "mode": { "type": "string", "enum": ["SYNTHETIC_MEMBER_REPLACED_OLD"] } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "mode": { "type": "string", "enum": ["SYNTHETIC_MEMBER_REPLACED_NEW"] } }
+      },
+      "expected": [
+        {
+          "property": "mode",
+          "direction": "replacement",
+          "removedValuesCount": 1,
+          "newlyAdmittedValuesCount": 1,
+          "beforeConstraint": "enum",
+          "afterConstraint": "enum"
+        }
+      ]
+    },
+    {
+      "id": "pure-widening",
+      "before": {
+        "type": "object",
+        "properties": { "format": { "type": "string", "enum": ["SYNTHETIC_MEMBER_WIDEN_BASE"] } }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": ["SYNTHETIC_MEMBER_WIDEN_BASE", "SYNTHETIC_MEMBER_WIDEN_ADDED"]
+          }
+        }
+      },
+      "expected": [
+        {
+          "property": "format",
+          "direction": "widened",
+          "removedValuesCount": 0,
+          "newlyAdmittedValuesCount": 1,
+          "beforeConstraint": "enum",
+          "afterConstraint": "enum"
+        }
+      ]
+    },
+    {
+      "id": "narrowing",
+      "before": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["SYNTHETIC_MEMBER_NARROW_KEEP", "SYNTHETIC_MEMBER_NARROW_DROP"]
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "state": { "type": "string", "enum": ["SYNTHETIC_MEMBER_NARROW_KEEP"] } }
+      },
+      "expected": [
+        {
+          "property": "state",
+          "direction": "narrowed",
+          "removedValuesCount": 1,
+          "newlyAdmittedValuesCount": 0,
+          "beforeConstraint": "enum",
+          "afterConstraint": "enum"
+        }
+      ]
+    },
+    {
+      "id": "reordered-values-clean",
+      "before": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "enum": ["SYNTHETIC_MEMBER_ORDER_FIRST", "SYNTHETIC_MEMBER_ORDER_SECOND"]
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "enum": ["SYNTHETIC_MEMBER_ORDER_SECOND", "SYNTHETIC_MEMBER_ORDER_FIRST"]
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "constraint-removal",
+      "before": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": ["SYNTHETIC_MEMBER_REMOVE_A", "SYNTHETIC_MEMBER_REMOVE_B"]
+          }
+        }
+      },
+      "after": { "type": "object", "properties": { "category": { "type": "string" } } },
+      "expected": [
+        {
+          "property": "category",
+          "direction": "widened",
+          "removedValuesCount": 0,
+          "newlyAdmittedValuesCount": null,
+          "beforeConstraint": "enum",
+          "afterConstraint": "absent"
+        }
+      ]
+    },
+    {
+      "id": "simultaneous-two-properties",
+      "before": {
+        "type": "object",
+        "properties": {
+          "channel": { "type": "string", "enum": ["SYNTHETIC_MEMBER_CHANNEL_OLD"] },
+          "phase": {
+            "type": "string",
+            "enum": ["SYNTHETIC_MEMBER_PHASE_A", "SYNTHETIC_MEMBER_PHASE_B"]
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "channel": { "type": "string", "enum": ["SYNTHETIC_MEMBER_CHANNEL_NEW"] },
+          "phase": { "type": "string", "enum": ["SYNTHETIC_MEMBER_PHASE_A"] }
+        }
+      },
+      "expected": [
+        {
+          "property": "channel",
+          "direction": "replacement",
+          "removedValuesCount": 1,
+          "newlyAdmittedValuesCount": 1,
+          "beforeConstraint": "enum",
+          "afterConstraint": "enum"
+        },
+        {
+          "property": "phase",
+          "direction": "narrowed",
+          "removedValuesCount": 1,
+          "newlyAdmittedValuesCount": 0,
+          "beforeConstraint": "enum",
+          "afterConstraint": "enum"
+        }
+      ]
+    },
+    {
+      "id": "malformed-mixed-enum-with-legitimate-change",
+      "before": {
+        "type": "object",
+        "properties": {
+          "broken": { "type": "string", "enum": ["SYNTHETIC_MEMBER_MALFORMED", 17] },
+          "valid": { "type": "string", "enum": ["SYNTHETIC_MEMBER_VALID_OLD"] }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "broken": { "type": "string", "enum": ["SYNTHETIC_MEMBER_MALFORMED", 17] },
+          "valid": { "type": "string", "enum": ["SYNTHETIC_MEMBER_VALID_NEW"] }
+        }
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    }
+  ]
+}
