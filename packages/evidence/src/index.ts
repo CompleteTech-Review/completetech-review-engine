@@ -168,3 +168,9 @@ export {
   type TokenProjection,
   type TokenCostProvenance,
 } from './token-cost-estimate.js';
+export {
+  comparePrometheusRecordingUnitDrift,
+  PROMETHEUS_RECORDING_UNIT_DRIFT_VERSION,
+  type PrometheusRecordingUnitDriftSide,
+  type PrometheusRecordingUnitDriftResult,
+} from './prometheus-recording-unit-drift.js';
