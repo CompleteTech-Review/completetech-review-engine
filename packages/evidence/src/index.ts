@@ -168,3 +168,12 @@ export {
   type TokenProjection,
   type TokenCostProvenance,
 } from './token-cost-estimate.js';
+export {
+  detectGherkinBackgroundInheritanceLoss,
+  GHERKIN_BACKGROUND_INHERITANCE_LOSS_VERSION,
+  type GherkinSetupStep,
+  type GherkinSetupRule,
+  type GherkinSetupScenario,
+  type GherkinSetupFeature,
+  type GherkinSetupSnapshot,
+} from './gherkin-background-inheritance-loss.js';
