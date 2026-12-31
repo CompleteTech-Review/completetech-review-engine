@@ -1,0 +1,768 @@
+{
+  "version": 1,
+  "renders": {
+    "base": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/agent.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "namespace": "ops",
+                "kind": "DaemonSet",
+                "name": "agent",
+                "podTemplate": { "hostNetwork": false, "dnsPolicy": "ClusterFirst" }
+              }
+            }
+          ]
+        },
+        {
+          "path": "templates/api.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "namespace": "green",
+                "kind": "Deployment",
+                "name": "api",
+                "podTemplate": { "hostNetwork": false, "dnsPolicy": "ClusterFirst" }
+              }
+            },
+            {
+              "documentIndex": 1,
+              "workload": {
+                "namespace": "blue",
+                "kind": "Deployment",
+                "name": "api",
+                "podTemplate": {}
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "switched": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/gateways.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "namespace": "blue",
+                "kind": "Deployment",
+                "name": "api",
+                "podTemplate": { "hostNetwork": true }
+              }
+            },
+            {
+              "documentIndex": 1,
+              "workload": {
+                "namespace": "green",
+                "kind": "Deployment",
+                "name": "api",
+                "podTemplate": { "hostNetwork": true, "dnsPolicy": "ClusterFirstWithHostNet" }
+              }
+            }
+          ]
+        },
+        {
+          "path": "templates/nodes.yaml",
+          "documents": [
+            {
+              "documentIndex": 2,
+              "workload": {
+                "namespace": "ops",
+                "kind": "DaemonSet",
+                "name": "agent",
+                "podTemplate": { "hostNetwork": true, "dnsPolicy": "ClusterFirst" }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "repaired": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/gateways.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "namespace": "blue",
+                "kind": "Deployment",
+                "name": "api",
+                "podTemplate": { "hostNetwork": true, "dnsPolicy": "ClusterFirstWithHostNet" }
+              }
+            },
+            {
+              "documentIndex": 1,
+              "workload": {
+                "namespace": "green",
+                "kind": "Deployment",
+                "name": "api",
+                "podTemplate": { "hostNetwork": true, "dnsPolicy": "ClusterFirstWithHostNet" }
+              }
+            }
+          ]
+        },
+        {
+          "path": "templates/nodes.yaml",
+          "documents": [
+            {
+              "documentIndex": 2,
+              "workload": {
+                "namespace": "ops",
+                "kind": "DaemonSet",
+                "name": "agent",
+                "podTemplate": { "hostNetwork": false, "dnsPolicy": "ClusterFirst" }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "policies": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/storage.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "namespace": "data",
+                "kind": "StatefulSet",
+                "name": "cache",
+                "podTemplate": { "hostNetwork": true, "dnsPolicy": "ClusterFirstWithHostNet" }
+              }
+            },
+            {
+              "documentIndex": 1,
+              "workload": {
+                "namespace": "data",
+                "kind": "StatefulSet",
+                "name": "queue",
+                "podTemplate": { "hostNetwork": true, "dnsPolicy": "Default" }
+              }
+            },
+            {
+              "documentIndex": 2,
+              "workload": {
+                "namespace": "data",
+                "kind": "StatefulSet",
+                "name": "db",
+                "podTemplate": { "hostNetwork": true, "dnsPolicy": "None" }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "stripped": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/storage.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "namespace": "data",
+                "kind": "StatefulSet",
+                "name": "queue",
+                "podTemplate": { "hostNetwork": true, "dnsPolicy": "ClusterFirst" }
+              }
+            },
+            {
+              "documentIndex": 1,
+              "workload": {
+                "namespace": "data",
+                "kind": "StatefulSet",
+                "name": "db",
+                "podTemplate": { "hostNetwork": true }
+              }
+            },
+            {
+              "documentIndex": 2,
+              "workload": {
+                "namespace": "data",
+                "kind": "StatefulSet",
+                "name": "cache",
+                "podTemplate": { "hostNetwork": true }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "controls": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/workers.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "namespace": "jobs",
+                "kind": "Deployment",
+                "name": "legacy",
+                "podTemplate": { "hostNetwork": true, "dnsPolicy": "ClusterFirst" }
+              }
+            },
+            {
+              "documentIndex": 1,
+              "workload": {
+                "namespace": "jobs",
+                "kind": "Deployment",
+                "name": "implicit",
+                "podTemplate": { "hostNetwork": true }
+              }
+            },
+            {
+              "documentIndex": 2,
+              "workload": {
+                "namespace": "jobs",
+                "kind": "Deployment",
+                "name": "explicit",
+                "podTemplate": { "hostNetwork": true, "dnsPolicy": "ClusterFirst" }
+              }
+            },
+            {
+              "documentIndex": 3,
+              "workload": {
+                "namespace": "jobs",
+                "kind": "Deployment",
+                "name": "node",
+                "podTemplate": { "hostNetwork": false, "dnsPolicy": "ClusterFirst" }
+              }
+            },
+            {
+              "documentIndex": 4,
+              "workload": {
+                "namespace": "jobs",
+                "kind": "Deployment",
+                "name": "custom",
+                "podTemplate": {}
+              }
+            },
+            {
+              "documentIndex": 5,
+              "workload": {
+                "namespace": "jobs",
+                "kind": "Deployment",
+                "name": "isolated",
+                "podTemplate": { "hostNetwork": false, "dnsPolicy": "Default" }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "updated": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/workers.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "namespace": "jobs",
+                "kind": "Deployment",
+                "name": "legacy",
+                "podTemplate": { "hostNetwork": true, "dnsPolicy": "ClusterFirst" }
+              }
+            },
+            {
+              "documentIndex": 1,
+              "workload": {
+                "namespace": "jobs",
+                "kind": "Deployment",
+                "name": "implicit",
+                "podTemplate": { "hostNetwork": true, "dnsPolicy": "ClusterFirst" }
+              }
+            },
+            {
+              "documentIndex": 2,
+              "workload": {
+                "namespace": "jobs",
+                "kind": "Deployment",
+                "name": "explicit",
+                "podTemplate": { "hostNetwork": true }
+              }
+            },
+            {
+              "documentIndex": 3,
+              "workload": {
+                "namespace": "jobs",
+                "kind": "Deployment",
+                "name": "node",
+                "podTemplate": { "hostNetwork": true, "dnsPolicy": "Default" }
+              }
+            },
+            {
+              "documentIndex": 4,
+              "workload": {
+                "namespace": "jobs",
+                "kind": "Deployment",
+                "name": "custom",
+                "podTemplate": { "hostNetwork": true, "dnsPolicy": "None" }
+              }
+            },
+            {
+              "documentIndex": 5,
+              "workload": {
+                "namespace": "jobs",
+                "kind": "Deployment",
+                "name": "isolated",
+                "podTemplate": { "hostNetwork": false, "dnsPolicy": "ClusterFirst" }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "partial": {
+      "completeness": "incomplete",
+      "templates": [
+        {
+          "path": "templates/gateways.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "namespace": "blue",
+                "kind": "Deployment",
+                "name": "api",
+                "podTemplate": { "hostNetwork": true }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "failed": { "completeness": "failed", "templates": [] },
+    "duplicate": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/api.yaml",
+          "documents": [
+            {
+              "documentIndex": 1,
+              "workload": {
+                "namespace": "blue",
+                "kind": "Deployment",
+                "name": "api",
+                "podTemplate": { "hostNetwork": false }
+              }
+            },
+            {
+              "documentIndex": 0,
+              "workload": {
+                "namespace": "blue",
+                "kind": "Deployment",
+                "name": "api",
+                "podTemplate": {}
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "single": {
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/api.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "workload": {
+                "namespace": "blue",
+                "kind": "Deployment",
+                "name": "api",
+                "podTemplate": { "hostNetwork": true }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "host-network-switch",
+      "before": "base",
+      "after": "switched",
+      "expected": {
+        "status": "complete",
+        "diagnostics": [],
+        "findings": [
+          {
+            "code": "cluster-first-host-network-fallback",
+            "workload": { "namespace": "blue", "kind": "Deployment", "name": "api" },
+            "beforeLocation": { "templatePath": "templates/api.yaml", "documentIndex": 1 },
+            "afterLocation": { "templatePath": "templates/gateways.yaml", "documentIndex": 0 },
+            "from": {
+              "hostNetwork": false,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": true,
+              "dnsPolicyDefaulted": true
+            },
+            "to": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": true
+            },
+            "message": "Workload pod template enables hostNetwork with effective dnsPolicy ClusterFirst, which falls back to node DNS; host configuration and runtime name resolution were not inspected.",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "cluster-first-host-network-fallback",
+            "workload": { "namespace": "ops", "kind": "DaemonSet", "name": "agent" },
+            "beforeLocation": { "templatePath": "templates/agent.yaml", "documentIndex": 0 },
+            "afterLocation": { "templatePath": "templates/nodes.yaml", "documentIndex": 2 },
+            "from": {
+              "hostNetwork": false,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            },
+            "to": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            },
+            "message": "Workload pod template enables hostNetwork with effective dnsPolicy ClusterFirst, which falls back to node DNS; host configuration and runtime name resolution were not inspected.",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "clean": [
+          {
+            "workload": { "namespace": "green", "kind": "Deployment", "name": "api" },
+            "beforeLocation": { "templatePath": "templates/api.yaml", "documentIndex": 0 },
+            "afterLocation": { "templatePath": "templates/gateways.yaml", "documentIndex": 1 },
+            "from": {
+              "hostNetwork": false,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            },
+            "to": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirstWithHostNet",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-switch",
+      "before": "switched",
+      "after": "repaired",
+      "expected": {
+        "status": "complete",
+        "diagnostics": [],
+        "findings": [],
+        "clean": [
+          {
+            "workload": { "namespace": "blue", "kind": "Deployment", "name": "api" },
+            "beforeLocation": { "templatePath": "templates/gateways.yaml", "documentIndex": 0 },
+            "afterLocation": { "templatePath": "templates/gateways.yaml", "documentIndex": 0 },
+            "from": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": true
+            },
+            "to": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirstWithHostNet",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            }
+          },
+          {
+            "workload": { "namespace": "green", "kind": "Deployment", "name": "api" },
+            "beforeLocation": { "templatePath": "templates/gateways.yaml", "documentIndex": 1 },
+            "afterLocation": { "templatePath": "templates/gateways.yaml", "documentIndex": 1 },
+            "from": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirstWithHostNet",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            },
+            "to": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirstWithHostNet",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            }
+          },
+          {
+            "workload": { "namespace": "ops", "kind": "DaemonSet", "name": "agent" },
+            "beforeLocation": { "templatePath": "templates/nodes.yaml", "documentIndex": 2 },
+            "afterLocation": { "templatePath": "templates/nodes.yaml", "documentIndex": 2 },
+            "from": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            },
+            "to": {
+              "hostNetwork": false,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "policy-loss",
+      "before": "policies",
+      "after": "stripped",
+      "expected": {
+        "status": "complete",
+        "diagnostics": [],
+        "findings": [
+          {
+            "code": "cluster-first-host-network-fallback",
+            "workload": { "namespace": "data", "kind": "StatefulSet", "name": "cache" },
+            "beforeLocation": { "templatePath": "templates/storage.yaml", "documentIndex": 0 },
+            "afterLocation": { "templatePath": "templates/storage.yaml", "documentIndex": 2 },
+            "from": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirstWithHostNet",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            },
+            "to": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": true
+            },
+            "message": "Workload pod template enables hostNetwork with effective dnsPolicy ClusterFirst, which falls back to node DNS; host configuration and runtime name resolution were not inspected.",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "cluster-first-host-network-fallback",
+            "workload": { "namespace": "data", "kind": "StatefulSet", "name": "db" },
+            "beforeLocation": { "templatePath": "templates/storage.yaml", "documentIndex": 2 },
+            "afterLocation": { "templatePath": "templates/storage.yaml", "documentIndex": 1 },
+            "from": {
+              "hostNetwork": true,
+              "dnsPolicy": "None",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            },
+            "to": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": true
+            },
+            "message": "Workload pod template enables hostNetwork with effective dnsPolicy ClusterFirst, which falls back to node DNS; host configuration and runtime name resolution were not inspected.",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "cluster-first-host-network-fallback",
+            "workload": { "namespace": "data", "kind": "StatefulSet", "name": "queue" },
+            "beforeLocation": { "templatePath": "templates/storage.yaml", "documentIndex": 1 },
+            "afterLocation": { "templatePath": "templates/storage.yaml", "documentIndex": 0 },
+            "from": {
+              "hostNetwork": true,
+              "dnsPolicy": "Default",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            },
+            "to": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            },
+            "message": "Workload pod template enables hostNetwork with effective dnsPolicy ClusterFirst, which falls back to node DNS; host configuration and runtime name resolution were not inspected.",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "clean": []
+      }
+    },
+    {
+      "id": "clean-transitions",
+      "before": "controls",
+      "after": "updated",
+      "expected": {
+        "status": "complete",
+        "diagnostics": [],
+        "findings": [],
+        "clean": [
+          {
+            "workload": { "namespace": "jobs", "kind": "Deployment", "name": "legacy" },
+            "beforeLocation": { "templatePath": "templates/workers.yaml", "documentIndex": 0 },
+            "afterLocation": { "templatePath": "templates/workers.yaml", "documentIndex": 0 },
+            "from": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            },
+            "to": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            }
+          },
+          {
+            "workload": { "namespace": "jobs", "kind": "Deployment", "name": "implicit" },
+            "beforeLocation": { "templatePath": "templates/workers.yaml", "documentIndex": 1 },
+            "afterLocation": { "templatePath": "templates/workers.yaml", "documentIndex": 1 },
+            "from": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": true
+            },
+            "to": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            }
+          },
+          {
+            "workload": { "namespace": "jobs", "kind": "Deployment", "name": "explicit" },
+            "beforeLocation": { "templatePath": "templates/workers.yaml", "documentIndex": 2 },
+            "afterLocation": { "templatePath": "templates/workers.yaml", "documentIndex": 2 },
+            "from": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            },
+            "to": {
+              "hostNetwork": true,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": true
+            }
+          },
+          {
+            "workload": { "namespace": "jobs", "kind": "Deployment", "name": "node" },
+            "beforeLocation": { "templatePath": "templates/workers.yaml", "documentIndex": 3 },
+            "afterLocation": { "templatePath": "templates/workers.yaml", "documentIndex": 3 },
+            "from": {
+              "hostNetwork": false,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            },
+            "to": {
+              "hostNetwork": true,
+              "dnsPolicy": "Default",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            }
+          },
+          {
+            "workload": { "namespace": "jobs", "kind": "Deployment", "name": "custom" },
+            "beforeLocation": { "templatePath": "templates/workers.yaml", "documentIndex": 4 },
+            "afterLocation": { "templatePath": "templates/workers.yaml", "documentIndex": 4 },
+            "from": {
+              "hostNetwork": false,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": true,
+              "dnsPolicyDefaulted": true
+            },
+            "to": {
+              "hostNetwork": true,
+              "dnsPolicy": "None",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            }
+          },
+          {
+            "workload": { "namespace": "jobs", "kind": "Deployment", "name": "isolated" },
+            "beforeLocation": { "templatePath": "templates/workers.yaml", "documentIndex": 5 },
+            "afterLocation": { "templatePath": "templates/workers.yaml", "documentIndex": 5 },
+            "from": {
+              "hostNetwork": false,
+              "dnsPolicy": "Default",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            },
+            "to": {
+              "hostNetwork": false,
+              "dnsPolicy": "ClusterFirst",
+              "hostNetworkDefaulted": false,
+              "dnsPolicyDefaulted": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-head",
+      "before": "base",
+      "after": "partial",
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          { "code": "render-unavailable", "side": "after", "completeness": "incomplete" }
+        ],
+        "findings": [],
+        "clean": []
+      }
+    },
+    {
+      "id": "failed-base",
+      "before": "failed",
+      "after": "switched",
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          { "code": "render-unavailable", "side": "before", "completeness": "failed" }
+        ],
+        "findings": [],
+        "clean": []
+      }
+    },
+    {
+      "id": "ambiguous-base",
+      "before": "duplicate",
+      "after": "single",
+      "expected": {
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "ambiguous-workload",
+            "side": "before",
+            "workload": { "namespace": "blue", "kind": "Deployment", "name": "api" },
+            "locations": [
+              { "templatePath": "templates/api.yaml", "documentIndex": 0 },
+              { "templatePath": "templates/api.yaml", "documentIndex": 1 }
+            ]
+          }
+        ],
+        "findings": [],
+        "clean": []
+      }
+    }
+  ]
+}
