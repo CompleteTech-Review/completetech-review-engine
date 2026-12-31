@@ -1,0 +1,555 @@
+{
+  "schemaVersion": 1,
+  "corpus": "shipready-overlapping-rules-v1",
+  "description": "Synthetic golden corpus for multiple base rulesets requiring the same check context with different app restrictions, exercised through assessRequiredChecksWithRuleRevalidation and assessRequiredChecks.",
+  "binding": {
+    "installationId": 71,
+    "repositoryId": 4201,
+    "baseBranch": "main",
+    "headSha": "1111111111111111111111111111111111111111"
+  },
+  "cases": [
+    {
+      "id": "wildcard-ambiguous-pinned-determinate",
+      "description": "Two pinned producers produce opposite conclusions on the same context; wildcard is unknown while each pinned requirement is determinate.",
+      "requirementsBefore": [
+        {
+          "context": "ci/build",
+          "integrationId": null,
+          "rulesetId": 101,
+          "rulesetSourceType": "Organization",
+          "rulesetSource": "example-org"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 501,
+          "rulesetId": 102,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 502,
+          "rulesetId": 103,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        }
+      ],
+      "requirementsAfter": [
+        {
+          "context": "ci/build",
+          "integrationId": null,
+          "rulesetId": 101,
+          "rulesetSourceType": "Organization",
+          "rulesetSource": "example-org"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 501,
+          "rulesetId": 102,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 502,
+          "rulesetId": 103,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        }
+      ],
+      "runs": [
+        {
+          "id": 1001,
+          "appId": 501,
+          "name": "ci/build",
+          "headSha": "1111111111111111111111111111111111111111",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 1002,
+          "appId": 502,
+          "name": "ci/build",
+          "headSha": "1111111111111111111111111111111111111111",
+          "status": "completed",
+          "conclusion": "failure"
+        }
+      ],
+      "expected": {
+        "status": "unknown",
+        "checks": [
+          {
+            "requirement": {
+              "context": "ci/build",
+              "integrationId": null,
+              "rulesetId": 101,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example-org"
+            },
+            "status": "unknown"
+          },
+          {
+            "requirement": {
+              "context": "ci/build",
+              "integrationId": 501,
+              "rulesetId": 102,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example-org/service-a"
+            },
+            "status": "passed"
+          },
+          {
+            "requirement": {
+              "context": "ci/build",
+              "integrationId": 502,
+              "rulesetId": 103,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example-org/service-a"
+            },
+            "status": "failed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-producer-unrelated-namesake-blocked",
+      "description": "One pinned producer passes, the second pinned producer is missing, and an unrelated app publishes a successful namesake check; the unrelated namesake does not satisfy the missing pinned requirement.",
+      "requirementsBefore": [
+        {
+          "context": "ci/build",
+          "integrationId": null,
+          "rulesetId": 101,
+          "rulesetSourceType": "Organization",
+          "rulesetSource": "example-org"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 501,
+          "rulesetId": 102,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 502,
+          "rulesetId": 103,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        }
+      ],
+      "requirementsAfter": [
+        {
+          "context": "ci/build",
+          "integrationId": null,
+          "rulesetId": 101,
+          "rulesetSourceType": "Organization",
+          "rulesetSource": "example-org"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 501,
+          "rulesetId": 102,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 502,
+          "rulesetId": 103,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        }
+      ],
+      "runs": [
+        {
+          "id": 2001,
+          "appId": 501,
+          "name": "ci/build",
+          "headSha": "1111111111111111111111111111111111111111",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 2002,
+          "appId": 999,
+          "name": "ci/build",
+          "headSha": "1111111111111111111111111111111111111111",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "expected": {
+        "status": "blocked",
+        "checks": [
+          {
+            "requirement": {
+              "context": "ci/build",
+              "integrationId": null,
+              "rulesetId": 101,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example-org"
+            },
+            "status": "passed"
+          },
+          {
+            "requirement": {
+              "context": "ci/build",
+              "integrationId": 501,
+              "rulesetId": 102,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example-org/service-a"
+            },
+            "status": "passed"
+          },
+          {
+            "requirement": {
+              "context": "ci/build",
+              "integrationId": 502,
+              "rulesetId": 103,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example-org/service-a"
+            },
+            "status": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-producer-unrelated-namesake-unknown",
+      "description": "One pinned producer fails, the second pinned producer is missing, and an unrelated app publishes a successful namesake check; the wildcard becomes ambiguous while pinned requirements remain determinate.",
+      "requirementsBefore": [
+        {
+          "context": "ci/build",
+          "integrationId": null,
+          "rulesetId": 101,
+          "rulesetSourceType": "Organization",
+          "rulesetSource": "example-org"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 501,
+          "rulesetId": 102,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 502,
+          "rulesetId": 103,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        }
+      ],
+      "requirementsAfter": [
+        {
+          "context": "ci/build",
+          "integrationId": null,
+          "rulesetId": 101,
+          "rulesetSourceType": "Organization",
+          "rulesetSource": "example-org"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 501,
+          "rulesetId": 102,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 502,
+          "rulesetId": 103,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        }
+      ],
+      "runs": [
+        {
+          "id": 3001,
+          "appId": 501,
+          "name": "ci/build",
+          "headSha": "1111111111111111111111111111111111111111",
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "id": 3002,
+          "appId": 999,
+          "name": "ci/build",
+          "headSha": "1111111111111111111111111111111111111111",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "expected": {
+        "status": "unknown",
+        "checks": [
+          {
+            "requirement": {
+              "context": "ci/build",
+              "integrationId": null,
+              "rulesetId": 101,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example-org"
+            },
+            "status": "unknown"
+          },
+          {
+            "requirement": {
+              "context": "ci/build",
+              "integrationId": 501,
+              "rulesetId": 102,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example-org/service-a"
+            },
+            "status": "failed"
+          },
+          {
+            "requirement": {
+              "context": "ci/build",
+              "integrationId": 502,
+              "rulesetId": 103,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example-org/service-a"
+            },
+            "status": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "id": "all-producers-pass-control",
+      "description": "Control case where both pinned producers pass so the wildcard and both pinned requirements are passed and overall status is ready.",
+      "requirementsBefore": [
+        {
+          "context": "ci/build",
+          "integrationId": null,
+          "rulesetId": 101,
+          "rulesetSourceType": "Organization",
+          "rulesetSource": "example-org"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 501,
+          "rulesetId": 102,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 502,
+          "rulesetId": 103,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        }
+      ],
+      "requirementsAfter": [
+        {
+          "context": "ci/build",
+          "integrationId": null,
+          "rulesetId": 101,
+          "rulesetSourceType": "Organization",
+          "rulesetSource": "example-org"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 501,
+          "rulesetId": 102,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 502,
+          "rulesetId": 103,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        }
+      ],
+      "runs": [
+        {
+          "id": 4001,
+          "appId": 501,
+          "name": "ci/build",
+          "headSha": "1111111111111111111111111111111111111111",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 4002,
+          "appId": 502,
+          "name": "ci/build",
+          "headSha": "1111111111111111111111111111111111111111",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "expected": {
+        "status": "ready",
+        "checks": [
+          {
+            "requirement": {
+              "context": "ci/build",
+              "integrationId": null,
+              "rulesetId": 101,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example-org"
+            },
+            "status": "passed"
+          },
+          {
+            "requirement": {
+              "context": "ci/build",
+              "integrationId": 501,
+              "rulesetId": 102,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example-org/service-a"
+            },
+            "status": "passed"
+          },
+          {
+            "requirement": {
+              "context": "ci/build",
+              "integrationId": 502,
+              "rulesetId": 103,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example-org/service-a"
+            },
+            "status": "passed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pinned-ruleset-disappears-between-reads",
+      "description": "One pinned ruleset (103) disappears between the first and second rules reads while the head SHA stays fixed; revalidation returns unknown with no checks.",
+      "requirementsBefore": [
+        {
+          "context": "ci/build",
+          "integrationId": null,
+          "rulesetId": 101,
+          "rulesetSourceType": "Organization",
+          "rulesetSource": "example-org"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 501,
+          "rulesetId": 102,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 502,
+          "rulesetId": 103,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        }
+      ],
+      "requirementsAfter": [
+        {
+          "context": "ci/build",
+          "integrationId": null,
+          "rulesetId": 101,
+          "rulesetSourceType": "Organization",
+          "rulesetSource": "example-org"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 501,
+          "rulesetId": 102,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        }
+      ],
+      "runs": [
+        {
+          "id": 5001,
+          "appId": 501,
+          "name": "ci/build",
+          "headSha": "1111111111111111111111111111111111111111",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 5002,
+          "appId": 502,
+          "name": "ci/build",
+          "headSha": "1111111111111111111111111111111111111111",
+          "status": "completed",
+          "conclusion": "failure"
+        }
+      ],
+      "expected": {
+        "status": "unknown",
+        "checks": []
+      }
+    },
+    {
+      "id": "wildcard-ruleset-disappears-when-runs-pass",
+      "description": "Wildcard ruleset (101) disappears between rules reads while the head SHA stays fixed and every producer passes; unknown remains distinct from ready.",
+      "requirementsBefore": [
+        {
+          "context": "ci/build",
+          "integrationId": null,
+          "rulesetId": 101,
+          "rulesetSourceType": "Organization",
+          "rulesetSource": "example-org"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 501,
+          "rulesetId": 102,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 502,
+          "rulesetId": 103,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        }
+      ],
+      "requirementsAfter": [
+        {
+          "context": "ci/build",
+          "integrationId": 501,
+          "rulesetId": 102,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        },
+        {
+          "context": "ci/build",
+          "integrationId": 502,
+          "rulesetId": 103,
+          "rulesetSourceType": "Repository",
+          "rulesetSource": "example-org/service-a"
+        }
+      ],
+      "runs": [
+        {
+          "id": 6001,
+          "appId": 501,
+          "name": "ci/build",
+          "headSha": "1111111111111111111111111111111111111111",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 6002,
+          "appId": 502,
+          "name": "ci/build",
+          "headSha": "1111111111111111111111111111111111111111",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "expected": {
+        "status": "unknown",
+        "checks": []
+      }
+    }
+  ]
+}

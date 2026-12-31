@@ -119,6 +119,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/fixtures/evidence/supply-artifact-correlation.json",
         "$TURBO_ROOT$/fixtures/evaluation/scale-architect-baseline-v1/corpus.json",
+        "$TURBO_ROOT$/fixtures/evaluation/shipready-overlapping-rules-v1/corpus.json",
         "$TURBO_ROOT$/fixtures/evaluation/supply-shield-baseline-v1/corpus.json",
         "$TURBO_ROOT$/fixtures/evaluation/trustkeeper-snapshot-corpus-v1/corpus.json",
         "$TURBO_ROOT$/fixtures/mock-pr.json",
