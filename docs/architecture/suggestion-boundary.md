@@ -23,7 +23,10 @@ For JavaScript and TypeScript extensions, TypeScript's in-memory transpilation d
 screen the prospective file for syntax errors. Strict `.json` files receive a `JSON.parse`
 check on the prospective file. These checks are not type checking, execution, or proof of
 correctness. Plain text is accepted without a syntax check; other extensions, including
-`.jsonc`, are rejected. Screening deliberately rejects replacements that the publication
+`.jsonc`, are rejected. The worker replay test in
+`apps/worker/test/admitted-json-suggestion-replay.test.ts` exercises this strict `.json`
+check and `.jsonc` rejection through `previewAdmittedSuggestions` and both admission
+reads. Screening deliberately rejects replacements that the publication
 sanitizer would change, so some syntactically valid code is not eligible.
 
 The snapshot is a caller-supplied assertion: a matching head label and Git blob hash do not
