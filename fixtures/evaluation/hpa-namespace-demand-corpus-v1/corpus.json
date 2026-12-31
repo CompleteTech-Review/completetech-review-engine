@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "combined-crosses-both-resources",
+      "budgets": [{ "namespace": "prod", "cpu": "1500m", "memory": "384Mi" }],
+      "base": {
+        "complete": true,
+        "workloads": [
+          ["prod", "api", "500m", "128Mi", "deploy/api.yaml", 8],
+          ["prod", "worker", "500m", "100Mi", "deploy/worker.yaml", 11]
+        ],
+        "hpas": [
+          ["prod", "api", "api", 1, "deploy/api-hpa.yaml", 4],
+          ["prod", "worker", "worker", 1, "deploy/worker-hpa.yaml", 6]
+        ]
+      },
+      "head": {
+        "complete": true,
+        "workloads": [
+          ["prod", "worker", "500m", "100Mi", "deploy/worker.yaml", 11],
+          ["prod", "api", "500m", "128Mi", "deploy/api.yaml", 8]
+        ],
+        "hpas": [
+          ["prod", "worker", "worker", 2, "deploy/worker-hpa.yaml", 6],
+          ["prod", "api", "api", 2, "deploy/api-hpa.yaml", 4]
+        ]
+      },
+      "expected": [
+        {
+          "resource": "cpu",
+          "before": 1000,
+          "after": 2000,
+          "budget": 1500,
+          "contributions": [
+            {
+              "name": "api",
+              "perPod": 500,
+              "minReplicas": 2,
+              "total": 1000,
+              "file": "deploy/api.yaml",
+              "line": 8,
+              "hpaFile": "deploy/api-hpa.yaml",
+              "hpaLine": 4
+            },
+            {
+              "name": "worker",
+              "perPod": 500,
+              "minReplicas": 2,
+              "total": 1000,
+              "file": "deploy/worker.yaml",
+              "line": 11,
+              "hpaFile": "deploy/worker-hpa.yaml",
+              "hpaLine": 6
+            }
+          ]
+        },
+        {
+          "resource": "memory",
+          "before": 239075328,
+          "after": 478150656,
+          "budget": 402653184,
+          "contributions": [
+            {
+              "name": "api",
+              "perPod": 134217728,
+              "minReplicas": 2,
+              "total": 268435456,
+              "file": "deploy/api.yaml",
+              "line": 8,
+              "hpaFile": "deploy/api-hpa.yaml",
+              "hpaLine": 4
+            },
+            {
+              "name": "worker",
+              "perPod": 104857600,
+              "minReplicas": 2,
+              "total": 209715200,
+              "file": "deploy/worker.yaml",
+              "line": 11,
+              "hpaFile": "deploy/worker-hpa.yaml",
+              "hpaLine": 6
+            }
+          ]
+        }
+      ],
+      "inconclusive": []
+    },
+    {
+      "id": "exact-equality-is-within-budget",
+      "budgets": [{ "namespace": "prod", "cpu": "1000m", "memory": "256Mi" }],
+      "base": {
+        "complete": true,
+        "workloads": [["prod", "api", "500m", "128Mi", "deploy/api.yaml", 8]],
+        "hpas": [["prod", "api", "api", 1, "deploy/api-hpa.yaml", 4]]
+      },
+      "head": {
+        "complete": true,
+        "workloads": [["prod", "api", "0.5", "134217728", "deploy/api.yaml", 8]],
+        "hpas": [["prod", "api", "api", 2, "deploy/api-hpa.yaml", 4]]
+      },
+      "expected": [],
+      "inconclusive": []
+    },
+    {
+      "id": "existing-excess-is-not-new",
+      "budgets": [{ "namespace": "prod", "cpu": "1000m", "memory": "256Mi" }],
+      "base": {
+        "complete": true,
+        "workloads": [["prod", "api", "750m", "192Mi", "deploy/api.yaml", 8]],
+        "hpas": [["prod", "api", "api", 2, "deploy/api-hpa.yaml", 4]]
+      },
+      "head": {
+        "complete": true,
+        "workloads": [["prod", "api", "750m", "192Mi", "deploy/api.yaml", 8]],
+        "hpas": [["prod", "api", "api", 3, "deploy/api-hpa.yaml", 4]]
+      },
+      "expected": [],
+      "inconclusive": []
+    },
+    {
+      "id": "same-name-namespaces-and-ambiguous-owner-isolation",
+      "budgets": [
+        { "namespace": "alpha", "cpu": "500m", "memory": "128Mi" },
+        { "namespace": "beta", "cpu": "500m", "memory": "128Mi" },
+        { "namespace": "uncertain", "cpu": "500m", "memory": "128Mi" }
+      ],
+      "base": {
+        "complete": true,
+        "workloads": [
+          ["alpha", "api", "250m", "64Mi", "deploy/alpha-api.yaml", 8],
+          ["beta", "api", "250m", "64Mi", "deploy/beta-api.yaml", 9],
+          ["uncertain", "job", "100m", "32Mi", "deploy/job.yaml", 15]
+        ],
+        "hpas": [
+          ["alpha", "api", "api", 1, "deploy/alpha-api-hpa.yaml", 4],
+          ["beta", "api", "api", 1, "deploy/beta-api-hpa.yaml", 5],
+          ["uncertain", "job-a", "job", 1, "deploy/job-a-hpa.yaml", 3],
+          ["uncertain", "job-b", "job", 1, "deploy/job-b-hpa.yaml", 7]
+        ]
+      },
+      "head": {
+        "complete": true,
+        "workloads": [
+          ["beta", "api", "250m", "64Mi", "deploy/beta-api.yaml", 9],
+          ["alpha", "api", "250m", "64Mi", "deploy/alpha-api.yaml", 8],
+          ["uncertain", "job", "100m", "32Mi", "deploy/job.yaml", 15]
+        ],
+        "hpas": [
+          ["beta", "api", "api", 3, "deploy/beta-api-hpa.yaml", 5],
+          ["alpha", "api", "api", 3, "deploy/alpha-api-hpa.yaml", 4],
+          ["uncertain", "job-a", "job", 1, "deploy/job-a-hpa.yaml", 3],
+          ["uncertain", "job-b", "job", 1, "deploy/job-b-hpa.yaml", 7]
+        ]
+      },
+      "expected": [
+        {
+          "namespace": "alpha",
+          "resource": "cpu",
+          "before": 250,
+          "after": 750,
+          "budget": 500,
+          "contributions": [
+            {
+              "name": "api",
+              "perPod": 250,
+              "minReplicas": 3,
+              "total": 750,
+              "file": "deploy/alpha-api.yaml",
+              "line": 8,
+              "hpaFile": "deploy/alpha-api-hpa.yaml",
+              "hpaLine": 4
+            }
+          ]
+        },
+        {
+          "namespace": "alpha",
+          "resource": "memory",
+          "before": 67108864,
+          "after": 201326592,
+          "budget": 134217728,
+          "contributions": [
+            {
+              "name": "api",
+              "perPod": 67108864,
+              "minReplicas": 3,
+              "total": 201326592,
+              "file": "deploy/alpha-api.yaml",
+              "line": 8,
+              "hpaFile": "deploy/alpha-api-hpa.yaml",
+              "hpaLine": 4
+            }
+          ]
+        },
+        {
+          "namespace": "beta",
+          "resource": "cpu",
+          "before": 250,
+          "after": 750,
+          "budget": 500,
+          "contributions": [
+            {
+              "name": "api",
+              "perPod": 250,
+              "minReplicas": 3,
+              "total": 750,
+              "file": "deploy/beta-api.yaml",
+              "line": 9,
+              "hpaFile": "deploy/beta-api-hpa.yaml",
+              "hpaLine": 5
+            }
+          ]
+        },
+        {
+          "namespace": "beta",
+          "resource": "memory",
+          "before": 67108864,
+          "after": 201326592,
+          "budget": 134217728,
+          "contributions": [
+            {
+              "name": "api",
+              "perPod": 67108864,
+              "minReplicas": 3,
+              "total": 201326592,
+              "file": "deploy/beta-api.yaml",
+              "line": 9,
+              "hpaFile": "deploy/beta-api-hpa.yaml",
+              "hpaLine": 5
+            }
+          ]
+        }
+      ],
+      "inconclusive": ["uncertain"]
+    }
+  ]
+}
