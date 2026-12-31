@@ -1,0 +1,7 @@
+# Offline documentation source line link retargeting
+
+`detectDocLineLinkRetargeting` compares paired, caller-normalized snapshots to find an unchanged documentation link whose explicit `#L12` or `#L12-L20` range remains in bounds but now resolves to a declaration with a different stable ID. Links are paired by caller-assigned occurrence ID, and the destination must remain unchanged. A reported result includes the documentation source location, target path and range, and the old and new declaration IDs and spans.
+
+The caller supplies file line counts and declaration spans for each revision. The detector does not parse source, read files, fetch URLs, or establish revision identity. Callers must authenticate the snapshots and ensure declaration inventories are complete. Missing counts, incomplete declaration inventories, ranges that do not resolve to a declaration, partial overlaps, and multiple containing declarations are inconclusive. Updated links and declarations whose stable identity remains the same do not produce a retarget finding.
+
+This evidence complements `validateDocLinkLineRanges`: range validation checks that a line link is syntactically valid and within the target file's bounds. Retarget detection adds static evidence about which caller-identified declaration occupies that range across revisions. Neither result proves that a link communicates the intended meaning; declaration identity and inventory quality remain caller-provided evidence.
