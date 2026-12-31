@@ -1,0 +1,166 @@
+{
+  "input": {
+    "sourceLocale": "en",
+    "targetLocale": "de",
+    "sourceComplete": true,
+    "targetComplete": true,
+    "sourceCalls": [
+      {
+        "message": { "locale": "en", "namespace": "checkout", "keyPath": ["order", "summary"] },
+        "target": { "namespace": "travel", "keyPath": ["seat", "label"] },
+        "arguments": { "style": "short", "seat": { "zone": "A", "row": 4 } },
+        "provenance": { "file": "en/checkout.json", "line": 8, "column": 150 }
+      },
+      {
+        "message": { "locale": "en", "namespace": "checkout", "keyPath": ["order", "summary"] },
+        "target": { "namespace": "travel", "keyPath": ["seat", "label"] },
+        "arguments": { "seat": { "row": 7, "zone": "A" }, "style": "short" },
+        "provenance": { "file": "en/checkout.json", "line": 8, "column": 82 }
+      },
+      {
+        "message": { "locale": "en", "namespace": "checkout", "keyPath": ["order", "summary"] },
+        "target": { "namespace": "travel", "keyPath": ["seat", "label"] },
+        "arguments": { "seat": { "row": 4, "zone": "A" }, "style": "short" },
+        "provenance": { "file": "en/checkout.json", "line": 8, "column": 14 }
+      },
+      {
+        "message": { "locale": "en", "namespace": "checkout", "keyPath": ["order", "summary"] },
+        "target": { "namespace": "upgrade", "keyPath": ["seat", "label"] },
+        "arguments": { "style": "short", "seat": { "zone": "A", "row": 4 } },
+        "provenance": { "file": "en/checkout.json", "line": 8, "column": 218 }
+      },
+      {
+        "message": { "locale": "en", "namespace": "receipt", "keyPath": ["order", "summary"] },
+        "target": { "namespace": "travel", "keyPath": ["seat", "label"] },
+        "arguments": { "seat": { "row": 4, "zone": "A" }, "style": "short" },
+        "provenance": { "file": "en/receipt.json", "line": 6, "column": 14 }
+      }
+    ],
+    "targetCalls": [
+      {
+        "message": { "locale": "de", "namespace": "checkout", "keyPath": ["order", "summary"] },
+        "target": { "namespace": "travel", "keyPath": ["seat", "label"] },
+        "arguments": { "style": "short", "seat": { "zone": "A", "row": 7 } },
+        "provenance": { "file": "de/checkout.json", "line": 7, "column": 16 }
+      },
+      {
+        "message": { "locale": "de", "namespace": "checkout", "keyPath": ["order", "summary"] },
+        "target": { "namespace": "upgrade", "keyPath": ["seat", "label"] },
+        "arguments": { "seat": { "row": 4, "zone": "A" }, "style": "short" },
+        "provenance": { "file": "de/checkout.json", "line": 7, "column": 86 }
+      },
+      {
+        "message": { "locale": "de", "namespace": "checkout", "keyPath": ["order", "summary"] },
+        "target": { "namespace": "travel", "keyPath": ["seat", "label"] },
+        "arguments": { "seat": { "row": 4, "zone": "A" }, "style": "short" },
+        "provenance": { "file": "de/checkout.json", "line": 7, "column": 226 }
+      },
+      {
+        "message": { "locale": "de", "namespace": "checkout", "keyPath": ["order", "summary"] },
+        "target": { "namespace": "travel", "keyPath": ["seat", "label"] },
+        "arguments": { "style": "short", "seat": { "zone": "A", "row": 4 } },
+        "provenance": { "file": "de/checkout.json", "line": 7, "column": 156 }
+      },
+      {
+        "message": { "locale": "de", "namespace": "receipt", "keyPath": ["order", "summary"] },
+        "target": { "namespace": "travel", "keyPath": ["seat", "label"] },
+        "arguments": { "style": "short", "seat": { "zone": "A", "row": 4 } },
+        "provenance": { "file": "de/receipt.json", "line": 11, "column": 12 }
+      }
+    ]
+  },
+  "expected": {
+    "validatorVersion": "1.0.0",
+    "evidenceLevel": "static_tool",
+    "status": "checked",
+    "uncertainty": [],
+    "findings": [
+      {
+        "status": "unchanged",
+        "sourceMessage": {
+          "locale": "en",
+          "namespace": "checkout",
+          "keyPath": ["order", "summary"]
+        },
+        "targetMessage": {
+          "locale": "de",
+          "namespace": "checkout",
+          "keyPath": ["order", "summary"]
+        },
+        "target": { "namespace": "travel", "keyPath": ["seat", "label"] },
+        "arguments": { "seat": { "row": 4, "zone": "A" }, "style": "short" },
+        "bindingId": "{\"seat\":{\"row\":4,\"zone\":\"A\"},\"style\":\"short\"}",
+        "expectedCount": 2,
+        "observedCount": 2,
+        "sourceProvenance": [
+          { "file": "en/checkout.json", "line": 8, "column": 14 },
+          { "file": "en/checkout.json", "line": 8, "column": 150 }
+        ],
+        "targetProvenance": [
+          { "file": "de/checkout.json", "line": 7, "column": 156 },
+          { "file": "de/checkout.json", "line": 7, "column": 226 }
+        ]
+      },
+      {
+        "status": "unchanged",
+        "sourceMessage": {
+          "locale": "en",
+          "namespace": "checkout",
+          "keyPath": ["order", "summary"]
+        },
+        "targetMessage": {
+          "locale": "de",
+          "namespace": "checkout",
+          "keyPath": ["order", "summary"]
+        },
+        "target": { "namespace": "travel", "keyPath": ["seat", "label"] },
+        "arguments": { "seat": { "row": 7, "zone": "A" }, "style": "short" },
+        "bindingId": "{\"seat\":{\"row\":7,\"zone\":\"A\"},\"style\":\"short\"}",
+        "expectedCount": 1,
+        "observedCount": 1,
+        "sourceProvenance": [{ "file": "en/checkout.json", "line": 8, "column": 82 }],
+        "targetProvenance": [{ "file": "de/checkout.json", "line": 7, "column": 16 }]
+      },
+      {
+        "status": "unchanged",
+        "sourceMessage": {
+          "locale": "en",
+          "namespace": "checkout",
+          "keyPath": ["order", "summary"]
+        },
+        "targetMessage": {
+          "locale": "de",
+          "namespace": "checkout",
+          "keyPath": ["order", "summary"]
+        },
+        "target": { "namespace": "upgrade", "keyPath": ["seat", "label"] },
+        "arguments": { "seat": { "row": 4, "zone": "A" }, "style": "short" },
+        "bindingId": "{\"seat\":{\"row\":4,\"zone\":\"A\"},\"style\":\"short\"}",
+        "expectedCount": 1,
+        "observedCount": 1,
+        "sourceProvenance": [{ "file": "en/checkout.json", "line": 8, "column": 218 }],
+        "targetProvenance": [{ "file": "de/checkout.json", "line": 7, "column": 86 }]
+      },
+      {
+        "status": "unchanged",
+        "sourceMessage": {
+          "locale": "en",
+          "namespace": "receipt",
+          "keyPath": ["order", "summary"]
+        },
+        "targetMessage": {
+          "locale": "de",
+          "namespace": "receipt",
+          "keyPath": ["order", "summary"]
+        },
+        "target": { "namespace": "travel", "keyPath": ["seat", "label"] },
+        "arguments": { "seat": { "row": 4, "zone": "A" }, "style": "short" },
+        "bindingId": "{\"seat\":{\"row\":4,\"zone\":\"A\"},\"style\":\"short\"}",
+        "expectedCount": 1,
+        "observedCount": 1,
+        "sourceProvenance": [{ "file": "en/receipt.json", "line": 6, "column": 14 }],
+        "targetProvenance": [{ "file": "de/receipt.json", "line": 11, "column": 12 }]
+      }
+    ]
+  }
+}
