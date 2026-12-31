@@ -1,0 +1,377 @@
+{
+  "version": 1,
+  "chart": { "name": "reports", "version": "1.2.0" },
+  "profiles": {
+    "enabled": { "backoffLimitPerIndex": true, "maxFailedIndexes": true },
+    "disabled": { "backoffLimitPerIndex": false, "maxFailedIndexes": false }
+  },
+  "jobs": [
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "namespace": "reports",
+      "name": "plain",
+      "source": { "templatePath": "templates/reports.yaml", "documentIndex": 0 },
+      "spec": { "completionMode": "Indexed", "template": { "spec": { "restartPolicy": "Never" } } }
+    },
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "namespace": "reports",
+      "name": "limit-zero",
+      "source": { "templatePath": "templates/reports.yaml", "documentIndex": 1 },
+      "spec": {
+        "completionMode": "Indexed",
+        "template": { "spec": { "restartPolicy": "Never" } },
+        "maxFailedIndexes": 0
+      }
+    },
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "namespace": "reports",
+      "name": "limit-three",
+      "source": { "templatePath": "templates/reports.yaml", "documentIndex": 2 },
+      "spec": {
+        "completionMode": "Indexed",
+        "template": { "spec": { "restartPolicy": "Never" } },
+        "maxFailedIndexes": 3
+      }
+    },
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "namespace": "reports",
+      "name": "limit-four",
+      "source": { "templatePath": "templates/reports.yaml", "documentIndex": 3 },
+      "spec": {
+        "completionMode": "Indexed",
+        "template": { "spec": { "restartPolicy": "Never" } },
+        "maxFailedIndexes": 4
+      }
+    },
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "namespace": "reports",
+      "name": "retry-zero",
+      "source": { "templatePath": "templates/reports.yaml", "documentIndex": 4 },
+      "spec": {
+        "completionMode": "Indexed",
+        "template": { "spec": { "restartPolicy": "Never" } },
+        "backoffLimitPerIndex": 0
+      }
+    },
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "namespace": "reports",
+      "name": "retry-zero-limit-zero",
+      "source": { "templatePath": "templates/reports.yaml", "documentIndex": 5 },
+      "spec": {
+        "completionMode": "Indexed",
+        "template": { "spec": { "restartPolicy": "Never" } },
+        "backoffLimitPerIndex": 0,
+        "maxFailedIndexes": 0
+      }
+    },
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "namespace": "reports",
+      "name": "retry-zero-limit-three",
+      "source": { "templatePath": "templates/reports.yaml", "documentIndex": 6 },
+      "spec": {
+        "completionMode": "Indexed",
+        "template": { "spec": { "restartPolicy": "Never" } },
+        "backoffLimitPerIndex": 0,
+        "maxFailedIndexes": 3
+      }
+    },
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "namespace": "reports",
+      "name": "retry-zero-limit-four",
+      "source": { "templatePath": "templates/reports.yaml", "documentIndex": 7 },
+      "spec": {
+        "completionMode": "Indexed",
+        "template": { "spec": { "restartPolicy": "Never" } },
+        "backoffLimitPerIndex": 0,
+        "maxFailedIndexes": 4
+      }
+    },
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "namespace": "reports",
+      "name": "retry-two",
+      "source": { "templatePath": "templates/reports.yaml", "documentIndex": 8 },
+      "spec": {
+        "completionMode": "Indexed",
+        "template": { "spec": { "restartPolicy": "Never" } },
+        "backoffLimitPerIndex": 2
+      }
+    },
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "namespace": "reports",
+      "name": "retry-two-limit-zero",
+      "source": { "templatePath": "templates/reports.yaml", "documentIndex": 9 },
+      "spec": {
+        "completionMode": "Indexed",
+        "template": { "spec": { "restartPolicy": "Never" } },
+        "backoffLimitPerIndex": 2,
+        "maxFailedIndexes": 0
+      }
+    },
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "namespace": "reports",
+      "name": "retry-two-limit-three",
+      "source": { "templatePath": "templates/reports.yaml", "documentIndex": 10 },
+      "spec": {
+        "completionMode": "Indexed",
+        "template": { "spec": { "restartPolicy": "Never" } },
+        "backoffLimitPerIndex": 2,
+        "maxFailedIndexes": 3
+      }
+    },
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "namespace": "reports",
+      "name": "retry-two-limit-four",
+      "source": { "templatePath": "templates/reports.yaml", "documentIndex": 11 },
+      "spec": {
+        "completionMode": "Indexed",
+        "template": { "spec": { "restartPolicy": "Never" } },
+        "backoffLimitPerIndex": 2,
+        "maxFailedIndexes": 4
+      }
+    }
+  ],
+  "jobLabels": [
+    { "name": "plain", "documentIndex": 0, "bounds": {} },
+    { "name": "limit-zero", "documentIndex": 1, "bounds": { "maxFailedIndexes": 0 } },
+    { "name": "limit-three", "documentIndex": 2, "bounds": { "maxFailedIndexes": 3 } },
+    { "name": "limit-four", "documentIndex": 3, "bounds": { "maxFailedIndexes": 4 } },
+    { "name": "retry-zero", "documentIndex": 4, "bounds": { "backoffLimitPerIndex": 0 } },
+    {
+      "name": "retry-zero-limit-zero",
+      "documentIndex": 5,
+      "bounds": { "backoffLimitPerIndex": 0, "maxFailedIndexes": 0 }
+    },
+    {
+      "name": "retry-zero-limit-three",
+      "documentIndex": 6,
+      "bounds": { "backoffLimitPerIndex": 0, "maxFailedIndexes": 3 }
+    },
+    {
+      "name": "retry-zero-limit-four",
+      "documentIndex": 7,
+      "bounds": { "backoffLimitPerIndex": 0, "maxFailedIndexes": 4 }
+    },
+    { "name": "retry-two", "documentIndex": 8, "bounds": { "backoffLimitPerIndex": 2 } },
+    {
+      "name": "retry-two-limit-zero",
+      "documentIndex": 9,
+      "bounds": { "backoffLimitPerIndex": 2, "maxFailedIndexes": 0 }
+    },
+    {
+      "name": "retry-two-limit-three",
+      "documentIndex": 10,
+      "bounds": { "backoffLimitPerIndex": 2, "maxFailedIndexes": 3 }
+    },
+    {
+      "name": "retry-two-limit-four",
+      "documentIndex": 11,
+      "bounds": { "backoffLimitPerIndex": 2, "maxFailedIndexes": 4 }
+    }
+  ],
+  "diagnostics": {
+    "orphan": {
+      "code": "max-failed-indexes-requires-backoff-limit-per-index",
+      "field": "maxFailedIndexes"
+    },
+    "excess": { "code": "max-failed-indexes-exceeds-completions", "field": "maxFailedIndexes" },
+    "retryNeedsCount": {
+      "code": "indexed-budget-requires-explicit-completions",
+      "field": "backoffLimitPerIndex"
+    },
+    "limitNeedsCount": {
+      "code": "indexed-budget-requires-explicit-completions",
+      "field": "maxFailedIndexes"
+    },
+    "noRetrySupport": { "code": "unsupported-capability-profile", "field": "backoffLimitPerIndex" },
+    "noLimitSupport": { "code": "unsupported-capability-profile", "field": "maxFailedIndexes" }
+  },
+  "renders": [
+    {
+      "renderRevision": "omitted",
+      "status": "complete",
+      "labels": {
+        "plain": { "enabled": [], "disabled": [] },
+        "limit-zero": {
+          "enabled": ["orphan", "limitNeedsCount"],
+          "disabled": ["orphan", "limitNeedsCount", "noLimitSupport"]
+        },
+        "limit-three": {
+          "enabled": ["orphan", "limitNeedsCount"],
+          "disabled": ["orphan", "limitNeedsCount", "noLimitSupport"]
+        },
+        "limit-four": {
+          "enabled": ["orphan", "limitNeedsCount"],
+          "disabled": ["orphan", "limitNeedsCount", "noLimitSupport"]
+        },
+        "retry-zero": {
+          "enabled": ["retryNeedsCount"],
+          "disabled": ["retryNeedsCount", "noRetrySupport"]
+        },
+        "retry-zero-limit-zero": {
+          "enabled": ["retryNeedsCount", "limitNeedsCount"],
+          "disabled": ["retryNeedsCount", "limitNeedsCount", "noRetrySupport", "noLimitSupport"]
+        },
+        "retry-zero-limit-three": {
+          "enabled": ["retryNeedsCount", "limitNeedsCount"],
+          "disabled": ["retryNeedsCount", "limitNeedsCount", "noRetrySupport", "noLimitSupport"]
+        },
+        "retry-zero-limit-four": {
+          "enabled": ["retryNeedsCount", "limitNeedsCount"],
+          "disabled": ["retryNeedsCount", "limitNeedsCount", "noRetrySupport", "noLimitSupport"]
+        },
+        "retry-two": {
+          "enabled": ["retryNeedsCount"],
+          "disabled": ["retryNeedsCount", "noRetrySupport"]
+        },
+        "retry-two-limit-zero": {
+          "enabled": ["retryNeedsCount", "limitNeedsCount"],
+          "disabled": ["retryNeedsCount", "limitNeedsCount", "noRetrySupport", "noLimitSupport"]
+        },
+        "retry-two-limit-three": {
+          "enabled": ["retryNeedsCount", "limitNeedsCount"],
+          "disabled": ["retryNeedsCount", "limitNeedsCount", "noRetrySupport", "noLimitSupport"]
+        },
+        "retry-two-limit-four": {
+          "enabled": ["retryNeedsCount", "limitNeedsCount"],
+          "disabled": ["retryNeedsCount", "limitNeedsCount", "noRetrySupport", "noLimitSupport"]
+        }
+      }
+    },
+    {
+      "renderRevision": "zero",
+      "completions": 0,
+      "status": "complete",
+      "labels": {
+        "plain": { "enabled": [], "disabled": [] },
+        "limit-zero": { "enabled": ["orphan"], "disabled": ["orphan", "noLimitSupport"] },
+        "limit-three": {
+          "enabled": ["orphan", "excess"],
+          "disabled": ["orphan", "excess", "noLimitSupport"]
+        },
+        "limit-four": {
+          "enabled": ["orphan", "excess"],
+          "disabled": ["orphan", "excess", "noLimitSupport"]
+        },
+        "retry-zero": { "enabled": [], "disabled": ["noRetrySupport"] },
+        "retry-zero-limit-zero": {
+          "enabled": [],
+          "disabled": ["noRetrySupport", "noLimitSupport"]
+        },
+        "retry-zero-limit-three": {
+          "enabled": ["excess"],
+          "disabled": ["excess", "noRetrySupport", "noLimitSupport"]
+        },
+        "retry-zero-limit-four": {
+          "enabled": ["excess"],
+          "disabled": ["excess", "noRetrySupport", "noLimitSupport"]
+        },
+        "retry-two": { "enabled": [], "disabled": ["noRetrySupport"] },
+        "retry-two-limit-zero": { "enabled": [], "disabled": ["noRetrySupport", "noLimitSupport"] },
+        "retry-two-limit-three": {
+          "enabled": ["excess"],
+          "disabled": ["excess", "noRetrySupport", "noLimitSupport"]
+        },
+        "retry-two-limit-four": {
+          "enabled": ["excess"],
+          "disabled": ["excess", "noRetrySupport", "noLimitSupport"]
+        }
+      }
+    },
+    {
+      "renderRevision": "three",
+      "completions": 3,
+      "status": "complete",
+      "labels": {
+        "plain": { "enabled": [], "disabled": [] },
+        "limit-zero": { "enabled": ["orphan"], "disabled": ["orphan", "noLimitSupport"] },
+        "limit-three": { "enabled": ["orphan"], "disabled": ["orphan", "noLimitSupport"] },
+        "limit-four": {
+          "enabled": ["orphan", "excess"],
+          "disabled": ["orphan", "excess", "noLimitSupport"]
+        },
+        "retry-zero": { "enabled": [], "disabled": ["noRetrySupport"] },
+        "retry-zero-limit-zero": {
+          "enabled": [],
+          "disabled": ["noRetrySupport", "noLimitSupport"]
+        },
+        "retry-zero-limit-three": {
+          "enabled": [],
+          "disabled": ["noRetrySupport", "noLimitSupport"]
+        },
+        "retry-zero-limit-four": {
+          "enabled": ["excess"],
+          "disabled": ["excess", "noRetrySupport", "noLimitSupport"]
+        },
+        "retry-two": { "enabled": [], "disabled": ["noRetrySupport"] },
+        "retry-two-limit-zero": { "enabled": [], "disabled": ["noRetrySupport", "noLimitSupport"] },
+        "retry-two-limit-three": {
+          "enabled": [],
+          "disabled": ["noRetrySupport", "noLimitSupport"]
+        },
+        "retry-two-limit-four": {
+          "enabled": ["excess"],
+          "disabled": ["excess", "noRetrySupport", "noLimitSupport"]
+        }
+      }
+    },
+    {
+      "renderRevision": "four",
+      "completions": 4,
+      "status": "complete",
+      "labels": {
+        "plain": { "enabled": [], "disabled": [] },
+        "limit-zero": { "enabled": ["orphan"], "disabled": ["orphan", "noLimitSupport"] },
+        "limit-three": { "enabled": ["orphan"], "disabled": ["orphan", "noLimitSupport"] },
+        "limit-four": { "enabled": ["orphan"], "disabled": ["orphan", "noLimitSupport"] },
+        "retry-zero": { "enabled": [], "disabled": ["noRetrySupport"] },
+        "retry-zero-limit-zero": {
+          "enabled": [],
+          "disabled": ["noRetrySupport", "noLimitSupport"]
+        },
+        "retry-zero-limit-three": {
+          "enabled": [],
+          "disabled": ["noRetrySupport", "noLimitSupport"]
+        },
+        "retry-zero-limit-four": {
+          "enabled": [],
+          "disabled": ["noRetrySupport", "noLimitSupport"]
+        },
+        "retry-two": { "enabled": [], "disabled": ["noRetrySupport"] },
+        "retry-two-limit-zero": { "enabled": [], "disabled": ["noRetrySupport", "noLimitSupport"] },
+        "retry-two-limit-three": {
+          "enabled": [],
+          "disabled": ["noRetrySupport", "noLimitSupport"]
+        },
+        "retry-two-limit-four": { "enabled": [], "disabled": ["noRetrySupport", "noLimitSupport"] }
+      }
+    },
+    {
+      "renderRevision": "partial",
+      "status": "incomplete",
+      "reason": "The export dropped the completions column for every Job. Whether the original manifests declared counts is unknown."
+    }
+  ]
+}
