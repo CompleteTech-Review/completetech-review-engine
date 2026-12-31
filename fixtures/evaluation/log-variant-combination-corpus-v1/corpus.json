@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "split-overlapping-consumer-pairs",
+      "revision": "request-schema-split",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "log-4",
+            "events": [
+              {
+                "name": "request",
+                "variants": [
+                  {
+                    "id": "combined",
+                    "fields": [
+                      { "name": "trace_id", "type": "string", "required": true, "nullable": false },
+                      { "name": "span_id", "type": "string", "required": true, "nullable": false },
+                      {
+                        "name": "request_id",
+                        "type": "string",
+                        "required": true,
+                        "nullable": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "log-5",
+            "events": [
+              {
+                "name": "request",
+                "variants": [
+                  {
+                    "id": "trace-request",
+                    "fields": [
+                      { "name": "trace_id", "type": "string", "required": true, "nullable": false },
+                      {
+                        "name": "request_id",
+                        "type": "string",
+                        "required": true,
+                        "nullable": false
+                      }
+                    ]
+                  },
+                  {
+                    "id": "span-request",
+                    "fields": [
+                      { "name": "span_id", "type": "string", "required": true, "nullable": false }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "trace_exporter",
+            "schemaVersion": "consumer-v1",
+            "combinations": [{ "event": "request", "fields": ["trace_id", "span_id"] }]
+          },
+          {
+            "id": "span_indexer",
+            "schemaVersion": "consumer-v2",
+            "combinations": [{ "event": "request", "fields": ["span_id", "request_id"] }]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "missing-combination",
+          "consumerId": "trace_exporter",
+          "schemaVersion": "consumer-v1",
+          "event": "request",
+          "fields": ["span_id", "trace_id"],
+          "state": "newly-incompatible"
+        },
+        {
+          "code": "missing-combination",
+          "consumerId": "span_indexer",
+          "schemaVersion": "consumer-v2",
+          "event": "request",
+          "fields": ["request_id", "span_id"],
+          "state": "newly-incompatible"
+        }
+      ]
+    },
+    {
+      "id": "restored-combined-variant",
+      "revision": "restore-request-combination",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "log-5",
+            "events": [
+              {
+                "name": "request",
+                "variants": [
+                  {
+                    "id": "trace-request",
+                    "fields": [
+                      { "name": "trace_id", "type": "string", "required": true, "nullable": false },
+                      {
+                        "name": "request_id",
+                        "type": "string",
+                        "required": true,
+                        "nullable": false
+                      }
+                    ]
+                  },
+                  {
+                    "id": "span-request",
+                    "fields": [
+                      { "name": "span_id", "type": "string", "required": true, "nullable": false },
+                      {
+                        "name": "request_id",
+                        "type": "string",
+                        "required": true,
+                        "nullable": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "log-6",
+            "events": [
+              {
+                "name": "request",
+                "variants": [
+                  {
+                    "id": "combined-again",
+                    "fields": [
+                      { "name": "trace_id", "type": "string", "required": true, "nullable": false },
+                      { "name": "span_id", "type": "string", "required": true, "nullable": false },
+                      {
+                        "name": "request_id",
+                        "type": "string",
+                        "required": true,
+                        "nullable": false
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "trace_exporter",
+            "schemaVersion": "consumer-v1",
+            "combinations": [{ "event": "request", "fields": ["span_id", "trace_id"] }]
+          },
+          {
+            "id": "span_indexer",
+            "schemaVersion": "consumer-v2",
+            "combinations": [{ "event": "request", "fields": ["request_id", "span_id"] }]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "nullable-existing-and-identical-names-on-other-event",
+      "revision": "nullable-span-and-event-scope",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "log-6",
+            "events": [
+              {
+                "name": "request",
+                "variants": [
+                  {
+                    "id": "request-v1",
+                    "fields": [
+                      { "name": "trace_id", "type": "string", "required": true, "nullable": false },
+                      { "name": "span_id", "type": "string", "required": true, "nullable": true }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "response",
+                "variants": [
+                  {
+                    "id": "response-v1",
+                    "fields": [
+                      { "name": "trace_id", "type": "string", "required": true, "nullable": false },
+                      { "name": "span_id", "type": "string", "required": true, "nullable": false }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "log-7",
+            "events": [
+              {
+                "name": "request",
+                "variants": [
+                  {
+                    "id": "request-v2",
+                    "fields": [
+                      { "name": "trace_id", "type": "string", "required": true, "nullable": false },
+                      { "name": "span_id", "type": "string", "required": true, "nullable": true }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "response",
+                "variants": [
+                  {
+                    "id": "response-v2",
+                    "fields": [
+                      { "name": "trace_id", "type": "string", "required": true, "nullable": false },
+                      { "name": "span_id", "type": "string", "required": true, "nullable": false }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "trace_exporter",
+            "schemaVersion": "consumer-v1",
+            "combinations": [{ "event": "request", "fields": ["trace_id", "span_id"] }]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "missing-combination",
+          "consumerId": "trace_exporter",
+          "schemaVersion": "consumer-v1",
+          "event": "request",
+          "fields": ["span_id", "trace_id"],
+          "state": "existing-mismatch"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-inventory",
+      "revision": "partial-event-inventory",
+      "input": {
+        "before": { "complete": false, "contract": { "version": "log-7", "events": [] } },
+        "after": { "complete": true, "contract": { "version": "log-8", "events": [] } },
+        "consumers": [
+          {
+            "id": "trace_exporter",
+            "schemaVersion": "consumer-v1",
+            "combinations": [{ "event": "request", "fields": ["trace_id", "span_id"] }]
+          }
+        ]
+      },
+      "expected": [{ "code": "inconclusive" }]
+    }
+  ]
+}
