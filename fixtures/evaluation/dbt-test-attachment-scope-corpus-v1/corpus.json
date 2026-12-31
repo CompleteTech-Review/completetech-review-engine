@@ -1,0 +1,281 @@
+{
+  "version": 1,
+  "project": {
+    "models": [
+      {
+        "unique_id": "model.shop.refunds",
+        "resource_type": "model",
+        "depends_on": {
+          "nodes": ["model.shop.orders"]
+        }
+      },
+      {
+        "unique_id": "model.shop.orders",
+        "resource_type": "model",
+        "depends_on": {
+          "nodes": ["model.shop.customers"]
+        }
+      },
+      {
+        "unique_id": "model.shop.customers",
+        "resource_type": "model",
+        "depends_on": {
+          "nodes": ["source.shop.raw_customers"]
+        }
+      }
+    ],
+    "sources": [
+      {
+        "unique_id": "source.shop.raw_customers"
+      }
+    ],
+    "revisions": {
+      "original": [
+        {
+          "testId": "test.shop.orders_customer_key",
+          "logicalTestId": "orders.key",
+          "modelId": "model.shop.orders",
+          "scope": {
+            "kind": "column",
+            "columnName": "customer_id"
+          },
+          "equivalenceKey": "customer_key_present",
+          "otherModelIds": []
+        },
+        {
+          "testId": "test.shop.customers_customer_key",
+          "logicalTestId": "customers.key",
+          "modelId": "model.shop.customers",
+          "scope": {
+            "kind": "column",
+            "columnName": "customer_id"
+          },
+          "equivalenceKey": "customer_key_present",
+          "otherModelIds": []
+        },
+        {
+          "testId": "test.shop.reconcile_refunds",
+          "logicalTestId": "refunds.reconcile",
+          "modelId": "model.shop.refunds",
+          "scope": {
+            "kind": "model"
+          },
+          "otherModelIds": ["model.shop.orders", "model.shop.customers"]
+        }
+      ],
+      "wide": [
+        {
+          "testId": "test.shop.orders_customer_key",
+          "logicalTestId": "orders.key",
+          "modelId": "model.shop.orders",
+          "scope": {
+            "kind": "model"
+          },
+          "equivalenceKey": "customer_key_present",
+          "otherModelIds": []
+        },
+        {
+          "testId": "test.shop.customers_customer_key",
+          "logicalTestId": "customers.key",
+          "modelId": "model.shop.customers",
+          "scope": {
+            "kind": "column",
+            "columnName": "customer_id"
+          },
+          "equivalenceKey": "customer_key_present",
+          "otherModelIds": []
+        },
+        {
+          "testId": "test.shop.reconcile_refunds",
+          "logicalTestId": "refunds.reconcile",
+          "modelId": "model.shop.refunds",
+          "scope": {
+            "kind": "model"
+          },
+          "otherModelIds": ["model.shop.orders", "model.shop.customers"]
+        }
+      ],
+      "partial": [
+        {
+          "testId": "test.shop.orders_customer_key",
+          "logicalTestId": "orders.key",
+          "modelId": "model.shop.orders",
+          "scope": {
+            "kind": "model"
+          },
+          "equivalenceKey": "customer_key_present",
+          "otherModelIds": []
+        },
+        {
+          "testId": "test.shop.customers_customer_key",
+          "logicalTestId": "customers.key",
+          "modelId": "model.shop.customers",
+          "scope": {
+            "kind": "column",
+            "columnName": "customer_id"
+          },
+          "equivalenceKey": "customer_key_present",
+          "otherModelIds": []
+        },
+        {
+          "testId": "test.shop.reconcile_refunds",
+          "logicalTestId": "refunds.reconcile",
+          "modelId": "model.shop.refunds",
+          "scope": {
+            "kind": "model"
+          },
+          "otherModelIds": ["model.shop.customers"]
+        }
+      ],
+      "reordered": [
+        {
+          "testId": "test.shop.orders_customer_key",
+          "logicalTestId": "orders.key",
+          "modelId": "model.shop.orders",
+          "scope": {
+            "kind": "column",
+            "columnName": "customer_id"
+          },
+          "equivalenceKey": "customer_key_present",
+          "otherModelIds": []
+        },
+        {
+          "testId": "test.shop.customers_customer_key",
+          "logicalTestId": "customers.key",
+          "modelId": "model.shop.customers",
+          "scope": {
+            "kind": "column",
+            "columnName": "customer_id"
+          },
+          "equivalenceKey": "customer_key_present",
+          "otherModelIds": []
+        },
+        {
+          "testId": "test.shop.reconcile_refunds",
+          "logicalTestId": "refunds.reconcile",
+          "modelId": "model.shop.refunds",
+          "scope": {
+            "kind": "model"
+          },
+          "otherModelIds": ["model.shop.customers", "model.shop.orders"]
+        }
+      ],
+      "moved": [
+        {
+          "testId": "test.shop.orders_customer_key",
+          "logicalTestId": "orders.key",
+          "modelId": "model.shop.orders",
+          "scope": {
+            "kind": "model"
+          },
+          "equivalenceKey": "customer_key_present",
+          "otherModelIds": []
+        },
+        {
+          "testId": "test.shop.moved_customer_key",
+          "logicalTestId": "customers.key",
+          "modelId": "model.shop.customers",
+          "scope": {
+            "kind": "column",
+            "columnName": "customer_id"
+          },
+          "equivalenceKey": "customer_key_present",
+          "otherModelIds": []
+        },
+        {
+          "testId": "test.shop.reconcile_refunds",
+          "logicalTestId": "refunds.reconcile",
+          "modelId": "model.shop.refunds",
+          "scope": {
+            "kind": "model"
+          },
+          "otherModelIds": ["model.shop.customers"]
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "column-to-model",
+      "base": "original",
+      "head": "wide",
+      "expected": {
+        "columns": [
+          {
+            "logicalTestId": "orders.key",
+            "modelId": "model.shop.orders",
+            "originalColumn": "customer_id",
+            "change": "model-wide"
+          }
+        ],
+        "dependencies": []
+      }
+    },
+    {
+      "id": "one-direct-edge-removed",
+      "base": "wide",
+      "head": "partial",
+      "expected": {
+        "columns": [],
+        "dependencies": [
+          {
+            "logicalTestId": "refunds.reconcile",
+            "modelId": "model.shop.orders",
+            "remainingDependencyIds": ["model.shop.customers", "model.shop.refunds"],
+            "remainingLogicalTestIds": ["orders.key"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "both-losses",
+      "base": "original",
+      "head": "partial",
+      "expected": {
+        "columns": [
+          {
+            "logicalTestId": "orders.key",
+            "modelId": "model.shop.orders",
+            "originalColumn": "customer_id",
+            "change": "model-wide"
+          }
+        ],
+        "dependencies": [
+          {
+            "logicalTestId": "refunds.reconcile",
+            "modelId": "model.shop.orders",
+            "remainingDependencyIds": ["model.shop.customers", "model.shop.refunds"],
+            "remainingLogicalTestIds": ["orders.key"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-reorder",
+      "base": "original",
+      "head": "reordered",
+      "expected": {
+        "columns": [],
+        "dependencies": []
+      }
+    },
+    {
+      "id": "clean-move-with-indirect-ancestry",
+      "base": "partial",
+      "head": "moved",
+      "expected": {
+        "columns": [],
+        "dependencies": []
+      }
+    },
+    {
+      "id": "clean-restoration",
+      "base": "partial",
+      "head": "original",
+      "expected": {
+        "columns": [],
+        "dependencies": []
+      }
+    }
+  ]
+}
