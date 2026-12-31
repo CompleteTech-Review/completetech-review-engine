@@ -1,0 +1,305 @@
+{
+  "version": 1,
+  "description": "Fictional normalized backup job observations with independently authored destination status and confirmed-gap labels.",
+  "cases": [
+    {
+      "id": "exclusion-patterns-across-destinations",
+      "inventoryComplete": true,
+      "requiredSources": [{ "hostId": "host-db", "path": "/srv/database" }],
+      "requiredRepositoryIds": ["repo-copper", "repo-jade", "repo-slate"],
+      "jobs": [
+        {
+          "repositoryId": "repo-copper",
+          "hostId": "host-db",
+          "jobId": "nightly-copper",
+          "status": "enabled",
+          "includes": ["/srv"],
+          "excludes": [{ "kind": "literal", "path": "/srv/database" }]
+        },
+        {
+          "repositoryId": "repo-jade",
+          "hostId": "host-db",
+          "jobId": "nightly-jade",
+          "status": "enabled",
+          "includes": ["/srv"],
+          "excludes": []
+        },
+        {
+          "repositoryId": "repo-slate",
+          "hostId": "host-db",
+          "jobId": "nightly-slate",
+          "status": "enabled",
+          "includes": ["/srv"],
+          "excludes": [{ "kind": "literal", "path": "/srv/database/private" }]
+        }
+      ],
+      "expected": [
+        {
+          "hostId": "host-db",
+          "path": "/srv/database",
+          "status": "covered",
+          "coveredSomewhere": true,
+          "destinations": [
+            { "repositoryId": "repo-copper", "status": "excluded" },
+            { "repositoryId": "repo-jade", "status": "covered" },
+            { "repositoryId": "repo-slate", "status": "excluded" }
+          ]
+        }
+      ],
+      "confirmedGaps": [
+        { "hostId": "host-db", "path": "/srv/database", "repositoryId": "repo-copper" },
+        { "hostId": "host-db", "path": "/srv/database", "repositoryId": "repo-slate" }
+      ],
+      "unavailable": false
+    },
+    {
+      "id": "disabled-only-job",
+      "inventoryComplete": true,
+      "requiredSources": [{ "hostId": "host-db", "path": "/srv/database" }],
+      "requiredRepositoryIds": ["repo-copper", "repo-jade"],
+      "jobs": [
+        {
+          "repositoryId": "repo-copper",
+          "hostId": "host-db",
+          "jobId": "paused-copper",
+          "status": "disabled",
+          "includes": ["/srv/database"],
+          "excludes": []
+        },
+        {
+          "repositoryId": "repo-jade",
+          "hostId": "host-db",
+          "jobId": "nightly-jade",
+          "status": "enabled",
+          "includes": ["/srv/database"],
+          "excludes": []
+        }
+      ],
+      "expected": [
+        {
+          "hostId": "host-db",
+          "path": "/srv/database",
+          "status": "covered",
+          "coveredSomewhere": true,
+          "destinations": [
+            { "repositoryId": "repo-copper", "status": "disabled-only" },
+            { "repositoryId": "repo-jade", "status": "covered" }
+          ]
+        }
+      ],
+      "confirmedGaps": [
+        { "hostId": "host-db", "path": "/srv/database", "repositoryId": "repo-copper" }
+      ],
+      "unavailable": false
+    },
+    {
+      "id": "unrelated-host-shares-path",
+      "inventoryComplete": true,
+      "requiredSources": [{ "hostId": "host-db", "path": "/srv/database" }],
+      "requiredRepositoryIds": ["repo-copper", "repo-jade"],
+      "jobs": [
+        {
+          "repositoryId": "repo-copper",
+          "hostId": "host-cache",
+          "jobId": "cache-nightly",
+          "status": "enabled",
+          "includes": ["/srv/database"],
+          "excludes": []
+        },
+        {
+          "repositoryId": "repo-jade",
+          "hostId": "host-db",
+          "jobId": "nightly-jade",
+          "status": "enabled",
+          "includes": ["/srv/database"],
+          "excludes": []
+        }
+      ],
+      "expected": [
+        {
+          "hostId": "host-db",
+          "path": "/srv/database",
+          "status": "covered",
+          "coveredSomewhere": true,
+          "destinations": [
+            { "repositoryId": "repo-copper", "status": "absent" },
+            { "repositoryId": "repo-jade", "status": "covered" }
+          ]
+        }
+      ],
+      "confirmedGaps": [
+        { "hostId": "host-db", "path": "/srv/database", "repositoryId": "repo-copper" }
+      ],
+      "unavailable": false
+    },
+    {
+      "id": "absent-destination-while-sibling-covered",
+      "inventoryComplete": true,
+      "requiredSources": [{ "hostId": "host-db", "path": "/srv/database" }],
+      "requiredRepositoryIds": ["repo-copper", "repo-jade", "repo-slate"],
+      "jobs": [
+        {
+          "repositoryId": "repo-copper",
+          "hostId": "host-db",
+          "jobId": "nightly-copper",
+          "status": "enabled",
+          "includes": ["/srv/database"],
+          "excludes": []
+        }
+      ],
+      "expected": [
+        {
+          "hostId": "host-db",
+          "path": "/srv/database",
+          "status": "covered",
+          "coveredSomewhere": true,
+          "destinations": [
+            { "repositoryId": "repo-copper", "status": "covered" },
+            { "repositoryId": "repo-jade", "status": "absent" },
+            { "repositoryId": "repo-slate", "status": "absent" }
+          ]
+        }
+      ],
+      "confirmedGaps": [
+        { "hostId": "host-db", "path": "/srv/database", "repositoryId": "repo-jade" },
+        { "hostId": "host-db", "path": "/srv/database", "repositoryId": "repo-slate" }
+      ],
+      "unavailable": false
+    },
+    {
+      "id": "restored-job",
+      "inventoryComplete": true,
+      "requiredSources": [{ "hostId": "host-db", "path": "/srv/database" }],
+      "requiredRepositoryIds": ["repo-copper", "repo-jade"],
+      "jobs": [
+        {
+          "repositoryId": "repo-copper",
+          "hostId": "host-db",
+          "jobId": "restored-copper",
+          "status": "enabled",
+          "includes": ["/srv/database"],
+          "excludes": []
+        },
+        {
+          "repositoryId": "repo-jade",
+          "hostId": "host-db",
+          "jobId": "nightly-jade",
+          "status": "enabled",
+          "includes": ["/srv"],
+          "excludes": []
+        }
+      ],
+      "expected": [
+        {
+          "hostId": "host-db",
+          "path": "/srv/database",
+          "status": "covered",
+          "coveredSomewhere": true,
+          "destinations": [
+            { "repositoryId": "repo-copper", "status": "covered" },
+            { "repositoryId": "repo-jade", "status": "covered" }
+          ]
+        }
+      ],
+      "confirmedGaps": [],
+      "unavailable": false
+    },
+    {
+      "id": "fully-covered-multiple-sources",
+      "inventoryComplete": true,
+      "requiredSources": [
+        { "hostId": "host-db", "path": "/srv/database" },
+        { "hostId": "host-web", "path": "/var/www" }
+      ],
+      "requiredRepositoryIds": ["repo-copper", "repo-jade"],
+      "jobs": [
+        {
+          "repositoryId": "repo-copper",
+          "hostId": "host-db",
+          "jobId": "db-copper",
+          "status": "enabled",
+          "includes": ["/srv"],
+          "excludes": []
+        },
+        {
+          "repositoryId": "repo-copper",
+          "hostId": "host-web",
+          "jobId": "web-copper",
+          "status": "enabled",
+          "includes": ["/var/www"],
+          "excludes": []
+        },
+        {
+          "repositoryId": "repo-jade",
+          "hostId": "host-db",
+          "jobId": "db-jade",
+          "status": "enabled",
+          "includes": ["/srv/database"],
+          "excludes": []
+        },
+        {
+          "repositoryId": "repo-jade",
+          "hostId": "host-web",
+          "jobId": "web-jade",
+          "status": "enabled",
+          "includes": ["/var"],
+          "excludes": []
+        }
+      ],
+      "expected": [
+        {
+          "hostId": "host-db",
+          "path": "/srv/database",
+          "status": "covered",
+          "coveredSomewhere": true,
+          "destinations": [
+            { "repositoryId": "repo-copper", "status": "covered" },
+            { "repositoryId": "repo-jade", "status": "covered" }
+          ]
+        },
+        {
+          "hostId": "host-web",
+          "path": "/var/www",
+          "status": "covered",
+          "coveredSomewhere": true,
+          "destinations": [
+            { "repositoryId": "repo-copper", "status": "covered" },
+            { "repositoryId": "repo-jade", "status": "covered" }
+          ]
+        }
+      ],
+      "confirmedGaps": [],
+      "unavailable": false
+    },
+    {
+      "id": "incomplete-inventory-and-unknown-job",
+      "inventoryComplete": false,
+      "requiredSources": [{ "hostId": "host-db", "path": "/srv/database" }],
+      "requiredRepositoryIds": ["repo-copper", "repo-jade"],
+      "jobs": [
+        {
+          "repositoryId": "repo-copper",
+          "hostId": "host-db",
+          "jobId": "uncertain-copper",
+          "status": "unknown",
+          "includes": ["/srv"],
+          "excludes": []
+        }
+      ],
+      "expected": [
+        {
+          "hostId": "host-db",
+          "path": "/srv/database",
+          "status": "unknown",
+          "coveredSomewhere": false,
+          "destinations": [
+            { "repositoryId": "repo-copper", "status": "unknown" },
+            { "repositoryId": "repo-jade", "status": "unknown" }
+          ]
+        }
+      ],
+      "confirmedGaps": [],
+      "unavailable": true
+    }
+  ]
+}
