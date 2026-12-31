@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "rule": {
+    "classname": "com.example.ArchitectureTest",
+    "name": "layering"
+  },
+  "cases": [
+    {
+      "id": "before-core-owns-failure",
+      "head": "before",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedModule": "core",
+      "complete": true,
+      "reports": [
+        { "module": "core", "artifactId": "before-core", "status": "failed" },
+        { "module": "api", "artifactId": "before-api", "status": "passed" }
+      ],
+      "label": { "state": "matched", "promote": true, "matchedArtifactIds": ["before-core"] }
+    },
+    {
+      "id": "moved-api-owns-failure",
+      "head": "moved",
+      "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "expectedModule": "api",
+      "complete": true,
+      "reports": [
+        { "module": "api", "artifactId": "moved-api", "status": "failed" },
+        { "module": "core", "artifactId": "moved-core", "status": "passed" }
+      ],
+      "label": { "state": "matched", "promote": true, "matchedArtifactIds": ["moved-api"] }
+    },
+    {
+      "id": "corrected-api-passes",
+      "head": "corrected",
+      "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+      "expectedModule": "api",
+      "complete": true,
+      "reports": [
+        { "module": "core", "artifactId": "corrected-core", "status": "passed" },
+        { "module": "api", "artifactId": "corrected-api", "status": "passed" }
+      ],
+      "label": { "state": "unmatched", "promote": false, "matchedArtifactIds": [] }
+    },
+    {
+      "id": "passing-target-failing-namesake",
+      "head": "corrected",
+      "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+      "expectedModule": "api",
+      "complete": true,
+      "reports": [
+        { "module": "core", "artifactId": "namesake-core", "status": "failed" },
+        { "module": "api", "artifactId": "namesake-api", "status": "passed" }
+      ],
+      "label": { "state": "unmatched", "promote": false, "matchedArtifactIds": [] }
+    },
+    {
+      "id": "overlapping-artifacts-in-api",
+      "head": "moved",
+      "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "expectedModule": "api",
+      "complete": true,
+      "reports": [
+        { "module": "api", "artifactId": "overlap-api-1", "status": "failed" },
+        { "module": "api", "artifactId": "overlap-api-2", "status": "failed" },
+        { "module": "core", "artifactId": "overlap-core", "status": "passed" }
+      ],
+      "label": { "state": "unmatched", "promote": false, "matchedArtifactIds": [] }
+    },
+    {
+      "id": "incomplete-report-set",
+      "head": "before",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expectedModule": "core",
+      "complete": false,
+      "reports": [
+        { "module": "core", "artifactId": "incomplete-core", "status": "failed" },
+        { "module": "api", "artifactId": "incomplete-api", "status": "passed" }
+      ],
+      "label": { "state": "unknown", "promote": false, "matchedArtifactIds": [] }
+    }
+  ]
+}
