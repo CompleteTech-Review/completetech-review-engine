@@ -1,0 +1,410 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "writable-to-generated",
+      "description": "A retained writable amount column becomes stored generated.",
+      "before": {
+        "complete": true,
+        "columns": [{ "schema": "app", "table": "orders", "column": "amount", "nullable": false }]
+      },
+      "after": {
+        "complete": true,
+        "columns": [{ "schema": "app", "table": "orders", "column": "amount", "nullable": false }]
+      },
+      "beforeObservations": [
+        {
+          "column": { "schema": "app", "table": "orders", "column": "amount" },
+          "generation": "none"
+        }
+      ],
+      "afterObservations": [
+        {
+          "column": { "schema": "app", "table": "orders", "column": "amount" },
+          "generation": "stored"
+        }
+      ],
+      "renames": [],
+      "sources": [{ "path": "migrations/040_orders.sql", "line": 18 }],
+      "labels": {
+        "diagnostics": [
+          {
+            "code": "became-generated",
+            "column": { "schema": "app", "table": "orders", "column": "amount" },
+            "beforeGeneration": "none",
+            "afterGeneration": "stored"
+          }
+        ],
+        "sourceAttribution": [{ "path": "migrations/040_orders.sql", "line": 18 }],
+        "scorable": true
+      }
+    },
+    {
+      "id": "generated-storage-mode-change",
+      "description": "A retained generated value changes from stored to virtual.",
+      "before": {
+        "complete": true,
+        "columns": [
+          { "schema": "app", "table": "orders", "column": "computed_total", "nullable": false }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          { "schema": "app", "table": "orders", "column": "computed_total", "nullable": false }
+        ]
+      },
+      "beforeObservations": [
+        {
+          "column": { "schema": "app", "table": "orders", "column": "computed_total" },
+          "generation": "stored"
+        }
+      ],
+      "afterObservations": [
+        {
+          "column": { "schema": "app", "table": "orders", "column": "computed_total" },
+          "generation": "virtual"
+        }
+      ],
+      "renames": [],
+      "sources": [{ "path": "migrations/041_virtual_total.sql", "line": 7 }],
+      "labels": {
+        "diagnostics": [
+          {
+            "code": "generated-storage-changed",
+            "column": { "schema": "app", "table": "orders", "column": "computed_total" },
+            "beforeGeneration": "stored",
+            "afterGeneration": "virtual"
+          }
+        ],
+        "sourceAttribution": [{ "path": "migrations/041_virtual_total.sql", "line": 7 }],
+        "scorable": true
+      }
+    },
+    {
+      "id": "explicit-column-rename",
+      "description": "An explicitly renamed writable column becomes virtual generated.",
+      "before": {
+        "complete": true,
+        "columns": [
+          { "schema": "app", "table": "invoices", "column": "net_amount", "nullable": false }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          { "schema": "app", "table": "invoices", "column": "net_value", "nullable": false }
+        ]
+      },
+      "beforeObservations": [
+        {
+          "column": { "schema": "app", "table": "invoices", "column": "net_amount" },
+          "generation": "none"
+        }
+      ],
+      "afterObservations": [
+        {
+          "column": { "schema": "app", "table": "invoices", "column": "net_value" },
+          "generation": "virtual"
+        }
+      ],
+      "renames": [
+        {
+          "from": { "schema": "app", "table": "invoices", "column": "net_amount" },
+          "to": { "schema": "app", "table": "invoices", "column": "net_value" }
+        }
+      ],
+      "sources": [{ "path": "migrations/042_invoice_value.sql", "line": 12 }],
+      "labels": {
+        "diagnostics": [
+          {
+            "code": "became-generated",
+            "column": { "schema": "app", "table": "invoices", "column": "net_amount" },
+            "renamedTo": { "schema": "app", "table": "invoices", "column": "net_value" },
+            "beforeGeneration": "none",
+            "afterGeneration": "virtual"
+          }
+        ],
+        "sourceAttribution": [{ "path": "migrations/042_invoice_value.sql", "line": 12 }],
+        "scorable": true
+      }
+    },
+    {
+      "id": "pure-column-rename",
+      "description": "A writable column is explicitly renamed and stays writable.",
+      "before": {
+        "complete": true,
+        "columns": [
+          { "schema": "app", "table": "customers", "column": "display_name", "nullable": true }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          { "schema": "app", "table": "customers", "column": "full_name", "nullable": true }
+        ]
+      },
+      "beforeObservations": [
+        {
+          "column": { "schema": "app", "table": "customers", "column": "display_name" },
+          "generation": "none"
+        }
+      ],
+      "afterObservations": [
+        {
+          "column": { "schema": "app", "table": "customers", "column": "full_name" },
+          "generation": "none"
+        }
+      ],
+      "renames": [
+        {
+          "from": { "schema": "app", "table": "customers", "column": "display_name" },
+          "to": { "schema": "app", "table": "customers", "column": "full_name" }
+        }
+      ],
+      "sources": [{ "path": "migrations/043_customer_name.sql", "line": 5 }],
+      "labels": { "diagnostics": [], "sourceAttribution": [], "scorable": true }
+    },
+    {
+      "id": "similar-replacement-without-rename",
+      "description": "A similarly named replacement has no explicit rename and is not compared.",
+      "before": {
+        "complete": true,
+        "columns": [
+          { "schema": "app", "table": "events", "column": "event_value", "nullable": true }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          { "schema": "app", "table": "events", "column": "event_value_v2", "nullable": true }
+        ]
+      },
+      "beforeObservations": [
+        {
+          "column": { "schema": "app", "table": "events", "column": "event_value" },
+          "generation": "none"
+        }
+      ],
+      "afterObservations": [
+        {
+          "column": { "schema": "app", "table": "events", "column": "event_value_v2" },
+          "generation": "stored"
+        }
+      ],
+      "renames": [],
+      "sources": [{ "path": "migrations/044_event_replacement.sql", "line": 20 }],
+      "labels": { "diagnostics": [], "sourceAttribution": [], "scorable": true }
+    },
+    {
+      "id": "same-column-name-distinct-schemas",
+      "description": "Only app.records.value changes; archive.records.value remains writable.",
+      "before": {
+        "complete": true,
+        "columns": [
+          { "schema": "app", "table": "records", "column": "value", "nullable": false },
+          { "schema": "archive", "table": "records", "column": "value", "nullable": false }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          { "schema": "app", "table": "records", "column": "value", "nullable": false },
+          { "schema": "archive", "table": "records", "column": "value", "nullable": false }
+        ]
+      },
+      "beforeObservations": [
+        {
+          "column": { "schema": "app", "table": "records", "column": "value" },
+          "generation": "none"
+        },
+        {
+          "column": { "schema": "archive", "table": "records", "column": "value" },
+          "generation": "none"
+        }
+      ],
+      "afterObservations": [
+        {
+          "column": { "schema": "app", "table": "records", "column": "value" },
+          "generation": "stored"
+        },
+        {
+          "column": { "schema": "archive", "table": "records", "column": "value" },
+          "generation": "none"
+        }
+      ],
+      "renames": [],
+      "sources": [{ "path": "migrations/045_archive_record.sql", "line": 8 }],
+      "labels": {
+        "diagnostics": [
+          {
+            "code": "became-generated",
+            "column": { "schema": "app", "table": "records", "column": "value" },
+            "beforeGeneration": "none",
+            "afterGeneration": "stored"
+          }
+        ],
+        "sourceAttribution": [{ "path": "migrations/045_archive_record.sql", "line": 8 }],
+        "scorable": true
+      }
+    },
+    {
+      "id": "missing-generation-observation",
+      "description": "The before mode is not observed, so the retained identity is reported unknown.",
+      "before": {
+        "complete": true,
+        "columns": [{ "schema": "app", "table": "metrics", "column": "score", "nullable": false }]
+      },
+      "after": {
+        "complete": true,
+        "columns": [{ "schema": "app", "table": "metrics", "column": "score", "nullable": false }]
+      },
+      "beforeObservations": [],
+      "afterObservations": [
+        {
+          "column": { "schema": "app", "table": "metrics", "column": "score" },
+          "generation": "stored"
+        }
+      ],
+      "renames": [],
+      "sources": [{ "path": "migrations/046_metric_score.sql", "line": 14 }],
+      "labels": {
+        "diagnostics": [
+          {
+            "code": "generated-column-unknown",
+            "column": { "schema": "app", "table": "metrics", "column": "score" },
+            "beforeGeneration": "unknown",
+            "afterGeneration": "stored"
+          }
+        ],
+        "sourceAttribution": [{ "path": "migrations/046_metric_score.sql", "line": 14 }],
+        "scorable": false,
+        "unavailableReason": "missing generation observation"
+      }
+    },
+    {
+      "id": "explicit-unknown-generation-mode",
+      "description": "An explicit unknown mode yields a diagnostic and is outside scoring.",
+      "before": {
+        "complete": true,
+        "columns": [{ "schema": "app", "table": "metrics", "column": "rank", "nullable": false }]
+      },
+      "after": {
+        "complete": true,
+        "columns": [{ "schema": "app", "table": "metrics", "column": "rank", "nullable": false }]
+      },
+      "beforeObservations": [
+        {
+          "column": { "schema": "app", "table": "metrics", "column": "rank" },
+          "generation": "unknown"
+        }
+      ],
+      "afterObservations": [
+        {
+          "column": { "schema": "app", "table": "metrics", "column": "rank" },
+          "generation": "virtual"
+        }
+      ],
+      "renames": [],
+      "sources": [{ "path": "migrations/047_metric_rank.sql", "line": 3 }],
+      "labels": {
+        "diagnostics": [
+          {
+            "code": "generated-column-unknown",
+            "column": { "schema": "app", "table": "metrics", "column": "rank" },
+            "beforeGeneration": "unknown",
+            "afterGeneration": "virtual"
+          }
+        ],
+        "sourceAttribution": [{ "path": "migrations/047_metric_rank.sql", "line": 3 }],
+        "scorable": false,
+        "unavailableReason": "explicit unknown generation mode"
+      }
+    },
+    {
+      "id": "duplicate-observation-rejected",
+      "description": "Duplicate before observations are rejected as ambiguous input.",
+      "before": {
+        "complete": true,
+        "columns": [{ "schema": "app", "table": "flags", "column": "active", "nullable": false }]
+      },
+      "after": {
+        "complete": true,
+        "columns": [{ "schema": "app", "table": "flags", "column": "active", "nullable": false }]
+      },
+      "beforeObservations": [
+        {
+          "column": { "schema": "app", "table": "flags", "column": "active" },
+          "generation": "none"
+        },
+        {
+          "column": { "schema": "app", "table": "flags", "column": "active" },
+          "generation": "none"
+        }
+      ],
+      "afterObservations": [
+        {
+          "column": { "schema": "app", "table": "flags", "column": "active" },
+          "generation": "stored"
+        }
+      ],
+      "renames": [],
+      "sources": [{ "path": "migrations/048_active_flag.sql", "line": 9 }],
+      "labels": { "rejected": "duplicate observation" }
+    },
+    {
+      "id": "incomplete-before-inventory-rejected",
+      "description": "A partial before inventory is rejected and produces no partial findings.",
+      "before": {
+        "complete": false,
+        "columns": [{ "schema": "app", "table": "flags", "column": "active", "nullable": false }]
+      },
+      "after": {
+        "complete": true,
+        "columns": [{ "schema": "app", "table": "flags", "column": "active", "nullable": false }]
+      },
+      "beforeObservations": [
+        {
+          "column": { "schema": "app", "table": "flags", "column": "active" },
+          "generation": "none"
+        }
+      ],
+      "afterObservations": [
+        {
+          "column": { "schema": "app", "table": "flags", "column": "active" },
+          "generation": "stored"
+        }
+      ],
+      "renames": [],
+      "sources": [{ "path": "migrations/049_partial_flag.sql", "line": 4 }],
+      "labels": { "rejected": "incomplete inventory" }
+    },
+    {
+      "id": "incomplete-after-inventory-rejected",
+      "description": "A partial after inventory is rejected and produces no partial findings.",
+      "before": {
+        "complete": true,
+        "columns": [{ "schema": "app", "table": "flags", "column": "active", "nullable": false }]
+      },
+      "after": {
+        "complete": false,
+        "columns": [{ "schema": "app", "table": "flags", "column": "active", "nullable": false }]
+      },
+      "beforeObservations": [
+        {
+          "column": { "schema": "app", "table": "flags", "column": "active" },
+          "generation": "none"
+        }
+      ],
+      "afterObservations": [
+        {
+          "column": { "schema": "app", "table": "flags", "column": "active" },
+          "generation": "stored"
+        }
+      ],
+      "renames": [],
+      "sources": [{ "path": "migrations/050_partial_flag.sql", "line": 4 }],
+      "labels": { "rejected": "incomplete inventory" }
+    }
+  ]
+}
