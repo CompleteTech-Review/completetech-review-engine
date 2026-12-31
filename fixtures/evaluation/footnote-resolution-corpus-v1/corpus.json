@@ -1,0 +1,193 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "retained-two-uses-definition-reordered-then-lost",
+      "base": {
+        "complete": true,
+        "uses": [
+          {
+            "occurrenceId": "use-a",
+            "documentPath": "docs/guide.md",
+            "label": "shared",
+            "line": 2
+          },
+          { "occurrenceId": "use-b", "documentPath": "docs/guide.md", "label": "shared", "line": 5 }
+        ],
+        "definitions": [
+          { "documentPath": "docs/guide.md", "label": "other", "line": 22 },
+          { "documentPath": "docs/guide.md", "label": "shared", "line": 20 }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "uses": [
+          {
+            "occurrenceId": "use-b",
+            "documentPath": "docs/guide.md",
+            "label": "shared",
+            "line": 12
+          },
+          { "occurrenceId": "use-a", "documentPath": "docs/guide.md", "label": "shared", "line": 9 }
+        ],
+        "definitions": []
+      },
+      "expected": [
+        {
+          "code": "retained-reference-unresolved",
+          "resolution": "missing-definition",
+          "occurrenceId": "use-a",
+          "documentPath": "docs/guide.md",
+          "line": 9
+        },
+        {
+          "code": "retained-reference-unresolved",
+          "resolution": "missing-definition",
+          "occurrenceId": "use-b",
+          "documentPath": "docs/guide.md",
+          "line": 12
+        }
+      ]
+    },
+    {
+      "id": "adjacent-document-does-not-resolve-new-use",
+      "base": { "complete": true, "uses": [], "definitions": [] },
+      "head": {
+        "complete": true,
+        "uses": [
+          { "occurrenceId": "cross-doc", "documentPath": "docs/a.md", "label": "nearby", "line": 4 }
+        ],
+        "definitions": [{ "documentPath": "docs/b.md", "label": "nearby", "line": 30 }]
+      },
+      "expected": [
+        {
+          "code": "new-reference-unresolved",
+          "resolution": "missing-definition",
+          "occurrenceId": "cross-doc",
+          "documentPath": "docs/a.md",
+          "line": 4
+        }
+      ]
+    },
+    {
+      "id": "duplicate-definitions-are-ambiguous",
+      "base": { "complete": true, "uses": [], "definitions": [] },
+      "head": {
+        "complete": true,
+        "uses": [
+          {
+            "occurrenceId": "ambiguous",
+            "documentPath": "docs/dup.md",
+            "label": "twice",
+            "line": 7
+          }
+        ],
+        "definitions": [
+          { "documentPath": "docs/dup.md", "label": "twice", "line": 14 },
+          { "documentPath": "docs/dup.md", "label": "twice", "line": 19 }
+        ]
+      },
+      "expected": [
+        {
+          "code": "new-reference-unresolved",
+          "resolution": "ambiguous-definition",
+          "occurrenceId": "ambiguous",
+          "documentPath": "docs/dup.md",
+          "line": 7
+        }
+      ]
+    },
+    {
+      "id": "repaired-reference-and-moved-coordinate-control",
+      "base": {
+        "complete": true,
+        "uses": [
+          {
+            "occurrenceId": "repaired",
+            "documentPath": "docs/fix.md",
+            "label": "restored",
+            "line": 3
+          },
+          {
+            "occurrenceId": "moved-clean",
+            "documentPath": "docs/fix.md",
+            "label": "present",
+            "line": 6
+          }
+        ],
+        "definitions": []
+      },
+      "head": {
+        "complete": true,
+        "uses": [
+          {
+            "occurrenceId": "moved-clean",
+            "documentPath": "docs/fix.md",
+            "label": "present",
+            "line": 25
+          },
+          {
+            "occurrenceId": "repaired",
+            "documentPath": "docs/fix.md",
+            "label": "restored",
+            "line": 18
+          }
+        ],
+        "definitions": [
+          { "documentPath": "docs/fix.md", "label": "restored", "line": 40 },
+          { "documentPath": "docs/fix.md", "label": "present", "line": 42 }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "incomplete-extraction-kept-out-of-definite-score",
+      "base": {
+        "complete": true,
+        "uses": [
+          {
+            "occurrenceId": "uncertain-retained",
+            "documentPath": "docs/partial.md",
+            "label": "partial",
+            "line": 2
+          }
+        ],
+        "definitions": [{ "documentPath": "docs/partial.md", "label": "partial", "line": 10 }]
+      },
+      "head": {
+        "complete": false,
+        "uses": [
+          {
+            "occurrenceId": "uncertain-retained",
+            "documentPath": "docs/partial.md",
+            "label": "partial",
+            "line": 8
+          },
+          {
+            "occurrenceId": "uncertain-new",
+            "documentPath": "docs/partial.md",
+            "label": "unknown",
+            "line": 11
+          }
+        ],
+        "definitions": []
+      },
+      "expected": [
+        {
+          "code": "retained-reference-unresolved",
+          "resolution": "incomplete-inventory",
+          "occurrenceId": "uncertain-retained",
+          "documentPath": "docs/partial.md",
+          "line": 8
+        },
+        {
+          "code": "new-reference-unresolved",
+          "resolution": "incomplete-inventory",
+          "occurrenceId": "uncertain-new",
+          "documentPath": "docs/partial.md",
+          "line": 11
+        }
+      ]
+    }
+  ]
+}
