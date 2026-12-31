@@ -1,0 +1,232 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "scope-and-validity-matrix",
+      "documents": [
+        {
+          "id": "primary-document",
+          "complete": true,
+          "dynamicContent": false,
+          "nodes": [
+            {
+              "location": { "path": "src/form.tsx", "line": 4, "column": 3 },
+              "treeScope": "main",
+              "ariaInvalid": "true",
+              "ariaErrormessage": "shared-error"
+            },
+            {
+              "location": { "path": "src/form.tsx", "line": 8, "column": 3 },
+              "treeScope": "main",
+              "ariaInvalid": "grammar",
+              "ariaErrormessage": "shared-error"
+            },
+            {
+              "location": { "path": "src/form.tsx", "line": 12, "column": 5 },
+              "treeScope": "shadow",
+              "ariaInvalid": "true",
+              "ariaErrormessage": "shared-error"
+            },
+            {
+              "location": { "path": "src/form.tsx", "line": 15, "column": 5 },
+              "treeScope": "main",
+              "ariaInvalid": "true",
+              "ariaErrormessage": "duplicate-error"
+            },
+            {
+              "location": { "path": "src/form.tsx", "line": 18, "column": 5 },
+              "treeScope": "main",
+              "ariaInvalid": "false",
+              "ariaErrormessage": "absent-error"
+            },
+            {
+              "location": { "path": "src/form.tsx", "line": 21, "column": 5 },
+              "treeScope": "main",
+              "ariaInvalid": "perhaps",
+              "ariaErrormessage": "absent-error"
+            },
+            {
+              "location": { "path": "src/form.tsx", "line": 24, "column": 5 },
+              "treeScope": "main",
+              "ariaInvalid": "true",
+              "ariaErrormessage": "cross-document-error"
+            },
+            {
+              "location": { "path": "src/form.tsx", "line": 30 },
+              "treeScope": "main",
+              "id": "shared-error"
+            },
+            {
+              "location": { "path": "src/form.tsx", "line": 31 },
+              "treeScope": "main",
+              "id": "duplicate-error"
+            },
+            {
+              "location": { "path": "src/form.tsx", "line": 32 },
+              "treeScope": "main",
+              "id": "duplicate-error"
+            }
+          ]
+        },
+        {
+          "id": "second-document",
+          "complete": true,
+          "dynamicContent": false,
+          "nodes": [
+            {
+              "location": { "path": "src/other.tsx", "line": 12 },
+              "treeScope": "main",
+              "id": "shared-error"
+            },
+            {
+              "location": { "path": "src/other.tsx", "line": 13 },
+              "treeScope": "main",
+              "id": "cross-document-error"
+            }
+          ]
+        }
+      ],
+      "expectedResults": [
+        {
+          "document": "primary-document",
+          "treeScope": "main",
+          "attribute": "aria-errormessage",
+          "token": "shared-error",
+          "location": { "path": "src/form.tsx", "line": 4, "column": 3 },
+          "validity": "invalid",
+          "status": "resolved"
+        },
+        {
+          "document": "primary-document",
+          "treeScope": "main",
+          "attribute": "aria-errormessage",
+          "token": "shared-error",
+          "location": { "path": "src/form.tsx", "line": 8, "column": 3 },
+          "validity": "invalid",
+          "status": "resolved"
+        },
+        {
+          "document": "primary-document",
+          "treeScope": "shadow",
+          "attribute": "aria-errormessage",
+          "token": "shared-error",
+          "location": { "path": "src/form.tsx", "line": 12, "column": 5 },
+          "validity": "invalid",
+          "status": "missing"
+        },
+        {
+          "document": "primary-document",
+          "treeScope": "main",
+          "attribute": "aria-errormessage",
+          "token": "duplicate-error",
+          "location": { "path": "src/form.tsx", "line": 15, "column": 5 },
+          "validity": "invalid",
+          "status": "duplicate"
+        },
+        {
+          "document": "primary-document",
+          "treeScope": "main",
+          "attribute": "aria-errormessage",
+          "token": "absent-error",
+          "location": { "path": "src/form.tsx", "line": 18, "column": 5 },
+          "validity": "valid",
+          "status": "not-invalid"
+        },
+        {
+          "document": "primary-document",
+          "treeScope": "main",
+          "attribute": "aria-errormessage",
+          "token": "absent-error",
+          "location": { "path": "src/form.tsx", "line": 21, "column": 5 },
+          "validity": "unknown",
+          "status": "unknown"
+        },
+        {
+          "document": "primary-document",
+          "treeScope": "main",
+          "attribute": "aria-errormessage",
+          "token": "cross-document-error",
+          "location": { "path": "src/form.tsx", "line": 24, "column": 5 },
+          "validity": "invalid",
+          "status": "missing"
+        }
+      ],
+      "expectedObservations": [
+        {
+          "rule": "aria/errormessage-target",
+          "location": { "path": "src/form.tsx", "line": 12, "column": 5 }
+        },
+        {
+          "rule": "aria/errormessage-target",
+          "location": { "path": "src/form.tsx", "line": 15, "column": 5 }
+        },
+        {
+          "rule": "aria/errormessage-target",
+          "location": { "path": "src/form.tsx", "line": 24, "column": 5 }
+        }
+      ]
+    },
+    {
+      "id": "dynamically-populated-document",
+      "documents": [
+        {
+          "id": "dynamic-form",
+          "complete": true,
+          "dynamicContent": true,
+          "nodes": [
+            {
+              "location": { "path": "src/dynamic.tsx", "line": 6, "column": 9 },
+              "treeScope": "main",
+              "ariaInvalid": "true",
+              "ariaErrormessage": "later-error"
+            }
+          ]
+        }
+      ],
+      "expectedResults": [
+        {
+          "document": "dynamic-form",
+          "treeScope": "main",
+          "attribute": "aria-errormessage",
+          "token": "later-error",
+          "location": { "path": "src/dynamic.tsx", "line": 6, "column": 9 },
+          "validity": "invalid",
+          "status": "unknown"
+        }
+      ],
+      "expectedObservations": [],
+      "unavailable": true
+    },
+    {
+      "id": "incomplete-tree",
+      "documents": [
+        {
+          "id": "partial-form",
+          "complete": false,
+          "dynamicContent": false,
+          "nodes": [
+            {
+              "location": { "path": "src/partial.tsx", "line": 11, "column": 4 },
+              "treeScope": "main",
+              "ariaInvalid": "true",
+              "ariaErrormessage": "not-captured"
+            }
+          ]
+        }
+      ],
+      "expectedResults": [
+        {
+          "document": "partial-form",
+          "treeScope": "main",
+          "attribute": "aria-errormessage",
+          "token": "not-captured",
+          "location": { "path": "src/partial.tsx", "line": 11, "column": 4 },
+          "validity": "invalid",
+          "status": "unknown"
+        }
+      ],
+      "expectedObservations": [],
+      "unavailable": true
+    }
+  ]
+}
