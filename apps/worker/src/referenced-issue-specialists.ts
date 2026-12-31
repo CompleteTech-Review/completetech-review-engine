@@ -55,7 +55,8 @@ function validBinding(binding: ReviewBinding): boolean {
   return (
     !!binding &&
     /^[1-9][0-9]*$/.test(binding.repositoryId) &&
-    Number.isInteger(binding.pullNumber) &&
+    Number.isSafeInteger(Number(binding.repositoryId)) &&
+    Number.isSafeInteger(binding.pullNumber) &&
     binding.pullNumber > 0 &&
     /^[0-9a-f]{40}$/.test(binding.headSha)
   );
@@ -69,8 +70,25 @@ function sameBinding(left: ReviewBinding, right: ReviewBinding): boolean {
   );
 }
 
-/** Read complete local Project observations for explicitly supplied issue associations and evaluate the existing routing floor. */
-export async function evaluateReferencedIssueSpecialists(input: ReferencedIssueRoutingInput) {
+export type ReferencedIssueRoutingInputs = Omit<ReferencedIssueRoutingInput, 'reader'>;
+
+export type PreparedReferencedIssueRoutingInput = Readonly<{
+  projectId: string;
+  fieldId: string;
+  binding: ReviewBinding;
+  associations: IssueAssociations;
+  mapping: readonly TrustedSpecialistOption[];
+  maxReadAgeMs: number;
+  now?: number;
+  floor: Omit<RoutingFloorInput, 'reviewScope' | 'linkedIssueObservation'>;
+  issueItems: readonly Readonly<{ issueNumber: number; itemId: string }>[];
+  itemIds: readonly string[];
+}>;
+
+/** Validate and own all input state shared by the direct and paginated readers. */
+export function prepareReferencedIssueSpecialistsInput(
+  input: ReferencedIssueRoutingInputs,
+): PreparedReferencedIssueRoutingInput {
   if (
     !input ||
     !validString(input.projectId) ||
@@ -87,11 +105,9 @@ export async function evaluateReferencedIssueSpecialists(input: ReferencedIssueR
   if (!Number.isSafeInteger(input.maxReadAgeMs) || input.maxReadAgeMs < 0)
     throw new Error('invalid Specialists read age bound');
 
+  const binding = { ...input.binding };
   const projectId = input.projectId;
   const fieldId = input.fieldId;
-  const binding = { ...input.binding };
-  const maxReadAgeMs = input.maxReadAgeMs;
-  const explicitNow = input.now;
 
   const issues = new Set<number>();
   for (const group of [
@@ -100,12 +116,14 @@ export async function evaluateReferencedIssueSpecialists(input: ReferencedIssueR
   ]) {
     if (!Array.isArray(group) || group.length > 1000) throw new Error('invalid issue associations');
     for (const number of group) {
-      if (!Number.isInteger(number) || number < 1)
+      if (!Number.isSafeInteger(number) || number < 1)
         throw new Error('invalid associated issue number');
       issues.add(number);
     }
   }
 
+  if (!(input.associations.itemByIssue instanceof Map))
+    throw new Error('missing or ambiguous Project item association');
   const issueItems: Array<{ issueNumber: number; itemId: string }> = [];
   const itemIdSet = new Set<string>();
   for (const issueNumber of issues) {
@@ -117,8 +135,11 @@ export async function evaluateReferencedIssueSpecialists(input: ReferencedIssueR
   }
   const itemIds = issueItems.map(({ itemId }) => itemId);
 
+  if (!Array.isArray(input.mapping))
+    throw new Error('invalid or ambiguous trusted Specialists option mapping');
   const mapping = new Map<string, string>();
   const specialistIds = new Set<string>();
+  const ownedMapping: TrustedSpecialistOption[] = [];
   for (const entry of input.mapping) {
     if (
       !entry ||
@@ -130,12 +151,49 @@ export async function evaluateReferencedIssueSpecialists(input: ReferencedIssueR
       throw new Error('invalid or ambiguous trusted Specialists option mapping');
     mapping.set(entry.optionId, entry.specialistId);
     specialistIds.add(entry.specialistId);
+    ownedMapping.push({ optionId: entry.optionId, specialistId: entry.specialistId });
   }
+
+  return {
+    projectId,
+    fieldId,
+    binding,
+    associations: {
+      binding: { ...input.associations.binding },
+      referencedIssueNumbers: [...input.associations.referencedIssueNumbers],
+      closingIssueNumbers: [...input.associations.closingIssueNumbers],
+      itemByIssue: new Map(input.associations.itemByIssue),
+    },
+    mapping: ownedMapping,
+    maxReadAgeMs: input.maxReadAgeMs,
+    ...(input.now === undefined ? {} : { now: input.now }),
+    floor: structuredClone(input.floor),
+    issueItems,
+    itemIds,
+  };
+}
+
+/** Read complete local Project observations for explicitly supplied issue associations and evaluate the existing routing floor. */
+export async function evaluateReferencedIssueSpecialists(input: ReferencedIssueRoutingInput) {
+  const prepared = prepareReferencedIssueSpecialistsInput(input);
+  const {
+    projectId,
+    fieldId,
+    binding,
+    maxReadAgeMs,
+    now: explicitNow,
+    issueItems,
+    itemIds,
+  } = prepared;
+  const mapping = new Map(
+    prepared.mapping.map(({ optionId, specialistId }) => [optionId, specialistId]),
+  );
+  const itemIdSet = new Set(itemIds);
 
   const observation = await input.reader.readSpecialistsField({
     projectId,
     fieldId,
-    itemIds,
+    itemIds: [...itemIds],
   });
   if (
     !observation ||
@@ -187,7 +245,7 @@ export async function evaluateReferencedIssueSpecialists(input: ReferencedIssueR
   });
 
   return evaluateRoutingFloor({
-    ...input.floor,
+    ...prepared.floor,
     reviewScope: binding,
     linkedIssueObservation: { scope: binding, issues: issueObservations },
   });
