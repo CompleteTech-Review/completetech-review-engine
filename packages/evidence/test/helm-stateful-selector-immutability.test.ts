@@ -260,6 +260,29 @@ describe('Helm StatefulSet selector immutability', () => {
       expect(() => compare({ ...pair(), after: invalid })).toThrow('invalid normalized input');
   });
 
+  it('ignores selectors on unrelated additions before consuming the comparison budget', () => {
+    const input = pair();
+    const extra = expressions({ ...zone, values: Array<string>(10001).fill('west') });
+    input.after.templates[0]!.documents.push({ ...document(extra, 1), name: 'added' });
+    expect(compare(input).findings).toMatchObject([{ resource: identity }]);
+  });
+
+  it('preserves validation diagnostics separately from selector evidence', () => {
+    const { before } = pair();
+    const report = [
+      { ...identity, documentIndex: 3, path: 'templates/missing.yaml', status: 'invalid' as const },
+    ];
+    const result = compare({
+      ...pair(),
+      before: { ...before, validation: { ...before.validation, report } },
+    });
+    expect(result.validationDiagnostics).toMatchObject({
+      before: [{ code: 'unmatched-result' }],
+      after: [],
+    });
+    expect(result.findings).toHaveLength(1);
+  });
+
   it('bounds selector work across a render, including duplicate values', () => {
     const values = Array<string>(5001).fill('east');
     const selector = expressions({ ...zone, values });
