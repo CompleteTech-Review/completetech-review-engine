@@ -1,0 +1,610 @@
+{
+  "version": 1,
+  "scope": {
+    "repositoryId": 84,
+    "headSha": "1111111111111111111111111111111111111111"
+  },
+  "observedRecords": [
+    {
+      "workflowId": ".github/workflows/build.yml",
+      "runId": 3001,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "workflowId": ".github/workflows/build.yml",
+      "runId": 3001,
+      "attempt": 2,
+      "status": "completed",
+      "conclusion": "failure"
+    },
+    {
+      "workflowId": ".github/workflows/build.yml",
+      "runId": 3001,
+      "attempt": 2,
+      "status": "completed",
+      "conclusion": "failure"
+    },
+    {
+      "workflowId": ".github/workflows/lint.yml",
+      "runId": 3002,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "workflowId": ".github/workflows/security.yml",
+      "runId": 3003,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "workflowId": ".github/workflows/security.yml",
+      "runId": 3003,
+      "attempt": 2,
+      "status": "in_progress",
+      "conclusion": null
+    },
+    {
+      "workflowId": ".github/workflows/deploy.yml",
+      "runId": 3901,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "headSha": "2222222222222222222222222222222222222222"
+    },
+    {
+      "workflowId": ".github/workflows/nightly.yml",
+      "runId": 3902,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "skipped"
+    }
+  ],
+  "cases": [
+    {
+      "id": "complete-subset",
+      "workflowIds": [".github/workflows/build.yml", ".github/workflows/lint.yml"],
+      "truncated": false,
+      "expectedStatus": "completed",
+      "expectedCounts": {
+        "deduplicated": 1,
+        "otherHead": 1,
+        "unrelatedWorkflow": 3
+      },
+      "expectedWorkflows": [
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "status": "completed",
+          "runs": [
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 3001,
+              "state": "completed",
+              "conclusion": "failure",
+              "latestAttempt": {
+                "attempt": 2,
+                "status": "completed",
+                "conclusion": "failure"
+              },
+              "attempts": [
+                {
+                  "attempt": 1,
+                  "status": "completed",
+                  "conclusion": "success"
+                },
+                {
+                  "attempt": 2,
+                  "status": "completed",
+                  "conclusion": "failure"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workflowId": ".github/workflows/lint.yml",
+          "status": "completed",
+          "runs": [
+            {
+              "workflowId": ".github/workflows/lint.yml",
+              "runId": 3002,
+              "state": "completed",
+              "conclusion": "success",
+              "latestAttempt": {
+                "attempt": 1,
+                "status": "completed",
+                "conclusion": "success"
+              },
+              "attempts": [
+                {
+                  "attempt": 1,
+                  "status": "completed",
+                  "conclusion": "success"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "with-unobserved-workflow",
+      "workflowIds": [
+        ".github/workflows/build.yml",
+        ".github/workflows/lint.yml",
+        ".github/workflows/release.yml"
+      ],
+      "truncated": false,
+      "expectedStatus": "incomplete",
+      "expectedCounts": {
+        "deduplicated": 1,
+        "otherHead": 1,
+        "unrelatedWorkflow": 3
+      },
+      "expectedWorkflows": [
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "status": "completed",
+          "runs": [
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 3001,
+              "state": "completed",
+              "conclusion": "failure",
+              "latestAttempt": {
+                "attempt": 2,
+                "status": "completed",
+                "conclusion": "failure"
+              },
+              "attempts": [
+                {
+                  "attempt": 1,
+                  "status": "completed",
+                  "conclusion": "success"
+                },
+                {
+                  "attempt": 2,
+                  "status": "completed",
+                  "conclusion": "failure"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workflowId": ".github/workflows/lint.yml",
+          "status": "completed",
+          "runs": [
+            {
+              "workflowId": ".github/workflows/lint.yml",
+              "runId": 3002,
+              "state": "completed",
+              "conclusion": "success",
+              "latestAttempt": {
+                "attempt": 1,
+                "status": "completed",
+                "conclusion": "success"
+              },
+              "attempts": [
+                {
+                  "attempt": 1,
+                  "status": "completed",
+                  "conclusion": "success"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workflowId": ".github/workflows/release.yml",
+          "status": "missing",
+          "runs": []
+        }
+      ],
+      "unavailable": [
+        {
+          "workflowId": ".github/workflows/release.yml",
+          "reason": "no-runs-on-head"
+        }
+      ]
+    },
+    {
+      "id": "with-pending-and-other-head",
+      "workflowIds": [
+        ".github/workflows/build.yml",
+        ".github/workflows/deploy.yml",
+        ".github/workflows/lint.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/security.yml"
+      ],
+      "truncated": false,
+      "expectedStatus": "incomplete",
+      "expectedCounts": {
+        "deduplicated": 1,
+        "otherHead": 1,
+        "unrelatedWorkflow": 1
+      },
+      "expectedWorkflows": [
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "status": "completed",
+          "runs": [
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 3001,
+              "state": "completed",
+              "conclusion": "failure",
+              "latestAttempt": {
+                "attempt": 2,
+                "status": "completed",
+                "conclusion": "failure"
+              },
+              "attempts": [
+                {
+                  "attempt": 1,
+                  "status": "completed",
+                  "conclusion": "success"
+                },
+                {
+                  "attempt": 2,
+                  "status": "completed",
+                  "conclusion": "failure"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workflowId": ".github/workflows/deploy.yml",
+          "status": "missing",
+          "runs": []
+        },
+        {
+          "workflowId": ".github/workflows/lint.yml",
+          "status": "completed",
+          "runs": [
+            {
+              "workflowId": ".github/workflows/lint.yml",
+              "runId": 3002,
+              "state": "completed",
+              "conclusion": "success",
+              "latestAttempt": {
+                "attempt": 1,
+                "status": "completed",
+                "conclusion": "success"
+              },
+              "attempts": [
+                {
+                  "attempt": 1,
+                  "status": "completed",
+                  "conclusion": "success"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workflowId": ".github/workflows/release.yml",
+          "status": "missing",
+          "runs": []
+        },
+        {
+          "workflowId": ".github/workflows/security.yml",
+          "status": "pending",
+          "runs": [
+            {
+              "workflowId": ".github/workflows/security.yml",
+              "runId": 3003,
+              "state": "pending",
+              "conclusion": null,
+              "latestAttempt": {
+                "attempt": 2,
+                "status": "in_progress",
+                "conclusion": null
+              },
+              "attempts": [
+                {
+                  "attempt": 1,
+                  "status": "completed",
+                  "conclusion": "success"
+                },
+                {
+                  "attempt": 2,
+                  "status": "in_progress",
+                  "conclusion": null
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "unavailable": [
+        {
+          "workflowId": ".github/workflows/deploy.yml",
+          "reason": "other-head-only"
+        },
+        {
+          "workflowId": ".github/workflows/release.yml",
+          "reason": "no-runs-on-head"
+        },
+        {
+          "workflowId": ".github/workflows/security.yml",
+          "runId": 3003,
+          "reason": "latest-attempt-pending"
+        }
+      ]
+    },
+    {
+      "id": "truncated-with-pending-and-other-head",
+      "workflowIds": [
+        ".github/workflows/build.yml",
+        ".github/workflows/deploy.yml",
+        ".github/workflows/lint.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/security.yml"
+      ],
+      "truncated": true,
+      "expectedStatus": "incomplete",
+      "expectedCounts": {
+        "deduplicated": 1,
+        "otherHead": 1,
+        "unrelatedWorkflow": 1
+      },
+      "expectedWorkflows": [
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "status": "incomplete",
+          "runs": [
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 3001,
+              "state": "completed",
+              "conclusion": "failure",
+              "latestAttempt": {
+                "attempt": 2,
+                "status": "completed",
+                "conclusion": "failure"
+              },
+              "attempts": [
+                {
+                  "attempt": 1,
+                  "status": "completed",
+                  "conclusion": "success"
+                },
+                {
+                  "attempt": 2,
+                  "status": "completed",
+                  "conclusion": "failure"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workflowId": ".github/workflows/deploy.yml",
+          "status": "incomplete",
+          "runs": []
+        },
+        {
+          "workflowId": ".github/workflows/lint.yml",
+          "status": "incomplete",
+          "runs": [
+            {
+              "workflowId": ".github/workflows/lint.yml",
+              "runId": 3002,
+              "state": "completed",
+              "conclusion": "success",
+              "latestAttempt": {
+                "attempt": 1,
+                "status": "completed",
+                "conclusion": "success"
+              },
+              "attempts": [
+                {
+                  "attempt": 1,
+                  "status": "completed",
+                  "conclusion": "success"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workflowId": ".github/workflows/release.yml",
+          "status": "incomplete",
+          "runs": []
+        },
+        {
+          "workflowId": ".github/workflows/security.yml",
+          "status": "incomplete",
+          "runs": [
+            {
+              "workflowId": ".github/workflows/security.yml",
+              "runId": 3003,
+              "state": "pending",
+              "conclusion": null,
+              "latestAttempt": {
+                "attempt": 2,
+                "status": "in_progress",
+                "conclusion": null
+              },
+              "attempts": [
+                {
+                  "attempt": 1,
+                  "status": "completed",
+                  "conclusion": "success"
+                },
+                {
+                  "attempt": 2,
+                  "status": "in_progress",
+                  "conclusion": null
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "unavailable": [
+        {
+          "reason": "whole-history-completion-unproven"
+        },
+        {
+          "workflowId": ".github/workflows/deploy.yml",
+          "reason": "other-head-only"
+        },
+        {
+          "workflowId": ".github/workflows/release.yml",
+          "reason": "no-runs-on-head"
+        },
+        {
+          "workflowId": ".github/workflows/security.yml",
+          "runId": 3003,
+          "reason": "latest-attempt-pending"
+        }
+      ]
+    },
+    {
+      "id": "pending-without-missing",
+      "workflowIds": [
+        ".github/workflows/build.yml",
+        ".github/workflows/lint.yml",
+        ".github/workflows/security.yml"
+      ],
+      "truncated": false,
+      "expectedStatus": "pending",
+      "expectedCounts": {
+        "deduplicated": 1,
+        "otherHead": 1,
+        "unrelatedWorkflow": 1
+      },
+      "expectedWorkflows": [
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "status": "completed",
+          "runs": [
+            {
+              "workflowId": ".github/workflows/build.yml",
+              "runId": 3001,
+              "state": "completed",
+              "conclusion": "failure",
+              "latestAttempt": {
+                "attempt": 2,
+                "status": "completed",
+                "conclusion": "failure"
+              },
+              "attempts": [
+                {
+                  "attempt": 1,
+                  "status": "completed",
+                  "conclusion": "success"
+                },
+                {
+                  "attempt": 2,
+                  "status": "completed",
+                  "conclusion": "failure"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workflowId": ".github/workflows/lint.yml",
+          "status": "completed",
+          "runs": [
+            {
+              "workflowId": ".github/workflows/lint.yml",
+              "runId": 3002,
+              "state": "completed",
+              "conclusion": "success",
+              "latestAttempt": {
+                "attempt": 1,
+                "status": "completed",
+                "conclusion": "success"
+              },
+              "attempts": [
+                {
+                  "attempt": 1,
+                  "status": "completed",
+                  "conclusion": "success"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "workflowId": ".github/workflows/security.yml",
+          "status": "pending",
+          "runs": [
+            {
+              "workflowId": ".github/workflows/security.yml",
+              "runId": 3003,
+              "state": "pending",
+              "conclusion": null,
+              "latestAttempt": {
+                "attempt": 2,
+                "status": "in_progress",
+                "conclusion": null
+              },
+              "attempts": [
+                {
+                  "attempt": 1,
+                  "status": "completed",
+                  "conclusion": "success"
+                },
+                {
+                  "attempt": 2,
+                  "status": "in_progress",
+                  "conclusion": null
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "unavailable": [
+        {
+          "workflowId": ".github/workflows/security.yml",
+          "runId": 3003,
+          "reason": "latest-attempt-pending"
+        }
+      ]
+    },
+    {
+      "id": "only-missing-workflows",
+      "workflowIds": [".github/workflows/deploy.yml", ".github/workflows/release.yml"],
+      "truncated": false,
+      "expectedStatus": "missing",
+      "expectedCounts": {
+        "deduplicated": 0,
+        "otherHead": 1,
+        "unrelatedWorkflow": 7
+      },
+      "expectedWorkflows": [
+        {
+          "workflowId": ".github/workflows/deploy.yml",
+          "status": "missing",
+          "runs": []
+        },
+        {
+          "workflowId": ".github/workflows/release.yml",
+          "status": "missing",
+          "runs": []
+        }
+      ],
+      "unavailable": [
+        {
+          "workflowId": ".github/workflows/deploy.yml",
+          "reason": "other-head-only"
+        },
+        {
+          "workflowId": ".github/workflows/release.yml",
+          "reason": "no-runs-on-head"
+        }
+      ]
+    }
+  ]
+}
