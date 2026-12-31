@@ -1,0 +1,9 @@
+# Import entrypoint distance transitions
+
+`compareImportEntrypointDistance` compares caller-normalized complete module inventories in `base` and `head` against an independently supplied, non-empty stable set of entry points. Each snapshot has a `complete` attestation. A false attestation returns `inconclusive`; callers must establish inventory completeness and entrypoint trust before using a complete result.
+
+Every module must occur once, every import target must have a module record in that snapshot, and every entrypoint must exist in both snapshots. Names use the same case-sensitive safe relative identifier rules as import entrypoint reachability (maximum 512 characters). Each snapshot is limited to 1,000 modules and 10,000 import entries, and the entrypoint set to 1,000 entries. Malformed or oversized normalized data throws `invalid normalized input`. Missing module references produce an `inconclusive` result. Duplicate import edges and entrypoints are collapsed; inputs are not mutated.
+
+For each entrypoint and target retained in both snapshots, the comparison reports a transition only when the shortest base path has at least two edges and `head` contains a direct entrypoint-to-target edge. The prior path is a deterministic shortest witness: entrypoints and outgoing edges use code-unit ordering, and breadth-first traversal resolves equal length paths consistently. Newly reachable targets, self references, previously direct edges, and removed targets are omitted. A fixed work budget bounds per-entry traversal; exhaustion returns `inconclusive` with no partial findings.
+
+This reports static graph distance only. It does not parse source, infer layer policy, prove architectural significance, authenticate inventory provenance, or execute project code. The helper remains internal to `@ctr/evidence` and does not change public exports or runtime integration.
