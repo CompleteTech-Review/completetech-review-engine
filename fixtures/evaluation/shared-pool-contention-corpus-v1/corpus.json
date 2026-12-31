@@ -1,0 +1,300 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "fixed-individual-waves-shared-demand-rises",
+      "tags": ["individual-waves-fixed", "shared-demand-rises"],
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "a",
+            "callCount": 2,
+            "pool": { "poolIdentity": "pool-a", "capacity": 2 }
+          },
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "b",
+            "callCount": 2,
+            "pool": { "poolIdentity": "pool-b", "capacity": 2 }
+          }
+        ],
+        "groups": [
+          {
+            "groupIdentity": "parallel",
+            "sites": [
+              { "functionIdentity": "fn", "siteIdentity": "a" },
+              { "functionIdentity": "fn", "siteIdentity": "b" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "a",
+            "callCount": 2,
+            "pool": { "poolIdentity": "shared", "capacity": 2 }
+          },
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "b",
+            "callCount": 2,
+            "pool": { "poolIdentity": "shared", "capacity": 2 }
+          }
+        ],
+        "groups": [
+          {
+            "groupIdentity": "parallel",
+            "sites": [
+              { "functionIdentity": "fn", "siteIdentity": "a" },
+              { "functionIdentity": "fn", "siteIdentity": "b" }
+            ]
+          }
+        ]
+      },
+      "expectedGroups": [
+        { "groupIdentity": "parallel", "beforeWaves": 1, "afterWaves": 2, "delta": 1 }
+      ]
+    },
+    {
+      "id": "second-pool-dominates-maximum",
+      "tags": ["second-pool-dominates"],
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "a",
+            "callCount": 6,
+            "pool": { "poolIdentity": "pool-a", "capacity": 2 }
+          },
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "b",
+            "callCount": 7,
+            "pool": { "poolIdentity": "pool-b", "capacity": 2 }
+          }
+        ],
+        "groups": [
+          {
+            "groupIdentity": "two-pools",
+            "sites": [
+              { "functionIdentity": "fn", "siteIdentity": "a" },
+              { "functionIdentity": "fn", "siteIdentity": "b" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "a",
+            "callCount": 6,
+            "pool": { "poolIdentity": "pool-a", "capacity": 2 }
+          },
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "b",
+            "callCount": 7,
+            "pool": { "poolIdentity": "pool-b", "capacity": 2 }
+          }
+        ],
+        "groups": [
+          {
+            "groupIdentity": "two-pools",
+            "sites": [
+              { "functionIdentity": "fn", "siteIdentity": "a" },
+              { "functionIdentity": "fn", "siteIdentity": "b" }
+            ]
+          }
+        ]
+      },
+      "expectedGroups": [
+        { "groupIdentity": "two-pools", "beforeWaves": 4, "afterWaves": 4, "delta": 0 }
+      ]
+    },
+    {
+      "id": "separate-dispatch-groups-reuse-capacity",
+      "tags": ["sequential-groups-reuse-capacity"],
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "a",
+            "callCount": 4,
+            "pool": { "poolIdentity": "same", "capacity": 2 }
+          },
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "b",
+            "callCount": 4,
+            "pool": { "poolIdentity": "same", "capacity": 2 }
+          }
+        ],
+        "groups": [
+          {
+            "groupIdentity": "first",
+            "sites": [{ "functionIdentity": "fn", "siteIdentity": "a" }]
+          },
+          { "groupIdentity": "later", "sites": [{ "functionIdentity": "fn", "siteIdentity": "b" }] }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "a",
+            "callCount": 4,
+            "pool": { "poolIdentity": "same", "capacity": 2 }
+          },
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "b",
+            "callCount": 4,
+            "pool": { "poolIdentity": "same", "capacity": 2 }
+          }
+        ],
+        "groups": [
+          {
+            "groupIdentity": "first",
+            "sites": [{ "functionIdentity": "fn", "siteIdentity": "a" }]
+          },
+          { "groupIdentity": "later", "sites": [{ "functionIdentity": "fn", "siteIdentity": "b" }] }
+        ]
+      },
+      "expectedGroups": [
+        { "groupIdentity": "first", "beforeWaves": 2, "afterWaves": 2, "delta": 0 },
+        { "groupIdentity": "later", "beforeWaves": 2, "afterWaves": 2, "delta": 0 }
+      ]
+    },
+    {
+      "id": "zero-work",
+      "tags": ["zero-work"],
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "idle",
+            "callCount": 0,
+            "pool": { "poolIdentity": "p", "capacity": 3 }
+          }
+        ],
+        "groups": [
+          {
+            "groupIdentity": "idle-group",
+            "sites": [{ "functionIdentity": "fn", "siteIdentity": "idle" }]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "idle",
+            "callCount": 0,
+            "pool": { "poolIdentity": "p", "capacity": 3 }
+          }
+        ],
+        "groups": [
+          {
+            "groupIdentity": "idle-group",
+            "sites": [{ "functionIdentity": "fn", "siteIdentity": "idle" }]
+          }
+        ]
+      },
+      "expectedGroups": [
+        { "groupIdentity": "idle-group", "beforeWaves": 0, "afterWaves": 0, "delta": 0 }
+      ]
+    },
+    {
+      "id": "unknown-membership",
+      "before": {
+        "complete": true,
+        "sites": [{ "functionIdentity": "fn", "siteIdentity": "a", "callCount": 1, "pool": null }],
+        "groups": [
+          {
+            "groupIdentity": "unknown-group",
+            "sites": [{ "functionIdentity": "fn", "siteIdentity": "a" }]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [{ "functionIdentity": "fn", "siteIdentity": "a", "callCount": 1, "pool": null }],
+        "groups": [
+          {
+            "groupIdentity": "unknown-group",
+            "sites": [{ "functionIdentity": "fn", "siteIdentity": "a" }]
+          }
+        ]
+      },
+      "unavailableReason": "unknown-pool-membership"
+    },
+    {
+      "id": "inconsistent-capacities",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "a",
+            "callCount": 1,
+            "pool": { "poolIdentity": "p", "capacity": 2 }
+          },
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "b",
+            "callCount": 1,
+            "pool": { "poolIdentity": "p", "capacity": 3 }
+          }
+        ],
+        "groups": [
+          {
+            "groupIdentity": "bad-capacity",
+            "sites": [
+              { "functionIdentity": "fn", "siteIdentity": "a" },
+              { "functionIdentity": "fn", "siteIdentity": "b" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "a",
+            "callCount": 1,
+            "pool": { "poolIdentity": "p", "capacity": 2 }
+          },
+          {
+            "functionIdentity": "fn",
+            "siteIdentity": "b",
+            "callCount": 1,
+            "pool": { "poolIdentity": "p", "capacity": 3 }
+          }
+        ],
+        "groups": [
+          {
+            "groupIdentity": "bad-capacity",
+            "sites": [
+              { "functionIdentity": "fn", "siteIdentity": "a" },
+              { "functionIdentity": "fn", "siteIdentity": "b" }
+            ]
+          }
+        ]
+      },
+      "unavailableReason": "inconsistent-pool-capacity"
+    }
+  ]
+}
