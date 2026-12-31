@@ -1,0 +1,281 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "go-profile-isolation-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic decoded Go package inventories; exact new import cycles are labeled by normalized OS, architecture and build tags.",
+  "cases": [
+    {
+      "id": "linux-cycle-with-complementary-profile-edge",
+      "description": "A cycle appears only in the linux/amd64 fast profile while the darwin/arm64 fast profile contains a complementary edge.",
+      "base": [
+        {
+          "targetOS": "linux",
+          "architecture": "amd64",
+          "buildTags": ["fast"],
+          "revision": {
+            "inventory": {
+              "complete": true,
+              "packages": [
+                { "importPath": "example/a", "imports": ["example/b"] },
+                { "importPath": "example/b", "imports": [] }
+              ]
+            },
+            "inScope": ["example/a", "example/b"],
+            "externalDependencies": []
+          }
+        },
+        {
+          "targetOS": "darwin",
+          "architecture": "arm64",
+          "buildTags": ["fast"],
+          "revision": {
+            "inventory": {
+              "complete": true,
+              "packages": [
+                { "importPath": "example/a", "imports": [] },
+                { "importPath": "example/b", "imports": ["example/a"] }
+              ]
+            },
+            "inScope": ["example/a", "example/b"],
+            "externalDependencies": []
+          }
+        }
+      ],
+      "head": [
+        {
+          "targetOS": "linux",
+          "architecture": "amd64",
+          "buildTags": ["fast"],
+          "revision": {
+            "inventory": {
+              "complete": true,
+              "packages": [
+                { "importPath": "example/a", "imports": ["example/b"] },
+                { "importPath": "example/b", "imports": ["example/a"] }
+              ]
+            },
+            "inScope": ["example/a", "example/b"],
+            "externalDependencies": []
+          }
+        },
+        {
+          "targetOS": "darwin",
+          "architecture": "arm64",
+          "buildTags": ["fast"],
+          "revision": {
+            "inventory": {
+              "complete": true,
+              "packages": [
+                { "importPath": "example/a", "imports": [] },
+                { "importPath": "example/b", "imports": ["example/a"] }
+              ]
+            },
+            "inScope": ["example/a", "example/b"],
+            "externalDependencies": []
+          }
+        }
+      ],
+      "expected": [
+        {
+          "profile": { "targetOS": "darwin", "architecture": "arm64", "buildTags": ["fast"] },
+          "status": "complete",
+          "cycles": []
+        },
+        {
+          "profile": { "targetOS": "linux", "architecture": "amd64", "buildTags": ["fast"] },
+          "status": "complete",
+          "cycles": [
+            {
+              "status": "new",
+              "modules": ["example/a", "example/b"],
+              "witness": ["example/a", "example/b", "example/a"]
+            }
+          ]
+        }
+      ],
+      "labels": [
+        {
+          "profile": { "targetOS": "linux", "architecture": "amd64", "buildTags": ["fast"] },
+          "status": "new",
+          "modules": ["example/a", "example/b"],
+          "witness": ["example/a", "example/b", "example/a"]
+        }
+      ]
+    },
+    {
+      "id": "corrected-cycle-revision",
+      "description": "The head revision corrects the seeded linux cycle.",
+      "base": [
+        {
+          "targetOS": "linux",
+          "architecture": "amd64",
+          "buildTags": ["fast"],
+          "revision": {
+            "inventory": {
+              "complete": true,
+              "packages": [
+                { "importPath": "example/a", "imports": ["example/b"] },
+                { "importPath": "example/b", "imports": ["example/a"] }
+              ]
+            },
+            "inScope": ["example/a", "example/b"],
+            "externalDependencies": []
+          }
+        }
+      ],
+      "head": [
+        {
+          "targetOS": "linux",
+          "architecture": "amd64",
+          "buildTags": ["fast"],
+          "revision": {
+            "inventory": {
+              "complete": true,
+              "packages": [
+                { "importPath": "example/a", "imports": ["example/b"] },
+                { "importPath": "example/b", "imports": [] }
+              ]
+            },
+            "inScope": ["example/a", "example/b"],
+            "externalDependencies": []
+          }
+        }
+      ],
+      "expected": [
+        {
+          "profile": { "targetOS": "linux", "architecture": "amd64", "buildTags": ["fast"] },
+          "status": "complete",
+          "cycles": []
+        }
+      ],
+      "labels": []
+    },
+    {
+      "id": "clean-profile-and-tag-permutation",
+      "description": "Clean inventories pair despite reversed tag order and retain the normalized profile identity.",
+      "base": [
+        {
+          "targetOS": "linux",
+          "architecture": "amd64",
+          "buildTags": ["fast", "cgo"],
+          "revision": {
+            "inventory": {
+              "complete": true,
+              "packages": [{ "importPath": "example/a", "imports": [] }]
+            },
+            "inScope": ["example/a"],
+            "externalDependencies": []
+          }
+        }
+      ],
+      "head": [
+        {
+          "targetOS": "linux",
+          "architecture": "amd64",
+          "buildTags": ["cgo", "fast"],
+          "revision": {
+            "inventory": {
+              "complete": true,
+              "packages": [{ "importPath": "example/a", "imports": [] }]
+            },
+            "inScope": ["example/a"],
+            "externalDependencies": []
+          }
+        }
+      ],
+      "expected": [
+        {
+          "profile": { "targetOS": "linux", "architecture": "amd64", "buildTags": ["cgo", "fast"] },
+          "status": "complete",
+          "cycles": []
+        }
+      ],
+      "labels": []
+    },
+    {
+      "id": "conflicting-duplicate-profile",
+      "description": "Different inventories for the same normalized profile are unresolved.",
+      "base": [
+        {
+          "targetOS": "linux",
+          "architecture": "amd64",
+          "buildTags": ["fast"],
+          "revision": {
+            "inventory": {
+              "complete": true,
+              "packages": [{ "importPath": "example/a", "imports": [] }]
+            },
+            "inScope": ["example/a"],
+            "externalDependencies": []
+          }
+        }
+      ],
+      "head": [
+        {
+          "targetOS": "linux",
+          "architecture": "amd64",
+          "buildTags": ["fast"],
+          "revision": {
+            "inventory": {
+              "complete": true,
+              "packages": [{ "importPath": "example/a", "imports": [] }]
+            },
+            "inScope": ["example/a"],
+            "externalDependencies": []
+          }
+        },
+        {
+          "targetOS": "linux",
+          "architecture": "amd64",
+          "buildTags": ["fast"],
+          "revision": {
+            "inventory": {
+              "complete": true,
+              "packages": [{ "importPath": "example/a", "imports": ["example/a"] }]
+            },
+            "inScope": ["example/a"],
+            "externalDependencies": []
+          }
+        }
+      ],
+      "expected": [
+        {
+          "profile": { "targetOS": "linux", "architecture": "amd64", "buildTags": ["fast"] },
+          "status": "inconclusive",
+          "diagnostic": "conflicting-duplicate"
+        }
+      ],
+      "labels": [],
+      "unresolved": ["conflicting-duplicate-profile"]
+    },
+    {
+      "id": "missing-counterpart-profile",
+      "description": "A profile observed only at base remains unresolved.",
+      "base": [
+        {
+          "targetOS": "windows",
+          "architecture": "arm64",
+          "buildTags": ["fast"],
+          "revision": {
+            "inventory": {
+              "complete": true,
+              "packages": [{ "importPath": "example/a", "imports": [] }]
+            },
+            "inScope": ["example/a"],
+            "externalDependencies": []
+          }
+        }
+      ],
+      "head": [],
+      "expected": [
+        {
+          "profile": { "targetOS": "windows", "architecture": "arm64", "buildTags": ["fast"] },
+          "status": "missing-counterpart",
+          "diagnostic": "missing-counterpart"
+        }
+      ],
+      "labels": [],
+      "unresolved": ["missing-counterpart-profile"]
+    }
+  ]
+}
