@@ -1,0 +1,354 @@
+{
+  "version": 1,
+  "corpusId": "view-projection-ordinals-corpus-v1",
+  "cases": [
+    {
+      "id": "same-outputs-across-schemas",
+      "description": "Both views retain the same named outputs and types. Two outputs move in opposite directions in public. Every ordinal increases by one in archive.",
+      "input": {
+        "before": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "public",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [
+                { "name": "email", "ordinal": 4, "type": "text" },
+                { "name": "last_name", "ordinal": 1, "type": "text" },
+                { "name": "phone", "ordinal": 7, "type": "text" },
+                { "name": "first_name", "ordinal": 3, "type": "text" }
+              ]
+            },
+            {
+              "schema": "archive",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [
+                { "name": "last_name", "ordinal": 1, "type": "text" },
+                { "name": "first_name", "ordinal": 2, "type": "text" },
+                { "name": "email", "ordinal": 3, "type": "text" },
+                { "name": "phone", "ordinal": 4, "type": "text" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "archive",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [
+                { "name": "last_name", "ordinal": 2, "type": "text" },
+                { "name": "first_name", "ordinal": 3, "type": "text" },
+                { "name": "email", "ordinal": 4, "type": "text" },
+                { "name": "phone", "ordinal": 5, "type": "text" }
+              ]
+            },
+            {
+              "schema": "public",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [
+                { "name": "last_name", "ordinal": 1, "type": "text" },
+                { "name": "first_name", "ordinal": 2, "type": "text" },
+                { "name": "email", "ordinal": 5, "type": "text" },
+                { "name": "phone", "ordinal": 7, "type": "text" }
+              ]
+            }
+          ]
+        },
+        "sources": [
+          { "path": "migrations/012_archive.sql", "line": 3 },
+          { "path": "migrations/011_contacts.sql", "line": 21 },
+          { "path": "migrations/011_contacts.sql", "line": 4 }
+        ]
+      },
+      "expected": [
+        {
+          "code": "shifted-outputs",
+          "view": { "schema": "public", "view": "contact_card" },
+          "earliestPosition": 3,
+          "displacedColumns": ["first_name", "email"],
+          "sources": [
+            { "path": "migrations/011_contacts.sql", "line": 4 },
+            { "path": "migrations/011_contacts.sql", "line": 21 },
+            { "path": "migrations/012_archive.sql", "line": 3 }
+          ]
+        },
+        {
+          "code": "shifted-outputs",
+          "view": { "schema": "archive", "view": "contact_card" },
+          "earliestPosition": 1,
+          "displacedColumns": ["last_name", "first_name", "email", "phone"],
+          "sources": [
+            { "path": "migrations/011_contacts.sql", "line": 4 },
+            { "path": "migrations/011_contacts.sql", "line": 21 },
+            { "path": "migrations/012_archive.sql", "line": 3 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cyclic-permutation",
+      "description": "Starting at old position 1, last_name, first_name and email rotate. The output delta checker handles this pure reorder.",
+      "input": {
+        "before": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "public",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [
+                { "name": "last_name", "ordinal": 1, "type": "text" },
+                { "name": "first_name", "ordinal": 2, "type": "text" },
+                { "name": "email", "ordinal": 3, "type": "text" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "public",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [
+                { "name": "first_name", "ordinal": 1, "type": "text" },
+                { "name": "email", "ordinal": 2, "type": "text" },
+                { "name": "last_name", "ordinal": 3, "type": "text" }
+              ]
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/013_rotate.sql", "line": 8 }]
+      },
+      "expected": []
+    },
+    {
+      "id": "leading-insertion",
+      "description": "A new contact_id precedes every retained output.",
+      "input": {
+        "before": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "public",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [
+                { "name": "last_name", "ordinal": 1, "type": "text" },
+                { "name": "first_name", "ordinal": 2, "type": "text" },
+                { "name": "email", "ordinal": 3, "type": "text" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "public",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [
+                { "name": "contact_id", "ordinal": 1, "type": "bigint" },
+                { "name": "last_name", "ordinal": 2, "type": "text" },
+                { "name": "first_name", "ordinal": 3, "type": "text" },
+                { "name": "email", "ordinal": 4, "type": "text" }
+              ]
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/014_prepend.sql", "line": 9 }]
+      },
+      "expected": [
+        {
+          "code": "shifted-outputs",
+          "view": { "schema": "public", "view": "contact_card" },
+          "earliestPosition": 1,
+          "displacedColumns": ["last_name", "first_name", "email"],
+          "sources": [{ "path": "migrations/014_prepend.sql", "line": 9 }]
+        }
+      ]
+    },
+    {
+      "id": "middle-removal",
+      "description": "Removing first_name pulls email and phone left from old positions 3 and 4. The output delta checker handles this pure removal.",
+      "input": {
+        "before": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "public",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [
+                { "name": "last_name", "ordinal": 1, "type": "text" },
+                { "name": "first_name", "ordinal": 2, "type": "text" },
+                { "name": "email", "ordinal": 3, "type": "text" },
+                { "name": "phone", "ordinal": 4, "type": "text" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "public",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [
+                { "name": "last_name", "ordinal": 1, "type": "text" },
+                { "name": "email", "ordinal": 2, "type": "text" },
+                { "name": "phone", "ordinal": 3, "type": "text" }
+              ]
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/015_remove.sql", "line": 6 }]
+      },
+      "expected": []
+    },
+    {
+      "id": "trailing-addition",
+      "description": "Appending phone preserves every existing ordinal.",
+      "input": {
+        "before": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "public",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [
+                { "name": "last_name", "ordinal": 1, "type": "text" },
+                { "name": "first_name", "ordinal": 2, "type": "text" },
+                { "name": "email", "ordinal": 3, "type": "text" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "public",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [
+                { "name": "last_name", "ordinal": 1, "type": "text" },
+                { "name": "first_name", "ordinal": 2, "type": "text" },
+                { "name": "email", "ordinal": 3, "type": "text" },
+                { "name": "phone", "ordinal": 4, "type": "text" }
+              ]
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/016_append.sql", "line": 5 }]
+      },
+      "expected": []
+    },
+    {
+      "id": "unchanged-ordinals",
+      "description": "Only the input array order changes.",
+      "input": {
+        "before": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "archive",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [
+                { "name": "last_name", "ordinal": 1, "type": "text" },
+                { "name": "email", "ordinal": 2, "type": "text" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "archive",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [
+                { "name": "email", "ordinal": 2, "type": "text" },
+                { "name": "last_name", "ordinal": 1, "type": "text" }
+              ]
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/017_unchanged.sql", "line": 2 }]
+      },
+      "expected": []
+    }
+  ],
+  "incompleteProjections": [
+    {
+      "id": "incomplete-before",
+      "input": {
+        "before": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "archive",
+              "view": "contact_card",
+              "complete": false,
+              "columns": [{ "name": "email", "ordinal": 1, "type": "text" }]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "archive",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [{ "name": "email", "ordinal": 2, "type": "text" }]
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/018_partial.sql", "line": 8 }]
+      },
+      "expectedError": "incomplete projection"
+    },
+    {
+      "id": "incomplete-after",
+      "input": {
+        "before": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "public",
+              "view": "contact_card",
+              "complete": true,
+              "columns": [{ "name": "email", "ordinal": 1, "type": "text" }]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "views": [
+            {
+              "schema": "public",
+              "view": "contact_card",
+              "complete": false,
+              "columns": [{ "name": "email", "ordinal": 1, "type": "text" }]
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/019_partial.sql", "line": 7 }]
+      },
+      "expectedError": "incomplete projection"
+    }
+  ]
+}
