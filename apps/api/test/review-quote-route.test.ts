@@ -164,9 +164,7 @@ describe('POST /review-runs/quote', () => {
 
   it('accepts only the three selectors and refuses client statistics or identity claims', async () => {
     const h = setup();
-    for (const input of [
-      {},
-      [],
+    for (const change of [
       { repositoryId: 'invalid' },
       { headSha: 'abc' },
       { preset: '' },
@@ -182,11 +180,33 @@ describe('POST /review-runs/quote', () => {
       { reviewUnits: 1 },
       { expectedCostMicros: 0 },
     ]) {
-      const body =
-        Array.isArray(input) || Object.keys(input).length === 0 ? input : { ...payload, ...input };
+      expect((await h.app.inject({ ...post, payload: { ...payload, ...change } })).statusCode).toBe(
+        400,
+      );
+    }
+    for (const body of [{}, [], { repositoryId: payload.repositoryId, headSha: payload.headSha }]) {
       expect((await h.app.inject({ ...post, payload: body })).statusCode).toBe(400);
     }
     expect((await h.app.inject({ ...post, url: post.url + '?additions=1' })).statusCode).toBe(400);
+    expect(h.authorize).not.toHaveBeenCalled();
+    expect(h.resolveInputs).not.toHaveBeenCalled();
+    expect(h.estimate).not.toHaveBeenCalled();
+  });
+
+  it('sanitizes malformed or oversized JSON before calling any quote port', async () => {
+    const h = setup();
+    for (const body of [
+      '{"private details":',
+      JSON.stringify({ ...payload, preset: 'a'.repeat(1024) }),
+    ]) {
+      const response = await h.app.inject({
+        ...post,
+        headers: { ...headers, 'content-type': 'application/json' },
+        payload: body,
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual({ error: 'invalid_request' });
+    }
     expect(h.authorize).not.toHaveBeenCalled();
     expect(h.resolveInputs).not.toHaveBeenCalled();
     expect(h.estimate).not.toHaveBeenCalled();
@@ -264,25 +284,35 @@ describe('POST /review-runs/quote', () => {
     }
   });
 
+  it('withholds a valid estimate if the final snapshot read fails', async () => {
+    const h = setup();
+    h.resolveInputs.mockResolvedValueOnce(h.inputs).mockResolvedValueOnce(null);
+    const response = await h.app.inject(post);
+    expect(h.estimate).toHaveBeenCalledOnce();
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toEqual({ error: 'quote_unavailable' });
+  });
+
   it('keeps a pending estimate isolated from a newer request', async () => {
     const h = setup();
-    const started = Promise.withResolvers<void>();
-    const release = Promise.withResolvers<void>();
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     h.estimate.mockImplementationOnce(async (quote) => {
-      started.resolve();
-      await release.promise;
+      await waiting;
       return { ...quote, ...money };
     });
     const pending = h.app.inject(post);
-    await started.promise;
     try {
+      await vi.waitFor(() => expect(h.estimate).toHaveBeenCalledOnce());
       h.inputs.snapshotId = randomUUID();
       h.inputs.files = [];
       const next = await h.app.inject(post);
       expect(next.statusCode).toBe(200);
       expect(next.json()).toMatchObject({ snapshotId: h.inputs.snapshotId, reviewUnits: 0 });
     } finally {
-      release.resolve();
+      release();
     }
     expect((await pending).statusCode).toBe(409);
   });
