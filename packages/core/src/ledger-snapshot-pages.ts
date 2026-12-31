@@ -53,24 +53,32 @@ async function collectStream(
   let cursor: string | null = null;
   for (let pageNumber = 0; pageNumber < maxPages; pageNumber += 1) {
     const page = await reader(cursor);
+    if (!page) return undefined;
+    const pageTenantId = page.tenantId;
+    const pageSnapshotId = page.snapshotId;
+    const pageEntries = page.entries;
+    const nextCursor = page.nextCursor;
     if (
-      !page ||
-      page.tenantId !== tenantId ||
-      page.snapshotId !== snapshotId ||
-      !Array.isArray(page.entries) ||
-      (page.nextCursor !== null && (typeof page.nextCursor !== 'string' || !page.nextCursor.trim()))
+      pageTenantId !== tenantId ||
+      pageSnapshotId !== snapshotId ||
+      !Array.isArray(pageEntries) ||
+      (nextCursor !== null && (typeof nextCursor !== 'string' || !nextCursor.trim()))
     )
       return undefined;
-    if (entries.length + page.entries.length > maxEntries) return undefined;
+    const pageLength = pageEntries.length;
+    if (pageLength > maxEntries - entries.length) return undefined;
     try {
-      for (const entry of page.entries) entries.push(detachEntry(entry));
+      for (let index = 0; index < pageLength; index += 1) {
+        if (!Object.hasOwn(pageEntries, index)) return undefined;
+        entries.push(detachEntry(pageEntries[index]));
+      }
     } catch {
       return undefined;
     }
-    if (page.nextCursor === null) return entries;
-    if (seenCursors.has(page.nextCursor)) return undefined;
-    seenCursors.add(page.nextCursor);
-    cursor = page.nextCursor;
+    if (nextCursor === null) return entries;
+    if (seenCursors.has(nextCursor)) return undefined;
+    seenCursors.add(nextCursor);
+    cursor = nextCursor;
   }
   return undefined;
 }
