@@ -73,6 +73,21 @@ export function evaluateManifestRegressionMatrix(
   input: ManifestRegressionMatrixInput,
 ): ManifestRegressionMatrixResult {
   const failed = (): ManifestRegressionMatrixResult => ({ status: 'failed', entries: [] });
+  if (
+    !input ||
+    !Array.isArray(input.changedKeys) ||
+    !input.changedKeys.length ||
+    input.changedKeys.length > 1000 ||
+    !Array.isArray(input.candidates) ||
+    input.candidates.length > 1000 ||
+    !Array.isArray(input.conformance) ||
+    input.conformance.length > 1000 ||
+    !Array.isArray(input.evaluations) ||
+    input.evaluations.length > 1000 ||
+    !Array.isArray(input.bindings) ||
+    input.bindings.length > 1000
+  )
+    return failed();
   try {
     input = JSON.parse(JSON.stringify(input)) as ManifestRegressionMatrixInput;
   } catch {
@@ -84,9 +99,13 @@ export function evaluateManifestRegressionMatrix(
     !input.changedKeys.length ||
     input.changedKeys.length > 1000 ||
     !Array.isArray(input.candidates) ||
+    input.candidates.length > 1000 ||
     !Array.isArray(input.conformance) ||
+    input.conformance.length > 1000 ||
     !Array.isArray(input.evaluations) ||
+    input.evaluations.length > 1000 ||
     !Array.isArray(input.bindings) ||
+    input.bindings.length > 1000 ||
     !input.candidates.every((item) => item && validId(item.key)) ||
     !input.conformance.every((item) => item && validId(item.key)) ||
     !input.evaluations.every((item) => item && validId(item.key)) ||
