@@ -1,0 +1,553 @@
+{
+  "version": 1,
+  "parentCount": 3,
+  "populations": {
+    "apart": [
+      {
+        "joinIdentity": "items",
+        "kind": "left",
+        "relationship": "one-to-many",
+        "correlation": "independent",
+        "cardinalities": [4, 0, 0]
+      },
+      {
+        "joinIdentity": "tags",
+        "kind": "left",
+        "relationship": "one-to-many",
+        "correlation": "independent",
+        "cardinalities": [0, 3, 0]
+      }
+    ],
+    "together": [
+      {
+        "joinIdentity": "tags",
+        "kind": "left",
+        "relationship": "one-to-many",
+        "correlation": "independent",
+        "cardinalities": [3, 0, 0]
+      },
+      {
+        "joinIdentity": "items",
+        "kind": "left",
+        "relationship": "one-to-many",
+        "correlation": "independent",
+        "cardinalities": [4, 0, 0]
+      }
+    ],
+    "single": [
+      {
+        "joinIdentity": "items",
+        "kind": "left",
+        "relationship": "one-to-many",
+        "correlation": "independent",
+        "cardinalities": [1, 0, 0]
+      },
+      {
+        "joinIdentity": "profile",
+        "kind": "left",
+        "relationship": "one-to-one",
+        "correlation": "independent",
+        "cardinalities": [1, 0, 0]
+      }
+    ],
+    "changedProfile": [
+      {
+        "joinIdentity": "items",
+        "kind": "left",
+        "relationship": "one-to-many",
+        "correlation": "independent",
+        "cardinalities": [1, 0, 0]
+      },
+      {
+        "joinIdentity": "profile",
+        "kind": "left",
+        "relationship": "one-to-one",
+        "correlation": "independent",
+        "cardinalities": [0, 1, 1]
+      }
+    ],
+    "moreItems": [
+      {
+        "joinIdentity": "items",
+        "kind": "left",
+        "relationship": "one-to-many",
+        "correlation": "independent",
+        "cardinalities": [4, 0, 0]
+      },
+      {
+        "joinIdentity": "profile",
+        "kind": "left",
+        "relationship": "one-to-one",
+        "correlation": "independent",
+        "cardinalities": [0, 1, 1]
+      }
+    ],
+    "inner": [
+      {
+        "joinIdentity": "items",
+        "kind": "left",
+        "relationship": "one-to-many",
+        "correlation": "independent",
+        "cardinalities": [4, 0, 0]
+      },
+      {
+        "joinIdentity": "tags",
+        "kind": "inner",
+        "relationship": "one-to-many",
+        "correlation": "independent",
+        "cardinalities": [3, 0, 0]
+      }
+    ],
+    "right": [
+      {
+        "joinIdentity": "items",
+        "kind": "left",
+        "relationship": "one-to-many",
+        "correlation": "independent",
+        "cardinalities": [4, 0, 0]
+      },
+      {
+        "joinIdentity": "tags",
+        "kind": "right",
+        "relationship": "one-to-many",
+        "correlation": "independent",
+        "cardinalities": [3, 0, 0]
+      }
+    ],
+    "full": [
+      {
+        "joinIdentity": "items",
+        "kind": "left",
+        "relationship": "one-to-many",
+        "correlation": "independent",
+        "cardinalities": [4, 0, 0]
+      },
+      {
+        "joinIdentity": "tags",
+        "kind": "full",
+        "relationship": "one-to-many",
+        "correlation": "independent",
+        "cardinalities": [3, 0, 0]
+      }
+    ],
+    "unknown": [
+      {
+        "joinIdentity": "items",
+        "kind": "left",
+        "relationship": "one-to-many",
+        "correlation": "independent",
+        "cardinalities": [4, 0, 0]
+      },
+      {
+        "joinIdentity": "tags",
+        "kind": "left",
+        "relationship": "one-to-many",
+        "correlation": "unknown",
+        "cardinalities": [3, 0, 0]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "align-main",
+      "before": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "apart"
+        },
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "backup",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "apart"
+        }
+      ],
+      "after": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "backup",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 24,
+          "population": "apart"
+        },
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 24,
+          "population": "together"
+        }
+      ],
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "join-expansion-increased",
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "before": {
+            "file": "src/orders.ts",
+            "line": 10,
+            "joinedRows": 8,
+            "collectionRows": [
+              { "joinIdentity": "items", "rows": 4 },
+              { "joinIdentity": "tags", "rows": 3 }
+            ]
+          },
+          "after": {
+            "file": "src/orders.ts",
+            "line": 24,
+            "joinedRows": 14,
+            "collectionRows": [
+              { "joinIdentity": "items", "rows": 4 },
+              { "joinIdentity": "tags", "rows": 3 }
+            ]
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "align-backup",
+      "before": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "apart"
+        },
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "backup",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "apart"
+        }
+      ],
+      "after": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "backup",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 24,
+          "population": "together"
+        },
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 24,
+          "population": "apart"
+        }
+      ],
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "join-expansion-increased",
+          "functionIdentity": "load",
+          "siteIdentity": "backup",
+          "functionName": "loadOrders",
+          "before": {
+            "file": "src/orders.ts",
+            "line": 10,
+            "joinedRows": 8,
+            "collectionRows": [
+              { "joinIdentity": "items", "rows": 4 },
+              { "joinIdentity": "tags", "rows": 3 }
+            ]
+          },
+          "after": {
+            "file": "src/orders.ts",
+            "line": 24,
+            "joinedRows": 14,
+            "collectionRows": [
+              { "joinIdentity": "items", "rows": 4 },
+              { "joinIdentity": "tags", "rows": 3 }
+            ]
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "separate-peaks",
+      "before": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "together"
+        }
+      ],
+      "after": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "apart"
+        }
+      ],
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "one-to-one-clean",
+      "before": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "single"
+        }
+      ],
+      "after": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "changedProfile"
+        }
+      ],
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "shared-site-across-functions",
+      "before": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "apart"
+        },
+        {
+          "functionIdentity": "preview",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 30,
+          "population": "single"
+        }
+      ],
+      "after": [
+        {
+          "functionIdentity": "preview",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 46,
+          "population": "moreItems"
+        },
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 24,
+          "population": "together"
+        }
+      ],
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "join-expansion-increased",
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "before": {
+            "file": "src/orders.ts",
+            "line": 10,
+            "joinedRows": 8,
+            "collectionRows": [
+              { "joinIdentity": "items", "rows": 4 },
+              { "joinIdentity": "tags", "rows": 3 }
+            ]
+          },
+          "after": {
+            "file": "src/orders.ts",
+            "line": 24,
+            "joinedRows": 14,
+            "collectionRows": [
+              { "joinIdentity": "items", "rows": 4 },
+              { "joinIdentity": "tags", "rows": 3 }
+            ]
+          },
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "join-expansion-increased",
+          "functionIdentity": "preview",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "before": {
+            "file": "src/orders.ts",
+            "line": 30,
+            "joinedRows": 3,
+            "collectionRows": [
+              { "joinIdentity": "items", "rows": 1 },
+              { "joinIdentity": "profile", "rows": 1 }
+            ]
+          },
+          "after": {
+            "file": "src/orders.ts",
+            "line": 46,
+            "joinedRows": 6,
+            "collectionRows": [
+              { "joinIdentity": "items", "rows": 4 },
+              { "joinIdentity": "profile", "rows": 2 }
+            ]
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "shifted-site",
+      "before": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "apart"
+        }
+      ],
+      "after": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "replacement",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "together"
+        }
+      ],
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "inner-join",
+      "before": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "apart"
+        }
+      ],
+      "after": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "inner"
+        }
+      ],
+      "expectedStatus": "inconclusive",
+      "expected": [{ "code": "inconclusive" }]
+    },
+    {
+      "id": "right-join",
+      "before": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "apart"
+        }
+      ],
+      "after": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "right"
+        }
+      ],
+      "expectedStatus": "inconclusive",
+      "expected": [{ "code": "inconclusive" }]
+    },
+    {
+      "id": "full-join",
+      "before": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "apart"
+        }
+      ],
+      "after": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "full"
+        }
+      ],
+      "expectedStatus": "inconclusive",
+      "expected": [{ "code": "inconclusive" }]
+    },
+    {
+      "id": "unknown-correlation",
+      "before": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "apart"
+        }
+      ],
+      "after": [
+        {
+          "functionIdentity": "load",
+          "siteIdentity": "main",
+          "functionName": "loadOrders",
+          "file": "src/orders.ts",
+          "line": 10,
+          "population": "unknown"
+        }
+      ],
+      "expectedStatus": "inconclusive",
+      "expected": [{ "code": "inconclusive" }]
+    }
+  ]
+}
