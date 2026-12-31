@@ -1,5 +1,11 @@
 import { sanitizePublishedText } from '@ctr/core';
-import type { Assessment, Finding } from './comparison';
+import {
+  alignFindings,
+  alignmentLabel,
+  missingFindingText,
+  type Assessment,
+  type Finding,
+} from './alignment';
 
 const POLICY_DECISION_UNAVAILABLE = 'Policy decision unavailable';
 const EVIDENCE_PRESENT = 'Present (destination omitted pending disclosure approval)';
@@ -23,9 +29,7 @@ function formatPolicyDecision(decision: string | null): string {
 
 function formatFindingCell(assessment: Assessment, finding: Finding | undefined): string {
   if (!finding) {
-    return assessment.status === 'Completed'
-      ? 'Not reported'
-      : 'Not yet reported; assessment is incomplete';
+    return missingFindingText(assessment.status);
   }
 
   const vote = sanitizeLabel(finding.vote, 'Unavailable');
@@ -51,21 +55,25 @@ function compareCodeUnits(left: string, right: string): number {
  * owner disclosure approval.
  */
 export function renderComparisonMarkdown(assessments: readonly [Assessment, Assessment]): string {
+  const lines: string[] = [
+    '## Independent assessment comparison (synthetic preview)',
+    '',
+    'Synthetic preview data only. Offline Markdown output; not connected to GitHub and does not include evidence destinations or raw evidence pending owner disclosure approval.',
+    '',
+  ];
+  const alignment = alignFindings(assessments);
+  if (!alignment.available) {
+    lines.push(alignment.message);
+    return lines.join('\n');
+  }
+
   const [first, second] = assessments;
   const firstName = sanitizeLabel(first.name, 'Assessment 1');
   const secondName = sanitizeLabel(second.name, 'Assessment 2');
   const firstStatus = sanitizeLabel(first.status, 'Unknown');
   const secondStatus = sanitizeLabel(second.status, 'Unknown');
 
-  const ids = [...new Set([...first.findings, ...second.findings].map((item) => item.id))].sort(
-    compareCodeUnits,
-  );
-
-  const lines: string[] = [
-    '## Independent assessment comparison (synthetic preview)',
-    '',
-    'Synthetic preview data only. Offline Markdown output; not connected to GitHub and does not include evidence destinations or raw evidence pending owner disclosure approval.',
-    '',
+  lines.push(
     '### Policy decisions',
     '',
     'Model votes are independent model assessments and are separate from policy decisions.',
@@ -79,9 +87,9 @@ export function renderComparisonMarkdown(assessments: readonly [Assessment, Asse
     '',
     'Matches use the supplied finding identity. An incomplete assessment may report more findings. Evidence destinations and raw evidence are omitted pending owner disclosure approval.',
     '',
-  ];
+  );
 
-  if (ids.length === 0) {
+  if (alignment.rows.size === 0) {
     lines.push('No findings reported.');
     return lines.join('\n');
   }
@@ -91,18 +99,12 @@ export function renderComparisonMarkdown(assessments: readonly [Assessment, Asse
     '| --- | --- | --- | --- |',
   );
 
-  for (const id of ids) {
-    const left = first.findings.find((item) => item.id === id);
-    const right = second.findings.find((item) => item.id === id);
-    const overlap = left !== undefined && right !== undefined;
-    const alignment = overlap
-      ? left.vote !== right.vote
-        ? 'Overlap · Disagreement'
-        : 'Overlap'
-      : `Only in ${left !== undefined ? firstName : secondName}`;
-
+  const sorted = [...alignment.rows].sort(([a], [b]) => compareCodeUnits(a, b));
+  for (const [id, pair] of sorted) {
+    const [left, right] = pair;
+    const label = alignmentLabel(pair, firstName, secondName);
     lines.push(
-      `| ${sanitizeLabel(id, 'Unavailable')} | ${alignment} | ${formatFindingCell(first, left)} | ${formatFindingCell(second, right)} |`,
+      `| ${sanitizeLabel(id, 'Unavailable')} | ${label} | ${formatFindingCell(first, left)} | ${formatFindingCell(second, right)} |`,
     );
   }
 
