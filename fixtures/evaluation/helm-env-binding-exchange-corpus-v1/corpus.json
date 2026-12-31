@@ -1,0 +1,831 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "swap-pools",
+      "input": {
+        "renderContext": { "before": "staging", "after": "staging" },
+        "before": {
+          "chart": { "name": "routing", "version": "1.0.0" },
+          "renderRevision": "pool-1",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "west-cluster",
+              "namespace": "green",
+              "keys": ["replica"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 0 }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "west-cluster",
+              "namespace": "blue",
+              "keys": ["reader"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 1 }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "east-cluster",
+              "namespace": "blue",
+              "keys": ["writer"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 2 }
+            },
+            {
+              "kind": "Secret",
+              "name": "west-cluster",
+              "namespace": "blue",
+              "keys": ["reader"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 3 }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "gateway",
+                "namespace": "blue",
+                "source": { "templatePath": "templates/pool.yaml", "documentIndex": 1 }
+              },
+              "containers": [
+                {
+                  "name": "api",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "READ_POOL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "west-cluster",
+                      "key": "reader"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "WRITE_POOL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "east-cluster",
+                      "key": "writer"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "gateway",
+                "namespace": "green",
+                "source": { "templatePath": "templates/pool.yaml", "documentIndex": 0 }
+              },
+              "containers": [
+                {
+                  "name": "api",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "READ_POOL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "west-cluster",
+                      "key": "replica"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "chart": { "name": "routing", "version": "1.0.0" },
+          "renderRevision": "pool-2",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "west-cluster",
+              "namespace": "green",
+              "keys": ["replica"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 0 }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "west-cluster",
+              "namespace": "blue",
+              "keys": ["reader"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 1 }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "east-cluster",
+              "namespace": "blue",
+              "keys": ["writer"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 2 }
+            },
+            {
+              "kind": "Secret",
+              "name": "west-cluster",
+              "namespace": "blue",
+              "keys": ["reader"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 3 }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "gateway",
+                "namespace": "blue",
+                "source": { "templatePath": "templates/routers.yaml", "documentIndex": 0 }
+              },
+              "containers": [
+                {
+                  "name": "api",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "WRITE_POOL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "west-cluster",
+                      "key": "reader"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "READ_POOL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "east-cluster",
+                      "key": "writer"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "gateway",
+                "namespace": "green",
+                "source": { "templatePath": "templates/routers.yaml", "documentIndex": 1 }
+              },
+              "containers": [
+                {
+                  "name": "api",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "READ_POOL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "west-cluster",
+                      "key": "replica"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "retargets": [
+          {
+            "identity": {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "namespace": "blue",
+                "name": "gateway",
+                "source": { "templatePath": "templates/pool.yaml", "documentIndex": 1 }
+              },
+              "container": "api",
+              "envName": "READ_POOL"
+            },
+            "before": {
+              "source": { "templatePath": "templates/pool.yaml", "documentIndex": 1 },
+              "binding": {
+                "kind": "ConfigMap",
+                "namespace": "blue",
+                "name": "west-cluster",
+                "key": "reader"
+              }
+            },
+            "after": {
+              "source": { "templatePath": "templates/routers.yaml", "documentIndex": 0 },
+              "binding": {
+                "kind": "ConfigMap",
+                "namespace": "blue",
+                "name": "east-cluster",
+                "key": "writer"
+              }
+            },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "identity": {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "namespace": "blue",
+                "name": "gateway",
+                "source": { "templatePath": "templates/pool.yaml", "documentIndex": 1 }
+              },
+              "container": "api",
+              "envName": "WRITE_POOL"
+            },
+            "before": {
+              "source": { "templatePath": "templates/pool.yaml", "documentIndex": 1 },
+              "binding": {
+                "kind": "ConfigMap",
+                "namespace": "blue",
+                "name": "east-cluster",
+                "key": "writer"
+              }
+            },
+            "after": {
+              "source": { "templatePath": "templates/routers.yaml", "documentIndex": 0 },
+              "binding": {
+                "kind": "ConfigMap",
+                "namespace": "blue",
+                "name": "west-cluster",
+                "key": "reader"
+              }
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "uncertain": []
+      }
+    },
+    {
+      "id": "configmap-to-secret",
+      "input": {
+        "renderContext": { "before": "staging", "after": "staging" },
+        "before": {
+          "chart": { "name": "routing", "version": "1.0.0" },
+          "renderRevision": "pool-2",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "west-cluster",
+              "namespace": "green",
+              "keys": ["replica"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 0 }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "west-cluster",
+              "namespace": "blue",
+              "keys": ["reader"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 1 }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "east-cluster",
+              "namespace": "blue",
+              "keys": ["writer"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 2 }
+            },
+            {
+              "kind": "Secret",
+              "name": "west-cluster",
+              "namespace": "blue",
+              "keys": ["reader"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 3 }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "gateway",
+                "namespace": "blue",
+                "source": { "templatePath": "templates/routers.yaml", "documentIndex": 0 }
+              },
+              "containers": [
+                {
+                  "name": "api",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "WRITE_POOL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "west-cluster",
+                      "key": "reader"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "READ_POOL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "east-cluster",
+                      "key": "writer"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "gateway",
+                "namespace": "green",
+                "source": { "templatePath": "templates/routers.yaml", "documentIndex": 1 }
+              },
+              "containers": [
+                {
+                  "name": "api",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "READ_POOL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "west-cluster",
+                      "key": "replica"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "chart": { "name": "routing", "version": "1.0.0" },
+          "renderRevision": "pool-3",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "west-cluster",
+              "namespace": "green",
+              "keys": ["replica"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 0 }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "west-cluster",
+              "namespace": "blue",
+              "keys": ["reader"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 1 }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "east-cluster",
+              "namespace": "blue",
+              "keys": ["writer"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 2 }
+            },
+            {
+              "kind": "Secret",
+              "name": "west-cluster",
+              "namespace": "blue",
+              "keys": ["reader"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 3 }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "gateway",
+                "namespace": "blue",
+                "source": { "templatePath": "templates/workloads.yaml", "documentIndex": 2 }
+              },
+              "containers": [
+                {
+                  "name": "api",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "WRITE_POOL",
+                      "targetKind": "Secret",
+                      "targetName": "west-cluster",
+                      "key": "reader"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "READ_POOL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "east-cluster",
+                      "key": "writer"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "gateway",
+                "namespace": "green",
+                "source": { "templatePath": "templates/workloads.yaml", "documentIndex": 0 }
+              },
+              "containers": [
+                {
+                  "name": "api",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "READ_POOL",
+                      "targetKind": "ConfigMap",
+                      "targetName": "west-cluster",
+                      "key": "replica"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "retargets": [
+          {
+            "identity": {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "namespace": "blue",
+                "name": "gateway",
+                "source": { "templatePath": "templates/routers.yaml", "documentIndex": 0 }
+              },
+              "container": "api",
+              "envName": "WRITE_POOL"
+            },
+            "before": {
+              "source": { "templatePath": "templates/routers.yaml", "documentIndex": 0 },
+              "binding": {
+                "kind": "ConfigMap",
+                "namespace": "blue",
+                "name": "west-cluster",
+                "key": "reader"
+              }
+            },
+            "after": {
+              "source": { "templatePath": "templates/workloads.yaml", "documentIndex": 2 },
+              "binding": {
+                "kind": "Secret",
+                "namespace": "blue",
+                "name": "west-cluster",
+                "key": "reader"
+              }
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "uncertain": []
+      }
+    },
+    {
+      "id": "clean-container-reorder",
+      "input": {
+        "renderContext": { "before": "staging", "after": "staging" },
+        "before": {
+          "chart": { "name": "routing", "version": "1.0.0" },
+          "renderRevision": "mode-1",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "modes",
+              "namespace": "blue",
+              "keys": ["stable", "next", "canary"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 0 }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "gateway",
+                "namespace": "blue",
+                "source": { "templatePath": "templates/gateway.yaml", "documentIndex": 0 }
+              },
+              "containers": [
+                {
+                  "name": "api",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "MODE",
+                      "targetKind": "ConfigMap",
+                      "targetName": "modes",
+                      "key": "stable"
+                    }
+                  ]
+                },
+                {
+                  "name": "worker",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "MODE",
+                      "targetKind": "ConfigMap",
+                      "targetName": "modes",
+                      "key": "next"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "chart": { "name": "routing", "version": "1.0.0" },
+          "renderRevision": "mode-2",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "modes",
+              "namespace": "blue",
+              "keys": ["stable", "next", "canary"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 0 }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "gateway",
+                "namespace": "blue",
+                "source": { "templatePath": "templates/gateway.yaml", "documentIndex": 0 }
+              },
+              "containers": [
+                {
+                  "name": "worker",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "MODE",
+                      "targetKind": "ConfigMap",
+                      "targetName": "modes",
+                      "key": "next"
+                    }
+                  ]
+                },
+                {
+                  "name": "api",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "MODE",
+                      "targetKind": "ConfigMap",
+                      "targetName": "modes",
+                      "key": "stable"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": { "retargets": [], "uncertain": [] }
+    },
+    {
+      "id": "duplicate-variable",
+      "input": {
+        "renderContext": { "before": "staging", "after": "staging" },
+        "before": {
+          "chart": { "name": "routing", "version": "1.0.0" },
+          "renderRevision": "duplicate-1",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "modes",
+              "namespace": "blue",
+              "keys": ["stable", "next", "canary"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 0 }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "gateway",
+                "namespace": "blue",
+                "source": { "templatePath": "templates/gateway.yaml", "documentIndex": 0 }
+              },
+              "containers": [
+                {
+                  "name": "api",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "MODE",
+                      "targetKind": "ConfigMap",
+                      "targetName": "modes",
+                      "key": "stable"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "chart": { "name": "routing", "version": "1.0.0" },
+          "renderRevision": "duplicate-2",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "modes",
+              "namespace": "blue",
+              "keys": ["stable", "next", "canary"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 0 }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "gateway",
+                "namespace": "blue",
+                "source": { "templatePath": "templates/gateway.yaml", "documentIndex": 1 }
+              },
+              "containers": [
+                {
+                  "name": "api",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "MODE",
+                      "targetKind": "ConfigMap",
+                      "targetName": "modes",
+                      "key": "next"
+                    },
+                    {
+                      "refType": "valueFrom",
+                      "envName": "MODE",
+                      "targetKind": "ConfigMap",
+                      "targetName": "modes",
+                      "key": "canary"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "retargets": [],
+        "uncertain": [
+          {
+            "identity": {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "namespace": "blue",
+                "name": "gateway",
+                "source": { "templatePath": "templates/gateway.yaml", "documentIndex": 0 }
+              },
+              "container": "api",
+              "envName": "MODE"
+            },
+            "reason": "ambiguous-variable",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-local-key",
+      "input": {
+        "renderContext": { "before": "staging", "after": "staging" },
+        "before": {
+          "chart": { "name": "routing", "version": "1.0.0" },
+          "renderRevision": "missing-1",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "modes",
+              "namespace": "green",
+              "keys": ["next"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 0 }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "modes",
+              "namespace": "blue",
+              "keys": ["stable"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 1 }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "gateway",
+                "namespace": "blue",
+                "source": { "templatePath": "templates/gateway.yaml", "documentIndex": 0 }
+              },
+              "containers": [
+                {
+                  "name": "api",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "MODE",
+                      "targetKind": "ConfigMap",
+                      "targetName": "modes",
+                      "key": "stable"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "chart": { "name": "routing", "version": "1.0.0" },
+          "renderRevision": "missing-2",
+          "completeness": "complete",
+          "authority": "authoritative",
+          "objects": [
+            {
+              "kind": "ConfigMap",
+              "name": "modes",
+              "namespace": "green",
+              "keys": ["next"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 0 }
+            },
+            {
+              "kind": "ConfigMap",
+              "name": "modes",
+              "namespace": "blue",
+              "keys": ["stable"],
+              "source": { "templatePath": "templates/settings.yaml", "documentIndex": 1 }
+            }
+          ],
+          "workloads": [
+            {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "gateway",
+                "namespace": "blue",
+                "source": { "templatePath": "templates/gateway.yaml", "documentIndex": 1 }
+              },
+              "containers": [
+                {
+                  "name": "api",
+                  "references": [
+                    {
+                      "refType": "valueFrom",
+                      "envName": "MODE",
+                      "targetKind": "ConfigMap",
+                      "targetName": "modes",
+                      "key": "next"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "retargets": [],
+        "uncertain": [
+          {
+            "identity": {
+              "workload": {
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "namespace": "blue",
+                "name": "gateway",
+                "source": { "templatePath": "templates/gateway.yaml", "documentIndex": 0 }
+              },
+              "container": "api",
+              "envName": "MODE"
+            },
+            "reason": "unresolved-target",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    }
+  ]
+}
