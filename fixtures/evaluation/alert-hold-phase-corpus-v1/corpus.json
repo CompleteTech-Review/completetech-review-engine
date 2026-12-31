@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "file": "rules/api.yml",
+      "group": "api",
+      "alert": "LatencyHigh",
+      "previousHoldMs": 4000,
+      "currentHoldMs": 6000
+    },
+    {
+      "file": "rules/worker.yml",
+      "group": "worker",
+      "alert": "LatencyHigh",
+      "previousHoldMs": 5100,
+      "currentHoldMs": 5900
+    },
+    {
+      "file": "rules/timing.yml",
+      "group": "timing",
+      "alert": "QueueDelayed",
+      "previousHoldMs": 4000,
+      "currentHoldMs": 6000
+    },
+    {
+      "file": "rules/stable.yml",
+      "group": "stable",
+      "alert": "StableHold",
+      "previousHoldMs": 5100,
+      "currentHoldMs": 5900
+    },
+    {
+      "file": "rules/unknown.yml",
+      "group": "unknown",
+      "alert": "CadenceUnknown",
+      "previousHoldMs": 5000,
+      "currentHoldMs": 10000
+    }
+  ],
+  "cases": [
+    {
+      "id": "timing-nonzero-active-equality-at-old-eligible-tick",
+      "file": "rules/timing.yml",
+      "group": "timing",
+      "alert": "QueueDelayed",
+      "outcome": "passed",
+      "expectation": "firing",
+      "activeFromMs": 20000,
+      "evaluationIntervalMs": 5000,
+      "expectedAtMs": 25000
+    },
+    {
+      "id": "timing-rounds-hold-to-next-tick",
+      "file": "rules/timing.yml",
+      "group": "timing",
+      "alert": "QueueDelayed",
+      "outcome": "passed",
+      "expectation": "firing",
+      "activeFromMs": 20000,
+      "evaluationIntervalMs": 5000,
+      "expectedAtMs": 25000
+    },
+    {
+      "id": "timing-at-first-new-eligible-tick",
+      "file": "rules/timing.yml",
+      "group": "timing",
+      "alert": "QueueDelayed",
+      "outcome": "passed",
+      "expectation": "firing",
+      "activeFromMs": 20000,
+      "evaluationIntervalMs": 5000,
+      "expectedAtMs": 30000
+    },
+    {
+      "id": "timing-after-first-new-eligible-tick",
+      "file": "rules/timing.yml",
+      "group": "timing",
+      "alert": "QueueDelayed",
+      "outcome": "passed",
+      "expectation": "firing",
+      "activeFromMs": 20000,
+      "evaluationIntervalMs": 5000,
+      "expectedAtMs": 35000
+    },
+    {
+      "id": "stable-hold-stays-within-same-tick",
+      "file": "rules/stable.yml",
+      "group": "stable",
+      "alert": "StableHold",
+      "outcome": "passed",
+      "expectation": "firing",
+      "activeFromMs": 0,
+      "evaluationIntervalMs": 5000,
+      "expectedAtMs": 10000
+    },
+    {
+      "id": "timing-no-alert-expectation",
+      "file": "rules/timing.yml",
+      "group": "timing",
+      "alert": "QueueDelayed",
+      "outcome": "passed",
+      "expectation": "no_alert",
+      "activeFromMs": 20000,
+      "evaluationIntervalMs": 5000,
+      "expectedAtMs": 25000
+    },
+    {
+      "id": "missing-cadence-is-unresolved",
+      "file": "rules/unknown.yml",
+      "group": "unknown",
+      "alert": "CadenceUnknown",
+      "outcome": "passed",
+      "expectation": "firing",
+      "activeFromMs": 20000,
+      "expectedAtMs": 25000
+    },
+    {
+      "id": "ambiguous-shared-alert-name",
+      "alert": "LatencyHigh",
+      "outcome": "passed",
+      "expectation": "firing",
+      "activeFromMs": 0,
+      "evaluationIntervalMs": 5000,
+      "expectedAtMs": 5000
+    }
+  ],
+  "expected": {
+    "validatorVersion": "1.0.0",
+    "evidenceCeiling": "static_tool",
+    "alerts": [
+      {
+        "file": "rules/api.yml",
+        "group": "api",
+        "alert": "LatencyHigh",
+        "unreachableExpectations": [],
+        "status": "inconclusive"
+      },
+      {
+        "file": "rules/stable.yml",
+        "group": "stable",
+        "alert": "StableHold",
+        "unreachableExpectations": [],
+        "status": "complete"
+      },
+      {
+        "file": "rules/timing.yml",
+        "group": "timing",
+        "alert": "QueueDelayed",
+        "unreachableExpectations": [
+          "timing-nonzero-active-equality-at-old-eligible-tick",
+          "timing-rounds-hold-to-next-tick"
+        ],
+        "status": "complete"
+      },
+      {
+        "file": "rules/unknown.yml",
+        "group": "unknown",
+        "alert": "CadenceUnknown",
+        "unreachableExpectations": [],
+        "status": "inconclusive"
+      },
+      {
+        "file": "rules/worker.yml",
+        "group": "worker",
+        "alert": "LatencyHigh",
+        "unreachableExpectations": [],
+        "status": "inconclusive"
+      }
+    ]
+  },
+  "findingLabels": [
+    {
+      "file": "rules/timing.yml",
+      "group": "timing",
+      "alert": "QueueDelayed",
+      "caseId": "timing-nonzero-active-equality-at-old-eligible-tick"
+    },
+    {
+      "file": "rules/timing.yml",
+      "group": "timing",
+      "alert": "QueueDelayed",
+      "caseId": "timing-rounds-hold-to-next-tick"
+    }
+  ],
+  "unresolvedCaseIds": ["missing-cadence-is-unresolved", "ambiguous-shared-alert-name"]
+}
