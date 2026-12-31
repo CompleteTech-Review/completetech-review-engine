@@ -24,6 +24,9 @@ interface SmokeInput {
 
 /** Synthetic offline fixture only; this is not an authorization or execution boundary. */
 export async function runTripleConsensusSmoke(input: SmokeInput) {
+  const select = input.select;
+  const turn = input.turn;
+  const pr = { title: input.pr.title, diff: input.pr.diff };
   const doc = WorkflowDocumentSchema.parse(input.document);
   const byId = new Map(doc.nodes.map((node) => [node.id, node]));
   const start = byId.get('start');
@@ -57,7 +60,7 @@ export async function runTripleConsensusSmoke(input: SmokeInput) {
   )
     throw new Error('Invalid triple consensus fixture');
   const checkSelections = () => {
-    const selected = input.select();
+    const selected = select.call(input);
     if (
       !Array.isArray(selected) ||
       selected.length !== 3 ||
@@ -89,12 +92,11 @@ export async function runTripleConsensusSmoke(input: SmokeInput) {
       { nodeId: 'parallel', status: 'succeeded' },
     ],
   };
-  const pr = { title: input.pr.title, diff: input.pr.diff };
   const results = new Map<Tier, { raw: object; vote: Vote }>();
   await Promise.all(
     tiers.map(async (tier) => {
       try {
-        const result = await input.turn({ tier, input: { ...pr } });
+        const result = await turn.call(input, { tier, input: { ...pr } });
         const raw = result !== null && typeof result === 'object' ? result : null;
         const vote = raw?.vote;
         if (raw && (vote === 'agree' || vote === 'disagree' || vote === 'abstain')) {
