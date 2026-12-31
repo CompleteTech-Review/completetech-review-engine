@@ -27,6 +27,19 @@ const measuredResultSchema = z.strictObject({
   costMicrousd: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
 });
 
+export type SpecialistEvidenceReceipt = {
+  agent: string;
+  requiredEvidence: string[];
+  missingEvidence: string[];
+  status:
+    | 'succeeded'
+    | 'missing_evidence'
+    | 'cost_exceeded'
+    | 'absent_result'
+    | 'malformed_result'
+    | 'handler_failed';
+};
+
 /** Offline fixture runner; callers supply the already resolved required set and synthetic handler. */
 export async function runComprehensiveSmoke(
   input: unknown,
@@ -87,6 +100,7 @@ export async function runComprehensiveSmoke(
     records: [],
   };
   const trace: string[] = [];
+  const evidenceReceipt: SpecialistEvidenceReceipt[] = [];
   const replay = () => replayWorkflowGraph(document, contentDigest, ledger);
   const record = (nodeId: string, status: 'succeeded' | 'failed') => {
     ledger.records.push({ nodeId, status });
@@ -104,21 +118,94 @@ export async function runComprehensiveSmoke(
     const outcomes = await Promise.all(
       batch.map(async (agent) => {
         trace.push(`agent-${agent.agent}`);
+        const requiredEvidence = [...agent.evidence];
         try {
           const pinnedCeiling = agent.maxCostMicrousd;
           const result = await handler({ ...agent, evidence: [...agent.evidence] });
-          const measured = Array.isArray(result) ? null : measuredResultSchema.parse(result);
-          if (measured && measured.costMicrousd > pinnedCeiling) return 'failed' as const;
-          const available = measured ? measured.evidence : z.array(z.string()).parse(result);
-          return agent.evidence.every((item) => available.includes(item))
-            ? ('succeeded' as const)
-            : ('failed' as const);
+          if (result === undefined || result === null) {
+            return {
+              ledgerStatus: 'failed' as const,
+              receipt: {
+                agent: agent.agent,
+                requiredEvidence,
+                missingEvidence: requiredEvidence,
+                status: 'absent_result' as const,
+              },
+            };
+          }
+          if (Array.isArray(result)) {
+            const parsedEvidence = z.array(z.string()).safeParse(result);
+            if (!parsedEvidence.success)
+              return {
+                ledgerStatus: 'failed' as const,
+                receipt: {
+                  agent: agent.agent,
+                  requiredEvidence,
+                  missingEvidence: requiredEvidence,
+                  status: 'malformed_result' as const,
+                },
+              };
+            const missingEvidence = requiredEvidence.filter(
+              (item) => !parsedEvidence.data.includes(item),
+            );
+            const status: SpecialistEvidenceReceipt['status'] = missingEvidence.length
+              ? 'missing_evidence'
+              : 'succeeded';
+            return {
+              ledgerStatus: status === 'succeeded' ? ('succeeded' as const) : ('failed' as const),
+              receipt: { agent: agent.agent, requiredEvidence, missingEvidence, status },
+            };
+          }
+          const parsedMeasured = measuredResultSchema.safeParse(result);
+          if (!parsedMeasured.success)
+            return {
+              ledgerStatus: 'failed' as const,
+              receipt: {
+                agent: agent.agent,
+                requiredEvidence,
+                missingEvidence: requiredEvidence,
+                status: 'malformed_result' as const,
+              },
+            };
+          const measured = parsedMeasured.data;
+          const missingEvidence = requiredEvidence.filter(
+            (item) => !measured!.evidence.includes(item),
+          );
+          if (measured.costMicrousd > pinnedCeiling)
+            return {
+              ledgerStatus: 'failed' as const,
+              receipt: {
+                agent: agent.agent,
+                requiredEvidence,
+                missingEvidence,
+                status: 'cost_exceeded' as const,
+              },
+            };
+          const status: SpecialistEvidenceReceipt['status'] = missingEvidence.length
+            ? 'missing_evidence'
+            : 'succeeded';
+          return {
+            ledgerStatus: status === 'succeeded' ? ('succeeded' as const) : ('failed' as const),
+            receipt: { agent: agent.agent, requiredEvidence, missingEvidence, status },
+          };
         } catch {
-          return 'failed' as const;
+          return {
+            ledgerStatus: 'failed' as const,
+            receipt: {
+              agent: agent.agent,
+              requiredEvidence,
+              missingEvidence: requiredEvidence,
+              status: 'handler_failed' as const,
+            },
+          };
         }
       }),
     );
-    batch.forEach((agent, i) => record(`agent-${agent.agent}`, outcomes[i]!));
+    batch.forEach((agent, i) => {
+      const outcome = outcomes[i]!;
+      evidenceReceipt.push(outcome.receipt);
+      record(`agent-${agent.agent}`, outcome.ledgerStatus);
+    });
   }
   if (replay().ready.includes('finish')) {
     trace.push('finish');
@@ -132,6 +219,7 @@ export async function runComprehensiveSmoke(
     contentDigest,
     ledger,
     trace,
+    evidenceReceipt,
     replay: replay(),
   };
 }
