@@ -8,6 +8,15 @@ snapshot boundaries, not independently defined time intervals; counts include
 accepted, rejected and undetermined findings, and precision excludes undetermined
 findings. Each alert links to the affected agent section on the same page.
 
+When the current observation has a complete agent, preset, provider, model,
+revision and observation time that uniquely matches the shared quality preview
+fixture, the alert also links to that exact per-agent trend row on
+`/dashboard-preview/quality`. Trend row IDs are derived from the full identity,
+including the timestamp, so another model or revision for the same agent cannot
+receive the link. Missing dimensions, absent observations and duplicate matches
+do not produce a trend link. The shared examples include two models for the
+security agent to demonstrate this distinction.
+
 The examples also show an incomplete observation with unavailable dimensions and
 precision. An empty list of supplied candidates means only that the example contains
 no alerts; it does not establish a healthy real system. The preview does not call
