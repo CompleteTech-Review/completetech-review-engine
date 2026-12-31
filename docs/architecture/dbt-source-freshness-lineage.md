@@ -1,0 +1,7 @@
+# dbt source freshness lineage evidence
+
+`projectDbtSourceFreshnessLineage` connects changed caller-normalized effective freshness filters to retained models whose source dependencies stayed stable between base and head. It composes model lineage, source delta, and freshness filter comparison. Sources are matched by their full qualified dbt `unique_id`, including package name. For each affected model and source it returns one bounded base and head lineage path as a witness. A route change to the same source is still stable dependency membership and receives the changed route as its witness; an added or removed source dependency excludes that model from findings.
+
+Lineage uncertainty is returned in `lineageDiagnostics`, separately from unavailable or inactive freshness checks in `filterDiagnostics`. Models with incomplete traversal, unresolved nodes, cycles, or traversal-limit diagnostics do not receive findings. Unknown effective filters and disabled checks remain visible as filter diagnostics and never imply a filter change. Results include only the filter change category, not SQL or opaque filter identities.
+
+All results use `model_inferred` evidence and describe only caller supplied manifests and normalized filter inputs. They make no claim about actual data freshness, executed jobs, SQL behavior, or whether dbt ran. The module is internal and does not change package exports or runtime wiring.
