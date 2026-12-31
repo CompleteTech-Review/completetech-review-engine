@@ -44,6 +44,29 @@ export interface DisciplineCostByPrReport {
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const caseKey = (runId: string, caseId: string): string => JSON.stringify([runId, caseId]);
 
+function snapshotDocument<T>(value: T): T {
+  evaluationDocumentDigest(value);
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function snapshotRows<T>(rows: readonly T[]): T[] {
+  const ownKeys = Reflect.ownKeys(rows);
+  const keys = Object.keys(rows);
+  if (
+    ownKeys.length !== rows.length + 1 ||
+    keys.length !== rows.length ||
+    keys.some((key, index) => key !== String(index))
+  )
+    throw new Error('Invalid discipline cost input rows');
+
+  return keys.map((key) => {
+    const descriptor = Object.getOwnPropertyDescriptor(rows, key);
+    if (!descriptor || !descriptor.enumerable || !('value' in descriptor))
+      throw new Error('Invalid discipline cost input row');
+    return snapshotDocument(descriptor.value);
+  });
+}
+
 function groupKey(corpus: DisciplineReceiptsInput['corpus'], configuration: RecordedConfiguration) {
   return JSON.stringify([
     corpus.id,
@@ -60,21 +83,37 @@ function groupKey(corpus: DisciplineReceiptsInput['corpus'], configuration: Reco
 
 /** Offline cost per PR by discipline for one trusted corpus and tenant input. */
 export function disciplineCostByPr(input: DisciplineCostByPrInput): DisciplineCostByPrReport {
-  const disciplineReport = disciplineReceipts(input);
+  if (!input) throw new Error('Invalid discipline cost input');
+  const corpus = snapshotDocument(input.corpus);
+  const assignments = snapshotRows(input.assignments);
+  // disciplineReceipts applies the document limit to the assignments array as a whole.
+  evaluationDocumentDigest(assignments);
+  const runs = snapshotRows(input.runs);
+  const mappingsSnapshot = snapshotRows(input.mappings);
+  const observationsSnapshot = snapshotRows(input.observations);
+  const captured: DisciplineCostByPrInput = {
+    corpus,
+    assignments,
+    runs,
+    mappings: mappingsSnapshot,
+    observations: observationsSnapshot,
+  };
+
+  const disciplineReport = disciplineReceipts(captured);
   baselineCostEvidenceReport({
-    evaluations: input.runs.map(({ receipt, configuration }) => ({ receipt, configuration })),
-    mappings: input.mappings,
-    observations: input.observations,
+    evaluations: runs.map(({ receipt, configuration }) => ({ receipt, configuration })),
+    mappings: mappingsSnapshot,
+    observations: observationsSnapshot,
   });
 
   const assignmentsByCase = new Map(
-    input.assignments.map(({ caseId, discipline }) => [caseId, discipline]),
+    assignments.map(({ caseId, discipline }) => [caseId, discipline]),
   );
   const mappings = new Map(
-    input.mappings.map((mapping) => [caseKey(mapping.evaluationRunId, mapping.caseId), mapping]),
+    mappingsSnapshot.map((mapping) => [caseKey(mapping.evaluationRunId, mapping.caseId), mapping]),
   );
   const observations = new Map(
-    input.observations.map((observation) => [
+    observationsSnapshot.map((observation) => [
       caseKey(observation.evaluationRunId, observation.caseId),
       observation,
     ]),
@@ -118,7 +157,7 @@ export function disciplineCostByPr(input: DisciplineCostByPrInput): DisciplineCo
     return group;
   };
 
-  for (const run of input.runs) {
+  for (const run of runs) {
     const { receipt, configuration } = run;
     if (seenRuns.has(receipt.runId)) continue;
     seenRuns.add(receipt.runId);
@@ -127,9 +166,7 @@ export function disciplineCostByPr(input: DisciplineCostByPrInput): DisciplineCo
         (item) => item.runId === receipt.runId,
       );
       if (incomplete) {
-        for (const discipline of new Set(
-          input.assignments.map((assignment) => assignment.discipline),
-        )) {
+        for (const discipline of new Set(assignments.map((assignment) => assignment.discipline))) {
           get(configuration, discipline).incompleteRuns.set(receipt.runId, {
             runId: receipt.runId,
             status: incomplete.status,
