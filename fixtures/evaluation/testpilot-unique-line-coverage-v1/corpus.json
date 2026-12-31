@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "description": "Synthetic offline corpus for TestPilot unique line coverage projection. Fixture scores verify deterministic projection logic only and are not production evaluation floors.",
+  "cases": [
+    {
+      "id": "overlapping-reports",
+      "kind": "projection",
+      "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "changedFiles": [{ "path": "src/checkout.ts", "lines": [{ "start": 10, "end": 14 }] }],
+      "inventory": {
+        "complete": true,
+        "testIds": ["checkout-total", "checkout-button"]
+      },
+      "reports": [
+        {
+          "testId": "checkout-total",
+          "format": "lcov",
+          "content": "SF:src/checkout.ts\nDA:10,1\nDA:11,1\nDA:13,0\nend_of_record\n"
+        },
+        {
+          "testId": "checkout-button",
+          "format": "cobertura-xml",
+          "content": "<coverage><packages><package><classes><class filename=\"src/checkout.ts\"><lines><line number=\"11\" hits=\"1\"/><line number=\"12\" hits=\"1\"/><line number=\"13\" hits=\"0\"/></lines></class></classes></package></packages></coverage>"
+        }
+      ],
+      "expected": {
+        "exclusive": [
+          { "path": "src/checkout.ts", "start": 10, "end": 10, "testId": "checkout-total" },
+          { "path": "src/checkout.ts", "start": 12, "end": 12, "testId": "checkout-button" }
+        ],
+        "shared": [
+          {
+            "path": "src/checkout.ts",
+            "start": 11,
+            "end": 11,
+            "testIds": ["checkout-button", "checkout-total"]
+          }
+        ],
+        "noHit": [
+          {
+            "path": "src/checkout.ts",
+            "start": 13,
+            "end": 13,
+            "classification": "explicit_zero_hits",
+            "uncoveredBy": ["checkout-button", "checkout-total"],
+            "notInstrumentedBy": [],
+            "absentReportTestIds": []
+          },
+          {
+            "path": "src/checkout.ts",
+            "start": 14,
+            "end": 14,
+            "classification": "uninstrumented",
+            "uncoveredBy": [],
+            "notInstrumentedBy": ["checkout-button", "checkout-total"],
+            "absentReportTestIds": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "split-interval",
+      "kind": "projection",
+      "head": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "changedFiles": [{ "path": "src/pricing.ts", "lines": [{ "start": 10, "end": 14 }] }],
+      "inventory": {
+        "complete": true,
+        "testIds": ["pricing-full", "pricing-discount"]
+      },
+      "reports": [
+        {
+          "testId": "pricing-full",
+          "format": "lcov",
+          "content": "SF:src/pricing.ts\nDA:10,1\nDA:11,1\nDA:12,1\nDA:13,1\nDA:14,1\nend_of_record\n"
+        },
+        {
+          "testId": "pricing-discount",
+          "format": "lcov",
+          "content": "SF:src/pricing.ts\nDA:12,1\nend_of_record\n"
+        }
+      ],
+      "expected": {
+        "exclusive": [
+          { "path": "src/pricing.ts", "start": 10, "end": 11, "testId": "pricing-full" },
+          { "path": "src/pricing.ts", "start": 13, "end": 14, "testId": "pricing-full" }
+        ],
+        "shared": [
+          {
+            "path": "src/pricing.ts",
+            "start": 12,
+            "end": 12,
+            "testIds": ["pricing-discount", "pricing-full"]
+          }
+        ],
+        "noHit": []
+      }
+    },
+    {
+      "id": "second-test-covers-former-exclusive",
+      "kind": "projection",
+      "head": "cccccccccccccccccccccccccccccccccccccccc",
+      "changedFiles": [{ "path": "src/tax.ts", "lines": [{ "start": 1, "end": 3 }] }],
+      "inventory": {
+        "complete": true,
+        "testIds": ["tax-primary", "tax-backup"]
+      },
+      "reports": [
+        {
+          "testId": "tax-primary",
+          "format": "lcov",
+          "content": "SF:src/tax.ts\nDA:1,1\nDA:2,1\nDA:3,1\nend_of_record\n"
+        },
+        {
+          "testId": "tax-backup",
+          "format": "lcov",
+          "content": "SF:src/tax.ts\nDA:1,1\nDA:2,1\nDA:3,1\nend_of_record\n"
+        }
+      ],
+      "expected": {
+        "exclusive": [],
+        "shared": [
+          {
+            "path": "src/tax.ts",
+            "start": 1,
+            "end": 3,
+            "testIds": ["tax-backup", "tax-primary"]
+          }
+        ],
+        "noHit": []
+      }
+    },
+    {
+      "id": "unreported-file",
+      "kind": "projection",
+      "head": "dddddddddddddddddddddddddddddddddddddddd",
+      "changedFiles": [
+        { "path": "src/reported.ts", "lines": [{ "start": 1, "end": 2 }] },
+        { "path": "src/absent.ts", "lines": [{ "start": 5, "end": 6 }] }
+      ],
+      "inventory": {
+        "complete": true,
+        "testIds": ["alpha", "beta"]
+      },
+      "reports": [
+        {
+          "testId": "alpha",
+          "format": "lcov",
+          "content": "SF:src/reported.ts\nDA:1,0\nend_of_record\n"
+        },
+        {
+          "testId": "beta",
+          "format": "lcov",
+          "content": "SF:src/reported.ts\nDA:1,1\nend_of_record\n"
+        }
+      ],
+      "expected": {
+        "exclusive": [{ "path": "src/reported.ts", "start": 1, "end": 1, "testId": "beta" }],
+        "shared": [],
+        "noHit": [
+          {
+            "path": "src/absent.ts",
+            "start": 5,
+            "end": 6,
+            "classification": "file_absent",
+            "uncoveredBy": [],
+            "notInstrumentedBy": [],
+            "absentReportTestIds": ["alpha", "beta"]
+          },
+          {
+            "path": "src/reported.ts",
+            "start": 2,
+            "end": 2,
+            "classification": "uninstrumented",
+            "uncoveredBy": [],
+            "notInstrumentedBy": ["alpha", "beta"],
+            "absentReportTestIds": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "head-mismatch",
+      "kind": "error",
+      "head": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "changedFiles": [{ "path": "src/checkout.ts", "lines": [{ "start": 1, "end": 1 }] }],
+      "inventory": {
+        "complete": true,
+        "testIds": ["stale-test"]
+      },
+      "reports": [
+        {
+          "testId": "stale-test",
+          "head": "ffffffffffffffffffffffffffffffffffffffff",
+          "format": "lcov",
+          "content": "SF:src/checkout.ts\nDA:1,1\nend_of_record\n"
+        }
+      ],
+      "expectedError": "TestpilotBindingMismatchError"
+    },
+    {
+      "id": "clean-shared-control",
+      "kind": "projection",
+      "head": "1111111111111111111111111111111111111111",
+      "changedFiles": [{ "path": "src/shared.ts", "lines": [{ "start": 20, "end": 21 }] }],
+      "inventory": {
+        "complete": true,
+        "testIds": ["unit-a", "unit-b"]
+      },
+      "reports": [
+        {
+          "testId": "unit-a",
+          "format": "lcov",
+          "content": "SF:src/shared.ts\nDA:20,1\nDA:21,1\nend_of_record\n"
+        },
+        {
+          "testId": "unit-b",
+          "format": "cobertura-xml",
+          "content": "<coverage><packages><package><classes><class filename=\"src/shared.ts\"><lines><line number=\"20\" hits=\"1\"/><line number=\"21\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+        }
+      ],
+      "expected": {
+        "exclusive": [],
+        "shared": [
+          {
+            "path": "src/shared.ts",
+            "start": 20,
+            "end": 21,
+            "testIds": ["unit-a", "unit-b"]
+          }
+        ],
+        "noHit": []
+      }
+    },
+    {
+      "id": "clean-no-reports",
+      "kind": "projection",
+      "head": "2222222222222222222222222222222222222222",
+      "changedFiles": [{ "path": "src/docs.ts", "lines": [{ "start": 7, "end": 8 }] }],
+      "inventory": {
+        "complete": true,
+        "testIds": []
+      },
+      "reports": [],
+      "expected": {
+        "exclusive": [],
+        "shared": [],
+        "noHit": [
+          {
+            "path": "src/docs.ts",
+            "start": 7,
+            "end": 8,
+            "classification": "no_reports",
+            "uncoveredBy": [],
+            "notInstrumentedBy": [],
+            "absentReportTestIds": []
+          }
+        ]
+      }
+    }
+  ]
+}
