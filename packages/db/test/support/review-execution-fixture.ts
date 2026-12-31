@@ -18,7 +18,13 @@ export async function startReviewExecutionFixture() {
     const password = randomUUID();
     await postgres.admin.query(`CREATE ROLE mock_execution_service LOGIN PASSWORD '${password}'`);
     await postgres.admin.query(`GRANT USAGE ON SCHEMA "${schema}" TO mock_execution_service`);
-    for (const name of ['review_runs', 'commit_snapshots', 'pull_requests', 'repositories']) {
+    for (const name of [
+      'review_runs',
+      'commit_snapshots',
+      'pull_requests',
+      'repositories',
+      'installations',
+    ]) {
       await postgres.admin.query(
         `GRANT SELECT, UPDATE ON ${table(name)} TO mock_execution_service`,
       );
