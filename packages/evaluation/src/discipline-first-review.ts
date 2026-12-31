@@ -1,6 +1,12 @@
-import { evaluationDocumentDigest } from '@ctr/db';
 import type { EvaluationCasePullRequestMapping } from './baseline-cost-evidence.js';
 import type { DisciplineCaseAssignment } from './discipline-corpus-metrics.js';
+import {
+  assertDisciplineInputObject,
+  readOwnEnumerableDataProperty,
+  snapshotDisciplineCommonInputs,
+  snapshotDisciplineMeasurementArray,
+  snapshotDisciplineMeasurementValue,
+} from './discipline-measurement-input.js';
 import {
   reviewLatencyByPullRequest,
   type ReviewLatencyByPullRequestInput,
@@ -37,13 +43,72 @@ const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1
 export function disciplineFirstReview(
   input: DisciplineFirstReviewInput,
 ): DisciplineFirstReviewReport {
-  evaluationDocumentDigest(input.assignments);
-  if (!Array.isArray(input.assignments) || input.assignments.length > 10000) {
-    throw new Error('Invalid discipline first-review assignments');
-  }
+  const raw = assertDisciplineInputObject(input, 'Invalid review latency by pull-request input');
+  const rawAssignments = readOwnEnumerableDataProperty(
+    raw,
+    'assignments',
+    'Invalid discipline first-review assignments',
+  );
+  const rawMappings = readOwnEnumerableDataProperty(
+    raw,
+    'mappings',
+    'Invalid review latency by pull-request input',
+  );
+  const rawReceipts = readOwnEnumerableDataProperty(
+    raw,
+    'receipts',
+    'Invalid review latency by pull-request input',
+  );
+  const rawAdmissions = readOwnEnumerableDataProperty(
+    raw,
+    'admissions',
+    'Invalid review latency by pull-request input',
+  );
+  const rawPublications = readOwnEnumerableDataProperty(
+    raw,
+    'publications',
+    'Invalid review latency by pull-request input',
+  );
+  const rawAsOfMs = readOwnEnumerableDataProperty(
+    raw,
+    'asOfMs',
+    'Invalid review latency by pull-request input',
+  );
+  const rawDeadlineMs = readOwnEnumerableDataProperty(
+    raw,
+    'deadlineMs',
+    'Invalid review latency by pull-request input',
+  );
+
+  const { assignments, mappings } = snapshotDisciplineCommonInputs(rawAssignments, rawMappings, {
+    assignmentsError: 'Invalid discipline first-review assignments',
+    assignmentsBounds: { maxLength: 10000 },
+    mappingsError: 'Invalid review latency by pull-request input',
+  });
+  const receipts = snapshotDisciplineMeasurementArray<
+    DisciplineFirstReviewInput['receipts'][number]
+  >(rawReceipts, 'Invalid review latency by pull-request input');
+  const admissions = snapshotDisciplineMeasurementArray<
+    DisciplineFirstReviewInput['admissions'][number]
+  >(rawAdmissions, 'Invalid review latency by pull-request input');
+  const publications = snapshotDisciplineMeasurementArray<
+    DisciplineFirstReviewInput['publications'][number]
+  >(rawPublications, 'Invalid review latency by pull-request input');
+  const asOfMs = snapshotDisciplineMeasurementValue<number>(rawAsOfMs);
+  const deadlineMs = snapshotDisciplineMeasurementValue<number>(rawDeadlineMs);
+
+  const snapshot: DisciplineFirstReviewInput = {
+    receipts,
+    admissions,
+    publications,
+    asOfMs,
+    deadlineMs,
+    assignments,
+    mappings,
+  };
 
   const memberships = new Map<string, Set<string>>();
-  for (const assignment of input.assignments) {
+  for (const assignment of snapshot.assignments) {
     if (!assignment || !reference(assignment.caseId) || !reference(assignment.discipline)) {
       throw new Error('Invalid discipline first-review assignments');
     }
@@ -58,12 +123,12 @@ export function disciplineFirstReview(
   // Run the canonical helper once to validate all evidence and mappings, including
   // cases whose independent assignment list has no matching discipline.
   reviewLatencyByPullRequest({
-    receipts: input.receipts,
-    admissions: input.admissions,
-    publications: input.publications,
-    asOfMs: input.asOfMs,
-    deadlineMs: input.deadlineMs,
-    mappings: input.mappings,
+    receipts: snapshot.receipts,
+    admissions: snapshot.admissions,
+    publications: snapshot.publications,
+    asOfMs: snapshot.asOfMs,
+    deadlineMs: snapshot.deadlineMs,
+    mappings: snapshot.mappings,
   });
   const completed = new Map<
     string,
@@ -74,7 +139,7 @@ export function disciplineFirstReview(
       caseIds: Set<string>;
     }
   >();
-  for (const item of input.receipts) {
+  for (const item of snapshot.receipts) {
     const r = item.receipt;
     if (r.outcome.status !== 'completed') continue;
     const entry = completed.get(r.runId) ?? {
@@ -110,10 +175,10 @@ export function disciplineFirstReview(
         .filter(([, values]) => values.has(discipline))
         .map(([caseId]) => caseId),
     );
-    const selectedMappings = input.mappings.filter((mapping) =>
+    const selectedMappings = snapshot.mappings.filter((mapping) =>
       selectedCaseIds.has(mapping.caseId),
     );
-    const selectedAdmissions = input.admissions.filter((admission) =>
+    const selectedAdmissions = snapshot.admissions.filter((admission) =>
       selectedCaseIds.has(admission.caseId),
     );
     const selectedBindings = new Set(
@@ -128,9 +193,9 @@ export function disciplineFirstReview(
       ),
     );
     const report = reviewLatencyByPullRequest({
-      receipts: input.receipts,
+      receipts: snapshot.receipts,
       admissions: selectedAdmissions,
-      publications: input.publications.filter((publication) =>
+      publications: snapshot.publications.filter((publication) =>
         selectedBindings.has(
           JSON.stringify([
             publication.runId,
@@ -141,8 +206,8 @@ export function disciplineFirstReview(
           ]),
         ),
       ),
-      asOfMs: input.asOfMs,
-      deadlineMs: input.deadlineMs,
+      asOfMs: snapshot.asOfMs,
+      deadlineMs: snapshot.deadlineMs,
       mappings: selectedMappings,
     });
     const casesByGroup = new Map<string, number>();
@@ -152,7 +217,7 @@ export function disciplineFirstReview(
       for (const caseId of run.caseIds) {
         if (!memberships.get(caseId)?.has(discipline)) continue;
         casesByGroup.set(groupDisciplineKey, (casesByGroup.get(groupDisciplineKey) ?? 0) + 1);
-        const mapping = input.mappings.find(
+        const mapping = snapshot.mappings.find(
           (item) =>
             item.evaluationRunId &&
             item.caseId === caseId &&
