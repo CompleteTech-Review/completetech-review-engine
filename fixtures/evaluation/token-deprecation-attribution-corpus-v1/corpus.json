@@ -1,0 +1,232 @@
+{
+  "version": 1,
+  "id": "token-deprecation-attribution-v1",
+  "before": {
+    "themes": [
+      {
+        "name": "light",
+        "file": "themes/light.json",
+        "complete": true,
+        "tokens": [
+          { "key": "text", "alias": "brand.text" },
+          { "key": "brand.text", "alias": "ink" },
+          { "key": "ink" },
+          { "key": "legacy.action", "deprecated": true },
+          { "key": "surface", "alias": "surface.old" },
+          { "key": "surface.old", "alias": "surface.base" },
+          { "key": "surface.base" },
+          { "key": "cycle.a", "alias": "cycle.b" },
+          { "key": "cycle.b", "alias": "cycle.a" }
+        ]
+      },
+      {
+        "name": "dark",
+        "file": "themes/dark.json",
+        "complete": true,
+        "tokens": [
+          { "key": "text", "alias": "brand.text" },
+          { "key": "brand.text", "alias": "ink" },
+          { "key": "ink", "deprecated": true },
+          { "key": "legacy.action", "deprecated": true }
+        ]
+      },
+      {
+        "name": "partial",
+        "file": "themes/partial.json",
+        "complete": true,
+        "tokens": [{ "key": "text", "alias": "ink" }, { "key": "ink" }]
+      }
+    ],
+    "usages": [
+      {
+        "usageId": "retained-text",
+        "theme": "light",
+        "file": "src/card.css",
+        "line": 12,
+        "key": "text"
+      },
+      {
+        "usageId": "existing-legacy-use",
+        "theme": "light",
+        "file": "src/button.css",
+        "line": 8,
+        "key": "legacy.action"
+      },
+      {
+        "usageId": "dark-text",
+        "theme": "dark",
+        "file": "src/card.css",
+        "line": 12,
+        "key": "text"
+      },
+      {
+        "usageId": "corrected-surface",
+        "theme": "light",
+        "file": "src/page.css",
+        "line": 20,
+        "key": "surface"
+      },
+      {
+        "usageId": "cycle-use",
+        "theme": "light",
+        "file": "src/loop.css",
+        "line": 5,
+        "key": "cycle.a"
+      },
+      {
+        "usageId": "partial-use",
+        "theme": "partial",
+        "file": "src/partial.css",
+        "line": 3,
+        "key": "text"
+      }
+    ]
+  },
+  "head": {
+    "themes": [
+      {
+        "name": "light",
+        "file": "themes/light.json",
+        "complete": true,
+        "tokens": [
+          { "key": "text", "alias": "brand.text" },
+          { "key": "brand.text", "alias": "ink", "deprecated": true },
+          { "key": "ink" },
+          { "key": "legacy.action", "deprecated": true },
+          { "key": "surface", "alias": "surface.base" },
+          { "key": "surface.old", "alias": "surface.base" },
+          { "key": "surface.base" },
+          { "key": "cycle.a", "alias": "cycle.b" },
+          { "key": "cycle.b", "alias": "cycle.a" }
+        ]
+      },
+      {
+        "name": "dark",
+        "file": "themes/dark.json",
+        "complete": true,
+        "tokens": [
+          { "key": "text", "alias": "brand.text" },
+          { "key": "brand.text", "alias": "ink" },
+          { "key": "ink", "deprecated": true },
+          { "key": "legacy.action", "deprecated": true }
+        ]
+      },
+      {
+        "name": "partial",
+        "file": "themes/partial.json",
+        "complete": false,
+        "tokens": [
+          { "key": "text", "alias": "ink" },
+          { "key": "ink", "deprecated": true }
+        ]
+      }
+    ],
+    "usages": [
+      {
+        "usageId": "retained-text",
+        "theme": "light",
+        "file": "src/card.css",
+        "line": 47,
+        "key": "text"
+      },
+      {
+        "usageId": "existing-legacy-use",
+        "theme": "light",
+        "file": "src/button.css",
+        "line": 8,
+        "key": "legacy.action"
+      },
+      {
+        "usageId": "new-legacy-use",
+        "theme": "light",
+        "file": "src/menu.css",
+        "line": 14,
+        "key": "legacy.action"
+      },
+      {
+        "usageId": "dark-text",
+        "theme": "dark",
+        "file": "src/card.css",
+        "line": 31,
+        "key": "text"
+      },
+      {
+        "usageId": "corrected-surface",
+        "theme": "light",
+        "file": "src/page.css",
+        "line": 20,
+        "key": "surface"
+      },
+      {
+        "usageId": "cycle-use",
+        "theme": "light",
+        "file": "src/loop.css",
+        "line": 5,
+        "key": "cycle.a"
+      },
+      {
+        "usageId": "partial-use",
+        "theme": "partial",
+        "file": "src/partial.css",
+        "line": 3,
+        "key": "text"
+      }
+    ]
+  },
+  "expected": [
+    {
+      "usageId": "retained-text",
+      "status": "newly-deprecated",
+      "theme": "light",
+      "file": "src/card.css",
+      "line": 47,
+      "key": "text",
+      "deprecatedKey": "brand.text"
+    },
+    {
+      "usageId": "existing-legacy-use",
+      "status": "preexisting",
+      "theme": "light",
+      "file": "src/button.css",
+      "line": 8,
+      "key": "legacy.action",
+      "deprecatedKey": "legacy.action"
+    },
+    {
+      "usageId": "new-legacy-use",
+      "status": "new-use",
+      "theme": "light",
+      "file": "src/menu.css",
+      "line": 14,
+      "key": "legacy.action",
+      "deprecatedKey": "legacy.action"
+    },
+    {
+      "usageId": "dark-text",
+      "status": "preexisting",
+      "theme": "dark",
+      "file": "src/card.css",
+      "line": 31,
+      "key": "text",
+      "deprecatedKey": "ink"
+    },
+    {
+      "usageId": "cycle-use",
+      "status": "unresolved",
+      "theme": "light",
+      "file": "src/loop.css",
+      "line": 5,
+      "key": "cycle.a",
+      "unresolvedCode": "alias-cycle"
+    },
+    {
+      "usageId": "partial-use",
+      "status": "unresolved",
+      "theme": "partial",
+      "file": "src/partial.css",
+      "line": 3,
+      "key": "text",
+      "unresolvedCode": "incomplete-theme"
+    }
+  ]
+}
