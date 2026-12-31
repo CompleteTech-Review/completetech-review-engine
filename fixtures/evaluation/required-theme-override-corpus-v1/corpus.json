@@ -1,0 +1,461 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "required-theme-override-corpus-v1",
+  "comparatorVersion": "1.0.0",
+  "scope": "Fictional offline declaration replay. Incomplete cases are reported separately and excluded from precision and recall; scores are local corpus measurements, not a quality floor.",
+  "cases": [
+    {
+      "id": "required-override-dropped-shared-leaf-paths",
+      "description": "An explicit required dark override disappears for one of two distinct paths with the same leaf while both base tokens remain.",
+      "requiredThemes": ["dark", "light"],
+      "before": {
+        "complete": true,
+        "file": "tokens/base-before.json",
+        "tokens": [
+          {
+            "path": "color.surface",
+            "file": "tokens/base-before.json",
+            "line": 2
+          },
+          {
+            "path": "component.card.surface",
+            "file": "tokens/base-before.json",
+            "line": 3
+          },
+          {
+            "path": "color.text",
+            "file": "tokens/base-before.json",
+            "line": 4
+          }
+        ],
+        "themes": [
+          {
+            "name": "dark",
+            "file": "tokens/dark-before.json",
+            "complete": true,
+            "tokens": [
+              {
+                "path": "color.surface",
+                "file": "tokens/dark-before.json",
+                "line": 8,
+                "usable": true
+              },
+              {
+                "path": "component.card.surface",
+                "file": "tokens/dark-before.json",
+                "line": 9,
+                "usable": true
+              }
+            ]
+          },
+          {
+            "name": "light",
+            "file": "tokens/light-before.json",
+            "complete": true,
+            "tokens": [
+              {
+                "path": "color.surface",
+                "file": "tokens/light-before.json",
+                "line": 5,
+                "usable": true
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "file": "tokens/base-after.json",
+        "tokens": [
+          {
+            "path": "color.surface",
+            "file": "tokens/base-after.json",
+            "line": 2
+          },
+          {
+            "path": "component.card.surface",
+            "file": "tokens/base-after.json",
+            "line": 3
+          },
+          {
+            "path": "color.text",
+            "file": "tokens/base-after.json",
+            "line": 4
+          }
+        ],
+        "themes": [
+          {
+            "name": "dark",
+            "file": "tokens/dark-after.json",
+            "complete": true,
+            "tokens": [
+              {
+                "path": "component.card.surface",
+                "file": "tokens/dark-after.json",
+                "line": 9,
+                "usable": true
+              }
+            ]
+          },
+          {
+            "name": "light",
+            "file": "tokens/light-after.json",
+            "complete": true,
+            "tokens": [
+              {
+                "path": "color.surface",
+                "file": "tokens/light-after.json",
+                "line": 6,
+                "usable": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "missing-override",
+          "theme": "dark",
+          "path": "color.surface",
+          "base": {
+            "file": "tokens/base-after.json",
+            "line": 2
+          },
+          "before": {
+            "file": "tokens/dark-before.json",
+            "line": 8
+          }
+        }
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "required-override-retained-unusable",
+      "description": "The required override declaration remains but its caller supplied usability label is false.",
+      "requiredThemes": ["high-contrast"],
+      "before": {
+        "complete": true,
+        "file": "tokens/base-before.json",
+        "tokens": [
+          {
+            "path": "color.text",
+            "file": "tokens/base-before.json",
+            "line": 4
+          }
+        ],
+        "themes": [
+          {
+            "name": "high-contrast",
+            "file": "tokens/hc-before.json",
+            "complete": true,
+            "tokens": [
+              {
+                "path": "color.text",
+                "file": "tokens/hc-before.json",
+                "line": 7,
+                "usable": true
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "file": "tokens/base-after.json",
+        "tokens": [
+          {
+            "path": "color.text",
+            "file": "tokens/base-after.json",
+            "line": 4
+          }
+        ],
+        "themes": [
+          {
+            "name": "high-contrast",
+            "file": "tokens/hc-after.json",
+            "complete": true,
+            "tokens": [
+              {
+                "path": "color.text",
+                "file": "tokens/hc-after.json",
+                "line": 11,
+                "usable": false
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "unusable-value",
+          "theme": "high-contrast",
+          "path": "color.text",
+          "base": {
+            "file": "tokens/base-after.json",
+            "line": 4
+          },
+          "after": {
+            "file": "tokens/hc-after.json",
+            "line": 11
+          }
+        }
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "removed-base-optional-theme-and-other-theme-retains-override",
+      "description": "A dropped base path, optional theme regression, and an override retained in a different required theme do not create findings.",
+      "requiredThemes": ["dark"],
+      "before": {
+        "complete": true,
+        "file": "tokens/base-before.json",
+        "tokens": [
+          {
+            "path": "color.surface",
+            "file": "tokens/base-before.json",
+            "line": 2
+          },
+          {
+            "path": "color.text",
+            "file": "tokens/base-before.json",
+            "line": 4
+          }
+        ],
+        "themes": [
+          {
+            "name": "dark",
+            "file": "tokens/dark-before.json",
+            "complete": true,
+            "tokens": [
+              {
+                "path": "color.surface",
+                "file": "tokens/dark-before.json",
+                "line": 8,
+                "usable": true
+              },
+              {
+                "path": "color.text",
+                "file": "tokens/dark-before.json",
+                "line": 10,
+                "usable": true
+              }
+            ]
+          },
+          {
+            "name": "optional",
+            "file": "tokens/optional-before.json",
+            "complete": true,
+            "tokens": [
+              {
+                "path": "color.surface",
+                "file": "tokens/optional-before.json",
+                "line": 3,
+                "usable": true
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "file": "tokens/base-after.json",
+        "tokens": [
+          {
+            "path": "color.text",
+            "file": "tokens/base-after.json",
+            "line": 4
+          }
+        ],
+        "themes": [
+          {
+            "name": "dark",
+            "file": "tokens/dark-after.json",
+            "complete": true,
+            "tokens": [
+              {
+                "path": "color.text",
+                "file": "tokens/dark-after.json",
+                "line": 12,
+                "usable": true
+              }
+            ]
+          },
+          {
+            "name": "optional",
+            "file": "tokens/optional-after.json",
+            "complete": true,
+            "tokens": []
+          }
+        ]
+      },
+      "expected": [],
+      "unavailable": []
+    },
+    {
+      "id": "removed-required-theme",
+      "description": "Removal of a previously present required theme is distinct from a missing path override.",
+      "requiredThemes": ["dark"],
+      "before": {
+        "complete": true,
+        "file": "tokens/base-before.json",
+        "tokens": [
+          {
+            "path": "color.text",
+            "file": "tokens/base-before.json",
+            "line": 4
+          }
+        ],
+        "themes": [
+          {
+            "name": "dark",
+            "file": "tokens/dark-before.json",
+            "complete": true,
+            "tokens": [
+              {
+                "path": "color.text",
+                "file": "tokens/dark-before.json",
+                "line": 7,
+                "usable": true
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "file": "tokens/base-after.json",
+        "tokens": [
+          {
+            "path": "color.text",
+            "file": "tokens/base-after.json",
+            "line": 4
+          }
+        ],
+        "themes": []
+      },
+      "expected": [
+        {
+          "code": "theme-removed",
+          "theme": "dark"
+        }
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "incomplete-base-inventory",
+      "description": "An incomplete top-level inventory is inconclusive and excluded from diagnostic scoring.",
+      "requiredThemes": ["dark"],
+      "before": {
+        "complete": true,
+        "file": "tokens/base-before.json",
+        "tokens": [
+          {
+            "path": "color.text",
+            "file": "tokens/base-before.json",
+            "line": 4
+          }
+        ],
+        "themes": [
+          {
+            "name": "dark",
+            "file": "tokens/dark-before.json",
+            "complete": true,
+            "tokens": [
+              {
+                "path": "color.text",
+                "file": "tokens/dark-before.json",
+                "line": 7,
+                "usable": true
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "file": "tokens/base-after.json",
+        "tokens": [
+          {
+            "path": "color.text",
+            "file": "tokens/base-after.json",
+            "line": 4
+          }
+        ],
+        "themes": [
+          {
+            "name": "dark",
+            "file": "tokens/dark-after.json",
+            "complete": true,
+            "tokens": []
+          }
+        ]
+      },
+      "expected": [],
+      "unavailable": [
+        {
+          "theme": "dark",
+          "path": "color.text",
+          "reason": "incomplete-inventory"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-required-theme",
+      "description": "An incomplete retained required theme is inconclusive and excluded from diagnostic scoring.",
+      "requiredThemes": ["dark"],
+      "before": {
+        "complete": true,
+        "file": "tokens/base-before.json",
+        "tokens": [
+          {
+            "path": "color.text",
+            "file": "tokens/base-before.json",
+            "line": 4
+          }
+        ],
+        "themes": [
+          {
+            "name": "dark",
+            "file": "tokens/dark-before.json",
+            "complete": true,
+            "tokens": [
+              {
+                "path": "color.text",
+                "file": "tokens/dark-before.json",
+                "line": 7,
+                "usable": true
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "file": "tokens/base-after.json",
+        "tokens": [
+          {
+            "path": "color.text",
+            "file": "tokens/base-after.json",
+            "line": 4
+          }
+        ],
+        "themes": [
+          {
+            "name": "dark",
+            "file": "tokens/dark-after.json",
+            "complete": false,
+            "tokens": []
+          }
+        ]
+      },
+      "expected": [],
+      "unavailable": [
+        {
+          "theme": "dark",
+          "path": "color.text",
+          "reason": "incomplete-theme-inventory"
+        }
+      ]
+    }
+  ]
+}
