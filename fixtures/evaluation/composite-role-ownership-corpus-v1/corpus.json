@@ -1,0 +1,307 @@
+{
+  "version": 1,
+  "mapping": {
+    "version": "synthetic-ownership-v1",
+    "composites": [
+      {
+        "role": "listbox",
+        "alternatives": [
+          { "roles": ["option"], "wcag": ["4.1.2"] },
+          { "roles": ["group", "option"], "wcag": ["1.3.1", "4.1.2"] }
+        ]
+      },
+      {
+        "role": "grid",
+        "alternatives": [{ "roles": ["row", "gridcell"], "wcag": ["1.3.1"] }]
+      },
+      {
+        "role": "row",
+        "alternatives": [
+          { "roles": ["gridcell"], "wcag": ["4.1.2"] },
+          { "roles": ["rowheader"], "wcag": ["1.3.1"] }
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "direct-left",
+      "tree": {
+        "rootId": "root",
+        "nodes": [
+          {
+            "id": "root",
+            "role": "region",
+            "ownedChildren": ["left", "right"],
+            "childrenComplete": true
+          },
+          {
+            "id": "left",
+            "role": "listbox",
+            "ownedChildren": ["choice"],
+            "childrenComplete": true
+          },
+          { "id": "right", "role": "listbox", "ownedChildren": [], "childrenComplete": true },
+          { "id": "choice", "role": "option", "ownedChildren": [], "childrenComplete": true }
+        ]
+      },
+      "expected": [
+        {
+          "ownerId": "right",
+          "role": "listbox",
+          "alternative": ["group", "option"],
+          "wcag": ["1.3.1", "4.1.2"]
+        },
+        { "ownerId": "right", "role": "listbox", "alternative": ["option"], "wcag": ["4.1.2"] }
+      ]
+    },
+    {
+      "id": "direct-right",
+      "tree": {
+        "rootId": "root",
+        "nodes": [
+          {
+            "id": "root",
+            "role": "region",
+            "ownedChildren": ["left", "right"],
+            "childrenComplete": true
+          },
+          { "id": "left", "role": "listbox", "ownedChildren": [], "childrenComplete": true },
+          {
+            "id": "right",
+            "role": "listbox",
+            "ownedChildren": ["choice"],
+            "childrenComplete": true
+          },
+          { "id": "choice", "role": "option", "ownedChildren": [], "childrenComplete": true }
+        ]
+      },
+      "expected": [
+        {
+          "ownerId": "left",
+          "role": "listbox",
+          "alternative": ["group", "option"],
+          "wcag": ["1.3.1", "4.1.2"]
+        },
+        { "ownerId": "left", "role": "listbox", "alternative": ["option"], "wcag": ["4.1.2"] }
+      ]
+    },
+    {
+      "id": "nested-left",
+      "tree": {
+        "rootId": "root",
+        "nodes": [
+          {
+            "id": "root",
+            "role": "region",
+            "ownedChildren": ["left", "right"],
+            "childrenComplete": true
+          },
+          {
+            "id": "left",
+            "role": "listbox",
+            "ownedChildren": ["left-group"],
+            "childrenComplete": true
+          },
+          {
+            "id": "right",
+            "role": "listbox",
+            "ownedChildren": ["right-group"],
+            "childrenComplete": true
+          },
+          {
+            "id": "left-group",
+            "role": "group",
+            "ownedChildren": ["choice"],
+            "childrenComplete": true
+          },
+          { "id": "right-group", "role": "group", "ownedChildren": [], "childrenComplete": true },
+          { "id": "choice", "role": "option", "ownedChildren": [], "childrenComplete": true }
+        ]
+      },
+      "expected": [
+        {
+          "ownerId": "right",
+          "role": "listbox",
+          "alternative": ["group", "option"],
+          "wcag": ["1.3.1", "4.1.2"]
+        },
+        { "ownerId": "right", "role": "listbox", "alternative": ["option"], "wcag": ["4.1.2"] }
+      ]
+    },
+    {
+      "id": "nested-right",
+      "tree": {
+        "rootId": "root",
+        "nodes": [
+          {
+            "id": "root",
+            "role": "region",
+            "ownedChildren": ["left", "right"],
+            "childrenComplete": true
+          },
+          {
+            "id": "left",
+            "role": "listbox",
+            "ownedChildren": ["left-group"],
+            "childrenComplete": true
+          },
+          {
+            "id": "right",
+            "role": "listbox",
+            "ownedChildren": ["right-group"],
+            "childrenComplete": true
+          },
+          { "id": "left-group", "role": "group", "ownedChildren": [], "childrenComplete": true },
+          {
+            "id": "right-group",
+            "role": "group",
+            "ownedChildren": ["choice"],
+            "childrenComplete": true
+          },
+          { "id": "choice", "role": "option", "ownedChildren": [], "childrenComplete": true }
+        ]
+      },
+      "expected": [
+        {
+          "ownerId": "left",
+          "role": "listbox",
+          "alternative": ["group", "option"],
+          "wcag": ["1.3.1", "4.1.2"]
+        },
+        { "ownerId": "left", "role": "listbox", "alternative": ["option"], "wcag": ["4.1.2"] }
+      ]
+    },
+    {
+      "id": "unrelated-additions",
+      "tree": {
+        "rootId": "root",
+        "nodes": [
+          {
+            "id": "root",
+            "role": "region",
+            "ownedChildren": ["left", "right", "stray"],
+            "childrenComplete": true
+          },
+          {
+            "id": "left",
+            "role": "listbox",
+            "ownedChildren": ["action"],
+            "childrenComplete": true
+          },
+          {
+            "id": "right",
+            "role": "listbox",
+            "ownedChildren": ["choice"],
+            "childrenComplete": true
+          },
+          { "id": "choice", "role": "option", "ownedChildren": [], "childrenComplete": true },
+          { "id": "action", "role": "button", "ownedChildren": [], "childrenComplete": true },
+          { "id": "stray", "role": "option", "ownedChildren": [], "childrenComplete": true }
+        ]
+      },
+      "expected": [
+        {
+          "ownerId": "left",
+          "role": "listbox",
+          "alternative": ["group", "option"],
+          "wcag": ["1.3.1", "4.1.2"]
+        },
+        { "ownerId": "left", "role": "listbox", "alternative": ["option"], "wcag": ["4.1.2"] }
+      ]
+    },
+    {
+      "id": "other-composite",
+      "tree": {
+        "rootId": "outer",
+        "nodes": [
+          { "id": "outer", "role": "grid", "ownedChildren": ["inner"], "childrenComplete": true },
+          { "id": "inner", "role": "row", "ownedChildren": ["cell"], "childrenComplete": true },
+          { "id": "cell", "role": "gridcell", "ownedChildren": [], "childrenComplete": true }
+        ]
+      },
+      "expected": [
+        {
+          "ownerId": "outer",
+          "role": "grid",
+          "alternative": ["row", "gridcell"],
+          "wcag": ["1.3.1"]
+        }
+      ]
+    },
+    {
+      "id": "wrong-wrapper",
+      "tree": {
+        "rootId": "root",
+        "nodes": [
+          {
+            "id": "root",
+            "role": "region",
+            "ownedChildren": ["left", "right"],
+            "childrenComplete": true
+          },
+          { "id": "left", "role": "listbox", "ownedChildren": ["group"], "childrenComplete": true },
+          {
+            "id": "right",
+            "role": "listbox",
+            "ownedChildren": ["choice"],
+            "childrenComplete": true
+          },
+          { "id": "choice", "role": "option", "ownedChildren": [], "childrenComplete": true },
+          {
+            "id": "group",
+            "role": "generic",
+            "ownedChildren": ["second"],
+            "childrenComplete": true
+          },
+          { "id": "second", "role": "option", "ownedChildren": [], "childrenComplete": true }
+        ]
+      },
+      "expected": [
+        {
+          "ownerId": "left",
+          "role": "listbox",
+          "alternative": ["group", "option"],
+          "wcag": ["1.3.1", "4.1.2"]
+        },
+        { "ownerId": "left", "role": "listbox", "alternative": ["option"], "wcag": ["4.1.2"] }
+      ]
+    },
+    {
+      "id": "both-satisfied",
+      "tree": {
+        "rootId": "root",
+        "nodes": [
+          {
+            "id": "root",
+            "role": "region",
+            "ownedChildren": ["left", "right"],
+            "childrenComplete": true
+          },
+          { "id": "left", "role": "listbox", "ownedChildren": ["group"], "childrenComplete": true },
+          {
+            "id": "right",
+            "role": "listbox",
+            "ownedChildren": ["choice"],
+            "childrenComplete": true
+          },
+          { "id": "choice", "role": "option", "ownedChildren": [], "childrenComplete": true },
+          { "id": "group", "role": "group", "ownedChildren": ["second"], "childrenComplete": true },
+          { "id": "second", "role": "option", "ownedChildren": [], "childrenComplete": true }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "alternative-role",
+      "tree": {
+        "rootId": "inner",
+        "nodes": [
+          { "id": "inner", "role": "row", "ownedChildren": ["heading"], "childrenComplete": true },
+          { "id": "heading", "role": "rowheader", "ownedChildren": [], "childrenComplete": true }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
