@@ -8,6 +8,7 @@ import {
   type HumanGateObservation,
   type HumanWorkflowReplay,
 } from './workflow-human-replay.js';
+import type { HumanGateSignal } from './workflow-human-gate.js';
 
 const digestSchema = z.string().regex(/^[0-9a-f]{64}$/);
 const timestampSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -112,6 +113,67 @@ function cloneLedger(ledger: WorkflowCompletionLedger): WorkflowCompletionLedger
   };
 }
 
+function snapshotSignal(signal: unknown): HumanGateSignal | undefined {
+  if (signal === undefined) return undefined;
+  if (signal === null || typeof signal !== 'object') {
+    throw new Error('Invalid gate signal');
+  }
+  const raw = signal as {
+    runId?: unknown;
+    nodeId?: unknown;
+    roleCheck?: unknown;
+  };
+  const runId = raw.runId;
+  const nodeId = raw.nodeId;
+  const rawRoleCheck = raw.roleCheck;
+  const roleCheck =
+    rawRoleCheck !== null && typeof rawRoleCheck === 'object'
+      ? {
+          role: (rawRoleCheck as { role?: unknown }).role,
+          allowed: (rawRoleCheck as { allowed?: unknown }).allowed,
+        }
+      : undefined;
+  return {
+    runId,
+    nodeId,
+    roleCheck,
+  } as HumanGateSignal;
+}
+
+function snapshotObservations(
+  observations: readonly HumanGateObservation[],
+): HumanGateObservation[] {
+  if (!Array.isArray(observations)) {
+    throw new Error('Observations must be an array');
+  }
+  const length = observations.length;
+  const snapshot: HumanGateObservation[] = [];
+  let previousAt: number | undefined;
+
+  for (let index = 0; index < length; index += 1) {
+    if (!Object.hasOwn(observations, index)) {
+      throw new Error('Observation batch must be dense');
+    }
+    const raw = observations[index];
+    if (raw === null || typeof raw !== 'object') {
+      throw new Error('Invalid gate observation');
+    }
+    const at = raw.at;
+    if (!Number.isSafeInteger(at) || at < 0) {
+      throw new Error('Invalid gate time');
+    }
+    if (previousAt !== undefined && at < previousAt) {
+      throw new Error('Observation time precedes previous observation');
+    }
+    previousAt = at;
+
+    const signal = snapshotSignal(raw.signal);
+    snapshot.push(signal === undefined ? { at } : { at, signal });
+  }
+
+  return snapshot;
+}
+
 /**
  * Internal wrapper around replayHumanWorkflowGate that owns a checkpoint
  * carrying the prior gate state, completion ledger, pinned workflow identity,
@@ -141,15 +203,23 @@ export function replayHumanWorkflowGateWithCheckpoint(
     if (checkpoint.lastObservedAt < checkpoint.state.startedAt) {
       throw new Error('Checkpoint last observation precedes gate start');
     }
+    if (
+      checkpoint.state.status === 'pending' &&
+      checkpoint.lastObservedAt >= checkpoint.state.deadline
+    ) {
+      throw new Error('Pending checkpoint cannot have reached its deadline');
+    }
+    if (
+      checkpoint.state.status === 'incomplete' &&
+      checkpoint.lastObservedAt < checkpoint.state.deadline
+    ) {
+      throw new Error('Timed-out checkpoint precedes its deadline');
+    }
 
-    const firstObservation = input.observations[0];
-    if (firstObservation !== undefined) {
-      if (!Number.isSafeInteger(firstObservation.at) || firstObservation.at < 0) {
-        throw new Error('Invalid gate time');
-      }
-      if (firstObservation.at < checkpoint.lastObservedAt) {
-        throw new Error('Observation time precedes previous observation');
-      }
+    const observations = snapshotObservations(input.observations);
+    const firstObservation = observations[0];
+    if (firstObservation !== undefined && firstObservation.at < checkpoint.lastObservedAt) {
+      throw new Error('Observation time precedes previous observation');
     }
 
     const replayed = replayHumanWorkflowGate({
@@ -159,10 +229,10 @@ export function replayHumanWorkflowGateWithCheckpoint(
       ledger: cloneLedger(checkpoint.ledger),
       nodeId: input.nodeId,
       priorState: cloneState(checkpoint.state),
-      observations: input.observations,
+      observations,
     });
 
-    const lastObservation = input.observations.at(-1);
+    const lastObservation = observations.at(-1);
     return {
       checkpoint: {
         state: cloneState(replayed.state),
@@ -178,19 +248,20 @@ export function replayHumanWorkflowGateWithCheckpoint(
     };
   }
 
+  const observations = snapshotObservations(input.observations);
+  const lastObservation = observations.at(-1);
+  if (lastObservation === undefined) {
+    throw new Error('A start observation is required');
+  }
+
   const replayed = replayHumanWorkflowGate({
     runId: input.runId,
     document,
     contentDigest,
     ledger: cloneLedger(input.ledger),
     nodeId: input.nodeId,
-    observations: input.observations,
+    observations,
   });
-
-  const lastObservation = input.observations.at(-1);
-  if (lastObservation === undefined) {
-    throw new Error('A start observation is required');
-  }
 
   return {
     checkpoint: {

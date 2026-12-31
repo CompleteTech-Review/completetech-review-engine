@@ -17,14 +17,25 @@ When resuming from a checkpoint, the helper verifies that:
 - the checkpoint's pinned `workflow` identity and `ledger` pin match the supplied
   `document` and `contentDigest`
 - `lastObservedAt` does not precede the gate's `startedAt`
-- if `observations` is non-empty, its first observation timestamp is greater
-  than or equal to `checkpoint.lastObservedAt` (rejecting backdated observations
-  even when they are still later than `startedAt`)
+- `state.status` is consistent with `lastObservedAt` and `state.deadline`: a
+  `pending` checkpoint cannot have `lastObservedAt >= deadline`, and an
+  `incomplete` (timed-out) checkpoint cannot have `lastObservedAt < deadline`; a
+  `completed` checkpoint may carry a `lastObservedAt` at or beyond `deadline`
+  from late duplicate observations
+- the supplied observation batch is captured once into a dense array of plain
+  objects (including `at` and any supplied `signal` / `roleCheck` fields) before
+  ordering checks, delegation to `replayHumanWorkflowGate`, and recording
+  `lastObservedAt` — sparse arrays, non-safe-integer timestamps, and decreasing
+  timestamps are rejected without reading getters multiple times or allowing
+  later observations to mutate earlier snapshots
+- if `observations` is non-empty, its first captured observation timestamp is
+  greater than or equal to `checkpoint.lastObservedAt` (rejecting backdated
+  observations even when they are still later than `startedAt`)
 
 Equal timestamps remain permitted across batches. Empty batches preserve the
 original `startedAt`, `deadline` and `lastObservedAt`. All signal matching, role
 checking, within-batch ordering, timeout precedence and terminal replay behavior
-are delegated to `replayHumanWorkflowGate`.
+are delegated to `replayHumanWorkflowGate` using the captured dense snapshot.
 
 Rejected calls throw before constructing or returning a new checkpoint, leaving
 the caller's checkpoint and inputs unchanged. Inputs and returned checkpoints are
