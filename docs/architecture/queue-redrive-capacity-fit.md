@@ -1,0 +1,9 @@
+# Offline queue redrive capacity fit
+
+`reviewQueueRedriveCapacityFit` projects one caller-normalized source backlog into a destination queue. Both identities contain `scope` and `name`; the scopes must match. The source supplies a nonnegative backlog and a positive fixed replay rate. The destination supplies current occupancy, finite capacity, and arrival and service rates. Rates are exact nonnegative rational messages per second, represented by integer numerator and positive integer denominator. Arrival and service rates may be explicitly marked missing, in which case no capacity projection is made.
+
+Replay duration is backlog divided by the fixed replay rate. During that duration, destination occupancy changes by replay rate plus arrival rate minus service rate. The helper uses reduced `bigint` fractions, so partial seconds and fractional message counts are compared exactly without rounding. Projected peak occupancy is the greater of starting occupancy and ending occupancy because the model assumes constant rates. Equality with capacity fits; a greater peak is a projected overflow. Starting exactly at capacity has the separate `already-full` result. An empty source backlog has zero replay duration and can be evaluated without arrival or service rates.
+
+The output includes its constant-rate and no-broker-observation assumptions and carries `model_inferred` evidence. All identities, backlog, occupancy, capacity and rates are caller-supplied normalized facts. This is a deterministic capacity calculation, not a load simulation, broker call, runtime observation or rate recommendation. It does not model bursts, batching, integer scheduling, time-varying rates or operational behavior.
+
+Focused behavior is covered by `packages/evidence/test/queue-redrive-capacity-fit.test.ts`.
