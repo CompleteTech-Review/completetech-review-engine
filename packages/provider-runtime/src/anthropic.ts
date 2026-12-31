@@ -14,6 +14,7 @@ import {
 } from '@ctr/core';
 import { z } from 'zod';
 import { anthropicProtocol } from './anthropic-protocol.js';
+import type { RunCacheObservationHandoff } from './cache-observation-handoff.js';
 import { getAnthropicTextModelProfile } from './model-profile.js';
 import type { WireRequest, WireResult } from './protocol.js';
 import { events, failure, MAX_REQUEST_BYTES, Operation, post, readBody } from './transport.js';
@@ -52,6 +53,11 @@ export interface VertexAnthropicProviderOptions {
 
 type VertexRoute = { readonly project: string; readonly region: string };
 
+/** Internal offline observation opt-in; ordinary provider call options stay unchanged. */
+export interface AnthropicCallOptions extends ProviderCallOptions {
+  readonly runCacheObservation?: RunCacheObservationHandoff;
+}
+
 class AnthropicAdapter<P extends 'anthropic' | 'vertex-anthropic'> implements ProviderAdapter {
   readonly provider: P;
   readonly capabilities = Object.freeze({ streaming: true, structuredOutput: true });
@@ -84,7 +90,7 @@ class AnthropicAdapter<P extends 'anthropic' | 'vertex-anthropic'> implements Pr
 
   async invoke<T = never>(
     request: ProviderRequest<T>,
-    options?: ProviderCallOptions,
+    options?: AnthropicCallOptions,
   ): Promise<ProviderResponse<T>> {
     const operation = new Operation(
       options?.signal,
@@ -120,6 +126,7 @@ class AnthropicAdapter<P extends 'anthropic' | 'vertex-anthropic'> implements Pr
               parseStructuredOutput(this.provider, checked.schema, result.text),
             );
       operation.active();
+      options?.runCacheObservation?.capture(result);
       return {
         provider: this.provider,
         model: wire.model,
@@ -138,7 +145,7 @@ class AnthropicAdapter<P extends 'anthropic' | 'vertex-anthropic'> implements Pr
 
   async *stream(
     request: ProviderStreamRequest,
-    options?: ProviderCallOptions,
+    options?: AnthropicCallOptions,
   ): AsyncGenerator<ProviderStreamEvent> {
     const operation = new Operation(
       options?.signal,
@@ -173,6 +180,7 @@ class AnthropicAdapter<P extends 'anthropic' | 'vertex-anthropic'> implements Pr
       state.finish();
       if (!result) throw failure('output_invalid');
       operation.active();
+      options?.runCacheObservation?.capture(result);
       // No socket, policy promise or deadline survives a completion event.
       operation.close();
       yield { type: 'completed', finishReason: result.finishReason, usage: result.usage };
