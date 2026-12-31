@@ -1,0 +1,310 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "ordinary-rename",
+      "category": "supported",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.v1.Record",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "text_value",
+                  "type": "string",
+                  "oneof": "old_value",
+                  "source": { "file": "record.proto", "line": 10 }
+                },
+                {
+                  "number": 2,
+                  "name": "count_value",
+                  "type": "int32",
+                  "oneof": "old_value",
+                  "source": { "file": "record.proto", "line": 11 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.v1.Record",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "text_value",
+                  "type": "string",
+                  "oneof": "value_choice",
+                  "source": { "file": "record.proto", "line": 20 }
+                },
+                {
+                  "number": 2,
+                  "name": "count_value",
+                  "type": "int32",
+                  "oneof": "value_choice",
+                  "source": { "file": "record.proto", "line": 21 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "renamed-oneof",
+          "fullName": "fictional.v1.Record",
+          "beforeName": "old_value",
+          "afterName": "value_choice",
+          "fieldNumbers": [1, 2],
+          "beforeSources": [
+            { "file": "record.proto", "line": 10 },
+            { "file": "record.proto", "line": 11 }
+          ],
+          "afterSources": [
+            { "file": "record.proto", "line": 20 },
+            { "file": "record.proto", "line": 21 }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "two-names-swapped-memberships-stay-identifiable",
+      "category": "supported",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.v1.Record",
+              "fields": [
+                { "number": 1, "name": "a", "type": "string", "oneof": "alpha" },
+                { "number": 2, "name": "b", "type": "string", "oneof": "alpha" },
+                { "number": 3, "name": "c", "type": "string", "oneof": "beta" },
+                { "number": 4, "name": "d", "type": "string", "oneof": "beta" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.v1.Record",
+              "fields": [
+                { "number": 4, "name": "d", "type": "string", "oneof": "alpha" },
+                { "number": 2, "name": "b", "type": "string", "oneof": "beta" },
+                { "number": 3, "name": "c", "type": "string", "oneof": "alpha" },
+                { "number": 1, "name": "a", "type": "string", "oneof": "beta" }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "renamed-oneof",
+          "fullName": "fictional.v1.Record",
+          "beforeName": "alpha",
+          "afterName": "beta",
+          "fieldNumbers": [1, 2],
+          "beforeSources": [],
+          "afterSources": [],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "renamed-oneof",
+          "fullName": "fictional.v1.Record",
+          "beforeName": "beta",
+          "afterName": "alpha",
+          "fieldNumbers": [3, 4],
+          "beforeSources": [],
+          "afterSources": [],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "split-is-not-one-rename",
+      "category": "unsupported",
+      "reason": "A split changes membership identity; the comparator does not map split groups to one another.",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.v1.Record",
+              "fields": [
+                { "number": 1, "name": "a", "type": "string", "oneof": "pair" },
+                { "number": 2, "name": "b", "type": "string", "oneof": "pair" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.v1.Record",
+              "fields": [
+                { "number": 1, "name": "a", "type": "string", "oneof": "first" },
+                { "number": 2, "name": "b", "type": "string", "oneof": "second" }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "merge-is-not-one-rename",
+      "category": "unsupported",
+      "reason": "A merge changes membership identity; the comparator does not map multiple groups to one.",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.v1.Record",
+              "fields": [
+                { "number": 1, "name": "a", "type": "string", "oneof": "first" },
+                { "number": 2, "name": "b", "type": "string", "oneof": "second" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.v1.Record",
+              "fields": [
+                { "number": 1, "name": "a", "type": "string", "oneof": "joined" },
+                { "number": 2, "name": "b", "type": "string", "oneof": "joined" }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "member-type-change-suppresses-rename",
+      "category": "unsupported",
+      "reason": "A retained member type change prevents this comparator from attributing the group-name change as a rename.",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.v1.Record",
+              "fields": [
+                { "number": 1, "name": "a", "type": "string", "oneof": "old" },
+                { "number": 2, "name": "b", "type": "string", "oneof": "old" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.v1.Record",
+              "fields": [
+                { "number": 1, "name": "a", "type": "string", "oneof": "new" },
+                { "number": 2, "name": "b", "type": "int32", "oneof": "new" }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "synthetic-proto3-optional-wrapper-excluded",
+      "category": "unsupported",
+      "reason": "Compiler-generated proto3 optional wrappers are not explicit source oneofs and are excluded.",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.v1.Record",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "maybe",
+                  "type": "string",
+                  "oneof": "_maybe",
+                  "syntheticOptionalOneof": true
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.v1.Record",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "maybe",
+                  "type": "string",
+                  "oneof": "_maybe_new",
+                  "syntheticOptionalOneof": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "incomplete-membership-kept-separate",
+      "category": "incomplete",
+      "reason": "Unresolved membership makes the message inconclusive; no rename is scored.",
+      "input": {
+        "before": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.v1.Record",
+              "fields": [
+                { "number": 1, "name": "a", "type": "string", "oneof": "old" },
+                { "number": 2, "name": "b", "type": "string", "oneof": "old", "unresolved": true }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "fictional.v1.Record",
+              "fields": [
+                { "number": 1, "name": "a", "type": "string", "oneof": "new" },
+                { "number": 2, "name": "b", "type": "string", "oneof": "new" }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive",
+      "expectedDiagnostic": {
+        "code": "unresolved-membership",
+        "fullName": "fictional.v1.Record",
+        "side": "before",
+        "evidenceLevel": "static_tool"
+      }
+    }
+  ]
+}
