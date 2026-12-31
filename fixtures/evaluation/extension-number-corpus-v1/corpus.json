@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "extension-number-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic normalized protobuf extension inventories; score newly colliding attributed pairs only.",
+  "cases": [
+    {
+      "id": "third-extension-adds-two-pairs",
+      "description": "A third extension joins an existing collision; the baseline pair stays pre-existing and is not scored.",
+      "before": {
+        "status": "complete",
+        "extensions": [
+          {
+            "fullName": "acme.ext.alpha",
+            "extendee": "acme.v1.Message",
+            "number": 17,
+            "source": { "file": "acme/alpha.proto", "line": 7 }
+          },
+          {
+            "fullName": "acme.ext.beta",
+            "extendee": "acme.v1.Message",
+            "number": 17,
+            "source": { "file": "acme/beta.proto", "line": 11 }
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "extensions": [
+          {
+            "fullName": "acme.ext.alpha",
+            "extendee": "acme.v1.Message",
+            "number": 17,
+            "source": { "file": "acme/alpha.proto", "line": 7 }
+          },
+          {
+            "fullName": "acme.ext.beta",
+            "extendee": "acme.v1.Message",
+            "number": 17,
+            "source": { "file": "acme/beta.proto", "line": 11 }
+          },
+          {
+            "fullName": "acme.ext.gamma",
+            "extendee": "acme.v1.Message",
+            "number": 17,
+            "source": { "file": "acme/gamma.proto", "line": 19 }
+          }
+        ]
+      },
+      "labels": [
+        {
+          "extendee": "acme.v1.Message",
+          "number": 17,
+          "extensions": [
+            { "fullName": "acme.ext.alpha", "source": { "file": "acme/alpha.proto", "line": 7 } },
+            { "fullName": "acme.ext.gamma", "source": { "file": "acme/gamma.proto", "line": 19 } }
+          ]
+        },
+        {
+          "extendee": "acme.v1.Message",
+          "number": 17,
+          "extensions": [
+            { "fullName": "acme.ext.beta", "source": { "file": "acme/beta.proto", "line": 11 } },
+            { "fullName": "acme.ext.gamma", "source": { "file": "acme/gamma.proto", "line": 19 } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "distinct-extendees-and-resolved-collision",
+      "description": "Equal numbers on different extendees are independent, and removing one member resolves a prior collision.",
+      "before": {
+        "status": "complete",
+        "extensions": [
+          { "fullName": "acme.ext.left", "extendee": "acme.v1.Message", "number": 23 },
+          { "fullName": "acme.ext.right", "extendee": "acme.v1.Message", "number": 23 },
+          { "fullName": "acme.ext.other", "extendee": "acme.v1.Other", "number": 23 }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "extensions": [
+          { "fullName": "acme.ext.left", "extendee": "acme.v1.Message", "number": 23 },
+          { "fullName": "acme.ext.other", "extendee": "acme.v1.Other", "number": 23 }
+        ]
+      },
+      "labels": []
+    },
+    {
+      "id": "incomplete-import-inventory",
+      "description": "An incomplete import inventory suppresses collision claims and is reported as unavailable.",
+      "before": { "status": "incomplete", "extensions": [] },
+      "after": { "status": "complete", "extensions": [] },
+      "unavailable": "incomplete-import-inventory",
+      "labels": []
+    },
+    {
+      "id": "unknown-missing-inventory",
+      "description": "A missing normalized inventory is represented as unknown and remains unavailable.",
+      "before": { "status": "complete", "extensions": [] },
+      "after": { "status": "unknown", "extensions": [] },
+      "unavailable": "missing-inventory",
+      "labels": []
+    }
+  ]
+}
