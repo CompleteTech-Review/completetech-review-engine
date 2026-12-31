@@ -1,0 +1,340 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-scopes",
+      "input": {
+        "chart": { "name": "batch-import", "version": "1.0.0" },
+        "renderRevision": "import-01",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/loaders.yaml",
+            "documents": [
+              {
+                "apiVersion": "v1",
+                "kind": "Pod",
+                "metadata": { "name": "loader", "namespace": "blue" },
+                "spec": {
+                  "volumes": [
+                    { "name": "work", "emptyDir": {} },
+                    {
+                      "name": "facts",
+                      "projected": {
+                        "sources": [
+                          {
+                            "downwardAPI": {
+                              "items": [{ "path": "identity/labels" }, { "path": "profile/name" }]
+                            }
+                          },
+                          { "configMap": { "name": "defaults" } },
+                          {
+                            "downwardAPI": {
+                              "items": [{ "path": "profile/name" }, { "path": "identity" }]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "containers": [
+                    {
+                      "name": "loader",
+                      "volumeMounts": [{ "name": "facts", "mountPath": "/run/import" }]
+                    }
+                  ],
+                  "initContainers": [
+                    {
+                      "name": "prepare",
+                      "volumeMounts": [
+                        { "name": "work", "mountPath": "/run/import" },
+                        { "name": "facts", "mountPath": "/run/import" }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "apiVersion": "v1",
+                "kind": "Pod",
+                "metadata": { "name": "loader", "namespace": "green" },
+                "spec": {
+                  "volumes": [
+                    {
+                      "name": "facts",
+                      "downwardAPI": {
+                        "items": [{ "path": "profile" }, { "path": "profile/name" }]
+                      }
+                    },
+                    { "name": "scratch", "emptyDir": {} }
+                  ],
+                  "containers": [
+                    {
+                      "name": "loader",
+                      "volumeMounts": [{ "name": "facts", "mountPath": "/run/import" }]
+                    }
+                  ],
+                  "initContainers": [
+                    {
+                      "name": "prepare",
+                      "volumeMounts": [
+                        { "name": "scratch", "mountPath": "/run/import" },
+                        { "name": "facts", "mountPath": "/run/import/facts" }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "apiVersion": "v1",
+                "kind": "Pod",
+                "metadata": { "name": "loader", "namespace": "amber" },
+                "spec": {
+                  "volumes": [
+                    { "name": "cache", "emptyDir": {} },
+                    { "name": "work", "emptyDir": {} },
+                    {
+                      "name": "facts",
+                      "downwardAPI": {
+                        "items": [{ "path": "profile/labels" }, { "path": "profile/name" }]
+                      }
+                    }
+                  ],
+                  "containers": [
+                    {
+                      "name": "loader",
+                      "volumeMounts": [{ "name": "cache", "mountPath": "/run/import" }]
+                    }
+                  ],
+                  "initContainers": [
+                    {
+                      "name": "prepare",
+                      "volumeMounts": [
+                        { "name": "cache", "mountPath": "/cache" },
+                        { "name": "facts", "mountPath": "/run/import" },
+                        { "name": "work", "mountPath": "/run/import" }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "files": [
+          {
+            "code": "file-directory-prefix",
+            "evidenceLevel": "static_tool",
+            "workload": {
+              "apiVersion": "v1",
+              "kind": "Pod",
+              "name": "loader",
+              "namespace": "blue",
+              "source": { "templatePath": "templates/loaders.yaml", "documentIndex": 0 }
+            },
+            "volume": { "name": "facts", "index": 1 },
+            "firstItem": { "sourceIndex": 2, "itemIndex": 1 },
+            "secondItem": { "sourceIndex": 0, "itemIndex": 0 }
+          },
+          {
+            "code": "duplicate-path",
+            "evidenceLevel": "static_tool",
+            "workload": {
+              "apiVersion": "v1",
+              "kind": "Pod",
+              "name": "loader",
+              "namespace": "blue",
+              "source": { "templatePath": "templates/loaders.yaml", "documentIndex": 0 }
+            },
+            "volume": { "name": "facts", "index": 1 },
+            "firstItem": { "sourceIndex": 0, "itemIndex": 1 },
+            "secondItem": { "sourceIndex": 2, "itemIndex": 0 }
+          },
+          {
+            "code": "file-directory-prefix",
+            "evidenceLevel": "static_tool",
+            "workload": {
+              "apiVersion": "v1",
+              "kind": "Pod",
+              "name": "loader",
+              "namespace": "green",
+              "source": { "templatePath": "templates/loaders.yaml", "documentIndex": 1 }
+            },
+            "volume": { "name": "facts", "index": 0 },
+            "firstItem": { "sourceIndex": 0, "itemIndex": 0 },
+            "secondItem": { "sourceIndex": 0, "itemIndex": 1 }
+          }
+        ],
+        "mounts": [
+          {
+            "code": "volume-mount-path-collision",
+            "evidenceLevel": "static_tool",
+            "workload": {
+              "apiVersion": "v1",
+              "kind": "Pod",
+              "name": "loader",
+              "namespace": "blue"
+            },
+            "container": { "kind": "initContainer", "name": "prepare" },
+            "mountPath": "/run/import",
+            "volumes": [
+              {
+                "volumeName": "facts",
+                "sources": [
+                  { "templatePath": "templates/loaders.yaml", "documentIndex": 0, "mountIndex": 1 }
+                ]
+              },
+              {
+                "volumeName": "work",
+                "sources": [
+                  { "templatePath": "templates/loaders.yaml", "documentIndex": 0, "mountIndex": 0 }
+                ]
+              }
+            ]
+          },
+          {
+            "code": "volume-mount-path-collision",
+            "evidenceLevel": "static_tool",
+            "workload": {
+              "apiVersion": "v1",
+              "kind": "Pod",
+              "name": "loader",
+              "namespace": "amber"
+            },
+            "container": { "kind": "initContainer", "name": "prepare" },
+            "mountPath": "/run/import",
+            "volumes": [
+              {
+                "volumeName": "facts",
+                "sources": [
+                  { "templatePath": "templates/loaders.yaml", "documentIndex": 2, "mountIndex": 1 }
+                ]
+              },
+              {
+                "volumeName": "work",
+                "sources": [
+                  { "templatePath": "templates/loaders.yaml", "documentIndex": 2, "mountIndex": 2 }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-shared-paths",
+      "input": {
+        "chart": { "name": "batch-import", "version": "1.0.0" },
+        "renderRevision": "import-02",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/loaders.yaml",
+            "documents": [
+              {
+                "apiVersion": "v1",
+                "kind": "Pod",
+                "metadata": { "name": "loader", "namespace": "blue" },
+                "spec": {
+                  "volumes": [
+                    { "name": "work", "emptyDir": {} },
+                    {
+                      "name": "facts",
+                      "projected": {
+                        "sources": [
+                          {
+                            "downwardAPI": {
+                              "items": [{ "path": "identity/labels" }, { "path": "profile/name" }]
+                            }
+                          },
+                          { "configMap": { "name": "defaults" } },
+                          {
+                            "downwardAPI": {
+                              "items": [{ "path": "profile/namespace" }, { "path": "identity/uid" }]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "containers": [
+                    {
+                      "name": "loader",
+                      "volumeMounts": [{ "name": "facts", "mountPath": "/run/import" }]
+                    },
+                    {
+                      "name": "reporter",
+                      "volumeMounts": [{ "name": "work", "mountPath": "/run/import" }]
+                    }
+                  ],
+                  "initContainers": [
+                    {
+                      "name": "prepare",
+                      "volumeMounts": [
+                        { "name": "work", "mountPath": "/run/import" },
+                        { "name": "facts", "mountPath": "/run/facts" }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": { "files": [], "mounts": [] }
+    },
+    {
+      "id": "partial-render",
+      "input": {
+        "chart": { "name": "batch-import", "version": "1.0.0" },
+        "renderRevision": "import-03",
+        "completeness": "incomplete",
+        "templates": [
+          {
+            "path": "templates/loaders.yaml",
+            "documents": [
+              {
+                "apiVersion": "v1",
+                "kind": "Pod",
+                "metadata": { "name": "loader", "namespace": "blue" },
+                "spec": {
+                  "volumes": [
+                    { "name": "work", "emptyDir": {} },
+                    {
+                      "name": "facts",
+                      "projected": {
+                        "sources": [
+                          { "downwardAPI": { "items": [{ "path": "profile/name" }] } },
+                          { "downwardAPI": { "items": [{ "path": "profile/name" }] } }
+                        ]
+                      }
+                    }
+                  ],
+                  "containers": [
+                    {
+                      "name": "loader",
+                      "volumeMounts": [{ "name": "facts", "mountPath": "/run/import" }]
+                    }
+                  ],
+                  "initContainers": [
+                    {
+                      "name": "prepare",
+                      "volumeMounts": [
+                        { "name": "work", "mountPath": "/run/import" },
+                        { "name": "facts", "mountPath": "/run/import" }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": { "diagnostic": "render-unavailable", "files": [], "mounts": [] }
+    }
+  ]
+}
