@@ -1,0 +1,341 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "linked-summary",
+      "documents": [
+        {
+          "id": "checkout",
+          "complete": true,
+          "dynamicContent": false,
+          "nodes": [
+            {
+              "treeScope": "root",
+              "id": "pay",
+              "ariaLabelledby": "summary help",
+              "location": { "path": "ui/summary.html", "line": 3 }
+            },
+            {
+              "treeScope": "root",
+              "id": "summary",
+              "ariaLabelledby": "title",
+              "location": { "path": "ui/summary.html", "line": 4 }
+            },
+            {
+              "treeScope": "root",
+              "id": "title",
+              "ariaLabelledby": "caption caption",
+              "location": { "path": "ui/summary.html", "line": 8, "column": 5 }
+            },
+            {
+              "treeScope": "root",
+              "id": "caption",
+              "ariaLabelledby": "total\ttitle",
+              "location": { "path": "ui/summary.html", "line": 9 }
+            },
+            {
+              "treeScope": "root",
+              "id": "total",
+              "ariaLabelledby": "caption",
+              "location": { "path": "ui/summary.html", "line": 10 }
+            },
+            {
+              "treeScope": "root",
+              "id": "help",
+              "ariaLabelledby": "tip",
+              "location": { "path": "ui/summary.html", "line": 15 }
+            },
+            {
+              "treeScope": "root",
+              "id": "tip",
+              "ariaLabelledby": "note",
+              "location": { "path": "ui/summary.html", "line": 16 }
+            },
+            {
+              "treeScope": "root",
+              "id": "note",
+              "ariaLabelledby": "help",
+              "location": { "path": "ui/summary.html", "line": 17 }
+            }
+          ]
+        }
+      ],
+      "expectedComponents": [
+        {
+          "document": "checkout",
+          "treeScope": "root",
+          "locations": [
+            { "path": "ui/summary.html", "line": 8, "column": 5 },
+            { "path": "ui/summary.html", "line": 9 },
+            { "path": "ui/summary.html", "line": 10 }
+          ]
+        },
+        {
+          "document": "checkout",
+          "treeScope": "root",
+          "locations": [
+            { "path": "ui/summary.html", "line": 15 },
+            { "path": "ui/summary.html", "line": 16 },
+            { "path": "ui/summary.html", "line": 17 }
+          ]
+        }
+      ],
+      "unproven": []
+    },
+    {
+      "id": "shared-cards",
+      "documents": [
+        {
+          "id": "cart",
+          "complete": true,
+          "dynamicContent": false,
+          "nodes": [
+            {
+              "treeScope": "root",
+              "id": "title",
+              "ariaLabelledby": "hint\ncaption",
+              "location": { "path": "ui/cart.html", "line": 6 }
+            },
+            {
+              "treeScope": "root",
+              "id": "caption",
+              "ariaLabelledby": "title",
+              "location": { "path": "ui/cart.html", "line": 7, "column": 3 }
+            },
+            {
+              "treeScope": "shadow",
+              "id": "title",
+              "ariaLabelledby": "caption",
+              "location": { "path": "ui/cart.html", "line": 12 }
+            },
+            {
+              "treeScope": "shadow",
+              "id": "caption",
+              "ariaLabelledby": "title",
+              "location": { "path": "ui/cart.html", "line": 13, "column": 3 }
+            }
+          ]
+        },
+        {
+          "id": "receipt",
+          "complete": true,
+          "dynamicContent": false,
+          "nodes": [
+            {
+              "treeScope": "root",
+              "id": "hint",
+              "ariaLabelledby": "title",
+              "location": { "path": "ui/receipt.html", "line": 5 }
+            },
+            {
+              "treeScope": "root",
+              "id": "title",
+              "ariaLabelledby": "caption",
+              "location": { "path": "ui/receipt.html", "line": 6 }
+            },
+            {
+              "treeScope": "root",
+              "id": "caption",
+              "location": { "path": "ui/receipt.html", "line": 7, "column": 3 }
+            }
+          ]
+        }
+      ],
+      "expectedComponents": [
+        {
+          "document": "cart",
+          "treeScope": "root",
+          "locations": [
+            { "path": "ui/cart.html", "line": 6 },
+            { "path": "ui/cart.html", "line": 7, "column": 3 }
+          ]
+        },
+        {
+          "document": "cart",
+          "treeScope": "shadow",
+          "locations": [
+            { "path": "ui/cart.html", "line": 12 },
+            { "path": "ui/cart.html", "line": 13, "column": 3 }
+          ]
+        }
+      ],
+      "unproven": [
+        {
+          "document": "cart",
+          "treeScope": "root",
+          "attribute": "aria-labelledby",
+          "location": { "path": "ui/cart.html", "line": 6 },
+          "token": "hint",
+          "status": "missing"
+        }
+      ]
+    },
+    {
+      "id": "self-reference",
+      "documents": [
+        {
+          "id": "receipt",
+          "complete": true,
+          "dynamicContent": false,
+          "nodes": [
+            {
+              "treeScope": "root",
+              "id": "title",
+              "ariaLabelledby": "title caption",
+              "location": { "path": "ui/receipt.html", "line": 6 }
+            },
+            {
+              "treeScope": "root",
+              "id": "caption",
+              "ariaLabelledby": "caption",
+              "location": { "path": "ui/receipt.html", "line": 7, "column": 3 }
+            }
+          ]
+        }
+      ],
+      "expectedComponents": [],
+      "unproven": []
+    },
+    {
+      "id": "repaired-summary",
+      "documents": [
+        {
+          "id": "checkout",
+          "complete": true,
+          "dynamicContent": false,
+          "nodes": [
+            {
+              "treeScope": "root",
+              "id": "pay",
+              "ariaLabelledby": "summary help",
+              "location": { "path": "ui/summary.html", "line": 3 }
+            },
+            {
+              "treeScope": "root",
+              "id": "summary",
+              "ariaLabelledby": "title",
+              "location": { "path": "ui/summary.html", "line": 4 }
+            },
+            {
+              "treeScope": "root",
+              "id": "title",
+              "ariaLabelledby": "caption caption",
+              "location": { "path": "ui/summary.html", "line": 8, "column": 5 }
+            },
+            {
+              "treeScope": "root",
+              "id": "caption",
+              "ariaLabelledby": "total",
+              "location": { "path": "ui/summary.html", "line": 9 }
+            },
+            {
+              "treeScope": "root",
+              "id": "total",
+              "location": { "path": "ui/summary.html", "line": 10 }
+            },
+            {
+              "treeScope": "root",
+              "id": "help",
+              "ariaLabelledby": "tip",
+              "location": { "path": "ui/summary.html", "line": 15 }
+            },
+            {
+              "treeScope": "root",
+              "id": "tip",
+              "ariaLabelledby": "note",
+              "location": { "path": "ui/summary.html", "line": 16 }
+            },
+            {
+              "treeScope": "root",
+              "id": "note",
+              "location": { "path": "ui/summary.html", "line": 17 }
+            }
+          ]
+        }
+      ],
+      "expectedComponents": [],
+      "unproven": []
+    },
+    {
+      "id": "unproven-links",
+      "documents": [
+        {
+          "id": "cart",
+          "complete": true,
+          "dynamicContent": false,
+          "nodes": [
+            {
+              "treeScope": "root",
+              "id": "title",
+              "ariaLabelledby": "hint caption",
+              "location": { "path": "ui/cart.html", "line": 6 }
+            },
+            {
+              "treeScope": "root",
+              "id": "caption",
+              "ariaLabelledby": "title",
+              "location": { "path": "ui/cart.html", "line": 7 }
+            },
+            {
+              "treeScope": "root",
+              "id": "caption",
+              "ariaLabelledby": "title",
+              "location": { "path": "ui/cart.html", "line": 8 }
+            },
+            {
+              "treeScope": "shadow",
+              "id": "hint",
+              "ariaLabelledby": "title",
+              "location": { "path": "ui/cart.html", "line": 11 }
+            },
+            {
+              "treeScope": "shadow",
+              "id": "title",
+              "location": { "path": "ui/cart.html", "line": 12 }
+            }
+          ]
+        },
+        {
+          "id": "receipt",
+          "complete": false,
+          "dynamicContent": true,
+          "nodes": [
+            {
+              "treeScope": "root",
+              "id": "title",
+              "ariaLabelledby": "caption",
+              "location": { "path": "ui/receipt.html", "line": 6 }
+            }
+          ]
+        }
+      ],
+      "expectedComponents": [],
+      "unproven": [
+        {
+          "document": "cart",
+          "treeScope": "root",
+          "attribute": "aria-labelledby",
+          "location": { "path": "ui/cart.html", "line": 6 },
+          "token": "hint",
+          "status": "missing"
+        },
+        {
+          "document": "cart",
+          "treeScope": "root",
+          "attribute": "aria-labelledby",
+          "location": { "path": "ui/cart.html", "line": 6 },
+          "token": "caption",
+          "status": "duplicate"
+        },
+        {
+          "document": "receipt",
+          "treeScope": "root",
+          "attribute": "aria-labelledby",
+          "location": { "path": "ui/receipt.html", "line": 6 },
+          "token": "caption",
+          "status": "unknown"
+        }
+      ]
+    }
+  ]
+}
