@@ -13,9 +13,12 @@ A recovery, equality, sparse or zero-decision observation, missing point, or
 incomplete or different agent, preset, provider, model or pinned revision
 returns null. Invalid options, counts, IDs or chronological order throw.
 
-Candidates include copies of both observations and the supplied finding IDs,
-sorted and deduplicated for stable results. IDs are caller-provided references,
-not inferred causes or verified links; an empty list is allowed. The caller must
+The function captures every documented observation field, both option values, and
+each finding ID once. It validates and decides from those captured values, and
+candidates include those exact observation snapshots and the captured finding IDs,
+sorted and deduplicated for stable results. Sparse ID arrays are invalid; an empty
+list is allowed. IDs are caller-provided references, not inferred causes or
+verified links. The caller must
 select the correct adjacent points and affected IDs, and obtain trusted group
 provenance. The series consists of inclusive as-of snapshots over the same
 caller-selected cohort, as described in [feedback precision series](feedback-precision-series.md).
