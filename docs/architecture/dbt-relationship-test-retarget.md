@@ -1,0 +1,7 @@
+# dbt relationship test retarget observations
+
+`compareDbtRelationshipTestRetarget` compares bounded, caller-resolved before and after observations for dbt relationship tests. Each observation names the test unique ID, attached child model, child column, resolved parent model unique ID, parent field, enabled state and source location. The caller supplies explicit before/after test correspondence, so generated test name changes do not affect comparisons and no correspondence is inferred from a shared child column.
+
+A change is reported only when a corresponding enabled test remains attached to the same child model and column and its parent unique ID or parent field changes. Package-qualified unique IDs distinguish models with the same name in different packages. Unmatched parallel observations on a child column are diagnosed as ambiguous; they are never paired by order or target similarity. Disabled observations are excluded. A missing target ID or field is diagnosed as unresolved and cannot produce a retarget finding. Both previous and current references retain their parent IDs, fields and source locations.
+
+Results are `model_inferred` observations of supplied manifest metadata. They do not establish referential integrity, test execution, test success or SQL behavior. The helper does not parse dbt manifests or SQL; callers are responsible for decoding and resolving observations accurately.
