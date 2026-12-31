@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "dbt-freshness-scope-corpus-v1",
+  "validatorVersion": "1.0.0",
+  "scope": "Synthetic pairs of decoded dbt source inventories. Thresholds are held constant where checks are active. Filter strings are opaque placeholders; this corpus does not interpret SQL or measure freshness.",
+  "cases": [
+    {
+      "id": "filter-introduction-removal-replacement",
+      "base": [
+        {
+          "unique_id": "source.alpha.raw.orders",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "filter": { "state": "absent" }
+        },
+        {
+          "unique_id": "source.beta.raw.orders",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "filter": { "state": "resolved", "identity": "synthetic:beta-old" }
+        },
+        {
+          "unique_id": "source.alpha.raw.payments",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "filter": { "state": "resolved", "identity": "synthetic:payment-before" }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.alpha.raw.orders",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "filter": { "state": "resolved", "identity": "synthetic:alpha-new" }
+        },
+        {
+          "unique_id": "source.beta.raw.orders",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "filter": { "state": "absent" }
+        },
+        {
+          "unique_id": "source.alpha.raw.payments",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "filter": { "state": "resolved", "identity": "synthetic:payment-after" }
+        }
+      ],
+      "expected": [
+        { "code": "filter-introduced", "source_id": "source.alpha.raw.orders" },
+        { "code": "filter-removed", "source_id": "source.beta.raw.orders" },
+        { "code": "filter-changed", "source_id": "source.alpha.raw.payments" }
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "unchanged-resolved-inheritance",
+      "base": [
+        {
+          "unique_id": "source.alpha.raw.accounts",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "freshness_resolved": true,
+          "filter": { "state": "resolved", "identity": "synthetic:inherited-filter" }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.alpha.raw.accounts",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "freshness_resolved": true,
+          "filter": { "state": "resolved", "identity": "synthetic:inherited-filter" }
+        }
+      ],
+      "expected": [],
+      "unresolved": []
+    },
+    {
+      "id": "disabled-check",
+      "base": [
+        {
+          "unique_id": "source.alpha.raw.archive",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "filter": { "state": "absent" }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.alpha.raw.archive",
+          "freshness": null,
+          "filter": { "state": "resolved", "identity": "synthetic:archive-filter" }
+        }
+      ],
+      "expected": [],
+      "unresolved": [
+        {
+          "code": "inactive-freshness-check",
+          "source_id": "source.alpha.raw.archive",
+          "side": "head",
+          "reason": "disabled-check"
+        }
+      ]
+    },
+    {
+      "id": "unavailable-effective-metadata",
+      "base": [
+        {
+          "unique_id": "source.alpha.raw.events",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "filter": { "state": "resolved", "identity": "synthetic:events-filter" }
+        },
+        {
+          "unique_id": "source.beta.raw.events",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "filter": { "state": "absent" }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.alpha.raw.events",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "filter": { "state": "unknown" }
+        },
+        {
+          "unique_id": "source.beta.raw.events",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "freshness_resolved": false,
+          "filter": { "state": "unknown" }
+        }
+      ],
+      "expected": [],
+      "unresolved": [
+        {
+          "code": "unavailable-effective-filter",
+          "source_id": "source.alpha.raw.events",
+          "side": "head",
+          "reason": "unknown-filter"
+        },
+        {
+          "code": "unavailable-effective-filter",
+          "source_id": "source.beta.raw.events",
+          "side": "head",
+          "reason": "unresolved-freshness"
+        }
+      ]
+    },
+    {
+      "id": "corrected-revision",
+      "revision": "synthetic-corrected-head-r2",
+      "base": [
+        {
+          "unique_id": "source.alpha.raw.orders",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "filter": { "state": "resolved", "identity": "synthetic:orders-before" }
+        },
+        {
+          "unique_id": "source.beta.raw.orders",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "filter": { "state": "absent" }
+        }
+      ],
+      "head": [
+        {
+          "unique_id": "source.alpha.raw.orders",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "filter": { "state": "resolved", "identity": "synthetic:orders-corrected" }
+        },
+        {
+          "unique_id": "source.beta.raw.orders",
+          "freshness": { "warn_after": { "count": 2, "period": "hour" }, "error_after": null },
+          "filter": { "state": "resolved", "identity": "synthetic:beta-corrected" }
+        }
+      ],
+      "expected": [
+        { "code": "filter-changed", "source_id": "source.alpha.raw.orders" },
+        { "code": "filter-introduced", "source_id": "source.beta.raw.orders" }
+      ],
+      "unresolved": []
+    }
+  ]
+}
