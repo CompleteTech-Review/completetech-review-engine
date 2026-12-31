@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-method-exchange",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.1.0",
+        "servers": [
+          { "url": "https://api.example.com/read" },
+          { "url": "https://api.example.com/shared" },
+          { "url": "https://api.example.com/archive" }
+        ],
+        "paths": {
+          "/orders": {
+            "get": {},
+            "post": {
+              "servers": [
+                { "url": "https://api.example.com/write" },
+                { "url": "https://api.example.com/shared" }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "servers": [
+          { "url": "https://api.example.com/shared" },
+          { "url": "https://api.example.com/write" }
+        ],
+        "paths": {
+          "/orders": {
+            "post": {
+              "servers": [
+                { "url": "https://api.example.com/read" },
+                { "url": "https://api.example.com/archive" },
+                { "url": "https://api.example.com/shared" }
+              ]
+            },
+            "get": {}
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "server-path-prefix-lost",
+          "path": "/orders",
+          "method": "get",
+          "lostPrefixes": ["/archive", "/read"],
+          "addedPrefixes": ["/write"],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "server-path-prefix-lost",
+          "path": "/orders",
+          "method": "post",
+          "lostPrefixes": ["/write"],
+          "addedPrefixes": ["/archive", "/read"],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "seeded-inherited-root-loss",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/stock": {
+            "servers": [
+              { "url": "https://api.example.com" },
+              { "url": "https://api.example.com/v2" }
+            ],
+            "get": {},
+            "post": { "servers": [{ "url": "https://api.example.com/" }] }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/stock": {
+            "servers": [{ "url": "https://api.example.com/v2" }],
+            "get": {},
+            "post": { "servers": [{ "url": "https://api.example.com/" }] }
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "server-path-prefix-lost",
+          "path": "/stock",
+          "method": "get",
+          "lostPrefixes": ["/"],
+          "addedPrefixes": [],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "corrected-method-exchange",
+      "head": "seeded-corrected",
+      "before": {
+        "openapi": "3.1.0",
+        "servers": [
+          { "url": "https://api.example.com/read" },
+          { "url": "https://api.example.com/shared" },
+          { "url": "https://api.example.com/archive" }
+        ],
+        "paths": {
+          "/orders": {
+            "get": {},
+            "post": {
+              "servers": [
+                { "url": "https://api.example.com/write" },
+                { "url": "https://api.example.com/shared" }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "servers": [
+          { "url": "https://api.example.com/shared" },
+          { "url": "https://api.example.com/archive" },
+          { "url": "https://api.example.com/read" }
+        ],
+        "paths": {
+          "/orders": {
+            "post": {
+              "servers": [
+                { "url": "https://api.example.com/shared" },
+                { "url": "https://api.example.com/write" }
+              ]
+            },
+            "get": {}
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "clean-equivalent-roots-and-reordering",
+      "head": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "servers": [{ "url": "https://api.example.com" }, { "url": "https://api.example.com/v1" }],
+        "paths": { "/items": { "get": {} } }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "servers": [
+          { "url": "https://api.example.com/v1" },
+          { "url": "https://api.example.com/" },
+          { "url": "https://api.example.com/v1" }
+        ],
+        "paths": { "/items": { "get": {} } }
+      },
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "clean-additive-override",
+      "head": "clean",
+      "before": {
+        "openapi": "3.1.0",
+        "servers": [{ "url": "https://api.example.com/v1" }],
+        "paths": { "/items": { "get": {}, "post": {} } }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "servers": [{ "url": "https://api.example.com/v1" }],
+        "paths": {
+          "/items": {
+            "get": {},
+            "post": {
+              "servers": [
+                { "url": "https://api.example.com/v2" },
+                { "url": "https://api.example.com/v1" }
+              ]
+            }
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "unsupported-template-suppresses-partial-loss",
+      "head": "unsupported",
+      "before": {
+        "openapi": "3.1.0",
+        "servers": [{ "url": "https://api.example.com/v1" }],
+        "paths": { "/items": { "get": {}, "post": {} } }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "servers": [{ "url": "https://api.example.com/v2" }],
+        "paths": {
+          "/items": {
+            "get": {},
+            "post": { "servers": [{ "url": "https://api.example.com/{version}" }] }
+          }
+        }
+      },
+      "expectedStatus": "inconclusive",
+      "expected": [{ "code": "inconclusive" }]
+    },
+    {
+      "id": "unsupported-relative-server",
+      "head": "unsupported",
+      "before": {
+        "openapi": "3.0.3",
+        "servers": [{ "url": "/v1" }],
+        "paths": { "/items": { "get": {} } }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "servers": [{ "url": "https://api.example.com/v2" }],
+        "paths": { "/items": { "get": {} } }
+      },
+      "expectedStatus": "inconclusive",
+      "expected": [{ "code": "inconclusive" }]
+    }
+  ]
+}
