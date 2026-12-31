@@ -62,8 +62,11 @@ export async function runIndependentDualSmoke(input: SmokeInput) {
   const executionMode = input.executionMode ?? 'sequential';
   if (executionMode !== 'sequential' && executionMode !== 'concurrent')
     throw new Error('Invalid execution mode');
+  // Keep the original callbacks for this run, but refresh selections at every check.
+  const select = input.select.bind(input);
+  const turn = input.turn.bind(input);
   const checkSelections = () => {
-    const selected = input.select();
+    const selected = select();
     if (
       !Array.isArray(selected) ||
       selected.length !== 2 ||
@@ -98,7 +101,7 @@ export async function runIndependentDualSmoke(input: SmokeInput) {
     const branches = ['deep', 'verifier'] as const;
     const runTurn = (tier: Tier) => {
       try {
-        return Promise.resolve(input.turn({ tier, input: { ...pr } })).then((value) => ({
+        return Promise.resolve(turn({ tier, input: { ...pr } })).then((value) => ({
           raw: value,
           vote: value.vote,
         }));
@@ -129,7 +132,7 @@ export async function runIndependentDualSmoke(input: SmokeInput) {
       if (JSON.stringify(initial) !== JSON.stringify(current))
         throw new Error('Selections changed during smoke run');
       try {
-        const { vote } = await input.turn({ tier, input: { ...pr } });
+        const { vote } = await turn({ tier, input: { ...pr } });
         results.set(tier, { vote });
       } catch {
         results.set(tier, null);
