@@ -1,0 +1,718 @@
+{
+  "version": 1,
+  "description": "Synthetic local LCOV and Cobertura coverage shard cases for replaying composeTestpilotReportShards with independently authored expected inventories, mapped ranges, counts, conflict rejection categories, and unavailable incomplete cases.",
+  "cases": [
+    {
+      "id": "identical-retransmission",
+      "binding": {
+        "repository": "acme/widget",
+        "head": "1111111111111111111111111111111111111111"
+      },
+      "changedFiles": [
+        {
+          "path": "src/calc.ts",
+          "lines": [{ "start": 1, "end": 4 }]
+        }
+      ],
+      "expectedInventory": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "1111111111111111111111111111111111111111"
+          },
+          "testId": "test-retransmit",
+          "executionId": "exec-retransmit",
+          "shardId": "shard-0"
+        }
+      ],
+      "shards": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "1111111111111111111111111111111111111111"
+          },
+          "testId": "test-retransmit",
+          "executionId": "exec-retransmit",
+          "shardId": "shard-0",
+          "attribution": "per-test",
+          "format": "lcov",
+          "provenance": {
+            "toolName": "coverage-cli",
+            "toolVersion": "1.0.0",
+            "tier": 1
+          },
+          "content": "SF:src/calc.ts\nDA:1,1\nDA:2,1\nDA:3,0\nend_of_record\n"
+        },
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "1111111111111111111111111111111111111111"
+          },
+          "testId": "test-retransmit",
+          "executionId": "exec-retransmit",
+          "shardId": "shard-0",
+          "attribution": "per-test",
+          "format": "lcov",
+          "provenance": {
+            "toolName": "coverage-cli",
+            "toolVersion": "1.0.0",
+            "tier": 1
+          },
+          "content": "SF:src/calc.ts\nDA:1,1\nDA:2,1\nDA:3,0\nend_of_record\n"
+        }
+      ],
+      "outcome": "accepted",
+      "unavailable": false,
+      "expectedResult": {
+        "binding": {
+          "repository": "acme/widget",
+          "head": "1111111111111111111111111111111111111111"
+        },
+        "complete": true,
+        "summary": {
+          "changedLines": 4,
+          "coveredLines": 2,
+          "expectedShards": 1,
+          "receivedShards": 1,
+          "missingShards": 0
+        },
+        "tests": [
+          {
+            "testId": "test-retransmit",
+            "executionId": "exec-retransmit",
+            "complete": true,
+            "expectedShardIds": ["shard-0"],
+            "receivedShardIds": ["shard-0"],
+            "missingShardIds": []
+          }
+        ],
+        "missing": [],
+        "files": [
+          {
+            "path": "src/calc.ts",
+            "covered": [{ "start": 1, "end": 2, "testIds": ["test-retransmit"] }],
+            "tests": [
+              {
+                "testId": "test-retransmit",
+                "executionId": "exec-retransmit",
+                "complete": true,
+                "reported": true,
+                "uncovered": [{ "start": 3, "end": 3 }],
+                "notInstrumented": [{ "start": 4, "end": 4 }]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedAttributions": [
+        { "path": "src/calc.ts", "line": 1, "testId": "test-retransmit" },
+        { "path": "src/calc.ts", "line": 2, "testId": "test-retransmit" }
+      ]
+    },
+    {
+      "id": "coinciding-shard-names-across-tests",
+      "binding": {
+        "repository": "acme/widget",
+        "head": "2222222222222222222222222222222222222222"
+      },
+      "changedFiles": [
+        {
+          "path": "src/billing.ts",
+          "lines": [{ "start": 1, "end": 5 }]
+        },
+        {
+          "path": "src/tax.ts",
+          "lines": [{ "start": 1, "end": 2 }]
+        }
+      ],
+      "expectedInventory": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "2222222222222222222222222222222222222222"
+          },
+          "testId": "test-alpha",
+          "executionId": "exec-alpha",
+          "shardId": "shard-0"
+        },
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "2222222222222222222222222222222222222222"
+          },
+          "testId": "test-beta",
+          "executionId": "exec-beta",
+          "shardId": "shard-0"
+        }
+      ],
+      "shards": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "2222222222222222222222222222222222222222"
+          },
+          "testId": "test-alpha",
+          "executionId": "exec-alpha",
+          "shardId": "shard-0",
+          "attribution": "per-test",
+          "format": "lcov",
+          "provenance": {
+            "toolName": "coverage-cli",
+            "toolVersion": "1.0.0",
+            "tier": 1
+          },
+          "content": "SF:src/billing.ts\nDA:1,1\nDA:2,1\nDA:3,0\nend_of_record\n"
+        },
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "2222222222222222222222222222222222222222"
+          },
+          "testId": "test-beta",
+          "executionId": "exec-beta",
+          "shardId": "shard-0",
+          "attribution": "per-test",
+          "format": "cobertura-xml",
+          "provenance": {
+            "toolName": "cobertura-tool",
+            "toolVersion": "2.0.0",
+            "tier": 1
+          },
+          "content": "<coverage><packages><package><classes><class filename=\"src/billing.ts\"><lines><line number=\"2\" hits=\"1\"/><line number=\"3\" hits=\"1\"/><line number=\"4\" hits=\"0\"/></lines></class><class filename=\"src/tax.ts\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+        }
+      ],
+      "outcome": "accepted",
+      "unavailable": false,
+      "expectedResult": {
+        "binding": {
+          "repository": "acme/widget",
+          "head": "2222222222222222222222222222222222222222"
+        },
+        "complete": true,
+        "summary": {
+          "changedLines": 7,
+          "coveredLines": 4,
+          "expectedShards": 2,
+          "receivedShards": 2,
+          "missingShards": 0
+        },
+        "tests": [
+          {
+            "testId": "test-alpha",
+            "executionId": "exec-alpha",
+            "complete": true,
+            "expectedShardIds": ["shard-0"],
+            "receivedShardIds": ["shard-0"],
+            "missingShardIds": []
+          },
+          {
+            "testId": "test-beta",
+            "executionId": "exec-beta",
+            "complete": true,
+            "expectedShardIds": ["shard-0"],
+            "receivedShardIds": ["shard-0"],
+            "missingShardIds": []
+          }
+        ],
+        "missing": [],
+        "files": [
+          {
+            "path": "src/billing.ts",
+            "covered": [
+              { "start": 1, "end": 1, "testIds": ["test-alpha"] },
+              { "start": 2, "end": 2, "testIds": ["test-alpha", "test-beta"] },
+              { "start": 3, "end": 3, "testIds": ["test-beta"] }
+            ],
+            "tests": [
+              {
+                "testId": "test-alpha",
+                "executionId": "exec-alpha",
+                "complete": true,
+                "reported": true,
+                "uncovered": [{ "start": 3, "end": 3 }],
+                "notInstrumented": [{ "start": 4, "end": 5 }]
+              },
+              {
+                "testId": "test-beta",
+                "executionId": "exec-beta",
+                "complete": true,
+                "reported": true,
+                "uncovered": [{ "start": 4, "end": 4 }],
+                "notInstrumented": [
+                  { "start": 1, "end": 1 },
+                  { "start": 5, "end": 5 }
+                ]
+              }
+            ]
+          },
+          {
+            "path": "src/tax.ts",
+            "covered": [{ "start": 1, "end": 1, "testIds": ["test-beta"] }],
+            "tests": [
+              {
+                "testId": "test-alpha",
+                "executionId": "exec-alpha",
+                "complete": true,
+                "reported": false,
+                "uncovered": [],
+                "notInstrumented": []
+              },
+              {
+                "testId": "test-beta",
+                "executionId": "exec-beta",
+                "complete": true,
+                "reported": true,
+                "uncovered": [],
+                "notInstrumented": [{ "start": 2, "end": 2 }]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedAttributions": [
+        { "path": "src/billing.ts", "line": 1, "testId": "test-alpha" },
+        { "path": "src/billing.ts", "line": 2, "testId": "test-alpha" },
+        { "path": "src/billing.ts", "line": 2, "testId": "test-beta" },
+        { "path": "src/billing.ts", "line": 3, "testId": "test-beta" },
+        { "path": "src/tax.ts", "line": 1, "testId": "test-beta" }
+      ]
+    },
+    {
+      "id": "missing-sibling-shard",
+      "binding": {
+        "repository": "acme/widget",
+        "head": "3333333333333333333333333333333333333333"
+      },
+      "changedFiles": [
+        {
+          "path": "src/router.ts",
+          "lines": [{ "start": 1, "end": 4 }]
+        }
+      ],
+      "expectedInventory": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "3333333333333333333333333333333333333333"
+          },
+          "testId": "test-partial",
+          "executionId": "exec-partial",
+          "shardId": "shard-0"
+        },
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "3333333333333333333333333333333333333333"
+          },
+          "testId": "test-partial",
+          "executionId": "exec-partial",
+          "shardId": "shard-1"
+        }
+      ],
+      "shards": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "3333333333333333333333333333333333333333"
+          },
+          "testId": "test-partial",
+          "executionId": "exec-partial",
+          "shardId": "shard-0",
+          "attribution": "per-test",
+          "format": "cobertura-xml",
+          "provenance": {
+            "toolName": "cobertura-tool",
+            "toolVersion": "2.0.0",
+            "tier": 1
+          },
+          "content": "<coverage><packages><package><classes><class filename=\"src/router.ts\"><lines><line number=\"1\" hits=\"1\"/><line number=\"2\" hits=\"0\"/></lines></class></classes></package></packages></coverage>"
+        }
+      ],
+      "outcome": "accepted",
+      "unavailable": true,
+      "expectedResult": {
+        "binding": {
+          "repository": "acme/widget",
+          "head": "3333333333333333333333333333333333333333"
+        },
+        "complete": false,
+        "summary": {
+          "changedLines": 4,
+          "coveredLines": 1,
+          "expectedShards": 2,
+          "receivedShards": 1,
+          "missingShards": 1
+        },
+        "tests": [
+          {
+            "testId": "test-partial",
+            "executionId": "exec-partial",
+            "complete": false,
+            "expectedShardIds": ["shard-0", "shard-1"],
+            "receivedShardIds": ["shard-0"],
+            "missingShardIds": ["shard-1"]
+          }
+        ],
+        "missing": [
+          {
+            "testId": "test-partial",
+            "executionId": "exec-partial",
+            "shardId": "shard-1"
+          }
+        ],
+        "files": [
+          {
+            "path": "src/router.ts",
+            "covered": [{ "start": 1, "end": 1, "testIds": ["test-partial"] }],
+            "tests": [
+              {
+                "testId": "test-partial",
+                "executionId": "exec-partial",
+                "complete": false,
+                "reported": true,
+                "uncovered": [{ "start": 2, "end": 2 }],
+                "notInstrumented": [{ "start": 3, "end": 4 }]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedAttributions": []
+    },
+    {
+      "id": "conflict-different-bytes-inflating-union",
+      "binding": {
+        "repository": "acme/widget",
+        "head": "4444444444444444444444444444444444444444"
+      },
+      "changedFiles": [
+        {
+          "path": "src/ledger.ts",
+          "lines": [{ "start": 1, "end": 5 }]
+        }
+      ],
+      "expectedInventory": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "4444444444444444444444444444444444444444"
+          },
+          "testId": "test-ledger",
+          "executionId": "exec-ledger",
+          "shardId": "shard-0"
+        }
+      ],
+      "shards": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "4444444444444444444444444444444444444444"
+          },
+          "testId": "test-ledger",
+          "executionId": "exec-ledger",
+          "shardId": "shard-0",
+          "attribution": "per-test",
+          "format": "lcov",
+          "provenance": {
+            "toolName": "coverage-cli",
+            "toolVersion": "1.0.0",
+            "tier": 1
+          },
+          "content": "SF:src/ledger.ts\nDA:1,1\nDA:2,1\nDA:3,0\nDA:4,0\nDA:5,0\nend_of_record\n"
+        },
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "4444444444444444444444444444444444444444"
+          },
+          "testId": "test-ledger",
+          "executionId": "exec-ledger",
+          "shardId": "shard-0",
+          "attribution": "per-test",
+          "format": "lcov",
+          "provenance": {
+            "toolName": "coverage-cli",
+            "toolVersion": "1.0.0",
+            "tier": 1
+          },
+          "content": "SF:src/ledger.ts\nDA:1,1\nDA:2,1\nDA:3,1\nDA:4,1\nDA:5,1\nend_of_record\n"
+        }
+      ],
+      "outcome": "rejected",
+      "unavailable": false,
+      "expectedError": {
+        "name": "TestpilotShardConflictError",
+        "reason": "invalid_input"
+      },
+      "expectedAttributions": []
+    },
+    {
+      "id": "conflict-different-execution",
+      "binding": {
+        "repository": "acme/widget",
+        "head": "5555555555555555555555555555555555555555"
+      },
+      "changedFiles": [
+        {
+          "path": "src/auth.ts",
+          "lines": [{ "start": 1, "end": 3 }]
+        }
+      ],
+      "expectedInventory": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "5555555555555555555555555555555555555555"
+          },
+          "testId": "test-auth",
+          "executionId": "exec-auth-1",
+          "shardId": "shard-0"
+        }
+      ],
+      "shards": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "5555555555555555555555555555555555555555"
+          },
+          "testId": "test-auth",
+          "executionId": "exec-auth-1",
+          "shardId": "shard-0",
+          "attribution": "per-test",
+          "format": "lcov",
+          "provenance": {
+            "toolName": "coverage-cli",
+            "toolVersion": "1.0.0",
+            "tier": 1
+          },
+          "content": "SF:src/auth.ts\nDA:1,1\nend_of_record\n"
+        },
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "5555555555555555555555555555555555555555"
+          },
+          "testId": "test-auth",
+          "executionId": "exec-auth-2",
+          "shardId": "shard-0",
+          "attribution": "per-test",
+          "format": "lcov",
+          "provenance": {
+            "toolName": "coverage-cli",
+            "toolVersion": "1.0.0",
+            "tier": 1
+          },
+          "content": "SF:src/auth.ts\nDA:1,1\nend_of_record\n"
+        }
+      ],
+      "outcome": "rejected",
+      "unavailable": false,
+      "expectedError": {
+        "name": "TestpilotShardProvenanceMismatchError",
+        "reason": "invalid_input"
+      },
+      "expectedAttributions": []
+    },
+    {
+      "id": "conflict-different-provenance",
+      "binding": {
+        "repository": "acme/widget",
+        "head": "6666666666666666666666666666666666666666"
+      },
+      "changedFiles": [
+        {
+          "path": "src/cache.ts",
+          "lines": [{ "start": 1, "end": 3 }]
+        }
+      ],
+      "expectedInventory": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "6666666666666666666666666666666666666666"
+          },
+          "testId": "test-cache",
+          "executionId": "exec-cache",
+          "shardId": "shard-0"
+        }
+      ],
+      "shards": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "6666666666666666666666666666666666666666"
+          },
+          "testId": "test-cache",
+          "executionId": "exec-cache",
+          "shardId": "shard-0",
+          "attribution": "per-test",
+          "format": "cobertura-xml",
+          "provenance": {
+            "toolName": "cobertura-tool",
+            "toolVersion": "2.0.0",
+            "tier": 1
+          },
+          "content": "<coverage><packages><package><classes><class filename=\"src/cache.ts\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+        },
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "6666666666666666666666666666666666666666"
+          },
+          "testId": "test-cache",
+          "executionId": "exec-cache",
+          "shardId": "shard-0",
+          "attribution": "per-test",
+          "format": "cobertura-xml",
+          "provenance": {
+            "toolName": "cobertura-tool",
+            "toolVersion": "2.1.0",
+            "tier": 1
+          },
+          "content": "<coverage><packages><package><classes><class filename=\"src/cache.ts\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+        }
+      ],
+      "outcome": "rejected",
+      "unavailable": false,
+      "expectedError": {
+        "name": "TestpilotShardConflictError",
+        "reason": "invalid_input"
+      },
+      "expectedAttributions": []
+    },
+    {
+      "id": "conflict-different-repository-binding",
+      "binding": {
+        "repository": "acme/widget",
+        "head": "7777777777777777777777777777777777777777"
+      },
+      "changedFiles": [
+        {
+          "path": "src/queue.ts",
+          "lines": [{ "start": 1, "end": 3 }]
+        }
+      ],
+      "expectedInventory": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "7777777777777777777777777777777777777777"
+          },
+          "testId": "test-queue",
+          "executionId": "exec-queue",
+          "shardId": "shard-0"
+        }
+      ],
+      "shards": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "7777777777777777777777777777777777777777"
+          },
+          "testId": "test-queue",
+          "executionId": "exec-queue",
+          "shardId": "shard-0",
+          "attribution": "per-test",
+          "format": "lcov",
+          "provenance": {
+            "toolName": "coverage-cli",
+            "toolVersion": "1.0.0",
+            "tier": 1
+          },
+          "content": "SF:src/queue.ts\nDA:1,1\nend_of_record\n"
+        },
+        {
+          "binding": {
+            "repository": "other/widget",
+            "head": "7777777777777777777777777777777777777777"
+          },
+          "testId": "test-queue",
+          "executionId": "exec-queue",
+          "shardId": "shard-0",
+          "attribution": "per-test",
+          "format": "lcov",
+          "provenance": {
+            "toolName": "coverage-cli",
+            "toolVersion": "1.0.0",
+            "tier": 1
+          },
+          "content": "SF:src/queue.ts\nDA:1,1\nend_of_record\n"
+        }
+      ],
+      "outcome": "rejected",
+      "unavailable": false,
+      "expectedError": {
+        "name": "TestpilotBindingMismatchError",
+        "reason": "invalid_input"
+      },
+      "expectedAttributions": []
+    },
+    {
+      "id": "conflict-different-head-binding",
+      "binding": {
+        "repository": "acme/widget",
+        "head": "8888888888888888888888888888888888888888"
+      },
+      "changedFiles": [
+        {
+          "path": "src/worker.ts",
+          "lines": [{ "start": 1, "end": 3 }]
+        }
+      ],
+      "expectedInventory": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "8888888888888888888888888888888888888888"
+          },
+          "testId": "test-worker",
+          "executionId": "exec-worker",
+          "shardId": "shard-0"
+        }
+      ],
+      "shards": [
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "8888888888888888888888888888888888888888"
+          },
+          "testId": "test-worker",
+          "executionId": "exec-worker",
+          "shardId": "shard-0",
+          "attribution": "per-test",
+          "format": "cobertura-xml",
+          "provenance": {
+            "toolName": "cobertura-tool",
+            "toolVersion": "2.0.0",
+            "tier": 1
+          },
+          "content": "<coverage><packages><package><classes><class filename=\"src/worker.ts\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+        },
+        {
+          "binding": {
+            "repository": "acme/widget",
+            "head": "9999999999999999999999999999999999999999"
+          },
+          "testId": "test-worker",
+          "executionId": "exec-worker",
+          "shardId": "shard-0",
+          "attribution": "per-test",
+          "format": "cobertura-xml",
+          "provenance": {
+            "toolName": "cobertura-tool",
+            "toolVersion": "2.0.0",
+            "tier": 1
+          },
+          "content": "<coverage><packages><package><classes><class filename=\"src/worker.ts\"><lines><line number=\"1\" hits=\"1\"/></lines></class></classes></package></packages></coverage>"
+        }
+      ],
+      "outcome": "rejected",
+      "unavailable": false,
+      "expectedError": {
+        "name": "TestpilotBindingMismatchError",
+        "reason": "invalid_input"
+      },
+      "expectedAttributions": []
+    }
+  ]
+}
