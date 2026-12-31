@@ -19,9 +19,11 @@ helper that adds a pull-request-level latency breakdown alongside the case-level
   nonempty `repository` with no leading or trailing whitespace. Duplicate mappings,
   unknown cases, incomplete-run mappings, and preset mismatches are rejected.
 - **Pinned grouping.** Within each pinned `(corpusDigest, agent, agentVersion,
-preset, presetVersion, model, modelVersion)` group, entries are grouped by exact
-  `(repository, pullRequestNumber)` so repositories sharing a PR number remain
-  distinct. Results are sorted deterministically.
+preset, presetVersion, model, modelVersion)` group, entries are grouped
+  case-insensitively by `(repository, pullRequestNumber)`; the emitted repository
+  name is lowercase. Repositories sharing a PR number remain distinct. See
+  [`latency-repository-identity.md`](latency-repository-identity.md) for details.
+  Results are sorted deterministically.
 - **Earliest eligible verified review.** Each verified publication is paired strictly
   with its own matching `(runId, caseId, corpusDigest, configurationDigest,
 headDigest)` admission and must satisfy `publishedAtMs >= admittedAtMs` and
