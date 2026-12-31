@@ -1,0 +1,395 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "protobuf-enum-reservation-corpus-v1",
+  "revisions": [
+    {
+      "id": "enum-reservations-seeded-v1",
+      "inventory": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.State",
+            "values": [
+              {
+                "name": "ACTIVE",
+                "number": 0
+              }
+            ],
+            "reservedNumbers": [
+              {
+                "start": 10,
+                "end": 12
+              }
+            ],
+            "reservedNames": ["RETIRED"],
+            "source": {
+              "file": "proto/acme/state.proto",
+              "line": 3
+            }
+          },
+          {
+            "fullName": "beta.v1.State",
+            "values": [
+              {
+                "name": "ACTIVE",
+                "number": 0
+              }
+            ],
+            "reservedNumbers": [
+              {
+                "start": 10,
+                "end": 12
+              }
+            ],
+            "reservedNames": ["RETIRED"],
+            "source": {
+              "file": "proto/beta/state.proto",
+              "line": 3
+            }
+          },
+          {
+            "fullName": "acme.v1.Mode",
+            "values": [
+              {
+                "name": "READY",
+                "number": 0
+              }
+            ],
+            "reservedNumbers": [
+              {
+                "start": 2,
+                "end": 2
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.Shared",
+            "values": [
+              {
+                "name": "OLD",
+                "number": 0
+              }
+            ],
+            "reservedNumbers": [
+              {
+                "start": 7,
+                "end": 7
+              }
+            ],
+            "source": {
+              "file": "proto/acme/shared.proto",
+              "line": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "enum-reservations-seeded-head-v1",
+      "inventory": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.State",
+            "values": [
+              {
+                "name": "LOW",
+                "number": 10,
+                "source": {
+                  "file": "proto/acme/state.proto",
+                  "line": 20
+                }
+              },
+              {
+                "name": "HIGH",
+                "number": 12,
+                "source": {
+                  "file": "proto/acme/state.proto",
+                  "line": 21
+                }
+              },
+              {
+                "name": "RETIRED",
+                "number": 99,
+                "source": {
+                  "file": "proto/acme/state.proto",
+                  "line": 22
+                }
+              }
+            ]
+          },
+          {
+            "fullName": "beta.v1.State",
+            "values": [
+              {
+                "name": "ACTIVE",
+                "number": 0
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.Mode",
+            "values": [
+              {
+                "name": "READY",
+                "number": 0
+              },
+              {
+                "name": "ALIAS_A",
+                "number": 2
+              },
+              {
+                "name": "ALIAS_B",
+                "number": 2
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.Shared",
+            "values": [
+              {
+                "name": "OLD",
+                "number": 0
+              },
+              {
+                "name": "NEW",
+                "number": 7
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "enum-reservations-corrected-head-v1",
+      "inventory": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.State",
+            "values": [
+              {
+                "name": "ACTIVE",
+                "number": 0
+              }
+            ]
+          },
+          {
+            "fullName": "beta.v1.State",
+            "values": [
+              {
+                "name": "ACTIVE",
+                "number": 0
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.Mode",
+            "values": [
+              {
+                "name": "READY",
+                "number": 0
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.Shared",
+            "values": [
+              {
+                "name": "OLD",
+                "number": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "enum-reservations-independent-clean-base-v1",
+      "inventory": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "clean.v1.State",
+            "values": [
+              {
+                "name": "UNKNOWN",
+                "number": 0
+              }
+            ],
+            "reservedNumbers": [
+              {
+                "start": 30,
+                "end": 31
+              }
+            ],
+            "reservedNames": ["FORMER"],
+            "source": {
+              "file": "proto/clean/state.proto",
+              "line": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "enum-reservations-independent-clean-head-v1",
+      "inventory": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "clean.v1.State",
+            "values": [
+              {
+                "name": "UNKNOWN",
+                "number": 0
+              },
+              {
+                "name": "KNOWN",
+                "number": 1
+              }
+            ],
+            "reservedNumbers": [
+              {
+                "start": 30,
+                "end": 31
+              }
+            ],
+            "reservedNames": ["FORMER"],
+            "source": {
+              "file": "proto/clean/state.proto",
+              "line": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "enum-reservations-incomplete-head-v1",
+      "inventory": {
+        "status": "incomplete",
+        "enums": [
+          {
+            "fullName": "acme.v1.State",
+            "values": [
+              {
+                "name": "LOW",
+                "number": 10,
+                "source": {
+                  "file": "proto/acme/state.proto",
+                  "line": 20
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "replays": [
+    {
+      "id": "seeded-reservation-reuse",
+      "beforeRevisionId": "enum-reservations-seeded-v1",
+      "afterRevisionId": "enum-reservations-seeded-head-v1",
+      "labels": [
+        {
+          "code": "reused-reserved-enum-number",
+          "fullName": "acme.v1.State",
+          "valueName": "LOW",
+          "valueNumber": 10,
+          "beforeSource": {
+            "file": "proto/acme/state.proto",
+            "line": 3
+          },
+          "afterSource": {
+            "file": "proto/acme/state.proto",
+            "line": 20
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "reused-reserved-enum-number",
+          "fullName": "acme.v1.State",
+          "valueName": "HIGH",
+          "valueNumber": 12,
+          "beforeSource": {
+            "file": "proto/acme/state.proto",
+            "line": 3
+          },
+          "afterSource": {
+            "file": "proto/acme/state.proto",
+            "line": 21
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "reused-reserved-enum-name",
+          "fullName": "acme.v1.State",
+          "valueName": "RETIRED",
+          "valueNumber": 99,
+          "beforeSource": {
+            "file": "proto/acme/state.proto",
+            "line": 3
+          },
+          "afterSource": {
+            "file": "proto/acme/state.proto",
+            "line": 22
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "reused-reserved-enum-number",
+          "fullName": "acme.v1.Mode",
+          "valueName": "ALIAS_A",
+          "valueNumber": 2,
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "reused-reserved-enum-number",
+          "fullName": "acme.v1.Mode",
+          "valueName": "ALIAS_B",
+          "valueNumber": 2,
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "reused-reserved-enum-number",
+          "fullName": "acme.v1.Shared",
+          "valueName": "NEW",
+          "valueNumber": 7,
+          "beforeSource": {
+            "file": "proto/acme/shared.proto",
+            "line": 5
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "corrected-seeded-revision",
+      "beforeRevisionId": "enum-reservations-seeded-v1",
+      "afterRevisionId": "enum-reservations-corrected-head-v1",
+      "labels": []
+    },
+    {
+      "id": "independent-clean-revisions",
+      "beforeRevisionId": "enum-reservations-independent-clean-base-v1",
+      "afterRevisionId": "enum-reservations-independent-clean-head-v1",
+      "labels": []
+    },
+    {
+      "id": "incomplete-enumeration",
+      "beforeRevisionId": "enum-reservations-seeded-v1",
+      "afterRevisionId": "enum-reservations-incomplete-head-v1",
+      "labels": [],
+      "uncertain": "after inventory is incomplete; the visible LOW candidate is not scored"
+    }
+  ],
+  "decoys": [
+    {
+      "kind": "message",
+      "fullName": "acme.v1.Shared",
+      "shortName": "Shared",
+      "note": "A message declaration shares its short name with the enum descriptor; it is not an enum inventory item."
+    }
+  ]
+}
