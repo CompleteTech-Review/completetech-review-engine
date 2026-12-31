@@ -1,0 +1,684 @@
+{
+  "version": 1,
+  "description": "Synthetic offline revision pairs for scoring ResilienceGuard diffRetryTaxonomy attributions.",
+  "cases": [
+    {
+      "id": "newly-listed-terminal-error",
+      "category": "scored",
+      "input": {
+        "before": {
+          "repository": "acme-payments",
+          "revision": "rev-base-1",
+          "complete": true,
+          "policies": [
+            {
+              "id": "billing-api",
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-1",
+                "path": "src/retry/billing.ts",
+                "line": 12
+              },
+              "maxAttempts": 3,
+              "backoff": {
+                "initialMs": 100,
+                "maxMs": 1000
+              },
+              "retryOn": ["UPSTREAM_TIMEOUT"]
+            }
+          ],
+          "classifications": [
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-1",
+                "path": "src/errors/taxonomy.ts",
+                "line": 8
+              },
+              "error": "UPSTREAM_TIMEOUT",
+              "kind": "retryable"
+            },
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-1",
+                "path": "src/errors/taxonomy.ts",
+                "line": 14
+              },
+              "error": "CARD_DECLINED",
+              "kind": "terminal"
+            }
+          ]
+        },
+        "after": {
+          "repository": "acme-payments",
+          "revision": "rev-head-1",
+          "complete": true,
+          "policies": [
+            {
+              "id": "billing-api",
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-1",
+                "path": "src/retry/billing.ts",
+                "line": 15
+              },
+              "maxAttempts": 3,
+              "backoff": {
+                "initialMs": 100,
+                "maxMs": 1000
+              },
+              "retryOn": ["UPSTREAM_TIMEOUT", "CARD_DECLINED"]
+            }
+          ],
+          "classifications": [
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-1",
+                "path": "src/errors/taxonomy.ts",
+                "line": 10
+              },
+              "error": "UPSTREAM_TIMEOUT",
+              "kind": "retryable"
+            },
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-1",
+                "path": "src/errors/taxonomy.ts",
+                "line": 16
+              },
+              "error": "CARD_DECLINED",
+              "kind": "terminal"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "retry-list-changed",
+          "policyId": "billing-api",
+          "error": "CARD_DECLINED",
+          "sources": [
+            {
+              "repository": "acme-payments",
+              "revision": "rev-head-1",
+              "path": "src/retry/billing.ts",
+              "line": 15
+            },
+            {
+              "repository": "acme-payments",
+              "revision": "rev-head-1",
+              "path": "src/errors/taxonomy.ts",
+              "line": 16
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "reclassified-shared-error",
+      "category": "scored",
+      "input": {
+        "before": {
+          "repository": "acme-payments",
+          "revision": "rev-base-2",
+          "complete": true,
+          "policies": [
+            {
+              "id": "checkout-client",
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-2",
+                "path": "src/retry/checkout.ts",
+                "line": 20
+              },
+              "maxAttempts": 4,
+              "backoff": {
+                "initialMs": 50,
+                "maxMs": 800
+              },
+              "retryOn": ["QUOTA_EXCEEDED"]
+            },
+            {
+              "id": "webhook-dispatcher",
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-2",
+                "path": "src/retry/webhooks.ts",
+                "line": 31
+              },
+              "maxAttempts": 2,
+              "backoff": {
+                "initialMs": 200,
+                "maxMs": 1000
+              },
+              "retryOn": ["QUOTA_EXCEEDED"]
+            }
+          ],
+          "classifications": [
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-2",
+                "path": "src/errors/taxonomy.ts",
+                "line": 22
+              },
+              "error": "QUOTA_EXCEEDED",
+              "kind": "retryable"
+            }
+          ]
+        },
+        "after": {
+          "repository": "acme-payments",
+          "revision": "rev-head-2",
+          "complete": true,
+          "policies": [
+            {
+              "id": "webhook-dispatcher",
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-2",
+                "path": "src/retry/webhooks.ts",
+                "line": 35
+              },
+              "maxAttempts": 2,
+              "backoff": {
+                "initialMs": 200,
+                "maxMs": 1000
+              },
+              "retryOn": ["QUOTA_EXCEEDED"]
+            },
+            {
+              "id": "checkout-client",
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-2",
+                "path": "src/retry/checkout.ts",
+                "line": 24
+              },
+              "maxAttempts": 4,
+              "backoff": {
+                "initialMs": 50,
+                "maxMs": 800
+              },
+              "retryOn": ["QUOTA_EXCEEDED"]
+            }
+          ],
+          "classifications": [
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-2",
+                "path": "src/errors/taxonomy.ts",
+                "line": 26
+              },
+              "error": "QUOTA_EXCEEDED",
+              "kind": "terminal"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "reclassified-existing-error",
+          "policyId": "checkout-client",
+          "error": "QUOTA_EXCEEDED",
+          "sources": [
+            {
+              "repository": "acme-payments",
+              "revision": "rev-head-2",
+              "path": "src/retry/checkout.ts",
+              "line": 24
+            },
+            {
+              "repository": "acme-payments",
+              "revision": "rev-head-2",
+              "path": "src/errors/taxonomy.ts",
+              "line": 26
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "reclassified-existing-error",
+          "policyId": "webhook-dispatcher",
+          "error": "QUOTA_EXCEEDED",
+          "sources": [
+            {
+              "repository": "acme-payments",
+              "revision": "rev-head-2",
+              "path": "src/retry/webhooks.ts",
+              "line": 35
+            },
+            {
+              "repository": "acme-payments",
+              "revision": "rev-head-2",
+              "path": "src/errors/taxonomy.ts",
+              "line": 26
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "new-policy-terminal-retry",
+      "category": "scored",
+      "input": {
+        "before": {
+          "repository": "acme-payments",
+          "revision": "rev-base-3",
+          "complete": true,
+          "policies": [],
+          "classifications": []
+        },
+        "after": {
+          "repository": "acme-payments",
+          "revision": "rev-head-3",
+          "complete": true,
+          "policies": [
+            {
+              "id": "refund-worker",
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-3",
+                "path": "src/retry/refunds.ts",
+                "line": 18
+              },
+              "maxAttempts": 3,
+              "backoff": {
+                "initialMs": 150,
+                "maxMs": 1500
+              },
+              "retryOn": ["INVALID_STATE"]
+            }
+          ],
+          "classifications": [
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-3",
+                "path": "src/errors/taxonomy.ts",
+                "line": 30
+              },
+              "error": "INVALID_STATE",
+              "kind": "terminal"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "retry-list-changed",
+          "policyId": "refund-worker",
+          "error": "INVALID_STATE",
+          "sources": [
+            {
+              "repository": "acme-payments",
+              "revision": "rev-head-3",
+              "path": "src/retry/refunds.ts",
+              "line": 18
+            },
+            {
+              "repository": "acme-payments",
+              "revision": "rev-head-3",
+              "path": "src/errors/taxonomy.ts",
+              "line": 30
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "unchanged-preexisting-violation",
+      "category": "scored",
+      "input": {
+        "before": {
+          "repository": "acme-payments",
+          "revision": "rev-base-4",
+          "complete": true,
+          "policies": [
+            {
+              "id": "ledger-sync",
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-4",
+                "path": "src/retry/ledger.ts",
+                "line": 9
+              },
+              "maxAttempts": 2,
+              "backoff": {
+                "initialMs": 100,
+                "maxMs": 500
+              },
+              "retryOn": ["AUTH_REVOKED"]
+            }
+          ],
+          "classifications": [
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-4",
+                "path": "src/errors/taxonomy.ts",
+                "line": 40
+              },
+              "error": "AUTH_REVOKED",
+              "kind": "terminal"
+            }
+          ]
+        },
+        "after": {
+          "repository": "acme-payments",
+          "revision": "rev-head-4",
+          "complete": true,
+          "policies": [
+            {
+              "id": "ledger-sync",
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-4",
+                "path": "src/retry/ledger.ts",
+                "line": 11
+              },
+              "maxAttempts": 2,
+              "backoff": {
+                "initialMs": 100,
+                "maxMs": 500
+              },
+              "retryOn": ["AUTH_REVOKED"]
+            }
+          ],
+          "classifications": [
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-4",
+                "path": "src/errors/taxonomy.ts",
+                "line": 42
+              },
+              "error": "AUTH_REVOKED",
+              "kind": "terminal"
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "repaired-revision",
+      "category": "scored",
+      "input": {
+        "before": {
+          "repository": "acme-payments",
+          "revision": "rev-base-5",
+          "complete": true,
+          "policies": [
+            {
+              "id": "invoice-mailer",
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-5",
+                "path": "src/retry/invoice.ts",
+                "line": 14
+              },
+              "maxAttempts": 3,
+              "backoff": {
+                "initialMs": 250,
+                "maxMs": 2000
+              },
+              "retryOn": ["HARD_BOUNCE", "TEMP_NETWORK"]
+            }
+          ],
+          "classifications": [
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-5",
+                "path": "src/errors/taxonomy.ts",
+                "line": 50
+              },
+              "error": "HARD_BOUNCE",
+              "kind": "terminal"
+            },
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-5",
+                "path": "src/errors/taxonomy.ts",
+                "line": 54
+              },
+              "error": "TEMP_NETWORK",
+              "kind": "retryable"
+            }
+          ]
+        },
+        "after": {
+          "repository": "acme-payments",
+          "revision": "rev-head-5",
+          "complete": true,
+          "policies": [
+            {
+              "id": "invoice-mailer",
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-5",
+                "path": "src/retry/invoice.ts",
+                "line": 16
+              },
+              "maxAttempts": 3,
+              "backoff": {
+                "initialMs": 250,
+                "maxMs": 2000
+              },
+              "retryOn": ["TEMP_NETWORK"]
+            }
+          ],
+          "classifications": [
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-5",
+                "path": "src/errors/taxonomy.ts",
+                "line": 56
+              },
+              "error": "TEMP_NETWORK",
+              "kind": "retryable"
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "conflicting-classification-inconclusive",
+      "category": "inconclusive",
+      "input": {
+        "before": {
+          "repository": "acme-payments",
+          "revision": "rev-base-6",
+          "complete": true,
+          "policies": [
+            {
+              "id": "search-client",
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-6",
+                "path": "src/retry/search.ts",
+                "line": 10
+              },
+              "maxAttempts": 3,
+              "backoff": {
+                "initialMs": 100,
+                "maxMs": 1000
+              },
+              "retryOn": ["RATE_LIMITED"]
+            }
+          ],
+          "classifications": [
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-6",
+                "path": "src/errors/taxonomy.ts",
+                "line": 60
+              },
+              "error": "RATE_LIMITED",
+              "kind": "retryable"
+            }
+          ]
+        },
+        "after": {
+          "repository": "acme-payments",
+          "revision": "rev-head-6",
+          "complete": true,
+          "policies": [
+            {
+              "id": "search-client",
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-6",
+                "path": "src/retry/search.ts",
+                "line": 12
+              },
+              "maxAttempts": 3,
+              "backoff": {
+                "initialMs": 100,
+                "maxMs": 1000
+              },
+              "retryOn": ["RATE_LIMITED"]
+            }
+          ],
+          "classifications": [
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-6",
+                "path": "src/errors/taxonomy.ts",
+                "line": 62
+              },
+              "error": "RATE_LIMITED",
+              "kind": "retryable"
+            },
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-6",
+                "path": "src/errors/taxonomy.ts",
+                "line": 68
+              },
+              "error": "RATE_LIMITED",
+              "kind": "terminal"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive",
+          "policyId": "search-client",
+          "error": "RATE_LIMITED",
+          "sources": [
+            {
+              "repository": "acme-payments",
+              "revision": "rev-head-6",
+              "path": "src/retry/search.ts",
+              "line": 12
+            },
+            {
+              "repository": "acme-payments",
+              "revision": "rev-head-6",
+              "path": "src/errors/taxonomy.ts",
+              "line": 62
+            },
+            {
+              "repository": "acme-payments",
+              "revision": "rev-head-6",
+              "path": "src/errors/taxonomy.ts",
+              "line": 68
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "inconsistent-revision-binding-rejected",
+      "category": "rejected",
+      "input": {
+        "before": {
+          "repository": "acme-payments",
+          "revision": "rev-base-7",
+          "complete": true,
+          "policies": [
+            {
+              "id": "sync-agent",
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-7",
+                "path": "src/retry/sync.ts",
+                "line": 6
+              },
+              "maxAttempts": 2,
+              "backoff": {
+                "initialMs": 50,
+                "maxMs": 500
+              },
+              "retryOn": ["TIMEOUT"]
+            }
+          ],
+          "classifications": [
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-7",
+                "path": "src/errors/taxonomy.ts",
+                "line": 70
+              },
+              "error": "TIMEOUT",
+              "kind": "retryable"
+            }
+          ]
+        },
+        "after": {
+          "repository": "acme-payments",
+          "revision": "rev-head-7",
+          "complete": true,
+          "policies": [
+            {
+              "id": "sync-agent",
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-base-7",
+                "path": "src/retry/sync.ts",
+                "line": 8
+              },
+              "maxAttempts": 2,
+              "backoff": {
+                "initialMs": 50,
+                "maxMs": 500
+              },
+              "retryOn": ["TIMEOUT"]
+            }
+          ],
+          "classifications": [
+            {
+              "source": {
+                "repository": "acme-payments",
+                "revision": "rev-head-7",
+                "path": "src/errors/taxonomy.ts",
+                "line": 74
+              },
+              "error": "TIMEOUT",
+              "kind": "terminal"
+            }
+          ]
+        }
+      },
+      "expectedError": "invalid normalized input"
+    }
+  ]
+}
