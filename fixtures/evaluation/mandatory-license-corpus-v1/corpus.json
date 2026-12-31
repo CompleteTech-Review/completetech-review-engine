@@ -1,0 +1,114 @@
+{
+  "id": "mandatory-license-corpus-v1",
+  "knownLicenses": ["MIT", "ISC", "Apache-2.0", "BSD-3-Clause", "GPL-2.0-only"],
+  "knownExceptions": ["Classpath-exception-2.0", "GCC-exception-2.0"],
+  "cases": [
+    {
+      "id": "move-mit",
+      "components": [
+        {
+          "name": "lark",
+          "version": "1.0.0",
+          "before": "((MIT AND (ISC OR Apache-2.0)) OR BSD-3-Clause)",
+          "after": "((MIT AND (ISC OR Apache-2.0)) OR ((BSD-3-Clause AND MIT) OR (MIT AND ISC)))"
+        },
+        {
+          "name": "lark",
+          "version": "2.0.0",
+          "before": "(MIT AND (ISC OR Apache-2.0))",
+          "after": "((MIT AND ISC) OR Apache-2.0)"
+        }
+      ],
+      "expected": [{ "name": "lark", "version": "1.0.0", "atom": "MIT" }]
+    },
+    {
+      "id": "bind-exception",
+      "components": [
+        {
+          "name": "reed",
+          "version": "1.0.0",
+          "before": "(ISC AND (GPL-2.0-only AND (MIT OR BSD-3-Clause)))",
+          "after": "(ISC AND ((GPL-2.0-only WITH Classpath-exception-2.0 AND MIT) OR (BSD-3-Clause AND GPL-2.0-only WITH Classpath-exception-2.0)))"
+        },
+        {
+          "name": "reed-tools",
+          "version": "1.0.0",
+          "before": "(GPL-2.0-only WITH Classpath-exception-2.0 AND (MIT OR ISC))",
+          "after": "((GPL-2.0-only WITH Classpath-exception-2.0 AND MIT) OR ISC)"
+        }
+      ],
+      "expected": [
+        { "name": "reed", "version": "1.0.0", "atom": "GPL-2.0-only WITH Classpath-exception-2.0" }
+      ]
+    },
+    {
+      "id": "two-additions",
+      "components": [
+        {
+          "name": "finch",
+          "version": "3.1.0",
+          "before": "((MIT OR ISC) AND (Apache-2.0 OR BSD-3-Clause))",
+          "after": "((MIT AND (ISC OR BSD-3-Clause)) AND Apache-2.0)"
+        }
+      ],
+      "expected": [
+        { "name": "finch", "version": "3.1.0", "atom": "Apache-2.0" },
+        { "name": "finch", "version": "3.1.0", "atom": "MIT" }
+      ]
+    },
+    {
+      "id": "clean-regrouping",
+      "components": [
+        {
+          "name": "alder",
+          "version": "1.2.0",
+          "before": "(MIT AND (ISC OR Apache-2.0))",
+          "after": "((ISC AND MIT) OR (MIT AND Apache-2.0))"
+        },
+        {
+          "name": "birch",
+          "version": "1.2.0",
+          "before": "((MIT OR ISC) OR BSD-3-Clause)",
+          "after": "(ISC OR (BSD-3-Clause OR MIT))"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "clean-unchanged",
+      "components": [
+        {
+          "name": "cedar",
+          "version": "2.0.0",
+          "before": "(ISC AND (MIT OR BSD-3-Clause))",
+          "after": "(ISC AND ((MIT OR MIT) OR Apache-2.0))"
+        },
+        {
+          "name": "elm",
+          "version": "1.0.0",
+          "before": "(MIT OR ISC)",
+          "after": "(GPL-2.0-only OR (GPL-2.0-only WITH Classpath-exception-2.0 OR GPL-2.0-only WITH GCC-exception-2.0))"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "repair",
+      "components": [
+        {
+          "name": "lark",
+          "version": "1.0.0",
+          "before": "((MIT AND (ISC OR Apache-2.0)) OR ((BSD-3-Clause AND MIT) OR (MIT AND ISC)))",
+          "after": "((MIT AND (ISC OR Apache-2.0)) OR BSD-3-Clause)"
+        },
+        {
+          "name": "lark",
+          "version": "2.0.0",
+          "before": "((MIT AND ISC) OR Apache-2.0)",
+          "after": "((MIT AND ISC) OR Apache-2.0)"
+        }
+      ],
+      "expected": []
+    }
+  ]
+}
