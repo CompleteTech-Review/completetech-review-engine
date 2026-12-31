@@ -1330,6 +1330,7 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     const accessFirst = 'fixtures/evaluation/access-first-baseline-v1/corpus.json';
     const pipeline = 'fixtures/evaluation/pipeline-guard-baseline-v1/docker-seeded.json';
     const testPilot = 'fixtures/evaluation/test-pilot-baseline-v1/corpus.json';
+    const licenseObservation = 'fixtures/evaluation/license-observation-corpus-v1/corpus.json';
     const invariantShard = 'fixtures/evaluation/invariant-shard-corpus-v1/corpus.json';
     const fixtures = [
       fixture,
@@ -1339,6 +1340,7 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
       accessFirst,
       pipeline,
       testPilot,
+      licenseObservation,
       invariantShard,
     ];
     for (const file of fixtures) {
@@ -1445,6 +1447,16 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     unlinkSync(testPilotPath);
     run(/cache miss/, 1);
     copyFileSync(join(root, testPilot), testPilotPath);
+
+    const licenseObservationPath = join(workspace, licenseObservation);
+    const licenseObservationCorpus = JSON.parse(readFileSync(licenseObservationPath, 'utf8'));
+    licenseObservationCorpus.cases[0].expected[0].packageVersion += '.cache-test';
+    writeFileSync(licenseObservationPath, JSON.stringify(licenseObservationCorpus));
+    run(/cache miss/);
+    run(/cache hit/);
+    unlinkSync(licenseObservationPath);
+    run(/cache miss/, 1);
+    copyFileSync(join(root, licenseObservation), licenseObservationPath);
 
     const invariantShardPath = join(workspace, invariantShard);
     const invariantShardCorpus = JSON.parse(readFileSync(invariantShardPath, 'utf8'));
