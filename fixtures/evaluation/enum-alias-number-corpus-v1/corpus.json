@@ -1,0 +1,310 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "symbol-swap-preserves-number-set",
+      "description": "Two symbols exchange numbers while the enum's numeric set stays {0, 1, 2}.",
+      "before": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.State",
+            "values": [
+              { "name": "STATE_ZERO", "number": 0 },
+              { "name": "STATE_READY", "number": 1 },
+              { "name": "STATE_DONE", "number": 2 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.State",
+            "values": [
+              { "name": "STATE_ZERO", "number": 0 },
+              { "name": "STATE_READY", "number": 2 },
+              { "name": "STATE_DONE", "number": 1 }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "observations": [
+          {
+            "kind": "changed-number",
+            "fullName": "acme.v1.State",
+            "symbol": "STATE_READY",
+            "beforeNumber": 1,
+            "afterNumber": 2
+          },
+          {
+            "kind": "changed-number",
+            "fullName": "acme.v1.State",
+            "symbol": "STATE_DONE",
+            "beforeNumber": 2,
+            "afterNumber": 1
+          },
+          {
+            "kind": "reused-number",
+            "fullName": "acme.v1.State",
+            "beforeSymbol": "STATE_READY",
+            "afterSymbol": "STATE_DONE",
+            "number": 1
+          },
+          {
+            "kind": "reused-number",
+            "fullName": "acme.v1.State",
+            "beforeSymbol": "STATE_DONE",
+            "afterSymbol": "STATE_READY",
+            "number": 2
+          }
+        ],
+        "unavailable": false
+      }
+    },
+    {
+      "id": "alias-changes-with-peer-retained",
+      "description": "One alias is renamed at number 1 while another alias at that number remains unchanged.",
+      "before": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.Result",
+            "values": [
+              { "name": "RESULT_UNKNOWN", "number": 0 },
+              { "name": "RESULT_OK", "number": 1 },
+              { "name": "RESULT_SUCCESS", "number": 1 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.Result",
+            "values": [
+              { "name": "RESULT_UNKNOWN", "number": 0 },
+              { "name": "RESULT_OK", "number": 1 },
+              { "name": "RESULT_ACCEPTED", "number": 1 }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "observations": [
+          {
+            "kind": "removed",
+            "fullName": "acme.v1.Result",
+            "symbol": "RESULT_SUCCESS",
+            "number": 1
+          },
+          {
+            "kind": "addition",
+            "fullName": "acme.v1.Result",
+            "symbol": "RESULT_ACCEPTED",
+            "number": 1
+          },
+          {
+            "kind": "reused-number",
+            "fullName": "acme.v1.Result",
+            "beforeSymbol": "RESULT_SUCCESS",
+            "afterSymbol": "RESULT_ACCEPTED",
+            "number": 1
+          }
+        ],
+        "unavailable": false
+      }
+    },
+    {
+      "id": "qualified-nested-enums-negative-change",
+      "description": "Nested enums with the short name State remain distinct, and one negative value changes number.",
+      "before": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.Outer.State",
+            "values": [
+              { "name": "STATE_NONE", "number": 0 },
+              { "name": "STATE_ERROR", "number": -2 }
+            ]
+          },
+          {
+            "fullName": "acme.v1.Other.State",
+            "values": [
+              { "name": "STATE_NONE", "number": 0 },
+              { "name": "STATE_ERROR", "number": -2 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.Outer.State",
+            "values": [
+              { "name": "STATE_NONE", "number": 0 },
+              { "name": "STATE_ERROR", "number": -3 }
+            ]
+          },
+          {
+            "fullName": "acme.v1.Other.State",
+            "values": [
+              { "name": "STATE_NONE", "number": 0 },
+              { "name": "STATE_ERROR", "number": -2 }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "observations": [
+          {
+            "kind": "changed-number",
+            "fullName": "acme.v1.Outer.State",
+            "symbol": "STATE_ERROR",
+            "beforeNumber": -2,
+            "afterNumber": -3
+          }
+        ],
+        "unavailable": false
+      }
+    },
+    {
+      "id": "reordered-values-control",
+      "description": "Declaration order changes without changing any symbol identity or number.",
+      "before": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.Mode",
+            "values": [
+              { "name": "MODE_NONE", "number": 0 },
+              { "name": "MODE_FAST", "number": 1 },
+              { "name": "MODE_SAFE", "number": 2 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.Mode",
+            "values": [
+              { "name": "MODE_SAFE", "number": 2 },
+              { "name": "MODE_NONE", "number": 0 },
+              { "name": "MODE_FAST", "number": 1 }
+            ]
+          }
+        ]
+      },
+      "labels": { "observations": [], "unavailable": false }
+    },
+    {
+      "id": "alias-addition-control",
+      "description": "A new alias is added at a number whose existing aliases remain unchanged.",
+      "before": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.Result",
+            "values": [
+              { "name": "RESULT_OK", "number": 1 },
+              { "name": "RESULT_SUCCESS", "number": 1 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.Result",
+            "values": [
+              { "name": "RESULT_OK", "number": 1 },
+              { "name": "RESULT_SUCCESS", "number": 1 },
+              { "name": "RESULT_ACCEPTED", "number": 1 }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "observations": [
+          {
+            "kind": "addition",
+            "fullName": "acme.v1.Result",
+            "symbol": "RESULT_ACCEPTED",
+            "number": 1
+          }
+        ],
+        "unavailable": false
+      }
+    },
+    {
+      "id": "restored-values-control",
+      "description": "A temporary renumbering is absent from the compared final snapshots; values are restored.",
+      "before": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.State",
+            "values": [
+              { "name": "STATE_READY", "number": 1 },
+              { "name": "STATE_DONE", "number": 2 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.State",
+            "values": [
+              { "name": "STATE_READY", "number": 1 },
+              { "name": "STATE_DONE", "number": 2 }
+            ]
+          }
+        ]
+      },
+      "labels": { "observations": [], "unavailable": false }
+    },
+    {
+      "id": "incomplete-visible-renumbering-removal-unknown",
+      "description": "A visible symbol renumbering is known, while the incomplete after inventory cannot establish removal of another symbol.",
+      "before": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "acme.v1.State",
+            "values": [
+              { "name": "STATE_READY", "number": 1 },
+              { "name": "STATE_LEGACY", "number": 2 }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "incomplete",
+        "enums": [
+          { "fullName": "acme.v1.State", "values": [{ "name": "STATE_READY", "number": 3 }] }
+        ]
+      },
+      "labels": {
+        "observations": [
+          {
+            "kind": "changed-number",
+            "fullName": "acme.v1.State",
+            "symbol": "STATE_READY",
+            "beforeNumber": 1,
+            "afterNumber": 3
+          }
+        ],
+        "unavailable": true
+      }
+    }
+  ]
+}
