@@ -1,0 +1,863 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "threshold-exchange",
+      "outcome": "seeded",
+      "input": {
+        "before": {
+          "completeness": "complete",
+          "templates": [
+            {
+              "path": "templates/deployment.yaml",
+              "documents": [
+                {
+                  "documentIndex": 0,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [
+                      {
+                        "name": "api",
+                        "startupProbe": {
+                          "failureThreshold": 7,
+                          "periodSeconds": 10,
+                          "initialDelaySeconds": 8
+                        }
+                      },
+                      {
+                        "name": "sidecar",
+                        "startupProbe": { "failureThreshold": 2, "periodSeconds": 10 }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "completeness": "complete",
+          "templates": [
+            {
+              "path": "templates/checkout.yaml",
+              "documents": [
+                {
+                  "documentIndex": 2,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [
+                      {
+                        "name": "sidecar",
+                        "startupProbe": { "failureThreshold": 7, "periodSeconds": 10 }
+                      },
+                      {
+                        "name": "api",
+                        "startupProbe": {
+                          "failureThreshold": 2,
+                          "periodSeconds": 10,
+                          "initialDelaySeconds": 8
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "observations": [
+          {
+            "workload": { "kind": "Deployment", "namespace": "shop", "name": "checkout" },
+            "container": "sidecar",
+            "before": {
+              "templatePath": "templates/deployment.yaml",
+              "documentIndex": 0,
+              "status": "resolved",
+              "failureThreshold": 2,
+              "periodSeconds": 10,
+              "allowanceSeconds": "20"
+            },
+            "after": {
+              "templatePath": "templates/checkout.yaml",
+              "documentIndex": 2,
+              "status": "resolved",
+              "failureThreshold": 7,
+              "periodSeconds": 10,
+              "allowanceSeconds": "70"
+            },
+            "comparison": "increased",
+            "allowanceDeltaSeconds": "50",
+            "nominalAllowanceOnly": true,
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "workload": { "kind": "Deployment", "namespace": "shop", "name": "checkout" },
+            "container": "api",
+            "before": {
+              "templatePath": "templates/deployment.yaml",
+              "documentIndex": 0,
+              "status": "resolved",
+              "failureThreshold": 7,
+              "periodSeconds": 10,
+              "initialDelaySeconds": 8,
+              "allowanceSeconds": "70"
+            },
+            "after": {
+              "templatePath": "templates/checkout.yaml",
+              "documentIndex": 2,
+              "status": "resolved",
+              "failureThreshold": 2,
+              "periodSeconds": 10,
+              "initialDelaySeconds": 8,
+              "allowanceSeconds": "20"
+            },
+            "comparison": "reduced",
+            "allowanceDeltaSeconds": "-50",
+            "nominalAllowanceOnly": true,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "findings": [
+          {
+            "code": "startup-probe-allowance-reduced",
+            "workload": { "kind": "Deployment", "namespace": "shop", "name": "checkout" },
+            "container": "api",
+            "beforeSource": { "templatePath": "templates/deployment.yaml", "documentIndex": 0 },
+            "afterSource": { "templatePath": "templates/checkout.yaml", "documentIndex": 2 },
+            "beforeAllowanceSeconds": "70",
+            "afterAllowanceSeconds": "20",
+            "allowanceDeltaSeconds": "-50",
+            "nominalAllowanceOnly": true,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "shorter-period",
+      "outcome": "seeded",
+      "input": {
+        "before": {
+          "completeness": "complete",
+          "templates": [
+            {
+              "path": "templates/checkout.yaml",
+              "documents": [
+                {
+                  "documentIndex": 2,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [
+                      {
+                        "name": "sidecar",
+                        "startupProbe": { "failureThreshold": 7, "periodSeconds": 10 }
+                      },
+                      {
+                        "name": "api",
+                        "startupProbe": {
+                          "failureThreshold": 2,
+                          "periodSeconds": 10,
+                          "initialDelaySeconds": 8
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "completeness": "complete",
+          "templates": [
+            {
+              "path": "templates/checkout.yaml",
+              "documents": [
+                {
+                  "documentIndex": 2,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [
+                      {
+                        "name": "sidecar",
+                        "startupProbe": { "failureThreshold": 7, "periodSeconds": 5 }
+                      },
+                      {
+                        "name": "api",
+                        "startupProbe": {
+                          "failureThreshold": 2,
+                          "periodSeconds": 10,
+                          "initialDelaySeconds": 8
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "observations": [
+          {
+            "workload": { "kind": "Deployment", "namespace": "shop", "name": "checkout" },
+            "container": "api",
+            "before": {
+              "templatePath": "templates/checkout.yaml",
+              "documentIndex": 2,
+              "status": "resolved",
+              "failureThreshold": 2,
+              "periodSeconds": 10,
+              "initialDelaySeconds": 8,
+              "allowanceSeconds": "20"
+            },
+            "after": {
+              "templatePath": "templates/checkout.yaml",
+              "documentIndex": 2,
+              "status": "resolved",
+              "failureThreshold": 2,
+              "periodSeconds": 10,
+              "initialDelaySeconds": 8,
+              "allowanceSeconds": "20"
+            },
+            "comparison": "unchanged",
+            "allowanceDeltaSeconds": "0",
+            "nominalAllowanceOnly": true,
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "workload": { "kind": "Deployment", "namespace": "shop", "name": "checkout" },
+            "container": "sidecar",
+            "before": {
+              "templatePath": "templates/checkout.yaml",
+              "documentIndex": 2,
+              "status": "resolved",
+              "failureThreshold": 7,
+              "periodSeconds": 10,
+              "allowanceSeconds": "70"
+            },
+            "after": {
+              "templatePath": "templates/checkout.yaml",
+              "documentIndex": 2,
+              "status": "resolved",
+              "failureThreshold": 7,
+              "periodSeconds": 5,
+              "allowanceSeconds": "35"
+            },
+            "comparison": "reduced",
+            "allowanceDeltaSeconds": "-35",
+            "nominalAllowanceOnly": true,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "findings": [
+          {
+            "code": "startup-probe-allowance-reduced",
+            "workload": { "kind": "Deployment", "namespace": "shop", "name": "checkout" },
+            "container": "sidecar",
+            "beforeSource": { "templatePath": "templates/checkout.yaml", "documentIndex": 2 },
+            "afterSource": { "templatePath": "templates/checkout.yaml", "documentIndex": 2 },
+            "beforeAllowanceSeconds": "70",
+            "afterAllowanceSeconds": "35",
+            "allowanceDeltaSeconds": "-35",
+            "nominalAllowanceOnly": true,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "compensated-period",
+      "outcome": "clean",
+      "input": {
+        "before": {
+          "completeness": "complete",
+          "templates": [
+            {
+              "path": "templates/checkout.yaml",
+              "documents": [
+                {
+                  "documentIndex": 2,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [
+                      {
+                        "name": "sidecar",
+                        "startupProbe": { "failureThreshold": 7, "periodSeconds": 10 }
+                      },
+                      {
+                        "name": "api",
+                        "startupProbe": {
+                          "failureThreshold": 2,
+                          "periodSeconds": 10,
+                          "initialDelaySeconds": 8
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "completeness": "complete",
+          "templates": [
+            {
+              "path": "templates/checkout.yaml",
+              "documents": [
+                {
+                  "documentIndex": 2,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [
+                      {
+                        "name": "sidecar",
+                        "startupProbe": { "failureThreshold": 14, "periodSeconds": 5 }
+                      },
+                      {
+                        "name": "api",
+                        "startupProbe": {
+                          "failureThreshold": 2,
+                          "periodSeconds": 10,
+                          "initialDelaySeconds": 8
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "observations": [
+          {
+            "workload": { "kind": "Deployment", "namespace": "shop", "name": "checkout" },
+            "container": "api",
+            "before": {
+              "templatePath": "templates/checkout.yaml",
+              "documentIndex": 2,
+              "status": "resolved",
+              "failureThreshold": 2,
+              "periodSeconds": 10,
+              "initialDelaySeconds": 8,
+              "allowanceSeconds": "20"
+            },
+            "after": {
+              "templatePath": "templates/checkout.yaml",
+              "documentIndex": 2,
+              "status": "resolved",
+              "failureThreshold": 2,
+              "periodSeconds": 10,
+              "initialDelaySeconds": 8,
+              "allowanceSeconds": "20"
+            },
+            "comparison": "unchanged",
+            "allowanceDeltaSeconds": "0",
+            "nominalAllowanceOnly": true,
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "workload": { "kind": "Deployment", "namespace": "shop", "name": "checkout" },
+            "container": "sidecar",
+            "before": {
+              "templatePath": "templates/checkout.yaml",
+              "documentIndex": 2,
+              "status": "resolved",
+              "failureThreshold": 7,
+              "periodSeconds": 10,
+              "allowanceSeconds": "70"
+            },
+            "after": {
+              "templatePath": "templates/checkout.yaml",
+              "documentIndex": 2,
+              "status": "resolved",
+              "failureThreshold": 14,
+              "periodSeconds": 5,
+              "allowanceSeconds": "70"
+            },
+            "comparison": "unchanged",
+            "allowanceDeltaSeconds": "0",
+            "nominalAllowanceOnly": true,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "findings": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "readiness-only",
+      "outcome": "clean",
+      "input": {
+        "before": {
+          "completeness": "complete",
+          "templates": [
+            {
+              "path": "templates/deployment.yaml",
+              "documents": [
+                {
+                  "documentIndex": 0,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [
+                      {
+                        "name": "api",
+                        "startupProbe": { "failureThreshold": 3, "periodSeconds": 10 },
+                        "readinessProbe": { "failureThreshold": 6, "periodSeconds": 10 }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "completeness": "complete",
+          "templates": [
+            {
+              "path": "templates/deployment.yaml",
+              "documents": [
+                {
+                  "documentIndex": 0,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [
+                      {
+                        "name": "api",
+                        "startupProbe": { "failureThreshold": 3, "periodSeconds": 10 },
+                        "readinessProbe": { "failureThreshold": 1, "periodSeconds": 1 }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "observations": [
+          {
+            "workload": { "kind": "Deployment", "namespace": "shop", "name": "checkout" },
+            "container": "api",
+            "before": {
+              "templatePath": "templates/deployment.yaml",
+              "documentIndex": 0,
+              "status": "resolved",
+              "failureThreshold": 3,
+              "periodSeconds": 10,
+              "allowanceSeconds": "30"
+            },
+            "after": {
+              "templatePath": "templates/deployment.yaml",
+              "documentIndex": 0,
+              "status": "resolved",
+              "failureThreshold": 3,
+              "periodSeconds": 10,
+              "allowanceSeconds": "30"
+            },
+            "comparison": "unchanged",
+            "allowanceDeltaSeconds": "0",
+            "nominalAllowanceOnly": true,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "findings": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "probe-removed",
+      "outcome": "unavailable",
+      "input": {
+        "before": {
+          "completeness": "complete",
+          "templates": [
+            {
+              "path": "templates/deployment.yaml",
+              "documents": [
+                {
+                  "documentIndex": 0,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [
+                      {
+                        "name": "api",
+                        "startupProbe": { "failureThreshold": 3, "periodSeconds": 10 }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "completeness": "complete",
+          "templates": [
+            {
+              "path": "templates/deployment.yaml",
+              "documents": [
+                {
+                  "documentIndex": 0,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [{ "name": "api" }]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "observations": [
+          {
+            "workload": { "kind": "Deployment", "namespace": "shop", "name": "checkout" },
+            "container": "api",
+            "before": {
+              "templatePath": "templates/deployment.yaml",
+              "documentIndex": 0,
+              "status": "resolved",
+              "failureThreshold": 3,
+              "periodSeconds": 10,
+              "allowanceSeconds": "30"
+            },
+            "after": {
+              "templatePath": "templates/deployment.yaml",
+              "documentIndex": 0,
+              "status": "absent"
+            },
+            "comparison": "probe-removed",
+            "nominalAllowanceOnly": true,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "findings": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unresolved-defaults",
+      "outcome": "unavailable",
+      "input": {
+        "before": {
+          "completeness": "complete",
+          "templates": [
+            {
+              "path": "templates/deployment.yaml",
+              "documents": [
+                {
+                  "documentIndex": 0,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [
+                      {
+                        "name": "api",
+                        "startupProbe": { "failureThreshold": 6, "periodSeconds": 10 }
+                      },
+                      { "name": "sidecar", "startupProbe": { "periodSeconds": 10 } }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "completeness": "complete",
+          "templates": [
+            {
+              "path": "templates/deployment.yaml",
+              "documents": [
+                {
+                  "documentIndex": 0,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [
+                      { "name": "api", "startupProbe": { "failureThreshold": 3 } },
+                      {
+                        "name": "sidecar",
+                        "startupProbe": { "failureThreshold": 2, "periodSeconds": 5 }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "observations": [
+          {
+            "workload": { "kind": "Deployment", "namespace": "shop", "name": "checkout" },
+            "container": "api",
+            "before": {
+              "templatePath": "templates/deployment.yaml",
+              "documentIndex": 0,
+              "status": "resolved",
+              "failureThreshold": 6,
+              "periodSeconds": 10,
+              "allowanceSeconds": "60"
+            },
+            "after": {
+              "templatePath": "templates/deployment.yaml",
+              "documentIndex": 0,
+              "status": "unresolved-default",
+              "failureThreshold": 3,
+              "missingDefaults": ["periodSeconds"]
+            },
+            "comparison": "unresolved-default",
+            "nominalAllowanceOnly": true,
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "workload": { "kind": "Deployment", "namespace": "shop", "name": "checkout" },
+            "container": "sidecar",
+            "before": {
+              "templatePath": "templates/deployment.yaml",
+              "documentIndex": 0,
+              "status": "unresolved-default",
+              "periodSeconds": 10,
+              "missingDefaults": ["failureThreshold"]
+            },
+            "after": {
+              "templatePath": "templates/deployment.yaml",
+              "documentIndex": 0,
+              "status": "resolved",
+              "failureThreshold": 2,
+              "periodSeconds": 5,
+              "allowanceSeconds": "10"
+            },
+            "comparison": "unresolved-default",
+            "nominalAllowanceOnly": true,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "findings": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "malformed-fields",
+      "outcome": "unavailable",
+      "input": {
+        "before": {
+          "completeness": "complete",
+          "templates": [
+            {
+              "path": "templates/deployment.yaml",
+              "documents": [
+                {
+                  "documentIndex": 0,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [
+                      {
+                        "name": "api",
+                        "startupProbe": { "failureThreshold": 6, "periodSeconds": 10 }
+                      },
+                      {
+                        "name": "sidecar",
+                        "startupProbe": {
+                          "failureThreshold": 4,
+                          "periodSeconds": 5,
+                          "initialDelaySeconds": -1
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "completeness": "complete",
+          "templates": [
+            {
+              "path": "templates/deployment.yaml",
+              "documents": [
+                {
+                  "documentIndex": 0,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [
+                      {
+                        "name": "api",
+                        "startupProbe": { "failureThreshold": 0, "periodSeconds": "5" }
+                      },
+                      {
+                        "name": "sidecar",
+                        "startupProbe": {
+                          "failureThreshold": 2,
+                          "periodSeconds": 5,
+                          "initialDelaySeconds": 0
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "observations": [
+          {
+            "workload": { "kind": "Deployment", "namespace": "shop", "name": "checkout" },
+            "container": "api",
+            "before": {
+              "templatePath": "templates/deployment.yaml",
+              "documentIndex": 0,
+              "status": "resolved",
+              "failureThreshold": 6,
+              "periodSeconds": 10,
+              "allowanceSeconds": "60"
+            },
+            "after": {
+              "templatePath": "templates/deployment.yaml",
+              "documentIndex": 0,
+              "status": "malformed",
+              "malformedFields": ["failureThreshold", "periodSeconds"]
+            },
+            "comparison": "malformed",
+            "nominalAllowanceOnly": true,
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "workload": { "kind": "Deployment", "namespace": "shop", "name": "checkout" },
+            "container": "sidecar",
+            "before": {
+              "templatePath": "templates/deployment.yaml",
+              "documentIndex": 0,
+              "status": "malformed",
+              "failureThreshold": 4,
+              "periodSeconds": 5,
+              "malformedFields": ["initialDelaySeconds"]
+            },
+            "after": {
+              "templatePath": "templates/deployment.yaml",
+              "documentIndex": 0,
+              "status": "resolved",
+              "failureThreshold": 2,
+              "periodSeconds": 5,
+              "initialDelaySeconds": 0,
+              "allowanceSeconds": "10"
+            },
+            "comparison": "malformed",
+            "nominalAllowanceOnly": true,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "findings": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "incomplete-render",
+      "outcome": "unavailable",
+      "input": {
+        "before": {
+          "completeness": "complete",
+          "templates": [
+            {
+              "path": "templates/deployment.yaml",
+              "documents": [
+                {
+                  "documentIndex": 0,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [
+                      {
+                        "name": "api",
+                        "startupProbe": { "failureThreshold": 6, "periodSeconds": 10 }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "completeness": "incomplete",
+          "templates": [
+            {
+              "path": "templates/deployment.yaml",
+              "documents": [
+                {
+                  "documentIndex": 0,
+                  "workload": {
+                    "kind": "Deployment",
+                    "namespace": "shop",
+                    "name": "checkout",
+                    "containers": [
+                      {
+                        "name": "api",
+                        "startupProbe": { "failureThreshold": 3, "periodSeconds": 10 }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "observations": [],
+        "findings": [],
+        "diagnostics": [
+          {
+            "code": "render-unavailable",
+            "beforeCompleteness": "complete",
+            "afterCompleteness": "incomplete",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    }
+  ]
+}
