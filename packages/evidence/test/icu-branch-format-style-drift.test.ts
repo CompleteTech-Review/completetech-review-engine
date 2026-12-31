@@ -100,6 +100,44 @@ describe('ICU select branch format style drift', () => {
     );
   });
 
+  it('separates names and kinds even when the combined styles at each path are identical', () => {
+    const mixed = (key: string, a: string, b: string) =>
+      branch(
+        key,
+        date(a),
+        { ...date(b), kind: 'time' },
+        { ...date(b), name: 'end' },
+        { ...date(a), name: 'end', kind: 'time' },
+      );
+    const left = () => select('mode', mixed('a', 'short', 'long'), mixed('b', 'long', 'short'));
+    const right = () => select('mode', mixed('b', 'short', 'long'), mixed('a', 'long', 'short'));
+    const result = run([left()], [right()]);
+    expect(result.diagnostics).toHaveLength(8);
+    expect(result.diagnostics.slice(0, 4)).toMatchObject([
+      { argument: 'end', argumentKind: 'date', sourceStyle: 'long', targetStyle: 'short' },
+      { argument: 'end', argumentKind: 'time', sourceStyle: 'short', targetStyle: 'long' },
+      { argument: 'when', argumentKind: 'date', sourceStyle: 'short', targetStyle: 'long' },
+      { argument: 'when', argumentKind: 'time', sourceStyle: 'long', targetStyle: 'short' },
+    ]);
+  });
+
+  it('keeps an exchange separate from other required messages and sorts by ID', () => {
+    const data = input([dates('long', 'short')], [dates('short', 'long')]);
+    const result = compareIcuBranchFormatStyleDrift({
+      ...data,
+      source: [...data.source, { ...message([], 'en.json', 1), id: 'absent' }],
+      requiredMessageIds: ['notice', 'absent'],
+    });
+    expect(result).toMatchObject({
+      status: 'inconclusive',
+      diagnostics: [
+        { code: 'missing-message', messageId: 'absent' },
+        { code: 'branch-format-style-drift', messageId: 'notice', selectorPath: ['mode', 'full'] },
+        { code: 'branch-format-style-drift', messageId: 'notice', selectorPath: ['mode', 'other'] },
+      ],
+    });
+  });
+
   it('ignores local reordering and normalizes skeletons and style whitespace without mutation', () => {
     const number = (skeleton: string): Argument => ({
       kind: 'number',
@@ -245,6 +283,23 @@ describe('ICU select branch format style drift', () => {
         diagnostics: [{ code }],
       });
     }
+  });
+
+  it('bounds diagnostics even for repeated exchanges within the input limits', () => {
+    const { maxDiagnostics, maxArgumentsPerNode } = FORMATJS_PARITY_LIMITS;
+    const many = (a: string, b: string) =>
+      select(
+        'mode',
+        ...Array.from(
+          { length: 2 * (Math.floor(maxDiagnostics / (2 * maxArgumentsPerNode)) + 1) },
+          (_, index) =>
+            branch(
+              String(index),
+              ...Array.from({ length: maxArgumentsPerNode }, () => date(index % 2 ? a : b)),
+            ),
+        ),
+      );
+    expect(() => run([many('long', 'short')], [many('short', 'long')])).toThrow('resource limit');
   });
 
   it('rejects malformed metadata and bounds styles, argument lists and nesting', () => {
