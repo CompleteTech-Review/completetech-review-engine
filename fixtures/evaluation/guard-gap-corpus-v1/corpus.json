@@ -1,0 +1,623 @@
+{
+  "version": 1,
+  "corpusId": "guard-gap-corpus-v1",
+  "description": "Synthetic offline snapshots for evaluating lock coverage gap attribution by stable operation, state, required lock, and access site.",
+  "cases": [
+    {
+      "id": "multiple-sites-one-new-gap",
+      "input": {
+        "before": {
+          "complete": true,
+          "accesses": [
+            {
+              "siteId": "writer",
+              "operationId": "refresh",
+              "stateId": "cache",
+              "requiredLockId": "cache-mutex",
+              "heldLocks": ["cache-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/cache.ts",
+                "line": 8,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "reader",
+              "operationId": "refresh",
+              "stateId": "cache",
+              "requiredLockId": "cache-mutex",
+              "heldLocks": ["cache-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/cache.ts",
+                "line": 12,
+                "column": 5
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "accesses": [
+            {
+              "siteId": "writer",
+              "operationId": "refresh",
+              "stateId": "cache",
+              "requiredLockId": "cache-mutex",
+              "heldLocks": ["cache-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/cache.ts",
+                "line": 10,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "reader",
+              "operationId": "refresh",
+              "stateId": "cache",
+              "requiredLockId": "cache-mutex",
+              "heldLocks": ["cache-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/cache.ts",
+                "line": 15,
+                "column": 5
+              }
+            },
+            {
+              "siteId": "early-return",
+              "operationId": "refresh",
+              "stateId": "cache",
+              "requiredLockId": "cache-mutex",
+              "heldLocks": [],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/cache.ts",
+                "line": 4,
+                "column": 7
+              }
+            },
+            {
+              "siteId": "fallback-read",
+              "operationId": "refresh",
+              "stateId": "cache",
+              "requiredLockId": "cache-mutex",
+              "heldLocks": [],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/cache.ts",
+                "line": 22,
+                "column": 9
+              }
+            }
+          ]
+        }
+      },
+      "expectedLabels": [
+        {
+          "operationId": "refresh",
+          "stateId": "cache",
+          "requiredLockId": "cache-mutex",
+          "siteId": "early-return"
+        },
+        {
+          "operationId": "refresh",
+          "stateId": "cache",
+          "requiredLockId": "cache-mutex",
+          "siteId": "fallback-read"
+        }
+      ],
+      "expectedLocations": [
+        {
+          "operationId": "refresh",
+          "stateId": "cache",
+          "requiredLockId": "cache-mutex",
+          "protectedWitness": {
+            "siteId": "reader",
+            "location": {
+              "file": "src/cache.ts",
+              "line": 15,
+              "column": 5
+            }
+          },
+          "unprotectedSites": [
+            {
+              "siteId": "early-return",
+              "location": {
+                "file": "src/cache.ts",
+                "line": 4,
+                "column": 7
+              }
+            },
+            {
+              "siteId": "fallback-read",
+              "location": {
+                "file": "src/cache.ts",
+                "line": 22,
+                "column": 9
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "moved-site-unchanged-protection",
+      "input": {
+        "before": {
+          "complete": true,
+          "accesses": [
+            {
+              "siteId": "read",
+              "operationId": "refresh",
+              "stateId": "cache",
+              "requiredLockId": "cache-mutex",
+              "heldLocks": ["cache-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/cache.ts",
+                "line": 7,
+                "column": 5
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "accesses": [
+            {
+              "siteId": "read",
+              "operationId": "refresh",
+              "stateId": "cache",
+              "requiredLockId": "cache-mutex",
+              "heldLocks": ["cache-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/cache.ts",
+                "line": 28,
+                "column": 11
+              }
+            }
+          ]
+        }
+      },
+      "expectedLabels": [],
+      "expectedLocations": []
+    },
+    {
+      "id": "unrelated-held-lock",
+      "input": {
+        "before": {
+          "complete": true,
+          "accesses": [
+            {
+              "siteId": "current",
+              "operationId": "flush",
+              "stateId": "queue",
+              "requiredLockId": "queue-mutex",
+              "heldLocks": ["queue-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/queue.ts",
+                "line": 6,
+                "column": 2
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "accesses": [
+            {
+              "siteId": "current",
+              "operationId": "flush",
+              "stateId": "queue",
+              "requiredLockId": "queue-mutex",
+              "heldLocks": ["queue-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/queue.ts",
+                "line": 9,
+                "column": 2
+              }
+            },
+            {
+              "siteId": "new-path",
+              "operationId": "flush",
+              "stateId": "queue",
+              "requiredLockId": "queue-mutex",
+              "heldLocks": ["metrics-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/queue.ts",
+                "line": 19,
+                "column": 8
+              }
+            },
+            {
+              "siteId": "other-operation",
+              "operationId": "compact",
+              "stateId": "queue",
+              "requiredLockId": "queue-mutex",
+              "heldLocks": ["queue-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/queue.ts",
+                "line": 23,
+                "column": 4
+              }
+            }
+          ]
+        }
+      },
+      "expectedLabels": [
+        {
+          "operationId": "flush",
+          "stateId": "queue",
+          "requiredLockId": "queue-mutex",
+          "siteId": "new-path"
+        }
+      ],
+      "expectedLocations": [
+        {
+          "operationId": "flush",
+          "stateId": "queue",
+          "requiredLockId": "queue-mutex",
+          "protectedWitness": {
+            "siteId": "current",
+            "location": {
+              "file": "src/queue.ts",
+              "line": 9,
+              "column": 2
+            }
+          },
+          "unprotectedSites": [
+            {
+              "siteId": "new-path",
+              "location": {
+                "file": "src/queue.ts",
+                "line": 19,
+                "column": 8
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pre-existing-omission",
+      "input": {
+        "before": {
+          "complete": true,
+          "accesses": [
+            {
+              "siteId": "protected",
+              "operationId": "load",
+              "stateId": "index",
+              "requiredLockId": "index-mutex",
+              "heldLocks": ["index-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/index.ts",
+                "line": 5,
+                "column": 1
+              }
+            },
+            {
+              "siteId": "already-open",
+              "operationId": "load",
+              "stateId": "index",
+              "requiredLockId": "index-mutex",
+              "heldLocks": [],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/index.ts",
+                "line": 12,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "accesses": [
+            {
+              "siteId": "protected",
+              "operationId": "load",
+              "stateId": "index",
+              "requiredLockId": "index-mutex",
+              "heldLocks": ["index-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/index.ts",
+                "line": 6,
+                "column": 1
+              }
+            },
+            {
+              "siteId": "already-open",
+              "operationId": "load",
+              "stateId": "index",
+              "requiredLockId": "index-mutex",
+              "heldLocks": [],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/index.ts",
+                "line": 14,
+                "column": 1
+              }
+            },
+            {
+              "siteId": "added-open",
+              "operationId": "load",
+              "stateId": "index",
+              "requiredLockId": "index-mutex",
+              "heldLocks": [],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/index.ts",
+                "line": 20,
+                "column": 1
+              }
+            }
+          ]
+        }
+      },
+      "expectedLabels": [],
+      "expectedLocations": []
+    },
+    {
+      "id": "independent-states-same-coordinate",
+      "input": {
+        "before": {
+          "complete": true,
+          "accesses": [
+            {
+              "siteId": "alpha-old",
+              "operationId": "refresh",
+              "stateId": "alpha",
+              "requiredLockId": "alpha-mutex",
+              "heldLocks": ["alpha-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/shared.ts",
+                "line": 10,
+                "column": 4
+              }
+            },
+            {
+              "siteId": "beta-old",
+              "operationId": "refresh",
+              "stateId": "beta",
+              "requiredLockId": "beta-mutex",
+              "heldLocks": ["beta-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/shared.ts",
+                "line": 10,
+                "column": 4
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "accesses": [
+            {
+              "siteId": "alpha-old",
+              "operationId": "refresh",
+              "stateId": "alpha",
+              "requiredLockId": "alpha-mutex",
+              "heldLocks": ["alpha-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/shared.ts",
+                "line": 10,
+                "column": 4
+              }
+            },
+            {
+              "siteId": "alpha-new",
+              "operationId": "refresh",
+              "stateId": "alpha",
+              "requiredLockId": "alpha-mutex",
+              "heldLocks": [],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/shared.ts",
+                "line": 10,
+                "column": 4
+              }
+            },
+            {
+              "siteId": "beta-old",
+              "operationId": "refresh",
+              "stateId": "beta",
+              "requiredLockId": "beta-mutex",
+              "heldLocks": ["beta-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/shared.ts",
+                "line": 10,
+                "column": 4
+              }
+            },
+            {
+              "siteId": "beta-new",
+              "operationId": "refresh",
+              "stateId": "beta",
+              "requiredLockId": "beta-mutex",
+              "heldLocks": ["beta-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/shared.ts",
+                "line": 10,
+                "column": 4
+              }
+            }
+          ]
+        }
+      },
+      "expectedLabels": [
+        {
+          "operationId": "refresh",
+          "stateId": "alpha",
+          "requiredLockId": "alpha-mutex",
+          "siteId": "alpha-new"
+        }
+      ],
+      "expectedLocations": [
+        {
+          "operationId": "refresh",
+          "stateId": "alpha",
+          "requiredLockId": "alpha-mutex",
+          "protectedWitness": {
+            "siteId": "alpha-old",
+            "location": {
+              "file": "src/shared.ts",
+              "line": 10,
+              "column": 4
+            }
+          },
+          "unprotectedSites": [
+            {
+              "siteId": "alpha-new",
+              "location": {
+                "file": "src/shared.ts",
+                "line": 10,
+                "column": 4
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unknown-partial-lock-set",
+      "input": {
+        "before": {
+          "complete": true,
+          "accesses": [
+            {
+              "siteId": "known",
+              "operationId": "save",
+              "stateId": "document",
+              "requiredLockId": "doc-mutex",
+              "heldLocks": ["doc-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/doc.ts",
+                "line": 3,
+                "column": 2
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "accesses": [
+            {
+              "siteId": "known",
+              "operationId": "save",
+              "stateId": "document",
+              "requiredLockId": "doc-mutex",
+              "heldLocks": ["doc-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/doc.ts",
+                "line": 4,
+                "column": 2
+              }
+            },
+            {
+              "siteId": "new-partial",
+              "operationId": "save",
+              "stateId": "document",
+              "requiredLockId": "doc-mutex",
+              "heldLocks": ["audit-mutex"],
+              "lockSetComplete": false,
+              "location": {
+                "file": "src/doc.ts",
+                "line": 18,
+                "column": 2
+              }
+            }
+          ]
+        }
+      },
+      "expectedLabels": [],
+      "expectedLocations": [],
+      "expectedInconclusive": [
+        {
+          "operationId": "save",
+          "stateId": "document",
+          "requiredLockId": "doc-mutex",
+          "reason": "unknown-lock-coverage"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-before-snapshot",
+      "input": {
+        "before": {
+          "complete": false,
+          "accesses": [
+            {
+              "siteId": "known",
+              "operationId": "publish",
+              "stateId": "feed",
+              "requiredLockId": "feed-mutex",
+              "heldLocks": ["feed-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/feed.ts",
+                "line": 2,
+                "column": 1
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "accesses": [
+            {
+              "siteId": "known",
+              "operationId": "publish",
+              "stateId": "feed",
+              "requiredLockId": "feed-mutex",
+              "heldLocks": ["feed-mutex"],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/feed.ts",
+                "line": 3,
+                "column": 1
+              }
+            },
+            {
+              "siteId": "new",
+              "operationId": "publish",
+              "stateId": "feed",
+              "requiredLockId": "feed-mutex",
+              "heldLocks": [],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/feed.ts",
+                "line": 9,
+                "column": 1
+              }
+            }
+          ]
+        }
+      },
+      "expectedLabels": [],
+      "expectedLocations": [],
+      "expectedInconclusive": [
+        {
+          "reason": "incomplete-snapshot"
+        }
+      ]
+    }
+  ]
+}
