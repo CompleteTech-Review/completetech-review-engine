@@ -1,0 +1,204 @@
+{
+  "version": 1,
+  "corpusId": "token-fallback-corpus-v1",
+  "evaluatorVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "paired-theme-removal-and-ordered-fallbacks",
+      "before": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [
+              { "key": "accent" },
+              { "key": "accentAlias", "alias": "accentTerminal" },
+              { "key": "accentTerminal" },
+              { "key": "surface" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/dark.json",
+            "complete": true,
+            "tokens": [
+              { "key": "accent" },
+              { "key": "accentAlias", "alias": "accentTerminal" },
+              { "key": "accentTerminal" },
+              { "key": "surface" }
+            ]
+          },
+          {
+            "name": "partial",
+            "file": "themes/partial.json",
+            "complete": false,
+            "tokens": []
+          }
+        ]
+      },
+      "after": {
+        "themes": [
+          {
+            "name": "light",
+            "file": "themes/light.json",
+            "complete": true,
+            "tokens": [
+              { "key": "accentAlias", "alias": "accentTerminal" },
+              { "key": "accentTerminal" },
+              { "key": "surface" }
+            ]
+          },
+          {
+            "name": "dark",
+            "file": "themes/dark.json",
+            "complete": true,
+            "tokens": [
+              { "key": "accentAlias", "alias": "accentTerminal" },
+              { "key": "accentTerminal" },
+              { "key": "surface" }
+            ]
+          },
+          {
+            "name": "partial",
+            "file": "themes/partial.json",
+            "complete": false,
+            "tokens": []
+          }
+        ]
+      },
+      "usages": [
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 10,
+          "key": "accent",
+          "fallbacks": [
+            { "kind": "reference", "key": "accentAlias", "file": "src/card.css", "line": 10 },
+            { "kind": "reference", "key": "laterChoice", "file": "src/card.css", "line": 10 }
+          ]
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 11,
+          "key": "accent",
+          "fallbacks": [
+            { "kind": "literal", "value": "#223344", "file": "src/card.css", "line": 11 },
+            {
+              "kind": "reference",
+              "key": "missingAfterLiteral",
+              "file": "src/card.css",
+              "line": 11
+            }
+          ]
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 12,
+          "key": "accent",
+          "fallbacks": [
+            { "kind": "reference", "key": "absentOne", "file": "src/card.css", "line": 12 },
+            { "kind": "reference", "key": "absentTwo", "file": "src/card.css", "line": 12 }
+          ]
+        },
+        {
+          "theme": "dark",
+          "file": "src/card.css",
+          "line": 10,
+          "key": "accent",
+          "fallbacks": [
+            { "kind": "reference", "key": "absentFirst", "file": "src/card.css", "line": 10 },
+            { "kind": "reference", "key": "accentAlias", "file": "src/card.css", "line": 10 }
+          ]
+        },
+        {
+          "theme": "dark",
+          "file": "src/card.css",
+          "line": 11,
+          "key": "accent",
+          "fallbacks": [
+            { "kind": "reference", "key": "darkMissingOne", "file": "src/card.css", "line": 11 },
+            { "kind": "reference", "key": "darkMissingTwo", "file": "src/card.css", "line": 11 }
+          ]
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 20,
+          "key": "surface",
+          "fallbacks": []
+        },
+        {
+          "theme": "partial",
+          "file": "src/card.css",
+          "line": 30,
+          "key": "accent",
+          "fallbacks": [
+            { "kind": "reference", "key": "accentAlias", "file": "src/card.css", "line": 30 }
+          ]
+        },
+        {
+          "theme": "not-in-inventory",
+          "file": "src/card.css",
+          "line": 31,
+          "key": "accent",
+          "fallbacks": [
+            { "kind": "reference", "key": "accentAlias", "file": "src/card.css", "line": 31 }
+          ]
+        },
+        {
+          "theme": "dark",
+          "file": "src/card.css",
+          "line": 32,
+          "key": "accent",
+          "fallbacks": [
+            { "kind": "unsupported", "file": "src/card.css", "line": 32 },
+            { "kind": "reference", "key": "accentAlias", "file": "src/card.css", "line": 32 }
+          ]
+        }
+      ],
+      "expectedExhausted": [
+        { "theme": "dark", "file": "src/card.css", "line": 11, "key": "accent" },
+        { "theme": "light", "file": "src/card.css", "line": 12, "key": "accent" }
+      ],
+      "expectedSelections": [
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 10,
+          "key": "accent",
+          "status": "fallback",
+          "fallbackIndex": 0,
+          "reference": "accentAlias"
+        },
+        {
+          "theme": "light",
+          "file": "src/card.css",
+          "line": 11,
+          "key": "accent",
+          "status": "literal-fallback",
+          "fallbackIndex": 0
+        },
+        {
+          "theme": "dark",
+          "file": "src/card.css",
+          "line": 10,
+          "key": "accent",
+          "status": "fallback",
+          "fallbackIndex": 1,
+          "reference": "accentAlias"
+        }
+      ],
+      "expectedPrimary": [
+        { "theme": "light", "file": "src/card.css", "line": 20, "key": "surface" }
+      ],
+      "expectedUncertain": [
+        { "theme": "partial", "file": "src/card.css", "line": 30, "key": "accent" },
+        { "theme": "not-in-inventory", "file": "src/card.css", "line": 31, "key": "accent" },
+        { "theme": "dark", "file": "src/card.css", "line": 32, "key": "accent" }
+      ]
+    }
+  ]
+}
