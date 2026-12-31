@@ -1,0 +1,396 @@
+{
+  "version": 1,
+  "corpus": "retry-delay-fit-corpus-v1",
+  "cases": [
+    {
+      "id": "min-delay-dominates-fits",
+      "description": "Declared minimum retry delay exceeds configured backoff and the retry completes with 50 ms remaining.",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "orders-api",
+          "revision": "rev-001",
+          "path": "src/clients/payment.ts",
+          "line": 42
+        },
+        "attemptsUsed": 1,
+        "totalAttempts": 4,
+        "elapsedMs": 120,
+        "backoffDelayMs": 50,
+        "minRetryDelayMs": 150,
+        "perAttemptMs": 80,
+        "deadlineMs": 400
+      },
+      "expected": {
+        "status": "fits",
+        "source": {
+          "repository": "orders-api",
+          "revision": "rev-001",
+          "path": "src/clients/payment.ts",
+          "line": 42
+        },
+        "attemptsUsed": 1,
+        "totalAttempts": 4,
+        "remainingAttempts": 3,
+        "elapsedMs": 120,
+        "backoffDelayMs": 50,
+        "minRetryDelayMs": 150,
+        "requiredDelayMs": 150,
+        "delaySource": "min-retry-delay",
+        "nextAttemptStartMs": 270,
+        "projectedCompletionMs": 350,
+        "deadlineMs": 400,
+        "remainingBudgetMs": 50,
+        "excessMs": 0,
+        "limitingSource": "min-retry-delay",
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "backoff-dominates-fits",
+      "description": "Configured backoff exceeds declared minimum retry delay and the retry completes with 150 ms remaining.",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "billing-svc",
+          "revision": "rev-002",
+          "path": "src/retry/charge.ts",
+          "line": 18
+        },
+        "attemptsUsed": 2,
+        "totalAttempts": 5,
+        "elapsedMs": 200,
+        "backoffDelayMs": 300,
+        "minRetryDelayMs": 100,
+        "perAttemptMs": 150,
+        "deadlineMs": 800
+      },
+      "expected": {
+        "status": "fits",
+        "source": {
+          "repository": "billing-svc",
+          "revision": "rev-002",
+          "path": "src/retry/charge.ts",
+          "line": 18
+        },
+        "attemptsUsed": 2,
+        "totalAttempts": 5,
+        "remainingAttempts": 3,
+        "elapsedMs": 200,
+        "backoffDelayMs": 300,
+        "minRetryDelayMs": 100,
+        "requiredDelayMs": 300,
+        "delaySource": "backoff",
+        "nextAttemptStartMs": 500,
+        "projectedCompletionMs": 650,
+        "deadlineMs": 800,
+        "remainingBudgetMs": 150,
+        "excessMs": 0,
+        "limitingSource": "backoff",
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "delays-tie-fits",
+      "description": "Configured backoff and declared minimum retry delay tie at 120 ms and the retry fits with 40 ms remaining.",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "notify-worker",
+          "revision": "rev-003",
+          "path": "src/dispatch/webhook.ts",
+          "line": 77
+        },
+        "attemptsUsed": 1,
+        "totalAttempts": 3,
+        "elapsedMs": 50,
+        "backoffDelayMs": 120,
+        "minRetryDelayMs": 120,
+        "perAttemptMs": 90,
+        "deadlineMs": 300
+      },
+      "expected": {
+        "status": "fits",
+        "source": {
+          "repository": "notify-worker",
+          "revision": "rev-003",
+          "path": "src/dispatch/webhook.ts",
+          "line": 77
+        },
+        "attemptsUsed": 1,
+        "totalAttempts": 3,
+        "remainingAttempts": 2,
+        "elapsedMs": 50,
+        "backoffDelayMs": 120,
+        "minRetryDelayMs": 120,
+        "requiredDelayMs": 120,
+        "delaySource": "tied",
+        "nextAttemptStartMs": 170,
+        "projectedCompletionMs": 260,
+        "deadlineMs": 300,
+        "remainingBudgetMs": 40,
+        "excessMs": 0,
+        "limitingSource": "backoff-and-min-delay",
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "exact-deadline-fit",
+      "description": "Projected completion equals the deadline with 0 ms remaining and 0 ms excess.",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "inventory-api",
+          "revision": "rev-004",
+          "path": "src/http/reserve.ts",
+          "line": 105
+        },
+        "attemptsUsed": 1,
+        "totalAttempts": 3,
+        "elapsedMs": 100,
+        "backoffDelayMs": 40,
+        "minRetryDelayMs": 75,
+        "perAttemptMs": 125,
+        "deadlineMs": 300
+      },
+      "expected": {
+        "status": "fits",
+        "source": {
+          "repository": "inventory-api",
+          "revision": "rev-004",
+          "path": "src/http/reserve.ts",
+          "line": 105
+        },
+        "attemptsUsed": 1,
+        "totalAttempts": 3,
+        "remainingAttempts": 2,
+        "elapsedMs": 100,
+        "backoffDelayMs": 40,
+        "minRetryDelayMs": 75,
+        "requiredDelayMs": 75,
+        "delaySource": "min-retry-delay",
+        "nextAttemptStartMs": 175,
+        "projectedCompletionMs": 300,
+        "deadlineMs": 300,
+        "remainingBudgetMs": 0,
+        "excessMs": 0,
+        "limitingSource": "min-retry-delay",
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "one-ms-short-exceeds",
+      "description": "Projected completion exceeds the deadline by exactly 1 ms when minimum retry delay dominates.",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "inventory-api",
+          "revision": "rev-005",
+          "path": "src/http/release.ts",
+          "line": 64
+        },
+        "attemptsUsed": 1,
+        "totalAttempts": 3,
+        "elapsedMs": 100,
+        "backoffDelayMs": 40,
+        "minRetryDelayMs": 75,
+        "perAttemptMs": 125,
+        "deadlineMs": 299
+      },
+      "expected": {
+        "status": "exceeds",
+        "source": {
+          "repository": "inventory-api",
+          "revision": "rev-005",
+          "path": "src/http/release.ts",
+          "line": 64
+        },
+        "attemptsUsed": 1,
+        "totalAttempts": 3,
+        "remainingAttempts": 2,
+        "elapsedMs": 100,
+        "backoffDelayMs": 40,
+        "minRetryDelayMs": 75,
+        "requiredDelayMs": 75,
+        "delaySource": "min-retry-delay",
+        "nextAttemptStartMs": 175,
+        "projectedCompletionMs": 300,
+        "deadlineMs": 299,
+        "remainingBudgetMs": 0,
+        "excessMs": 1,
+        "limitingSource": "deadline",
+        "reason": "deadline-exceeded",
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "backoff-dominates-exceeds",
+      "description": "Configured backoff exceeds declared minimum retry delay and pushes projected completion 50 ms past the deadline.",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "search-gateway",
+          "revision": "rev-006",
+          "path": "src/query/retry.ts",
+          "line": 31
+        },
+        "attemptsUsed": 2,
+        "totalAttempts": 4,
+        "elapsedMs": 250,
+        "backoffDelayMs": 200,
+        "minRetryDelayMs": 50,
+        "perAttemptMs": 100,
+        "deadlineMs": 500
+      },
+      "expected": {
+        "status": "exceeds",
+        "source": {
+          "repository": "search-gateway",
+          "revision": "rev-006",
+          "path": "src/query/retry.ts",
+          "line": 31
+        },
+        "attemptsUsed": 2,
+        "totalAttempts": 4,
+        "remainingAttempts": 2,
+        "elapsedMs": 250,
+        "backoffDelayMs": 200,
+        "minRetryDelayMs": 50,
+        "requiredDelayMs": 200,
+        "delaySource": "backoff",
+        "nextAttemptStartMs": 450,
+        "projectedCompletionMs": 550,
+        "deadlineMs": 500,
+        "remainingBudgetMs": 0,
+        "excessMs": 50,
+        "limitingSource": "deadline",
+        "reason": "deadline-exceeded",
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "attempts-exhausted",
+      "description": "Attempt count has reached the permitted limit even though time remains before the deadline.",
+      "determinate": true,
+      "input": {
+        "source": {
+          "repository": "ledger-sync",
+          "revision": "rev-007",
+          "path": "src/jobs/reconcile.ts",
+          "line": 89
+        },
+        "attemptsUsed": 3,
+        "totalAttempts": 3,
+        "elapsedMs": 100,
+        "backoffDelayMs": 20,
+        "minRetryDelayMs": 50,
+        "perAttemptMs": 30,
+        "deadlineMs": 500
+      },
+      "expected": {
+        "status": "exhausted",
+        "source": {
+          "repository": "ledger-sync",
+          "revision": "rev-007",
+          "path": "src/jobs/reconcile.ts",
+          "line": 89
+        },
+        "attemptsUsed": 3,
+        "totalAttempts": 3,
+        "remainingAttempts": 0,
+        "limitingSource": "attempt-limit",
+        "reason": "attempts-exhausted",
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "missing-timing-evidence",
+      "description": "Declared minimum retry delay is absent so timing fit cannot be determined.",
+      "determinate": false,
+      "input": {
+        "source": {
+          "repository": "audit-relay",
+          "revision": "rev-008",
+          "path": "src/export/batch.ts",
+          "line": 15
+        },
+        "attemptsUsed": 1,
+        "totalAttempts": 3,
+        "elapsedMs": 90,
+        "backoffDelayMs": 40,
+        "perAttemptMs": 60,
+        "deadlineMs": 300
+      },
+      "expected": {
+        "status": "unknown",
+        "source": {
+          "repository": "audit-relay",
+          "revision": "rev-008",
+          "path": "src/export/batch.ts",
+          "line": 15
+        },
+        "reason": "missing-evidence",
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "missing-deadline-evidence",
+      "description": "Request deadline is absent so remaining budget cannot be determined.",
+      "determinate": false,
+      "input": {
+        "source": {
+          "repository": "catalog-edge",
+          "revision": "rev-009",
+          "path": "src/fetch/product.ts",
+          "line": 53
+        },
+        "attemptsUsed": 1,
+        "totalAttempts": 4,
+        "elapsedMs": 80,
+        "backoffDelayMs": 30,
+        "minRetryDelayMs": 90,
+        "perAttemptMs": 50
+      },
+      "expected": {
+        "status": "unknown",
+        "source": {
+          "repository": "catalog-edge",
+          "revision": "rev-009",
+          "path": "src/fetch/product.ts",
+          "line": 53
+        },
+        "reason": "missing-evidence",
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "missing-source-evidence",
+      "description": "Source attribution is absent so the finding cannot be pinned to a snapshot location.",
+      "determinate": false,
+      "input": {
+        "attemptsUsed": 1,
+        "totalAttempts": 3,
+        "elapsedMs": 50,
+        "backoffDelayMs": 25,
+        "minRetryDelayMs": 25,
+        "perAttemptMs": 40,
+        "deadlineMs": 200
+      },
+      "expected": {
+        "status": "unknown",
+        "reason": "missing-evidence",
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    }
+  ]
+}
