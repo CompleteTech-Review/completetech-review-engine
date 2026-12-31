@@ -1,0 +1,218 @@
+{
+  "version": 1,
+  "corpusId": "trustkeeper-snapshot-corpus-v1",
+  "description": "Fictional normalized TrustKeeper CI snapshots for offline assessor evaluation.",
+  "scope": {
+    "installationId": 7101,
+    "repositoryId": 8802,
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "cases": [
+    {
+      "id": "two-findings-independent-match",
+      "description": "One finding is reproduced by an independently matched test; a second receives only a different finding's result.",
+      "complete": true,
+      "findings": [
+        {
+          "id": "auth-session-expiry",
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "id": "auth-tenant-boundary",
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "evidence": [
+        {
+          "installationId": 7101,
+          "repositoryId": 8802,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "findingId": "auth-session-expiry",
+          "tier": 1,
+          "source": "test",
+          "outcome": "reproduced"
+        },
+        {
+          "installationId": 7101,
+          "repositoryId": 8802,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "findingId": "auth-unrelated",
+          "tier": 1,
+          "source": "test",
+          "outcome": "reproduced"
+        }
+      ],
+      "expected": {
+        "levels": [
+          { "findingId": "auth-session-expiry", "evidenceLevel": "test_reproduced" },
+          { "findingId": "auth-tenant-boundary", "evidenceLevel": "static_tool" }
+        ],
+        "cards": [
+          {
+            "findingId": "auth-session-expiry",
+            "message": "Matching CI evidence reproduced this finding."
+          },
+          {
+            "findingId": "auth-tenant-boundary",
+            "message": "CI evidence is available, but none reproduces this finding."
+          }
+        ],
+        "summary": "Matching CI evidence reproduced one or more findings."
+      }
+    },
+    {
+      "id": "runtime-confirmation",
+      "description": "A correlated runtime observation promotes a finding to runtime_verified.",
+      "complete": true,
+      "findings": [
+        {
+          "id": "oauth-state-check",
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "evidence": [
+        {
+          "installationId": 7101,
+          "repositoryId": 8802,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "findingId": "oauth-state-check",
+          "tier": 2,
+          "source": "runtime",
+          "outcome": "reproduced"
+        }
+      ],
+      "expected": {
+        "levels": [{ "findingId": "oauth-state-check", "evidenceLevel": "runtime_verified" }],
+        "cards": [
+          {
+            "findingId": "oauth-state-check",
+            "message": "Matching CI evidence reproduced this finding."
+          }
+        ],
+        "summary": "Matching CI evidence reproduced one or more findings."
+      }
+    },
+    {
+      "id": "stronger-prior-level",
+      "description": "A lower-level matching test retains the finding's stronger prior runtime level.",
+      "complete": true,
+      "findings": [
+        {
+          "id": "role-escalation",
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "evidenceLevel": "runtime_verified"
+        }
+      ],
+      "evidence": [
+        {
+          "installationId": 7101,
+          "repositoryId": 8802,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "findingId": "role-escalation",
+          "tier": 1,
+          "source": "test",
+          "outcome": "reproduced"
+        }
+      ],
+      "expected": {
+        "levels": [{ "findingId": "role-escalation", "evidenceLevel": "runtime_verified" }],
+        "cards": [
+          {
+            "findingId": "role-escalation",
+            "message": "Matching CI evidence reproduced this finding."
+          }
+        ],
+        "summary": "Matching CI evidence reproduced one or more findings."
+      }
+    },
+    {
+      "id": "clean-negative-and-tier-zero",
+      "description": "A clean negative result and a Tier 0 reproduced observation remain non-promoting.",
+      "complete": true,
+      "findings": [
+        {
+          "id": "csrf-origin-check",
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "id": "session-invalidation",
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "evidence": [
+        {
+          "installationId": 7101,
+          "repositoryId": 8802,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "findingId": "csrf-origin-check",
+          "tier": 1,
+          "source": "test",
+          "outcome": "not_reproduced"
+        },
+        {
+          "installationId": 7101,
+          "repositoryId": 8802,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "findingId": "session-invalidation",
+          "tier": 0,
+          "source": "runtime",
+          "outcome": "reproduced"
+        }
+      ],
+      "expected": {
+        "levels": [
+          { "findingId": "csrf-origin-check", "evidenceLevel": "model_inferred" },
+          { "findingId": "session-invalidation", "evidenceLevel": "static_tool" }
+        ],
+        "cards": [
+          {
+            "findingId": "csrf-origin-check",
+            "message": "CI evidence is available, but none reproduces this finding."
+          },
+          {
+            "findingId": "session-invalidation",
+            "message": "CI evidence is available, but none reproduces this finding."
+          }
+        ],
+        "summary": "CI evidence is available, but none reproduces these findings."
+      }
+    },
+    {
+      "id": "incomplete-empty-evidence",
+      "description": "An empty incomplete snapshot reports unknown availability on its finding card and summary.",
+      "complete": false,
+      "findings": [
+        {
+          "id": "oidc-issuer-check",
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "evidence": [],
+      "expected": {
+        "levels": [{ "findingId": "oidc-issuer-check", "evidenceLevel": "model_inferred" }],
+        "cards": [
+          { "findingId": "oidc-issuer-check", "message": "CI evidence availability is unknown." }
+        ],
+        "summary": "CI evidence availability is unknown."
+      }
+    },
+    {
+      "id": "complete-empty-snapshot",
+      "description": "A complete empty snapshot confirms absence in the review summary, with no finding cards.",
+      "complete": true,
+      "findings": [],
+      "evidence": [],
+      "expected": {
+        "levels": [],
+        "cards": [],
+        "summary": "No CI evidence is available for this review."
+      }
+    }
+  ]
+}
