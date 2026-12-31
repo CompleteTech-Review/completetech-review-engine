@@ -1,0 +1,9 @@
+# ThreatSentinel CI finding correlation
+
+`correlateThreatCiEvidence` accepts an authorized head-alert ingestion snapshot, head-bound findings, and a separate association for each finding. It delegates availability wording and snapshot validation to `projectThreatCiAvailability`; card and summary therefore use the same fixed text as the availability projection.
+
+A normalized CodeQL or ZAP alert is static evidence only. A finding can be promoted only when the trusted caller independently verifies an exact finding ID to alert identity association and a positive `test_reproduced` or `runtime_verified` outcome. Alert identity includes installation, repository, tool ID, and alert number, so equal numbers from different tools remain distinct. Location overlap and scanner text do not establish identity. Negative, missing, or unverified outcomes do not promote, and existing stronger evidence is preserved.
+
+The caller must establish installation permission, source trust, head binding, snapshot completeness, the finding identities, and the independently verified association and outcome provenance. This helper validates the supplied scopes and normalized snapshot, rejects duplicate or ambiguous identities and foreign associations, and bounds findings and associations to 2,000 each. An unavailable or incomplete snapshot yields unknown availability and withholds every promotion. A complete empty snapshot confirms absence. The helper does not run scanners, access the network, publish evidence, or change authorization.
+
+Synthetic normalized records test same-location findings and cross-tool alert-number collisions. They do not establish live CodeQL or ZAP source approval, scanner compatibility, or runtime verification; those remain responsibilities of the trusted caller and owner decisions.
