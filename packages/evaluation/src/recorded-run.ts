@@ -58,26 +58,39 @@ export async function runRecordedEvaluation(
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
     if (!uuid.test(tenantId) || !uuid.test(runId))
       throw new EvaluationRuntimeError('invalid_input');
-    const configuration = snapshotDocument(input.configuration);
-    const runtimeProvenance = snapshotDocument(input.runtimeProvenance);
-    const { provenance, ...content } = input.corpus;
-    const corpus = { ...structuredClone(content), provenance: snapshotDocument(provenance) };
-    const originals = input.records;
-    if (!Array.isArray(originals)) throw new EvaluationRuntimeError('invalid_input');
-    const records: RecordedEvaluationOutput[] = [];
-    for (let index = 0; index < originals.length; index++) {
-      const record: RecordedEvaluationOutput = { ...originals[index]! };
-      const { result, publication } = record;
-      records.push({ ...record, ...snapshotDocument({ result, publication }) });
-    }
-    if (
-      runtimeProvenance.runnerVersion !== 'ctr-eval/recorded-reference-v1' ||
-      records.some((record) => record.result.tenantId !== tenantId)
-    )
+    let configuration: RecordedEvaluationConfiguration;
+    let runtimeProvenance: EvaluationRuntimeProvenance;
+    let corpus: LoadedEvaluationCorpus;
+    let records: RecordedEvaluationOutput[];
+    let corpusDigest: string;
+    let configurationDigest: string;
+    let replay: ReturnType<typeof replayRecordedEvaluation>;
+    try {
+      configuration = snapshotDocument(input.configuration);
+      runtimeProvenance = snapshotDocument(input.runtimeProvenance);
+      const { provenance, ...content } = input.corpus;
+      corpus = { ...structuredClone(content), provenance: snapshotDocument(provenance) };
+      const originals = input.records;
+      if (!Array.isArray(originals)) throw new EvaluationRuntimeError('invalid_input');
+      records = [];
+      for (let index = 0; index < originals.length; index++) {
+        const record: RecordedEvaluationOutput = { ...originals[index]! };
+        const { result, publication } = record;
+        records.push({ ...record, ...snapshotDocument({ result, publication }) });
+      }
+      if (
+        runtimeProvenance.runnerVersion !== 'ctr-eval/recorded-reference-v1' ||
+        records.some((record) => record.result.tenantId !== tenantId)
+      )
+        throw new EvaluationRuntimeError('invalid_input');
+      corpusDigest = evaluationDocumentDigest(corpus.provenance);
+      configurationDigest = evaluationDocumentDigest(configuration);
+      replay = replayRecordedEvaluation(corpus, configuration, records);
+    } catch (error) {
+      if (stopped) throw new EvaluationRuntimeError(stopped);
+      if (error instanceof EvaluationRuntimeError) throw error;
       throw new EvaluationRuntimeError('invalid_input');
-    const corpusDigest = evaluationDocumentDigest(corpus.provenance);
-    const configurationDigest = evaluationDocumentDigest(configuration);
-    const replay = replayRecordedEvaluation(corpus, configuration, records);
+    }
     const checkDeadline = () => {
       if (performance.now() - start >= configuration.totalTimeoutMs) abort('timed_out');
     };
