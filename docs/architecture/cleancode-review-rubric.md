@@ -22,10 +22,12 @@ cannot authenticate evidence or prove a claim. Missing tools and context are not
 clean results. The existing decision engine applies policy; free-text verdicts are
 not decisions and model-inferred findings do not block by default.
 
-`buildCleanCodePrompt` places the supplied shared PR context bytes first and adds the
-rubric afterwards. The caller must supply the authorized, run-bound artifact from
-the shared context builder and treat its content as untrusted. This pure template
-neither configures a provider cache nor connects to the specialist runtime. The
-manifest reference is not automatically resolved by this module. Original spec
-sections 12 and 16 are unavailable; owner review of the bounded interpretation and
-runtime integration and live cache verification remain open.
+`architectureQualityContracts['clean-code']` in the model registry exposes the
+rubric suffix, provider-facing fields and strict parsing through the existing
+`CleanCodeFindingSchema`. It preserves the supplied shared PR context bytes as
+the message prefix. The caller must supply the authorized, run-bound artifact
+from the shared context builder and treat its content as untrusted. This pure
+contract neither configures a provider cache nor connects to the specialist
+runtime. The manifest reference is not automatically resolved by the stage.
+Original spec sections 12 and 16 are unavailable; owner review of the bounded
+interpretation and runtime integration and live cache verification remain open.

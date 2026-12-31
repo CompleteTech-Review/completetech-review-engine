@@ -1,10 +1,12 @@
 # ArchGuard review rubric and prompt template
 
 `arch-guard-review-rubric@0.1.0` is the review rubric named by the existing
-ArchGuard declaration. This document and the opt-in `ArchGuardFindingSchema`
-are offline artifacts; the current specialist stage does not resolve this
-reference or request the extension. The original Spec v1.2 is unavailable, so
-its exact wording and conformance remain unverified.
+ArchGuard declaration. `architectureQualityContracts['arch-guard']` in the
+model registry exposes this suffix, its provider-facing architecture fields,
+and strict parsing through the existing `ArchGuardFindingSchema`. The current
+specialist stage does not yet resolve this reference or request the extension.
+The original Spec v1.2 is unavailable, so its exact wording and conformance
+remain unverified.
 
 ## Review
 
