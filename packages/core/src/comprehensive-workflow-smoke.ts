@@ -27,6 +27,47 @@ const measuredResultSchema = z.strictObject({
   costMicrousd: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
 });
 
+function awaitWithinDeadline<T>(
+  work: () => Promise<T>,
+  timeoutMs: number,
+): Promise<{ timedOut: true } | { timedOut: false; value: T }> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve({ timedOut: true });
+    }, timeoutMs);
+
+    let pending: Promise<T>;
+    try {
+      pending = Promise.resolve(work());
+    } catch (error) {
+      clearTimeout(timer);
+      if (!settled) {
+        settled = true;
+        reject(error);
+      }
+      return;
+    }
+
+    pending.then(
+      (value) => {
+        clearTimeout(timer);
+        if (settled) return;
+        settled = true;
+        resolve({ timedOut: false, value });
+      },
+      (error) => {
+        clearTimeout(timer);
+        if (settled) return;
+        settled = true;
+        reject(error);
+      },
+    );
+  });
+}
+
 /** Offline fixture runner; callers supply the already resolved required set and synthetic handler. */
 export async function runComprehensiveSmoke(
   input: unknown,
@@ -106,7 +147,13 @@ export async function runComprehensiveSmoke(
         trace.push(`agent-${agent.agent}`);
         try {
           const pinnedCeiling = agent.maxCostMicrousd;
-          const result = await handler({ ...agent, evidence: [...agent.evidence] });
+          const pinnedTimeoutMs = agent.timeoutMs;
+          const outcome = await awaitWithinDeadline(
+            () => handler({ ...agent, evidence: [...agent.evidence] }),
+            pinnedTimeoutMs,
+          );
+          if (outcome.timedOut) return 'failed' as const;
+          const result = outcome.value;
           const measured = Array.isArray(result) ? null : measuredResultSchema.parse(result);
           if (measured && measured.costMicrousd > pinnedCeiling) return 'failed' as const;
           const available = measured ? measured.evidence : z.array(z.string()).parse(result);
