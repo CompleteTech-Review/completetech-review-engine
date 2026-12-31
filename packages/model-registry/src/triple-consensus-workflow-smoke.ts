@@ -58,19 +58,23 @@ export async function runTripleConsensusSmoke(input: SmokeInput) {
     throw new Error('Invalid triple consensus fixture');
   const checkSelections = () => {
     const selected = input.select();
-    if (
-      !Array.isArray(selected) ||
-      selected.length !== 3 ||
-      !tiers.every((tier) => selected.some((s) => s?.tier === tier))
-    )
+    if (!Array.isArray(selected) || selected.length !== tiers.length)
       throw new Error('Invalid tier selections');
-    const snapshot = selected
-      .map(({ tier, modelIdentity, providerFingerprint }) => ({
-        tier,
-        modelIdentity,
-        providerFingerprint,
-      }))
-      .sort((a, b) => a.tier.localeCompare(b.tier));
+    const snapshot: IndependentVoteSelection[] = [];
+    for (let i = 0; i < tiers.length; i += 1) {
+      const entry = selected[i];
+      if (!entry || typeof entry !== 'object') throw new Error('Invalid tier selections');
+      const { tier, modelIdentity, providerFingerprint } = entry;
+      snapshot.push({ tier, modelIdentity, providerFingerprint });
+    }
+    const seenTiers = new Set<string>();
+    for (const entry of snapshot) {
+      if (!tiers.includes(entry.tier as Tier) || seenTiers.has(entry.tier))
+        throw new Error('Invalid tier selections');
+      seenTiers.add(entry.tier);
+    }
+    if (seenTiers.size !== tiers.length) throw new Error('Invalid tier selections');
+    snapshot.sort((a, b) => a.tier.localeCompare(b.tier));
     validateIndependentVotes(snapshot, [
       { first: 'deep', second: 'verifier' },
       { first: 'deep', second: 'third' },
