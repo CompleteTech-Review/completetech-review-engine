@@ -73,6 +73,7 @@ export async function exportTenantAudit(
     throw new Error('Invalid audit export');
   const events: AuditExportEvent[] = [];
   const cursors = new Set<string>();
+  const seenEventIds = new Set<string>();
   let cursor: string | undefined;
   let scanned = 0;
   try {
@@ -118,6 +119,8 @@ export async function exportTenantAudit(
         const occurredAt = event.occurredAt;
         const at = timestamp(occurredAt);
         if (rowTenantId !== tenantId || !Number.isFinite(at)) throw new Error();
+        if (seenEventIds.has(id)) throw new Error();
+        seenEventIds.add(id);
         rows.push({
           id,
           tenantId: rowTenantId,
