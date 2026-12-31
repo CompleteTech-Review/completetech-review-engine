@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "implicit-to-zero",
+      "before": { "contains": { "type": "string", "const": "sun" } },
+      "after": { "contains": { "type": "string", "const": "sun" }, "minContains": 0 },
+      "expected": [{ "code": "decreased-min-contains", "path": ["badges"], "afterLimit": 0 }],
+      "witnesses": { "tooFew": ["moon"] }
+    },
+    {
+      "id": "two-to-implicit",
+      "before": { "contains": { "type": "string", "const": "sun" }, "minContains": 2 },
+      "after": { "contains": { "type": "string", "const": "sun" } },
+      "expected": [{ "code": "decreased-min-contains", "path": ["badges"], "beforeLimit": 2 }],
+      "witnesses": { "tooFew": ["moon", "sun"] }
+    },
+    {
+      "id": "widen-both",
+      "before": {
+        "contains": { "type": "string", "const": "sun" },
+        "minContains": 2,
+        "maxContains": 2
+      },
+      "after": {
+        "contains": { "type": "string", "const": "sun" },
+        "minContains": 1,
+        "maxContains": 3
+      },
+      "expected": [
+        { "code": "decreased-min-contains", "path": ["badges"], "beforeLimit": 2, "afterLimit": 1 },
+        { "code": "increased-max-contains", "path": ["badges"], "beforeLimit": 2, "afterLimit": 3 }
+      ],
+      "witnesses": { "tooFew": ["sun", "moon"], "tooMany": ["sun", "sun", "moon", "sun"] }
+    },
+    {
+      "id": "drop-zero-maximum",
+      "before": {
+        "contains": { "type": "string", "const": "sun" },
+        "minContains": 0,
+        "maxContains": 0
+      },
+      "after": { "contains": { "type": "string", "const": "sun" }, "minContains": 0 },
+      "expected": [{ "code": "increased-max-contains", "path": ["badges"], "beforeLimit": 0 }],
+      "witnesses": { "tooMany": ["moon", "sun"] }
+    },
+    {
+      "id": "remove-default",
+      "before": { "contains": { "type": "string", "const": "sun" } },
+      "after": {},
+      "expected": [{ "code": "removed-contains", "path": ["badges"] }],
+      "witnesses": { "tooFew": [] }
+    },
+    {
+      "id": "remove-upper-only",
+      "before": {
+        "contains": { "type": "string", "const": "sun" },
+        "minContains": 0,
+        "maxContains": 1
+      },
+      "after": { "maxContains": 1 },
+      "expected": [
+        { "code": "removed-contains", "path": ["badges"], "beforeMin": 0, "beforeMax": 1 }
+      ],
+      "witnesses": { "tooMany": ["sun", "moon", "sun"] }
+    },
+    {
+      "id": "remove-both",
+      "before": {
+        "contains": { "type": "string", "const": "sun" },
+        "minContains": 1,
+        "maxContains": 2
+      },
+      "after": {},
+      "expected": [
+        { "code": "removed-contains", "path": ["badges"], "beforeMin": 1, "beforeMax": 2 }
+      ],
+      "witnesses": { "tooFew": ["moon"], "tooMany": ["sun", "sun", "sun"] }
+    },
+    {
+      "id": "implicit-to-one",
+      "before": { "contains": { "type": "string", "const": "sun" } },
+      "after": { "contains": { "type": "string", "const": "sun" }, "minContains": 1 },
+      "expected": [],
+      "witnesses": {}
+    },
+    {
+      "id": "zero-to-implicit",
+      "before": { "contains": { "type": "string", "const": "sun" }, "minContains": 0 },
+      "after": { "contains": { "type": "string", "const": "sun" } },
+      "expected": [],
+      "witnesses": {}
+    },
+    {
+      "id": "tighten-both",
+      "before": {
+        "contains": { "type": "string", "const": "sun" },
+        "minContains": 1,
+        "maxContains": 3
+      },
+      "after": {
+        "contains": { "type": "string", "const": "sun" },
+        "minContains": 2,
+        "maxContains": 2
+      },
+      "expected": [],
+      "witnesses": {}
+    },
+    {
+      "id": "remove-vacuous",
+      "before": { "contains": { "type": "string", "const": "sun" }, "minContains": 0 },
+      "after": {},
+      "expected": [],
+      "witnesses": {}
+    },
+    {
+      "id": "add-contains",
+      "before": {},
+      "after": { "contains": { "type": "string", "const": "sun" } },
+      "expected": [],
+      "witnesses": {}
+    },
+    {
+      "id": "orphaned-bounds",
+      "before": { "minContains": 2, "maxContains": 2 },
+      "after": { "minContains": 0, "maxContains": 3 },
+      "expected": [],
+      "witnesses": {}
+    },
+    {
+      "id": "unchanged",
+      "before": { "contains": { "type": "string", "const": "sun" }, "maxContains": 2 },
+      "after": { "contains": { "type": "string", "const": "sun" }, "maxContains": 2 },
+      "expected": [],
+      "witnesses": {}
+    }
+  ],
+  "inconclusive": [
+    {
+      "id": "dialect-mismatch",
+      "before": { "contains": { "type": "string", "const": "sun" } },
+      "after": { "contains": { "type": "string", "const": "sun" }, "minContains": 0 },
+      "afterDialect": "https://json-schema.org/draft/2019-09/schema"
+    },
+    {
+      "id": "changed-predicate",
+      "before": { "contains": { "type": "string", "const": "sun" }, "minContains": 2 },
+      "after": { "contains": { "type": "string", "const": "moon" }, "minContains": 1 }
+    },
+    {
+      "id": "impossible-interval",
+      "before": { "contains": { "type": "string", "const": "sun" }, "maxContains": 1 },
+      "after": { "contains": { "type": "string", "const": "sun" }, "maxContains": 0 }
+    }
+  ]
+}
