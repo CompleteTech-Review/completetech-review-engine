@@ -1,0 +1,332 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "outline-expectation-conflict-corpus-v1",
+  "helperVersion": "1.0.0",
+  "scope": "Versioned synthetic Gherkin Scenario Outline corpus for offline conflicting-outcome scoring. No raw parsing, execution, or live agent calls.",
+  "input": {
+    "inventoryComplete": true,
+    "authorizedTargets": [
+      { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-101" },
+      { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-102" },
+      { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-103" },
+      { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-104" },
+      { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-105" },
+      { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-106" },
+      { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-107" }
+    ],
+    "outlines": [
+      {
+        "path": "features/pricing-reordered.feature",
+        "line": 10,
+        "name": "applies loyalty discount across blocks",
+        "references": [{ "kind": "project_requirement", "identifier": "acme/roadmap/REQ-101" }],
+        "inputColumns": ["tier", "amount"],
+        "expectedColumns": ["discount"],
+        "steps": [
+          {
+            "line": 11,
+            "text": "Given a <tier> order totaling <amount>",
+            "placeholders": ["tier", "amount"]
+          },
+          {
+            "line": 12,
+            "text": "Then the applied discount is <discount>",
+            "placeholders": ["discount"]
+          }
+        ],
+        "examples": [
+          {
+            "line": 20,
+            "name": "first block",
+            "headers": ["tier", "amount", "discount"],
+            "rows": [{ "line": 22, "cells": ["tier-silver-val", "amt-500-val", "disc-05-val"] }]
+          },
+          {
+            "line": 30,
+            "name": "reordered block",
+            "headers": ["discount", "amount", "tier"],
+            "rows": [{ "line": 32, "cells": ["disc-12-val", "amt-500-val", "tier-silver-val"] }]
+          }
+        ]
+      },
+      {
+        "path": "features/shipping-tiers.feature",
+        "line": 10,
+        "name": "computes shipping fee",
+        "references": [{ "kind": "project_requirement", "identifier": "acme/roadmap/REQ-102" }],
+        "inputColumns": ["region", "weight"],
+        "expectedColumns": ["fee"],
+        "steps": [
+          {
+            "line": 11,
+            "text": "Given a shipment to <region> weighing <weight>",
+            "placeholders": ["region", "weight"]
+          },
+          {
+            "line": 12,
+            "text": "Then the shipping fee is <fee>",
+            "placeholders": ["fee"]
+          }
+        ],
+        "examples": [
+          {
+            "line": 20,
+            "name": "base rates",
+            "headers": ["region", "weight", "fee"],
+            "rows": [
+              { "line": 22, "cells": ["region-north-val", "wt-10kg-val", "fee-15-val"] },
+              { "line": 23, "cells": ["region-north-val", "wt-10kg-val", "fee-09-val"] },
+              { "line": 24, "cells": ["region-north-val", "wt-10kg-val", "fee-15-val"] }
+            ]
+          }
+        ]
+      },
+      {
+        "path": "features/tax-rates.feature",
+        "line": 10,
+        "name": "calculates sales tax",
+        "references": [{ "kind": "project_requirement", "identifier": "acme/roadmap/REQ-103" }],
+        "inputColumns": ["state", "subtotal"],
+        "expectedColumns": ["tax"],
+        "steps": [
+          {
+            "line": 11,
+            "text": "Given an order in <state> with subtotal <subtotal>",
+            "placeholders": ["state", "subtotal"]
+          },
+          {
+            "line": 12,
+            "text": "Then the sales tax is <tax>",
+            "placeholders": ["tax"]
+          }
+        ],
+        "examples": [
+          {
+            "line": 20,
+            "name": "domestic rates",
+            "headers": ["state", "subtotal", "tax"],
+            "rows": [
+              { "line": 22, "cells": ["state-coast-val", "sub-200-val", "tax-16-val"] },
+              { "line": 23, "cells": ["state-coast-val", "sub-200-val"] },
+              { "line": 24, "cells": ["state-coast-val", "sub-200-val", "tax-22-val"] }
+            ]
+          }
+        ]
+      },
+      {
+        "path": "features/clean-repeats.feature",
+        "line": 10,
+        "name": "keeps repeated rate stable",
+        "references": [{ "kind": "project_requirement", "identifier": "acme/roadmap/REQ-104" }],
+        "inputColumns": ["plan", "seats"],
+        "expectedColumns": ["price"],
+        "steps": [
+          {
+            "line": 11,
+            "text": "Given a <plan> subscription with <seats> seats",
+            "placeholders": ["plan", "seats"]
+          },
+          {
+            "line": 12,
+            "text": "Then the monthly price is <price>",
+            "placeholders": ["price"]
+          }
+        ],
+        "examples": [
+          {
+            "line": 20,
+            "name": "primary block",
+            "headers": ["plan", "seats", "price"],
+            "rows": [
+              { "line": 22, "cells": ["plan-starter-val", "seats-5-val", "price-49-val"] },
+              { "line": 23, "cells": ["plan-starter-val", "seats-5-val", "price-49-val"] }
+            ]
+          },
+          {
+            "line": 30,
+            "name": "reordered block",
+            "headers": ["price", "plan", "seats"],
+            "rows": [{ "line": 32, "cells": ["price-49-val", "plan-starter-val", "seats-5-val"] }]
+          }
+        ]
+      },
+      {
+        "path": "features/shared-inputs.feature",
+        "line": 10,
+        "name": "evaluates partner rebate",
+        "references": [],
+        "inputColumns": ["partner", "volume"],
+        "expectedColumns": ["rebate"],
+        "steps": [
+          {
+            "line": 11,
+            "text": "Given partner <partner> at volume <volume>",
+            "placeholders": ["partner", "volume"]
+          },
+          {
+            "line": 12,
+            "text": "Then the rebate is <rebate>",
+            "placeholders": ["rebate"]
+          }
+        ],
+        "examples": [
+          {
+            "line": 20,
+            "name": "target one",
+            "references": [{ "kind": "project_requirement", "identifier": "acme/roadmap/REQ-105" }],
+            "headers": ["partner", "volume", "rebate"],
+            "rows": [
+              { "line": 22, "cells": ["partner-alpha-val", "vol-1000-val", "rebate-100-val"] }
+            ]
+          },
+          {
+            "line": 30,
+            "name": "target two",
+            "references": [{ "kind": "project_requirement", "identifier": "acme/roadmap/REQ-106" }],
+            "headers": ["partner", "volume", "rebate"],
+            "rows": [
+              { "line": 32, "cells": ["partner-alpha-val", "vol-1000-val", "rebate-140-val"] }
+            ]
+          }
+        ]
+      },
+      {
+        "path": "features/delimiter-cells.feature",
+        "line": 10,
+        "name": "keeps delimiter values separate",
+        "references": [{ "kind": "project_requirement", "identifier": "acme/roadmap/REQ-107" }],
+        "inputColumns": ["code", "suffix"],
+        "expectedColumns": ["label"],
+        "steps": [
+          {
+            "line": 11,
+            "text": "Given code <code> with suffix <suffix>",
+            "placeholders": ["code", "suffix"]
+          },
+          {
+            "line": 12,
+            "text": "Then the label is <label>",
+            "placeholders": ["label"]
+          }
+        ],
+        "examples": [
+          {
+            "line": 20,
+            "name": "pipe and nul",
+            "headers": ["code", "suffix", "label"],
+            "rows": [
+              { "line": 22, "cells": ["seg-a|seg-b", "seg-c", "lbl-pipe-left"] },
+              { "line": 23, "cells": ["seg-a", "seg-b|seg-c", "lbl-pipe-right"] },
+              { "line": 24, "cells": ["seg-a\u0000seg-b", "seg-c", "lbl-nul-left"] },
+              { "line": 25, "cells": ["seg-a", "seg-b\u0000seg-c", "lbl-nul-right"] }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "expectedConflicts": [
+    {
+      "path": "features/pricing-reordered.feature",
+      "outlineLine": 10,
+      "scenario": "applies loyalty discount across blocks",
+      "kind": "project_requirement",
+      "identifier": "acme/roadmap/REQ-101",
+      "variants": [
+        [
+          {
+            "path": "features/pricing-reordered.feature",
+            "outlineLine": 10,
+            "examplesLine": 20,
+            "rowLine": 22,
+            "scenario": "applies loyalty discount across blocks",
+            "examplesName": "first block"
+          }
+        ],
+        [
+          {
+            "path": "features/pricing-reordered.feature",
+            "outlineLine": 10,
+            "examplesLine": 30,
+            "rowLine": 32,
+            "scenario": "applies loyalty discount across blocks",
+            "examplesName": "reordered block"
+          }
+        ]
+      ]
+    },
+    {
+      "path": "features/shipping-tiers.feature",
+      "outlineLine": 10,
+      "scenario": "computes shipping fee",
+      "kind": "project_requirement",
+      "identifier": "acme/roadmap/REQ-102",
+      "variants": [
+        [
+          {
+            "path": "features/shipping-tiers.feature",
+            "outlineLine": 10,
+            "examplesLine": 20,
+            "rowLine": 22,
+            "scenario": "computes shipping fee",
+            "examplesName": "base rates"
+          },
+          {
+            "path": "features/shipping-tiers.feature",
+            "outlineLine": 10,
+            "examplesLine": 20,
+            "rowLine": 24,
+            "scenario": "computes shipping fee",
+            "examplesName": "base rates"
+          }
+        ],
+        [
+          {
+            "path": "features/shipping-tiers.feature",
+            "outlineLine": 10,
+            "examplesLine": 20,
+            "rowLine": 23,
+            "scenario": "computes shipping fee",
+            "examplesName": "base rates"
+          }
+        ]
+      ]
+    },
+    {
+      "path": "features/tax-rates.feature",
+      "outlineLine": 10,
+      "scenario": "calculates sales tax",
+      "kind": "project_requirement",
+      "identifier": "acme/roadmap/REQ-103",
+      "variants": [
+        [
+          {
+            "path": "features/tax-rates.feature",
+            "outlineLine": 10,
+            "examplesLine": 20,
+            "rowLine": 22,
+            "scenario": "calculates sales tax",
+            "examplesName": "domestic rates"
+          }
+        ],
+        [
+          {
+            "path": "features/tax-rates.feature",
+            "outlineLine": 10,
+            "examplesLine": 20,
+            "rowLine": 24,
+            "scenario": "calculates sales tax",
+            "examplesName": "domestic rates"
+          }
+        ]
+      ]
+    }
+  ],
+  "expectedCleanTargets": [
+    "acme/roadmap/REQ-104",
+    "acme/roadmap/REQ-105",
+    "acme/roadmap/REQ-106",
+    "acme/roadmap/REQ-107"
+  ],
+  "expectedBindingDiagnosticCodes": ["ragged_row"]
+}
