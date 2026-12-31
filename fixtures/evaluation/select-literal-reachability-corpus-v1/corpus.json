@@ -1,0 +1,690 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "misspelled-option",
+      "input": {
+        "targetLocale": "fr-FR",
+        "source": [
+          {
+            "id": "shipping.method",
+            "location": { "file": "en.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [
+                  { "selector": "standard", "arguments": [] },
+                  { "selector": "priority", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "shipping.method",
+            "location": { "file": "fr.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [
+                  { "selector": "priorty", "arguments": [] },
+                  { "selector": "standard", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "domains": [
+          {
+            "messageId": "shipping.method",
+            "argument": "delivery",
+            "values": ["standard", "priority"],
+            "closed": true
+          }
+        ]
+      },
+      "status": "checked",
+      "expected": [
+        {
+          "code": "unreachable-select-branch",
+          "messageId": "shipping.method",
+          "selectorPath": ["delivery"],
+          "argument": "delivery",
+          "selector": "priorty"
+        },
+        {
+          "code": "literal-falls-through-to-other",
+          "messageId": "shipping.method",
+          "selectorPath": ["delivery"],
+          "argument": "delivery",
+          "selector": "priority"
+        }
+      ]
+    },
+    {
+      "id": "lost-explicit-translation",
+      "input": {
+        "targetLocale": "fr-FR",
+        "source": [
+          {
+            "id": "shipping.summary",
+            "location": { "file": "en.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [
+                  { "selector": "priority", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "shipping.summary",
+            "location": { "file": "fr.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [{ "selector": "other", "arguments": [] }]
+              }
+            ]
+          }
+        ],
+        "domains": [
+          {
+            "messageId": "shipping.summary",
+            "argument": "delivery",
+            "values": ["standard", "priority"],
+            "closed": true
+          }
+        ]
+      },
+      "status": "checked",
+      "expected": [
+        {
+          "code": "literal-falls-through-to-other",
+          "messageId": "shipping.summary",
+          "selectorPath": ["delivery"],
+          "argument": "delivery",
+          "selector": "priority"
+        }
+      ]
+    },
+    {
+      "id": "intentional-fallback",
+      "input": {
+        "targetLocale": "fr-FR",
+        "source": [
+          {
+            "id": "shipping.summary",
+            "location": { "file": "en.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [{ "selector": "other", "arguments": [] }]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "shipping.summary",
+            "location": { "file": "fr.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [{ "selector": "other", "arguments": [] }]
+              }
+            ]
+          }
+        ],
+        "domains": [
+          {
+            "messageId": "shipping.summary",
+            "argument": "delivery",
+            "values": ["standard", "priority"],
+            "closed": true
+          }
+        ]
+      },
+      "status": "checked",
+      "expected": []
+    },
+    {
+      "id": "unreachable-before-expansion",
+      "input": {
+        "targetLocale": "fr-FR",
+        "source": [
+          {
+            "id": "shipping.options",
+            "location": { "file": "en.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [
+                  { "selector": "standard", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "shipping.options",
+            "location": { "file": "fr.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [
+                  { "selector": "standard", "arguments": [] },
+                  { "selector": "pickup", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "domains": [
+          {
+            "messageId": "shipping.options",
+            "argument": "delivery",
+            "values": ["standard", "priority"],
+            "closed": true
+          }
+        ]
+      },
+      "status": "checked",
+      "expected": [
+        {
+          "code": "unreachable-select-branch",
+          "messageId": "shipping.options",
+          "selectorPath": ["delivery"],
+          "argument": "delivery",
+          "selector": "pickup"
+        }
+      ]
+    },
+    {
+      "id": "expanded-domain",
+      "input": {
+        "targetLocale": "fr-FR",
+        "source": [
+          {
+            "id": "shipping.options",
+            "location": { "file": "en.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [
+                  { "selector": "standard", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "shipping.options",
+            "location": { "file": "fr.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [
+                  { "selector": "standard", "arguments": [] },
+                  { "selector": "pickup", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "domains": [
+          {
+            "messageId": "shipping.options",
+            "argument": "delivery",
+            "values": ["standard", "priority", "pickup", "courier"],
+            "closed": true
+          }
+        ]
+      },
+      "status": "checked",
+      "expected": []
+    },
+    {
+      "id": "nested-window",
+      "input": {
+        "targetLocale": "fr-FR",
+        "source": [
+          {
+            "id": "shipping.window",
+            "location": { "file": "en.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "kind": "plural",
+                "name": "items",
+                "branches": [
+                  {
+                    "selector": "one",
+                    "arguments": [
+                      {
+                        "name": "delivery",
+                        "kind": "select",
+                        "branches": [
+                          {
+                            "selector": "priority",
+                            "arguments": [
+                              {
+                                "name": "window",
+                                "kind": "select",
+                                "branches": [
+                                  { "selector": "morning", "arguments": [] },
+                                  { "selector": "other", "arguments": [] }
+                                ]
+                              }
+                            ]
+                          },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "shipping.window",
+            "location": { "file": "fr.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "kind": "plural",
+                "name": "items",
+                "branches": [
+                  {
+                    "selector": "one",
+                    "arguments": [
+                      {
+                        "name": "delivery",
+                        "kind": "select",
+                        "branches": [
+                          {
+                            "selector": "priority",
+                            "arguments": [
+                              {
+                                "name": "window",
+                                "kind": "select",
+                                "branches": [
+                                  { "selector": "mornng", "arguments": [] },
+                                  { "selector": "other", "arguments": [] }
+                                ]
+                              }
+                            ]
+                          },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "domains": [
+          {
+            "messageId": "shipping.window",
+            "argument": "delivery",
+            "values": ["standard", "priority"],
+            "closed": true
+          },
+          {
+            "messageId": "shipping.window",
+            "argument": "window",
+            "values": ["morning", "evening"],
+            "closed": true
+          }
+        ]
+      },
+      "status": "checked",
+      "expected": [
+        {
+          "code": "unreachable-select-branch",
+          "messageId": "shipping.window",
+          "selectorPath": ["items", "one", "delivery", "priority", "window"],
+          "argument": "window",
+          "selector": "mornng"
+        },
+        {
+          "code": "literal-falls-through-to-other",
+          "messageId": "shipping.window",
+          "selectorPath": ["items", "one", "delivery", "priority", "window"],
+          "argument": "window",
+          "selector": "morning"
+        }
+      ]
+    },
+    {
+      "id": "sibling-delivery",
+      "input": {
+        "targetLocale": "fr-FR",
+        "source": [
+          {
+            "id": "shipping.notice",
+            "location": { "file": "en.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "channel",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "email",
+                    "arguments": [
+                      {
+                        "name": "delivery",
+                        "kind": "select",
+                        "branches": [
+                          { "selector": "priority", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "sms",
+                    "arguments": [
+                      {
+                        "name": "delivery",
+                        "kind": "select",
+                        "branches": [
+                          { "selector": "priority", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "shipping.notice",
+            "location": { "file": "fr.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "channel",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "email",
+                    "arguments": [
+                      {
+                        "name": "delivery",
+                        "kind": "select",
+                        "branches": [{ "selector": "other", "arguments": [] }]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "sms",
+                    "arguments": [
+                      {
+                        "name": "delivery",
+                        "kind": "select",
+                        "branches": [
+                          { "selector": "priority", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "domains": [
+          {
+            "messageId": "shipping.notice",
+            "argument": "channel",
+            "values": ["email", "sms"],
+            "closed": true
+          },
+          {
+            "messageId": "shipping.notice",
+            "argument": "delivery",
+            "values": ["standard", "priority"],
+            "closed": true
+          }
+        ]
+      },
+      "status": "checked",
+      "expected": [
+        {
+          "code": "literal-falls-through-to-other",
+          "messageId": "shipping.notice",
+          "selectorPath": ["channel", "email", "delivery"],
+          "argument": "delivery",
+          "selector": "priority"
+        }
+      ]
+    },
+    {
+      "id": "missing-domain",
+      "input": {
+        "targetLocale": "fr-FR",
+        "source": [
+          {
+            "id": "shipping.method",
+            "location": { "file": "en.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [
+                  { "selector": "standard", "arguments": [] },
+                  { "selector": "priority", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "shipping.method",
+            "location": { "file": "fr.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [
+                  { "selector": "priorty", "arguments": [] },
+                  { "selector": "standard", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "domains": []
+      },
+      "status": "inconclusive",
+      "expected": [
+        {
+          "code": "unavailable-domain",
+          "messageId": "shipping.method",
+          "selectorPath": ["delivery"],
+          "argument": "delivery",
+          "reason": "missing-domain"
+        }
+      ]
+    },
+    {
+      "id": "open-domain",
+      "input": {
+        "targetLocale": "fr-FR",
+        "source": [
+          {
+            "id": "shipping.method",
+            "location": { "file": "en.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [
+                  { "selector": "standard", "arguments": [] },
+                  { "selector": "priority", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "shipping.method",
+            "location": { "file": "fr.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [
+                  { "selector": "priorty", "arguments": [] },
+                  { "selector": "standard", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "domains": [
+          {
+            "messageId": "shipping.method",
+            "argument": "delivery",
+            "values": ["standard", "priority"],
+            "closed": false
+          }
+        ]
+      },
+      "status": "inconclusive",
+      "expected": [
+        {
+          "code": "unavailable-domain",
+          "messageId": "shipping.method",
+          "selectorPath": ["delivery"],
+          "argument": "delivery",
+          "reason": "open-domain"
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-domain",
+      "input": {
+        "targetLocale": "fr-FR",
+        "source": [
+          {
+            "id": "shipping.method",
+            "location": { "file": "en.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [
+                  { "selector": "standard", "arguments": [] },
+                  { "selector": "priority", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "shipping.method",
+            "location": { "file": "fr.json", "line": 1, "column": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "delivery",
+                "kind": "select",
+                "branches": [
+                  { "selector": "priorty", "arguments": [] },
+                  { "selector": "standard", "arguments": [] },
+                  { "selector": "other", "arguments": [] }
+                ]
+              }
+            ]
+          }
+        ],
+        "domains": [
+          {
+            "messageId": "shipping.method",
+            "argument": "delivery",
+            "values": ["standard", "priority"],
+            "closed": true
+          },
+          {
+            "messageId": "shipping.method",
+            "argument": "delivery",
+            "values": ["standard", "pickup"],
+            "closed": true
+          }
+        ]
+      },
+      "status": "inconclusive",
+      "expected": [
+        {
+          "code": "unavailable-domain",
+          "messageId": "shipping.method",
+          "selectorPath": ["delivery"],
+          "argument": "delivery",
+          "reason": "ambiguous-domain"
+        }
+      ]
+    }
+  ]
+}
