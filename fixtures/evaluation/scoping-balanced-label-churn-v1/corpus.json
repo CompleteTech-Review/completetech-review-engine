@@ -1,0 +1,239 @@
+{
+  "version": "scoping-v1",
+  "cases": [
+    {
+      "id": "analytics-platform",
+      "project": "A fictional analytics platform with batch and streaming ingestion.",
+      "answers": [
+        {
+          "id": "a1",
+          "question": "Where should validation run?",
+          "answer": "Validate only in the ingestion worker.",
+          "rubric": "api-shield-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a2",
+          "question": "Where should validation run?",
+          "answer": "Validate at the API boundary and again in the worker.",
+          "rubric": "api-shield-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a3",
+          "question": "How should invalid events be handled?",
+          "answer": "Retry invalid events indefinitely.",
+          "rubric": "api-shield-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a4",
+          "question": "How should invalid events be handled?",
+          "answer": "Send invalid events to a quarantine queue.",
+          "rubric": "api-shield-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a5",
+          "question": "What is the final ingestion policy?",
+          "answer": "Validate at both boundaries and quarantine invalid events.",
+          "rubric": "api-shield-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a6",
+          "question": "What event identity is required?",
+          "answer": "Require a stable event ID for deduplication.",
+          "rubric": "api-shield-interview-rubric@0.1.0"
+        }
+      ],
+      "requirements": [
+        {
+          "id": "r1",
+          "text": "Validate events at the API boundary and in the ingestion worker.",
+          "status": "decided",
+          "answerIds": ["a5"]
+        },
+        {
+          "id": "r2",
+          "text": "Quarantine invalid events instead of retrying them indefinitely.",
+          "status": "decided",
+          "answerIds": ["a5"]
+        },
+        {
+          "id": "r3",
+          "text": "Require stable event IDs for deduplication.",
+          "status": "decided",
+          "answerIds": ["a6"]
+        }
+      ],
+      "contradictions": [
+        {
+          "id": "c1",
+          "description": "Validation is proposed only in the worker or at both boundaries.",
+          "answerIds": ["a1", "a2"],
+          "resolution": "The final policy validates at both boundaries.",
+          "resolutionAnswerId": "a5"
+        },
+        {
+          "id": "c2",
+          "description": "Invalid events are proposed for endless retry or quarantine.",
+          "answerIds": ["a3", "a4"],
+          "resolution": "The final policy quarantines invalid events.",
+          "resolutionAnswerId": "a5"
+        }
+      ]
+    },
+    {
+      "id": "field-research-app",
+      "project": "A fictional field research app that works offline and synchronizes later.",
+      "answers": [
+        {
+          "id": "a1",
+          "question": "Where is the authoritative edit history?",
+          "answer": "Keep the only authoritative history on the server.",
+          "rubric": "frontend-forge-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a2",
+          "question": "Where is the authoritative edit history?",
+          "answer": "Keep an append-only history on each device and synchronize it.",
+          "rubric": "frontend-forge-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a3",
+          "question": "How are concurrent edits resolved?",
+          "answer": "The most recently received edit always overwrites the other.",
+          "rubric": "frontend-forge-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a4",
+          "question": "How are concurrent edits resolved?",
+          "answer": "Show conflicts to a researcher for resolution.",
+          "rubric": "frontend-forge-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a5",
+          "question": "What offline editing policy is final?",
+          "answer": "Keep an append-only device history and ask researchers to resolve edit conflicts.",
+          "rubric": "frontend-forge-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a6",
+          "question": "What behavior is required without connectivity?",
+          "answer": "Allow saved study forms to be edited offline and preserve append-only device history.",
+          "rubric": "frontend-forge-interview-rubric@0.1.0"
+        }
+      ],
+      "requirements": [
+        {
+          "id": "r1",
+          "text": "Keep an append-only edit history on devices for later synchronization.",
+          "status": "decided",
+          "answerIds": ["a5", "a6"]
+        },
+        {
+          "id": "r2",
+          "text": "Ask researchers to resolve concurrent edit conflicts.",
+          "status": "decided",
+          "answerIds": ["a5"]
+        },
+        {
+          "id": "r3",
+          "text": "Allow saved study forms to be edited offline.",
+          "status": "decided",
+          "answerIds": ["a6"]
+        }
+      ],
+      "contradictions": [
+        {
+          "id": "c1",
+          "description": "Edit history is proposed as server-only or append-only on devices.",
+          "answerIds": ["a1", "a2"],
+          "resolution": "The final policy keeps append-only device history.",
+          "resolutionAnswerId": "a5"
+        },
+        {
+          "id": "c2",
+          "description": "Concurrent edits are proposed for last-write-wins or researcher resolution.",
+          "answerIds": ["a3", "a4"],
+          "resolution": "The final policy asks researchers to resolve conflicts.",
+          "resolutionAnswerId": "a5"
+        }
+      ]
+    },
+    {
+      "id": "records-archive",
+      "project": "A fictional digital records archive with legal holds and scheduled deletion.",
+      "answers": [
+        {
+          "id": "a1",
+          "question": "How long are ordinary records retained?",
+          "answer": "Keep every record permanently.",
+          "rubric": "data-steward-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a2",
+          "question": "How long are ordinary records retained?",
+          "answer": "Delete ordinary records after seven years.",
+          "rubric": "data-steward-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a3",
+          "question": "How are legal holds handled?",
+          "answer": "Delete held records on the normal schedule.",
+          "rubric": "data-steward-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a4",
+          "question": "How are legal holds handled?",
+          "answer": "Suspend deletion while a legal hold is active.",
+          "rubric": "data-steward-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a5",
+          "question": "What is the final records policy?",
+          "answer": "Delete ordinary records after seven years and suspend deletion during legal holds.",
+          "rubric": "data-steward-interview-rubric@0.1.0"
+        },
+        {
+          "id": "a6",
+          "question": "What audit evidence is required?",
+          "answer": "Record each deletion decision and its completion status.",
+          "rubric": "data-steward-interview-rubric@0.1.0"
+        }
+      ],
+      "requirements": [
+        {
+          "id": "r1",
+          "text": "Delete ordinary records after seven years.",
+          "status": "decided",
+          "answerIds": ["a5"]
+        },
+        {
+          "id": "r2",
+          "text": "Suspend scheduled deletion while a legal hold is active.",
+          "status": "decided",
+          "answerIds": ["a5"]
+        },
+        {
+          "id": "r3",
+          "text": "Record deletion decisions and completion status.",
+          "status": "decided",
+          "answerIds": ["a6"]
+        }
+      ],
+      "contradictions": [
+        {
+          "id": "c1",
+          "description": "Ordinary records are proposed for permanent or seven-year retention.",
+          "answerIds": ["a1", "a2"],
+          "resolution": "The final policy deletes ordinary records after seven years.",
+          "resolutionAnswerId": "a5"
+        },
+        {
+          "id": "c2",
+          "description": "Deletion is proposed on schedule even during a hold or suspended during the hold.",
+          "answerIds": ["a3", "a4"],
+          "resolution": "The final policy suspends deletion during active legal holds.",
+          "resolutionAnswerId": "a5"
+        }
+      ]
+    }
+  ]
+}
