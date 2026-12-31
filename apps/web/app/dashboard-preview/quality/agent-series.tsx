@@ -13,7 +13,7 @@ type FeedbackPrecisionSeriesPoint = {
 };
 
 // Local fictional examples matching the evaluation scorer's series point shape.
-const points: FeedbackPrecisionSeriesPoint[] = [
+const examplePoints: FeedbackPrecisionSeriesPoint[] = [
   {
     asOf: '2026-03-01T00:00:00Z',
     agentId: 'security-reviewer',
@@ -95,7 +95,11 @@ function groupKey(point: FeedbackPrecisionSeriesPoint) {
   ]);
 }
 
-export function AgentSeries() {
+export function AgentSeries({
+  points = examplePoints,
+}: {
+  readonly points?: readonly FeedbackPrecisionSeriesPoint[];
+}) {
   const groups = new Map<string, FeedbackPrecisionSeriesPoint[]>();
   for (const point of points) {
     const key = groupKey(point);
