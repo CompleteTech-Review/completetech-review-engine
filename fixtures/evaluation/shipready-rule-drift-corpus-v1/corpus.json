@@ -1,0 +1,654 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "shipready-rule-drift-corpus-v1",
+  "scope": "Synthetic offline before-and-after base-branch rule inventories replayed through assessRequiredChecksWithRuleRevalidation. Does not call GitHub or modify readiness policy.",
+  "cases": [
+    {
+      "id": "stable-equivalent-reordered",
+      "description": "Identical successful check list with equivalent required checks reordered in the second rules read remains ready.",
+      "binding": {
+        "installationId": 7,
+        "repositoryId": 42,
+        "baseBranch": "main",
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "beforeRules": {
+        "complete": true,
+        "value": {
+          "repositoryId": 42,
+          "baseBranch": "main",
+          "requirements": [
+            {
+              "context": "verify",
+              "integrationId": 101,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/project"
+            },
+            {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            }
+          ]
+        }
+      },
+      "afterRules": {
+        "complete": true,
+        "value": {
+          "repositoryId": 42,
+          "baseBranch": "main",
+          "requirements": [
+            {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            },
+            {
+              "context": "verify",
+              "integrationId": 101,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/project"
+            }
+          ]
+        }
+      },
+      "checks": {
+        "installationId": 7,
+        "repositoryId": 42,
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runs": [
+          {
+            "id": 1001,
+            "appId": 101,
+            "name": "verify",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 1002,
+            "appId": 202,
+            "name": "lint",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expected": {
+        "status": "ready",
+        "checks": [
+          {
+            "requirement": {
+              "context": "verify",
+              "integrationId": 101,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/project"
+            },
+            "status": "passed"
+          },
+          {
+            "requirement": {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            },
+            "status": "passed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "changed-integration-id",
+      "description": "Identical successful check list paired with a changed integration ID in the second rules read becomes unknown.",
+      "binding": {
+        "installationId": 7,
+        "repositoryId": 42,
+        "baseBranch": "main",
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "beforeRules": {
+        "complete": true,
+        "value": {
+          "repositoryId": 42,
+          "baseBranch": "main",
+          "requirements": [
+            {
+              "context": "verify",
+              "integrationId": 101,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/project"
+            },
+            {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            }
+          ]
+        }
+      },
+      "afterRules": {
+        "complete": true,
+        "value": {
+          "repositoryId": 42,
+          "baseBranch": "main",
+          "requirements": [
+            {
+              "context": "verify",
+              "integrationId": 999,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/project"
+            },
+            {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            }
+          ]
+        }
+      },
+      "checks": {
+        "installationId": 7,
+        "repositoryId": 42,
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runs": [
+          {
+            "id": 1001,
+            "appId": 101,
+            "name": "verify",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 1002,
+            "appId": 202,
+            "name": "lint",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expected": {
+        "status": "unknown",
+        "checks": []
+      }
+    },
+    {
+      "id": "changed-ruleset-source",
+      "description": "Identical successful check list paired with a changed ruleset source in the second rules read becomes unknown.",
+      "binding": {
+        "installationId": 7,
+        "repositoryId": 42,
+        "baseBranch": "main",
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "beforeRules": {
+        "complete": true,
+        "value": {
+          "repositoryId": 42,
+          "baseBranch": "main",
+          "requirements": [
+            {
+              "context": "verify",
+              "integrationId": 101,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/project"
+            },
+            {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            }
+          ]
+        }
+      },
+      "afterRules": {
+        "complete": true,
+        "value": {
+          "repositoryId": 42,
+          "baseBranch": "main",
+          "requirements": [
+            {
+              "context": "verify",
+              "integrationId": 101,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/other-project"
+            },
+            {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            }
+          ]
+        }
+      },
+      "checks": {
+        "installationId": 7,
+        "repositoryId": 42,
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runs": [
+          {
+            "id": 1001,
+            "appId": 101,
+            "name": "verify",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 1002,
+            "appId": 202,
+            "name": "lint",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expected": {
+        "status": "unknown",
+        "checks": []
+      }
+    },
+    {
+      "id": "changed-duplicate-multiplicity",
+      "description": "Identical successful check list with the same unique requirements and total length but shifted duplicate multiplicity becomes unknown.",
+      "binding": {
+        "installationId": 7,
+        "repositoryId": 42,
+        "baseBranch": "main",
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "beforeRules": {
+        "complete": true,
+        "value": {
+          "repositoryId": 42,
+          "baseBranch": "main",
+          "requirements": [
+            {
+              "context": "verify",
+              "integrationId": 101,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/project"
+            },
+            {
+              "context": "verify",
+              "integrationId": 101,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/project"
+            },
+            {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            }
+          ]
+        }
+      },
+      "afterRules": {
+        "complete": true,
+        "value": {
+          "repositoryId": 42,
+          "baseBranch": "main",
+          "requirements": [
+            {
+              "context": "verify",
+              "integrationId": 101,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/project"
+            },
+            {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            },
+            {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            }
+          ]
+        }
+      },
+      "checks": {
+        "installationId": 7,
+        "repositoryId": 42,
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runs": [
+          {
+            "id": 1001,
+            "appId": 101,
+            "name": "verify",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 1002,
+            "appId": 202,
+            "name": "lint",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expected": {
+        "status": "unknown",
+        "checks": []
+      }
+    },
+    {
+      "id": "stable-newly-required-missing-check",
+      "description": "A newly required check with no matching run remains stable across both rules reads and blocks readiness.",
+      "binding": {
+        "installationId": 7,
+        "repositoryId": 42,
+        "baseBranch": "main",
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "beforeRules": {
+        "complete": true,
+        "value": {
+          "repositoryId": 42,
+          "baseBranch": "main",
+          "requirements": [
+            {
+              "context": "verify",
+              "integrationId": 101,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/project"
+            },
+            {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            },
+            {
+              "context": "security-scan",
+              "integrationId": 303,
+              "rulesetId": 13,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            }
+          ]
+        }
+      },
+      "afterRules": {
+        "complete": true,
+        "value": {
+          "repositoryId": 42,
+          "baseBranch": "main",
+          "requirements": [
+            {
+              "context": "verify",
+              "integrationId": 101,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/project"
+            },
+            {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            },
+            {
+              "context": "security-scan",
+              "integrationId": 303,
+              "rulesetId": 13,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            }
+          ]
+        }
+      },
+      "checks": {
+        "installationId": 7,
+        "repositoryId": 42,
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runs": [
+          {
+            "id": 1001,
+            "appId": 101,
+            "name": "verify",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 1002,
+            "appId": 202,
+            "name": "lint",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expected": {
+        "status": "blocked",
+        "checks": [
+          {
+            "requirement": {
+              "context": "verify",
+              "integrationId": 101,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/project"
+            },
+            "status": "passed"
+          },
+          {
+            "requirement": {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            },
+            "status": "passed"
+          },
+          {
+            "requirement": {
+              "context": "security-scan",
+              "integrationId": 303,
+              "rulesetId": 13,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            },
+            "status": "missing"
+          }
+        ]
+      }
+    },
+    {
+      "id": "partial-second-rules-read",
+      "description": "Identical successful check list with an incomplete second rules read remains unknown.",
+      "binding": {
+        "installationId": 7,
+        "repositoryId": 42,
+        "baseBranch": "main",
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "beforeRules": {
+        "complete": true,
+        "value": {
+          "repositoryId": 42,
+          "baseBranch": "main",
+          "requirements": [
+            {
+              "context": "verify",
+              "integrationId": 101,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/project"
+            },
+            {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            }
+          ]
+        }
+      },
+      "afterRules": {
+        "complete": false
+      },
+      "checks": {
+        "installationId": 7,
+        "repositoryId": 42,
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runs": [
+          {
+            "id": 1001,
+            "appId": 101,
+            "name": "verify",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 1002,
+            "appId": 202,
+            "name": "lint",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expected": {
+        "status": "unknown",
+        "checks": []
+      }
+    },
+    {
+      "id": "moved-head-binding",
+      "description": "Identical successful check list and stable rules paired with a moved head SHA on the second binding read becomes unknown.",
+      "binding": {
+        "installationId": 7,
+        "repositoryId": 42,
+        "baseBranch": "main",
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "bindingAfter": {
+        "installationId": 7,
+        "repositoryId": 42,
+        "baseBranch": "main",
+        "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "beforeRules": {
+        "complete": true,
+        "value": {
+          "repositoryId": 42,
+          "baseBranch": "main",
+          "requirements": [
+            {
+              "context": "verify",
+              "integrationId": 101,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/project"
+            },
+            {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            }
+          ]
+        }
+      },
+      "afterRules": {
+        "complete": true,
+        "value": {
+          "repositoryId": 42,
+          "baseBranch": "main",
+          "requirements": [
+            {
+              "context": "verify",
+              "integrationId": 101,
+              "rulesetId": 11,
+              "rulesetSourceType": "Repository",
+              "rulesetSource": "example/project"
+            },
+            {
+              "context": "lint",
+              "integrationId": 202,
+              "rulesetId": 12,
+              "rulesetSourceType": "Organization",
+              "rulesetSource": "example"
+            }
+          ]
+        }
+      },
+      "checks": {
+        "installationId": 7,
+        "repositoryId": 42,
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runs": [
+          {
+            "id": 1001,
+            "appId": 101,
+            "name": "verify",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 1002,
+            "appId": 202,
+            "name": "lint",
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expected": {
+        "status": "unknown",
+        "checks": []
+      }
+    }
+  ]
+}
