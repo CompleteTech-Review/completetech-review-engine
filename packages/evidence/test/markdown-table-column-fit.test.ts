@@ -92,7 +92,9 @@ describe('Markdown table column fit', () => {
         ],
       ),
     );
+    const original = structuredClone({ before, after });
     const result = compare(before, after);
+    expect({ before, after }).toEqual(original);
     expect(result.findings).toMatchObject([
       {
         changedWidth: 'header',
@@ -175,6 +177,8 @@ describe('Markdown table column fit', () => {
   it('ignores repairs, existing mismatches even if worsened, and unmatched identities', () => {
     expect(compare(short, base).findings).toEqual([]);
     expect(compare(short, short).findings).toEqual([]);
+    const long = snapshot(table('options', 1, pair, [row('first', 3, 'a', 'b', 'c')]));
+    expect(compare(long, short).findings).toEqual([]);
     expect(
       compare(short, snapshot(table('options', 1, [...pair, 'third'], [row('first', 3, 'a')])))
         .findings,
@@ -220,6 +224,10 @@ describe('Markdown table column fit', () => {
       snapshot(table('t', 2, pair, [row('r', 1, 'a')])),
       snapshot(table('t', 0, pair, [])),
       snapshot(table('t', 1, pair, [row('r', 3.5, 'a')])),
+      {
+        complete: true,
+        tables: [{ ...original, rows: [{ rowId: 'r', line: { toString: null }, cells: pair }] }],
+      },
       snapshot(table('', 1, pair, [])),
       snapshot(table('t'.repeat(257), 1, pair, [])),
       snapshot(table('t', 1, pair, [row('bad\n', 3, 'a')])),
