@@ -101,8 +101,79 @@ function assertPageBudget(
   }
 }
 
+type BoundSweepPorts =
+  | {
+      readonly mode: 'paged';
+      installationPage(after: string | null): Promise<InstallationPage>;
+      repositoryPage(
+        installation: SweepInstallation,
+        after: string | null,
+      ): Promise<RepositoryPage>;
+      openHeadPage(
+        installation: SweepInstallation,
+        repositoryId: string,
+        after: string | null,
+      ): Promise<OpenHeadPage>;
+      enqueue(installation: SweepInstallation, head: SweepHead): Promise<'admitted' | 'reused'>;
+    }
+  | {
+      readonly mode: 'legacy';
+      installations(): AsyncIterable<SweepInstallation>;
+      openHeads(installation: SweepInstallation): AsyncIterable<SweepHead>;
+      enqueue(installation: SweepInstallation, head: SweepHead): Promise<'admitted' | 'reused'>;
+    };
+
+function bindRunPorts(ports: OpenPrSweepPorts): BoundSweepPorts {
+  const installationPage = ports.installationPage;
+  const repositoryPage = ports.repositoryPage;
+  const openHeadPage = ports.openHeadPage;
+  const pageReaderCount = [installationPage, repositoryPage, openHeadPage].filter(
+    (reader) => reader !== undefined,
+  ).length;
+  if (pageReaderCount !== 0 && pageReaderCount !== 3) {
+    throw new Error('Partial paged inventory');
+  }
+  if (pageReaderCount === 3) {
+    if (
+      typeof installationPage !== 'function' ||
+      typeof repositoryPage !== 'function' ||
+      typeof openHeadPage !== 'function'
+    ) {
+      throw new Error('Paged inventory readers must be callable');
+    }
+    const enqueue = ports.enqueue;
+    if (typeof enqueue !== 'function') {
+      throw new Error('Sweep enqueue callback is unavailable');
+    }
+    return {
+      mode: 'paged',
+      installationPage: (after) => Reflect.apply(installationPage, ports, [after]),
+      repositoryPage: (installation, after) =>
+        Reflect.apply(repositoryPage, ports, [installation, after]),
+      openHeadPage: (installation, repositoryId, after) =>
+        Reflect.apply(openHeadPage, ports, [installation, repositoryId, after]),
+      enqueue: (installation, head) => Reflect.apply(enqueue, ports, [installation, head]),
+    };
+  }
+  const legacyInstallations = ports.installations;
+  const legacyOpenHeads = ports.openHeads;
+  if (typeof legacyInstallations !== 'function' || typeof legacyOpenHeads !== 'function') {
+    throw new Error('Legacy inventory readers must be callable');
+  }
+  const enqueue = ports.enqueue;
+  if (typeof enqueue !== 'function') {
+    throw new Error('Sweep enqueue callback is unavailable');
+  }
+  return {
+    mode: 'legacy',
+    installations: () => Reflect.apply(legacyInstallations, ports, []),
+    openHeads: (installation) => Reflect.apply(legacyOpenHeads, ports, [installation]),
+    enqueue: (installation, head) => Reflect.apply(enqueue, ports, [installation, head]),
+  };
+}
+
 async function* installations(
-  ports: OpenPrSweepPorts,
+  ports: BoundSweepPorts,
   maxPagesPerListing: number | undefined,
 ): AsyncGenerator<
   | {
@@ -111,8 +182,7 @@ async function* installations(
     }
   | { error: true }
 > {
-  if (!ports.installationPage || !ports.repositoryPage) {
-    if (!ports.installations) throw new Error('Installation page reader is unavailable');
+  if (ports.mode === 'legacy') {
     for await (const source of ports.installations()) {
       try {
         const installation = Object.freeze({
@@ -196,13 +266,12 @@ async function* installations(
 }
 
 async function* openHeads(
-  ports: OpenPrSweepPorts,
+  ports: BoundSweepPorts,
   installation: SweepInstallation,
   repositoryId: string,
   maxPagesPerListing: number | undefined,
 ): AsyncGenerator<SweepHead | { error: true }> {
-  if (!ports.openHeadPage) {
-    if (!ports.openHeads) throw new Error('Open-head page reader is unavailable');
+  if (ports.mode === 'legacy') {
     for await (const source of ports.openHeads(installation)) {
       try {
         yield Object.freeze({
@@ -248,17 +317,9 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
     running = true;
     const result: SweepResult = { admitted: 0, reused: 0, failed: 0 };
     try {
-      const pageReaderCount = [
-        ports.installationPage,
-        ports.repositoryPage,
-        ports.openHeadPage,
-      ].filter((reader) => reader !== undefined).length;
-      if (pageReaderCount !== 0 && pageReaderCount !== 3) {
-        result.failed++;
-        return result;
-      }
       try {
-        for await (const entry of installations(ports, maxPagesPerListing)) {
+        const runPorts = bindRunPorts(ports);
+        for await (const entry of installations(runPorts, maxPagesPerListing)) {
           if ('error' in entry) {
             result.failed++;
             continue;
@@ -266,7 +327,7 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
           const { installation, repositoryId } = entry;
           try {
             for await (const head of openHeads(
-              ports,
+              runPorts,
               installation,
               repositoryId,
               maxPagesPerListing,
@@ -284,7 +345,7 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
                   !/^[0-9a-f]{40}$/.test(head.headSha)
                 )
                   throw new Error('Invalid sweep binding');
-                const status = await ports.enqueue(installation, head);
+                const status = await runPorts.enqueue(installation, head);
                 if (status === 'admitted') result.admitted++;
                 else if (status === 'reused') result.reused++;
                 else result.failed++;
