@@ -126,6 +126,16 @@ export async function runDraftCorrectionReadback(
   const answers = snapshotAnswers(revisedDraft.answers);
   const answerRefs = new Set(answers.map((answer) => answer.ref));
 
+  const initialAnswers = snapshotAnswers(firstPass.answerSnapshot);
+  if (
+    answers.length !== initialAnswers.length ||
+    initialAnswers.some((initial) =>
+      answers.every((answer) => answer.ref !== initial.ref || answer.text !== initial.text),
+    )
+  ) {
+    throw new Error('revised draft answers do not match first pass');
+  }
+
   if (actualRequirements.length !== expectedRequirements.length) {
     throw new Error('revised draft requirements do not match first revision');
   }

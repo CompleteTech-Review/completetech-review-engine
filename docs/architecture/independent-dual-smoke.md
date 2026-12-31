@@ -19,10 +19,13 @@ Concurrent mode checks the pair after both callbacks settle.
 Each synthetic callback receives a separate copy of the same small PR input, never
 the other callback's finding. Sequential callbacks run one at a time; the completion
 order option simulates either order of recorded completions, not concurrent execution.
-Graph replay prevents consensus and finish on failed required work. The consensus
-operation retains disagreement and evaluates a synthetic finding; acceptance is not
-merge approval. Run the smoke with
-`pnpm --filter @ctr/model-registry exec vitest run test/dual-preset.test.ts --maxWorkers=1`.
+Graph replay prevents consensus and finish on failed required work. Each branch
+reads the `vote` property once at the branch boundary and accepts only `agree`,
+`disagree` or `abstain`. Missing, non-object, array, invalid or throwing vote
+outputs are recorded as failed required turns so consensus and finish remain
+prevented. The consensus operation retains disagreement and evaluates a
+synthetic finding; acceptance is not merge approval. Run the smoke with
+`pnpm --filter @ctr/model-registry exec vitest run test/dual-preset.test.ts test/dual-turn-overlap.test.ts test/dual-invalid-vote-replay.test.ts --maxWorkers=1`.
 
 This is offline fixture evidence, not an interpreter, a real provider call or the
 corpus smoke set. The caller must provide authoritative canonical identities and

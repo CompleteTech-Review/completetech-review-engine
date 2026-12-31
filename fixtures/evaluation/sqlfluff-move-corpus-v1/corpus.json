@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "sqlfluff-move-corpus-v1",
+  "toolVersion": "3.4.2",
+  "cases": [
+    {
+      "id": "renamed-migration-multiplicity-and-correction",
+      "beforeReports": [
+        {
+          "path": "migrations/001_old.sql",
+          "status": "succeeded",
+          "violations": [
+            { "code": "LT01", "line": 4, "position": 3 },
+            { "code": "LT01", "line": 4, "position": 9 },
+            { "code": "CP02", "line": 7, "position": 2 }
+          ]
+        }
+      ],
+      "headReports": [
+        {
+          "path": "migrations/101_new.sql",
+          "status": "succeeded",
+          "violations": [
+            { "code": "LT01", "line": 12, "position": 3 },
+            { "code": "LT01", "line": 12, "position": 3 },
+            { "code": "LT01", "line": 12, "position": 9 },
+            { "code": "LT01", "line": 30, "position": 1 }
+          ]
+        }
+      ],
+      "fileMappings": [
+        {
+          "beforePath": "migrations/001_old.sql",
+          "headPath": "migrations/101_new.sql",
+          "coordinates": [
+            { "beforeLine": 4, "beforePosition": 3, "headLine": 12, "headPosition": 3 },
+            { "beforeLine": 4, "beforePosition": 9, "headLine": 12, "headPosition": 9 },
+            { "beforeLine": 7, "beforePosition": 2, "headLine": 18, "headPosition": 2 }
+          ]
+        }
+      ],
+      "changedHeadLines": [
+        { "path": "migrations/101_new.sql", "lines": [{ "start": 12, "end": 12 }] }
+      ],
+      "expected": [{ "path": "migrations/101_new.sql", "line": 12, "position": 3, "code": "LT01" }]
+    },
+    {
+      "id": "failed-comparison-with-supported-new-finding",
+      "beforeReports": [
+        { "path": "migrations/002_unavailable.sql", "status": "failed", "failure": "parsing" },
+        { "path": "migrations/003_valid.sql", "status": "succeeded", "violations": [] }
+      ],
+      "headReports": [
+        { "path": "migrations/102_unavailable.sql", "status": "succeeded", "violations": [] },
+        {
+          "path": "migrations/103_valid.sql",
+          "status": "succeeded",
+          "violations": [{ "code": "RF01", "line": 5, "position": 4 }]
+        }
+      ],
+      "fileMappings": [
+        {
+          "beforePath": "migrations/002_unavailable.sql",
+          "headPath": "migrations/102_unavailable.sql",
+          "coordinates": []
+        },
+        {
+          "beforePath": "migrations/003_valid.sql",
+          "headPath": "migrations/103_valid.sql",
+          "coordinates": []
+        }
+      ],
+      "changedHeadLines": [
+        { "path": "migrations/103_valid.sql", "lines": [{ "start": 5, "end": 5 }] }
+      ],
+      "expected": [
+        { "path": "migrations/103_valid.sql", "line": 5, "position": 4, "code": "RF01" }
+      ],
+      "unavailable": [{ "path": "migrations/102_unavailable.sql", "reason": "before_parsing" }]
+    }
+  ]
+}
