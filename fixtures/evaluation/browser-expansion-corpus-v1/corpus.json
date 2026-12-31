@@ -1,0 +1,352 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "browser-expansion-corpus-v1",
+  "agentId": "platformscout",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic offline browser-target expansion corpus with fixed feature usage inventory. Excludes fallback selection, Browserslist query resolution, and network data.",
+  "usages": [
+    {
+      "feature": "css.grid",
+      "source": {
+        "repository": "demo-app",
+        "revision": "a1b2c3d",
+        "path": "src/layout/grid.css",
+        "line": 12
+      }
+    },
+    {
+      "feature": "css.subgrid",
+      "source": {
+        "repository": "demo-app",
+        "revision": "a1b2c3d",
+        "path": "src/layout/grid.css",
+        "line": 28
+      }
+    },
+    {
+      "feature": "css.has",
+      "source": {
+        "repository": "demo-app",
+        "revision": "a1b2c3d",
+        "path": "src/components/card.css",
+        "line": 9
+      }
+    },
+    {
+      "feature": "css.anchor",
+      "source": {
+        "repository": "demo-app",
+        "revision": "a1b2c3d",
+        "path": "src/components/popover.css",
+        "line": 44
+      }
+    }
+  ],
+  "table": {
+    "revision": "synthetic-compat-2026-01",
+    "entries": [
+      { "feature": "css.grid", "browser": "alpha", "version": "11", "support": "supported" },
+      { "feature": "css.subgrid", "browser": "alpha", "version": "11", "support": "supported" },
+      { "feature": "css.has", "browser": "alpha", "version": "11", "support": "supported" },
+      { "feature": "css.anchor", "browser": "alpha", "version": "11", "support": "supported" },
+      { "feature": "css.grid", "browser": "alpha", "version": "10", "support": "supported" },
+      { "feature": "css.subgrid", "browser": "alpha", "version": "10", "support": "unsupported" },
+      { "feature": "css.has", "browser": "alpha", "version": "10", "support": "supported" },
+      { "feature": "css.anchor", "browser": "alpha", "version": "10", "support": "supported" },
+      { "feature": "css.grid", "browser": "alpha", "version": "9", "support": "supported" },
+      { "feature": "css.subgrid", "browser": "alpha", "version": "9", "support": "unsupported" },
+      {
+        "feature": "css.has",
+        "browser": "alpha",
+        "version": "9",
+        "support": "partial",
+        "flags": ["webkit-prefix"]
+      },
+      { "feature": "css.grid", "browser": "beta", "version": "2", "support": "unsupported" },
+      {
+        "feature": "css.subgrid",
+        "browser": "beta",
+        "version": "2",
+        "support": "supported",
+        "flags": ["experimental"]
+      },
+      { "feature": "css.has", "browser": "beta", "version": "2", "support": "supported" },
+      { "feature": "css.anchor", "browser": "beta", "version": "2", "support": "supported" }
+    ]
+  },
+  "cases": [
+    {
+      "id": "expansion-mixed-support-and-existing-unsupported",
+      "description": "Adds alpha 9 while keeping alpha 10 (which already has unsupported css.subgrid) and alpha 11. Covers supported, unsupported, partial, and absent cells.",
+      "useTable": true,
+      "beforeTargets": [
+        { "browser": "alpha", "version": "10" },
+        { "browser": "alpha", "version": "11" }
+      ],
+      "afterTargets": [
+        { "browser": "alpha", "version": "10" },
+        { "browser": "alpha", "version": "11" },
+        { "browser": "alpha", "version": "9" }
+      ],
+      "expected": {
+        "tableRevision": "synthetic-compat-2026-01",
+        "newTargets": [{ "browser": "alpha", "version": "9" }],
+        "newlyUnsupported": [
+          {
+            "feature": "css.subgrid",
+            "source": {
+              "repository": "demo-app",
+              "revision": "a1b2c3d",
+              "path": "src/layout/grid.css",
+              "line": 28
+            },
+            "target": { "browser": "alpha", "version": "9" },
+            "status": "unsupported",
+            "reason": "table-unsupported",
+            "flags": []
+          }
+        ],
+        "partial": [
+          {
+            "feature": "css.has",
+            "source": {
+              "repository": "demo-app",
+              "revision": "a1b2c3d",
+              "path": "src/components/card.css",
+              "line": 9
+            },
+            "target": { "browser": "alpha", "version": "9" },
+            "status": "partial",
+            "reason": "table-partial",
+            "flags": ["webkit-prefix"]
+          }
+        ],
+        "unknown": [
+          {
+            "feature": "css.anchor",
+            "source": {
+              "repository": "demo-app",
+              "revision": "a1b2c3d",
+              "path": "src/components/popover.css",
+              "line": 44
+            },
+            "target": { "browser": "alpha", "version": "9" },
+            "status": "unknown",
+            "reason": "missing-entry",
+            "flags": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "expansion-duplicates-reordering-and-removal",
+      "description": "Removes alpha 11, reorders and duplicates existing alpha 10 (existing unsupported css.subgrid), and adds duplicated beta 2.",
+      "useTable": true,
+      "beforeTargets": [
+        { "browser": "alpha", "version": "11" },
+        { "browser": "alpha", "version": "10" }
+      ],
+      "afterTargets": [
+        { "browser": "alpha", "version": "10" },
+        { "browser": "beta", "version": "2" },
+        { "browser": "beta", "version": "2" },
+        { "browser": "alpha", "version": "10" }
+      ],
+      "expected": {
+        "tableRevision": "synthetic-compat-2026-01",
+        "newTargets": [{ "browser": "beta", "version": "2" }],
+        "newlyUnsupported": [
+          {
+            "feature": "css.grid",
+            "source": {
+              "repository": "demo-app",
+              "revision": "a1b2c3d",
+              "path": "src/layout/grid.css",
+              "line": 12
+            },
+            "target": { "browser": "beta", "version": "2" },
+            "status": "unsupported",
+            "reason": "table-unsupported",
+            "flags": []
+          }
+        ],
+        "partial": [
+          {
+            "feature": "css.subgrid",
+            "source": {
+              "repository": "demo-app",
+              "revision": "a1b2c3d",
+              "path": "src/layout/grid.css",
+              "line": 28
+            },
+            "target": { "browser": "beta", "version": "2" },
+            "status": "partial",
+            "reason": "support-flags",
+            "flags": ["experimental"]
+          }
+        ],
+        "unknown": []
+      }
+    },
+    {
+      "id": "no-expansion-reorder-repeat-and-remove-only",
+      "description": "Removes alpha 11 and repeats alpha 10 without adding any new target; existing unsupported css.subgrid on alpha 10 must not be reported.",
+      "useTable": true,
+      "beforeTargets": [
+        { "browser": "alpha", "version": "11" },
+        { "browser": "alpha", "version": "10" }
+      ],
+      "afterTargets": [
+        { "browser": "alpha", "version": "10" },
+        { "browser": "alpha", "version": "10" }
+      ],
+      "expected": {
+        "tableRevision": "synthetic-compat-2026-01",
+        "newTargets": [],
+        "newlyUnsupported": [],
+        "partial": [],
+        "unknown": []
+      }
+    },
+    {
+      "id": "expansion-absent-cells",
+      "description": "Adds gamma 1 which has no rows in the synthetic table; all four fixed usages must be reported as unknown with missing-entry.",
+      "useTable": true,
+      "beforeTargets": [{ "browser": "alpha", "version": "10" }],
+      "afterTargets": [
+        { "browser": "alpha", "version": "10" },
+        { "browser": "gamma", "version": "1" }
+      ],
+      "expected": {
+        "tableRevision": "synthetic-compat-2026-01",
+        "newTargets": [{ "browser": "gamma", "version": "1" }],
+        "newlyUnsupported": [],
+        "partial": [],
+        "unknown": [
+          {
+            "feature": "css.grid",
+            "source": {
+              "repository": "demo-app",
+              "revision": "a1b2c3d",
+              "path": "src/layout/grid.css",
+              "line": 12
+            },
+            "target": { "browser": "gamma", "version": "1" },
+            "status": "unknown",
+            "reason": "missing-entry",
+            "flags": []
+          },
+          {
+            "feature": "css.subgrid",
+            "source": {
+              "repository": "demo-app",
+              "revision": "a1b2c3d",
+              "path": "src/layout/grid.css",
+              "line": 28
+            },
+            "target": { "browser": "gamma", "version": "1" },
+            "status": "unknown",
+            "reason": "missing-entry",
+            "flags": []
+          },
+          {
+            "feature": "css.has",
+            "source": {
+              "repository": "demo-app",
+              "revision": "a1b2c3d",
+              "path": "src/components/card.css",
+              "line": 9
+            },
+            "target": { "browser": "gamma", "version": "1" },
+            "status": "unknown",
+            "reason": "missing-entry",
+            "flags": []
+          },
+          {
+            "feature": "css.anchor",
+            "source": {
+              "repository": "demo-app",
+              "revision": "a1b2c3d",
+              "path": "src/components/popover.css",
+              "line": 44
+            },
+            "target": { "browser": "gamma", "version": "1" },
+            "status": "unknown",
+            "reason": "missing-entry",
+            "flags": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "expansion-without-table",
+      "description": "Adds alpha 9 with no support table supplied; tableRevision is null and all four fixed usages must be reported as unknown with missing-table.",
+      "useTable": false,
+      "beforeTargets": [{ "browser": "alpha", "version": "10" }],
+      "afterTargets": [
+        { "browser": "alpha", "version": "10" },
+        { "browser": "alpha", "version": "9" }
+      ],
+      "expected": {
+        "tableRevision": null,
+        "newTargets": [{ "browser": "alpha", "version": "9" }],
+        "newlyUnsupported": [],
+        "partial": [],
+        "unknown": [
+          {
+            "feature": "css.grid",
+            "source": {
+              "repository": "demo-app",
+              "revision": "a1b2c3d",
+              "path": "src/layout/grid.css",
+              "line": 12
+            },
+            "target": { "browser": "alpha", "version": "9" },
+            "status": "unknown",
+            "reason": "missing-table",
+            "flags": []
+          },
+          {
+            "feature": "css.subgrid",
+            "source": {
+              "repository": "demo-app",
+              "revision": "a1b2c3d",
+              "path": "src/layout/grid.css",
+              "line": 28
+            },
+            "target": { "browser": "alpha", "version": "9" },
+            "status": "unknown",
+            "reason": "missing-table",
+            "flags": []
+          },
+          {
+            "feature": "css.has",
+            "source": {
+              "repository": "demo-app",
+              "revision": "a1b2c3d",
+              "path": "src/components/card.css",
+              "line": 9
+            },
+            "target": { "browser": "alpha", "version": "9" },
+            "status": "unknown",
+            "reason": "missing-table",
+            "flags": []
+          },
+          {
+            "feature": "css.anchor",
+            "source": {
+              "repository": "demo-app",
+              "revision": "a1b2c3d",
+              "path": "src/components/popover.css",
+              "line": 44
+            },
+            "target": { "browser": "alpha", "version": "9" },
+            "status": "unknown",
+            "reason": "missing-table",
+            "flags": []
+          }
+        ]
+      }
+    }
+  ]
+}
