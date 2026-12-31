@@ -1,0 +1,388 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "dependency-split-replay-v1",
+  "deltaValidatorVersion": "1.0.0",
+  "coexistenceAnalyzerVersion": "1.0.0",
+  "provenance": "independently-authored-synthetic",
+  "scope": "Offline synthetic replay of normalizeDependencyReviewDelta through analyzeDependencyVersionCoexistence. No registry queries, compatibility judgments, live GitHub calls, or release thresholds.",
+  "cases": [
+    {
+      "id": "mixed-ecosystem-pr",
+      "description": "Single PR where npm gains a split, pip resolves a split, and go retains a two-version split while moving an occurrence to a different manifest.",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "1111111111111111111111111111111111111111",
+        "headSha": "2222222222222222222222222222222222222222"
+      },
+      "base": {
+        "complete": true,
+        "dependencies": [
+          {
+            "packageName": "@acme/logger",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "version": "1.2.0",
+            "source": "syft"
+          },
+          {
+            "packageName": "@acme/logger",
+            "ecosystem": "npm",
+            "manifest": "apps/api/package-lock.json",
+            "version": "1.2.0",
+            "source": "trivy-fs"
+          },
+          {
+            "packageName": "requests",
+            "ecosystem": "pip",
+            "manifest": "services/billing/requirements.txt",
+            "version": "2.31.0",
+            "source": "osv-scanner"
+          },
+          {
+            "packageName": "requests",
+            "ecosystem": "pip",
+            "manifest": "services/auth/requirements.txt",
+            "version": "2.32.0",
+            "source": "syft"
+          },
+          {
+            "packageName": "github.com/acme/cache",
+            "ecosystem": "go",
+            "manifest": "services/edge/go.mod",
+            "version": "v1.4.0",
+            "source": "syft"
+          },
+          {
+            "packageName": "github.com/acme/cache",
+            "ecosystem": "go",
+            "manifest": "services/core/go.mod",
+            "version": "v1.5.0",
+            "source": "trivy-fs"
+          }
+        ]
+      },
+      "delta": {
+        "complete": true,
+        "changes": [
+          {
+            "packageName": "@acme/logger",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "removed",
+            "version": "1.2.0",
+            "source": "dependency-review"
+          },
+          {
+            "packageName": "@acme/logger",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "2.0.0",
+            "source": "dependency-review"
+          },
+          {
+            "packageName": "requests",
+            "ecosystem": "pip",
+            "manifest": "services/billing/requirements.txt",
+            "action": "removed",
+            "version": "2.31.0",
+            "source": "dependency-review"
+          },
+          {
+            "packageName": "requests",
+            "ecosystem": "pip",
+            "manifest": "services/billing/requirements.txt",
+            "action": "added",
+            "version": "2.32.0",
+            "source": "dependency-review"
+          },
+          {
+            "packageName": "github.com/acme/cache",
+            "ecosystem": "go",
+            "manifest": "services/edge/go.mod",
+            "action": "removed",
+            "version": "v1.4.0",
+            "source": "dependency-review"
+          },
+          {
+            "packageName": "github.com/acme/cache",
+            "ecosystem": "go",
+            "manifest": "services/worker/go.mod",
+            "action": "added",
+            "version": "v1.4.0",
+            "source": "dependency-review"
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "baseComplete": true,
+        "deltaComplete": true,
+        "newSplits": [
+          {
+            "ecosystem": "npm",
+            "packageName": "@acme/logger",
+            "baseVersions": ["1.2.0"],
+            "headVersions": ["1.2.0", "2.0.0"]
+          }
+        ],
+        "resolvedSplits": [
+          {
+            "ecosystem": "pip",
+            "packageName": "requests",
+            "status": "resolved_split",
+            "baseVersions": ["2.31.0", "2.32.0"],
+            "headVersions": ["2.32.0"],
+            "baseOccurrences": [
+              {
+                "version": "2.31.0",
+                "manifest": "services/billing/requirements.txt",
+                "source": "osv-scanner"
+              },
+              {
+                "version": "2.32.0",
+                "manifest": "services/auth/requirements.txt",
+                "source": "syft"
+              }
+            ],
+            "headOccurrences": [
+              {
+                "version": "2.32.0",
+                "manifest": "services/auth/requirements.txt",
+                "source": "syft"
+              },
+              {
+                "version": "2.32.0",
+                "manifest": "services/billing/requirements.txt",
+                "source": "dependency-review"
+              }
+            ]
+          }
+        ],
+        "unchangedSplits": [
+          {
+            "ecosystem": "go",
+            "packageName": "github.com/acme/cache",
+            "status": "unchanged_split",
+            "baseVersions": ["v1.4.0", "v1.5.0"],
+            "headVersions": ["v1.4.0", "v1.5.0"],
+            "baseOccurrences": [
+              {
+                "version": "v1.4.0",
+                "manifest": "services/edge/go.mod",
+                "source": "syft"
+              },
+              {
+                "version": "v1.5.0",
+                "manifest": "services/core/go.mod",
+                "source": "trivy-fs"
+              }
+            ],
+            "headOccurrences": [
+              {
+                "version": "v1.4.0",
+                "manifest": "services/worker/go.mod",
+                "source": "dependency-review"
+              },
+              {
+                "version": "v1.5.0",
+                "manifest": "services/core/go.mod",
+                "source": "trivy-fs"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "coordinated-upgrade",
+      "description": "Clean control PR upgrading all manifests for a package to the same exact version.",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "3333333333333333333333333333333333333333",
+        "headSha": "4444444444444444444444444444444444444444"
+      },
+      "base": {
+        "complete": true,
+        "dependencies": [
+          {
+            "packageName": "chalk",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "version": "5.2.0",
+            "source": "syft"
+          },
+          {
+            "packageName": "chalk",
+            "ecosystem": "npm",
+            "manifest": "apps/api/package-lock.json",
+            "version": "5.2.0",
+            "source": "trivy-fs"
+          }
+        ]
+      },
+      "delta": {
+        "complete": true,
+        "changes": [
+          {
+            "packageName": "chalk",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "removed",
+            "version": "5.2.0",
+            "source": "dependency-review"
+          },
+          {
+            "packageName": "chalk",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "action": "added",
+            "version": "5.3.0",
+            "source": "dependency-review"
+          },
+          {
+            "packageName": "chalk",
+            "ecosystem": "npm",
+            "manifest": "apps/api/package-lock.json",
+            "action": "removed",
+            "version": "5.2.0",
+            "source": "dependency-review"
+          },
+          {
+            "packageName": "chalk",
+            "ecosystem": "npm",
+            "manifest": "apps/api/package-lock.json",
+            "action": "added",
+            "version": "5.3.0",
+            "source": "dependency-review"
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "baseComplete": true,
+        "deltaComplete": true,
+        "newSplits": [],
+        "resolvedSplits": [],
+        "unchangedSplits": []
+      }
+    },
+    {
+      "id": "shared-exact-version",
+      "description": "Clean control PR where two manifests use the same exact version of a package.",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "5555555555555555555555555555555555555555",
+        "headSha": "6666666666666666666666666666666666666666"
+      },
+      "base": {
+        "complete": true,
+        "dependencies": [
+          {
+            "packageName": "nanoid",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "version": "1.4.2",
+            "source": "syft"
+          }
+        ]
+      },
+      "delta": {
+        "complete": true,
+        "changes": [
+          {
+            "packageName": "nanoid",
+            "ecosystem": "npm",
+            "manifest": "apps/admin/package-lock.json",
+            "action": "added",
+            "version": "1.4.2",
+            "source": "dependency-review"
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "baseComplete": true,
+        "deltaComplete": true,
+        "newSplits": [],
+        "resolvedSplits": [],
+        "unchangedSplits": []
+      }
+    },
+    {
+      "id": "incomplete-base-inventory",
+      "description": "Incomplete base inventory reports inconclusive without split claims.",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "7777777777777777777777777777777777777777",
+        "headSha": "8888888888888888888888888888888888888888"
+      },
+      "base": {
+        "complete": false,
+        "dependencies": [
+          {
+            "packageName": "zod",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "version": "3.23.0",
+            "source": "syft"
+          }
+        ]
+      },
+      "delta": {
+        "complete": true,
+        "changes": [
+          {
+            "packageName": "zod",
+            "ecosystem": "npm",
+            "manifest": "apps/api/package-lock.json",
+            "action": "added",
+            "version": "3.24.0",
+            "source": "dependency-review"
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "baseComplete": false,
+        "deltaComplete": true,
+        "newSplits": [],
+        "resolvedSplits": [],
+        "unchangedSplits": []
+      }
+    },
+    {
+      "id": "incomplete-delta",
+      "description": "Incomplete Dependency Review delta reports inconclusive without split claims.",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "9999999999999999999999999999999999999999",
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "base": {
+        "complete": true,
+        "dependencies": [
+          {
+            "packageName": "zod",
+            "ecosystem": "npm",
+            "manifest": "apps/web/package-lock.json",
+            "version": "3.23.0",
+            "source": "syft"
+          }
+        ]
+      },
+      "delta": {
+        "complete": false,
+        "changes": []
+      },
+      "expected": {
+        "status": "inconclusive",
+        "baseComplete": true,
+        "deltaComplete": false,
+        "newSplits": [],
+        "resolvedSplits": [],
+        "unchangedSplits": []
+      }
+    }
+  ]
+}
