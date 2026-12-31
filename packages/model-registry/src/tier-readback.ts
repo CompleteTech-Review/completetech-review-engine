@@ -141,23 +141,29 @@ export async function validateTierReadback(
       version: reference.version,
     });
     if (stored === null) throw new TypeError('Invalid tier mapping readback');
+    const storedMembers = stored.members;
+    const memberCount = Array.isArray(storedMembers) ? storedMembers.length : 0;
     if (
       stored.id !== reference.id ||
       stored.version !== reference.version ||
       stored.tierKey !== reference.tier ||
       stored.poolId !== reference.poolId ||
       stored.poolVersion !== reference.poolVersion ||
-      !Array.isArray(stored.members) ||
-      stored.members.length < 1 ||
-      stored.members.length > 128
+      !Array.isArray(storedMembers) ||
+      memberCount < 1 ||
+      memberCount > 128
     )
       fail();
 
     const seenMembers = new Set<string>();
     const members: TierReadbackMember[] = [];
-    for (const member of stored.members) {
-      if (!member || !validText(member.modelId, 200) || !validVersion(member.modelVersion)) fail();
-      const exactKey = tierInventoryKey(member.modelId, member.modelVersion);
+    for (let index = 0; index < memberCount; index += 1) {
+      const member = storedMembers[index];
+      if (!member) fail();
+      const modelId = member.modelId;
+      const modelVersion = member.modelVersion;
+      if (!validText(modelId, 200) || !validVersion(modelVersion)) fail();
+      const exactKey = tierInventoryKey(modelId, modelVersion);
       if (seenMembers.has(exactKey)) fail();
       seenMembers.add(exactKey);
       const trusted = inventory.get(exactKey);
@@ -169,8 +175,8 @@ export async function validateTierReadback(
       )
         fail();
       members.push({
-        modelId: member.modelId,
-        modelVersion: member.modelVersion,
+        modelId,
+        modelVersion,
         modelIdentity: trusted.modelIdentity,
         providerFingerprint: trusted.providerFingerprint,
       });
