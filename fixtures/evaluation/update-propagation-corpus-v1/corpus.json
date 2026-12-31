@@ -1,0 +1,434 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "crossed-composite-cascade",
+      "kind": "defect",
+      "before": {
+        "complete": true,
+        "foreignKeys": []
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "public",
+            "table": "mid",
+            "constraint": "fk_mid_root",
+            "columns": ["b_id", "a_id"],
+            "referencedSchema": "public",
+            "referencedTable": "root",
+            "referencedColumns": ["first_id", "second_id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "public",
+            "table": "leaf",
+            "constraint": "fk_leaf_mid",
+            "columns": ["x_id", "y_id"],
+            "referencedSchema": "public",
+            "referencedTable": "mid",
+            "referencedColumns": ["a_id", "b_id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/201_crossed_composite.sql", "line": 12 }],
+      "expected": [
+        {
+          "code": "new-update-cascade-path",
+          "source": { "schema": "public", "table": "root", "column": "first_id" },
+          "target": { "schema": "public", "table": "leaf", "column": "y_id" },
+          "minHops": 2
+        },
+        {
+          "code": "new-update-cascade-path",
+          "source": { "schema": "public", "table": "root", "column": "second_id" },
+          "target": { "schema": "public", "table": "leaf", "column": "x_id" },
+          "minHops": 2
+        }
+      ]
+    },
+    {
+      "id": "diamond-update-paths",
+      "kind": "defect",
+      "before": {
+        "complete": true,
+        "foreignKeys": []
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "billing",
+            "table": "branch_b",
+            "constraint": "fk_branch_b_account",
+            "columns": ["src_id"],
+            "referencedSchema": "billing",
+            "referencedTable": "accounts",
+            "referencedColumns": ["id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "billing",
+            "table": "relay",
+            "constraint": "fk_relay_branch_b",
+            "columns": ["b_id"],
+            "referencedSchema": "billing",
+            "referencedTable": "branch_b",
+            "referencedColumns": ["src_id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "billing",
+            "table": "ledger",
+            "constraint": "fk_ledger_relay",
+            "columns": ["account_id"],
+            "referencedSchema": "billing",
+            "referencedTable": "relay",
+            "referencedColumns": ["b_id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "billing",
+            "table": "branch_c",
+            "constraint": "fk_branch_c_account",
+            "columns": ["src_id"],
+            "referencedSchema": "billing",
+            "referencedTable": "accounts",
+            "referencedColumns": ["id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "billing",
+            "table": "ledger",
+            "constraint": "fk_ledger_branch_c",
+            "columns": ["account_id"],
+            "referencedSchema": "billing",
+            "referencedTable": "branch_c",
+            "referencedColumns": ["src_id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "billing",
+            "table": "branch_a",
+            "constraint": "fk_branch_a_account",
+            "columns": ["src_id"],
+            "referencedSchema": "billing",
+            "referencedTable": "accounts",
+            "referencedColumns": ["id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "billing",
+            "table": "ledger",
+            "constraint": "fk_ledger_branch_a",
+            "columns": ["account_id"],
+            "referencedSchema": "billing",
+            "referencedTable": "branch_a",
+            "referencedColumns": ["src_id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/202_diamond_paths.sql", "line": 18 }],
+      "expected": [
+        {
+          "code": "new-update-cascade-path",
+          "source": { "schema": "billing", "table": "accounts", "column": "id" },
+          "target": { "schema": "billing", "table": "ledger", "column": "account_id" },
+          "minHops": 2
+        },
+        {
+          "code": "new-update-cascade-path",
+          "source": { "schema": "billing", "table": "accounts", "column": "id" },
+          "target": { "schema": "billing", "table": "relay", "column": "b_id" },
+          "minHops": 2
+        },
+        {
+          "code": "new-update-cascade-path",
+          "source": { "schema": "billing", "table": "branch_b", "column": "src_id" },
+          "target": { "schema": "billing", "table": "ledger", "column": "account_id" },
+          "minHops": 2
+        }
+      ]
+    },
+    {
+      "id": "cyclic-update-cascade",
+      "kind": "defect",
+      "before": {
+        "complete": true,
+        "foreignKeys": []
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "graph",
+            "table": "node_b",
+            "constraint": "fk_node_b_a",
+            "columns": ["ref_id"],
+            "referencedSchema": "graph",
+            "referencedTable": "node_a",
+            "referencedColumns": ["id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "graph",
+            "table": "node_c",
+            "constraint": "fk_node_c_b",
+            "columns": ["ref_id"],
+            "referencedSchema": "graph",
+            "referencedTable": "node_b",
+            "referencedColumns": ["ref_id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "graph",
+            "table": "node_a",
+            "constraint": "fk_node_a_c",
+            "columns": ["id"],
+            "referencedSchema": "graph",
+            "referencedTable": "node_c",
+            "referencedColumns": ["ref_id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/203_cyclic_cascade.sql", "line": 9 }],
+      "expected": [
+        {
+          "code": "new-update-cascade-path",
+          "source": { "schema": "graph", "table": "node_a", "column": "id" },
+          "target": { "schema": "graph", "table": "node_c", "column": "ref_id" },
+          "minHops": 2
+        },
+        {
+          "code": "new-update-cascade-path",
+          "source": { "schema": "graph", "table": "node_b", "column": "ref_id" },
+          "target": { "schema": "graph", "table": "node_a", "column": "id" },
+          "minHops": 2
+        },
+        {
+          "code": "new-update-cascade-path",
+          "source": { "schema": "graph", "table": "node_c", "column": "ref_id" },
+          "target": { "schema": "graph", "table": "node_b", "column": "ref_id" },
+          "minHops": 2
+        }
+      ]
+    },
+    {
+      "id": "table-level-unrelated-columns",
+      "kind": "clean",
+      "before": {
+        "complete": true,
+        "foreignKeys": []
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "shop",
+            "table": "orders",
+            "constraint": "fk_orders_user",
+            "columns": ["user_id"],
+            "referencedSchema": "shop",
+            "referencedTable": "users",
+            "referencedColumns": ["id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "shop",
+            "table": "invoices",
+            "constraint": "fk_invoices_order_code",
+            "columns": ["order_code"],
+            "referencedSchema": "shop",
+            "referencedTable": "orders",
+            "referencedColumns": ["code"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/204_unrelated_columns.sql", "line": 6 }],
+      "expected": []
+    },
+    {
+      "id": "redundant-path-already-reachable",
+      "kind": "clean",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "core",
+            "table": "old_mid",
+            "constraint": "fk_old_mid_root",
+            "columns": ["root_id"],
+            "referencedSchema": "core",
+            "referencedTable": "roots",
+            "referencedColumns": ["id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "core",
+            "table": "leaves",
+            "constraint": "fk_leaves_old_mid",
+            "columns": ["root_id"],
+            "referencedSchema": "core",
+            "referencedTable": "old_mid",
+            "referencedColumns": ["root_id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "core",
+            "table": "old_mid",
+            "constraint": "fk_old_mid_root",
+            "columns": ["root_id"],
+            "referencedSchema": "core",
+            "referencedTable": "roots",
+            "referencedColumns": ["id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "core",
+            "table": "leaves",
+            "constraint": "fk_leaves_old_mid",
+            "columns": ["root_id"],
+            "referencedSchema": "core",
+            "referencedTable": "old_mid",
+            "referencedColumns": ["root_id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "core",
+            "table": "new_mid",
+            "constraint": "fk_new_mid_root",
+            "columns": ["root_id"],
+            "referencedSchema": "core",
+            "referencedTable": "roots",
+            "referencedColumns": ["id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "core",
+            "table": "leaves",
+            "constraint": "fk_leaves_new_mid",
+            "columns": ["root_id"],
+            "referencedSchema": "core",
+            "referencedTable": "new_mid",
+            "referencedColumns": ["root_id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/205_redundant_path.sql", "line": 22 }],
+      "expected": []
+    },
+    {
+      "id": "repaired-cascade-chain",
+      "kind": "clean",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "constraint": "fk_orders_user",
+            "columns": ["user_id"],
+            "referencedSchema": "sales",
+            "referencedTable": "users",
+            "referencedColumns": ["id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "sales",
+            "table": "items",
+            "constraint": "fk_items_order",
+            "columns": ["order_id"],
+            "referencedSchema": "sales",
+            "referencedTable": "orders",
+            "referencedColumns": ["user_id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "sales",
+            "table": "refunds",
+            "constraint": "fk_refunds_item",
+            "columns": ["item_id"],
+            "referencedSchema": "sales",
+            "referencedTable": "items",
+            "referencedColumns": ["order_id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "constraint": "fk_orders_user",
+            "columns": ["user_id"],
+            "referencedSchema": "sales",
+            "referencedTable": "users",
+            "referencedColumns": ["id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          },
+          {
+            "schema": "sales",
+            "table": "items",
+            "constraint": "fk_items_order",
+            "columns": ["order_id"],
+            "referencedSchema": "sales",
+            "referencedTable": "orders",
+            "referencedColumns": ["user_id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "RESTRICT"
+          },
+          {
+            "schema": "sales",
+            "table": "refunds",
+            "constraint": "fk_refunds_item",
+            "columns": ["item_id"],
+            "referencedSchema": "sales",
+            "referencedTable": "items",
+            "referencedColumns": ["order_id"],
+            "onDelete": "NO ACTION",
+            "onUpdate": "CASCADE"
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/206_repair_chain.sql", "line": 14 }],
+      "expected": []
+    }
+  ]
+}
