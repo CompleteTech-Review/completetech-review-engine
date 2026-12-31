@@ -1,0 +1,288 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-requiredness-weakening",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "201": {
+                  "description": "OK",
+                  "headers": {
+                    "X-Request-Id": {
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "OK",
+                  "headers": {
+                    "X-Request-Id": {
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "400": {
+                  "description": "OK",
+                  "headers": {
+                    "X-Request-Id": {
+                      "required": true,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "201": {
+                  "description": "OK",
+                  "headers": {
+                    "x-request-id": {
+                      "required": false,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "202": {
+                  "description": "OK",
+                  "headers": {
+                    "X-Request-Id": {
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "400": {
+                  "description": "OK",
+                  "headers": {
+                    "X-Request-Id": {
+                      "required": false,
+                      "schema": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "weakened-required-response-header",
+          "path": "/orders",
+          "method": "post",
+          "status": "201",
+          "header": "x-request-id",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "weakened-required-response-header",
+          "path": "/orders",
+          "method": "post",
+          "status": "202",
+          "header": "x-request-id",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "corrected-seeded-head-restores-guarantee",
+      "head": "seeded-corrected",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "201": {
+                  "description": "OK",
+                  "headers": {
+                    "X-Request-Id": {
+                      "required": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "201": {
+                  "description": "OK",
+                  "headers": {
+                    "X-Request-Id": {
+                      "required": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "strengthened-guarantee-is-clean",
+      "head": "clean",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "headers": {
+                    "X-Trace": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "headers": {
+                    "X-Trace": {
+                      "required": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "case-only-spelling-preserves-requiredness",
+      "head": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "headers": {
+                    "X-Trace": {
+                      "required": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "headers": {
+                    "x-trace": {
+                      "required": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unsupported-header-reference-is-unresolved",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "headers": {
+                    "X-Trace": {
+                      "$ref": "#/components/headers/Trace"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "headers": {
+                    "X-Trace": {
+                      "required": false
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    }
+  ]
+}
