@@ -1,0 +1,186 @@
+{
+  "id": "license-observation-corpus-v1",
+  "revisions": {
+    "policyBundle": "synthetic-license-policy",
+    "policyBundleRevision": "r1",
+    "standard": "synthetic-license-standard",
+    "standardRevision": "r1"
+  },
+  "mappings": {
+    "version": "1.0.0",
+    "entries": [
+      {
+        "policyBundle": "synthetic-license-policy",
+        "policyBundleRevision": "r1",
+        "ruleId": "license.review",
+        "standard": "synthetic-license-standard",
+        "standardRevision": "r1",
+        "controlIds": ["LIC-1"]
+      }
+    ]
+  },
+  "provenance": {
+    "origin": "executed",
+    "tool": "synthetic-opa",
+    "version": "1.0.0",
+    "independentlyAttributed": true
+  },
+  "cases": [
+    {
+      "id": "partial-version-coverage",
+      "scanSnapshotIdentity": "synthetic-snapshot-partial",
+      "policySnapshotIdentity": "synthetic-snapshot-partial",
+      "scan": {
+        "reviewedPackages": [
+          { "name": "willow-io", "version": "1.0.0" },
+          { "name": "willow-io", "version": "2.0.0" },
+          { "name": "cedar-parser", "version": "3.1.0" }
+        ],
+        "scanRows": [
+          { "name": "willow-io", "version": "1.0.0", "detectedLicenseExpression": "MIT" },
+          { "name": "willow-io", "version": "2.0.0", "detectedLicenseExpression": "Apache-2.0" },
+          {
+            "name": "cedar-parser",
+            "version": "3.1.0",
+            "detectedLicenseExpression": "BSD-3-Clause"
+          }
+        ],
+        "knownLicenses": ["MIT", "Apache-2.0", "BSD-3-Clause"],
+        "knownExceptions": []
+      },
+      "outcomes": [
+        {
+          "packageName": "willow-io",
+          "packageVersion": "2.0.0",
+          "ruleId": "license.review",
+          "outcome": "matched"
+        },
+        {
+          "packageName": "willow-io",
+          "packageVersion": "2.0.0",
+          "ruleId": "license.review",
+          "outcome": "matched"
+        },
+        {
+          "packageName": "outside",
+          "packageVersion": "9.0.0",
+          "ruleId": "license.review",
+          "outcome": "unmatched"
+        }
+      ],
+      "expected": [
+        {
+          "packageName": "cedar-parser",
+          "packageVersion": "3.1.0",
+          "policyCoverage": "missing",
+          "observations": []
+        },
+        {
+          "packageName": "willow-io",
+          "packageVersion": "1.0.0",
+          "policyCoverage": "missing",
+          "observations": []
+        },
+        {
+          "packageName": "willow-io",
+          "packageVersion": "2.0.0",
+          "policyCoverage": "observed",
+          "observations": [
+            { "ruleId": "license.review", "outcome": "matched", "occurrenceCount": 2 }
+          ]
+        }
+      ],
+      "expectedSummary": {
+        "reviewedPackageCount": 3,
+        "packagesMissingPolicyObservations": 2,
+        "unmatchedPolicyOutcomeCount": 1,
+        "duplicatePolicyObservationCount": 1
+      },
+      "expectedUnmatched": [
+        {
+          "packageName": "outside",
+          "packageVersion": "9.0.0",
+          "ruleId": "license.review",
+          "outcome": "unmatched",
+          "occurrenceCount": 1
+        }
+      ]
+    },
+    {
+      "id": "fully-covered-repair",
+      "scanSnapshotIdentity": "synthetic-snapshot-repaired",
+      "policySnapshotIdentity": "synthetic-snapshot-repaired",
+      "scan": {
+        "reviewedPackages": [
+          { "name": "willow-io", "version": "1.0.0" },
+          { "name": "willow-io", "version": "2.0.0" },
+          { "name": "cedar-parser", "version": "3.1.0" }
+        ],
+        "scanRows": [
+          { "name": "willow-io", "version": "1.0.0", "detectedLicenseExpression": "MIT" },
+          { "name": "willow-io", "version": "2.0.0", "detectedLicenseExpression": "Apache-2.0" },
+          {
+            "name": "cedar-parser",
+            "version": "3.1.0",
+            "detectedLicenseExpression": "BSD-3-Clause"
+          }
+        ],
+        "knownLicenses": ["MIT", "Apache-2.0", "BSD-3-Clause"],
+        "knownExceptions": []
+      },
+      "outcomes": [
+        {
+          "packageName": "willow-io",
+          "packageVersion": "1.0.0",
+          "ruleId": "license.review",
+          "outcome": "matched"
+        },
+        {
+          "packageName": "willow-io",
+          "packageVersion": "2.0.0",
+          "ruleId": "license.review",
+          "outcome": "matched"
+        },
+        {
+          "packageName": "cedar-parser",
+          "packageVersion": "3.1.0",
+          "ruleId": "license.review",
+          "outcome": "matched"
+        }
+      ],
+      "expected": [
+        {
+          "packageName": "cedar-parser",
+          "packageVersion": "3.1.0",
+          "policyCoverage": "observed",
+          "observations": [
+            { "ruleId": "license.review", "outcome": "matched", "occurrenceCount": 1 }
+          ]
+        },
+        {
+          "packageName": "willow-io",
+          "packageVersion": "1.0.0",
+          "policyCoverage": "observed",
+          "observations": [
+            { "ruleId": "license.review", "outcome": "matched", "occurrenceCount": 1 }
+          ]
+        },
+        {
+          "packageName": "willow-io",
+          "packageVersion": "2.0.0",
+          "policyCoverage": "observed",
+          "observations": [
+            { "ruleId": "license.review", "outcome": "matched", "occurrenceCount": 1 }
+          ]
+        }
+      ],
+      "expectedSummary": {
+        "reviewedPackageCount": 3,
+        "packagesMissingPolicyObservations": 0,
+        "unmatchedPolicyOutcomeCount": 0,
+        "duplicatePolicyObservationCount": 0
+      },
+      "expectedUnmatched": []
+    }
+  ]
+}
