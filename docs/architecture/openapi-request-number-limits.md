@@ -22,7 +22,9 @@ are compared. Each may define an inclusive `minimum` or `maximum`, or an
 exclusive numeric `exclusiveMinimum` or `exclusiveMaximum`, but not both forms
 for the same direction. A minimum above the maximum, or equal exclusive bounds,
 is contradictory and inconclusive. Other property types and newly added
-properties are outside this comparison.
+properties are outside this comparison. Integer intervals are checked for an
+allowed integer when both bounds exist; see [empty integer domains](openapi-empty-integer-domain.md)
+for the safe arithmetic limits and inconclusive behavior.
 
 ## Comparison semantics
 

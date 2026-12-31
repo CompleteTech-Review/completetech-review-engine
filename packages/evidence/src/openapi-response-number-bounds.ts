@@ -35,6 +35,21 @@ type Diagnostic =
       evidenceLevel: 'static_tool';
     };
 
+function hasSupportedIntegerDomain(type: unknown, minimum?: Bound, maximum?: Bound): boolean {
+  if (type !== 'integer' || !minimum || !maximum) return true;
+  let first = Math.ceil(minimum.value);
+  let last = Math.floor(maximum.value);
+  const adjustsFirst = minimum.exclusive && first === minimum.value;
+  const adjustsLast = maximum.exclusive && last === maximum.value;
+  if (adjustsFirst) first++;
+  if (adjustsLast) last--;
+  return (
+    (!adjustsFirst || Number.isSafeInteger(first)) &&
+    (!adjustsLast || Number.isSafeInteger(last)) &&
+    first <= last
+  );
+}
+
 function compareStrings(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
@@ -139,6 +154,7 @@ function extractRange(value: unknown, openapi: string): Property {
       (minimum.value === maximum.value && (minimum.exclusive || maximum.exclusive)))
   )
     return null;
+  if (!hasSupportedIntegerDomain(value.type, minimum, maximum)) return null;
   return { ...(minimum ? { minimum } : {}), ...(maximum ? { maximum } : {}) };
 }
 
