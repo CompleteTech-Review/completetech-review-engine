@@ -56,7 +56,7 @@ function isValidPullRequestBinding(binding: {
   );
 }
 
-async function checkCurrentHead(
+export async function checkCurrentHead(
   readCurrentHead: TestpilotCurrentHeadReader,
   expected: TestpilotPullRequestBinding,
 ): Promise<TestpilotHeadWithheldReason | null> {
