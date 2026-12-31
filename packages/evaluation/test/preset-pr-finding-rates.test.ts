@@ -193,6 +193,9 @@ describe('preset PR finding rates report', () => {
       truePositives: 2,
       falsePositives: 3,
       falseNegatives: 4,
+      blockingTruePositives: 2,
+      blockingFalsePositives: 3,
+      blockingPrecision: 0.4,
     });
   });
 
