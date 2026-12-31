@@ -1,0 +1,552 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "two-method-attributions",
+      "status": "determinate",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/alpha": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "token",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              ]
+            }
+          },
+          "/beta": {
+            "post": {
+              "parameters": [
+                {
+                  "name": "cursor",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/alpha": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "token",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": false
+                  }
+                }
+              ]
+            }
+          },
+          "/beta": {
+            "post": {
+              "parameters": [
+                {
+                  "name": "cursor",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": false
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "parameter-no-longer-nullable",
+          "path": "/alpha",
+          "method": "get",
+          "parameter": {
+            "name": "token",
+            "in": "query"
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "parameter-no-longer-nullable",
+          "path": "/beta",
+          "method": "post",
+          "parameter": {
+            "name": "cursor",
+            "in": "query"
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "path-inheritance-and-operation-override",
+      "status": "determinate",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/records/{id}": {
+            "parameters": [
+              {
+                "name": "id",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            ],
+            "get": {
+              "parameters": [
+                {
+                  "name": "id",
+                  "in": "path",
+                  "required": true,
+                  "schema": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              ]
+            },
+            "delete": {
+              "parameters": []
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/records/{id}": {
+            "parameters": [
+              {
+                "name": "id",
+                "in": "path",
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "nullable": false
+                }
+              }
+            ],
+            "get": {
+              "parameters": [
+                {
+                  "name": "id",
+                  "in": "path",
+                  "required": true,
+                  "schema": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              ]
+            },
+            "delete": {
+              "parameters": []
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "parameter-no-longer-nullable",
+          "path": "/records/{id}",
+          "method": "delete",
+          "parameter": {
+            "name": "id",
+            "in": "path"
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "same-name-query-and-header",
+      "status": "determinate",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/search": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "key",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                {
+                  "name": "key",
+                  "in": "header",
+                  "schema": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/search": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "key",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": false
+                  }
+                },
+                {
+                  "name": "key",
+                  "in": "header",
+                  "schema": {
+                    "type": "string",
+                    "nullable": false
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "parameter-no-longer-nullable",
+          "path": "/search",
+          "method": "get",
+          "parameter": {
+            "name": "key",
+            "in": "header"
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "parameter-no-longer-nullable",
+          "path": "/search",
+          "method": "get",
+          "parameter": {
+            "name": "key",
+            "in": "query"
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "false-omission-and-optionality-controls",
+      "status": "determinate",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/controls": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "explicit",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": false
+                  }
+                },
+                {
+                  "name": "omitted",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                {
+                  "name": "optional",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                {
+                  "name": "nullability-only",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                {
+                  "name": "optionality-only",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/controls": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "explicit",
+                  "in": "query",
+                  "schema": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "name": "omitted",
+                  "in": "query",
+                  "required": true,
+                  "schema": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "name": "optional",
+                  "in": "query",
+                  "required": true,
+                  "schema": {
+                    "type": "string",
+                    "nullable": false
+                  }
+                },
+                {
+                  "name": "added",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": false
+                  }
+                },
+                {
+                  "name": "nullability-only",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": false
+                  }
+                },
+                {
+                  "name": "optionality-only",
+                  "in": "query",
+                  "required": true,
+                  "schema": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "parameter-no-longer-nullable",
+          "path": "/controls",
+          "method": "get",
+          "parameter": {
+            "name": "omitted",
+            "in": "query"
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "parameter-no-longer-nullable",
+          "path": "/controls",
+          "method": "get",
+          "parameter": {
+            "name": "nullability-only",
+            "in": "query"
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "parameter-no-longer-nullable",
+          "path": "/controls",
+          "method": "get",
+          "parameter": {
+            "name": "optional",
+            "in": "query"
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "clean-head",
+      "status": "determinate",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/health": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "status",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": false
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/health": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "status",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": false
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unsupported-schema-reference",
+      "status": "unavailable",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/lookup": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "key",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/lookup": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "key",
+                  "in": "query",
+                  "schema": {
+                    "$ref": "#/components/schemas/Key"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-duplicate-parameters",
+      "status": "unavailable",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/lookup": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "key",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                {
+                  "name": "key",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/lookup": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "key",
+                  "in": "query",
+                  "schema": {
+                    "type": "string",
+                    "nullable": false
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    }
+  ]
+}
