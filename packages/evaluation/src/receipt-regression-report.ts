@@ -58,8 +58,47 @@ function validatePolicy(policy: RegressionPolicy): RegressionPolicy {
 
 const SHA256 = /^[0-9a-f]{64}$/;
 
+type CaseResult = EvaluationReceipt['results'][number];
+
 function isDigest(value: unknown): value is string {
   return typeof value === 'string' && SHA256.test(value);
+}
+
+/**
+ * Checks whether baseline and candidate receipts refer to distinct runs over
+ * the exact same case IDs, digests, expected finding counts, and clean flags.
+ * Indexes candidate results by case ID once so matching runs in O(n) time.
+ */
+export function hasCaseParity(
+  baseline: Pick<EvaluationReceipt, 'runId' | 'results'>,
+  candidate: Pick<EvaluationReceipt, 'runId' | 'results'>,
+): boolean {
+  if (baseline.runId === candidate.runId || baseline.results.length !== candidate.results.length) {
+    return false;
+  }
+  const candidateByCaseId = new Map<string, CaseResult>();
+  for (const candidateCase of candidate.results) {
+    if (candidateByCaseId.has(candidateCase.caseId)) {
+      return false;
+    }
+    candidateByCaseId.set(candidateCase.caseId, candidateCase);
+  }
+  for (const baselineCase of baseline.results) {
+    const candidateCase = candidateByCaseId.get(baselineCase.caseId);
+    if (
+      candidateCase === undefined ||
+      !isDigest(baselineCase.caseDigest) ||
+      !isDigest(baselineCase.headDigest) ||
+      candidateCase.caseDigest !== baselineCase.caseDigest ||
+      candidateCase.headDigest !== baselineCase.headDigest ||
+      candidateCase.expectedFindings !== baselineCase.expectedFindings ||
+      candidateCase.clean !== baselineCase.clean
+    ) {
+      return false;
+    }
+    candidateByCaseId.delete(baselineCase.caseId);
+  }
+  return candidateByCaseId.size === 0;
 }
 
 /** Offline per-identity comparison of trusted recorded receipts; no inference is run. */
@@ -96,24 +135,7 @@ export function receiptRegressionReport(
       const baseline: EvaluationReceipt | undefined = item.baseline?.receipt;
       const candidate: EvaluationReceipt | undefined = item.candidate?.receipt;
       const caseParity =
-        baseline !== undefined &&
-        candidate !== undefined &&
-        baseline.runId !== candidate.runId &&
-        baseline.results.length === candidate.results.length &&
-        baseline.results.every((baselineCase) => {
-          const candidateCase = candidate.results.find(
-            (entry) => entry.caseId === baselineCase.caseId,
-          );
-          return (
-            candidateCase !== undefined &&
-            isDigest(baselineCase.caseDigest) &&
-            isDigest(baselineCase.headDigest) &&
-            candidateCase.caseDigest === baselineCase.caseDigest &&
-            candidateCase.headDigest === baselineCase.headDigest &&
-            candidateCase.expectedFindings === baselineCase.expectedFindings &&
-            candidateCase.clean === baselineCase.clean
-          );
-        });
+        baseline !== undefined && candidate !== undefined && hasCaseParity(baseline, candidate);
       const comparison =
         baseline && candidate && caseParity
           ? comparePrecision(candidate, baseline, applied)
