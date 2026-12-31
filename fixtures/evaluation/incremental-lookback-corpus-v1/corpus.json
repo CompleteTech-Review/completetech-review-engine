@@ -1,0 +1,346 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "incremental-lookback-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Fictional caller-decoded retained dbt model manifests. Labels describe configuration shortfalls and comparability only; they make no claim about execution or records.",
+  "cases": [
+    {
+      "id": "newly-insufficient-window",
+      "scoreable": true,
+      "base": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.orders",
+            "materialization": "incremental",
+            "event_time_column": "occurred_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 10, "unit": "day" },
+            "late_arrival_requirement": { "count": 7, "unit": "day" }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.orders",
+            "materialization": "incremental",
+            "event_time_column": "occurred_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 5, "unit": "day" },
+            "late_arrival_requirement": { "count": 7, "unit": "day" }
+          }
+        ]
+      },
+      "expectedFindings": [
+        {
+          "code": "late-arrival-window-shortfall",
+          "model_id": "model.shop.orders",
+          "event_time_column": "occurred_at",
+          "required_minutes": 10080,
+          "configured_minutes": 7200,
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedDiagnostics": []
+    },
+    {
+      "id": "exact-equality-after-unit-conversion",
+      "scoreable": true,
+      "base": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.events",
+            "materialization": "incremental",
+            "event_time_column": "event_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 1, "unit": "week" },
+            "late_arrival_requirement": { "count": 168, "unit": "hour" }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.events",
+            "materialization": "incremental",
+            "event_time_column": "event_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 168, "unit": "hour" },
+            "late_arrival_requirement": { "count": 7, "unit": "day" }
+          }
+        ]
+      },
+      "expectedFindings": [],
+      "expectedDiagnostics": []
+    },
+    {
+      "id": "changed-late-arrival-requirement",
+      "scoreable": false,
+      "base": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.payments",
+            "materialization": "incremental",
+            "event_time_column": "paid_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 10, "unit": "day" },
+            "late_arrival_requirement": { "count": 7, "unit": "day" }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.payments",
+            "materialization": "incremental",
+            "event_time_column": "paid_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 5, "unit": "day" },
+            "late_arrival_requirement": { "count": 8, "unit": "day" }
+          }
+        ]
+      },
+      "expectedFindings": [],
+      "expectedDiagnostics": [
+        {
+          "code": "incomparable-time-basis",
+          "model_id": "model.shop.payments",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "pre-existing-insufficiency",
+      "scoreable": true,
+      "base": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.backfill",
+            "materialization": "incremental",
+            "event_time_column": "created_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 3, "unit": "day" },
+            "late_arrival_requirement": { "count": 7, "unit": "day" }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.backfill",
+            "materialization": "incremental",
+            "event_time_column": "created_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 2, "unit": "day" },
+            "late_arrival_requirement": { "count": 7, "unit": "day" }
+          }
+        ]
+      },
+      "expectedFindings": [],
+      "expectedDiagnostics": []
+    },
+    {
+      "id": "changed-event-time-column",
+      "scoreable": false,
+      "base": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.sessions",
+            "materialization": "incremental",
+            "event_time_column": "started_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 10, "unit": "day" },
+            "late_arrival_requirement": { "count": 7, "unit": "day" }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.sessions",
+            "materialization": "incremental",
+            "event_time_column": "ingested_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 2, "unit": "day" },
+            "late_arrival_requirement": { "count": 7, "unit": "day" }
+          }
+        ]
+      },
+      "expectedFindings": [],
+      "expectedDiagnostics": [
+        {
+          "code": "event-time-column-changed",
+          "model_id": "model.shop.sessions",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "switch-away-from-incremental",
+      "scoreable": false,
+      "base": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.dim_customer",
+            "materialization": "incremental",
+            "event_time_column": "updated_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 10, "unit": "day" },
+            "late_arrival_requirement": { "count": 7, "unit": "day" }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.dim_customer",
+            "materialization": "table",
+            "event_time_column": "updated_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 1, "unit": "day" },
+            "late_arrival_requirement": { "count": 7, "unit": "day" }
+          }
+        ]
+      },
+      "expectedFindings": [],
+      "expectedDiagnostics": [
+        {
+          "code": "non-incremental-model",
+          "model_id": "model.shop.dim_customer",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "unsupported-calendar-duration",
+      "scoreable": false,
+      "base": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.monthly",
+            "materialization": "incremental",
+            "event_time_column": "month_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 2, "unit": "month" },
+            "late_arrival_requirement": { "count": 1, "unit": "month" }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.monthly",
+            "materialization": "incremental",
+            "event_time_column": "month_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 1, "unit": "month" },
+            "late_arrival_requirement": { "count": 1, "unit": "month" }
+          }
+        ]
+      },
+      "expectedFindings": [],
+      "expectedDiagnostics": [
+        {
+          "code": "unresolved-window",
+          "model_id": "model.shop.monthly",
+          "reason": "incomparable-duration",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "missing-requirement",
+      "scoreable": false,
+      "base": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.audit",
+            "materialization": "incremental",
+            "event_time_column": "recorded_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 10, "unit": "day" }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.audit",
+            "materialization": "incremental",
+            "event_time_column": "recorded_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 2, "unit": "day" }
+          }
+        ]
+      },
+      "expectedFindings": [],
+      "expectedDiagnostics": [
+        {
+          "code": "unresolved-window",
+          "model_id": "model.shop.audit",
+          "reason": "missing-requirement",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-inventory",
+      "scoreable": false,
+      "base": {
+        "complete": false,
+        "models": [
+          {
+            "unique_id": "model.shop.incomplete",
+            "materialization": "incremental",
+            "event_time_column": "changed_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 10, "unit": "day" },
+            "late_arrival_requirement": { "count": 7, "unit": "day" }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "models": [
+          {
+            "unique_id": "model.shop.incomplete",
+            "materialization": "incremental",
+            "event_time_column": "changed_at",
+            "time_basis": "elapsed",
+            "lookback": { "count": 2, "unit": "day" },
+            "late_arrival_requirement": { "count": 7, "unit": "day" }
+          }
+        ]
+      },
+      "expectedFindings": [
+        {
+          "code": "late-arrival-window-shortfall",
+          "model_id": "model.shop.incomplete",
+          "event_time_column": "changed_at",
+          "required_minutes": 10080,
+          "configured_minutes": 2880,
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedDiagnostics": [
+        { "code": "incomplete-inventory", "side": "base", "evidenceLevel": "model_inferred" }
+      ]
+    }
+  ]
+}
