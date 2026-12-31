@@ -1,0 +1,534 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "removed-composite-relationship",
+      "description": "A composite foreign key on sales.orders referencing crm.customers is removed while an unrelated foreign key survives.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "orders_customer_fk",
+            "source": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "target": {
+              "schema": "crm",
+              "table": "customers"
+            },
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "targetColumns": ["tenant_id", "id"]
+          },
+          {
+            "name": "orders_currency_fk",
+            "source": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "target": {
+              "schema": "ref",
+              "table": "currencies"
+            },
+            "sourceColumns": ["currency_code"],
+            "targetColumns": ["code"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "orders_currency_fk",
+            "source": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "target": {
+              "schema": "ref",
+              "table": "currencies"
+            },
+            "sourceColumns": ["currency_code"],
+            "targetColumns": ["code"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/041_drop_orders_customer_fk.sql",
+          "line": 24
+        },
+        {
+          "path": "migrations/041_drop_orders_customer_fk.sql",
+          "line": 9
+        }
+      ],
+      "labels": {
+        "conclusive": true,
+        "removals": [
+          {
+            "source": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "target": {
+              "schema": "crm",
+              "table": "customers"
+            },
+            "pairs": [
+              {
+                "source": "customer_id",
+                "target": "id"
+              },
+              {
+                "source": "tenant_id",
+                "target": "tenant_id"
+              }
+            ]
+          }
+        ],
+        "sourceAttribution": [
+          {
+            "path": "migrations/041_drop_orders_customer_fk.sql",
+            "line": 9
+          },
+          {
+            "path": "migrations/041_drop_orders_customer_fk.sql",
+            "line": 24
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      }
+    },
+    {
+      "id": "surviving-same-name-other-schema",
+      "description": "Identically named foreign keys exist in sales and archive schemas; only sales.orders loses its relationship while archive.orders survives.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "orders_customer_fk",
+            "source": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "target": {
+              "schema": "crm",
+              "table": "customers"
+            },
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "targetColumns": ["tenant_id", "id"]
+          },
+          {
+            "name": "orders_customer_fk",
+            "source": {
+              "schema": "archive",
+              "table": "orders"
+            },
+            "target": {
+              "schema": "archive",
+              "table": "customers"
+            },
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "targetColumns": ["tenant_id", "id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "orders_customer_fk",
+            "source": {
+              "schema": "archive",
+              "table": "orders"
+            },
+            "target": {
+              "schema": "archive",
+              "table": "customers"
+            },
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "targetColumns": ["tenant_id", "id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/042_sales_schema_cleanup.sql",
+          "line": 17
+        }
+      ],
+      "labels": {
+        "conclusive": true,
+        "removals": [
+          {
+            "source": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "target": {
+              "schema": "crm",
+              "table": "customers"
+            },
+            "pairs": [
+              {
+                "source": "tenant_id",
+                "target": "tenant_id"
+              },
+              {
+                "source": "customer_id",
+                "target": "id"
+              }
+            ]
+          }
+        ],
+        "sourceAttribution": [
+          {
+            "path": "migrations/042_sales_schema_cleanup.sql",
+            "line": 17
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      }
+    },
+    {
+      "id": "swapped-column-pairing",
+      "description": "The same source and target column names remain, but their pairing is swapped, removing the original composite relationship.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "allocations_ledger_fk",
+            "source": {
+              "schema": "billing",
+              "table": "allocations"
+            },
+            "target": {
+              "schema": "billing",
+              "table": "ledgers"
+            },
+            "sourceColumns": ["tenant_id", "account_id"],
+            "targetColumns": ["tenant_id", "id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "allocations_ledger_fk",
+            "source": {
+              "schema": "billing",
+              "table": "allocations"
+            },
+            "target": {
+              "schema": "billing",
+              "table": "ledgers"
+            },
+            "sourceColumns": ["tenant_id", "account_id"],
+            "targetColumns": ["id", "tenant_id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/043_allocations_fk_swap.sql",
+          "line": 31
+        }
+      ],
+      "labels": {
+        "conclusive": true,
+        "removals": [
+          {
+            "source": {
+              "schema": "billing",
+              "table": "allocations"
+            },
+            "target": {
+              "schema": "billing",
+              "table": "ledgers"
+            },
+            "pairs": [
+              {
+                "source": "account_id",
+                "target": "id"
+              },
+              {
+                "source": "tenant_id",
+                "target": "tenant_id"
+              }
+            ]
+          }
+        ],
+        "sourceAttribution": [
+          {
+            "path": "migrations/043_allocations_fk_swap.sql",
+            "line": 31
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      }
+    },
+    {
+      "id": "reordered-declarations",
+      "description": "Both foreign key entries and the paired columns of a composite foreign key are reordered consistently with no removal.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "memberships_member_fk",
+            "source": {
+              "schema": "app",
+              "table": "memberships"
+            },
+            "target": {
+              "schema": "app",
+              "table": "members"
+            },
+            "sourceColumns": ["tenant_id", "member_id"],
+            "targetColumns": ["tenant_id", "id"]
+          },
+          {
+            "name": "memberships_role_fk",
+            "source": {
+              "schema": "app",
+              "table": "memberships"
+            },
+            "target": {
+              "schema": "app",
+              "table": "roles"
+            },
+            "sourceColumns": ["role_code"],
+            "targetColumns": ["code"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "memberships_role_fk",
+            "source": {
+              "schema": "app",
+              "table": "memberships"
+            },
+            "target": {
+              "schema": "app",
+              "table": "roles"
+            },
+            "sourceColumns": ["role_code"],
+            "targetColumns": ["code"]
+          },
+          {
+            "name": "memberships_member_fk",
+            "source": {
+              "schema": "app",
+              "table": "memberships"
+            },
+            "target": {
+              "schema": "app",
+              "table": "members"
+            },
+            "sourceColumns": ["member_id", "tenant_id"],
+            "targetColumns": ["id", "tenant_id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/044_reorder_memberships_fks.sql",
+          "line": 12
+        }
+      ],
+      "labels": {
+        "conclusive": true,
+        "removals": [],
+        "sourceAttribution": [
+          {
+            "path": "migrations/044_reorder_memberships_fks.sql",
+            "line": 12
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      }
+    },
+    {
+      "id": "changed-constraint-name",
+      "description": "Only the constraint name changes while schema-qualified tables and paired columns remain identical.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "orders_customer_fk",
+            "source": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "target": {
+              "schema": "crm",
+              "table": "customers"
+            },
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "targetColumns": ["tenant_id", "id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "fk_orders_customer_v2",
+            "source": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "target": {
+              "schema": "crm",
+              "table": "customers"
+            },
+            "sourceColumns": ["tenant_id", "customer_id"],
+            "targetColumns": ["tenant_id", "id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/045_rename_orders_customer_fk.sql",
+          "line": 6
+        }
+      ],
+      "labels": {
+        "conclusive": true,
+        "removals": [],
+        "sourceAttribution": [
+          {
+            "path": "migrations/045_rename_orders_customer_fk.sql",
+            "line": 6
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      }
+    },
+    {
+      "id": "corrected-final-snapshot",
+      "description": "The final corrected snapshot restores the relationship under a new constraint name and reordered column pairs, leaving no removal.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "invoices_account_fk",
+            "source": {
+              "schema": "billing",
+              "table": "invoices"
+            },
+            "target": {
+              "schema": "billing",
+              "table": "accounts"
+            },
+            "sourceColumns": ["tenant_id", "account_id"],
+            "targetColumns": ["tenant_id", "id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "fk_invoices_account_restored",
+            "source": {
+              "schema": "billing",
+              "table": "invoices"
+            },
+            "target": {
+              "schema": "billing",
+              "table": "accounts"
+            },
+            "sourceColumns": ["account_id", "tenant_id"],
+            "targetColumns": ["id", "tenant_id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/046_correct_invoices_snapshot.sql",
+          "line": 42
+        }
+      ],
+      "labels": {
+        "conclusive": true,
+        "removals": [],
+        "sourceAttribution": [
+          {
+            "path": "migrations/046_correct_invoices_snapshot.sql",
+            "line": 42
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      }
+    },
+    {
+      "id": "incomplete-collection",
+      "description": "The after inventory is incomplete, so the apparently missing composite foreign key cannot be scored as clean or confirmed as removed.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "shipments_warehouse_fk",
+            "source": {
+              "schema": "logistics",
+              "table": "shipments"
+            },
+            "target": {
+              "schema": "logistics",
+              "table": "warehouses"
+            },
+            "sourceColumns": ["tenant_id", "warehouse_id"],
+            "targetColumns": ["tenant_id", "id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "foreignKeys": []
+      },
+      "sources": [
+        {
+          "path": "migrations/047_incomplete_shipments_scan.sql",
+          "line": 11
+        }
+      ],
+      "labels": {
+        "conclusive": false,
+        "removals": [],
+        "sourceAttribution": [
+          {
+            "path": "migrations/047_incomplete_shipments_scan.sql",
+            "line": 11
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      }
+    }
+  ]
+}
