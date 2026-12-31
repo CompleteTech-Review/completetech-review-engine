@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "classifications": [
+    {
+      "sourceId": "source.ember.raw.orders",
+      "classificationIds": ["restricted"],
+      "complete": true
+    },
+    { "sourceId": "source.frost.raw.orders", "classificationIds": ["internal"], "complete": true }
+  ],
+  "requirements": [
+    {
+      "modelId": "model.ember.rollup",
+      "sourceId": "source.ember.raw.orders",
+      "acceptableIntermediateNodeIds": ["model.ember.mask", "model.ember.alias"]
+    },
+    {
+      "modelId": "model.ember.rollup",
+      "sourceId": "source.frost.raw.orders",
+      "acceptableIntermediateNodeIds": ["model.frost.mask"]
+    },
+    {
+      "modelId": "model.frost.rollup",
+      "sourceId": "source.frost.raw.orders",
+      "acceptableIntermediateNodeIds": ["model.frost.mask"]
+    }
+  ],
+  "models": {
+    "model.ember.mask": ["source.ember.raw.orders"],
+    "model.ember.alias": ["source.ember.raw.orders"],
+    "model.ember.fork": ["model.ember.zones", "model.ember.archive", "model.ember.bins"],
+    "model.ember.zones": ["model.ember.intake"],
+    "model.ember.archive": ["model.ember.bins"],
+    "model.ember.bins": ["model.ember.intake"],
+    "model.ember.intake": ["source.ember.raw.orders"],
+    "model.frost.mask": ["source.frost.raw.orders"],
+    "model.frost.rollup": ["model.frost.mask"]
+  },
+  "revisions": {
+    "covered": {
+      "model.ember.rollup": ["model.ember.mask", "model.frost.mask"]
+    },
+    "detour": {
+      "model.ember.rollup": ["model.ember.mask", "model.frost.mask", "model.ember.fork"]
+    },
+    "direct": {
+      "model.ember.rollup": ["model.ember.mask", "model.frost.mask", "source.frost.raw.orders"]
+    },
+    "shortened": {
+      "model.ember.rollup": [
+        "model.ember.mask",
+        "model.frost.mask",
+        "model.ember.fork",
+        "source.ember.raw.orders"
+      ]
+    },
+    "also-covered": {
+      "model.ember.rollup": ["model.ember.mask", "model.frost.mask", "model.ember.alias"]
+    },
+    "unresolved": {
+      "model.ember.rollup": [
+        "model.ember.mask",
+        "model.frost.mask",
+        "model.ember.fork",
+        "model.ember.missing"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "seeded",
+      "before": "covered",
+      "head": "detour",
+      "expected": [
+        {
+          "modelId": "model.ember.rollup",
+          "sourceId": "source.ember.raw.orders",
+          "nodeIds": [
+            "model.ember.rollup",
+            "model.ember.fork",
+            "model.ember.bins",
+            "model.ember.intake",
+            "source.ember.raw.orders"
+          ],
+          "acceptableIntermediateNodeIds": ["model.ember.alias", "model.ember.mask"],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "repaired",
+      "before": "detour",
+      "head": "covered",
+      "expected": []
+    },
+    {
+      "id": "other-source",
+      "before": "covered",
+      "head": "direct",
+      "expected": [
+        {
+          "modelId": "model.ember.rollup",
+          "sourceId": "source.frost.raw.orders",
+          "nodeIds": ["model.ember.rollup", "source.frost.raw.orders"],
+          "acceptableIntermediateNodeIds": ["model.frost.mask"],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "already-open",
+      "before": "detour",
+      "head": "shortened",
+      "expected": []
+    },
+    {
+      "id": "second-intermediate",
+      "before": "covered",
+      "head": "also-covered",
+      "expected": []
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "unresolved-head",
+      "before": "covered",
+      "head": "unresolved",
+      "diagnostics": [
+        {
+          "modelId": "model.ember.rollup",
+          "sourceId": "source.ember.raw.orders",
+          "code": "incomplete-lineage",
+          "side": "head"
+        },
+        {
+          "modelId": "model.ember.rollup",
+          "sourceId": "source.frost.raw.orders",
+          "code": "incomplete-lineage",
+          "side": "head"
+        }
+      ]
+    },
+    {
+      "id": "partial-classification",
+      "before": "covered",
+      "head": "detour",
+      "incompleteSource": "source.ember.raw.orders",
+      "diagnostics": [
+        {
+          "modelId": "model.ember.rollup",
+          "sourceId": "source.ember.raw.orders",
+          "code": "incomplete-classification"
+        }
+      ]
+    }
+  ]
+}
