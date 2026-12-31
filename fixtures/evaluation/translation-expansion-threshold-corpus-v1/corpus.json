@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "repeat-below-repeated-branch",
+      "budget": 4,
+      "keys": {
+        "root": { "locale": "en", "namespace": "cart", "keyPath": ["summary"] },
+        "row": { "locale": "en", "namespace": "cart", "keyPath": ["row"] },
+        "price": { "locale": "en", "namespace": "cart", "keyPath": ["price"] }
+      },
+      "requested": ["root"],
+      "baseEdges": [
+        ["root", "row"],
+        ["row", "price"],
+        ["root", "row"]
+      ],
+      "addedEdge": ["row", "price"],
+      "expected": [
+        {
+          "root": "root",
+          "outcome": "seeded",
+          "base": 4,
+          "head": 6,
+          "path": ["root", "row", "price"]
+        }
+      ]
+    },
+    {
+      "id": "extra-route-through-diamond",
+      "budget": 7,
+      "keys": {
+        "root": { "locale": "fr", "namespace": "search", "keyPath": ["results"] },
+        "left": { "locale": "fr", "namespace": "search", "keyPath": ["left"] },
+        "right": { "locale": "fr", "namespace": "search", "keyPath": ["right"] },
+        "shared": { "locale": "fr", "namespace": "search", "keyPath": ["count"] },
+        "unit": { "locale": "fr", "namespace": "common", "keyPath": ["unit"] }
+      },
+      "requested": ["root"],
+      "baseEdges": [
+        ["root", "left"],
+        ["left", "shared"],
+        ["root", "right"],
+        ["right", "shared"],
+        ["shared", "unit"]
+      ],
+      "addedEdge": ["left", "right"],
+      "expected": [
+        {
+          "root": "root",
+          "outcome": "seeded",
+          "base": 6,
+          "head": 9,
+          "path": ["root", "right", "shared", "unit"]
+        }
+      ]
+    },
+    {
+      "id": "same-title-across-namespaces",
+      "budget": 1,
+      "keys": {
+        "checkout": { "locale": "en", "namespace": "checkout", "keyPath": ["banner", "title"] },
+        "profile": { "locale": "en", "namespace": "profile", "keyPath": ["banner", "title"] },
+        "preview": { "locale": "en", "namespace": "preview", "keyPath": ["banner", "title"] },
+        "badge": { "locale": "en", "namespace": "common", "keyPath": ["badge"] }
+      },
+      "requested": ["profile", "preview", "checkout"],
+      "baseEdges": [
+        ["profile", "badge"],
+        ["checkout", "badge"],
+        ["preview", null]
+      ],
+      "addedEdge": ["checkout", "badge"],
+      "expected": [
+        {
+          "root": "checkout",
+          "outcome": "seeded",
+          "base": 1,
+          "head": 2,
+          "path": ["checkout", "badge"]
+        },
+        { "root": "profile", "outcome": "clean", "base": 1, "head": 1 },
+        {
+          "root": "preview",
+          "outcome": "uncertain",
+          "base": "dynamic-reference",
+          "head": "dynamic-reference"
+        }
+      ]
+    },
+    {
+      "id": "head-at-budget",
+      "budget": 4,
+      "keys": {
+        "root": { "locale": "en", "namespace": "cart", "keyPath": ["summary"] },
+        "row": { "locale": "en", "namespace": "cart", "keyPath": ["row"] },
+        "price": { "locale": "en", "namespace": "cart", "keyPath": ["price"] }
+      },
+      "requested": ["root", "row"],
+      "baseEdges": [
+        ["root", "row"],
+        ["row", "price"]
+      ],
+      "addedEdge": ["root", "row"],
+      "expected": [
+        { "root": "root", "outcome": "clean", "base": 2, "head": 4 },
+        { "root": "row", "outcome": "clean", "base": 1, "head": 1 }
+      ]
+    },
+    {
+      "id": "already-over-budget",
+      "budget": 2,
+      "keys": {
+        "root": { "locale": "en", "namespace": "cart", "keyPath": ["summary"] },
+        "row": { "locale": "en", "namespace": "cart", "keyPath": ["row"] },
+        "price": { "locale": "en", "namespace": "cart", "keyPath": ["price"] }
+      },
+      "requested": ["root"],
+      "baseEdges": [
+        ["root", "row"],
+        ["root", "row"],
+        ["row", "price"]
+      ],
+      "addedEdge": ["root", "row"],
+      "expected": [{ "root": "root", "outcome": "clean", "base": 4, "head": 6 }]
+    },
+    {
+      "id": "reachable-cycle",
+      "budget": 2,
+      "keys": {
+        "root": { "locale": "fr", "namespace": "help", "keyPath": ["intro"] },
+        "link": { "locale": "fr", "namespace": "help", "keyPath": ["link"] },
+        "text": { "locale": "fr", "namespace": "help", "keyPath": ["text"] }
+      },
+      "requested": ["root"],
+      "baseEdges": [
+        ["root", "link"],
+        ["link", "text"]
+      ],
+      "addedEdge": ["text", "link"],
+      "expected": [{ "root": "root", "outcome": "uncertain", "base": 2, "head": "cycle" }]
+    },
+    {
+      "id": "reachable-dynamic-edge",
+      "budget": 1,
+      "keys": {
+        "root": { "locale": "fr", "namespace": "help", "keyPath": ["intro"] },
+        "link": { "locale": "fr", "namespace": "help", "keyPath": ["link"] }
+      },
+      "requested": ["root"],
+      "baseEdges": [["root", "link"]],
+      "addedEdge": ["link", null],
+      "expected": [
+        { "root": "root", "outcome": "uncertain", "base": 1, "head": "dynamic-reference" }
+      ]
+    }
+  ]
+}
