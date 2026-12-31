@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-cardinality-boundaries",
+      "before": {
+        "type": "object",
+        "properties": {
+          "zero": { "type": "array", "items": { "type": "string" }, "maxItems": 0 },
+          "one": {
+            "type": "array",
+            "items": { "type": "number" },
+            "maxItems": 1,
+            "uniqueItems": false
+          },
+          "two": {
+            "type": "array",
+            "items": { "type": "integer" },
+            "maxItems": 2,
+            "uniqueItems": false
+          },
+          "unbounded": { "type": "array", "items": { "type": "boolean" } },
+          "unchangedLimit": {
+            "type": "array",
+            "items": { "type": "null" },
+            "minItems": 1,
+            "maxItems": 4
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "zero": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 0,
+            "uniqueItems": true
+          },
+          "one": {
+            "type": "array",
+            "items": { "type": "number" },
+            "maxItems": 1,
+            "uniqueItems": true
+          },
+          "two": {
+            "type": "array",
+            "items": { "type": "integer" },
+            "maxItems": 2,
+            "uniqueItems": true
+          },
+          "unbounded": { "type": "array", "items": { "type": "boolean" }, "uniqueItems": true },
+          "unchangedLimit": {
+            "type": "array",
+            "items": { "type": "null" },
+            "minItems": 1,
+            "maxItems": 4,
+            "uniqueItems": true
+          }
+        }
+      },
+      "expected": [
+        { "property": "two", "beforeState": "explicit-false" },
+        { "property": "unchangedLimit", "beforeState": "omitted" },
+        { "property": "unbounded", "beforeState": "omitted" }
+      ]
+    },
+    {
+      "id": "opposite-constraint-directions",
+      "before": {
+        "type": "object",
+        "properties": {
+          "tightened": { "type": "array", "items": { "type": "string" }, "maxItems": 3 },
+          "relaxed": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 5,
+            "uniqueItems": true
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "tightened": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "relaxed": { "type": "array", "items": { "type": "string" }, "maxItems": 5 }
+        }
+      },
+      "expected": [{ "property": "tightened", "beforeState": "omitted" }]
+    },
+    {
+      "id": "explicit-relaxation",
+      "before": {
+        "type": "object",
+        "properties": {
+          "false": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "false": { "type": "array", "items": { "type": "string" }, "uniqueItems": false }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unsupported-tuple",
+      "before": {
+        "type": "object",
+        "properties": { "values": { "type": "array", "items": { "type": "string" } } }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": [{ "type": "string" }, { "type": "number" }],
+            "uniqueItems": true
+          }
+        }
+      },
+      "expectedStatus": "inconclusive",
+      "expected": []
+    }
+  ]
+}
