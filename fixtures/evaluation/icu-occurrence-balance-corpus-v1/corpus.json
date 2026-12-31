@@ -1,0 +1,240 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "select-branch-balance",
+      "source": {
+        "id": "balance",
+        "location": { "file": "messages/en.json", "line": 4, "column": 3 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "mode",
+            "kind": "select",
+            "branches": [
+              { "selector": "short", "arguments": [{ "name": "item", "kind": "argument" }] },
+              { "selector": "long", "arguments": [{ "name": "item", "kind": "argument" }] }
+            ]
+          }
+        ]
+      },
+      "target": {
+        "id": "balance",
+        "location": { "file": "messages/fr.json", "line": 7, "column": 3 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "mode",
+            "kind": "select",
+            "branches": [
+              { "selector": "short", "arguments": [] },
+              {
+                "selector": "long",
+                "arguments": [
+                  { "name": "item", "kind": "argument" },
+                  { "name": "item", "kind": "argument" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "dropped-occurrence",
+          "messageId": "balance",
+          "targetLocation": { "file": "messages/fr.json", "line": 7, "column": 3 },
+          "argument": "item",
+          "kind": "argument",
+          "selectorPath": ["select:mode=short"],
+          "sourceCount": 1,
+          "targetCount": 0
+        },
+        {
+          "code": "repeated-occurrence",
+          "messageId": "balance",
+          "targetLocation": { "file": "messages/fr.json", "line": 7, "column": 3 },
+          "argument": "item",
+          "kind": "argument",
+          "selectorPath": ["select:mode=long"],
+          "sourceCount": 1,
+          "targetCount": 2
+        }
+      ]
+    },
+    {
+      "id": "reordered-siblings",
+      "source": {
+        "id": "siblings",
+        "location": { "file": "messages/en.json", "line": 2 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "mode",
+            "kind": "select",
+            "branches": [
+              { "selector": "alpha", "arguments": [{ "name": "value", "kind": "number" }] },
+              { "selector": "beta", "arguments": [{ "name": "value", "kind": "date" }] }
+            ]
+          }
+        ]
+      },
+      "target": {
+        "id": "siblings",
+        "location": { "file": "messages/de.json", "line": 2 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "mode",
+            "kind": "select",
+            "branches": [
+              { "selector": "beta", "arguments": [{ "name": "value", "kind": "date" }] },
+              { "selector": "alpha", "arguments": [{ "name": "value", "kind": "number" }] }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "unrelated-message-identities",
+      "source": {
+        "id": "first",
+        "location": { "file": "messages/en.json", "line": 10 },
+        "status": "parsed",
+        "arguments": [
+          { "name": "shared", "kind": "argument" },
+          { "name": "shared", "kind": "argument" }
+        ]
+      },
+      "target": {
+        "id": "first",
+        "location": { "file": "messages/it.json", "line": 10 },
+        "status": "parsed",
+        "arguments": [{ "name": "shared", "kind": "argument" }]
+      },
+      "expected": [
+        {
+          "code": "dropped-occurrence",
+          "messageId": "first",
+          "targetLocation": { "file": "messages/it.json", "line": 10 },
+          "argument": "shared",
+          "kind": "argument",
+          "sourceCount": 2,
+          "targetCount": 1
+        }
+      ]
+    },
+    {
+      "id": "unrelated-message-same-name",
+      "source": {
+        "id": "second",
+        "location": { "file": "messages/en.json", "line": 11 },
+        "status": "parsed",
+        "arguments": [{ "name": "shared", "kind": "argument" }]
+      },
+      "target": {
+        "id": "second",
+        "location": { "file": "messages/it.json", "line": 11 },
+        "status": "parsed",
+        "arguments": [
+          { "name": "shared", "kind": "argument" },
+          { "name": "shared", "kind": "argument" }
+        ]
+      },
+      "expected": [
+        {
+          "code": "repeated-occurrence",
+          "messageId": "second",
+          "targetLocation": { "file": "messages/it.json", "line": 11 },
+          "argument": "shared",
+          "kind": "argument",
+          "sourceCount": 1,
+          "targetCount": 2
+        }
+      ]
+    },
+    {
+      "id": "unsupported-source-parse",
+      "source": {
+        "id": "unsupported",
+        "location": { "file": "messages/en.json", "line": 20 },
+        "status": "unsupported"
+      },
+      "target": {
+        "id": "unsupported",
+        "location": { "file": "messages/fr.json", "line": 20 },
+        "status": "parsed",
+        "arguments": [{ "name": "amount", "kind": "number" }]
+      },
+      "expected": [
+        {
+          "code": "unsupported-syntax",
+          "messageId": "unsupported",
+          "targetLocation": { "file": "messages/fr.json", "line": 20 },
+          "reason": "unsupported-parse"
+        }
+      ]
+    },
+    {
+      "id": "unavailable-translation-parse",
+      "source": {
+        "id": "unavailable",
+        "location": { "file": "messages/en.json", "line": 21 },
+        "status": "parsed",
+        "arguments": [{ "name": "amount", "kind": "number" }]
+      },
+      "target": {
+        "id": "unavailable",
+        "location": { "file": "messages/fr.json", "line": 21 },
+        "status": "unavailable"
+      },
+      "expected": [
+        {
+          "code": "syntax-unavailable",
+          "messageId": "unavailable",
+          "targetLocation": { "file": "messages/fr.json", "line": 21 },
+          "reason": "parse-unavailable"
+        }
+      ]
+    },
+    {
+      "id": "locale-plural-branches-unpaired",
+      "source": {
+        "id": "plural",
+        "location": { "file": "messages/en.json", "line": 25 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "count",
+            "kind": "plural",
+            "branches": [
+              { "selector": "one", "arguments": [{ "name": "entry", "kind": "argument" }] }
+            ]
+          }
+        ]
+      },
+      "target": {
+        "id": "plural",
+        "location": { "file": "messages/ru.json", "line": 25 },
+        "status": "parsed",
+        "arguments": [
+          {
+            "name": "count",
+            "kind": "plural",
+            "branches": [
+              {
+                "selector": "few",
+                "arguments": [
+                  { "name": "entry", "kind": "argument" },
+                  { "name": "entry", "kind": "argument" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
