@@ -1,0 +1,214 @@
+{
+  "version": 1,
+  "provenance": {
+    "status": "executed",
+    "tool": "aria-fixture-checker",
+    "toolVersion": "1.0.0"
+  },
+  "inventoryVersion": "fictional-aria-values-1",
+  "inventory": {
+    "version": "fictional-aria-values-1",
+    "contracts": [
+      {
+        "attribute": "aria-haspopup",
+        "role": "button",
+        "kind": "token-list",
+        "allowedTokens": ["false", "true", "menu", "dialog"],
+        "rule": "aria/value-contract"
+      },
+      {
+        "attribute": "aria-haspopup",
+        "role": "link",
+        "kind": "token-list",
+        "allowedTokens": ["false", "true"],
+        "rule": "aria/value-contract"
+      },
+      {
+        "attribute": "aria-expanded",
+        "role": "button",
+        "kind": "token",
+        "allowedTokens": ["true", "false"],
+        "rule": "aria/value-contract"
+      }
+    ]
+  },
+  "mappings": {
+    "version": "fictional-aria-mappings-1",
+    "rules": [
+      {
+        "tool": "aria-fixture-checker",
+        "toolVersion": "1.0.0",
+        "rule": "aria/value-contract",
+        "findingType": "aria",
+        "wcag": ["4.1.2"]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "seeded-role-accepted-token-disallowed-on-link",
+      "observations": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "link",
+          "value": { "kind": "literal", "text": "menu" },
+          "location": { "path": "src/nav.tsx", "line": 8, "column": 12 }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "link",
+          "location": { "path": "src/nav.tsx", "line": 8, "column": 12 },
+          "status": "invalid",
+          "invalidTokens": ["menu"],
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "seeded-invalid-entry-in-token-list",
+      "observations": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "value": { "kind": "literal", "text": "menu window" },
+          "location": { "path": "src/dialog.tsx", "line": 21, "column": 5 }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "location": { "path": "src/dialog.tsx", "line": 21, "column": 5 },
+          "status": "invalid",
+          "invalidTokens": ["window"],
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "corrected-token-literal",
+      "observations": [
+        {
+          "attribute": "aria-expanded",
+          "role": "button",
+          "value": { "kind": "literal", "text": "true" },
+          "location": { "path": "src/toggle.tsx", "line": 13, "column": 19 }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-expanded",
+          "role": "button",
+          "location": { "path": "src/toggle.tsx", "line": 13, "column": 19 },
+          "status": "valid",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "valid-token-list",
+      "observations": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "value": { "kind": "literal", "text": "menu dialog" },
+          "location": { "path": "src/popup.tsx", "line": 34, "column": 7 }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "location": { "path": "src/popup.tsx", "line": 34, "column": 7 },
+          "status": "valid",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["4.1.2"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "dynamic-value",
+      "observations": [
+        {
+          "attribute": "aria-expanded",
+          "role": "button",
+          "value": { "kind": "dynamic" },
+          "location": { "path": "src/toggle.tsx", "line": 18, "column": 20 }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-expanded",
+          "role": "button",
+          "location": { "path": "src/toggle.tsx", "line": 18, "column": 20 },
+          "status": "inconclusive",
+          "reason": "dynamic_value",
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "unresolved-role",
+      "observations": [
+        {
+          "attribute": "aria-haspopup",
+          "role": null,
+          "value": { "kind": "literal", "text": "menu" },
+          "location": { "path": "src/ambiguous.tsx", "line": 9, "column": 4 }
+        }
+      ],
+      "expected": [
+        {
+          "attribute": "aria-haspopup",
+          "role": null,
+          "location": { "path": "src/ambiguous.tsx", "line": 9, "column": 4 },
+          "status": "inconclusive",
+          "reason": "unresolved_role",
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "unavailable-wcag-mapping",
+      "observations": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "value": { "kind": "literal", "text": "menu" },
+          "location": { "path": "src/unmapped.tsx", "line": 27, "column": 14 }
+        }
+      ],
+      "mappingRuleUnavailable": true,
+      "expected": [
+        {
+          "attribute": "aria-haspopup",
+          "role": "button",
+          "location": { "path": "src/unmapped.tsx", "line": 27, "column": 14 },
+          "status": "inconclusive",
+          "reason": "missing_wcag_mapping",
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    }
+  ]
+}
