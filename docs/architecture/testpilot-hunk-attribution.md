@@ -1,0 +1,9 @@
+# TestPilot changed-code hunk attribution
+
+`buildTestpilotHunkAttribution` is an internal, offline view over the existing per-test `buildTestpilotLineMap`. Its caller supplies repository and head binding, changed files containing identified head-side hunks, and independently attributed per-test coverage reports. Hunk IDs must be unique within each file; IDs may repeat in different files. Hunks in one file may be adjacent but must not overlap.
+
+The helper passes each file's original hunk ranges to the line mapper exactly once. It intersects the mapper's covered intervals with each original hunk, preserving boundaries even when adjacent hunks share a mapper interval. Output is sorted by file path, hunk start and test ID. Every hunk remains in the result, including hunks with no test hits. Each hunk reports distinct test IDs, the union of covered changed lines and its total changed lines. Equal line numbers in different files remain separate. The summary totals are reconciled against the mapper's changed and covered line totals.
+
+The helper does not expand ranges into individual lines. The existing mapper validates report provenance fields, attribution, repository and head bindings, report bytes and changed-file ranges. This helper validates hunk IDs and rejects overlapping hunks. Associations between emitted hunks and test IDs are capped at 100,000; excess is rejected with `NormalizationError('size_limit')`. Empty reports produce all hunks with empty test ID lists and zero covered lines.
+
+This is contextual coverage only. It does not run tests, establish test outcomes, issue a pass verdict, authenticate caller-supplied identities or verify that reports are complete. It is internal to `@ctr/evidence` and is not exported from the package entrypoint or connected to the TestPilot runtime. Trusted report collection and live GitHub checks remain separate work.
