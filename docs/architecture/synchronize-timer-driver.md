@@ -13,11 +13,20 @@ observation cannot create an intent for an ineligible head. Early delivery
 reschedules the same deadline. Timer registration does not enqueue work; it only
 records the coordinator's transactional intent.
 
-`stop` prevents later callbacks from starting a release, clears registered
-timers, and waits for releases already in flight. The fake-time suite covers a
+`stop` prevents later callbacks from starting a release, clears each registered
+timer once, and shares one shutdown completion across every caller. All callers
+wait until releases already in flight settle; a rejected release does not prevent
+the drain from finishing. Observations and recovery registrations that finish
+after shutdown starts cannot install new timers. A replacement driver can recover
+the persisted pending deadline, while stale callbacks from the stopped driver
+cannot release it.
+
+The fake-time suite covers a
 burst spanning a driver restart, an overdue recovered deadline, early and stale
 callbacks, duplicate delivery, separate pull requests in one repository, and
-storage commit failure followed by recovery.
+storage commit failure followed by recovery. The stop-drain suite drives concurrent
+shutdown callers, deferred and rejected releases, early wakeups, and observations
+that settle during shutdown.
 
 This remains an offline scheduling adapter. The store must provide atomic state
 and intent writes and serialize transitions by scope. Production startup,
