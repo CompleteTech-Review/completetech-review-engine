@@ -1,0 +1,476 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "exchange-two-columns",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "app",
+              "table": "parcels",
+              "column": "return_phase",
+              "enumType": { "schema": "shipping", "type": "inbound" }
+            },
+            {
+              "schema": "app",
+              "table": "parcels",
+              "column": "dispatch_phase",
+              "enumType": { "schema": "shipping", "type": "outbound" }
+            }
+          ],
+          "enums": [
+            {
+              "schema": "shipping",
+              "type": "outbound",
+              "labels": ["shipped", "pending", "packed"]
+            },
+            { "schema": "shipping", "type": "inbound", "labels": ["received", "pending"] }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "app",
+              "table": "parcels",
+              "column": "dispatch_phase",
+              "enumType": { "schema": "shipping", "type": "inbound" }
+            },
+            {
+              "schema": "app",
+              "table": "parcels",
+              "column": "return_phase",
+              "enumType": { "schema": "shipping", "type": "outbound" }
+            }
+          ],
+          "enums": [
+            {
+              "schema": "shipping",
+              "type": "outbound",
+              "labels": ["shipped", "pending", "packed"]
+            },
+            { "schema": "shipping", "type": "inbound", "labels": ["received", "pending"] }
+          ]
+        },
+        "renames": [],
+        "sources": [
+          { "path": "migrations/101_parcels.sql", "line": 21 },
+          { "path": "migrations/101_parcels.sql", "line": 7 },
+          { "path": "migrations/100_shipping.sql", "line": 32 }
+        ]
+      },
+      "expected": [
+        {
+          "code": "enum-column-label-loss",
+          "column": { "schema": "app", "table": "parcels", "column": "dispatch_phase" },
+          "beforeType": { "schema": "shipping", "type": "outbound" },
+          "afterType": { "schema": "shipping", "type": "inbound" },
+          "lostLabels": ["packed", "shipped"],
+          "sources": [
+            { "path": "migrations/100_shipping.sql", "line": 32 },
+            { "path": "migrations/101_parcels.sql", "line": 7 },
+            { "path": "migrations/101_parcels.sql", "line": 21 }
+          ]
+        },
+        {
+          "code": "enum-column-label-loss",
+          "column": { "schema": "app", "table": "parcels", "column": "return_phase" },
+          "beforeType": { "schema": "shipping", "type": "inbound" },
+          "afterType": { "schema": "shipping", "type": "outbound" },
+          "lostLabels": ["received"],
+          "sources": [
+            { "path": "migrations/100_shipping.sql", "line": 32 },
+            { "path": "migrations/101_parcels.sql", "line": 7 },
+            { "path": "migrations/101_parcels.sql", "line": 21 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "exchange-across-schemas",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "retail",
+              "table": "orders",
+              "column": "state",
+              "enumType": { "schema": "retail", "type": "status" }
+            },
+            {
+              "schema": "wholesale",
+              "table": "orders",
+              "column": "state",
+              "enumType": { "schema": "wholesale", "type": "status" }
+            }
+          ],
+          "enums": [
+            { "schema": "retail", "type": "status", "labels": ["Ready", "pending"] },
+            { "schema": "wholesale", "type": "status", "labels": ["ready", "pending"] }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "retail",
+              "table": "orders",
+              "column": "state",
+              "enumType": { "schema": "wholesale", "type": "status" }
+            },
+            {
+              "schema": "wholesale",
+              "table": "orders",
+              "column": "state",
+              "enumType": { "schema": "retail", "type": "status" }
+            }
+          ],
+          "enums": [
+            { "schema": "retail", "type": "status", "labels": ["Ready", "pending"] },
+            { "schema": "wholesale", "type": "status", "labels": ["ready", "pending"] }
+          ]
+        },
+        "renames": [],
+        "sources": [{ "path": "migrations/102_orders.sql", "line": 14 }]
+      },
+      "expected": [
+        {
+          "code": "enum-column-label-loss",
+          "column": { "schema": "retail", "table": "orders", "column": "state" },
+          "beforeType": { "schema": "retail", "type": "status" },
+          "afterType": { "schema": "wholesale", "type": "status" },
+          "lostLabels": ["Ready"],
+          "sources": [{ "path": "migrations/102_orders.sql", "line": 14 }]
+        },
+        {
+          "code": "enum-column-label-loss",
+          "column": { "schema": "wholesale", "table": "orders", "column": "state" },
+          "beforeType": { "schema": "wholesale", "type": "status" },
+          "afterType": { "schema": "retail", "type": "status" },
+          "lostLabels": ["ready"],
+          "sources": [{ "path": "migrations/102_orders.sql", "line": 14 }]
+        }
+      ]
+    },
+    {
+      "id": "replace-one-shared-column",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "app",
+              "table": "tickets",
+              "column": "state",
+              "enumType": { "schema": "support", "type": "status" }
+            },
+            {
+              "schema": "app",
+              "table": "tickets",
+              "column": "prior_state",
+              "enumType": { "schema": "support", "type": "status" }
+            }
+          ],
+          "enums": [
+            { "schema": "support", "type": "status", "labels": ["new", "open", "retired"] },
+            { "schema": "support", "type": "active", "labels": ["new", "open"] }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "app",
+              "table": "tickets",
+              "column": "state",
+              "enumType": { "schema": "support", "type": "active" }
+            },
+            {
+              "schema": "app",
+              "table": "tickets",
+              "column": "prior_state",
+              "enumType": { "schema": "support", "type": "status" }
+            }
+          ],
+          "enums": [
+            { "schema": "support", "type": "status", "labels": ["new", "open", "retired"] },
+            { "schema": "support", "type": "active", "labels": ["new", "open"] }
+          ]
+        },
+        "renames": [],
+        "sources": [{ "path": "migrations/103_tickets.sql", "line": 9 }]
+      },
+      "expected": [
+        {
+          "code": "enum-column-label-loss",
+          "column": { "schema": "app", "table": "tickets", "column": "state" },
+          "beforeType": { "schema": "support", "type": "status" },
+          "afterType": { "schema": "support", "type": "active" },
+          "lostLabels": ["retired"],
+          "sources": [{ "path": "migrations/103_tickets.sql", "line": 9 }]
+        }
+      ]
+    },
+    {
+      "id": "superset-replacement",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "app",
+              "table": "tickets",
+              "column": "state",
+              "enumType": { "schema": "support", "type": "active" }
+            }
+          ],
+          "enums": [
+            { "schema": "support", "type": "active", "labels": ["new", "open"] },
+            { "schema": "support", "type": "status", "labels": ["open", "retired", "new"] }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "app",
+              "table": "tickets",
+              "column": "state",
+              "enumType": { "schema": "support", "type": "status" }
+            }
+          ],
+          "enums": [
+            { "schema": "support", "type": "active", "labels": ["new", "open"] },
+            { "schema": "support", "type": "status", "labels": ["open", "retired", "new"] }
+          ]
+        },
+        "renames": [],
+        "sources": [{ "path": "migrations/104_expand.sql", "line": 4 }]
+      },
+      "expected": []
+    },
+    {
+      "id": "reordered-replacement",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "app",
+              "table": "tickets",
+              "column": "state",
+              "enumType": { "schema": "support", "type": "active" }
+            }
+          ],
+          "enums": [
+            { "schema": "support", "type": "active", "labels": ["new", "open"] },
+            { "schema": "support", "type": "current", "labels": ["open", "new"] }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "app",
+              "table": "tickets",
+              "column": "state",
+              "enumType": { "schema": "support", "type": "current" }
+            }
+          ],
+          "enums": [
+            { "schema": "support", "type": "active", "labels": ["new", "open"] },
+            { "schema": "support", "type": "current", "labels": ["open", "new"] }
+          ]
+        },
+        "renames": [],
+        "sources": [{ "path": "migrations/105_reassign.sql", "line": 3 }]
+      },
+      "expected": []
+    },
+    {
+      "id": "label-order-only",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "app",
+              "table": "tickets",
+              "column": "state",
+              "enumType": { "schema": "support", "type": "status" }
+            }
+          ],
+          "enums": [{ "schema": "support", "type": "status", "labels": ["new", "open", "retired"] }]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "app",
+              "table": "tickets",
+              "column": "state",
+              "enumType": { "schema": "support", "type": "status" }
+            }
+          ],
+          "enums": [{ "schema": "support", "type": "status", "labels": ["retired", "new", "open"] }]
+        },
+        "renames": [],
+        "sources": [{ "path": "migrations/106_reorder.sql", "line": 5 }]
+      },
+      "expected": []
+    },
+    {
+      "id": "same-type-label-removal",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "app",
+              "table": "tickets",
+              "column": "state",
+              "enumType": { "schema": "support", "type": "status" }
+            }
+          ],
+          "enums": [{ "schema": "support", "type": "status", "labels": ["new", "open", "retired"] }]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "app",
+              "table": "tickets",
+              "column": "state",
+              "enumType": { "schema": "support", "type": "status" }
+            }
+          ],
+          "enums": [{ "schema": "support", "type": "status", "labels": ["new", "open"] }]
+        },
+        "renames": [],
+        "sources": [{ "path": "migrations/107_retire_status.sql", "line": 6 }]
+      },
+      "expected": [],
+      "globalRemovals": [
+        {
+          "code": "removed-enum-label",
+          "enum": { "schema": "support", "type": "status" },
+          "label": "retired",
+          "sources": [{ "path": "migrations/107_retire_status.sql", "line": 6 }]
+        }
+      ]
+    }
+  ],
+  "unresolved": [
+    {
+      "id": "missing-original-type",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "retail",
+              "table": "orders",
+              "column": "state",
+              "enumType": { "schema": "retail", "type": "status" }
+            }
+          ],
+          "enums": [{ "schema": "wholesale", "type": "status", "labels": ["ready", "pending"] }]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "retail",
+              "table": "orders",
+              "column": "state",
+              "enumType": { "schema": "wholesale", "type": "status" }
+            }
+          ],
+          "enums": [
+            { "schema": "retail", "type": "status", "labels": ["Ready", "pending"] },
+            { "schema": "wholesale", "type": "status", "labels": ["ready", "pending"] }
+          ]
+        },
+        "renames": [],
+        "sources": [{ "path": "migrations/108_orders.sql", "line": 8 }]
+      },
+      "error": "missing enum definition"
+    },
+    {
+      "id": "missing-replacement-type",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "retail",
+              "table": "orders",
+              "column": "state",
+              "enumType": { "schema": "retail", "type": "status" }
+            }
+          ],
+          "enums": [
+            { "schema": "retail", "type": "status", "labels": ["Ready", "pending"] },
+            { "schema": "wholesale", "type": "status", "labels": ["ready", "pending"] }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "retail",
+              "table": "orders",
+              "column": "state",
+              "enumType": { "schema": "wholesale", "type": "status" }
+            }
+          ],
+          "enums": [{ "schema": "retail", "type": "status", "labels": ["Ready", "pending"] }]
+        },
+        "renames": [],
+        "sources": [{ "path": "migrations/109_orders.sql", "line": 8 }]
+      },
+      "error": "missing enum definition"
+    },
+    {
+      "id": "incomplete-inventory",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            {
+              "schema": "app",
+              "table": "tickets",
+              "column": "state",
+              "enumType": { "schema": "support", "type": "status" }
+            }
+          ],
+          "enums": [
+            { "schema": "support", "type": "status", "labels": ["new", "open", "retired"] },
+            { "schema": "support", "type": "active", "labels": ["new", "open"] }
+          ]
+        },
+        "after": {
+          "complete": false,
+          "columns": [
+            {
+              "schema": "app",
+              "table": "tickets",
+              "column": "state",
+              "enumType": { "schema": "support", "type": "active" }
+            }
+          ],
+          "enums": [
+            { "schema": "support", "type": "status", "labels": ["new", "open", "retired"] },
+            { "schema": "support", "type": "active", "labels": ["new", "open"] }
+          ]
+        },
+        "renames": [],
+        "sources": [{ "path": "migrations/110_tickets.sql", "line": 9 }]
+      },
+      "error": "incomplete inventory"
+    }
+  ]
+}
