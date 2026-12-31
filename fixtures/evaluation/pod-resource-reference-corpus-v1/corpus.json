@@ -1,0 +1,315 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "ordinary-and-init-container-reference-identities",
+      "completeness": "complete",
+      "chart": { "name": "fictional-store", "version": "1.0.0" },
+      "renderRevision": "render-a1",
+      "templates": [
+        {
+          "path": "templates/store.yaml",
+          "documents": [
+            {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "metadata": { "name": "store" },
+              "spec": {
+                "template": {
+                  "spec": {
+                    "containers": [
+                      {
+                        "name": "web",
+                        "env": [
+                          {
+                            "name": "CPU_LIMIT",
+                            "valueFrom": {
+                              "resourceFieldRef": {
+                                "resource": "limits.cpu",
+                                "containerName": "missing-target"
+                              }
+                            }
+                          },
+                          {
+                            "name": "CACHE_LIMIT",
+                            "valueFrom": {
+                              "resourceFieldRef": {
+                                "resource": "limits.memory",
+                                "containerName": "cache"
+                              }
+                            }
+                          },
+                          {
+                            "name": "OWN_LIMIT",
+                            "valueFrom": { "resourceFieldRef": { "resource": "limits.cpu" } }
+                          }
+                        ]
+                      },
+                      { "name": "cache" }
+                    ],
+                    "initContainers": [
+                      {
+                        "name": "prepare",
+                        "env": [
+                          {
+                            "name": "INIT_LIMIT",
+                            "valueFrom": {
+                              "resourceFieldRef": {
+                                "resource": "limits.memory",
+                                "containerName": "missing-init-target"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "metadata": { "name": "decoy" },
+              "spec": {
+                "template": {
+                  "spec": {
+                    "containers": [{ "name": "missing-target" }, { "name": "missing-init-target" }]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "renderRevision": "render-a1",
+          "templatePath": "templates/store.yaml",
+          "documentIndex": 0,
+          "workloadApiVersion": "apps/v1",
+          "workloadKind": "Deployment",
+          "workloadName": "store",
+          "declaringGroup": "containers",
+          "declaringIndex": 0,
+          "declaringContainer": "web",
+          "environmentVariable": "CPU_LIMIT",
+          "target": "missing-target",
+          "code": "missing-container"
+        },
+        {
+          "renderRevision": "render-a1",
+          "templatePath": "templates/store.yaml",
+          "documentIndex": 0,
+          "workloadApiVersion": "apps/v1",
+          "workloadKind": "Deployment",
+          "workloadName": "store",
+          "declaringGroup": "initContainers",
+          "declaringIndex": 0,
+          "declaringContainer": "prepare",
+          "environmentVariable": "INIT_LIMIT",
+          "target": "missing-init-target",
+          "code": "missing-container"
+        }
+      ]
+    },
+    {
+      "id": "duplicate-name-across-container-groups",
+      "completeness": "complete",
+      "chart": { "name": "fictional-store", "version": "1.0.0" },
+      "renderRevision": "render-b2",
+      "templates": [
+        {
+          "path": "templates/worker.yaml",
+          "documents": [
+            {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "metadata": { "name": "worker" },
+              "spec": {
+                "template": {
+                  "spec": {
+                    "containers": [
+                      {
+                        "name": "shared",
+                        "env": [
+                          {
+                            "name": "WORKER_LIMIT",
+                            "valueFrom": {
+                              "resourceFieldRef": {
+                                "resource": "limits.cpu",
+                                "containerName": "shared"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ],
+                    "initContainers": [{ "name": "shared" }]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "renderRevision": "render-b2",
+          "templatePath": "templates/worker.yaml",
+          "documentIndex": 0,
+          "workloadApiVersion": "apps/v1",
+          "workloadKind": "Deployment",
+          "workloadName": "worker",
+          "declaringGroup": "containers",
+          "declaringIndex": 0,
+          "declaringContainer": "shared",
+          "environmentVariable": "WORKER_LIMIT",
+          "target": "shared",
+          "code": "ambiguous-container"
+        }
+      ]
+    },
+    {
+      "id": "nested-cronjob-template",
+      "completeness": "complete",
+      "chart": { "name": "fictional-store", "version": "1.0.0" },
+      "renderRevision": "render-c3",
+      "templates": [
+        {
+          "path": "templates/cron.yaml",
+          "documents": [
+            {
+              "apiVersion": "batch/v1",
+              "kind": "CronJob",
+              "metadata": { "name": "nightly" },
+              "spec": {
+                "jobTemplate": {
+                  "spec": {
+                    "template": {
+                      "spec": {
+                        "containers": [
+                          {
+                            "name": "runner",
+                            "env": [
+                              {
+                                "name": "QUOTA",
+                                "valueFrom": {
+                                  "resourceFieldRef": {
+                                    "resource": "limits.cpu",
+                                    "containerName": "absent"
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "renderRevision": "render-c3",
+          "templatePath": "templates/cron.yaml",
+          "documentIndex": 0,
+          "workloadApiVersion": "batch/v1",
+          "workloadKind": "CronJob",
+          "workloadName": "nightly",
+          "declaringGroup": "containers",
+          "declaringIndex": 0,
+          "declaringContainer": "runner",
+          "environmentVariable": "QUOTA",
+          "target": "absent",
+          "code": "missing-container"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-render-unavailable",
+      "completeness": "incomplete",
+      "chart": { "name": "fictional-store", "version": "1.0.0" },
+      "renderRevision": "render-d4",
+      "templates": [
+        {
+          "path": "templates/partial.yaml",
+          "documents": [
+            {
+              "apiVersion": "v1",
+              "kind": "Pod",
+              "metadata": { "name": "partial" },
+              "spec": {
+                "containers": [
+                  {
+                    "name": "app",
+                    "env": [
+                      {
+                        "name": "UNKNOWN_TARGET",
+                        "valueFrom": {
+                          "resourceFieldRef": {
+                            "resource": "limits.cpu",
+                            "containerName": "not-seen"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "expected": [],
+      "unavailable": "incomplete"
+    },
+    {
+      "id": "malformed-inventory-does-not-prove-missing-target",
+      "completeness": "complete",
+      "chart": { "name": "fictional-store", "version": "1.0.0" },
+      "renderRevision": "render-e5",
+      "templates": [
+        {
+          "path": "templates/malformed.yaml",
+          "documents": [
+            {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "metadata": { "name": "malformed" },
+              "spec": {
+                "template": {
+                  "spec": {
+                    "containers": [
+                      {
+                        "name": "app",
+                        "env": [
+                          {
+                            "name": "CANDIDATE",
+                            "valueFrom": {
+                              "resourceFieldRef": {
+                                "resource": "limits.cpu",
+                                "containerName": "missing"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {}
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "expected": [],
+      "diagnostics": ["malformed-pod-spec"]
+    }
+  ]
+}
