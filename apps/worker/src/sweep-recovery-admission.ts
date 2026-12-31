@@ -59,6 +59,11 @@ export function createSweepRecoveryEnqueue(ports: SweepRecoveryAdmissionPorts) {
     installation: SweepInstallation,
     head: SweepHead,
   ): Promise<'admitted' | 'reused'> => {
+    // Keep one set of methods and their receiver for this head, even across awaits.
+    const resolvePullRequest = ports.resolvePullRequest.bind(ports);
+    const resolveSnapshot = ports.resolveSnapshot.bind(ports);
+    const admitOnce = ports.admitOnce.bind(ports);
+
     const identity = Object.freeze({
       tenantId: installation.tenantId,
       installationId: installation.installationId,
@@ -66,7 +71,7 @@ export function createSweepRecoveryEnqueue(ports: SweepRecoveryAdmissionPorts) {
       pullNumber: head.pullNumber,
       headSha: head.headSha,
     });
-    const resolved = await ports.resolvePullRequest(identity);
+    const resolved = await resolvePullRequest(identity);
     if (!resolved) {
       throw new Error('Pull request lookup unresolved');
     }
@@ -96,10 +101,7 @@ export function createSweepRecoveryEnqueue(ports: SweepRecoveryAdmissionPorts) {
       pullRequestId: matched.pullRequestId,
       headSha: matched.headSha,
     });
-    const outcome = await recoverOpenPullRequestHead(candidate, {
-      resolveSnapshot: ports.resolveSnapshot,
-      admitOnce: ports.admitOnce,
-    });
+    const outcome = await recoverOpenPullRequestHead(candidate, { resolveSnapshot, admitOnce });
     if (outcome.status === 'admitted' || outcome.status === 'reused') {
       return outcome.status;
     }
