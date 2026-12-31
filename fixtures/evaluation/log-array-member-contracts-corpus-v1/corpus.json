@@ -1,0 +1,349 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "nested-member-loss",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": [
+              {
+                "name": "dispatch",
+                "fields": [
+                  {
+                    "name": "batch",
+                    "type": "object",
+                    "required": true,
+                    "properties": [
+                      { "name": "code", "type": "number", "required": true },
+                      {
+                        "name": "jobs",
+                        "type": "array",
+                        "required": true,
+                        "items": {
+                          "type": "object",
+                          "properties": [
+                            { "name": "code", "type": "number", "required": true },
+                            { "name": "region", "type": "string", "required": true },
+                            {
+                              "name": "attempts",
+                              "type": "array",
+                              "required": true,
+                              "items": {
+                                "type": "object",
+                                "properties": [
+                                  { "name": "code", "type": "number", "required": true },
+                                  { "name": "region", "type": "string", "required": true }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0.0",
+            "events": [
+              {
+                "name": "dispatch",
+                "fields": [
+                  {
+                    "name": "batch",
+                    "type": "object",
+                    "required": true,
+                    "properties": [
+                      { "name": "code", "type": "number", "required": true },
+                      { "name": "region", "type": "string", "required": true },
+                      {
+                        "name": "jobs",
+                        "type": "array",
+                        "required": true,
+                        "items": {
+                          "type": "object",
+                          "properties": [
+                            { "name": "code", "type": "number", "required": false },
+                            { "name": "region", "type": "string", "required": true },
+                            {
+                              "name": "attempts",
+                              "type": "array",
+                              "required": true,
+                              "items": {
+                                "type": "object",
+                                "properties": [
+                                  { "name": "code", "type": "string", "required": true }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "removed-required-field",
+          "event": "dispatch",
+          "path": ["batch", "jobs", "[]", "attempts", "[]", "region"]
+        },
+        {
+          "code": "required-became-optional",
+          "event": "dispatch",
+          "path": ["batch", "jobs", "[]", "code"]
+        },
+        {
+          "code": "changed-field-type",
+          "event": "dispatch",
+          "path": ["batch", "jobs", "[]", "attempts", "[]", "code"],
+          "beforeType": "number",
+          "afterType": "string"
+        }
+      ]
+    },
+    {
+      "id": "optional-member-additions",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": [
+              {
+                "name": "dispatch",
+                "fields": [
+                  {
+                    "name": "batch",
+                    "type": "object",
+                    "required": true,
+                    "properties": [
+                      { "name": "code", "type": "number", "required": true },
+                      {
+                        "name": "jobs",
+                        "type": "array",
+                        "required": true,
+                        "items": {
+                          "type": "object",
+                          "properties": [
+                            { "name": "code", "type": "number", "required": true },
+                            { "name": "region", "type": "string", "required": true },
+                            {
+                              "name": "attempts",
+                              "type": "array",
+                              "required": true,
+                              "items": {
+                                "type": "object",
+                                "properties": [
+                                  { "name": "code", "type": "number", "required": true },
+                                  { "name": "region", "type": "string", "required": true }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0.0",
+            "events": [
+              {
+                "name": "dispatch",
+                "fields": [
+                  {
+                    "name": "batch",
+                    "type": "object",
+                    "required": true,
+                    "properties": [
+                      {
+                        "name": "jobs",
+                        "type": "array",
+                        "required": true,
+                        "items": {
+                          "type": "object",
+                          "properties": [
+                            {
+                              "name": "attempts",
+                              "type": "array",
+                              "required": true,
+                              "items": {
+                                "type": "object",
+                                "properties": [
+                                  { "name": "region", "type": "string", "required": true },
+                                  { "name": "elapsed_ms", "type": "number", "required": false },
+                                  { "name": "code", "type": "number", "required": true }
+                                ]
+                              }
+                            },
+                            { "name": "region", "type": "string", "required": true },
+                            { "name": "retryable", "type": "boolean", "required": false },
+                            { "name": "code", "type": "number", "required": true }
+                          ]
+                        }
+                      },
+                      { "name": "code", "type": "number", "required": true }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "remove-required-jobs",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": [
+              {
+                "name": "dispatch",
+                "fields": [
+                  { "name": "code", "type": "number", "required": true },
+                  {
+                    "name": "jobs",
+                    "type": "array",
+                    "required": true,
+                    "items": {
+                      "type": "object",
+                      "properties": [
+                        { "name": "code", "type": "number", "required": true },
+                        { "name": "region", "type": "string", "required": true },
+                        {
+                          "name": "attempts",
+                          "type": "array",
+                          "required": true,
+                          "items": {
+                            "type": "object",
+                            "properties": [{ "name": "code", "type": "number", "required": true }]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0.0",
+            "events": [
+              {
+                "name": "dispatch",
+                "fields": [{ "name": "code", "type": "number", "required": true }]
+              }
+            ]
+          }
+        }
+      },
+      "expected": [{ "code": "removed-required-field", "event": "dispatch", "path": ["jobs"] }]
+    },
+    {
+      "id": "heterogeneous-attempts",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": [
+              {
+                "name": "dispatch",
+                "fields": [
+                  {
+                    "name": "jobs",
+                    "type": "array",
+                    "required": true,
+                    "items": {
+                      "type": "object",
+                      "properties": [
+                        { "name": "code", "type": "number", "required": true },
+                        {
+                          "name": "attempts",
+                          "type": "array",
+                          "required": true,
+                          "items": {
+                            "type": "object",
+                            "properties": [
+                              { "name": "code", "type": "number", "required": true },
+                              { "name": "region", "type": "string", "required": true }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0.0",
+            "events": [
+              {
+                "name": "dispatch",
+                "fields": [
+                  {
+                    "name": "jobs",
+                    "type": "array",
+                    "required": true,
+                    "items": {
+                      "type": "object",
+                      "properties": [
+                        { "name": "code", "type": "number", "required": true },
+                        {
+                          "name": "attempts",
+                          "type": "array",
+                          "required": true,
+                          "items": { "type": "tuple" }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive",
+          "event": "dispatch",
+          "path": ["jobs", "[]", "attempts", "[]"],
+          "reason": "heterogeneous-tuple"
+        }
+      ]
+    }
+  ]
+}
