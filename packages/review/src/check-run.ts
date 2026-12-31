@@ -140,6 +140,14 @@ export interface CheckRunWriter {
     output: CheckRunOutput,
     annotations: readonly CheckRunAnnotation[],
     signal?: AbortSignal,
+    expectedCheck?: Readonly<{
+      id: number;
+      headSha: string;
+      name: string;
+      externalId: string;
+      detailsUrl: string;
+      status: 'in_progress';
+    }>,
   ): Promise<void>;
 }
 
@@ -333,9 +341,10 @@ export function createAggregateCheckLifecycle(
         );
       }
       signal?.throwIfAborted();
+      let verifiedRecord: CheckRunRecord | undefined;
       if (status !== 'unstarted') {
         const id = checkRunId!;
-        verify(await writer.get(id, signal), status, id, null);
+        verifiedRecord = verify(await writer.get(id, signal), status, id, null);
         signal?.throwIfAborted();
       }
       try {
@@ -349,6 +358,14 @@ export function createAggregateCheckLifecycle(
               { ...request.output },
               annotations,
               signal,
+              {
+                id: verifiedRecord!.id,
+                headSha: verifiedRecord!.headSha,
+                name: verifiedRecord!.name,
+                externalId: verifiedRecord!.externalId,
+                detailsUrl: verifiedRecord!.detailsUrl,
+                status: 'in_progress',
+              },
             );
             signal?.throwIfAborted();
           }
