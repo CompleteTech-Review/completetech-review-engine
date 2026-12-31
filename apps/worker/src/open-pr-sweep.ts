@@ -243,6 +243,7 @@ async function* openHeads(
 export function createOpenPrSweep(ports: OpenPrSweepPorts) {
   const maxPagesPerListing = validatePageBudget(ports.maxPagesPerListing);
   let running = false;
+  let scheduledRun = false;
   async function run(): Promise<SweepResult> {
     if (running) throw new Error('Sweep already running');
     running = true;
@@ -313,7 +314,6 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
     ): () => void {
       if (!Number.isSafeInteger(intervalMs) || intervalMs < 1 || intervalMs > 2_147_483_647)
         throw new Error('Invalid sweep interval');
-      let scheduledRun = false;
       const timer = setInterval(() => {
         if (running || scheduledRun) return;
         scheduledRun = true;
