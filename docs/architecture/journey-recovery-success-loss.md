@@ -1,0 +1,7 @@
+# JourneyWise recovery success loss
+
+`compareJourneyRecoverySuccessLoss` compares complete caller-normalized flow revisions. It considers an error state and its `retry` or `return` destination only when both remain declared and the error remains reachable from the explicit start in both revisions. A finding means that destination previously had a definite route to a declared `success` terminal and the head has no route to success, even when conditional edges are included. An unconditional alternative route to success prevents a finding; a remaining conditional route also suppresses it because it may still succeed.
+
+Traversal stops at every terminal state. A `success` terminal satisfies the route, while `excluded` blocks it; outgoing edges from either terminal cannot create an escape. Dangling edges are ignored. The prior witness is a shortest unconditional route from the destination through success, with sorted neighbor traversal making ties deterministic. Graph searches are bounded by the normalized input limits: 1,000 flows, 10,000 states, 20,000 edges and 10,000 destinations per revision. Invalid normalized records throw `invalid normalized input`.
+
+Findings include the current error state's source when supplied and use `model_inferred` evidence. The helper has no I/O and does not run browser automation or analytics. Callers remain responsible for normalization, completeness, revision binding and source attribution; this graph comparison does not verify runtime outcomes.
