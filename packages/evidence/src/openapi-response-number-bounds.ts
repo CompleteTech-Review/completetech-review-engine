@@ -107,28 +107,47 @@ function extractRange(value: unknown, openapi: string): Property {
   }
   if (!only(value, ['type', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum']))
     return null;
-  if (
-    openapi.startsWith('3.0.') &&
-    (Object.hasOwn(value, 'exclusiveMinimum') || Object.hasOwn(value, 'exclusiveMaximum'))
-  )
-    return null;
-  for (const key of ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum']) {
+  const legacy = openapi.startsWith('3.0.');
+  for (const key of ['minimum', 'maximum']) {
     if (Object.hasOwn(value, key) && !numeric(value[key])) return null;
   }
+  for (const key of ['exclusiveMinimum', 'exclusiveMaximum']) {
+    if (
+      Object.hasOwn(value, key) &&
+      (legacy ? typeof value[key] !== 'boolean' : !numeric(value[key]))
+    )
+      return null;
+  }
 
-  let minimum: Bound | undefined;
-  if (numeric(value.minimum)) minimum = { value: value.minimum, exclusive: false };
+  const minimumExclusive = legacy
+    ? value.exclusiveMinimum === true
+    : numeric(value.exclusiveMinimum);
+  const maximumExclusive = legacy
+    ? value.exclusiveMaximum === true
+    : numeric(value.exclusiveMaximum);
   if (
+    (minimumExclusive && !numeric(value.minimum) && legacy) ||
+    (maximumExclusive && !numeric(value.maximum) && legacy)
+  )
+    return null;
+
+  let minimum: Bound | undefined = numeric(value.minimum)
+    ? { value: value.minimum, exclusive: minimumExclusive }
+    : undefined;
+  if (
+    !legacy &&
     numeric(value.exclusiveMinimum) &&
-    (!minimum || value.exclusiveMinimum > minimum.value || value.exclusiveMinimum === minimum.value)
+    (!minimum || value.exclusiveMinimum >= minimum.value)
   ) {
     minimum = { value: value.exclusiveMinimum, exclusive: true };
   }
-  let maximum: Bound | undefined;
-  if (numeric(value.maximum)) maximum = { value: value.maximum, exclusive: false };
+  let maximum: Bound | undefined = numeric(value.maximum)
+    ? { value: value.maximum, exclusive: maximumExclusive }
+    : undefined;
   if (
+    !legacy &&
     numeric(value.exclusiveMaximum) &&
-    (!maximum || value.exclusiveMaximum < maximum.value || value.exclusiveMaximum === maximum.value)
+    (!maximum || value.exclusiveMaximum <= maximum.value)
   ) {
     maximum = { value: value.exclusiveMaximum, exclusive: true };
   }

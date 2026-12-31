@@ -176,11 +176,11 @@ describe('offline OpenAPI response number bounds', () => {
     }
   });
 
-  it('marks unsupported exclusivity semantics and malformed bounds inconclusive', () => {
+  it('marks wrong-dialect exclusivity semantics and malformed bounds inconclusive', () => {
     expect(
       compare(
-        doc({ x: schema('number', { minimum: 0 }) }, '200', '3.0.3'),
-        doc({ x: schema('number', { exclusiveMinimum: true, minimum: 0 }) }, '200', '3.0.3'),
+        doc({ x: schema('number', { minimum: 0 }) }),
+        doc({ x: schema('number', { exclusiveMinimum: true, minimum: 0 }) }),
       ),
     ).toEqual(inconclusive);
     expect(
