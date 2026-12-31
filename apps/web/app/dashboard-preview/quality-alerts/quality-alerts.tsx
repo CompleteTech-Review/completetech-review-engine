@@ -1,18 +1,13 @@
 // This fixture shape mirrors the evaluation package's FeedbackPrecisionSeriesPoint and
 // AcceptanceDropCandidate. The preview consumes supplied examples, not the detector.
-export type Observation = {
-  readonly agentId: string;
-  readonly asOf: string;
-  readonly preset: string | null;
-  readonly provider: string | null;
-  readonly model: string | null;
-  readonly modelRevision: string | null;
-  readonly findings: number;
-  readonly accepted: number;
-  readonly rejected: number;
-  readonly undetermined: number;
-  readonly precision: number | null;
-};
+import {
+  agentObservationId,
+  seriesObservations,
+  uniqueSeriesObservation,
+  type SeriesObservation,
+} from '../quality/series-reference';
+
+export type Observation = SeriesObservation;
 
 export type Candidate = {
   readonly previous: Observation;
@@ -40,20 +35,18 @@ export type PreviewData = {
   readonly findings?: readonly FindingDetail[];
 };
 
-const security = {
-  agentId: 'security',
-  preset: 'default',
-  provider: 'example-provider',
-  model: 'example-model',
-  modelRevision: 'v1',
-};
-const quality = {
-  agentId: 'quality',
-  preset: 'thorough',
-  provider: 'example-provider',
-  model: 'example-model',
-  modelRevision: 'v2',
-};
+const security = seriesObservations.find(
+  (point) =>
+    point.agentId === 'security' &&
+    point.model === 'example-model' &&
+    point.asOf.endsWith('02-01T00:00:00Z'),
+)!;
+const securityPlus = seriesObservations.find(
+  (point) => point.agentId === 'security' && point.model === 'example-model-plus',
+)!;
+const quality = seriesObservations.find(
+  (point) => point.agentId === 'quality' && point.asOf.endsWith('02-01T00:00:00Z'),
+)!;
 
 export const qualityAlertsFixture: PreviewData = {
   alerts: [
@@ -78,6 +71,20 @@ export const qualityAlertsFixture: PreviewData = {
       },
       drop: 0.3,
       findingIds: ['example-1'],
+    },
+    {
+      previous: {
+        ...securityPlus,
+        asOf: '2026-01-01T00:00:00Z',
+        findings: 10,
+        accepted: 8,
+        rejected: 1,
+        undetermined: 1,
+        precision: 8 / 9,
+      },
+      current: securityPlus,
+      drop: 8 / 9 - securityPlus.precision!,
+      findingIds: [],
     },
     {
       previous: {
@@ -311,6 +318,20 @@ function ObservationDetails({ label, point }: { label: string; point: Observatio
   );
 }
 
+function TrendLink({ observation }: { observation: Observation }) {
+  const match = uniqueSeriesObservation(seriesObservations, observation);
+  if (!match) return null;
+  return (
+    <p>
+      Per-agent trend:{' '}
+      <a href={`/dashboard-preview/quality#${agentObservationId(match)}`}>
+        View {match.agentId} {match.preset} {match.provider} {match.model} revision{' '}
+        {match.modelRevision} observation from {match.asOf}
+      </a>
+    </p>
+  );
+}
+
 export function QualityAlerts({ data = qualityAlertsFixture }: { data?: PreviewData }) {
   const agents = [...new Set(data.alerts.map((alert) => alert.current.agentId))];
   const { resolvedByKey, resolvedList } = resolveFindings(data.alerts, data.findings ?? [], agents);
@@ -344,6 +365,7 @@ export function QualityAlerts({ data = qualityAlertsFixture }: { data?: PreviewD
                 </p>
                 <ObservationDetails label="Prior snapshot" point={alert.previous} />
                 <ObservationDetails label="Current snapshot" point={alert.current} />
+                <TrendLink observation={alert.current} />
               </li>
             ))}
           </ul>
