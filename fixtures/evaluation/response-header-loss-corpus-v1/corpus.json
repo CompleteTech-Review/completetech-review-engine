@@ -1,0 +1,242 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-post-201-header-loss-retained-elsewhere",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "info": { "title": "Fictional Inventory API", "version": "1.0" },
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Orders",
+                  "headers": { "X-Request-Id": { "schema": { "type": "string" } } }
+                }
+              }
+            },
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Accepted",
+                  "headers": { "X-Request-Id": { "schema": { "type": "string" } } }
+                },
+                "201": {
+                  "description": "Created",
+                  "headers": {
+                    "X-Request-Id": { "schema": { "type": "string" } },
+                    "Location": { "schema": { "type": "string" } }
+                  }
+                }
+              }
+            }
+          },
+          "/health": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Healthy",
+                  "headers": { "X-Request-Id": { "schema": { "type": "string" } } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": { "title": "Fictional Inventory API", "version": "1.1" },
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Orders",
+                  "headers": { "X-Request-Id": { "schema": { "type": "string" } } }
+                }
+              }
+            },
+            "post": {
+              "responses": {
+                "200": {
+                  "description": "Accepted",
+                  "headers": { "X-Request-Id": { "schema": { "type": "string" } } }
+                },
+                "201": {
+                  "description": "Created",
+                  "headers": { "Location": { "schema": { "type": "string" } } }
+                }
+              }
+            }
+          },
+          "/health": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Healthy",
+                  "headers": { "X-Request-Id": { "schema": { "type": "string" } } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "removed-response-header",
+          "path": "/orders",
+          "method": "post",
+          "status": "201",
+          "header": "x-request-id",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "corrected-seeded-header-restored",
+      "head": "seeded-corrected",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "201": {
+                  "description": "Created"
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "responses": {
+                "201": {
+                  "description": "Created",
+                  "headers": { "X-Request-Id": { "schema": { "type": "string" } } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "case-only-header-rename-is-clean",
+      "head": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Orders",
+                  "headers": { "X-Request-Id": { "schema": { "type": "string" } } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Orders",
+                  "headers": { "x-request-id": { "schema": { "type": "string" } } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "added-response-header-is-clean",
+      "head": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": { "/health": { "get": { "responses": { "200": { "description": "Healthy" } } } } }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/health": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Healthy",
+                  "headers": { "X-Server-Time": { "schema": { "type": "string" } } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "ambiguous-header-case-variants-inconclusive",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Orders",
+                  "headers": {
+                    "X-Request-Id": { "schema": { "type": "string" } },
+                    "x-request-id": { "schema": { "type": "string" } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": { "/orders": { "get": { "responses": { "200": { "description": "Orders" } } } } }
+      },
+      "expected": [{ "code": "inconclusive" }]
+    },
+    {
+      "id": "unresolved-header-reference-inconclusive",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Orders",
+                  "headers": { "X-Request-Id": { "$ref": "#/components/headers/RequestId" } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": { "/orders": { "get": { "responses": { "200": { "description": "Orders" } } } } }
+      },
+      "expected": [{ "code": "inconclusive" }]
+    }
+  ]
+}
