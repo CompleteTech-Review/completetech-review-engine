@@ -1,0 +1,826 @@
+{
+  "version": 1,
+  "description": "Synthetic offline queue revisions with hand-calculated labels for ScaleArchitect compareQueuePriorityStarvation.",
+  "cases": [
+    {
+      "id": "priority-reorder",
+      "category": "scored",
+      "input": {
+        "base": [
+          {
+            "id": "render",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 8,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "preview",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "web",
+                    "sustainedArrivalBound": 4,
+                    "file": "render.yaml",
+                    "line": 4
+                  }
+                ]
+              },
+              {
+                "name": "thumbnail",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "api",
+                    "sustainedArrivalBound": 3,
+                    "file": "render.yaml",
+                    "line": 8
+                  }
+                ]
+              },
+              {
+                "name": "export",
+                "priority": 3,
+                "producers": [
+                  {
+                    "id": "studio",
+                    "sustainedArrivalBound": 6,
+                    "file": "render.yaml",
+                    "line": 12
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "head": [
+          {
+            "id": "render",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 8,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "export",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "studio",
+                    "sustainedArrivalBound": 6,
+                    "file": "render.yaml",
+                    "line": 4
+                  }
+                ]
+              },
+              {
+                "name": "preview",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "web",
+                    "sustainedArrivalBound": 4,
+                    "file": "render.yaml",
+                    "line": 8
+                  }
+                ]
+              },
+              {
+                "name": "thumbnail",
+                "priority": 3,
+                "producers": [
+                  {
+                    "id": "api",
+                    "sustainedArrivalBound": 3,
+                    "file": "render.yaml",
+                    "line": 12
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "queueId": "render",
+          "className": "preview",
+          "declaredDemand": 4,
+          "availableCapacity": 2,
+          "unmetDemand": 2,
+          "contributingClasses": [
+            {
+              "className": "export",
+              "declaredDemand": 6,
+              "file": "render.yaml",
+              "line": 4
+            }
+          ],
+          "sourceLocations": [
+            {
+              "file": "render.yaml",
+              "line": 8
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "queueId": "render",
+          "className": "thumbnail",
+          "declaredDemand": 3,
+          "availableCapacity": 0,
+          "unmetDemand": 3,
+          "contributingClasses": [
+            {
+              "className": "export",
+              "declaredDemand": 6,
+              "file": "render.yaml",
+              "line": 4
+            },
+            {
+              "className": "preview",
+              "declaredDemand": 4,
+              "file": "render.yaml",
+              "line": 8
+            }
+          ],
+          "sourceLocations": [
+            {
+              "file": "render.yaml",
+              "line": 12
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedInconclusiveQueueIds": []
+    },
+    {
+      "id": "multiple-producers",
+      "category": "scored",
+      "input": {
+        "base": [
+          {
+            "id": "documents",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 10,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "archive",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "scan",
+                    "sustainedArrivalBound": 1,
+                    "file": "scan.yaml",
+                    "line": 6
+                  },
+                  {
+                    "id": "import",
+                    "sustainedArrivalBound": 3,
+                    "file": "import.yaml",
+                    "line": 5
+                  }
+                ]
+              },
+              {
+                "name": "rush",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "editor",
+                    "sustainedArrivalBound": 3,
+                    "file": "rush.yaml",
+                    "line": 9
+                  },
+                  {
+                    "id": "forms",
+                    "sustainedArrivalBound": 2,
+                    "file": "rush.yaml",
+                    "line": 3
+                  }
+                ]
+              },
+              {
+                "name": "standard",
+                "priority": 3,
+                "producers": [
+                  {
+                    "id": "batch",
+                    "sustainedArrivalBound": 3,
+                    "file": "batch.yaml",
+                    "line": 4
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "head": [
+          {
+            "id": "documents",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 10,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "archive",
+                "priority": 3,
+                "producers": [
+                  {
+                    "id": "scan",
+                    "sustainedArrivalBound": 1,
+                    "file": "scan.yaml",
+                    "line": 7
+                  },
+                  {
+                    "id": "import",
+                    "sustainedArrivalBound": 3,
+                    "file": "import.yaml",
+                    "line": 6
+                  }
+                ]
+              },
+              {
+                "name": "rush",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "editor",
+                    "sustainedArrivalBound": 3,
+                    "file": "rush.yaml",
+                    "line": 11
+                  },
+                  {
+                    "id": "forms",
+                    "sustainedArrivalBound": 2,
+                    "file": "rush.yaml",
+                    "line": 5
+                  }
+                ]
+              },
+              {
+                "name": "standard",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "batch",
+                    "sustainedArrivalBound": 3,
+                    "file": "batch.yaml",
+                    "line": 6
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "queueId": "documents",
+          "className": "archive",
+          "declaredDemand": 4,
+          "availableCapacity": 2,
+          "unmetDemand": 2,
+          "contributingClasses": [
+            {
+              "className": "rush",
+              "declaredDemand": 5,
+              "file": "rush.yaml",
+              "line": 5
+            },
+            {
+              "className": "rush",
+              "declaredDemand": 5,
+              "file": "rush.yaml",
+              "line": 11
+            },
+            {
+              "className": "standard",
+              "declaredDemand": 3,
+              "file": "batch.yaml",
+              "line": 6
+            }
+          ],
+          "sourceLocations": [
+            {
+              "file": "import.yaml",
+              "line": 6
+            },
+            {
+              "file": "scan.yaml",
+              "line": 7
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedInconclusiveQueueIds": []
+    },
+    {
+      "id": "exact-capacity",
+      "category": "scored",
+      "input": {
+        "base": [
+          {
+            "id": "mail",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 9,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "digest",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "daily",
+                    "sustainedArrivalBound": 5,
+                    "file": "mail.yaml",
+                    "line": 3
+                  }
+                ]
+              },
+              {
+                "name": "receipt",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "shop",
+                    "sustainedArrivalBound": 4,
+                    "file": "mail.yaml",
+                    "line": 7
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "head": [
+          {
+            "id": "mail",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 9,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "receipt",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "shop",
+                    "sustainedArrivalBound": 4,
+                    "file": "mail.yaml",
+                    "line": 3
+                  }
+                ]
+              },
+              {
+                "name": "digest",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "daily",
+                    "sustainedArrivalBound": 5,
+                    "file": "mail.yaml",
+                    "line": 7
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [],
+      "expectedInconclusiveQueueIds": []
+    },
+    {
+      "id": "partially-unmet-baseline",
+      "category": "scored",
+      "input": {
+        "base": [
+          {
+            "id": "reports",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 7,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "live",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "portal",
+                    "sustainedArrivalBound": 4,
+                    "file": "reports.yaml",
+                    "line": 3
+                  }
+                ]
+              },
+              {
+                "name": "scheduled",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "timer",
+                    "sustainedArrivalBound": 5,
+                    "file": "reports.yaml",
+                    "line": 7
+                  }
+                ]
+              },
+              {
+                "name": "backfill",
+                "priority": 3,
+                "producers": [
+                  {
+                    "id": "loader",
+                    "sustainedArrivalBound": 2,
+                    "file": "reports.yaml",
+                    "line": 11
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "head": [
+          {
+            "id": "reports",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 7,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "live",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "portal",
+                    "sustainedArrivalBound": 4,
+                    "file": "reports.yaml",
+                    "line": 3
+                  }
+                ]
+              },
+              {
+                "name": "backfill",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "loader",
+                    "sustainedArrivalBound": 2,
+                    "file": "reports.yaml",
+                    "line": 7
+                  }
+                ]
+              },
+              {
+                "name": "scheduled",
+                "priority": 3,
+                "producers": [
+                  {
+                    "id": "timer",
+                    "sustainedArrivalBound": 5,
+                    "file": "reports.yaml",
+                    "line": 11
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "queueId": "reports",
+          "className": "scheduled",
+          "declaredDemand": 5,
+          "availableCapacity": 1,
+          "unmetDemand": 2,
+          "contributingClasses": [
+            {
+              "className": "live",
+              "declaredDemand": 4,
+              "file": "reports.yaml",
+              "line": 3
+            },
+            {
+              "className": "backfill",
+              "declaredDemand": 2,
+              "file": "reports.yaml",
+              "line": 7
+            }
+          ],
+          "sourceLocations": [
+            {
+              "file": "reports.yaml",
+              "line": 11
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedInconclusiveQueueIds": []
+    },
+    {
+      "id": "shared-class-names",
+      "category": "scored",
+      "input": {
+        "base": [
+          {
+            "id": "east",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 8,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "express",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "online",
+                    "sustainedArrivalBound": 6,
+                    "file": "east.yaml",
+                    "line": 5
+                  }
+                ]
+              },
+              {
+                "name": "bulk",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "sync",
+                    "sustainedArrivalBound": 4,
+                    "file": "east.yaml",
+                    "line": 9
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "west",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 7,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "bulk",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "sync",
+                    "sustainedArrivalBound": 4,
+                    "file": "west.yaml",
+                    "line": 5
+                  }
+                ]
+              },
+              {
+                "name": "express",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "online",
+                    "sustainedArrivalBound": 6,
+                    "file": "west.yaml",
+                    "line": 9
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "head": [
+          {
+            "id": "west",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 7,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "bulk",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "sync",
+                    "sustainedArrivalBound": 4,
+                    "file": "west.yaml",
+                    "line": 5
+                  }
+                ]
+              },
+              {
+                "name": "express",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "online",
+                    "sustainedArrivalBound": 6,
+                    "file": "west.yaml",
+                    "line": 9
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "east",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 8,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "bulk",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "sync",
+                    "sustainedArrivalBound": 4,
+                    "file": "east.yaml",
+                    "line": 5
+                  }
+                ]
+              },
+              {
+                "name": "express",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "online",
+                    "sustainedArrivalBound": 6,
+                    "file": "east.yaml",
+                    "line": 9
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "queueId": "east",
+          "className": "express",
+          "declaredDemand": 6,
+          "availableCapacity": 4,
+          "unmetDemand": 2,
+          "contributingClasses": [
+            {
+              "className": "bulk",
+              "declaredDemand": 4,
+              "file": "east.yaml",
+              "line": 5
+            }
+          ],
+          "sourceLocations": [
+            {
+              "file": "east.yaml",
+              "line": 9
+            }
+          ],
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedInconclusiveQueueIds": []
+    },
+    {
+      "id": "unknown-arrival-bounds",
+      "category": "inconclusive",
+      "input": {
+        "base": [
+          {
+            "id": "index",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 5,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "full",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "loader",
+                    "file": "index.yaml",
+                    "line": 3
+                  }
+                ]
+              },
+              {
+                "name": "delta",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "feed",
+                    "sustainedArrivalBound": 4,
+                    "file": "index.yaml",
+                    "line": 7
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "cache",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 5,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "warm",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "fetch",
+                    "sustainedArrivalBound": 3,
+                    "file": "cache.yaml",
+                    "line": 3
+                  }
+                ]
+              },
+              {
+                "name": "refresh",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "timer",
+                    "sustainedArrivalBound": 4,
+                    "file": "cache.yaml",
+                    "line": 7
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "head": [
+          {
+            "id": "index",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 5,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "delta",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "feed",
+                    "sustainedArrivalBound": 4,
+                    "file": "index.yaml",
+                    "line": 3
+                  }
+                ]
+              },
+              {
+                "name": "full",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "loader",
+                    "sustainedArrivalBound": 3,
+                    "file": "index.yaml",
+                    "line": 7
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "cache",
+            "scheduling": "strict-priority",
+            "serviceCapacity": 5,
+            "unit": "jobs/s",
+            "classes": [
+              {
+                "name": "refresh",
+                "priority": 1,
+                "producers": [
+                  {
+                    "id": "timer",
+                    "file": "cache.yaml",
+                    "line": 3
+                  }
+                ]
+              },
+              {
+                "name": "warm",
+                "priority": 2,
+                "producers": [
+                  {
+                    "id": "fetch",
+                    "sustainedArrivalBound": 3,
+                    "file": "cache.yaml",
+                    "line": 7
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [],
+      "expectedInconclusiveQueueIds": ["cache", "index"]
+    }
+  ]
+}
