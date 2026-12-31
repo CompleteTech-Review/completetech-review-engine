@@ -1,0 +1,224 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "view-dependency-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline complete schema and caller-resolved dependency snapshots. Labels identify the retained view and missing before-column; incomplete inventories are checked separately and excluded from clean-case scoring.",
+  "cases": [
+    {
+      "id": "shared-removed-column",
+      "description": "Two retained views share a base column that is removed; both exact view-column edges are findings.",
+      "before": {
+        "complete": true,
+        "columns": [
+          { "schema": "app", "table": "accounts", "column": "legacy_id", "nullable": true },
+          { "schema": "app", "table": "accounts", "column": "id", "nullable": false }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [{ "schema": "app", "table": "accounts", "column": "id", "nullable": false }]
+      },
+      "renames": [],
+      "beforeDependencies": {
+        "complete": true,
+        "edges": [
+          {
+            "view": { "schema": "app", "view": "account_summary" },
+            "dependsOn": { "schema": "app", "table": "accounts", "column": "legacy_id" }
+          },
+          {
+            "view": { "schema": "app", "view": "account_export" },
+            "dependsOn": { "schema": "app", "table": "accounts", "column": "legacy_id" }
+          }
+        ]
+      },
+      "afterDependencies": {
+        "complete": true,
+        "edges": [
+          {
+            "view": { "schema": "app", "view": "account_summary" },
+            "dependsOn": { "schema": "app", "table": "accounts", "column": "legacy_id" }
+          },
+          {
+            "view": { "schema": "app", "view": "account_export" },
+            "dependsOn": { "schema": "app", "table": "accounts", "column": "legacy_id" }
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/101_accounts.sql", "line": 12 }],
+      "expected": [
+        {
+          "view": { "schema": "app", "view": "account_export" },
+          "column": { "schema": "app", "table": "accounts", "column": "legacy_id" }
+        },
+        {
+          "view": { "schema": "app", "view": "account_summary" },
+          "column": { "schema": "app", "table": "accounts", "column": "legacy_id" }
+        }
+      ]
+    },
+    {
+      "id": "explicit-rename-continuity",
+      "description": "The retained dependency still names the old identity, and an explicit same-table rename maps it to the surviving new identity.",
+      "before": {
+        "complete": true,
+        "columns": [{ "schema": "app", "table": "users", "column": "email", "nullable": true }]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          { "schema": "app", "table": "users", "column": "primary_email", "nullable": true }
+        ]
+      },
+      "renames": [
+        {
+          "from": { "schema": "app", "table": "users", "column": "email" },
+          "to": { "schema": "app", "table": "users", "column": "primary_email" }
+        }
+      ],
+      "beforeDependencies": {
+        "complete": true,
+        "edges": [
+          {
+            "view": { "schema": "app", "view": "contacts" },
+            "dependsOn": { "schema": "app", "table": "users", "column": "email" }
+          }
+        ]
+      },
+      "afterDependencies": {
+        "complete": true,
+        "edges": [
+          {
+            "view": { "schema": "app", "view": "contacts" },
+            "dependsOn": { "schema": "app", "table": "users", "column": "email" }
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/102_email_rename.sql", "line": 4 }],
+      "expected": []
+    },
+    {
+      "id": "removed-view",
+      "description": "A removed view has no after edge, so its old dependency is not a retained broken edge.",
+      "before": {
+        "complete": true,
+        "columns": [{ "schema": "app", "table": "events", "column": "old_code", "nullable": true }]
+      },
+      "after": { "complete": true, "columns": [] },
+      "renames": [],
+      "beforeDependencies": {
+        "complete": true,
+        "edges": [
+          {
+            "view": { "schema": "app", "view": "retired_events" },
+            "dependsOn": { "schema": "app", "table": "events", "column": "old_code" }
+          }
+        ]
+      },
+      "afterDependencies": { "complete": true, "edges": [] },
+      "sources": [{ "path": "migrations/103_retire_events.sql", "line": 8 }],
+      "expected": []
+    },
+    {
+      "id": "view-rewired-to-survivor",
+      "description": "A retained view drops its removed-column edge and points to a surviving column instead.",
+      "before": {
+        "complete": true,
+        "columns": [
+          { "schema": "app", "table": "orders", "column": "legacy_status", "nullable": true },
+          { "schema": "app", "table": "orders", "column": "status", "nullable": false }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [{ "schema": "app", "table": "orders", "column": "status", "nullable": false }]
+      },
+      "renames": [],
+      "beforeDependencies": {
+        "complete": true,
+        "edges": [
+          {
+            "view": { "schema": "app", "view": "open_orders" },
+            "dependsOn": { "schema": "app", "table": "orders", "column": "legacy_status" }
+          }
+        ]
+      },
+      "afterDependencies": {
+        "complete": true,
+        "edges": [
+          {
+            "view": { "schema": "app", "view": "open_orders" },
+            "dependsOn": { "schema": "app", "table": "orders", "column": "status" }
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/104_order_status.sql", "line": 19 }],
+      "expected": []
+    },
+    {
+      "id": "identical-view-names-across-schemas",
+      "description": "Same view and relation names in two schemas remain distinct; only alpha's retained dependency is broken.",
+      "before": {
+        "complete": true,
+        "columns": [
+          { "schema": "alpha", "table": "records", "column": "code", "nullable": true },
+          { "schema": "beta", "table": "records", "column": "code", "nullable": true }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [{ "schema": "beta", "table": "records", "column": "code", "nullable": true }]
+      },
+      "renames": [],
+      "beforeDependencies": {
+        "complete": true,
+        "edges": [
+          {
+            "view": { "schema": "alpha", "view": "summary" },
+            "dependsOn": { "schema": "alpha", "table": "records", "column": "code" }
+          },
+          {
+            "view": { "schema": "beta", "view": "summary" },
+            "dependsOn": { "schema": "beta", "table": "records", "column": "code" }
+          }
+        ]
+      },
+      "afterDependencies": {
+        "complete": true,
+        "edges": [
+          {
+            "view": { "schema": "alpha", "view": "summary" },
+            "dependsOn": { "schema": "alpha", "table": "records", "column": "code" }
+          },
+          {
+            "view": { "schema": "beta", "view": "summary" },
+            "dependsOn": { "schema": "beta", "table": "records", "column": "code" }
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/105_alpha_drop.sql", "line": 6 }],
+      "expected": [
+        {
+          "view": { "schema": "alpha", "view": "summary" },
+          "column": { "schema": "alpha", "table": "records", "column": "code" }
+        }
+      ]
+    },
+    {
+      "id": "removed-column-without-retained-view-edge",
+      "description": "A column is removed but no view dependency references it, so no view finding is warranted.",
+      "before": {
+        "complete": true,
+        "columns": [
+          { "schema": "app", "table": "sessions", "column": "obsolete_tag", "nullable": true }
+        ]
+      },
+      "after": { "complete": true, "columns": [] },
+      "renames": [],
+      "beforeDependencies": { "complete": true, "edges": [] },
+      "afterDependencies": { "complete": true, "edges": [] },
+      "sources": [{ "path": "migrations/106_sessions.sql", "line": 2 }],
+      "expected": []
+    }
+  ]
+}
