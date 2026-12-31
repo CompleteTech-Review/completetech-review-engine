@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "source-line-range-corpus-v1",
+  "validator": "validateDocLinkLineRanges",
+  "scope": "Fictional pull request snapshots with shortened target files and caller supplied line counts. Offline only; no filesystem lookup or link requests.",
+  "cases": [
+    {
+      "id": "final-valid-line-after-shortening",
+      "description": "After a target is shortened to eight lines, a link to its final line remains valid.",
+      "inventoryComplete": true,
+      "files": [
+        { "path": "docs/index.md", "kind": "markdown", "lineCount": 20 },
+        { "path": "src/guide.ts", "kind": "typescript", "lineCount": 8 }
+      ],
+      "links": [
+        { "sourcePath": "docs/index.md", "sourceLine": 4, "destination": "../src/guide.ts#L8" }
+      ],
+      "expected": []
+    },
+    {
+      "id": "partially-out-of-range-span",
+      "description": "A range whose start remains valid but whose end exceeds the shortened target is invalid.",
+      "inventoryComplete": true,
+      "files": [
+        { "path": "docs/index.md", "kind": "markdown", "lineCount": 20 },
+        { "path": "src/guide.ts", "kind": "typescript", "lineCount": 8 }
+      ],
+      "links": [
+        { "sourcePath": "docs/index.md", "sourceLine": 7, "destination": "../src/guide.ts#L7-L9" }
+      ],
+      "expected": [
+        {
+          "code": "out-of-range",
+          "linkIndex": 0,
+          "sourcePath": "docs/index.md",
+          "sourceLine": 7,
+          "targetPath": "src/guide.ts"
+        }
+      ]
+    },
+    {
+      "id": "reversed-coordinates",
+      "description": "A reversed range remains invalid independently of the target line count.",
+      "inventoryComplete": true,
+      "files": [
+        { "path": "docs/index.md", "kind": "markdown", "lineCount": 20 },
+        { "path": "src/guide.ts", "kind": "typescript", "lineCount": 8 }
+      ],
+      "links": [
+        { "sourcePath": "docs/index.md", "sourceLine": 9, "destination": "../src/guide.ts#L9-L7" }
+      ],
+      "expected": [
+        {
+          "code": "reversed-range",
+          "linkIndex": 0,
+          "sourcePath": "docs/index.md",
+          "sourceLine": 9,
+          "targetPath": "src/guide.ts"
+        }
+      ]
+    },
+    {
+      "id": "known-empty-target",
+      "description": "A known zero-line target cannot satisfy a positive source line reference.",
+      "inventoryComplete": true,
+      "files": [
+        { "path": "docs/index.md", "kind": "markdown", "lineCount": 20 },
+        { "path": "src/empty.ts", "kind": "typescript", "lineCount": 0 }
+      ],
+      "links": [
+        { "sourcePath": "docs/index.md", "sourceLine": 12, "destination": "../src/empty.ts#L1" }
+      ],
+      "expected": [
+        {
+          "code": "out-of-range",
+          "linkIndex": 0,
+          "sourcePath": "docs/index.md",
+          "sourceLine": 12,
+          "targetPath": "src/empty.ts"
+        }
+      ]
+    },
+    {
+      "id": "missing-line-count",
+      "description": "A listed target with no supplied line count has unavailable evidence, not invalid coordinates.",
+      "inventoryComplete": true,
+      "files": [
+        { "path": "docs/index.md", "kind": "markdown", "lineCount": 20 },
+        { "path": "src/unknown.ts", "kind": "typescript" }
+      ],
+      "links": [
+        {
+          "sourcePath": "docs/index.md",
+          "sourceLine": 15,
+          "destination": "../src/unknown.ts#L3-L4"
+        }
+      ],
+      "expected": [
+        {
+          "code": "line-count-unavailable",
+          "linkIndex": 0,
+          "sourcePath": "docs/index.md",
+          "sourceLine": 15,
+          "targetPath": "src/unknown.ts"
+        }
+      ]
+    },
+    {
+      "id": "missing-file-complete-inventory",
+      "description": "A target absent from a complete head inventory is missing.",
+      "inventoryComplete": true,
+      "files": [{ "path": "docs/index.md", "kind": "markdown", "lineCount": 20 }],
+      "links": [
+        { "sourcePath": "docs/index.md", "sourceLine": 18, "destination": "../src/deleted.ts#L2" }
+      ],
+      "expected": [
+        {
+          "code": "target-missing",
+          "linkIndex": 0,
+          "sourcePath": "docs/index.md",
+          "sourceLine": 18,
+          "targetPath": "src/deleted.ts"
+        }
+      ]
+    },
+    {
+      "id": "missing-file-partial-inventory",
+      "description": "A target absent from a partial head inventory remains unknown because the inventory may omit it.",
+      "inventoryComplete": false,
+      "files": [{ "path": "docs/index.md", "kind": "markdown", "lineCount": 20 }],
+      "links": [
+        { "sourcePath": "docs/index.md", "sourceLine": 19, "destination": "../src/deleted.ts#L2" }
+      ],
+      "expected": [
+        {
+          "code": "inventory-incomplete",
+          "linkIndex": 0,
+          "sourcePath": "docs/index.md",
+          "sourceLine": 19,
+          "targetPath": "src/deleted.ts"
+        }
+      ]
+    },
+    {
+      "id": "relative-query-repeated-and-heading-links",
+      "description": "Relative targets ignore query strings, identical occurrences retain multiplicity and source locations, and ordinary heading anchors are ignored.",
+      "inventoryComplete": true,
+      "files": [
+        { "path": "docs/index.md", "kind": "markdown", "lineCount": 20 },
+        { "path": "src/guide.ts", "kind": "typescript", "lineCount": 8 }
+      ],
+      "links": [
+        {
+          "sourcePath": "docs/index.md",
+          "sourceLine": 21,
+          "destination": "../src/guide.ts?view=compact#L8-L9"
+        },
+        {
+          "sourcePath": "docs/index.md",
+          "sourceLine": 22,
+          "destination": "../src/guide.ts?view=compact#L8-L9"
+        },
+        {
+          "sourcePath": "docs/index.md",
+          "sourceLine": 23,
+          "destination": "../src/guide.ts#overview"
+        }
+      ],
+      "expected": [
+        {
+          "code": "out-of-range",
+          "linkIndex": 0,
+          "sourcePath": "docs/index.md",
+          "sourceLine": 21,
+          "targetPath": "src/guide.ts"
+        },
+        {
+          "code": "out-of-range",
+          "linkIndex": 1,
+          "sourcePath": "docs/index.md",
+          "sourceLine": 22,
+          "targetPath": "src/guide.ts"
+        }
+      ]
+    }
+  ]
+}
