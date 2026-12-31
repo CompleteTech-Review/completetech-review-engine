@@ -1,0 +1,7 @@
+# Visual diff artifact pair binding
+
+`assessVisualDiffArtifactPairs` is a private, offline boundary that converts normalized comparison observations into admitted outcomes for `assessVisualSnapshotMatrix`. Each observation names an ordered baseline artifact and candidate artifact. The baseline must be the explicitly selected baseline for the exact story, viewport, theme and browser combination; both artifacts must belong to that combination. The candidate head is then checked by the matrix against the trusted current head. Reversed pairs, unselected baselines, missing artifacts and cross-variant artifacts cannot establish a comparison. Stale candidates remain visible as stale coverage.
+
+Finding fingerprints remain independent associations on a comparison observation. A verified failed exact pair with no fingerprints establishes available comparison coverage but cannot reproduce a finding. Conflicting observations for one variant are reported by the matrix as conflict and leave collection completeness unknown. Missing baseline selections or missing exact comparisons retain incomplete coverage.
+
+The caller still must authorize the repository and head, obtain trusted artifact identities and baseline selections, validate comparison origin and result, and establish finding correlations. This module does not inspect image bytes, store artifacts, calculate thresholds, select retries, contact external services or create live VisualGuard integrations. These limits leave the customer CI ingestion and production activation criteria open for their maintainers.
