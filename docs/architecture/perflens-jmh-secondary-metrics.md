@@ -1,0 +1,7 @@
+# PerfLens JMH secondary metrics
+
+`packages/review/src/perflens-jmh-secondary-metrics.ts` provides the private offline adapter `assessPerfLensJmhSecondaryMetric`. A caller selects a benchmark, JMH mode, optional parameter map, exact secondary metric key and expected units. The adapter independently selects at most one matching benchmark row per report and reads only that exact key from `secondaryMetrics` on both baseline and current rows. It never substitutes `primaryMetric`, even if its units match.
+
+Parameter keys are sorted for matching and deterministic metric identity. The trusted binding must repeat the selected secondary metric key and units. That key is included in the metric identity passed with both measurements and the trusted binding to `assessPerfLensComparison`. Missing benchmark rows or missing exact metric keys yield an incomplete comparison; duplicate matching rows, nonfinite scores, changed units and a binding metric mismatch are rejected. The caller's trusted comparison outcome is used; scores are not thresholded or used to infer regressions.
+
+This is an internal offline adapter. It neither runs Java/JMH nor authenticates reports, establishes provenance, ingests production data, nor connects to live evidence flows. A trusted integration must establish authorization, report integrity, execution, revision freshness and the comparison outcome. Thresholds and automatic regression inference are out of scope.
