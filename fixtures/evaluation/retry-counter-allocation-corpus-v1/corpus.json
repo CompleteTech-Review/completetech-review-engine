@@ -1,0 +1,416 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "exact-fit",
+      "input": {
+        "source": { "repository": "shop", "revision": "r1", "path": "src/pay.ts", "line": 12 },
+        "maxTotalAttempts": 5,
+        "independentCountersConfirmed": true,
+        "sharedInitialAttemptConfirmed": true,
+        "globalClampEnforced": false,
+        "resetSemantics": "no-reset",
+        "errorBudgets": [
+          { "error": "TIMEOUT", "kind": "retryable", "maxRetries": 3 },
+          { "error": "BUSY", "kind": "retryable", "maxRetries": 1 }
+        ]
+      },
+      "expected": {
+        "status": "within-budget",
+        "totalAttemptLimit": 5,
+        "perErrorRetryBound": 4,
+        "sharedInitialAttempts": 1,
+        "combinedAttemptBound": 5,
+        "diagnostics": [],
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "one-excess-retry",
+      "input": {
+        "source": { "repository": "shop", "revision": "r2", "path": "src/pay.ts", "line": 12 },
+        "maxTotalAttempts": 5,
+        "independentCountersConfirmed": true,
+        "sharedInitialAttemptConfirmed": true,
+        "globalClampEnforced": false,
+        "resetSemantics": "no-reset",
+        "errorBudgets": [
+          { "error": "TIMEOUT", "kind": "retryable", "maxRetries": 3 },
+          { "error": "BUSY", "kind": "retryable", "maxRetries": 2 }
+        ]
+      },
+      "expected": {
+        "status": "exceeds-budget",
+        "totalAttemptLimit": 5,
+        "perErrorRetryBound": 5,
+        "sharedInitialAttempts": 1,
+        "combinedAttemptBound": 6,
+        "diagnostics": [
+          {
+            "code": "combined-bound-exceeds-limit",
+            "sources": [
+              { "repository": "shop", "revision": "r2", "path": "src/pay.ts", "line": 12 }
+            ],
+            "evidenceLevel": "static_tool",
+            "validatorVersion": "1.0.0"
+          }
+        ],
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "terminal-zero",
+      "input": {
+        "source": { "repository": "mail", "revision": "r1", "path": "src/send.ts", "line": 24 },
+        "maxTotalAttempts": 6,
+        "independentCountersConfirmed": true,
+        "sharedInitialAttemptConfirmed": true,
+        "globalClampEnforced": false,
+        "resetSemantics": "no-reset",
+        "errorBudgets": [
+          { "error": "TIMEOUT", "kind": "retryable", "maxRetries": 2 },
+          { "error": "BUSY", "kind": "retryable", "maxRetries": 1 },
+          { "error": "OFFLINE", "kind": "retryable", "maxRetries": 1 },
+          { "error": "INVALID", "kind": "terminal", "maxRetries": 0 }
+        ]
+      },
+      "expected": {
+        "status": "within-budget",
+        "totalAttemptLimit": 6,
+        "perErrorRetryBound": 4,
+        "sharedInitialAttempts": 1,
+        "combinedAttemptBound": 5,
+        "diagnostics": [],
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "three-counters-exceed",
+      "input": {
+        "source": { "repository": "mail", "revision": "r2", "path": "src/send.ts", "line": 24 },
+        "maxTotalAttempts": 6,
+        "independentCountersConfirmed": true,
+        "sharedInitialAttemptConfirmed": true,
+        "globalClampEnforced": false,
+        "resetSemantics": "no-reset",
+        "errorBudgets": [
+          { "error": "TIMEOUT", "kind": "retryable", "maxRetries": 2 },
+          { "error": "BUSY", "kind": "retryable", "maxRetries": 2 },
+          { "error": "OFFLINE", "kind": "retryable", "maxRetries": 2 },
+          { "error": "INVALID", "kind": "terminal", "maxRetries": 0 }
+        ]
+      },
+      "expected": {
+        "status": "exceeds-budget",
+        "totalAttemptLimit": 6,
+        "perErrorRetryBound": 6,
+        "sharedInitialAttempts": 1,
+        "combinedAttemptBound": 7,
+        "diagnostics": [
+          {
+            "code": "combined-bound-exceeds-limit",
+            "sources": [
+              { "repository": "mail", "revision": "r2", "path": "src/send.ts", "line": 24 }
+            ],
+            "evidenceLevel": "static_tool",
+            "validatorVersion": "1.0.0"
+          }
+        ],
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "initial-only",
+      "input": {
+        "source": { "repository": "shop", "revision": "r1", "path": "src/order.ts", "line": 8 },
+        "maxTotalAttempts": 1,
+        "independentCountersConfirmed": true,
+        "sharedInitialAttemptConfirmed": true,
+        "globalClampEnforced": false,
+        "resetSemantics": "no-reset",
+        "errorBudgets": [
+          { "error": "TIMEOUT", "kind": "retryable", "maxRetries": 0 },
+          { "error": "BUSY", "kind": "retryable", "maxRetries": 0 }
+        ]
+      },
+      "expected": {
+        "status": "within-budget",
+        "totalAttemptLimit": 1,
+        "perErrorRetryBound": 0,
+        "sharedInitialAttempts": 1,
+        "combinedAttemptBound": 1,
+        "diagnostics": [],
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "terminal-retry",
+      "input": {
+        "source": { "repository": "shop", "revision": "r3", "path": "src/pay.ts", "line": 12 },
+        "maxTotalAttempts": 5,
+        "independentCountersConfirmed": true,
+        "sharedInitialAttemptConfirmed": true,
+        "globalClampEnforced": false,
+        "resetSemantics": "no-reset",
+        "errorBudgets": [
+          { "error": "TIMEOUT", "kind": "retryable", "maxRetries": 3 },
+          { "error": "BUSY", "kind": "retryable", "maxRetries": 1 },
+          { "error": "INVALID", "kind": "terminal", "maxRetries": 1 }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "totalAttemptLimit": 5,
+        "perErrorRetryBound": null,
+        "sharedInitialAttempts": null,
+        "combinedAttemptBound": null,
+        "diagnostics": [
+          {
+            "code": "terminal-error-retry",
+            "sources": [
+              { "repository": "shop", "revision": "r3", "path": "src/pay.ts", "line": 12 }
+            ],
+            "evidenceLevel": "static_tool",
+            "validatorVersion": "1.0.0"
+          }
+        ],
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "enforced-clamp",
+      "input": {
+        "source": { "repository": "shop", "revision": "r4", "path": "src/pay.ts", "line": 12 },
+        "maxTotalAttempts": 5,
+        "independentCountersConfirmed": true,
+        "sharedInitialAttemptConfirmed": true,
+        "globalClampEnforced": true,
+        "resetSemantics": "no-reset",
+        "errorBudgets": [
+          { "error": "TIMEOUT", "kind": "retryable", "maxRetries": 3 },
+          { "error": "BUSY", "kind": "retryable", "maxRetries": 2 }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "totalAttemptLimit": 5,
+        "perErrorRetryBound": null,
+        "sharedInitialAttempts": null,
+        "combinedAttemptBound": null,
+        "diagnostics": [
+          {
+            "code": "global-clamp-enforced",
+            "sources": [
+              { "repository": "shop", "revision": "r4", "path": "src/pay.ts", "line": 12 }
+            ],
+            "evidenceLevel": "static_tool",
+            "validatorVersion": "1.0.0"
+          }
+        ],
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "unsupported-reset",
+      "input": {
+        "source": { "repository": "shop", "revision": "r5", "path": "src/pay.ts", "line": 12 },
+        "maxTotalAttempts": 5,
+        "independentCountersConfirmed": true,
+        "sharedInitialAttemptConfirmed": true,
+        "globalClampEnforced": false,
+        "resetSemantics": "unsupported",
+        "errorBudgets": [
+          { "error": "TIMEOUT", "kind": "retryable", "maxRetries": 3 },
+          { "error": "BUSY", "kind": "retryable", "maxRetries": 2 }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "totalAttemptLimit": 5,
+        "perErrorRetryBound": null,
+        "sharedInitialAttempts": null,
+        "combinedAttemptBound": null,
+        "diagnostics": [
+          {
+            "code": "unsupported-reset-semantics",
+            "sources": [
+              { "repository": "shop", "revision": "r5", "path": "src/pay.ts", "line": 12 }
+            ],
+            "evidenceLevel": "static_tool",
+            "validatorVersion": "1.0.0"
+          }
+        ],
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "unconfirmed-counters",
+      "input": {
+        "source": { "repository": "shop", "revision": "r6", "path": "src/pay.ts", "line": 12 },
+        "maxTotalAttempts": 5,
+        "independentCountersConfirmed": false,
+        "sharedInitialAttemptConfirmed": true,
+        "globalClampEnforced": false,
+        "resetSemantics": "no-reset",
+        "errorBudgets": [
+          { "error": "TIMEOUT", "kind": "retryable", "maxRetries": 3 },
+          { "error": "BUSY", "kind": "retryable", "maxRetries": 2 }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "totalAttemptLimit": 5,
+        "perErrorRetryBound": null,
+        "sharedInitialAttempts": null,
+        "combinedAttemptBound": null,
+        "diagnostics": [
+          {
+            "code": "unknown",
+            "sources": [
+              { "repository": "shop", "revision": "r6", "path": "src/pay.ts", "line": 12 }
+            ],
+            "evidenceLevel": "static_tool",
+            "validatorVersion": "1.0.0"
+          }
+        ],
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "unconfirmed-initial",
+      "input": {
+        "source": { "repository": "shop", "revision": "r7", "path": "src/pay.ts", "line": 12 },
+        "maxTotalAttempts": 5,
+        "independentCountersConfirmed": true,
+        "sharedInitialAttemptConfirmed": false,
+        "globalClampEnforced": false,
+        "resetSemantics": "no-reset",
+        "errorBudgets": [
+          { "error": "TIMEOUT", "kind": "retryable", "maxRetries": 3 },
+          { "error": "BUSY", "kind": "retryable", "maxRetries": 2 }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "totalAttemptLimit": 5,
+        "perErrorRetryBound": null,
+        "sharedInitialAttempts": null,
+        "combinedAttemptBound": null,
+        "diagnostics": [
+          {
+            "code": "unknown",
+            "sources": [
+              { "repository": "shop", "revision": "r7", "path": "src/pay.ts", "line": 12 }
+            ],
+            "evidenceLevel": "static_tool",
+            "validatorVersion": "1.0.0"
+          }
+        ],
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "largest-safe-fit",
+      "input": {
+        "source": { "repository": "test", "revision": "r1", "path": "src/limit.ts", "line": 5 },
+        "maxTotalAttempts": 9007199254740991,
+        "independentCountersConfirmed": true,
+        "sharedInitialAttemptConfirmed": true,
+        "globalClampEnforced": false,
+        "resetSemantics": "no-reset",
+        "errorBudgets": [
+          { "error": "TIMEOUT", "kind": "retryable", "maxRetries": 9007199254740989 },
+          { "error": "BUSY", "kind": "retryable", "maxRetries": 1 }
+        ]
+      },
+      "expected": {
+        "status": "within-budget",
+        "totalAttemptLimit": 9007199254740991,
+        "perErrorRetryBound": 9007199254740990,
+        "sharedInitialAttempts": 1,
+        "combinedAttemptBound": 9007199254740991,
+        "diagnostics": [],
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "unsafe-initial-attempt",
+      "input": {
+        "source": { "repository": "test", "revision": "r2", "path": "src/limit.ts", "line": 5 },
+        "maxTotalAttempts": 9007199254740991,
+        "independentCountersConfirmed": true,
+        "sharedInitialAttemptConfirmed": true,
+        "globalClampEnforced": false,
+        "resetSemantics": "no-reset",
+        "errorBudgets": [
+          { "error": "TIMEOUT", "kind": "retryable", "maxRetries": 9007199254740989 },
+          { "error": "BUSY", "kind": "retryable", "maxRetries": 2 }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "totalAttemptLimit": 9007199254740991,
+        "perErrorRetryBound": null,
+        "sharedInitialAttempts": null,
+        "combinedAttemptBound": null,
+        "diagnostics": [
+          {
+            "code": "unsafe-arithmetic",
+            "sources": [
+              { "repository": "test", "revision": "r2", "path": "src/limit.ts", "line": 5 }
+            ],
+            "evidenceLevel": "static_tool",
+            "validatorVersion": "1.0.0"
+          }
+        ],
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    },
+    {
+      "id": "unsafe-retry-sum",
+      "input": {
+        "source": { "repository": "test", "revision": "r3", "path": "src/limit.ts", "line": 5 },
+        "maxTotalAttempts": 9007199254740991,
+        "independentCountersConfirmed": true,
+        "sharedInitialAttemptConfirmed": true,
+        "globalClampEnforced": false,
+        "resetSemantics": "no-reset",
+        "errorBudgets": [
+          { "error": "TIMEOUT", "kind": "retryable", "maxRetries": 9007199254740989 },
+          { "error": "BUSY", "kind": "retryable", "maxRetries": 3 }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "totalAttemptLimit": 9007199254740991,
+        "perErrorRetryBound": null,
+        "sharedInitialAttempts": null,
+        "combinedAttemptBound": null,
+        "diagnostics": [
+          {
+            "code": "unsafe-arithmetic",
+            "sources": [
+              { "repository": "test", "revision": "r3", "path": "src/limit.ts", "line": 5 }
+            ],
+            "evidenceLevel": "static_tool",
+            "validatorVersion": "1.0.0"
+          }
+        ],
+        "evidenceLevel": "static_tool",
+        "validatorVersion": "1.0.0"
+      }
+    }
+  ]
+}
