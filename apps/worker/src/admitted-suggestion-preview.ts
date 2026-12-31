@@ -115,12 +115,10 @@ export async function previewAdmittedSuggestions(
   const reviewed = structuredClone(review);
   const candidateSnapshot = structuredClone(candidates);
   const rangeSnapshot = structuredClone(ranges);
-  const key = {
-    tenantId: admittedRequest.tenantId,
-    runId: admittedRequest.runId,
-    expectedHeadSha: admittedRequest.expectedHeadSha,
-  };
-  check(uuid.test(key.tenantId) && uuid.test(key.runId) && sha.test(key.expectedHeadSha));
+  const tenantId = admittedRequest.tenantId;
+  const runId = admittedRequest.runId;
+  const expectedHeadSha = admittedRequest.expectedHeadSha;
+  check(uuid.test(tenantId) && uuid.test(runId) && sha.test(expectedHeadSha));
   check(
     typeof admittedRequest.expectedRepository === 'string' &&
       admittedRequest.expectedRepository.length > 0,
@@ -136,7 +134,8 @@ export async function previewAdmittedSuggestions(
       reviewed.pullRequestNumber === admittedRequest.expectedPullRequestNumber &&
       reviewed.headSha === admittedRequest.expectedHeadSha,
   );
-  const first = await reader.read(key, signal);
+  signal?.throwIfAborted();
+  const first = await reader.read({ tenantId, runId, expectedHeadSha }, signal);
   signal?.throwIfAborted();
   const snapshot = captureSnapshot(first, admittedRequest);
   // Save the validated observation before the next read can mutate an aliased value.
@@ -152,7 +151,8 @@ export async function previewAdmittedSuggestions(
     );
     suggestions.set(item.findingIndex, { expected: item.expected, replacement: item.replacement });
   }
-  const second = await reader.read(key, signal);
+  signal?.throwIfAborted();
+  const second = await reader.read({ tenantId, runId, expectedHeadSha }, signal);
   signal?.throwIfAborted();
   check(stable(second) === firstObservation);
   return composeConsolidatedReview(reviewed, { snapshot, suggestions, ranges: rangeSnapshot });
