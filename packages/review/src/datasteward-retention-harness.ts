@@ -53,6 +53,23 @@ const associationKey = (item: z.infer<typeof associationSchema>) =>
     item.findingId,
   ]);
 
+/** Compare validated ISO instants without discarding fractional digits. */
+function compareInstants(left: string, right: string): number {
+  const parts = (value: string) => {
+    const match = /^(.*T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
+    if (!match) throw new Error('Invalid DataSteward retention harness summary');
+    const wholeSecond = Date.parse(`${match[1]}${match[3]}`);
+    return { second: wholeSecond, fraction: match[2] ?? '' };
+  };
+  const a = parts(left);
+  const b = parts(right);
+  if (a.second !== b.second) return a.second < b.second ? -1 : 1;
+  const width = Math.max(a.fraction.length, b.fraction.length);
+  const fractionA = a.fraction.padEnd(width, '0');
+  const fractionB = b.fraction.padEnd(width, '0');
+  return fractionA === fractionB ? 0 : fractionA < fractionB ? -1 : 1;
+}
+
 /** Projects trusted normalized retention harness facts through the shared CI assessor. */
 export function assessDataStewardRetentionHarness(input: unknown, reviewScope: unknown) {
   let parsed: z.infer<typeof inputSchema>;
@@ -64,7 +81,7 @@ export function assessDataStewardRetentionHarness(input: unknown, reviewScope: u
 
   const assertions = new Set<string>();
   for (const assertion of parsed.assertions) {
-    if (Date.parse(assertion.windowStart) > Date.parse(assertion.windowEnd)) {
+    if (compareInstants(assertion.windowStart, assertion.windowEnd) > 0) {
       throw new Error('Invalid DataSteward retention harness summary');
     }
     const key = associationKey(assertion);
@@ -75,7 +92,7 @@ export function assessDataStewardRetentionHarness(input: unknown, reviewScope: u
   const attempts = new Set<string>();
   for (const observation of parsed.observations) {
     if (
-      Date.parse(observation.windowStart) > Date.parse(observation.windowEnd) ||
+      compareInstants(observation.windowStart, observation.windowEnd) > 0 ||
       attempts.has(observation.attemptId)
     ) {
       throw new Error('Invalid DataSteward retention harness summary');
@@ -90,8 +107,8 @@ export function assessDataStewardRetentionHarness(input: unknown, reviewScope: u
         item.applicable &&
         item.outcome === 'failed' &&
         item.verification === 'complete' &&
-        Date.parse(item.observedAt) >= Date.parse(item.windowStart) &&
-        Date.parse(item.observedAt) <= Date.parse(item.windowEnd),
+        compareInstants(item.observedAt, item.windowStart) >= 0 &&
+        compareInstants(item.observedAt, item.windowEnd) <= 0,
     )
     .map((item) => ({
       ...parsed.scope,
