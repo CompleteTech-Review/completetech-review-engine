@@ -1,3 +1,5 @@
+import { agentObservationId, seriesObservations } from './series-reference';
+
 type FeedbackPrecisionSeriesPoint = {
   asOf: string;
   agentId: string;
@@ -96,7 +98,7 @@ function groupKey(point: FeedbackPrecisionSeriesPoint) {
 }
 
 export function AgentSeries({
-  points = examplePoints,
+  points = [...examplePoints, ...seriesObservations],
 }: {
   readonly points?: readonly FeedbackPrecisionSeriesPoint[];
 }) {
@@ -140,7 +142,7 @@ export function AgentSeries({
               {[...observations]
                 .sort((left, right) => left.asOf.localeCompare(right.asOf))
                 .map((point) => (
-                  <tr key={point.asOf}>
+                  <tr key={point.asOf} id={agentObservationId(point)}>
                     <th scope="row">
                       <time dateTime={point.asOf}>{point.asOf}</time>
                     </th>
