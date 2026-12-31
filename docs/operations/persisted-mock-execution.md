@@ -146,6 +146,11 @@ cover worker completion, timeout, cancellation, cleanup and independent concurre
 runs. The [worker tests](../../apps/worker/test/mock-execution.test.ts) exercise the
 controlled sequence through `createMockReviewExecutor`, alongside explicit
 configuration, tenant binding and persistence failures. The
+[stage failure persistence tests](../../apps/worker/test/stage-failure-persistence.test.ts)
+trace second-stage failure, cancellation and timeout through the real sequence to
+the observed execution commit callback, verifying incomplete decisions, reason
+mapping, empty observations, omission of the first stage's publication, commit wait
+and rejection propagation, and a completed blocking control. The
 [store tests](../../packages/db/test/review-execution-store.test.ts) retain replay,
 conflicting-input, concurrency and tenant-isolation coverage with PostgreSQL.
 Disposable PostgreSQL replay and isolation still require the owned fixture database
