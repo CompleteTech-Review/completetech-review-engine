@@ -22,49 +22,93 @@ export interface WorkflowPolicyReader {
   read(tenantId: string): Promise<WorkflowTenantPolicySnapshot>;
 }
 
-function isPolicySnapshot(value: unknown, tenantId: string): value is WorkflowTenantPolicySnapshot {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Record<string, unknown>;
-  if (
-    candidate.tenantId !== tenantId ||
-    !Array.isArray(candidate.requiredGateTypes) ||
-    !candidate.requiredGateTypes.every(
-      (type) =>
-        typeof type === 'string' &&
-        WORKFLOW_NODE_TYPES.includes(type as (typeof WORKFLOW_NODE_TYPES)[number]),
-    ) ||
-    new Set(candidate.requiredGateTypes).size !== candidate.requiredGateTypes.length ||
-    typeof candidate.nodeCostCeilingsMicrousd !== 'object' ||
-    candidate.nodeCostCeilingsMicrousd === null ||
-    Array.isArray(candidate.nodeCostCeilingsMicrousd)
-  )
-    return false;
-  const validCeilings = Object.entries(candidate.nodeCostCeilingsMicrousd).every(
-    ([id, ceiling]) => id.length > 0 && Number.isSafeInteger(ceiling) && (ceiling as number) >= 0,
-  );
-  if (!validCeilings) return false;
-  if (!Object.hasOwn(candidate, 'availableModelTurns')) return true;
-  if (!Array.isArray(candidate.availableModelTurns)) return false;
-  const pins = candidate.availableModelTurns;
-  const keys = new Set<string>();
-  for (const pin of pins) {
-    if (typeof pin !== 'object' || pin === null || Array.isArray(pin)) return false;
-    const entry = pin as Record<string, unknown>;
+function capturePolicySnapshot(
+  value: unknown,
+  tenantId: string,
+): WorkflowTenantPolicySnapshot | undefined {
+  try {
+    if (typeof value !== 'object' || value === null) return undefined;
+    const candidate = value as Record<string, unknown>;
+    const capturedTenantId = candidate.tenantId;
+    const rawGateTypes = candidate.requiredGateTypes;
+    const rawCeilings = candidate.nodeCostCeilingsMicrousd;
     if (
-      Object.keys(entry).length !== 3 ||
-      typeof entry.provider !== 'string' ||
-      typeof entry.model !== 'string' ||
-      typeof entry.modelRevision !== 'string' ||
-      !entry.provider ||
-      !entry.model ||
-      !entry.modelRevision
+      capturedTenantId !== tenantId ||
+      !Array.isArray(rawGateTypes) ||
+      typeof rawCeilings !== 'object' ||
+      rawCeilings === null ||
+      Array.isArray(rawCeilings)
     )
-      return false;
-    const key = JSON.stringify([entry.provider, entry.model, entry.modelRevision]);
-    if (keys.has(key)) return false;
-    keys.add(key);
+      return undefined;
+
+    const requiredGateTypes: string[] = [];
+    const gateCount = rawGateTypes.length;
+    for (let index = 0; index < gateCount; index++) {
+      if (!Object.hasOwn(rawGateTypes, index)) return undefined;
+      const type: unknown = rawGateTypes[index];
+      if (
+        typeof type !== 'string' ||
+        !WORKFLOW_NODE_TYPES.includes(type as (typeof WORKFLOW_NODE_TYPES)[number])
+      )
+        return undefined;
+      requiredGateTypes.push(type);
+    }
+    if (new Set(requiredGateTypes).size !== requiredGateTypes.length) return undefined;
+
+    const nodeCostCeilingsMicrousd: Record<string, number> = Object.create(null) as Record<
+      string,
+      number
+    >;
+    for (const id of Object.keys(rawCeilings)) {
+      const ceiling: unknown = (rawCeilings as Record<string, unknown>)[id];
+      if (id.length === 0 || !Number.isSafeInteger(ceiling) || (ceiling as number) < 0)
+        return undefined;
+      nodeCostCeilingsMicrousd[id] = ceiling as number;
+    }
+
+    const hasInventory = Object.hasOwn(candidate, 'availableModelTurns');
+    let availableModelTurns: WorkflowModelTurnPin[] | undefined;
+    if (hasInventory) {
+      const rawPins = candidate.availableModelTurns;
+      if (!Array.isArray(rawPins)) return undefined;
+      availableModelTurns = [];
+      const pinCount = rawPins.length;
+      const keys = new Set<string>();
+      for (let index = 0; index < pinCount; index++) {
+        if (!Object.hasOwn(rawPins, index)) return undefined;
+        const pin: unknown = rawPins[index];
+        if (typeof pin !== 'object' || pin === null || Array.isArray(pin)) return undefined;
+        const entry = pin as Record<string, unknown>;
+        const entryKeys = Object.keys(entry);
+        const provider: unknown = entry.provider;
+        const model: unknown = entry.model;
+        const modelRevision: unknown = entry.modelRevision;
+        if (
+          entryKeys.length !== 3 ||
+          typeof provider !== 'string' ||
+          typeof model !== 'string' ||
+          typeof modelRevision !== 'string' ||
+          !provider ||
+          !model ||
+          !modelRevision
+        )
+          return undefined;
+        const key = JSON.stringify([provider, model, modelRevision]);
+        if (keys.has(key)) return undefined;
+        keys.add(key);
+        availableModelTurns.push({ provider, model, modelRevision });
+      }
+    }
+
+    return {
+      tenantId: capturedTenantId,
+      requiredGateTypes,
+      nodeCostCeilingsMicrousd,
+      ...(hasInventory ? { availableModelTurns: availableModelTurns! } : {}),
+    };
+  } catch {
+    return undefined;
   }
-  return true;
 }
 
 function hasCompleteModelInventory(
@@ -113,7 +157,7 @@ export function registerWorkflowValidation(
       if (result.success && policyReader) {
         try {
           const snapshot: unknown = await policyReader.read(tenantId);
-          if (isPolicySnapshot(snapshot, tenantId)) policy = snapshot;
+          policy = capturePolicySnapshot(snapshot, tenantId);
         } catch {
           // Policy data is diagnostic input; reader failures stay unavailable.
         }
