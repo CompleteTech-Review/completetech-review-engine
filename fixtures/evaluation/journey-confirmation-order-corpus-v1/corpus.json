@@ -1,0 +1,474 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "checkout-routes",
+      "description": "Only cart to receipt already skips confirmation. A new late confirmation reaches that same endpoint and two other routes now skip confirmation.",
+      "input": {
+        "prerequisiteAction": "confirm",
+        "dependentAction": "pay",
+        "before": {
+          "complete": true,
+          "starts": [
+            { "flowId": "checkout", "state": "express" },
+            { "flowId": "checkout", "state": "cart" }
+          ],
+          "successStates": [
+            { "flowId": "checkout", "state": "receipt" },
+            { "flowId": "checkout", "state": "pickup" }
+          ],
+          "edges": [
+            {
+              "flowId": "checkout",
+              "sourceState": "cart",
+              "action": "confirm",
+              "destinationState": "ready"
+            },
+            {
+              "flowId": "checkout",
+              "sourceState": "express",
+              "action": "confirm",
+              "destinationState": "ready"
+            },
+            {
+              "flowId": "checkout",
+              "sourceState": "ready",
+              "action": "pay",
+              "destinationState": "pickup"
+            },
+            {
+              "flowId": "checkout",
+              "sourceState": "ready",
+              "action": "pay",
+              "destinationState": "receipt"
+            },
+            {
+              "flowId": "checkout",
+              "sourceState": "cart",
+              "action": "pay",
+              "destinationState": "receipt"
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "starts": [
+            { "flowId": "checkout", "state": "express" },
+            { "flowId": "checkout", "state": "cart" }
+          ],
+          "successStates": [
+            { "flowId": "checkout", "state": "receipt" },
+            { "flowId": "checkout", "state": "pickup" }
+          ],
+          "edges": [
+            {
+              "flowId": "checkout",
+              "sourceState": "cart",
+              "action": "confirm",
+              "destinationState": "ready"
+            },
+            {
+              "flowId": "checkout",
+              "sourceState": "express",
+              "action": "confirm",
+              "destinationState": "ready"
+            },
+            {
+              "flowId": "checkout",
+              "sourceState": "ready",
+              "action": "pay",
+              "destinationState": "pickup"
+            },
+            {
+              "flowId": "checkout",
+              "sourceState": "ready",
+              "action": "pay",
+              "destinationState": "receipt"
+            },
+            {
+              "flowId": "checkout",
+              "sourceState": "cart",
+              "action": "pay",
+              "destinationState": "receipt"
+            },
+            {
+              "flowId": "checkout",
+              "sourceState": "cart",
+              "action": "pay",
+              "destinationState": "pickup"
+            },
+            {
+              "flowId": "checkout",
+              "sourceState": "express",
+              "action": "pay",
+              "destinationState": "receipt"
+            },
+            {
+              "flowId": "checkout",
+              "sourceState": "cart",
+              "action": "pay",
+              "destinationState": "pending"
+            },
+            {
+              "flowId": "checkout",
+              "sourceState": "pending",
+              "action": "confirm",
+              "destinationState": "receipt"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "labels": [
+          {
+            "flowId": "checkout",
+            "start": "cart",
+            "success": "pickup",
+            "code": "prerequisite-skipped"
+          },
+          {
+            "flowId": "checkout",
+            "start": "express",
+            "success": "receipt",
+            "code": "prerequisite-skipped"
+          },
+          {
+            "flowId": "checkout",
+            "start": "cart",
+            "success": "receipt",
+            "code": "confirmation-order-bypass"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cyclic-retry",
+      "description": "After reserving too early, two retries return directly to review and one detours through help. All require approval to finish.",
+      "input": {
+        "prerequisiteAction": "approve",
+        "dependentAction": "reserve",
+        "before": {
+          "complete": true,
+          "starts": [{ "flowId": "booking", "state": "review" }],
+          "successStates": [{ "flowId": "booking", "state": "booked" }],
+          "edges": [
+            {
+              "flowId": "booking",
+              "sourceState": "review",
+              "action": "approve",
+              "destinationState": "ready"
+            },
+            {
+              "flowId": "booking",
+              "sourceState": "ready",
+              "action": "reserve",
+              "destinationState": "booked"
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "starts": [{ "flowId": "booking", "state": "review" }],
+          "successStates": [{ "flowId": "booking", "state": "booked" }],
+          "edges": [
+            {
+              "flowId": "booking",
+              "sourceState": "review",
+              "action": "approve",
+              "destinationState": "ready"
+            },
+            {
+              "flowId": "booking",
+              "sourceState": "ready",
+              "action": "reserve",
+              "destinationState": "booked"
+            },
+            {
+              "flowId": "booking",
+              "sourceState": "review",
+              "action": "reserve",
+              "destinationState": "web"
+            },
+            {
+              "flowId": "booking",
+              "sourceState": "web",
+              "action": "retry",
+              "destinationState": "review"
+            },
+            {
+              "flowId": "booking",
+              "sourceState": "review",
+              "action": "reserve",
+              "destinationState": "app"
+            },
+            {
+              "flowId": "booking",
+              "sourceState": "app",
+              "action": "retry",
+              "destinationState": "review"
+            },
+            {
+              "flowId": "booking",
+              "sourceState": "app",
+              "action": "ask",
+              "destinationState": "help"
+            },
+            {
+              "flowId": "booking",
+              "sourceState": "help",
+              "action": "resume",
+              "destinationState": "review"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "labels": [
+          {
+            "flowId": "booking",
+            "start": "review",
+            "success": "booked",
+            "code": "confirmation-order-bypass"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shared-endpoints",
+      "description": "Both flows add identical paths to done. Collection cancels there despite listing done as a success and offering a further archive edge.",
+      "input": {
+        "prerequisiteAction": "accept",
+        "dependentAction": "send",
+        "before": {
+          "complete": true,
+          "starts": [
+            { "flowId": "delivery", "state": "draft" },
+            { "flowId": "collection", "state": "draft" }
+          ],
+          "successStates": [
+            { "flowId": "delivery", "state": "done" },
+            { "flowId": "delivery", "state": "archived" },
+            { "flowId": "collection", "state": "done" },
+            { "flowId": "collection", "state": "archived" }
+          ],
+          "cancellationStates": [{ "flowId": "collection", "state": "done" }],
+          "edges": [
+            {
+              "flowId": "delivery",
+              "sourceState": "draft",
+              "action": "accept",
+              "destinationState": "ready"
+            },
+            {
+              "flowId": "delivery",
+              "sourceState": "ready",
+              "action": "send",
+              "destinationState": "archived"
+            },
+            {
+              "flowId": "collection",
+              "sourceState": "draft",
+              "action": "accept",
+              "destinationState": "ready"
+            },
+            {
+              "flowId": "collection",
+              "sourceState": "ready",
+              "action": "send",
+              "destinationState": "archived"
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "starts": [
+            { "flowId": "delivery", "state": "draft" },
+            { "flowId": "collection", "state": "draft" }
+          ],
+          "successStates": [
+            { "flowId": "delivery", "state": "done" },
+            { "flowId": "delivery", "state": "archived" },
+            { "flowId": "collection", "state": "done" },
+            { "flowId": "collection", "state": "archived" }
+          ],
+          "cancellationStates": [{ "flowId": "collection", "state": "done" }],
+          "edges": [
+            {
+              "flowId": "delivery",
+              "sourceState": "draft",
+              "action": "accept",
+              "destinationState": "ready"
+            },
+            {
+              "flowId": "delivery",
+              "sourceState": "ready",
+              "action": "send",
+              "destinationState": "archived"
+            },
+            {
+              "flowId": "delivery",
+              "sourceState": "draft",
+              "action": "send",
+              "destinationState": "done"
+            },
+            {
+              "flowId": "delivery",
+              "sourceState": "draft",
+              "action": "send",
+              "destinationState": "sent"
+            },
+            {
+              "flowId": "delivery",
+              "sourceState": "sent",
+              "action": "accept",
+              "destinationState": "done"
+            },
+            {
+              "flowId": "collection",
+              "sourceState": "draft",
+              "action": "accept",
+              "destinationState": "ready"
+            },
+            {
+              "flowId": "collection",
+              "sourceState": "ready",
+              "action": "send",
+              "destinationState": "archived"
+            },
+            {
+              "flowId": "collection",
+              "sourceState": "draft",
+              "action": "send",
+              "destinationState": "done"
+            },
+            {
+              "flowId": "collection",
+              "sourceState": "draft",
+              "action": "send",
+              "destinationState": "sent"
+            },
+            {
+              "flowId": "collection",
+              "sourceState": "sent",
+              "action": "accept",
+              "destinationState": "done"
+            },
+            {
+              "flowId": "collection",
+              "sourceState": "done",
+              "action": "archive",
+              "destinationState": "archived"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "labels": [
+          {
+            "flowId": "delivery",
+            "start": "draft",
+            "success": "done",
+            "code": "prerequisite-skipped"
+          },
+          {
+            "flowId": "delivery",
+            "start": "draft",
+            "success": "done",
+            "code": "confirmation-order-bypass"
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-order",
+      "description": "A review now precedes publication. A second review after publication does not change the order of first occurrences.",
+      "input": {
+        "prerequisiteAction": "review",
+        "dependentAction": "publish",
+        "before": {
+          "complete": true,
+          "starts": [{ "flowId": "editor", "state": "draft" }],
+          "successStates": [{ "flowId": "editor", "state": "published" }],
+          "edges": [
+            {
+              "flowId": "editor",
+              "sourceState": "draft",
+              "action": "publish",
+              "destinationState": "published"
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "starts": [{ "flowId": "editor", "state": "draft" }],
+          "successStates": [{ "flowId": "editor", "state": "published" }],
+          "edges": [
+            {
+              "flowId": "editor",
+              "sourceState": "draft",
+              "action": "review",
+              "destinationState": "ready"
+            },
+            {
+              "flowId": "editor",
+              "sourceState": "ready",
+              "action": "publish",
+              "destinationState": "preview"
+            },
+            {
+              "flowId": "editor",
+              "sourceState": "preview",
+              "action": "review",
+              "destinationState": "published"
+            }
+          ]
+        }
+      },
+      "expected": { "status": "complete", "labels": [] }
+    },
+    {
+      "id": "incomplete-revision",
+      "description": "The partial revision contains an apparent direct publish shortcut. Its comparison remains unknown.",
+      "input": {
+        "prerequisiteAction": "review",
+        "dependentAction": "publish",
+        "before": {
+          "complete": true,
+          "starts": [{ "flowId": "editor", "state": "draft" }],
+          "successStates": [{ "flowId": "editor", "state": "published" }],
+          "edges": [
+            {
+              "flowId": "editor",
+              "sourceState": "draft",
+              "action": "review",
+              "destinationState": "ready"
+            },
+            {
+              "flowId": "editor",
+              "sourceState": "ready",
+              "action": "publish",
+              "destinationState": "published"
+            }
+          ]
+        },
+        "after": {
+          "complete": false,
+          "starts": [{ "flowId": "editor", "state": "draft" }],
+          "successStates": [{ "flowId": "editor", "state": "published" }],
+          "edges": [
+            {
+              "flowId": "editor",
+              "sourceState": "draft",
+              "action": "publish",
+              "destinationState": "published"
+            }
+          ]
+        }
+      },
+      "expected": { "status": "inconclusive", "labels": [] }
+    }
+  ]
+}
