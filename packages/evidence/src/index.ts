@@ -150,6 +150,19 @@ export {
   type ToolConfigSelection,
 } from './tool-config-source.js';
 export {
+  resolvePackagePreparation,
+  type PackageManager,
+  type PackagePreparationOperation,
+  type PackagePreparationInput,
+  type PackagePreparationRequest,
+  type PackagePreparationDecision,
+  type TrustedPackagePreparationProfile,
+} from './sandbox-install-policy.js';
+export {
+  createSandboxPackagePreparationDispatcher,
+  type SandboxPackagePreparationBackend,
+} from './sandbox-pack-executor.js';
+export {
   normalizeLicenseObservations,
   type LicenseObservation,
   type LicenseNormalizationInput,

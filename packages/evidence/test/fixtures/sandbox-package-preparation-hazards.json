@@ -1,0 +1,6 @@
+{
+  "npm": { "scripts": { "preinstall": "touch SHOULD_NOT_RUN", "install": "touch SHOULD_NOT_RUN" } },
+  "pip": { "build-backend": "fixture_backend_that_would_write_SHOULD_NOT_RUN" },
+  "cargo": { "package-build-script": "build.rs writes SHOULD_NOT_RUN" },
+  "go": { "generate-directive": "go generate would write SHOULD_NOT_RUN" }
+}
