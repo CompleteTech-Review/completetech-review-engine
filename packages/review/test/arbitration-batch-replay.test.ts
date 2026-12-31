@@ -106,6 +106,50 @@ describe('arbitration batch replay', () => {
     });
   });
 
+  it('uses original evidence and scope as supplied when verification starts', async () => {
+    const original = batch();
+    const records = (await expectedFor(original)) as ArbitrationRecord[];
+    const retained = structuredClone(records);
+    const verification = verifyArbitrationBatchReplay(original, retained);
+
+    original.findings[0]!.evidence[0]!.ref = 'finding:mutated';
+    original.tenantId = 'changed-tenant';
+    retained[0]!.evidenceRefs[0] = 'changed-ref';
+
+    expect(await verification).toMatchObject({ status: 'match', discrepancies: [] });
+  });
+
+  it('keeps an initially bad retained row mismatched when repaired during evaluation', async () => {
+    const records = (await expected()) as ArbitrationRecord[];
+    const retained = structuredClone(records);
+    retained[0]!.evidenceRefs[0] = 'bad-ref';
+    const verification = verifyArbitrationBatchReplay(batch(), retained);
+    retained[0] = structuredClone(records[0]!);
+    retained.push(structuredClone(records[0]!));
+
+    const result = await verification;
+    expect(result.status).toBe('mismatch');
+    expect(result.discrepancies.map((item) => item.kind)).toContain('changed');
+    expect(result.discrepancies.map((item) => item.kind)).not.toContain('duplicate');
+  });
+
+  it('bounds and rejects invalid descriptors and sparse retained arrays', async () => {
+    const records = (await expected()) as ArbitrationRecord[];
+    const accessorRow = structuredClone(records);
+    Object.defineProperty(accessorRow, '0', { enumerable: true, get: () => records[0] });
+    expect((await verifyArbitrationBatchReplay(batch(), accessorRow)).discrepancies).toContainEqual(
+      {
+        kind: 'invalid',
+      },
+    );
+
+    const sparse = structuredClone(records);
+    delete sparse[0];
+    expect((await verifyArbitrationBatchReplay(batch(), sparse)).discrepancies).toContainEqual({
+      kind: 'invalid',
+    });
+  });
+
   it('reports changed verifier details and changed arbitration outcome', async () => {
     const records = (await expected()) as ArbitrationRecord[];
     const changed = structuredClone(records);

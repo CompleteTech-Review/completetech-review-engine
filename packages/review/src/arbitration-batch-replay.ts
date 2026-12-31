@@ -88,6 +88,42 @@ export async function verifyArbitrationBatchReplay(
   original: ArbitrationBatch,
   retained: readonly unknown[],
 ): Promise<ArbitrationBatchReplayResult> {
+  const originalScope = {
+    tenantId: original.tenantId,
+    runId: original.runId,
+    headSha: original.headSha,
+  };
+  let retainedIsArray = false;
+  let retainedLength = -1;
+  const retainedSnapshot: Array<{ value?: unknown; invalid: boolean }> = [];
+  try {
+    retainedIsArray = Array.isArray(retained);
+    if (retainedIsArray) {
+      const lengthDescriptor = Object.getOwnPropertyDescriptor(retained, 'length');
+      const length = lengthDescriptor && 'value' in lengthDescriptor ? lengthDescriptor.value : -1;
+      retainedLength = Number.isSafeInteger(length) ? length : -1;
+      if (retainedLength >= 0 && retainedLength <= MAX_RECORDS) {
+        for (let index = 0; index < retainedLength; index++) {
+          const descriptor = Object.getOwnPropertyDescriptor(retained, String(index));
+          if (!descriptor || !('value' in descriptor)) {
+            retainedSnapshot.push({ invalid: true });
+            continue;
+          }
+          try {
+            // Canonicalize before yielding, then retain only inert JSON data.
+            retainedSnapshot.push({
+              value: JSON.parse(canonical(descriptor.value)),
+              invalid: false,
+            });
+          } catch {
+            retainedSnapshot.push({ invalid: true });
+          }
+        }
+      }
+    }
+  } catch {
+    /* Treat hostile reflection as one bounded invalid input. */
+  }
   let expected: readonly ArbitrationRecord[] = [];
   const evaluation = await evaluateAndRecordArbitration(original, async (records) => {
     expected = structuredClone(records);
@@ -109,14 +145,6 @@ export async function verifyArbitrationBatchReplay(
     else truncated = true;
   };
   const expectedById = new Map(expected.map((record) => [safeIdentity(record)!, record]));
-  let retainedIsArray = false;
-  let retainedLength = -1;
-  try {
-    retainedIsArray = Array.isArray(retained);
-    retainedLength = retained.length;
-  } catch {
-    /* Treat hostile reflection as one bounded invalid input. */
-  }
   if (!retainedIsArray || retainedLength < 0 || retainedLength > MAX_RECORDS) {
     return {
       status: 'mismatch',
@@ -128,18 +156,12 @@ export async function verifyArbitrationBatchReplay(
   const seen = new Set<string>();
   const matched = new Set<string>();
   for (let index = 0; index < retainedLength; index++) {
-    let descriptor: PropertyDescriptor | undefined;
-    try {
-      descriptor = Object.getOwnPropertyDescriptor(retained, String(index));
-    } catch {
+    const captured = retainedSnapshot[index];
+    if (!captured || captured.invalid) {
       add({ kind: 'invalid' });
       continue;
     }
-    if (!descriptor || !('value' in descriptor)) {
-      add({ kind: 'invalid' });
-      continue;
-    }
-    const row = descriptor.value;
+    const row = captured.value;
     const rowId = safeIdentity(row);
     if (rowId === undefined) {
       add({ kind: 'invalid' });
@@ -156,9 +178,9 @@ export async function verifyArbitrationBatchReplay(
       try {
         const rowScope = row as Record<string, unknown>;
         const sameBatch =
-          rowScope.tenantId === original.tenantId &&
-          rowScope.runId === original.runId &&
-          rowScope.headSha === original.headSha;
+          rowScope.tenantId === originalScope.tenantId &&
+          rowScope.runId === originalScope.runId &&
+          rowScope.headSha === originalScope.headSha;
         add({ kind: sameBatch ? 'extra' : 'foreign' });
       } catch {
         add({ kind: 'invalid' });
