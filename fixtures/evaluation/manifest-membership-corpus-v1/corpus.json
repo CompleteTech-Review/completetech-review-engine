@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "shared-addition-and-simultaneous-removal",
+      "binding": {
+        "repository": "acme/service",
+        "baseSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "complete": true,
+      "changes": [
+        {
+          "packageName": "@fictional/codec",
+          "ecosystem": "npm",
+          "manifest": "packages/api/package-lock.json",
+          "action": "added",
+          "version": "4.2.0",
+          "source": "dependency-review"
+        },
+        {
+          "packageName": "@fictional/codec",
+          "ecosystem": "npm",
+          "manifest": "packages/web/package-lock.json",
+          "action": "added",
+          "version": "4.2.0",
+          "source": "dependency-review"
+        },
+        {
+          "packageName": "@fictional/codec",
+          "ecosystem": "npm",
+          "manifest": "packages/web/package-lock.json",
+          "action": "added",
+          "version": "4.2.0",
+          "source": "dependency-review"
+        },
+        {
+          "packageName": "legacy-parser",
+          "ecosystem": "npm",
+          "manifest": "packages/api/package-lock.json",
+          "action": "removed",
+          "version": "1.8.1",
+          "source": "dependency-review"
+        }
+      ],
+      "expected": [
+        {
+          "ecosystem": "npm",
+          "packageName": "@fictional/codec",
+          "version": "4.2.0",
+          "action": "added",
+          "source": "dependency-review",
+          "path": "packages/api/package-lock.json"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "@fictional/codec",
+          "version": "4.2.0",
+          "action": "added",
+          "source": "dependency-review",
+          "path": "packages/web/package-lock.json"
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "legacy-parser",
+          "version": "1.8.1",
+          "action": "removed",
+          "source": "dependency-review",
+          "path": "packages/api/package-lock.json"
+        }
+      ]
+    },
+    {
+      "id": "clean-similarly-named-package-change",
+      "binding": {
+        "repository": "acme/service",
+        "baseSha": "cccccccccccccccccccccccccccccccccccccccc",
+        "headSha": "dddddddddddddddddddddddddddddddddddddddd"
+      },
+      "complete": true,
+      "changes": [
+        {
+          "packageName": "@fictional/codec-extra",
+          "ecosystem": "npm",
+          "manifest": "packages/tools/package-lock.json",
+          "action": "added",
+          "version": "1.0.0",
+          "source": "dependency-review"
+        }
+      ],
+      "expected": [
+        {
+          "ecosystem": "npm",
+          "packageName": "@fictional/codec-extra",
+          "version": "1.0.0",
+          "action": "added",
+          "source": "dependency-review",
+          "path": "packages/tools/package-lock.json"
+        }
+      ]
+    }
+  ],
+  "incompleteInventory": {
+    "binding": {
+      "repository": "acme/service",
+      "baseSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "headSha": "ffffffffffffffffffffffffffffffffffffffff"
+    },
+    "complete": false,
+    "changes": [
+      {
+        "packageName": "@fictional/codec",
+        "ecosystem": "npm",
+        "manifest": "packages/api/package-lock.json",
+        "action": "added",
+        "version": "4.2.0",
+        "source": "dependency-review"
+      }
+    ]
+  }
+}
