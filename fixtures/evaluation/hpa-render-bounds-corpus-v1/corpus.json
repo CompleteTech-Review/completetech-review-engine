@@ -1,0 +1,888 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "hpa-render-bounds-corpus-v1",
+  "scope": "Synthetic caller-normalized Helm document details paired with fictional render inventories. Evaluates explicit autoscaling/v2 replica bounds offline; no cluster or rendered customer data.",
+  "cases": [
+    {
+      "id": "below-bound",
+      "inventory": {
+        "chart": {
+          "name": "bounds",
+          "version": "1.0.0"
+        },
+        "renderRevision": "below-bound",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/api.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue"
+              }
+            ]
+          },
+          {
+            "path": "templates/api-hpa.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "autoscaling/v2",
+                "kind": "HorizontalPodAutoscaler",
+                "name": "api-hpa",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "validation": {
+          "chart": {
+            "name": "bounds",
+            "version": "1.0.0"
+          },
+          "renderRevision": "below-bound",
+          "report": []
+        }
+      },
+      "documents": [
+        {
+          "templatePath": "templates/api.yaml",
+          "documentIndex": 0,
+          "replicas": 1
+        },
+        {
+          "templatePath": "templates/api-hpa.yaml",
+          "documentIndex": 0,
+          "minReplicas": 2,
+          "maxReplicas": 5,
+          "scaleTargetRef": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api"
+          }
+        }
+      ],
+      "expected": {
+        "findings": [
+          {
+            "code": "replicas-outside-hpa-bounds",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "api",
+              "namespace": "blue"
+            },
+            "replicas": 1,
+            "minReplicas": 2,
+            "maxReplicas": 5,
+            "workloadLocation": {
+              "templatePath": "templates/api.yaml",
+              "documentIndex": 0
+            },
+            "hpaLocation": {
+              "templatePath": "templates/api-hpa.yaml",
+              "documentIndex": 0
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "above-bound",
+      "inventory": {
+        "chart": {
+          "name": "bounds",
+          "version": "1.0.0"
+        },
+        "renderRevision": "above-bound",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/api.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue"
+              }
+            ]
+          },
+          {
+            "path": "templates/api-hpa.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "autoscaling/v2",
+                "kind": "HorizontalPodAutoscaler",
+                "name": "api-hpa",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "validation": {
+          "chart": {
+            "name": "bounds",
+            "version": "1.0.0"
+          },
+          "renderRevision": "above-bound",
+          "report": []
+        }
+      },
+      "documents": [
+        {
+          "templatePath": "templates/api.yaml",
+          "documentIndex": 0,
+          "replicas": 6
+        },
+        {
+          "templatePath": "templates/api-hpa.yaml",
+          "documentIndex": 0,
+          "minReplicas": 2,
+          "maxReplicas": 5,
+          "scaleTargetRef": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api"
+          }
+        }
+      ],
+      "expected": {
+        "findings": [
+          {
+            "code": "replicas-outside-hpa-bounds",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "api",
+              "namespace": "blue"
+            },
+            "replicas": 6,
+            "minReplicas": 2,
+            "maxReplicas": 5,
+            "workloadLocation": {
+              "templatePath": "templates/api.yaml",
+              "documentIndex": 0
+            },
+            "hpaLocation": {
+              "templatePath": "templates/api-hpa.yaml",
+              "documentIndex": 0
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "exact-minimum",
+      "inventory": {
+        "chart": {
+          "name": "bounds",
+          "version": "1.0.0"
+        },
+        "renderRevision": "exact-minimum",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/api.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue"
+              }
+            ]
+          },
+          {
+            "path": "templates/api-hpa.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "autoscaling/v2",
+                "kind": "HorizontalPodAutoscaler",
+                "name": "api-hpa",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "validation": {
+          "chart": {
+            "name": "bounds",
+            "version": "1.0.0"
+          },
+          "renderRevision": "exact-minimum",
+          "report": []
+        }
+      },
+      "documents": [
+        {
+          "templatePath": "templates/api.yaml",
+          "documentIndex": 0,
+          "replicas": 2
+        },
+        {
+          "templatePath": "templates/api-hpa.yaml",
+          "documentIndex": 0,
+          "minReplicas": 2,
+          "maxReplicas": 5,
+          "scaleTargetRef": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api"
+          }
+        }
+      ],
+      "expected": {
+        "findings": [],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "exact-maximum",
+      "inventory": {
+        "chart": {
+          "name": "bounds",
+          "version": "1.0.0"
+        },
+        "renderRevision": "exact-maximum",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/api.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue"
+              }
+            ]
+          },
+          {
+            "path": "templates/api-hpa.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "autoscaling/v2",
+                "kind": "HorizontalPodAutoscaler",
+                "name": "api-hpa",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "validation": {
+          "chart": {
+            "name": "bounds",
+            "version": "1.0.0"
+          },
+          "renderRevision": "exact-maximum",
+          "report": []
+        }
+      },
+      "documents": [
+        {
+          "templatePath": "templates/api.yaml",
+          "documentIndex": 0,
+          "replicas": 5
+        },
+        {
+          "templatePath": "templates/api-hpa.yaml",
+          "documentIndex": 0,
+          "minReplicas": 2,
+          "maxReplicas": 5,
+          "scaleTargetRef": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api"
+          }
+        }
+      ],
+      "expected": {
+        "findings": [],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "corrected-render",
+      "inventory": {
+        "chart": {
+          "name": "bounds",
+          "version": "1.0.0"
+        },
+        "renderRevision": "corrected-render",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/api.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue"
+              }
+            ]
+          },
+          {
+            "path": "templates/api-hpa.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "autoscaling/v2",
+                "kind": "HorizontalPodAutoscaler",
+                "name": "api-hpa",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "validation": {
+          "chart": {
+            "name": "bounds",
+            "version": "1.0.0"
+          },
+          "renderRevision": "corrected-render",
+          "report": []
+        }
+      },
+      "documents": [
+        {
+          "templatePath": "templates/api.yaml",
+          "documentIndex": 0,
+          "replicas": 3
+        },
+        {
+          "templatePath": "templates/api-hpa.yaml",
+          "documentIndex": 0,
+          "minReplicas": 2,
+          "maxReplicas": 5,
+          "scaleTargetRef": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api"
+          }
+        }
+      ],
+      "expected": {
+        "findings": [],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "same-name-distinct-namespaces",
+      "inventory": {
+        "chart": {
+          "name": "bounds",
+          "version": "1.0.0"
+        },
+        "renderRevision": "same-name-distinct-namespaces",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/blue-api.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue"
+              }
+            ]
+          },
+          {
+            "path": "templates/green-api.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "green"
+              }
+            ]
+          },
+          {
+            "path": "templates/blue-hpa.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "autoscaling/v2",
+                "kind": "HorizontalPodAutoscaler",
+                "name": "api-hpa",
+                "namespace": "blue"
+              }
+            ]
+          },
+          {
+            "path": "templates/green-hpa.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "autoscaling/v2",
+                "kind": "HorizontalPodAutoscaler",
+                "name": "api-hpa",
+                "namespace": "green"
+              }
+            ]
+          }
+        ],
+        "validation": {
+          "chart": {
+            "name": "bounds",
+            "version": "1.0.0"
+          },
+          "renderRevision": "same-name-distinct-namespaces",
+          "report": []
+        }
+      },
+      "documents": [
+        {
+          "templatePath": "templates/blue-api.yaml",
+          "documentIndex": 0,
+          "replicas": 1
+        },
+        {
+          "templatePath": "templates/green-api.yaml",
+          "documentIndex": 0,
+          "replicas": 6
+        },
+        {
+          "templatePath": "templates/blue-hpa.yaml",
+          "documentIndex": 0,
+          "minReplicas": 2,
+          "maxReplicas": 5,
+          "scaleTargetRef": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api"
+          }
+        },
+        {
+          "templatePath": "templates/green-hpa.yaml",
+          "documentIndex": 0,
+          "minReplicas": 2,
+          "maxReplicas": 5,
+          "scaleTargetRef": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api"
+          }
+        }
+      ],
+      "expected": {
+        "findings": [
+          {
+            "code": "replicas-outside-hpa-bounds",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "api",
+              "namespace": "blue"
+            },
+            "replicas": 1,
+            "minReplicas": 2,
+            "maxReplicas": 5,
+            "workloadLocation": {
+              "templatePath": "templates/blue-api.yaml",
+              "documentIndex": 0
+            },
+            "hpaLocation": {
+              "templatePath": "templates/blue-hpa.yaml",
+              "documentIndex": 0
+            },
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "replicas-outside-hpa-bounds",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "api",
+              "namespace": "green"
+            },
+            "replicas": 6,
+            "minReplicas": 2,
+            "maxReplicas": 5,
+            "workloadLocation": {
+              "templatePath": "templates/green-api.yaml",
+              "documentIndex": 0
+            },
+            "hpaLocation": {
+              "templatePath": "templates/green-hpa.yaml",
+              "documentIndex": 0
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "missing-target",
+      "inventory": {
+        "chart": {
+          "name": "bounds",
+          "version": "1.0.0"
+        },
+        "renderRevision": "missing-target",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/missing-target-workload.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue"
+              }
+            ]
+          },
+          {
+            "path": "templates/missing-target-hpa.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "autoscaling/v2",
+                "kind": "HorizontalPodAutoscaler",
+                "name": "api-hpa",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "validation": {
+          "chart": {
+            "name": "bounds",
+            "version": "1.0.0"
+          },
+          "renderRevision": "missing-target",
+          "report": []
+        }
+      },
+      "documents": [
+        {
+          "templatePath": "templates/missing-target-workload.yaml",
+          "documentIndex": 0,
+          "replicas": 7
+        },
+        {
+          "templatePath": "templates/missing-target-hpa.yaml",
+          "documentIndex": 0,
+          "minReplicas": 2,
+          "maxReplicas": 5,
+          "scaleTargetRef": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "absent"
+          }
+        }
+      ],
+      "expected": {
+        "findings": [],
+        "unresolved": [
+          {
+            "code": "target-not-found",
+            "location": {
+              "templatePath": "templates/missing-target-hpa.yaml",
+              "documentIndex": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "omitted-replicas",
+      "inventory": {
+        "chart": {
+          "name": "bounds",
+          "version": "1.0.0"
+        },
+        "renderRevision": "omitted-replicas",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/omitted-replicas.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue"
+              }
+            ]
+          },
+          {
+            "path": "templates/omitted-replicas-hpa.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "autoscaling/v2",
+                "kind": "HorizontalPodAutoscaler",
+                "name": "api-hpa",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "validation": {
+          "chart": {
+            "name": "bounds",
+            "version": "1.0.0"
+          },
+          "renderRevision": "omitted-replicas",
+          "report": []
+        }
+      },
+      "documents": [
+        {
+          "templatePath": "templates/omitted-replicas.yaml",
+          "documentIndex": 0
+        },
+        {
+          "templatePath": "templates/omitted-replicas-hpa.yaml",
+          "documentIndex": 0,
+          "minReplicas": 2,
+          "maxReplicas": 5,
+          "scaleTargetRef": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api"
+          }
+        }
+      ],
+      "expected": {
+        "findings": [],
+        "unresolved": [
+          {
+            "code": "missing-explicit-replicas",
+            "location": {
+              "templatePath": "templates/omitted-replicas.yaml",
+              "documentIndex": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "multi-document-source-binding",
+      "inventory": {
+        "chart": {
+          "name": "bounds",
+          "version": "1.0.0"
+        },
+        "renderRevision": "multi-document-source-binding",
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/multi.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "autoscaling/v2",
+                "kind": "HorizontalPodAutoscaler",
+                "name": "api-hpa",
+                "namespace": "blue"
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "other",
+                "namespace": "blue"
+              },
+              {
+                "documentIndex": 2,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue"
+              }
+            ]
+          }
+        ],
+        "validation": {
+          "chart": {
+            "name": "bounds",
+            "version": "1.0.0"
+          },
+          "renderRevision": "multi-document-source-binding",
+          "report": []
+        }
+      },
+      "documents": [
+        {
+          "templatePath": "templates/multi.yaml",
+          "documentIndex": 0,
+          "minReplicas": 2,
+          "maxReplicas": 5,
+          "scaleTargetRef": {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api"
+          }
+        },
+        {
+          "templatePath": "templates/multi.yaml",
+          "documentIndex": 1,
+          "replicas": 3
+        },
+        {
+          "templatePath": "templates/multi.yaml",
+          "documentIndex": 2,
+          "replicas": 8
+        }
+      ],
+      "expected": {
+        "findings": [
+          {
+            "code": "replicas-outside-hpa-bounds",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "api",
+              "namespace": "blue"
+            },
+            "replicas": 8,
+            "minReplicas": 2,
+            "maxReplicas": 5,
+            "workloadLocation": {
+              "templatePath": "templates/multi.yaml",
+              "documentIndex": 2
+            },
+            "hpaLocation": {
+              "templatePath": "templates/multi.yaml",
+              "documentIndex": 0
+            },
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "unresolved": []
+      }
+    }
+  ],
+  "expectedLabels": [
+    {
+      "code": "replicas-outside-hpa-bounds",
+      "workload": {
+        "apiVersion": "apps/v1",
+        "kind": "Deployment",
+        "name": "api",
+        "namespace": "blue"
+      },
+      "replicas": 1,
+      "minReplicas": 2,
+      "maxReplicas": 5,
+      "workloadLocation": {
+        "templatePath": "templates/api.yaml",
+        "documentIndex": 0
+      },
+      "hpaLocation": {
+        "templatePath": "templates/api-hpa.yaml",
+        "documentIndex": 0
+      },
+      "evidenceLevel": "static_tool"
+    },
+    {
+      "code": "replicas-outside-hpa-bounds",
+      "workload": {
+        "apiVersion": "apps/v1",
+        "kind": "Deployment",
+        "name": "api",
+        "namespace": "blue"
+      },
+      "replicas": 6,
+      "minReplicas": 2,
+      "maxReplicas": 5,
+      "workloadLocation": {
+        "templatePath": "templates/api.yaml",
+        "documentIndex": 0
+      },
+      "hpaLocation": {
+        "templatePath": "templates/api-hpa.yaml",
+        "documentIndex": 0
+      },
+      "evidenceLevel": "static_tool"
+    },
+    {
+      "code": "replicas-outside-hpa-bounds",
+      "workload": {
+        "apiVersion": "apps/v1",
+        "kind": "Deployment",
+        "name": "api",
+        "namespace": "blue"
+      },
+      "replicas": 1,
+      "minReplicas": 2,
+      "maxReplicas": 5,
+      "workloadLocation": {
+        "templatePath": "templates/blue-api.yaml",
+        "documentIndex": 0
+      },
+      "hpaLocation": {
+        "templatePath": "templates/blue-hpa.yaml",
+        "documentIndex": 0
+      },
+      "evidenceLevel": "static_tool"
+    },
+    {
+      "code": "replicas-outside-hpa-bounds",
+      "workload": {
+        "apiVersion": "apps/v1",
+        "kind": "Deployment",
+        "name": "api",
+        "namespace": "green"
+      },
+      "replicas": 6,
+      "minReplicas": 2,
+      "maxReplicas": 5,
+      "workloadLocation": {
+        "templatePath": "templates/green-api.yaml",
+        "documentIndex": 0
+      },
+      "hpaLocation": {
+        "templatePath": "templates/green-hpa.yaml",
+        "documentIndex": 0
+      },
+      "evidenceLevel": "static_tool"
+    },
+    {
+      "code": "replicas-outside-hpa-bounds",
+      "workload": {
+        "apiVersion": "apps/v1",
+        "kind": "Deployment",
+        "name": "api",
+        "namespace": "blue"
+      },
+      "replicas": 8,
+      "minReplicas": 2,
+      "maxReplicas": 5,
+      "workloadLocation": {
+        "templatePath": "templates/multi.yaml",
+        "documentIndex": 2
+      },
+      "hpaLocation": {
+        "templatePath": "templates/multi.yaml",
+        "documentIndex": 0
+      },
+      "evidenceLevel": "static_tool"
+    }
+  ]
+}
