@@ -1,0 +1,369 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "shared-part-names-narrowed-on-one-operation",
+      "kind": "defect",
+      "description": "Removes one concrete media type from both photo and archive on POST /uploads while sibling PUT /uploads shares those part names and retains both media types.",
+      "before": {
+        "openapi": "3.0.3",
+        "info": { "title": "Multipart part corpus", "version": "1.0.0" },
+        "paths": {
+          "/uploads": {
+            "post": {
+              "operationId": "createUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "image/png, image/jpeg" },
+                      "archive": { "contentType": "application/zip, application/gzip" }
+                    }
+                  }
+                }
+              }
+            },
+            "put": {
+              "operationId": "replaceUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "image/jpeg, image/webp" },
+                      "archive": { "contentType": "application/gzip, application/x-tar" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": { "title": "Multipart part corpus", "version": "1.0.0" },
+        "paths": {
+          "/uploads": {
+            "post": {
+              "operationId": "createUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "IMAGE/PNG" },
+                      "archive": { "contentType": "application/zip" }
+                    }
+                  }
+                }
+              }
+            },
+            "put": {
+              "operationId": "replaceUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "image/jpeg, image/webp" },
+                      "archive": { "contentType": "application/gzip, application/x-tar" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": [
+        {
+          "method": "post",
+          "path": "/uploads",
+          "part": "archive",
+          "mediaType": "application/gzip"
+        },
+        {
+          "method": "post",
+          "path": "/uploads",
+          "part": "photo",
+          "mediaType": "image/jpeg"
+        }
+      ]
+    },
+    {
+      "id": "shared-part-names-corrected-head",
+      "kind": "clean",
+      "description": "Restores the previously removed concrete media types on POST /uploads so both operations match their baseline allowed sets.",
+      "before": {
+        "openapi": "3.0.3",
+        "info": { "title": "Multipart part corpus", "version": "1.0.0" },
+        "paths": {
+          "/uploads": {
+            "post": {
+              "operationId": "createUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "image/png, image/jpeg" },
+                      "archive": { "contentType": "application/zip, application/gzip" }
+                    }
+                  }
+                }
+              }
+            },
+            "put": {
+              "operationId": "replaceUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "image/jpeg, image/webp" },
+                      "archive": { "contentType": "application/gzip, application/x-tar" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": { "title": "Multipart part corpus", "version": "1.0.0" },
+        "paths": {
+          "/uploads": {
+            "post": {
+              "operationId": "createUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "image/png, image/jpeg" },
+                      "archive": { "contentType": "application/zip, application/gzip" }
+                    }
+                  }
+                }
+              }
+            },
+            "put": {
+              "operationId": "replaceUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "image/jpeg, image/webp" },
+                      "archive": { "contentType": "application/gzip, application/x-tar" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": []
+    },
+    {
+      "id": "reordered-and-extended-allowed-sets",
+      "kind": "clean",
+      "description": "Reorders media type lists with mixed casing and extends allowed concrete media types on both operations without removing any baseline choice.",
+      "before": {
+        "openapi": "3.0.3",
+        "info": { "title": "Multipart part corpus", "version": "1.0.0" },
+        "paths": {
+          "/uploads": {
+            "post": {
+              "operationId": "createUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "image/png, image/jpeg" },
+                      "archive": { "contentType": "application/zip, application/gzip" }
+                    }
+                  }
+                }
+              }
+            },
+            "put": {
+              "operationId": "replaceUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "image/jpeg, image/webp" },
+                      "archive": { "contentType": "application/gzip, application/x-tar" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": { "title": "Multipart part corpus", "version": "1.0.0" },
+        "paths": {
+          "/uploads": {
+            "post": {
+              "operationId": "createUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "IMAGE/JPEG, image/png, image/webp" },
+                      "archive": {
+                        "contentType": "application/gzip, application/x-tar, APPLICATION/ZIP"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "put": {
+              "operationId": "replaceUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "image/webp, image/jpeg, image/avif" },
+                      "archive": { "contentType": "application/x-tar, application/gzip" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": []
+    },
+    {
+      "id": "removed-operation-clean",
+      "kind": "clean",
+      "description": "Removes DELETE /uploads while POST /uploads keeps its declared part media types; removed operations are outside retained-operation part comparison.",
+      "before": {
+        "openapi": "3.0.3",
+        "info": { "title": "Multipart part corpus", "version": "1.0.0" },
+        "paths": {
+          "/uploads": {
+            "post": {
+              "operationId": "createUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "image/png" },
+                      "archive": { "contentType": "application/zip" }
+                    }
+                  }
+                }
+              }
+            },
+            "delete": {
+              "operationId": "deleteUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "image/jpeg" },
+                      "archive": { "contentType": "application/gzip" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": { "title": "Multipart part corpus", "version": "1.0.0" },
+        "paths": {
+          "/uploads": {
+            "post": {
+              "operationId": "createUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "image/png" },
+                      "archive": { "contentType": "application/zip" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": []
+    },
+    {
+      "id": "referenced-schema-inconclusive",
+      "kind": "inconclusive",
+      "description": "Introduces a schema $ref inside multipart/form-data alongside a narrowed photo contentType; the analyzer returns inconclusive rather than claiming a clean or defect result.",
+      "before": {
+        "openapi": "3.0.3",
+        "info": { "title": "Multipart part corpus", "version": "1.0.0" },
+        "paths": {
+          "/uploads": {
+            "post": {
+              "operationId": "createUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "encoding": {
+                      "photo": { "contentType": "image/png, image/jpeg" },
+                      "archive": { "contentType": "application/zip" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": { "title": "Multipart part corpus", "version": "1.0.0" },
+        "paths": {
+          "/uploads": {
+            "post": {
+              "operationId": "createUpload",
+              "requestBody": {
+                "required": true,
+                "content": {
+                  "multipart/form-data": {
+                    "schema": { "$ref": "#/components/schemas/UploadPayload" },
+                    "encoding": {
+                      "photo": { "contentType": "image/png" },
+                      "archive": { "contentType": "application/zip" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "unavailable": "schema $ref inside multipart/form-data makes encoding comparison inconclusive"
+    }
+  ]
+}
