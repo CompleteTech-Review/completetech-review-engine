@@ -1,13 +1,15 @@
 import type { EvaluationReceipt } from '@ctr/db';
 import {
-  mappedInlineCommentsReport,
+  captureMappedInlineCommentsInput,
+  mappedInlineCommentsReportFromSnapshot,
   type MappedInlineCommentsInput,
+  type MappedInlineCommentsReport,
 } from './mapped-inline-comments.js';
 
 export interface InlineVolumeDistributionReport {
   readonly version: 1;
   readonly groups: Array<
-    ReturnType<typeof mappedInlineCommentsReport>['groups'][number] & {
+    MappedInlineCommentsReport['groups'][number] & {
       inlineVolumeDistribution: {
         reviews: number;
         frequencies: Array<{ inlineComments: number; reviews: number }>;
@@ -48,7 +50,8 @@ const groupIdentity = (
 export function inlineVolumeDistributionReport(
   input: MappedInlineCommentsInput,
 ): InlineVolumeDistributionReport {
-  const base = mappedInlineCommentsReport(input);
+  const snapshot = captureMappedInlineCommentsInput(input);
+  const base = mappedInlineCommentsReportFromSnapshot(snapshot);
   const seenRuns = new Set<string>();
   const runData = new Map<
     string,
@@ -57,7 +60,7 @@ export function inlineVolumeDistributionReport(
       configuration: MappedInlineCommentsInput['evaluations'][number]['configuration'];
     }
   >();
-  for (const { receipt, configuration } of input.evaluations) {
+  for (const { receipt, configuration } of snapshot.evaluations) {
     if (seenRuns.has(receipt.runId)) continue;
     seenRuns.add(receipt.runId);
     runData.set(receipt.runId, { receipt, configuration });
@@ -72,7 +75,7 @@ export function inlineVolumeDistributionReport(
     }
   >();
   const mappedCases = new Set<string>();
-  for (const mapping of input.mappings) {
+  for (const mapping of snapshot.mappings) {
     const run = runData.get(mapping.evaluationRunId);
     if (!run || run.receipt.outcome.status !== 'completed') continue;
     const normalizedRepository = mapping.repository.trim().toLowerCase();
