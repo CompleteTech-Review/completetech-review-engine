@@ -1332,6 +1332,7 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     const testPilot = 'fixtures/evaluation/test-pilot-baseline-v1/corpus.json';
     const licenseObservation = 'fixtures/evaluation/license-observation-corpus-v1/corpus.json';
     const invariantShard = 'fixtures/evaluation/invariant-shard-corpus-v1/corpus.json';
+    const repeatedQueryLimit = 'fixtures/evaluation/repeated-query-limit-corpus-v1/corpus.json';
     const fixtures = [
       fixture,
       resilience,
@@ -1342,6 +1343,7 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
       testPilot,
       licenseObservation,
       invariantShard,
+      repeatedQueryLimit,
     ];
     for (const file of fixtures) {
       mkdirSync(dirname(join(workspace, file)), { recursive: true });
@@ -1447,6 +1449,17 @@ test('evidence test cache tracks baseline corpus edits and deletions', () => {
     unlinkSync(testPilotPath);
     run(/cache miss/, 1);
     copyFileSync(join(root, testPilot), testPilotPath);
+
+    const repeatedQueryLimitPath = join(workspace, repeatedQueryLimit);
+    const repeatedQueryLimitCorpus = JSON.parse(readFileSync(repeatedQueryLimitPath, 'utf8'));
+    repeatedQueryLimitCorpus.cases[0].expected[0].line++;
+    writeFileSync(repeatedQueryLimitPath, JSON.stringify(repeatedQueryLimitCorpus));
+    run(/cache miss/);
+    run(/cache hit/);
+    unlinkSync(repeatedQueryLimitPath);
+    run(/cache miss/, 1);
+    copyFileSync(join(root, repeatedQueryLimit), repeatedQueryLimitPath);
+    run(/cache hit/);
 
     const licenseObservationPath = join(workspace, licenseObservation);
     const licenseObservationCorpus = JSON.parse(readFileSync(licenseObservationPath, 'utf8'));
