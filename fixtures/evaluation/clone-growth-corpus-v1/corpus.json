@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "corpusId": "clone-growth-corpus-v1",
+  "settings": {
+    "toolName": "jscpd",
+    "toolVersion": "4.0.0",
+    "settingsFingerprint": "sha256:clone-growth-v1"
+  },
+  "cases": [
+    {
+      "id": "two-occurrences-same-files-reversed-endpoints",
+      "base": {
+        "coverage": "complete",
+        "occurrences": [
+          {
+            "occurrenceId": "service-copy-1",
+            "pair": {
+              "first": { "path": "src/a.ts", "start": 10, "end": 14 },
+              "second": { "path": "src/b.ts", "start": 30, "end": 34 }
+            },
+            "changedFiles": []
+          },
+          {
+            "occurrenceId": "service-copy-2",
+            "pair": {
+              "first": { "path": "src/a.ts", "start": 50, "end": 54 },
+              "second": { "path": "src/b.ts", "start": 70, "end": 74 }
+            },
+            "changedFiles": []
+          }
+        ]
+      },
+      "head": {
+        "coverage": "complete",
+        "occurrences": [
+          {
+            "occurrenceId": "service-copy-2",
+            "pair": {
+              "first": { "path": "src/b.ts", "start": 90, "end": 95 },
+              "second": { "path": "src/a.ts", "start": 60, "end": 65 }
+            },
+            "changedFiles": ["src/a.ts", "src/b.ts"]
+          },
+          {
+            "occurrenceId": "service-copy-1",
+            "pair": {
+              "first": { "path": "src/b.ts", "start": 40, "end": 45 },
+              "second": { "path": "src/a.ts", "start": 20, "end": 25 }
+            },
+            "changedFiles": ["src/a.ts", "src/b.ts"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "occurrenceId": "service-copy-1",
+          "status": "growth",
+          "first": { "path": "src/a.ts", "baseLines": 5, "headLines": 6, "change": 1 },
+          "second": { "path": "src/b.ts", "baseLines": 5, "headLines": 6, "change": 1 },
+          "changedFiles": ["src/a.ts", "src/b.ts"]
+        },
+        {
+          "occurrenceId": "service-copy-2",
+          "status": "growth",
+          "first": { "path": "src/a.ts", "baseLines": 5, "headLines": 6, "change": 1 },
+          "second": { "path": "src/b.ts", "baseLines": 5, "headLines": 6, "change": 1 },
+          "changedFiles": ["src/a.ts", "src/b.ts"]
+        }
+      ]
+    },
+    {
+      "id": "inserted-lines-move-occurrence",
+      "base": {
+        "coverage": "complete",
+        "occurrences": [
+          {
+            "occurrenceId": "shifted-copy",
+            "pair": {
+              "first": { "path": "src/a.ts", "start": 10, "end": 19 },
+              "second": { "path": "src/b.ts", "start": 40, "end": 49 }
+            },
+            "changedFiles": []
+          }
+        ]
+      },
+      "head": {
+        "coverage": "complete",
+        "occurrences": [
+          {
+            "occurrenceId": "shifted-copy",
+            "pair": {
+              "first": { "path": "src/a.ts", "start": 110, "end": 119 },
+              "second": { "path": "src/b.ts", "start": 140, "end": 149 }
+            },
+            "changedFiles": ["src/a.ts"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "occurrenceId": "shifted-copy",
+          "status": "unchanged",
+          "first": { "path": "src/a.ts", "baseLines": 10, "headLines": 10, "change": 0 },
+          "second": { "path": "src/b.ts", "baseLines": 10, "headLines": 10, "change": 0 },
+          "changedFiles": ["src/a.ts"]
+        }
+      ]
+    },
+    {
+      "id": "equal-shrinkage",
+      "base": {
+        "coverage": "complete",
+        "occurrences": [
+          {
+            "occurrenceId": "shrinking-copy",
+            "pair": {
+              "first": { "path": "src/a.ts", "start": 1, "end": 12 },
+              "second": { "path": "src/b.ts", "start": 21, "end": 32 }
+            },
+            "changedFiles": []
+          }
+        ]
+      },
+      "head": {
+        "coverage": "complete",
+        "occurrences": [
+          {
+            "occurrenceId": "shrinking-copy",
+            "pair": {
+              "first": { "path": "src/a.ts", "start": 3, "end": 12 },
+              "second": { "path": "src/b.ts", "start": 23, "end": 32 }
+            },
+            "changedFiles": ["src/a.ts", "src/b.ts"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "occurrenceId": "shrinking-copy",
+          "status": "shrinkage",
+          "first": { "path": "src/a.ts", "baseLines": 12, "headLines": 10, "change": -2 },
+          "second": { "path": "src/b.ts", "baseLines": 12, "headLines": 10, "change": -2 },
+          "changedFiles": ["src/a.ts", "src/b.ts"]
+        }
+      ]
+    },
+    {
+      "id": "growth-attributed-to-one-changed-endpoint",
+      "base": {
+        "coverage": "complete",
+        "occurrences": [
+          {
+            "occurrenceId": "one-side-change",
+            "pair": {
+              "first": { "path": "src/a.ts", "start": 5, "end": 9 },
+              "second": { "path": "src/b.ts", "start": 15, "end": 19 }
+            },
+            "changedFiles": []
+          }
+        ]
+      },
+      "head": {
+        "coverage": "complete",
+        "occurrences": [
+          {
+            "occurrenceId": "one-side-change",
+            "pair": {
+              "first": { "path": "src/a.ts", "start": 6, "end": 11 },
+              "second": { "path": "src/b.ts", "start": 25, "end": 30 }
+            },
+            "changedFiles": ["src/a.ts"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "occurrenceId": "one-side-change",
+          "status": "growth",
+          "first": { "path": "src/a.ts", "baseLines": 5, "headLines": 6, "change": 1 },
+          "second": { "path": "src/b.ts", "baseLines": 5, "headLines": 6, "change": 1 },
+          "changedFiles": ["src/a.ts"]
+        }
+      ]
+    },
+    {
+      "id": "new-and-removed-pairs-are-not-growth",
+      "base": {
+        "coverage": "complete",
+        "occurrences": [
+          {
+            "occurrenceId": "removed-copy",
+            "pair": {
+              "first": { "path": "src/a.ts", "start": 1, "end": 5 },
+              "second": { "path": "src/b.ts", "start": 11, "end": 15 }
+            },
+            "changedFiles": []
+          }
+        ]
+      },
+      "head": {
+        "coverage": "complete",
+        "occurrences": [
+          {
+            "occurrenceId": "new-copy",
+            "pair": {
+              "first": { "path": "src/a.ts", "start": 20, "end": 24 },
+              "second": { "path": "src/b.ts", "start": 30, "end": 34 }
+            },
+            "changedFiles": ["src/a.ts"]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "settings-mismatch-incomparable",
+      "headSettings": {
+        "toolName": "jscpd",
+        "toolVersion": "4.0.0",
+        "settingsFingerprint": "sha256:different"
+      },
+      "base": {
+        "coverage": "complete",
+        "occurrences": [
+          {
+            "occurrenceId": "uncertain-copy",
+            "pair": {
+              "first": { "path": "src/a.ts", "start": 1, "end": 5 },
+              "second": { "path": "src/b.ts", "start": 11, "end": 15 }
+            },
+            "changedFiles": []
+          }
+        ]
+      },
+      "head": {
+        "coverage": "complete",
+        "occurrences": [
+          {
+            "occurrenceId": "uncertain-copy",
+            "pair": {
+              "first": { "path": "src/a.ts", "start": 1, "end": 6 },
+              "second": { "path": "src/b.ts", "start": 11, "end": 16 }
+            },
+            "changedFiles": ["src/a.ts"]
+          }
+        ]
+      },
+      "expected": [],
+      "incomparable": "detector-settings-mismatch"
+    },
+    {
+      "id": "incomplete-detector-output-incomparable",
+      "base": {
+        "coverage": "complete",
+        "occurrences": [
+          {
+            "occurrenceId": "partial-copy",
+            "pair": {
+              "first": { "path": "src/a.ts", "start": 1, "end": 5 },
+              "second": { "path": "src/b.ts", "start": 11, "end": 15 }
+            },
+            "changedFiles": []
+          }
+        ]
+      },
+      "head": {
+        "coverage": "unavailable",
+        "occurrences": [
+          {
+            "occurrenceId": "partial-copy",
+            "pair": {
+              "first": { "path": "src/a.ts", "start": 1, "end": 8 },
+              "second": { "path": "src/b.ts", "start": 11, "end": 18 }
+            },
+            "changedFiles": ["src/a.ts"]
+          }
+        ]
+      },
+      "expected": [],
+      "incomparable": "missing-coverage"
+    }
+  ]
+}
