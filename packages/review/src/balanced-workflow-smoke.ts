@@ -78,11 +78,14 @@ export async function runBalancedWorkflowSmoke(
     revision: fixtureSnapshot.revision,
     diff: fixtureSnapshot.diff,
   });
+  const standard = handlers.standard;
+  const decide = handlers.decide;
+  const verification = handlers.verification;
 
   record('start', 'succeeded');
   let standardResult: string;
   try {
-    standardResult = await handlers.standard({ fixture: copyFixture(), nodeId: 'standard' });
+    standardResult = await standard.call(handlers, { fixture: copyFixture(), nodeId: 'standard' });
     if (typeof standardResult !== 'string') throw new Error('invalid standard result');
   } catch {
     record('standard', 'failed');
@@ -91,14 +94,14 @@ export async function runBalancedWorkflowSmoke(
   record('standard', 'succeeded');
   let needsVerification: boolean;
   try {
-    needsVerification = await handlers.decide({ fixture: copyFixture(), standardResult });
+    needsVerification = await decide.call(handlers, { fixture: copyFixture(), standardResult });
     if (typeof needsVerification !== 'boolean') throw new Error('invalid decision');
   } catch {
     return result('failed');
   }
   if (needsVerification) {
     try {
-      const output = await handlers.verification({
+      const output = await verification.call(handlers, {
         fixture: copyFixture(),
         nodeId: 'verify',
         standardResult,
