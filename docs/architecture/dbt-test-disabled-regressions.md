@@ -1,0 +1,7 @@
+# dbt test disabled regressions
+
+`compareDbtTestDisabledRegressions` compares caller supplied normalized inventories by stable test `unique_id`. Active and explicitly normalized disabled section records are indexed together, so a section move alone does not imply a change; effective `enabled` state drives the comparison. A regression is reported only when a test with complete enabled-state and dependency evidence changes from enabled to disabled while retaining a direct model or model-column target in both inventories. Display names do not participate.
+
+Each target lists the disabled test IDs and the enabled test IDs that still cover it. Multi-model tests contribute once to each directly referenced model target. A column name creates a model-column target alongside model-only targets where applicable. Retained models report their after enabled state when supplied, including disabled models. Source dependencies are retained as known references and are not treated as unresolved models.
+
+Missing enabled state or dependency arrays are diagnostics and cannot establish a transition or target. IDs and duplicate records are validated, inventories are capped at 5,000 combined records per side, and direct dependency references are capped at 20,000 across both sides. Results and diagnostics are deterministic. Evidence is capped at `model_inferred`; test configuration does not prove execution, success, freshness, or policy satisfaction. The helper uses synthetic/caller supplied data only and does not change package exports or runtime wiring.
