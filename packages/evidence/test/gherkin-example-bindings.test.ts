@@ -74,6 +74,193 @@ describe('gherkin example bindings', () => {
     expect(JSON.stringify(result)).not.toMatch(/\b(executed|passed|failed|verified)\b/i);
   });
 
+  it('reports repeated substitutions across blocks without exposing values', () => {
+    const outline: GherkinExampleBindingOutline = {
+      ...validOutline,
+      steps: [
+        {
+          line: 11,
+          text: 'Given <currency> for <amount> and <amount>',
+          placeholders: ['currency', 'amount', 'amount'],
+        },
+      ],
+      examples: [
+        {
+          line: 20,
+          headers: ['currency', 'amount', 'note'],
+          rows: [
+            { line: 22, cells: ['USD', '10.00', 'first metadata'] },
+            { line: 23, cells: ['USD', '10.00', 'different metadata'] },
+            { line: 24, cells: ['EUR', '10.00', 'same amount'] },
+            { line: 25, cells: ['USD', '10.00'] },
+          ],
+        },
+        {
+          line: 30,
+          name: 'reordered headers',
+          headers: ['note', 'amount', 'currency'],
+          rows: [{ line: 32, cells: ['another note', '10.00', 'USD'] }],
+        },
+      ],
+    };
+
+    const result = analyzeGherkinExampleBindings({
+      outlines: [outline],
+      authorizedTargets: [
+        { kind: 'issue', identifier: 'acme/shop#42' },
+        { kind: 'project_requirement', identifier: 'acme/roadmap/REQ-1' },
+      ],
+      inventoryComplete: true,
+    });
+
+    expect(result.duplicateExamples).toEqual([
+      {
+        scenario: 'charges an order',
+        references: [{ kind: 'issue', identifier: 'acme/shop#42' }],
+        first: {
+          path: 'features/billing.feature',
+          outlineLine: 10,
+          examplesLine: 20,
+          rowLine: 22,
+        },
+        redundant: {
+          path: 'features/billing.feature',
+          outlineLine: 10,
+          examplesLine: 20,
+          rowLine: 23,
+        },
+        evidenceLevel: 'model_inferred',
+      },
+      {
+        scenario: 'charges an order',
+        references: [{ kind: 'issue', identifier: 'acme/shop#42' }],
+        first: {
+          path: 'features/billing.feature',
+          outlineLine: 10,
+          examplesLine: 20,
+          rowLine: 22,
+        },
+        redundant: {
+          path: 'features/billing.feature',
+          outlineLine: 10,
+          examplesLine: 30,
+          rowLine: 32,
+        },
+        evidenceLevel: 'model_inferred',
+      },
+    ]);
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({ code: 'ragged_row', rowLine: 25 }),
+    );
+    expect(JSON.stringify(result)).not.toMatch(/USD|10\.00|first metadata|different metadata/);
+
+    const reordered = analyzeGherkinExampleBindings({
+      outlines: [
+        {
+          ...outline,
+          examples: [...outline.examples].reverse().map((block) => ({
+            ...block,
+            rows: [...block.rows].reverse(),
+          })),
+        },
+      ],
+      authorizedTargets: [
+        { kind: 'issue', identifier: 'acme/shop#42' },
+        { kind: 'project_requirement', identifier: 'acme/roadmap/REQ-1' },
+      ],
+      inventoryComplete: true,
+    });
+    expect(reordered.duplicateExamples).toEqual(result.duplicateExamples);
+  });
+
+  it('keeps different requirement obligations and outlines separate and skips vacuous duplicates', () => {
+    const base = {
+      ...validOutline,
+      steps: [{ line: 11, text: 'Given <x>', placeholders: ['x'] }],
+      examples: [
+        { line: 20, headers: ['x'], rows: [{ line: 22, cells: ['same'] }] },
+        {
+          line: 30,
+          references: [{ kind: 'project_requirement' as const, identifier: 'acme/roadmap/REQ-2' }],
+          headers: ['x'],
+          rows: [{ line: 32, cells: ['same'] }],
+        },
+      ],
+    } satisfies GherkinExampleBindingOutline;
+    const noPlaceholders: GherkinExampleBindingOutline = {
+      ...base,
+      path: 'features/vacuous.feature',
+      line: 50,
+      name: 'no parameters',
+      steps: [{ line: 51, text: 'Given a fixed condition', placeholders: [] }],
+      examples: [
+        {
+          line: 55,
+          headers: ['metadata'],
+          rows: [
+            { line: 56, cells: ['one'] },
+            { line: 57, cells: ['one'] },
+          ],
+        },
+      ],
+    };
+    const separateOutline: GherkinExampleBindingOutline = {
+      ...base,
+      path: 'features/separate.feature',
+      line: 60,
+      name: 'separate outline',
+      steps: [{ line: 61, text: 'Given <x>', placeholders: ['x'] }],
+      examples: [
+        {
+          line: 65,
+          headers: ['x'],
+          rows: [
+            { line: 66, cells: ['same'] },
+            { line: 67, cells: ['same'] },
+          ],
+        },
+      ],
+    };
+    const result = analyzeGherkinExampleBindings({
+      outlines: [base, noPlaceholders, separateOutline],
+      authorizedTargets: [],
+      inventoryComplete: true,
+    });
+
+    expect(result.duplicateExamples).toMatchObject([
+      {
+        first: { path: 'features/separate.feature', rowLine: 66 },
+        redundant: { path: 'features/separate.feature', rowLine: 67 },
+      },
+    ]);
+  });
+
+  it('uses structured keys when placeholder values contain delimiters', () => {
+    const outline: GherkinExampleBindingOutline = {
+      ...validOutline,
+      steps: [{ line: 11, text: 'Given <left> and <right>', placeholders: ['left', 'right'] }],
+      examples: [
+        {
+          line: 20,
+          headers: ['left', 'right'],
+          rows: [
+            { line: 22, cells: ['a|b', 'c'] },
+            { line: 23, cells: ['a', 'b|c'] },
+            { line: 24, cells: ['a|b', 'c'] },
+          ],
+        },
+      ],
+    };
+    const result = analyzeGherkinExampleBindings({
+      outlines: [outline],
+      authorizedTargets: [],
+      inventoryComplete: true,
+    });
+    expect(
+      result.duplicateExamples.map(({ first, redundant }) => [first.rowLine, redundant.rowLine]),
+    ).toEqual([[22, 24]]);
+  });
+
   it('checks each examples block independently and preserves valid sibling blocks', () => {
     const outline: GherkinExampleBindingOutline = {
       ...validOutline,

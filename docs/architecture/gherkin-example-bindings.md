@@ -46,9 +46,24 @@ blocks and valid sibling rows:
   that row is excluded while valid sibling rows in the same block are
   preserved.
 
-Diagnostics, usable rows, gaps, and target coverage entries are sorted
-deterministically regardless of input ordering. Every coverage target reports
-one of:
+After usable rows are selected, `duplicateExamples` reports repeated inputs
+within the same outline when their effective requirement references match.
+The comparison uses each distinct placeholder declared by the parsed steps,
+matched to its header by name, so header order and unused metadata columns do
+not affect the result. It also compares rows across `Examples` blocks in that
+outline. The first usable row is retained as `first`; each later match is
+reported as `redundant` with its path and source lines. Outline identity and
+the union of outline and block requirement references stay in the grouping,
+so separate outlines and trace obligations remain separate. Cell values are
+used only in an internal grouping key and never appear in results. Outlines
+without placeholders do not produce duplicate reports because their rows do
+not parameterize different step inputs. Repeated inputs are a maintenance
+signal, but do not establish repeated or missing business coverage: this
+helper does not decide which distinct business cases are required.
+
+Diagnostics, usable rows, duplicate reports, gaps, and target coverage entries
+are sorted deterministically regardless of input ordering. Every coverage
+target reports one of:
 
 - `referenced`: at least one usable instantiated example row resolved uniquely.
 - `uninstantiable`: no usable rows resolved, and at least one gap links the
@@ -59,7 +74,9 @@ one of:
 
 All input collections (`outlines`, `steps`, `placeholders`, `examples`,
 `headers`, `rows`, `cells`, raw references, expanded references, and
-`authorizedTargets`) are bounded by `LIMIT = 10000`.
+`authorizedTargets`) are bounded by `LIMIT = 10000`. The total placeholder
+comparisons for usable rows are also capped by that limit; duplicate grouping
+runs only over the selected usable rows.
 
 ## Evidence limits
 
