@@ -1,0 +1,7 @@
+# Browser partial support notes
+
+`checkBrowserPartialSupportNotes` consumes caller-normalized feature uses, exact browser/version targets, a pinned support table, and an optional numbered note inventory. Each support entry may carry numbered `noteTokens`; the separately supplied inventory binds `(feature, number)` to a stable note ID and declares the exact table revision it describes. Resolved results retain the feature, target, note number and ID, and source usage coordinates.
+
+Notes are resolved only for observations already classified as partial. Supported, unsupported and unknown statuses remain unchanged; note prose is never interpreted as a compatibility guarantee. A missing table entry is reported by the underlying support check, while absent note metadata, a stale inventory, duplicate definitions and unrecognized tokens have separate note reasons. Numbering is scoped by feature, so unrelated features may reuse a number. Duplicate table support records retain the support check's conflict behavior.
+
+Inputs are offline and bounded: at most 1,000 uses, targets, support entries and note definitions; 10,000 use/target results; and 32 note tokens per entry. Token numbers are decimal strings from 1 through 999999. Tokens outside that form are reported as unrecognized. The caller must authenticate and bind the normalized observations, table revision and inventory; revision equality is a claim, not proof of freshness or origin. Results are deterministic and carry versioned `static_tool` evidence. No browser data is fetched, and no browser is executed.
