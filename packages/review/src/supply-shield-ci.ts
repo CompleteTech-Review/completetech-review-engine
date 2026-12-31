@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  SUPPLY_SHIELD_MAX_EVIDENCE,
+  SupplyShieldFindingSchema,
+  type SupplyShieldFinding,
+} from '@ctr/core';
 
 const scopeFields = {
   installationId: z.number().int().positive().safe(),
@@ -63,4 +68,44 @@ export function evaluateSupplyShieldCi(
       ? 'No SupplyShield CI evidence is available.'
       : 'SupplyShield CI evidence is available.';
   return { evidenceLevel: levels[rank]!, card: message, summary: message };
+}
+
+const findingIdentitySchema = z.strictObject({
+  id: z.string().min(1).max(200).regex(/\S/),
+  headSha: scopeFields.headSha,
+});
+
+/**
+ * Applies the SupplyShield finding-kind ceiling after the shared CI assessment.
+ * The separately supplied identity must be bound by the caller to the finding;
+ * it is the correlation key for evidence and is not inferred from observations.
+ */
+export function evaluateSupplyShieldFindingCi(
+  scopeInput: unknown,
+  identityInput: unknown,
+  findingInput: unknown,
+  snapshotInput: unknown,
+) {
+  const scope = scopeSchema.parse(scopeInput);
+  const identity = findingIdentitySchema.parse(identityInput);
+  const finding: SupplyShieldFinding = SupplyShieldFindingSchema.parse(findingInput);
+  if (
+    identity.id !== finding.id ||
+    identity.headSha !== finding.headSha ||
+    identity.headSha !== scope.headSha
+  )
+    throw new Error('SupplyShield finding identity mismatch');
+
+  const assessment = evaluateSupplyShieldCi(
+    scope,
+    { id: identity.id, headSha: identity.headSha, evidenceLevel: finding.evidenceLevel },
+    snapshotInput,
+  );
+  const ceiling = SUPPLY_SHIELD_MAX_EVIDENCE[finding.kind];
+  const evidenceLevel =
+    levels.indexOf(assessment.evidenceLevel) > levels.indexOf(ceiling)
+      ? ceiling
+      : assessment.evidenceLevel;
+  const validatedFinding = SupplyShieldFindingSchema.parse({ ...finding, evidenceLevel });
+  return { ...assessment, evidenceLevel, finding: validatedFinding };
 }
