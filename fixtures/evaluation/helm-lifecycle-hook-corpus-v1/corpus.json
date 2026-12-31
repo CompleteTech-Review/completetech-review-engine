@@ -1,0 +1,361 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-rename-and-hook-change",
+      "description": "The blue api loses its hook port and a worker hook changes to an absent destination; the green api with the same workload name is unaffected.",
+      "beforeRevision": "helm-hook-seed-base-v1",
+      "afterRevision": "helm-hook-seeded-defects-v1",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue",
+                "containers": [
+                  {
+                    "name": "server",
+                    "ports": [{ "name": "web", "containerPort": 8080 }],
+                    "lifecycle": { "postStart": { "httpGet": { "port": "web" } } }
+                  },
+                  {
+                    "name": "worker",
+                    "ports": [{ "name": "jobs", "containerPort": 9090 }],
+                    "lifecycle": { "preStop": { "tcpSocket": { "port": "jobs" } } }
+                  }
+                ]
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "green",
+                "containers": [
+                  {
+                    "name": "server",
+                    "ports": [{ "name": "web", "containerPort": 8080 }],
+                    "lifecycle": { "postStart": { "httpGet": { "port": "web" } } }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue",
+                "containers": [
+                  {
+                    "name": "server",
+                    "ports": [{ "name": "web-v2", "containerPort": 8080 }],
+                    "lifecycle": { "postStart": { "httpGet": { "port": "web" } } }
+                  },
+                  {
+                    "name": "worker",
+                    "ports": [{ "name": "jobs-v2", "containerPort": 9090 }],
+                    "lifecycle": { "preStop": { "tcpSocket": { "port": "missing-destination" } } }
+                  }
+                ]
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "green",
+                "containers": [
+                  {
+                    "name": "server",
+                    "ports": [{ "name": "web", "containerPort": 8080 }],
+                    "lifecycle": { "postStart": { "httpGet": { "port": "web" } } }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "findings": [
+          {
+            "workload": "Deployment/api",
+            "namespace": "blue",
+            "container": "server",
+            "hook": "postStart.httpGet",
+            "portName": "web",
+            "templatePath": "templates/workloads.yaml",
+            "documentIndex": 0
+          },
+          {
+            "workload": "Deployment/api",
+            "namespace": "blue",
+            "container": "worker",
+            "hook": "preStop.tcpSocket",
+            "portName": "missing-destination",
+            "templatePath": "templates/workloads.yaml",
+            "documentIndex": 0
+          }
+        ],
+        "unscored": false
+      }
+    },
+    {
+      "id": "corrected-reference",
+      "description": "A follow-up revision updates both hooks to their declared names.",
+      "beforeRevision": "helm-hook-seeded-defects-v1",
+      "afterRevision": "helm-hook-corrected-v1",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue",
+                "containers": [
+                  {
+                    "name": "server",
+                    "ports": [{ "name": "web-v2", "containerPort": 8080 }],
+                    "lifecycle": { "postStart": { "httpGet": { "port": "web" } } }
+                  },
+                  {
+                    "name": "worker",
+                    "ports": [{ "name": "jobs-v2", "containerPort": 9090 }],
+                    "lifecycle": { "preStop": { "tcpSocket": { "port": "missing-destination" } } }
+                  }
+                ]
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "green",
+                "containers": [
+                  {
+                    "name": "server",
+                    "ports": [{ "name": "web", "containerPort": 8080 }],
+                    "lifecycle": { "postStart": { "httpGet": { "port": "web" } } }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/workloads.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue",
+                "containers": [
+                  {
+                    "name": "server",
+                    "ports": [{ "name": "web-v2", "containerPort": 8080 }],
+                    "lifecycle": { "postStart": { "httpGet": { "port": "web-v2" } } }
+                  },
+                  {
+                    "name": "worker",
+                    "ports": [{ "name": "jobs-v2", "containerPort": 9090 }],
+                    "lifecycle": { "preStop": { "tcpSocket": { "port": "jobs-v2" } } }
+                  }
+                ]
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "green",
+                "containers": [
+                  {
+                    "name": "server",
+                    "ports": [{ "name": "web", "containerPort": 8080 }],
+                    "lifecycle": { "postStart": { "httpGet": { "port": "web" } } }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "labels": { "findings": [], "unscored": false }
+    },
+    {
+      "id": "independent-clean-revision",
+      "description": "Independent clean snapshots retain resolved references, an existing unresolved reference, and identical workload names in two namespaces.",
+      "beforeRevision": "helm-hook-clean-base-v1",
+      "afterRevision": "helm-hook-clean-head-v1",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/clean.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue",
+                "containers": [
+                  {
+                    "name": "server",
+                    "ports": [{ "name": "web", "containerPort": 8080 }],
+                    "lifecycle": { "postStart": { "httpGet": { "port": "web" } } }
+                  },
+                  {
+                    "name": "legacy",
+                    "ports": [{ "name": "current", "containerPort": 8081 }],
+                    "lifecycle": { "preStop": { "httpGet": { "port": "missing-before" } } }
+                  }
+                ]
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "green",
+                "containers": [
+                  {
+                    "name": "server",
+                    "ports": [{ "name": "web", "containerPort": 8080 }],
+                    "lifecycle": { "postStart": { "httpGet": { "port": "web" } } }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/clean.yaml",
+            "documents": [
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "green",
+                "containers": [
+                  {
+                    "name": "server",
+                    "ports": [{ "name": "web", "containerPort": 8080 }],
+                    "lifecycle": { "postStart": { "httpGet": { "port": "web" } } }
+                  }
+                ]
+              },
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue",
+                "containers": [
+                  {
+                    "name": "legacy",
+                    "ports": [{ "name": "current", "containerPort": 8081 }],
+                    "lifecycle": { "preStop": { "httpGet": { "port": "missing-before" } } }
+                  },
+                  {
+                    "name": "server",
+                    "ports": [{ "name": "web", "containerPort": 8080 }],
+                    "lifecycle": { "postStart": { "httpGet": { "port": "web" } } }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "labels": { "findings": [], "unscored": false }
+    },
+    {
+      "id": "incomplete-evidence",
+      "description": "A visible rename candidate is not scored because the after render is incomplete.",
+      "beforeRevision": "helm-hook-partial-base-v1",
+      "afterRevision": "helm-hook-partial-head-v1",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/api.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue",
+                "containers": [
+                  {
+                    "name": "server",
+                    "ports": [{ "name": "web", "containerPort": 8080 }],
+                    "lifecycle": { "postStart": { "httpGet": { "port": "web" } } }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "incomplete",
+        "templates": [
+          {
+            "path": "templates/api.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "blue",
+                "containers": [
+                  {
+                    "name": "server",
+                    "ports": [{ "name": "web-v2", "containerPort": 8080 }],
+                    "lifecycle": { "postStart": { "httpGet": { "port": "web" } } }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "labels": { "findings": [], "unscored": true }
+    }
+  ]
+}
