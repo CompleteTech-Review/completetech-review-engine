@@ -1,0 +1,508 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "log-alternative-rollout-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic successive structured-log schema migration inventories and declared consumer alternatives.",
+  "consumers": [
+    {
+      "id": "old-reader",
+      "schemaVersion": "reader-v1",
+      "groups": [
+        {
+          "id": "legacy-name-required",
+          "event": "request",
+          "alternatives": [
+            {
+              "field": "oldName",
+              "type": "string",
+              "requiresNonNull": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dual-reader",
+      "schemaVersion": "reader-v2",
+      "groups": [
+        {
+          "id": "old-or-new",
+          "event": "request",
+          "alternatives": [
+            {
+              "field": "oldName",
+              "type": "string",
+              "requiresNonNull": true
+            },
+            {
+              "field": "newName",
+              "type": "string",
+              "requiresNonNull": true
+            }
+          ]
+        },
+        {
+          "id": "replacement-required",
+          "event": "request",
+          "alternatives": [
+            {
+              "field": "newName",
+              "type": "string",
+              "requiresNonNull": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mandatory-two-optionals",
+      "schemaVersion": "reader-v1",
+      "groups": [
+        {
+          "id": "one-name-always-required",
+          "event": "request",
+          "alternatives": [
+            {
+              "field": "oldName",
+              "type": "string",
+              "requiresNonNull": true
+            },
+            {
+              "field": "newName",
+              "type": "string",
+              "requiresNonNull": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "dual-write",
+      "before": {
+        "complete": true,
+        "contract": {
+          "version": "1.0.0",
+          "events": [
+            {
+              "name": "request",
+              "fields": [
+                {
+                  "name": "oldName",
+                  "type": "string",
+                  "required": true,
+                  "nullable": false
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "after": {
+        "complete": true,
+        "contract": {
+          "version": "2.0.0",
+          "events": [
+            {
+              "name": "request",
+              "fields": [
+                {
+                  "name": "oldName",
+                  "type": "string",
+                  "required": true,
+                  "nullable": false
+                },
+                {
+                  "name": "newName",
+                  "type": "string",
+                  "required": true,
+                  "nullable": false
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "consumerIds": ["old-reader", "dual-reader", "mandatory-two-optionals"],
+      "labels": []
+    },
+    {
+      "id": "replacement-only",
+      "before": {
+        "complete": true,
+        "contract": {
+          "version": "2.0.0",
+          "events": [
+            {
+              "name": "request",
+              "fields": [
+                {
+                  "name": "oldName",
+                  "type": "string",
+                  "required": true,
+                  "nullable": false
+                },
+                {
+                  "name": "newName",
+                  "type": "string",
+                  "required": true,
+                  "nullable": false
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "after": {
+        "complete": true,
+        "contract": {
+          "version": "3.0.0",
+          "events": [
+            {
+              "name": "request",
+              "fields": [
+                {
+                  "name": "newName",
+                  "type": "string",
+                  "required": true,
+                  "nullable": false
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "consumerIds": ["old-reader", "dual-reader", "mandatory-two-optionals"],
+      "labels": [
+        {
+          "code": "no-accepted-field",
+          "consumerId": "old-reader",
+          "schemaVersion": "reader-v1",
+          "groupId": "legacy-name-required",
+          "event": "request",
+          "state": "newly-incompatible"
+        }
+      ]
+    },
+    {
+      "id": "optional-replacement",
+      "before": {
+        "complete": true,
+        "contract": {
+          "version": "3.0.0",
+          "events": [
+            {
+              "name": "request",
+              "fields": [
+                {
+                  "name": "newName",
+                  "type": "string",
+                  "required": true,
+                  "nullable": false
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "after": {
+        "complete": true,
+        "contract": {
+          "version": "4.0.0",
+          "events": [
+            {
+              "name": "request",
+              "fields": [
+                {
+                  "name": "oldName",
+                  "type": "string",
+                  "required": false,
+                  "nullable": false
+                },
+                {
+                  "name": "newName",
+                  "type": "string",
+                  "required": false,
+                  "nullable": false
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "consumerIds": ["old-reader", "dual-reader", "mandatory-two-optionals"],
+      "labels": [
+        {
+          "code": "no-accepted-field",
+          "consumerId": "dual-reader",
+          "schemaVersion": "reader-v2",
+          "groupId": "old-or-new",
+          "event": "request",
+          "state": "newly-incompatible"
+        },
+        {
+          "code": "no-accepted-field",
+          "consumerId": "dual-reader",
+          "schemaVersion": "reader-v2",
+          "groupId": "replacement-required",
+          "event": "request",
+          "state": "newly-incompatible"
+        },
+        {
+          "code": "no-accepted-field",
+          "consumerId": "mandatory-two-optionals",
+          "schemaVersion": "reader-v1",
+          "groupId": "one-name-always-required",
+          "event": "request",
+          "state": "newly-incompatible"
+        },
+        {
+          "code": "no-accepted-field",
+          "consumerId": "old-reader",
+          "schemaVersion": "reader-v1",
+          "groupId": "legacy-name-required",
+          "event": "request",
+          "state": "existing-mismatch"
+        }
+      ]
+    },
+    {
+      "id": "wrong-primitive",
+      "before": {
+        "complete": true,
+        "contract": {
+          "version": "4.0.0",
+          "events": [
+            {
+              "name": "request",
+              "fields": [
+                {
+                  "name": "newName",
+                  "type": "string",
+                  "required": false,
+                  "nullable": false
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "after": {
+        "complete": true,
+        "contract": {
+          "version": "5.0.0",
+          "events": [
+            {
+              "name": "request",
+              "fields": [
+                {
+                  "name": "newName",
+                  "type": "number",
+                  "required": true,
+                  "nullable": false
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "consumerIds": ["old-reader", "dual-reader", "mandatory-two-optionals"],
+      "labels": [
+        {
+          "code": "no-accepted-field",
+          "consumerId": "dual-reader",
+          "schemaVersion": "reader-v2",
+          "groupId": "old-or-new",
+          "event": "request",
+          "state": "existing-mismatch"
+        },
+        {
+          "code": "no-accepted-field",
+          "consumerId": "dual-reader",
+          "schemaVersion": "reader-v2",
+          "groupId": "replacement-required",
+          "event": "request",
+          "state": "existing-mismatch"
+        },
+        {
+          "code": "no-accepted-field",
+          "consumerId": "mandatory-two-optionals",
+          "schemaVersion": "reader-v1",
+          "groupId": "one-name-always-required",
+          "event": "request",
+          "state": "existing-mismatch"
+        },
+        {
+          "code": "no-accepted-field",
+          "consumerId": "old-reader",
+          "schemaVersion": "reader-v1",
+          "groupId": "legacy-name-required",
+          "event": "request",
+          "state": "existing-mismatch"
+        }
+      ]
+    },
+    {
+      "id": "incompatible-nullability",
+      "before": {
+        "complete": true,
+        "contract": {
+          "version": "5.0.0",
+          "events": [
+            {
+              "name": "request",
+              "fields": [
+                {
+                  "name": "newName",
+                  "type": "number",
+                  "required": true,
+                  "nullable": false
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "after": {
+        "complete": true,
+        "contract": {
+          "version": "6.0.0",
+          "events": [
+            {
+              "name": "request",
+              "fields": [
+                {
+                  "name": "newName",
+                  "type": "string",
+                  "required": true,
+                  "nullable": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "consumerIds": ["old-reader", "dual-reader", "mandatory-two-optionals"],
+      "labels": [
+        {
+          "code": "no-accepted-field",
+          "consumerId": "dual-reader",
+          "schemaVersion": "reader-v2",
+          "groupId": "old-or-new",
+          "event": "request",
+          "state": "existing-mismatch"
+        },
+        {
+          "code": "no-accepted-field",
+          "consumerId": "dual-reader",
+          "schemaVersion": "reader-v2",
+          "groupId": "replacement-required",
+          "event": "request",
+          "state": "existing-mismatch"
+        },
+        {
+          "code": "no-accepted-field",
+          "consumerId": "mandatory-two-optionals",
+          "schemaVersion": "reader-v1",
+          "groupId": "one-name-always-required",
+          "event": "request",
+          "state": "existing-mismatch"
+        },
+        {
+          "code": "no-accepted-field",
+          "consumerId": "old-reader",
+          "schemaVersion": "reader-v1",
+          "groupId": "legacy-name-required",
+          "event": "request",
+          "state": "existing-mismatch"
+        }
+      ]
+    },
+    {
+      "id": "missing-event",
+      "before": {
+        "complete": true,
+        "contract": {
+          "version": "6.0.0",
+          "events": [
+            {
+              "name": "request",
+              "fields": [
+                {
+                  "name": "newName",
+                  "type": "string",
+                  "required": true,
+                  "nullable": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "after": {
+        "complete": true,
+        "contract": {
+          "version": "7.0.0",
+          "events": []
+        }
+      },
+      "consumerIds": ["old-reader", "dual-reader", "mandatory-two-optionals"],
+      "labels": [
+        {
+          "code": "missing-event",
+          "consumerId": "dual-reader",
+          "schemaVersion": "reader-v2",
+          "groupId": "old-or-new",
+          "event": "request",
+          "state": "existing-mismatch"
+        },
+        {
+          "code": "missing-event",
+          "consumerId": "dual-reader",
+          "schemaVersion": "reader-v2",
+          "groupId": "replacement-required",
+          "event": "request",
+          "state": "existing-mismatch"
+        },
+        {
+          "code": "missing-event",
+          "consumerId": "mandatory-two-optionals",
+          "schemaVersion": "reader-v1",
+          "groupId": "one-name-always-required",
+          "event": "request",
+          "state": "existing-mismatch"
+        },
+        {
+          "code": "missing-event",
+          "consumerId": "old-reader",
+          "schemaVersion": "reader-v1",
+          "groupId": "legacy-name-required",
+          "event": "request",
+          "state": "existing-mismatch"
+        }
+      ]
+    }
+  ],
+  "unavailableCases": [
+    {
+      "id": "partial-after-inventory",
+      "before": {
+        "complete": true,
+        "contract": {
+          "version": "7.0.0",
+          "events": []
+        }
+      },
+      "after": {
+        "complete": false,
+        "contract": {
+          "version": "8.0.0",
+          "events": []
+        }
+      },
+      "consumerIds": ["old-reader", "dual-reader"],
+      "reason": "The after inventory is partial, so event absence and consumer compatibility cannot be concluded."
+    }
+  ]
+}
