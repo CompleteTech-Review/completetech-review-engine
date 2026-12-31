@@ -131,6 +131,64 @@ describe('compareCargoExclusiveMemberImpact', () => {
     ]);
   });
 
+  it('keeps identical package labels separate and ignores feature hints and path shortening', () => {
+    const left = 'opaque:left#1';
+    const right = 'opaque:right#1';
+    const packages = [
+      { id: 'a', name: 'app' },
+      { id: 'b', name: 'worker' },
+      { id: 'mid', name: 'mid' },
+      ...[left, right].map((id) => ({ id, name: 'lib', version: '1.0.0', source: null })),
+    ];
+    const common = [
+      { id: 'mid', dependencies: [left] },
+      { id: left, dependencies: [] },
+      { id: right, dependencies: [] },
+    ];
+    const prior = {
+      packages,
+      workspace_members: ['a', 'b'],
+      resolve: {
+        nodes: [...common, { id: 'a', dependencies: ['mid'] }, { id: 'b', dependencies: [right] }],
+      },
+    };
+    const next = {
+      ...prior,
+      resolve: {
+        nodes: [
+          ...common,
+          { id: 'a', dependencies: [left] },
+          {
+            id: 'b',
+            deps: [{ pkg: right, name: 'lib' }],
+            dependencies: [left, right],
+            features: ['lib'],
+          },
+        ],
+      },
+    };
+    expect(compare({ base: prior, head: next })).toMatchObject({ status: 'compared', impacts: [] });
+    const expanded = {
+      ...next,
+      resolve: {
+        nodes: [
+          ...common,
+          { id: 'a', dependencies: [left] },
+          { id: 'b', dependencies: [left, right] },
+        ],
+      },
+    };
+    expect(compare({ base: prior, head: expanded }).impacts).toMatchObject([
+      {
+        packageId: left,
+        name: 'lib',
+        source: null,
+        retainedRoots: ['a'],
+        newRoots: [{ root: 'b' }],
+      },
+    ]);
+  });
+
   it('ignores unchanged, contracted, exchanged or partially lost root sets even with net growth', () => {
     for (const after of [head, base, graph(members, { a: [], b: ['lib'], c: ['lib'], lib: [] })]) {
       expect(compare({ base: head, head: after }).impacts).toEqual([]);
@@ -268,6 +326,7 @@ describe('compareCargoExclusiveMemberImpact', () => {
       diagnostics: [{ code: 'impact_limit_exceeded' }],
     });
   });
+
   it('bounds traversal across roots even if a dense cyclic graph produces no impacts', () => {
     const roots = Array.from({ length: 400 }, (_, i) => 'r' + i);
     const edges = Object.fromEntries(
