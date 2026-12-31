@@ -19,10 +19,10 @@ describe('planning draft history preview', () => {
     expect(html).toContain('Verifier result');
     expect(html).toContain('Coverage gap');
     expect(html).toContain(
-      '<td>Add export support</td><td>Specialist recommendation, round 2</td><td>Proposed</td>',
+      '<td>REQ-03</td><td>Add export support</td><td>Specialist recommendation, round 2</td><td>Proposed</td>',
     );
     expect(html).toContain(
-      '<td>Track catalog changes</td><td>Interview answer, round 2</td><td>Decided</td>',
+      '<td>REQ-02</td><td>Track catalog changes</td><td>Interview answer, round 2</td><td>Decided</td>',
     );
     expect(html).toContain(
       'Coverage gap: the decided requirement to track catalog changes has no task.',
