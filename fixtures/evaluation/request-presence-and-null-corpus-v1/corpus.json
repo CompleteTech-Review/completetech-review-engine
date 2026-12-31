@@ -1,0 +1,1252 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "required-added-only",
+      "comparisons": {
+        "requestProperties": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": ["token"]
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestNullability": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": ["token"]
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "requestProperties": [
+          {
+            "code": "new-required-request-property",
+            "path": "/records",
+            "method": "post",
+            "property": "token",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "requestNullability": []
+      },
+      "statuses": {
+        "requestProperties": "complete",
+        "requestNullability": "complete"
+      }
+    },
+    {
+      "id": "nullable-removed-only",
+      "comparisons": {
+        "requestProperties": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": false
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestNullability": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": false
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "requestProperties": [],
+        "requestNullability": [
+          {
+            "code": "request-property-no-longer-nullable",
+            "path": "/records",
+            "method": "post",
+            "mediaType": "application/json",
+            "property": "token",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      },
+      "statuses": {
+        "requestProperties": "complete",
+        "requestNullability": "complete"
+      }
+    },
+    {
+      "id": "required-and-nullability-both-change",
+      "comparisons": {
+        "requestProperties": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": false
+                            }
+                          },
+                          "required": ["token"]
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestNullability": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": false
+                            }
+                          },
+                          "required": ["token"]
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "requestProperties": [
+          {
+            "code": "new-required-request-property",
+            "path": "/records",
+            "method": "post",
+            "property": "token",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "requestNullability": [
+          {
+            "code": "request-property-no-longer-nullable",
+            "path": "/records",
+            "method": "post",
+            "mediaType": "application/json",
+            "property": "token",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      },
+      "statuses": {
+        "requestProperties": "complete",
+        "requestNullability": "complete"
+      }
+    },
+    {
+      "id": "unchanged-clean",
+      "comparisons": {
+        "requestProperties": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestNullability": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "requestProperties": [],
+        "requestNullability": []
+      },
+      "statuses": {
+        "requestProperties": "complete",
+        "requestNullability": "complete"
+      }
+    },
+    {
+      "id": "inverse-requiredness-removed-and-nullability-restored",
+      "comparisons": {
+        "requestProperties": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": false
+                            }
+                          },
+                          "required": ["token"]
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestNullability": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": false
+                            }
+                          },
+                          "required": ["token"]
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "requestProperties": [],
+        "requestNullability": []
+      },
+      "statuses": {
+        "requestProperties": "complete",
+        "requestNullability": "complete"
+      }
+    },
+    {
+      "id": "same-property-on-neighboring-methods",
+      "comparisons": {
+        "requestProperties": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "get": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                },
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "get": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                },
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": false
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestNullability": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "get": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                },
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "get": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                },
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": false
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "requestProperties": [],
+        "requestNullability": [
+          {
+            "code": "request-property-no-longer-nullable",
+            "path": "/records",
+            "method": "post",
+            "mediaType": "application/json",
+            "property": "token",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      },
+      "statuses": {
+        "requestProperties": "complete",
+        "requestNullability": "complete"
+      }
+    },
+    {
+      "id": "response-only-edit",
+      "comparisons": {
+        "requestProperties": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "before"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "after"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestNullability": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "before"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "after"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "requestProperties": [],
+        "requestNullability": []
+      },
+      "statuses": {
+        "requestProperties": "complete",
+        "requestNullability": "complete"
+      }
+    },
+    {
+      "id": "unsupported-property-reference-suppresses-visible-change",
+      "comparisons": {
+        "requestProperties": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "$ref": "#/components/requestBodies/Record"
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestNullability": {
+          "before": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "required": true,
+                    "content": {
+                      "application/json": {
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "token": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "required": []
+                        }
+                      }
+                    }
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "after": {
+            "openapi": "3.0.3",
+            "paths": {
+              "/records": {
+                "post": {
+                  "requestBody": {
+                    "$ref": "#/components/requestBodies/Record"
+                  },
+                  "responses": {
+                    "200": {
+                      "description": "stable"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "requestProperties": [
+          {
+            "code": "inconclusive"
+          }
+        ],
+        "requestNullability": [
+          {
+            "code": "inconclusive"
+          }
+        ]
+      },
+      "statuses": {
+        "requestProperties": "inconclusive",
+        "requestNullability": "inconclusive"
+      }
+    }
+  ]
+}
