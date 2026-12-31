@@ -1,0 +1,363 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "second-provider",
+      "input": {
+        "before": {
+          "inventoryComplete": true,
+          "packages": [
+            {
+              "packageName": "@atlas/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./dist/deploy.js" }]
+            },
+            { "packageName": "@boreal/cli", "inventoryComplete": true, "bins": [] },
+            {
+              "packageName": "@other/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./dist/deploy.js" }]
+            }
+          ]
+        },
+        "after": {
+          "inventoryComplete": true,
+          "packages": [
+            {
+              "packageName": "@boreal/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./bin/main.js" }]
+            },
+            {
+              "packageName": "@other/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./dist/deploy.js" }]
+            },
+            {
+              "packageName": "@atlas/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./dist/deploy.js" }]
+            }
+          ]
+        },
+        "consumers": [
+          {
+            "name": "release",
+            "membershipComplete": true,
+            "packages": ["@boreal/cli", "@atlas/cli"]
+          },
+          { "name": "preview", "membershipComplete": true, "packages": ["@other/cli"] }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "diagnostics": [],
+        "newCollisions": [
+          {
+            "consumer": "release",
+            "commandName": "deploy",
+            "beforeProviders": [{ "packageName": "@atlas/cli", "targetPath": "dist/deploy.js" }],
+            "afterProviders": [
+              { "packageName": "@atlas/cli", "targetPath": "dist/deploy.js" },
+              { "packageName": "@boreal/cli", "targetPath": "bin/main.js" }
+            ],
+            "addedProviders": ["@boreal/cli"],
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "persistingCollisions": [],
+        "targetChanges": []
+      }
+    },
+    {
+      "id": "unrelated-consumers",
+      "input": {
+        "before": {
+          "inventoryComplete": true,
+          "packages": [
+            {
+              "packageName": "@atlas/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./dist/deploy.js" }]
+            },
+            { "packageName": "@boreal/cli", "inventoryComplete": true, "bins": [] }
+          ]
+        },
+        "after": {
+          "inventoryComplete": true,
+          "packages": [
+            {
+              "packageName": "@atlas/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./dist/deploy.js" }]
+            },
+            {
+              "packageName": "@boreal/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./bin/main.js" }]
+            }
+          ]
+        },
+        "consumers": [
+          { "name": "release", "membershipComplete": true, "packages": ["@atlas/cli"] },
+          { "name": "preview", "membershipComplete": true, "packages": ["@boreal/cli"] }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "diagnostics": [],
+        "newCollisions": [],
+        "persistingCollisions": [],
+        "targetChanges": []
+      }
+    },
+    {
+      "id": "single-provider-target-edit",
+      "input": {
+        "before": {
+          "inventoryComplete": true,
+          "packages": [
+            {
+              "packageName": "@atlas/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./dist/deploy.js" }]
+            }
+          ]
+        },
+        "after": {
+          "inventoryComplete": true,
+          "packages": [
+            {
+              "packageName": "@atlas/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./dist/run.js" }]
+            }
+          ]
+        },
+        "consumers": [{ "name": "release", "membershipComplete": true, "packages": ["@atlas/cli"] }]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "diagnostics": [],
+        "newCollisions": [],
+        "persistingCollisions": [],
+        "targetChanges": [
+          {
+            "consumer": "release",
+            "commandName": "deploy",
+            "packageName": "@atlas/cli",
+            "beforeTargetPath": "dist/deploy.js",
+            "afterTargetPath": "dist/run.js",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "existing-collision",
+      "input": {
+        "before": {
+          "inventoryComplete": true,
+          "packages": [
+            {
+              "packageName": "@atlas/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./dist/deploy.js" }]
+            },
+            {
+              "packageName": "@boreal/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./bin/main.js" }]
+            }
+          ]
+        },
+        "after": {
+          "inventoryComplete": true,
+          "packages": [
+            {
+              "packageName": "@atlas/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./dist/run.js" }]
+            },
+            {
+              "packageName": "@boreal/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./bin/main.js" }]
+            }
+          ]
+        },
+        "consumers": [
+          {
+            "name": "release",
+            "membershipComplete": true,
+            "packages": ["@boreal/cli", "@atlas/cli"]
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "diagnostics": [],
+        "newCollisions": [],
+        "persistingCollisions": [
+          {
+            "consumer": "release",
+            "commandName": "deploy",
+            "beforeProviders": [
+              { "packageName": "@atlas/cli", "targetPath": "dist/deploy.js" },
+              { "packageName": "@boreal/cli", "targetPath": "bin/main.js" }
+            ],
+            "afterProviders": [
+              { "packageName": "@atlas/cli", "targetPath": "dist/run.js" },
+              { "packageName": "@boreal/cli", "targetPath": "bin/main.js" }
+            ],
+            "addedProviders": [],
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "targetChanges": []
+      }
+    },
+    {
+      "id": "resolved-collision",
+      "input": {
+        "before": {
+          "inventoryComplete": true,
+          "packages": [
+            {
+              "packageName": "@atlas/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./dist/deploy.js" }]
+            },
+            {
+              "packageName": "@boreal/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./bin/main.js" }]
+            }
+          ]
+        },
+        "after": {
+          "inventoryComplete": true,
+          "packages": [
+            {
+              "packageName": "@atlas/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "deploy", "targetPath": "./dist/deploy.js" }]
+            },
+            {
+              "packageName": "@boreal/cli",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "boreal-deploy", "targetPath": "./bin/main.js" }]
+            }
+          ]
+        },
+        "consumers": [
+          {
+            "name": "release",
+            "membershipComplete": true,
+            "packages": ["@boreal/cli", "@atlas/cli"]
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "diagnostics": [],
+        "newCollisions": [],
+        "persistingCollisions": [],
+        "targetChanges": []
+      }
+    },
+    {
+      "id": "third-provider-in-one-group",
+      "input": {
+        "before": {
+          "inventoryComplete": true,
+          "packages": [
+            {
+              "packageName": "bundler",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "pack", "targetPath": "./cli.js" }]
+            },
+            {
+              "packageName": "archiver",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "pack", "targetPath": "./bin/pack.js" }]
+            },
+            { "packageName": "zip-tools", "inventoryComplete": true, "bins": [] }
+          ]
+        },
+        "after": {
+          "inventoryComplete": true,
+          "packages": [
+            {
+              "packageName": "zip-tools",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "pack", "targetPath": "./dist/pack.js" }]
+            },
+            {
+              "packageName": "bundler",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "pack", "targetPath": "./cli.js" }]
+            },
+            {
+              "packageName": "archiver",
+              "inventoryComplete": true,
+              "bins": [{ "commandName": "pack", "targetPath": "./bin/pack.js" }]
+            }
+          ]
+        },
+        "consumers": [
+          {
+            "name": "extended",
+            "membershipComplete": true,
+            "packages": ["zip-tools", "bundler", "archiver"]
+          },
+          { "name": "basic", "membershipComplete": true, "packages": ["bundler", "archiver"] }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "diagnostics": [],
+        "newCollisions": [
+          {
+            "consumer": "extended",
+            "commandName": "pack",
+            "beforeProviders": [
+              { "packageName": "archiver", "targetPath": "bin/pack.js" },
+              { "packageName": "bundler", "targetPath": "cli.js" }
+            ],
+            "afterProviders": [
+              { "packageName": "archiver", "targetPath": "bin/pack.js" },
+              { "packageName": "bundler", "targetPath": "cli.js" },
+              { "packageName": "zip-tools", "targetPath": "dist/pack.js" }
+            ],
+            "addedProviders": ["zip-tools"],
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "persistingCollisions": [
+          {
+            "consumer": "basic",
+            "commandName": "pack",
+            "beforeProviders": [
+              { "packageName": "archiver", "targetPath": "bin/pack.js" },
+              { "packageName": "bundler", "targetPath": "cli.js" }
+            ],
+            "afterProviders": [
+              { "packageName": "archiver", "targetPath": "bin/pack.js" },
+              { "packageName": "bundler", "targetPath": "cli.js" }
+            ],
+            "addedProviders": [],
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "targetChanges": []
+      }
+    }
+  ]
+}
