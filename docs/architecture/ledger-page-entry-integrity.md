@@ -1,0 +1,5 @@
+# Ledger page entry integrity
+
+Each page's tenant, snapshot, entries reference and next cursor are captured once. The collector checks the captured array length against the remaining per-stream entry budget, requires every numeric index to be an own property, and reads rows by index. A custom iterator cannot omit, add or substitute rows. Detached rows are retained before the next reader invocation, so reuse of an array buffer cannot rewrite already admitted evidence. The captured cursor alone determines whether collection continues.
+
+Sparse arrays, malformed pages and pages that exceed the remaining capacity produce unavailable evidence and retain the hold recommendation. An exact limit is accepted. Once both streams have been completely captured, balanced but unequal snapshots remain a genuine mismatch and produce the mismatch alert. The offline adapter does not authenticate readers, establish a shared point in time, persist holds or deliver alerts; those integration responsibilities remain open.

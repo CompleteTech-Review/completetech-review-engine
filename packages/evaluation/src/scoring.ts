@@ -120,12 +120,9 @@ export function scoreEvaluationCase(
       invalid();
     evaluations.set(evaluation.findingId, evaluation.blocking);
   }
-  const unmatched = new Set(input.expected.map((_, index) => index));
-  let truePositives = 0;
-  let falsePositives = 0;
-  let blockingTruePositives = 0;
-  let blockingFalsePositives = 0;
-  for (const value of result.findings) {
+  const identityOf = (file: string, severity: string, title: string, line: number | undefined) =>
+    JSON.stringify([file, severity, title, line ?? null]);
+  const validatedFindings = result.findings.map((value) => {
     const parsed = FindingSchema.safeParse(value);
     if (!parsed.success) invalid();
     const finding = parsed.data;
@@ -136,6 +133,26 @@ export function scoreEvaluationCase(
       !evaluations.has(finding.id)
     )
       invalid();
+    return finding;
+  });
+  const blockingChoices = new Map<string, boolean[]>();
+  for (const finding of validatedFindings) {
+    const identity = identityOf(finding.file, finding.severity, finding.title, finding.line);
+    if (!expectedIdentities.has(identity)) continue;
+    const choices = blockingChoices.get(identity) ?? [];
+    choices.push(evaluations.get(finding.id)!);
+    blockingChoices.set(identity, choices);
+  }
+  for (const choices of blockingChoices.values()) {
+    if (choices.length > 1 && new Set(choices).size > 1) invalid();
+  }
+
+  const unmatched = new Set(input.expected.map((_, index) => index));
+  let truePositives = 0;
+  let falsePositives = 0;
+  let blockingTruePositives = 0;
+  let blockingFalsePositives = 0;
+  for (const finding of validatedFindings) {
     const match = [...unmatched].find((index) => {
       const expected = input.expected[index]!;
       return (

@@ -128,12 +128,14 @@ function parseScope(value: unknown): PipelineRunScope {
     throw new PipelineRunHistoryError('invalid_scope');
   }
   const candidate = value as Record<string, unknown>;
-  if (!isPositiveSafeInt(candidate.repositoryId) || !isValidHeadSha(candidate.headSha)) {
+  const repositoryId = candidate.repositoryId;
+  const headSha = candidate.headSha;
+  if (!isPositiveSafeInt(repositoryId) || !isValidHeadSha(headSha)) {
     throw new PipelineRunHistoryError('invalid_scope');
   }
   return Object.freeze({
-    repositoryId: candidate.repositoryId,
-    headSha: candidate.headSha,
+    repositoryId,
+    headSha,
   });
 }
 
@@ -214,42 +216,50 @@ export function projectPipelineRunHistory(
   const runAttempts = new Map<number, Map<number, PipelineRunAttempt>>();
 
   for (const raw of request.records) {
-    const recordScope = parseScope(raw);
-    if (recordScope.repositoryId !== scope.repositoryId) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
       throw new PipelineRunHistoryError('invalid_scope');
     }
     const candidate = raw as unknown as Record<string, unknown>;
+    const recordScope = parseScope(raw);
+    const workflowId = candidate.workflowId;
+    const runId = candidate.runId;
+    const attempt = candidate.attempt;
+    const recordStatus = candidate.status;
+    const recordConclusion = candidate.conclusion;
+    if (recordScope.repositoryId !== scope.repositoryId) {
+      throw new PipelineRunHistoryError('invalid_scope');
+    }
     if (
-      !isValidWorkflowId(candidate.workflowId) ||
-      !isPositiveSafeInt(candidate.runId) ||
-      !isPositiveSafeInt(candidate.attempt)
+      !isValidWorkflowId(workflowId) ||
+      !isPositiveSafeInt(runId) ||
+      !isPositiveSafeInt(attempt)
     ) {
       throw new PipelineRunHistoryError('invalid_input');
     }
-    const { status, conclusion } = parseStatusAndConclusion(candidate.status, candidate.conclusion);
+    const { status, conclusion } = parseStatusAndConclusion(recordStatus, recordConclusion);
 
     if (recordScope.headSha !== scope.headSha) {
       ignoredOtherHeadCount += 1;
       continue;
     }
-    if (!expectedWorkflows.has(candidate.workflowId)) {
+    if (!expectedWorkflows.has(workflowId)) {
       ignoredUnrelatedWorkflowCount += 1;
       continue;
     }
 
-    const existingWorkflow = runWorkflow.get(candidate.runId);
-    if (existingWorkflow !== undefined && existingWorkflow !== candidate.workflowId) {
+    const existingWorkflow = runWorkflow.get(runId);
+    if (existingWorkflow !== undefined && existingWorkflow !== workflowId) {
       throw new PipelineRunHistoryError('conflicting_duplicate');
     }
-    runWorkflow.set(candidate.runId, candidate.workflowId);
+    runWorkflow.set(runId, workflowId);
 
-    let attempts = runAttempts.get(candidate.runId);
+    let attempts = runAttempts.get(runId);
     if (!attempts) {
       attempts = new Map<number, PipelineRunAttempt>();
-      runAttempts.set(candidate.runId, attempts);
+      runAttempts.set(runId, attempts);
     }
 
-    const existingAttempt = attempts.get(candidate.attempt);
+    const existingAttempt = attempts.get(attempt);
     if (existingAttempt) {
       if (existingAttempt.status !== status || existingAttempt.conclusion !== conclusion) {
         throw new PipelineRunHistoryError('conflicting_duplicate');
@@ -259,9 +269,9 @@ export function projectPipelineRunHistory(
     }
 
     attempts.set(
-      candidate.attempt,
+      attempt,
       Object.freeze({
-        attempt: candidate.attempt,
+        attempt,
         status,
         conclusion,
       }),
