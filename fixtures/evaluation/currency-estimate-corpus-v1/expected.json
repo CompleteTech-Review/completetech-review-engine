@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "description": "Independently hand-calculated expected labels, coverage flags and exact per-currency minor-unit fractions for currency-estimate-corpus-v1.",
+  "cases": [
+    {
+      "id": "seeded-missing-revision-nearby-priced",
+      "scored": true,
+      "coverage": "partial",
+      "partial": true,
+      "estimateCount": 4,
+      "missingPriceCount": 1,
+      "missingPrices": [
+        {
+          "code": "missing-price",
+          "model": "model-alpha",
+          "revision": "rev-2026-04-unpriced"
+        }
+      ],
+      "totals": [
+        {
+          "currency": "EUR",
+          "estimateCount": 1,
+          "added": { "numerator": "1", "denominator": "3000" },
+          "reduced": { "numerator": "1", "denominator": "1500" }
+        },
+        {
+          "currency": "JPY",
+          "estimateCount": 1,
+          "added": { "numerator": "11", "denominator": "1000" },
+          "reduced": { "numerator": "0", "denominator": "1" }
+        },
+        {
+          "currency": "USD",
+          "estimateCount": 2,
+          "added": { "numerator": "7", "denominator": "1500" },
+          "reduced": { "numerator": "13", "denominator": "1500" }
+        }
+      ]
+    },
+    {
+      "id": "corrected-revision-all-priced",
+      "scored": true,
+      "coverage": "complete",
+      "partial": false,
+      "estimateCount": 5,
+      "missingPriceCount": 0,
+      "missingPrices": [],
+      "totals": [
+        {
+          "currency": "EUR",
+          "estimateCount": 1,
+          "added": { "numerator": "1", "denominator": "3000" },
+          "reduced": { "numerator": "1", "denominator": "1500" }
+        },
+        {
+          "currency": "JPY",
+          "estimateCount": 1,
+          "added": { "numerator": "11", "denominator": "1000" },
+          "reduced": { "numerator": "0", "denominator": "1" }
+        },
+        {
+          "currency": "USD",
+          "estimateCount": 3,
+          "added": { "numerator": "19", "denominator": "1500" },
+          "reduced": { "numerator": "13", "denominator": "1500" }
+        }
+      ]
+    },
+    {
+      "id": "clean-sub-minor-multicurrency",
+      "scored": true,
+      "coverage": "complete",
+      "partial": false,
+      "estimateCount": 4,
+      "missingPriceCount": 0,
+      "missingPrices": [],
+      "totals": [
+        {
+          "currency": "EUR",
+          "estimateCount": 2,
+          "added": { "numerator": "7", "denominator": "3000000" },
+          "reduced": { "numerator": "13", "denominator": "3000000" }
+        },
+        {
+          "currency": "GBP",
+          "estimateCount": 1,
+          "added": { "numerator": "21", "denominator": "1000" },
+          "reduced": { "numerator": "13", "denominator": "500" }
+        },
+        {
+          "currency": "USD",
+          "estimateCount": 1,
+          "added": { "numerator": "1", "denominator": "1000" },
+          "reduced": { "numerator": "0", "denominator": "1" }
+        }
+      ]
+    },
+    {
+      "id": "clean-zero-change-unpriced",
+      "scored": true,
+      "coverage": "complete",
+      "partial": false,
+      "estimateCount": 2,
+      "missingPriceCount": 0,
+      "missingPrices": [],
+      "totals": [
+        {
+          "currency": "EUR",
+          "estimateCount": 1,
+          "added": { "numerator": "0", "denominator": "1" },
+          "reduced": { "numerator": "1", "denominator": "2" }
+        },
+        {
+          "currency": "USD",
+          "estimateCount": 1,
+          "added": { "numerator": "1", "denominator": "6" },
+          "reduced": { "numerator": "5", "denominator": "6" }
+        }
+      ]
+    },
+    {
+      "id": "seeded-two-missing-partial-only",
+      "scored": true,
+      "coverage": "partial",
+      "partial": true,
+      "estimateCount": 2,
+      "missingPriceCount": 2,
+      "missingPrices": [
+        {
+          "code": "missing-price",
+          "model": "model-alpha",
+          "revision": "rev-2026-05-unpriced"
+        },
+        {
+          "code": "missing-price",
+          "model": "model-epsilon",
+          "revision": "rev-2026-05"
+        }
+      ],
+      "totals": [
+        {
+          "currency": "EUR",
+          "estimateCount": 1,
+          "added": { "numerator": "1", "denominator": "2000" },
+          "reduced": { "numerator": "3", "denominator": "2000" }
+        },
+        {
+          "currency": "USD",
+          "estimateCount": 1,
+          "added": { "numerator": "3", "denominator": "500" },
+          "reduced": { "numerator": "7", "denominator": "1000" }
+        }
+      ]
+    }
+  ]
+}
