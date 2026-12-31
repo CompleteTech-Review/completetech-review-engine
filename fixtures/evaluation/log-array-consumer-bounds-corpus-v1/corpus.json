@@ -1,0 +1,325 @@
+{
+  "version": 1,
+  "event": "batch",
+  "consumers": [
+    { "id": "indexer", "schemaVersion": "indexer-v1", "minItems": 1, "maxItems": 4 },
+    { "id": "pager", "schemaVersion": "pager-v1", "minItems": 0, "maxItems": 3 }
+  ],
+  "cases": [
+    {
+      "id": "split-siblings",
+      "kind": "seeded",
+      "before": [
+        {
+          "path": ["request", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        },
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        }
+      ],
+      "after": [
+        {
+          "path": ["request", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 0, "maxItems": 3 }
+        },
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 4 }
+        }
+      ],
+      "expected": [
+        {
+          "consumerId": "indexer",
+          "schemaVersion": "indexer-v1",
+          "event": "batch",
+          "path": ["request", "items"],
+          "code": "too-short",
+          "state": "newly-incompatible",
+          "witness": []
+        },
+        {
+          "consumerId": "pager",
+          "schemaVersion": "pager-v1",
+          "event": "batch",
+          "path": ["response", "items"],
+          "code": "too-long",
+          "state": "newly-incompatible",
+          "witness": [1, 2, 3, 4]
+        }
+      ]
+    },
+    {
+      "id": "presence-only",
+      "kind": "clean",
+      "before": [
+        {
+          "path": ["request", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        },
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        }
+      ],
+      "after": [
+        {
+          "path": ["request", "items"],
+          "presence": "optional",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        },
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "optional-empty",
+      "kind": "seeded",
+      "before": [
+        {
+          "path": ["request", "items"],
+          "presence": "optional",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        },
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        }
+      ],
+      "after": [
+        {
+          "path": ["request", "items"],
+          "presence": "optional",
+          "bounds": { "minItems": 0, "maxItems": 3 }
+        },
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        }
+      ],
+      "expected": [
+        {
+          "consumerId": "indexer",
+          "schemaVersion": "indexer-v1",
+          "event": "batch",
+          "path": ["request", "items"],
+          "code": "too-short",
+          "state": "newly-incompatible",
+          "witness": []
+        }
+      ]
+    },
+    {
+      "id": "inclusive-endpoints",
+      "kind": "clean",
+      "before": [
+        {
+          "path": ["request", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 2, "maxItems": 2 }
+        },
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 2, "maxItems": 2 }
+        }
+      ],
+      "after": [
+        {
+          "path": ["request", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        },
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "already-outside-both-bounds",
+      "kind": "clean",
+      "before": [
+        {
+          "path": ["request", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 0, "maxItems": 5 }
+        },
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        }
+      ],
+      "after": [
+        {
+          "path": ["request", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 0, "maxItems": 6 }
+        },
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "existing-pager-overflow",
+      "kind": "seeded",
+      "before": [
+        {
+          "path": ["request", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        },
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 4 }
+        }
+      ],
+      "after": [
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 0, "maxItems": 5 }
+        },
+        {
+          "path": ["request", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        }
+      ],
+      "expected": [
+        {
+          "consumerId": "indexer",
+          "schemaVersion": "indexer-v1",
+          "event": "batch",
+          "path": ["response", "items"],
+          "code": "too-short",
+          "state": "newly-incompatible",
+          "witness": []
+        },
+        {
+          "consumerId": "indexer",
+          "schemaVersion": "indexer-v1",
+          "event": "batch",
+          "path": ["response", "items"],
+          "code": "too-long",
+          "state": "newly-incompatible",
+          "witness": [1, 2, 3, 4, 5]
+        }
+      ]
+    },
+    {
+      "id": "both-consumers-overflow",
+      "kind": "seeded",
+      "before": [
+        {
+          "path": ["request", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        },
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        }
+      ],
+      "after": [
+        {
+          "path": ["request", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 6 }
+        },
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 3 }
+        }
+      ],
+      "expected": [
+        {
+          "consumerId": "indexer",
+          "schemaVersion": "indexer-v1",
+          "event": "batch",
+          "path": ["request", "items"],
+          "code": "too-long",
+          "state": "newly-incompatible",
+          "witness": [1, 2, 3, 4, 5]
+        },
+        {
+          "consumerId": "pager",
+          "schemaVersion": "pager-v1",
+          "event": "batch",
+          "path": ["request", "items"],
+          "code": "too-long",
+          "state": "newly-incompatible",
+          "witness": [1, 2, 3, 4]
+        }
+      ]
+    },
+    {
+      "id": "producer-and-pager-edit",
+      "kind": "seeded",
+      "updatedConsumer": {
+        "id": "pager",
+        "schemaVersion": "pager-v2",
+        "minItems": 2,
+        "maxItems": 5
+      },
+      "before": [
+        {
+          "path": ["request", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 2, "maxItems": 3 }
+        },
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 2, "maxItems": 3 }
+        }
+      ],
+      "after": [
+        {
+          "path": ["request", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 2, "maxItems": 3 }
+        },
+        {
+          "path": ["response", "items"],
+          "presence": "required",
+          "bounds": { "minItems": 1, "maxItems": 4 }
+        }
+      ],
+      "expected": [
+        {
+          "consumerId": "pager",
+          "schemaVersion": "pager-v2",
+          "event": "batch",
+          "path": ["response", "items"],
+          "code": "too-short",
+          "state": "newly-incompatible",
+          "witness": [1]
+        }
+      ]
+    }
+  ]
+}
