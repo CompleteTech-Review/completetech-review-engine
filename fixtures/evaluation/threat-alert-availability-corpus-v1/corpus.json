@@ -1,0 +1,351 @@
+{
+  "version": 1,
+  "installationId": 101,
+  "repositoryId": 202,
+  "provenance": {
+    "codeql": { "toolName": "codeql", "toolVersion": "1.0.0", "tier": 1 },
+    "owasp-zap": { "toolName": "owasp-zap", "toolVersion": "1.0.0", "tier": 1 },
+    "bandit": { "toolName": "bandit", "toolVersion": "1.0.0", "tier": 1 },
+    "custom-linter": { "toolName": "custom-linter", "toolVersion": "1.0.0", "tier": 1 }
+  },
+  "cases": [
+    {
+      "id": "head-01-later-page-codeql",
+      "sequence": 1,
+      "description": "Recognized current CodeQL observation arrives on a later page after an unrelated tool and a stale CodeQL instance.",
+      "headSha": "1111111111111111111111111111111111111111",
+      "permissionSecurity": "read",
+      "pages": [
+        {
+          "alerts": [
+            {
+              "headSha": "1111111111111111111111111111111111111111",
+              "alertNumber": 101,
+              "toolId": "custom-linter",
+              "ruleId": "synthetic.custom.style-note",
+              "message": "SYNTHETIC_MESSAGE_MUST_NOT_APPEAR_101",
+              "severity": "note",
+              "path": "src/util/format.ts",
+              "startLine": 3,
+              "endLine": 3
+            },
+            {
+              "headSha": "0000000000000000000000000000000000000000",
+              "alertNumber": 102,
+              "toolId": "codeql",
+              "ruleId": "synthetic.codeql.old-head",
+              "message": "SYNTHETIC_MESSAGE_MUST_NOT_APPEAR_102",
+              "severity": "warning",
+              "path": "src/auth/login.ts",
+              "startLine": 12,
+              "endLine": 12
+            }
+          ],
+          "next": "page-2"
+        },
+        {
+          "alerts": [
+            {
+              "headSha": "1111111111111111111111111111111111111111",
+              "alertNumber": 103,
+              "toolId": "codeql",
+              "ruleId": "synthetic.codeql.current-head",
+              "message": "SYNTHETIC_MESSAGE_MUST_NOT_APPEAR_103",
+              "severity": "error",
+              "path": "src/auth/login.ts",
+              "startLine": 18,
+              "endLine": 18
+            }
+          ],
+          "next": null
+        }
+      ],
+      "expected": {
+        "ingestionStatus": "complete",
+        "availability": "available",
+        "card": "ThreatSentinel CI observations are available.",
+        "summary": "ThreatSentinel CI observations are available.",
+        "retainedAlertNumbers": [101, 103],
+        "recognizedAlertNumbers": [103],
+        "sourceReads": 2
+      }
+    },
+    {
+      "id": "head-02-duplicate-delivery-zap",
+      "sequence": 2,
+      "description": "Identical OWASP ZAP observation is delivered twice across pages and deduplicated by repository alert number.",
+      "headSha": "2222222222222222222222222222222222222222",
+      "permissionSecurity": "read",
+      "pages": [
+        {
+          "alerts": [
+            {
+              "headSha": "2222222222222222222222222222222222222222",
+              "alertNumber": 201,
+              "toolId": "owasp-zap",
+              "ruleId": "synthetic.zap.header-note",
+              "message": "SYNTHETIC_MESSAGE_MUST_NOT_APPEAR_201",
+              "severity": "warning",
+              "path": "src/http/headers.ts",
+              "startLine": 7,
+              "endLine": 7
+            }
+          ],
+          "next": "page-dup"
+        },
+        {
+          "alerts": [
+            {
+              "headSha": "2222222222222222222222222222222222222222",
+              "alertNumber": 201,
+              "toolId": "owasp-zap",
+              "ruleId": "synthetic.zap.header-note",
+              "message": "SYNTHETIC_MESSAGE_MUST_NOT_APPEAR_201",
+              "severity": "warning",
+              "path": "src/http/headers.ts",
+              "startLine": 7,
+              "endLine": 7
+            }
+          ],
+          "next": null
+        }
+      ],
+      "expected": {
+        "ingestionStatus": "complete",
+        "availability": "available",
+        "card": "ThreatSentinel CI observations are available.",
+        "summary": "ThreatSentinel CI observations are available.",
+        "retainedAlertNumbers": [201],
+        "recognizedAlertNumbers": [201],
+        "sourceReads": 2
+      }
+    },
+    {
+      "id": "head-03-correction-clears-prior",
+      "sequence": 3,
+      "description": "Correction on a new head replaces head-02: only the stale head-02 ZAP alert remains, so carried evidence would produce a false positive.",
+      "headSha": "3333333333333333333333333333333333333333",
+      "permissionSecurity": "read",
+      "carriedFromCaseId": "head-02-duplicate-delivery-zap",
+      "pages": [
+        {
+          "alerts": [
+            {
+              "headSha": "2222222222222222222222222222222222222222",
+              "alertNumber": 201,
+              "toolId": "owasp-zap",
+              "ruleId": "synthetic.zap.header-note",
+              "message": "SYNTHETIC_MESSAGE_MUST_NOT_APPEAR_201",
+              "severity": "warning",
+              "path": "src/http/headers.ts",
+              "startLine": 7,
+              "endLine": 7
+            }
+          ],
+          "next": null
+        }
+      ],
+      "expected": {
+        "ingestionStatus": "complete",
+        "availability": "confirmed_absence",
+        "card": "No ThreatSentinel CI observations are available.",
+        "summary": "No ThreatSentinel CI observations are available.",
+        "retainedAlertNumbers": [],
+        "recognizedAlertNumbers": [],
+        "sourceReads": 1
+      }
+    },
+    {
+      "id": "head-04-stale-only-recognized-tools",
+      "sequence": 4,
+      "description": "Only stale instances of recognized tools appear for earlier heads; none belong to the current head.",
+      "headSha": "4444444444444444444444444444444444444444",
+      "permissionSecurity": "read",
+      "pages": [
+        {
+          "alerts": [
+            {
+              "headSha": "1111111111111111111111111111111111111111",
+              "alertNumber": 401,
+              "toolId": "codeql",
+              "ruleId": "synthetic.codeql.stale-entry",
+              "message": "SYNTHETIC_MESSAGE_MUST_NOT_APPEAR_401",
+              "severity": "error",
+              "path": "src/api/route.ts",
+              "startLine": 15,
+              "endLine": 15
+            },
+            {
+              "headSha": "2222222222222222222222222222222222222222",
+              "alertNumber": 402,
+              "toolId": "owasp-zap",
+              "ruleId": "synthetic.zap.stale-entry",
+              "message": "SYNTHETIC_MESSAGE_MUST_NOT_APPEAR_402",
+              "severity": "warning",
+              "path": "src/api/route.ts",
+              "startLine": 22,
+              "endLine": 22
+            }
+          ],
+          "next": null
+        }
+      ],
+      "expected": {
+        "ingestionStatus": "complete",
+        "availability": "confirmed_absence",
+        "card": "No ThreatSentinel CI observations are available.",
+        "summary": "No ThreatSentinel CI observations are available.",
+        "retainedAlertNumbers": [],
+        "recognizedAlertNumbers": [],
+        "sourceReads": 1
+      }
+    },
+    {
+      "id": "head-05-unrelated-tools-only",
+      "sequence": 5,
+      "description": "Current head alerts come only from unrelated tools outside the recognized ThreatSentinel CI set.",
+      "headSha": "5555555555555555555555555555555555555555",
+      "permissionSecurity": "read",
+      "pages": [
+        {
+          "alerts": [
+            {
+              "headSha": "5555555555555555555555555555555555555555",
+              "alertNumber": 501,
+              "toolId": "bandit",
+              "ruleId": "synthetic.bandit.sample",
+              "message": "SYNTHETIC_MESSAGE_MUST_NOT_APPEAR_501",
+              "severity": "warning",
+              "path": "src/scripts/helper.py",
+              "startLine": 9,
+              "endLine": 9
+            },
+            {
+              "headSha": "5555555555555555555555555555555555555555",
+              "alertNumber": 502,
+              "toolId": "custom-linter",
+              "ruleId": "synthetic.custom.naming",
+              "message": "SYNTHETIC_MESSAGE_MUST_NOT_APPEAR_502",
+              "severity": "note",
+              "path": "src/util/names.ts",
+              "startLine": 4,
+              "endLine": 4
+            }
+          ],
+          "next": null
+        }
+      ],
+      "expected": {
+        "ingestionStatus": "complete",
+        "availability": "confirmed_absence",
+        "card": "No ThreatSentinel CI observations are available.",
+        "summary": "No ThreatSentinel CI observations are available.",
+        "retainedAlertNumbers": [501, 502],
+        "recognizedAlertNumbers": [],
+        "sourceReads": 1
+      }
+    },
+    {
+      "id": "head-06-complete-empty",
+      "sequence": 6,
+      "description": "Complete empty inventory with zero alerts and null next cursor confirms absence.",
+      "headSha": "6666666666666666666666666666666666666666",
+      "permissionSecurity": "read",
+      "pages": [
+        {
+          "alerts": [],
+          "next": null
+        }
+      ],
+      "expected": {
+        "ingestionStatus": "complete",
+        "availability": "confirmed_absence",
+        "card": "No ThreatSentinel CI observations are available.",
+        "summary": "No ThreatSentinel CI observations are available.",
+        "retainedAlertNumbers": [],
+        "recognizedAlertNumbers": [],
+        "sourceReads": 1
+      }
+    },
+    {
+      "id": "head-07-interrupted-after-positive",
+      "sequence": 7,
+      "description": "Pagination repeats a cursor after a positive CodeQL page, so inventory is incomplete and availability is unknown.",
+      "headSha": "7777777777777777777777777777777777777777",
+      "permissionSecurity": "read",
+      "pages": [
+        {
+          "alerts": [
+            {
+              "headSha": "7777777777777777777777777777777777777777",
+              "alertNumber": 701,
+              "toolId": "codeql",
+              "ruleId": "synthetic.codeql.positive-before-interrupt",
+              "message": "SYNTHETIC_MESSAGE_MUST_NOT_APPEAR_701",
+              "severity": "error",
+              "path": "src/payments/check.ts",
+              "startLine": 11,
+              "endLine": 11
+            }
+          ],
+          "next": "cursor-loop"
+        },
+        {
+          "alerts": [
+            {
+              "headSha": "7777777777777777777777777777777777777777",
+              "alertNumber": 702,
+              "toolId": "owasp-zap",
+              "ruleId": "synthetic.zap.looped-page",
+              "message": "SYNTHETIC_MESSAGE_MUST_NOT_APPEAR_702",
+              "severity": "warning",
+              "path": "src/payments/check.ts",
+              "startLine": 20,
+              "endLine": 20
+            }
+          ],
+          "next": "cursor-loop"
+        }
+      ],
+      "expected": {
+        "ingestionStatus": "incomplete",
+        "availability": "unknown",
+        "card": "ThreatSentinel CI observation availability is unknown.",
+        "summary": "ThreatSentinel CI observation availability is unknown.",
+        "sourceReads": 2
+      }
+    },
+    {
+      "id": "head-08-permission-unavailable",
+      "sequence": 8,
+      "description": "Missing security read permission reports unknown availability without reading the alert source.",
+      "headSha": "8888888888888888888888888888888888888888",
+      "permissionSecurity": null,
+      "pages": [
+        {
+          "alerts": [
+            {
+              "headSha": "8888888888888888888888888888888888888888",
+              "alertNumber": 801,
+              "toolId": "codeql",
+              "ruleId": "synthetic.codeql.unreadable",
+              "message": "SYNTHETIC_MESSAGE_MUST_NOT_APPEAR_801",
+              "severity": "error",
+              "path": "src/secrets/guard.ts",
+              "startLine": 5,
+              "endLine": 5
+            }
+          ],
+          "next": null
+        }
+      ],
+      "expected": {
+        "ingestionStatus": "permission_unavailable",
+        "availability": "unknown",
+        "card": "ThreatSentinel CI observation availability is unknown.",
+        "summary": "ThreatSentinel CI observation availability is unknown.",
+        "sourceReads": 0
+      }
+    }
+  ]
+}
