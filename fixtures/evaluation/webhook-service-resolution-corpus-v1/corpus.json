@@ -1,0 +1,295 @@
+{
+  "version": 1,
+  "effectiveNamespace": "release",
+  "cases": [
+    {
+      "id": "release-before-service-move",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/admission.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "admissionregistration.k8s.io/v1",
+              "kind": "ValidatingWebhookConfiguration",
+              "name": "validate-orders"
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "admissionregistration.k8s.io/v1",
+              "kind": "MutatingWebhookConfiguration",
+              "name": "mutate-orders"
+            }
+          ]
+        },
+        {
+          "path": "templates/services.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "admission-hook",
+              "namespace": "team-a"
+            }
+          ]
+        }
+      ],
+      "configurations": [
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 0,
+          "kind": "ValidatingWebhookConfiguration",
+          "webhooks": [
+            { "service": { "name": "admission-hook", "namespace": "team-a" } },
+            { "service": { "name": "outside-hook", "namespace": "shared" } },
+            { "url": "https://hooks.example.invalid/validate" }
+          ]
+        },
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 1,
+          "kind": "MutatingWebhookConfiguration",
+          "webhooks": [{ "service": { "name": "admission-hook", "namespace": "team-a" } }]
+        }
+      ],
+      "externalServices": [{ "name": "outside-hook", "namespace": "shared" }],
+      "expected": [
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 0,
+          "webhookIndex": 0,
+          "configurationKind": "ValidatingWebhookConfiguration",
+          "configurationName": "validate-orders",
+          "serviceName": "admission-hook",
+          "serviceNamespace": "team-a",
+          "code": "webhook-service-rendered",
+          "serviceSource": { "templatePath": "templates/services.yaml", "documentIndex": 0 }
+        },
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 0,
+          "webhookIndex": 1,
+          "configurationKind": "ValidatingWebhookConfiguration",
+          "configurationName": "validate-orders",
+          "serviceName": "outside-hook",
+          "serviceNamespace": "shared",
+          "code": "webhook-service-external"
+        },
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 1,
+          "webhookIndex": 0,
+          "configurationKind": "MutatingWebhookConfiguration",
+          "configurationName": "mutate-orders",
+          "serviceName": "admission-hook",
+          "serviceNamespace": "team-a",
+          "code": "webhook-service-rendered",
+          "serviceSource": { "templatePath": "templates/services.yaml", "documentIndex": 0 }
+        }
+      ]
+    },
+    {
+      "id": "release-after-move-and-one-webhook-update",
+      "completeness": "complete",
+      "externalServices": [],
+      "templates": [
+        {
+          "path": "templates/admission.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "admissionregistration.k8s.io/v1",
+              "kind": "ValidatingWebhookConfiguration",
+              "name": "validate-orders"
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "admissionregistration.k8s.io/v1",
+              "kind": "MutatingWebhookConfiguration",
+              "name": "mutate-orders"
+            }
+          ]
+        },
+        {
+          "path": "templates/services.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "admission-hook",
+              "namespace": "team-b"
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "duplicate-hook",
+              "namespace": "team-b"
+            },
+            {
+              "documentIndex": 2,
+              "apiVersion": "v1",
+              "kind": "Service",
+              "name": "duplicate-hook",
+              "namespace": "team-b"
+            }
+          ]
+        }
+      ],
+      "configurations": [
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 0,
+          "kind": "ValidatingWebhookConfiguration",
+          "webhooks": [
+            { "service": { "name": "admission-hook", "namespace": "team-b" } },
+            { "service": { "name": "admission-hook", "namespace": "team-a" } },
+            { "service": { "name": "duplicate-hook", "namespace": "team-b" } },
+            { "service": { "name": "outside-hook", "namespace": "shared" } },
+            { "url": "https://hooks.example.invalid/validate" }
+          ]
+        },
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 1,
+          "kind": "MutatingWebhookConfiguration",
+          "webhooks": [{ "service": { "name": "admission-hook", "namespace": "team-a" } }]
+        }
+      ],
+      "externalServices": [{ "name": "outside-hook", "namespace": "shared" }],
+      "expected": [
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 0,
+          "webhookIndex": 0,
+          "configurationKind": "ValidatingWebhookConfiguration",
+          "configurationName": "validate-orders",
+          "serviceName": "admission-hook",
+          "serviceNamespace": "team-b",
+          "code": "webhook-service-rendered",
+          "serviceSource": { "templatePath": "templates/services.yaml", "documentIndex": 0 }
+        },
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 0,
+          "webhookIndex": 1,
+          "configurationKind": "ValidatingWebhookConfiguration",
+          "configurationName": "validate-orders",
+          "serviceName": "admission-hook",
+          "serviceNamespace": "team-a",
+          "code": "webhook-service-absent"
+        },
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 0,
+          "webhookIndex": 2,
+          "configurationKind": "ValidatingWebhookConfiguration",
+          "configurationName": "validate-orders",
+          "serviceName": "duplicate-hook",
+          "serviceNamespace": "team-b",
+          "code": "webhook-service-ambiguous"
+        },
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 0,
+          "webhookIndex": 3,
+          "configurationKind": "ValidatingWebhookConfiguration",
+          "configurationName": "validate-orders",
+          "serviceName": "outside-hook",
+          "serviceNamespace": "shared",
+          "code": "webhook-service-external"
+        },
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 1,
+          "webhookIndex": 0,
+          "configurationKind": "MutatingWebhookConfiguration",
+          "configurationName": "mutate-orders",
+          "serviceName": "admission-hook",
+          "serviceNamespace": "team-a",
+          "code": "webhook-service-absent"
+        }
+      ]
+    },
+    {
+      "id": "complete-render-without-external-inventory",
+      "completeness": "complete",
+      "configurations": [
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 0,
+          "kind": "ValidatingWebhookConfiguration",
+          "webhooks": [{ "service": { "name": "outside-hook", "namespace": "shared" } }]
+        }
+      ],
+      "templates": [
+        {
+          "path": "templates/admission.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "admissionregistration.k8s.io/v1",
+              "kind": "ValidatingWebhookConfiguration",
+              "name": "validate-orders"
+            }
+          ]
+        }
+      ],
+      "expected": [],
+      "unresolved": [
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 0,
+          "webhookIndex": 0,
+          "configurationKind": "ValidatingWebhookConfiguration",
+          "configurationName": "validate-orders",
+          "serviceName": "outside-hook",
+          "serviceNamespace": "shared",
+          "code": "webhook-service-unresolved"
+        }
+      ]
+    },
+    {
+      "id": "failed-render-unavailable",
+      "completeness": "failed",
+      "externalServices": [],
+      "configurations": [
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 0,
+          "kind": "ValidatingWebhookConfiguration",
+          "webhooks": [{ "service": { "name": "outside-hook", "namespace": "shared" } }]
+        }
+      ],
+      "templates": [
+        {
+          "path": "templates/admission.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "admissionregistration.k8s.io/v1",
+              "kind": "ValidatingWebhookConfiguration",
+              "name": "validate-orders"
+            }
+          ]
+        }
+      ],
+      "expected": [],
+      "unresolved": [
+        {
+          "templatePath": "templates/admission.yaml",
+          "documentIndex": 0,
+          "webhookIndex": 0,
+          "configurationKind": "ValidatingWebhookConfiguration",
+          "configurationName": "validate-orders",
+          "serviceName": "outside-hook",
+          "serviceNamespace": "shared",
+          "code": "webhook-service-unresolved"
+        }
+      ]
+    }
+  ]
+}
