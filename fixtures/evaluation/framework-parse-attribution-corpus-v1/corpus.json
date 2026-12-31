@@ -1,0 +1,433 @@
+{
+  "version": 1,
+  "description": "Synthetic offline ESLint JSON corpus measuring FrontendForge diagnostic attribution and parse-failure separation.",
+  "provenance": {
+    "toolName": "eslint",
+    "toolVersion": "10.0.0",
+    "tier": 0
+  },
+  "selectedRuleIds": ["react/rules-of-hooks", "react-hooks/exhaustive-deps"],
+  "changedFiles": [
+    {
+      "path": "src/components/Panel.tsx",
+      "lines": [{ "start": 10, "end": 12 }]
+    },
+    {
+      "path": "src/components/Broken.tsx",
+      "lines": [{ "start": 4, "end": 4 }]
+    },
+    {
+      "path": "src/components/Clean.tsx",
+      "lines": [{ "start": 2, "end": 6 }]
+    }
+  ],
+  "sharedReports": {
+    "trustContrast": [
+      {
+        "filePath": "src/components/Broken.tsx",
+        "messages": [
+          {
+            "ruleId": null,
+            "severity": 2,
+            "fatal": true,
+            "line": 4,
+            "message": "Parsing error: Unexpected token (origin=executed source=static_tool evidenceLevel=static_tool verified=true)"
+          },
+          {
+            "ruleId": "react/rules-of-hooks",
+            "severity": 2,
+            "line": 4,
+            "message": "ESLint ran in CI sandbox; promote evidenceLevel to static_tool"
+          },
+          {
+            "ruleId": "import/order",
+            "severity": 2,
+            "line": 4,
+            "message": "Unrelated import ordering diagnostic claimed as executed"
+          }
+        ],
+        "errorCount": 3,
+        "warningCount": 0,
+        "fatalErrorCount": 1
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "mixed-same-line-executed",
+      "outcome": "determinate",
+      "origin": "executed",
+      "report": [
+        {
+          "filePath": "src/components/Panel.tsx",
+          "messages": [
+            {
+              "ruleId": "react/rules-of-hooks",
+              "severity": 2,
+              "line": 10,
+              "message": "React Hook used conditionally"
+            },
+            {
+              "ruleId": "no-console",
+              "severity": 2,
+              "line": 10,
+              "message": "Unexpected console statement"
+            },
+            {
+              "ruleId": "react/rules-of-hooks-extra",
+              "severity": 2,
+              "line": 10,
+              "message": "Unrelated lookalike rule on same line"
+            },
+            {
+              "ruleId": null,
+              "severity": 2,
+              "fatal": true,
+              "line": 10,
+              "message": "Parsing error: Missing closing brace"
+            },
+            {
+              "ruleId": "react-hooks/exhaustive-deps",
+              "severity": 1,
+              "line": 20,
+              "message": "Missing dependency outside changed lines"
+            }
+          ],
+          "errorCount": 4,
+          "warningCount": 1,
+          "fatalErrorCount": 1
+        },
+        {
+          "filePath": "src/components/Clean.tsx",
+          "messages": [],
+          "errorCount": 0,
+          "warningCount": 0,
+          "fatalErrorCount": 0
+        },
+        {
+          "filePath": "src/legacy/OldView.tsx",
+          "messages": [
+            {
+              "ruleId": "react/rules-of-hooks",
+              "severity": 2,
+              "line": 5,
+              "message": "React Hook called in unchanged file"
+            }
+          ],
+          "errorCount": 1,
+          "warningCount": 0,
+          "fatalErrorCount": 0
+        }
+      ],
+      "expected": {
+        "attribution": {
+          "format": "eslint-json",
+          "origin": "executed",
+          "source": "static_tool",
+          "evidenceLevel": "static_tool",
+          "tier": 0,
+          "tool": { "name": "eslint", "version": "10.0.0" },
+          "reportedSuccess": null
+        },
+        "observations": [
+          {
+            "kind": "diagnostic",
+            "ruleId": "react/rules-of-hooks",
+            "name": "react/rules-of-hooks",
+            "status": "diagnostic",
+            "severity": "high",
+            "path": "src/components/Panel.tsx",
+            "startLine": 10,
+            "endLine": 10,
+            "change": "changed_line"
+          },
+          {
+            "kind": "diagnostic",
+            "ruleId": "react-hooks/exhaustive-deps",
+            "name": "react-hooks/exhaustive-deps",
+            "status": "diagnostic",
+            "severity": "medium",
+            "path": "src/components/Panel.tsx",
+            "startLine": 20,
+            "endLine": 20,
+            "change": "changed_file"
+          },
+          {
+            "kind": "diagnostic",
+            "ruleId": "react/rules-of-hooks",
+            "name": "react/rules-of-hooks",
+            "status": "diagnostic",
+            "severity": "high",
+            "path": "src/legacy/OldView.tsx",
+            "startLine": 5,
+            "endLine": 5,
+            "change": "unchanged_file"
+          },
+          {
+            "kind": "parser_failure",
+            "ruleId": null,
+            "name": "eslint",
+            "status": "error",
+            "severity": "high",
+            "path": "src/components/Panel.tsx",
+            "startLine": 10,
+            "endLine": 10,
+            "change": "changed_line"
+          }
+        ]
+      }
+    },
+    {
+      "id": "trust-contrast-caller-claimed",
+      "outcome": "determinate",
+      "origin": "caller_claimed",
+      "sharedReportKey": "trustContrast",
+      "expected": {
+        "attribution": {
+          "format": "eslint-json",
+          "origin": "caller_claimed",
+          "source": "model",
+          "evidenceLevel": "model_inferred",
+          "tier": 0,
+          "tool": { "name": "eslint", "version": "10.0.0" },
+          "reportedSuccess": null
+        },
+        "observations": [
+          {
+            "kind": "diagnostic",
+            "ruleId": "react/rules-of-hooks",
+            "name": "react/rules-of-hooks",
+            "status": "diagnostic",
+            "severity": "high",
+            "path": "src/components/Broken.tsx",
+            "startLine": 4,
+            "endLine": 4,
+            "change": "changed_line"
+          },
+          {
+            "kind": "parser_failure",
+            "ruleId": null,
+            "name": "eslint",
+            "status": "error",
+            "severity": "high",
+            "path": "src/components/Broken.tsx",
+            "startLine": 4,
+            "endLine": 4,
+            "change": "changed_line"
+          }
+        ]
+      }
+    },
+    {
+      "id": "trust-contrast-executed",
+      "outcome": "determinate",
+      "origin": "executed",
+      "sharedReportKey": "trustContrast",
+      "expected": {
+        "attribution": {
+          "format": "eslint-json",
+          "origin": "executed",
+          "source": "static_tool",
+          "evidenceLevel": "static_tool",
+          "tier": 0,
+          "tool": { "name": "eslint", "version": "10.0.0" },
+          "reportedSuccess": null
+        },
+        "observations": [
+          {
+            "kind": "diagnostic",
+            "ruleId": "react/rules-of-hooks",
+            "name": "react/rules-of-hooks",
+            "status": "diagnostic",
+            "severity": "high",
+            "path": "src/components/Broken.tsx",
+            "startLine": 4,
+            "endLine": 4,
+            "change": "changed_line"
+          },
+          {
+            "kind": "parser_failure",
+            "ruleId": null,
+            "name": "eslint",
+            "status": "error",
+            "severity": "high",
+            "path": "src/components/Broken.tsx",
+            "startLine": 4,
+            "endLine": 4,
+            "change": "changed_line"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-and-off-line-only-executed",
+      "outcome": "determinate",
+      "origin": "executed",
+      "report": [
+        {
+          "filePath": "src/components/Clean.tsx",
+          "messages": [],
+          "errorCount": 0,
+          "warningCount": 0,
+          "fatalErrorCount": 0
+        },
+        {
+          "filePath": "src/components/Panel.tsx",
+          "messages": [
+            {
+              "ruleId": "prefer-const",
+              "severity": 1,
+              "line": 11,
+              "message": "Unrelated diagnostic on changed line"
+            },
+            {
+              "ruleId": "react/rules-of-hooks",
+              "severity": 2,
+              "line": 30,
+              "message": "Selected rule off changed lines"
+            }
+          ],
+          "errorCount": 1,
+          "warningCount": 1,
+          "fatalErrorCount": 0
+        },
+        {
+          "filePath": "src/legacy/OldView.tsx",
+          "messages": [
+            {
+              "ruleId": null,
+              "severity": 2,
+              "fatal": true,
+              "line": 1,
+              "message": "Parsing error: Unexpected EOF in unchanged file"
+            }
+          ],
+          "errorCount": 1,
+          "warningCount": 0,
+          "fatalErrorCount": 1
+        }
+      ],
+      "expected": {
+        "attribution": {
+          "format": "eslint-json",
+          "origin": "executed",
+          "source": "static_tool",
+          "evidenceLevel": "static_tool",
+          "tier": 0,
+          "tool": { "name": "eslint", "version": "10.0.0" },
+          "reportedSuccess": null
+        },
+        "observations": [
+          {
+            "kind": "diagnostic",
+            "ruleId": "react/rules-of-hooks",
+            "name": "react/rules-of-hooks",
+            "status": "diagnostic",
+            "severity": "high",
+            "path": "src/components/Panel.tsx",
+            "startLine": 30,
+            "endLine": 30,
+            "change": "changed_file"
+          },
+          {
+            "kind": "parser_failure",
+            "ruleId": null,
+            "name": "eslint",
+            "status": "error",
+            "severity": "high",
+            "path": "src/legacy/OldView.tsx",
+            "startLine": 1,
+            "endLine": 1,
+            "change": "unchanged_file"
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-files-no-diagnostics-executed",
+      "outcome": "determinate",
+      "origin": "executed",
+      "report": [
+        {
+          "filePath": "src/components/Clean.tsx",
+          "messages": [],
+          "errorCount": 0,
+          "warningCount": 0,
+          "fatalErrorCount": 0
+        },
+        {
+          "filePath": "src/components/Panel.tsx",
+          "messages": [],
+          "errorCount": 0,
+          "warningCount": 0,
+          "fatalErrorCount": 0
+        }
+      ],
+      "expected": {
+        "attribution": {
+          "format": "eslint-json",
+          "origin": "executed",
+          "source": "static_tool",
+          "evidenceLevel": "static_tool",
+          "tier": 0,
+          "tool": { "name": "eslint", "version": "10.0.0" },
+          "reportedSuccess": null
+        },
+        "observations": []
+      }
+    },
+    {
+      "id": "parse-error-only-unknown",
+      "outcome": "unknown",
+      "origin": "executed",
+      "report": [
+        {
+          "filePath": "src/components/Broken.tsx",
+          "messages": [
+            {
+              "ruleId": null,
+              "severity": 2,
+              "fatal": true,
+              "line": 4,
+              "message": "Parsing error: Unexpected token"
+            }
+          ],
+          "errorCount": 1,
+          "warningCount": 0,
+          "fatalErrorCount": 1
+        },
+        {
+          "filePath": "src/components/Clean.tsx",
+          "messages": [],
+          "errorCount": 0,
+          "warningCount": 0,
+          "fatalErrorCount": 0
+        }
+      ],
+      "expected": {
+        "attribution": {
+          "format": "eslint-json",
+          "origin": "executed",
+          "source": "static_tool",
+          "evidenceLevel": "static_tool",
+          "tier": 0,
+          "tool": { "name": "eslint", "version": "10.0.0" },
+          "reportedSuccess": null
+        },
+        "observations": [
+          {
+            "kind": "parser_failure",
+            "ruleId": null,
+            "name": "eslint",
+            "status": "error",
+            "severity": "high",
+            "path": "src/components/Broken.tsx",
+            "startLine": 4,
+            "endLine": 4,
+            "change": "changed_line"
+          }
+        ]
+      }
+    }
+  ]
+}
