@@ -1,0 +1,337 @@
+{
+  "version": 1,
+  "description": "Synthetic normalized dbt inventories and hand-written labels for DataSteward compareDbtTestSeverityDelta.",
+  "cases": [
+    {
+      "id": "mixed-package-changes",
+      "category": "scored",
+      "input": {
+        "base": {
+          "complete": true,
+          "tests": [
+            {
+              "uniqueId": "test.sales.not_null_orders_status",
+              "attachedResourceId": "model.sales.orders",
+              "columnName": "status",
+              "configState": "resolved",
+              "severity": "error",
+              "failureConditionDigest": "sha256:aa1122"
+            },
+            {
+              "uniqueId": "test.billing.not_null_orders_status",
+              "attachedResourceId": "model.billing.orders",
+              "columnName": "status",
+              "configState": "resolved",
+              "severity": "error"
+            },
+            {
+              "uniqueId": "test.sales.accepted_values_orders_status",
+              "attachedResourceId": "model.sales.orders",
+              "columnName": "status",
+              "configState": "resolved",
+              "severity": "error",
+              "failureConditionDigest": "sha256:bb3344"
+            },
+            {
+              "uniqueId": "test.audit.valid_status",
+              "attachedResourceId": "model.billing.orders",
+              "columnName": "status",
+              "configState": "resolved",
+              "severity": "error"
+            },
+            {
+              "uniqueId": "test.billing.unique_orders_id",
+              "attachedResourceId": "model.billing.orders",
+              "columnName": "id",
+              "configState": "resolved",
+              "severity": "warn"
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "tests": [
+            {
+              "uniqueId": "test.billing.unique_orders_id",
+              "attachedResourceId": "model.billing.orders",
+              "columnName": "id",
+              "configState": "resolved",
+              "severity": "error"
+            },
+            {
+              "uniqueId": "test.sales.accepted_values_orders_status",
+              "attachedResourceId": "model.sales.orders",
+              "columnName": "status",
+              "configState": "resolved",
+              "severity": "warn",
+              "failureConditionDigest": "sha256:cc5566"
+            },
+            {
+              "uniqueId": "test.sales.not_null_orders_status",
+              "attachedResourceId": "model.sales.orders",
+              "columnName": "status",
+              "configState": "resolved",
+              "severity": "warn",
+              "failureConditionDigest": "sha256:aa1122"
+            },
+            {
+              "uniqueId": "test.audit.valid_status",
+              "attachedResourceId": "model.sales.orders",
+              "columnName": "status",
+              "configState": "resolved",
+              "severity": "warn"
+            },
+            {
+              "uniqueId": "test.billing.not_null_orders_status",
+              "attachedResourceId": "model.billing.orders",
+              "columnName": "status",
+              "configState": "resolved",
+              "severity": "warn"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "downgrades": [
+          {
+            "testId": "test.sales.not_null_orders_status",
+            "modelId": "model.sales.orders",
+            "columnName": "status",
+            "baseSeverity": "error",
+            "headSeverity": "warn",
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "testId": "test.billing.not_null_orders_status",
+            "modelId": "model.billing.orders",
+            "columnName": "status",
+            "baseSeverity": "error",
+            "headSeverity": "warn",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "uncomparable": [
+          {
+            "reason": "failure-condition-changed",
+            "testId": "test.sales.accepted_values_orders_status",
+            "modelId": "model.sales.orders",
+            "columnName": "status",
+            "baseSeverity": "error",
+            "headSeverity": "warn",
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "reason": "attachment-changed",
+            "testId": "test.audit.valid_status",
+            "modelId": "model.billing.orders",
+            "headModelId": "model.sales.orders",
+            "columnName": "status",
+            "headColumnName": "status",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unrelated-upgrade",
+      "category": "scored",
+      "input": {
+        "base": {
+          "complete": true,
+          "tests": [
+            {
+              "uniqueId": "test.sales.not_null_orders_customer_id",
+              "attachedResourceId": "model.sales.orders",
+              "columnName": "customer_id",
+              "configState": "resolved",
+              "severity": "error"
+            },
+            {
+              "uniqueId": "test.billing.not_null_orders_customer_id",
+              "attachedResourceId": "model.billing.orders",
+              "columnName": "customer_id",
+              "configState": "resolved",
+              "severity": "warn"
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "tests": [
+            {
+              "uniqueId": "test.billing.not_null_orders_customer_id",
+              "attachedResourceId": "model.billing.orders",
+              "columnName": "customer_id",
+              "configState": "resolved",
+              "severity": "error"
+            },
+            {
+              "uniqueId": "test.sales.not_null_orders_customer_id",
+              "attachedResourceId": "model.sales.orders",
+              "columnName": "customer_id",
+              "configState": "resolved",
+              "severity": "warn"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "downgrades": [
+          {
+            "testId": "test.sales.not_null_orders_customer_id",
+            "modelId": "model.sales.orders",
+            "columnName": "customer_id",
+            "baseSeverity": "error",
+            "headSeverity": "warn",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "uncomparable": []
+      }
+    },
+    {
+      "id": "corrected-severities",
+      "category": "scored",
+      "input": {
+        "base": {
+          "complete": true,
+          "tests": [
+            {
+              "uniqueId": "test.billing.not_null_orders_customer_id",
+              "attachedResourceId": "model.billing.orders",
+              "columnName": "customer_id",
+              "configState": "resolved",
+              "severity": "error"
+            },
+            {
+              "uniqueId": "test.sales.not_null_orders_customer_id",
+              "attachedResourceId": "model.sales.orders",
+              "columnName": "customer_id",
+              "configState": "resolved",
+              "severity": "warn"
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "tests": [
+            {
+              "uniqueId": "test.sales.not_null_orders_customer_id",
+              "attachedResourceId": "model.sales.orders",
+              "columnName": "customer_id",
+              "configState": "resolved",
+              "severity": "error"
+            },
+            {
+              "uniqueId": "test.billing.not_null_orders_customer_id",
+              "attachedResourceId": "model.billing.orders",
+              "columnName": "customer_id",
+              "configState": "resolved",
+              "severity": "error"
+            }
+          ]
+        }
+      },
+      "expected": { "downgrades": [], "uncomparable": [] }
+    },
+    {
+      "id": "unresolved-configuration",
+      "category": "unavailable",
+      "input": {
+        "base": {
+          "complete": true,
+          "tests": [
+            {
+              "uniqueId": "test.sales.not_null_orders_status",
+              "attachedResourceId": "model.sales.orders",
+              "columnName": "status",
+              "configState": "resolved",
+              "severity": "error"
+            },
+            {
+              "uniqueId": "test.billing.not_null_orders_status",
+              "attachedResourceId": "model.billing.orders",
+              "columnName": "status",
+              "configState": "unresolved"
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "tests": [
+            {
+              "uniqueId": "test.sales.not_null_orders_status",
+              "attachedResourceId": "model.sales.orders",
+              "columnName": "status",
+              "configState": "unresolved"
+            },
+            {
+              "uniqueId": "test.billing.not_null_orders_status",
+              "attachedResourceId": "model.billing.orders",
+              "columnName": "status",
+              "configState": "resolved",
+              "severity": "warn"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "downgrades": [],
+        "uncomparable": [
+          {
+            "reason": "unresolved-configuration",
+            "testId": "test.sales.not_null_orders_status",
+            "modelId": "model.sales.orders",
+            "columnName": "status",
+            "side": "head",
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "reason": "unresolved-configuration",
+            "testId": "test.billing.not_null_orders_status",
+            "modelId": "model.billing.orders",
+            "columnName": "status",
+            "side": "base",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "partial-head-inventory",
+      "category": "unavailable",
+      "input": {
+        "base": {
+          "complete": true,
+          "tests": [
+            {
+              "uniqueId": "test.sales.not_null_orders_status",
+              "attachedResourceId": "model.sales.orders",
+              "columnName": "status",
+              "configState": "resolved",
+              "severity": "error"
+            }
+          ]
+        },
+        "head": {
+          "complete": false,
+          "tests": [
+            {
+              "uniqueId": "test.sales.not_null_orders_status",
+              "attachedResourceId": "model.sales.orders",
+              "columnName": "status",
+              "configState": "resolved",
+              "severity": "warn"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "downgrades": [],
+        "uncomparable": [
+          { "reason": "incomplete-head-inventory", "evidenceLevel": "model_inferred" }
+        ]
+      }
+    }
+  ]
+}
