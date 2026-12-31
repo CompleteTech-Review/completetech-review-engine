@@ -1,0 +1,781 @@
+{
+  "version": 1,
+  "corpusId": "volume-key-corpus-v1",
+  "description": "Offline synthetic evaluation corpus for checkHelmVolumeKeyCoverage covering direct and projected ConfigMap volume references, namespace isolation, valid projections, repeated selections, partial/unavailable inventories, ambiguity, unresolved references, and incomplete renders. Key names only; no configuration values or Secrets.",
+  "cases": [
+    {
+      "id": "direct-missing-one-key",
+      "description": "Present ConfigMap missing one key requested by a direct configMap volume.",
+      "determinate": true,
+      "input": {
+        "chart": { "name": "billing-api", "version": "1.2.0" },
+        "renderRevision": "rev-direct-missing-1",
+        "completeness": "complete",
+        "configMaps": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "app-config",
+            "namespace": "payments",
+            "source": { "templatePath": "templates/configmap.yaml", "documentIndex": 0 },
+            "keyInventoryStatus": "available",
+            "keys": ["log.level", "metrics.enabled"]
+          }
+        ],
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "checkout",
+            "namespace": "payments",
+            "source": { "templatePath": "templates/deployment.yaml", "documentIndex": 1 },
+            "volumeRefs": [
+              {
+                "volumeName": "app-config-vol",
+                "sourceKind": "configMap",
+                "configMapName": "app-config",
+                "items": [
+                  { "key": "log.level", "path": "log.level" },
+                  { "key": "feature.flags", "path": "flags.json" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "evidenceCeiling": "static_tool",
+        "missingKeys": [
+          {
+            "code": "missing-configmap-key",
+            "key": "feature.flags",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "checkout",
+              "namespace": "payments",
+              "source": { "templatePath": "templates/deployment.yaml", "documentIndex": 1 }
+            },
+            "volumeName": "app-config-vol",
+            "sourceKind": "configMap",
+            "configMap": { "name": "app-config", "namespace": "payments" },
+            "configMapSource": { "templatePath": "templates/configmap.yaml", "documentIndex": 0 },
+            "optional": false,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "optionalReferences": [],
+        "unfilteredMounts": [],
+        "unavailableKeyInventories": [],
+        "ambiguousResources": [],
+        "unresolvedResources": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "projected-missing-one-key",
+      "description": "Present ConfigMap missing one key requested by a projectedConfigMap volume.",
+      "determinate": true,
+      "input": {
+        "chart": { "name": "orders-service", "version": "2.0.1" },
+        "renderRevision": "rev-projected-missing-1",
+        "completeness": "complete",
+        "configMaps": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "service-config",
+            "namespace": "orders",
+            "source": { "templatePath": "templates/service-config.yaml", "documentIndex": 0 },
+            "keyInventoryStatus": "available",
+            "keys": ["http.port"]
+          }
+        ],
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "StatefulSet",
+            "name": "order-api",
+            "namespace": "orders",
+            "source": { "templatePath": "templates/statefulset.yaml", "documentIndex": 2 },
+            "volumeRefs": [
+              {
+                "volumeName": "projected-cfg",
+                "sourceKind": "projectedConfigMap",
+                "configMapName": "service-config",
+                "items": [
+                  { "key": "http.port", "path": "http.port" },
+                  { "key": "retry.policy", "path": "retry.yaml" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "evidenceCeiling": "static_tool",
+        "missingKeys": [
+          {
+            "code": "missing-configmap-key",
+            "key": "retry.policy",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "StatefulSet",
+              "name": "order-api",
+              "namespace": "orders",
+              "source": { "templatePath": "templates/statefulset.yaml", "documentIndex": 2 }
+            },
+            "volumeName": "projected-cfg",
+            "sourceKind": "projectedConfigMap",
+            "configMap": { "name": "service-config", "namespace": "orders" },
+            "configMapSource": {
+              "templatePath": "templates/service-config.yaml",
+              "documentIndex": 0
+            },
+            "optional": false,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "optionalReferences": [],
+        "unfilteredMounts": [],
+        "unavailableKeyInventories": [],
+        "ambiguousResources": [],
+        "unresolvedResources": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "matching-names-across-namespaces",
+      "description": "Same ConfigMap name exists in alpha and beta namespaces; beta workload cannot satisfy a missing key from alpha.",
+      "determinate": true,
+      "input": {
+        "chart": { "name": "multi-ns", "version": "1.0.0" },
+        "renderRevision": "rev-ns-1",
+        "completeness": "complete",
+        "configMaps": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "shared-settings",
+            "namespace": "alpha",
+            "source": { "templatePath": "templates/alpha-configmap.yaml", "documentIndex": 0 },
+            "keyInventoryStatus": "available",
+            "keys": ["db.host", "cache.ttl"]
+          },
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "shared-settings",
+            "namespace": "beta",
+            "source": { "templatePath": "templates/beta-configmap.yaml", "documentIndex": 1 },
+            "keyInventoryStatus": "available",
+            "keys": ["db.host"]
+          }
+        ],
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "alpha-worker",
+            "namespace": "alpha",
+            "source": { "templatePath": "templates/alpha-deploy.yaml", "documentIndex": 0 },
+            "volumeRefs": [
+              {
+                "volumeName": "settings",
+                "sourceKind": "configMap",
+                "configMapName": "shared-settings",
+                "items": [{ "key": "db.host" }, { "key": "cache.ttl" }]
+              }
+            ]
+          },
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "beta-worker",
+            "namespace": "beta",
+            "source": { "templatePath": "templates/beta-deploy.yaml", "documentIndex": 1 },
+            "volumeRefs": [
+              {
+                "volumeName": "settings",
+                "sourceKind": "projectedConfigMap",
+                "configMapName": "shared-settings",
+                "items": [{ "key": "db.host" }, { "key": "cache.ttl" }]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "evidenceCeiling": "static_tool",
+        "missingKeys": [
+          {
+            "code": "missing-configmap-key",
+            "key": "cache.ttl",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "beta-worker",
+              "namespace": "beta",
+              "source": { "templatePath": "templates/beta-deploy.yaml", "documentIndex": 1 }
+            },
+            "volumeName": "settings",
+            "sourceKind": "projectedConfigMap",
+            "configMap": { "name": "shared-settings", "namespace": "beta" },
+            "configMapSource": {
+              "templatePath": "templates/beta-configmap.yaml",
+              "documentIndex": 1
+            },
+            "optional": false,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "optionalReferences": [],
+        "unfilteredMounts": [],
+        "unavailableKeyInventories": [],
+        "ambiguousResources": [],
+        "unresolvedResources": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "complete-valid-projections",
+      "description": "Direct and projected ConfigMap volumes selecting only keys present in the same-namespace ConfigMap.",
+      "determinate": true,
+      "input": {
+        "chart": { "name": "gateway", "version": "3.1.0" },
+        "renderRevision": "rev-valid-1",
+        "completeness": "complete",
+        "configMaps": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "runtime-config",
+            "namespace": "core",
+            "source": { "templatePath": "templates/runtime-cm.yaml", "documentIndex": 0 },
+            "keyInventoryStatus": "available",
+            "keys": ["app.conf", "logging.yaml", "routes.json"]
+          }
+        ],
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "gateway",
+            "namespace": "core",
+            "source": { "templatePath": "templates/gateway.yaml", "documentIndex": 0 },
+            "volumeRefs": [
+              {
+                "volumeName": "direct-cfg",
+                "sourceKind": "configMap",
+                "configMapName": "runtime-config",
+                "items": [{ "key": "app.conf", "path": "conf/app.conf" }]
+              },
+              {
+                "volumeName": "projected-cfg",
+                "sourceKind": "projectedConfigMap",
+                "configMapName": "runtime-config",
+                "items": [
+                  { "key": "logging.yaml", "path": "logging.yaml" },
+                  { "key": "routes.json", "path": "routes/routes.json" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "evidenceCeiling": "static_tool",
+        "missingKeys": [],
+        "optionalReferences": [],
+        "unfilteredMounts": [],
+        "unavailableKeyInventories": [],
+        "ambiguousResources": [],
+        "unresolvedResources": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "repeated-key-selections",
+      "description": "Repeated selections of the same missing key within one projected volume are deduplicated to one finding.",
+      "determinate": true,
+      "input": {
+        "chart": { "name": "dispatcher", "version": "1.5.2" },
+        "renderRevision": "rev-repeat-1",
+        "completeness": "complete",
+        "configMaps": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "worker-config",
+            "namespace": "jobs",
+            "source": { "templatePath": "templates/worker-cm.yaml", "documentIndex": 0 },
+            "keyInventoryStatus": "available",
+            "keys": ["queue.url"]
+          }
+        ],
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "dispatcher",
+            "namespace": "jobs",
+            "source": { "templatePath": "templates/dispatcher.yaml", "documentIndex": 3 },
+            "volumeRefs": [
+              {
+                "volumeName": "worker-cfg",
+                "sourceKind": "projectedConfigMap",
+                "configMapName": "worker-config",
+                "items": [
+                  { "key": "queue.url", "path": "a/queue.url" },
+                  { "key": "queue.url", "path": "b/queue.url" },
+                  { "key": "missing.flag", "path": "flag-1" },
+                  { "key": "missing.flag", "path": "flag-2" },
+                  { "key": "missing.flag", "path": "flag-3" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "evidenceCeiling": "static_tool",
+        "missingKeys": [
+          {
+            "code": "missing-configmap-key",
+            "key": "missing.flag",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "dispatcher",
+              "namespace": "jobs",
+              "source": { "templatePath": "templates/dispatcher.yaml", "documentIndex": 3 }
+            },
+            "volumeName": "worker-cfg",
+            "sourceKind": "projectedConfigMap",
+            "configMap": { "name": "worker-config", "namespace": "jobs" },
+            "configMapSource": { "templatePath": "templates/worker-cm.yaml", "documentIndex": 0 },
+            "optional": false,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "optionalReferences": [],
+        "unfilteredMounts": [],
+        "unavailableKeyInventories": [],
+        "ambiguousResources": [],
+        "unresolvedResources": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "optional-missing-key",
+      "description": "Missing key on an optional volume reference is classified under optionalReferences, separate from required missingKeys.",
+      "determinate": true,
+      "input": {
+        "chart": { "name": "ingress-edge", "version": "1.0.3" },
+        "renderRevision": "rev-optional-1",
+        "completeness": "complete",
+        "configMaps": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "opt-config",
+            "namespace": "edge",
+            "source": { "templatePath": "templates/opt-cm.yaml", "documentIndex": 0 },
+            "keyInventoryStatus": "available",
+            "keys": ["tls.mode"]
+          }
+        ],
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "ingress",
+            "namespace": "edge",
+            "source": { "templatePath": "templates/ingress.yaml", "documentIndex": 1 },
+            "volumeRefs": [
+              {
+                "volumeName": "opt-vol",
+                "sourceKind": "configMap",
+                "configMapName": "opt-config",
+                "optional": true,
+                "items": [{ "key": "tls.mode" }, { "key": "canary.rules" }]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "evidenceCeiling": "static_tool",
+        "missingKeys": [],
+        "optionalReferences": [
+          {
+            "code": "optional-missing-configmap-key",
+            "key": "canary.rules",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "ingress",
+              "namespace": "edge",
+              "source": { "templatePath": "templates/ingress.yaml", "documentIndex": 1 }
+            },
+            "volumeName": "opt-vol",
+            "sourceKind": "configMap",
+            "configMap": { "name": "opt-config", "namespace": "edge" },
+            "configMapSource": { "templatePath": "templates/opt-cm.yaml", "documentIndex": 0 },
+            "optional": true,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "unfilteredMounts": [],
+        "unavailableKeyInventories": [],
+        "ambiguousResources": [],
+        "unresolvedResources": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unfiltered-mount",
+      "description": "Resolved ConfigMap mounted without items is classified under unfilteredMounts.",
+      "determinate": true,
+      "input": {
+        "chart": { "name": "ops-agent", "version": "0.9.0" },
+        "renderRevision": "rev-unfiltered-1",
+        "completeness": "complete",
+        "configMaps": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "all-config",
+            "namespace": "ops",
+            "source": { "templatePath": "templates/all-cm.yaml", "documentIndex": 0 },
+            "keyInventoryStatus": "available",
+            "keys": ["a.conf", "b.conf"]
+          }
+        ],
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "DaemonSet",
+            "name": "agent",
+            "namespace": "ops",
+            "source": { "templatePath": "templates/daemonset.yaml", "documentIndex": 0 },
+            "volumeRefs": [
+              {
+                "volumeName": "all-cfg",
+                "sourceKind": "configMap",
+                "configMapName": "all-config"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "evidenceCeiling": "static_tool",
+        "missingKeys": [],
+        "optionalReferences": [],
+        "unfilteredMounts": [
+          {
+            "code": "unfiltered-configmap-mount",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "DaemonSet",
+              "name": "agent",
+              "namespace": "ops",
+              "source": { "templatePath": "templates/daemonset.yaml", "documentIndex": 0 }
+            },
+            "volumeName": "all-cfg",
+            "sourceKind": "configMap",
+            "configMap": { "name": "all-config", "namespace": "ops" },
+            "configMapSource": { "templatePath": "templates/all-cm.yaml", "documentIndex": 0 },
+            "optional": false,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "unavailableKeyInventories": [],
+        "ambiguousResources": [],
+        "unresolvedResources": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "partial-unavailable-key-inventory",
+      "description": "One ConfigMap has an available inventory and valid mount while another has keyInventoryStatus unavailable; unavailable evidence is reported separately and never as missing.",
+      "determinate": false,
+      "input": {
+        "chart": { "name": "invoicing", "version": "1.1.0" },
+        "renderRevision": "rev-partial-inv-1",
+        "completeness": "complete",
+        "configMaps": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "complete-config",
+            "namespace": "billing",
+            "source": { "templatePath": "templates/complete-cm.yaml", "documentIndex": 0 },
+            "keyInventoryStatus": "available",
+            "keys": ["mode"]
+          },
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "partial-config",
+            "namespace": "billing",
+            "source": { "templatePath": "templates/partial-cm.yaml", "documentIndex": 1 },
+            "keyInventoryStatus": "unavailable"
+          }
+        ],
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "invoice-job",
+            "namespace": "billing",
+            "source": { "templatePath": "templates/invoice.yaml", "documentIndex": 0 },
+            "volumeRefs": [
+              {
+                "volumeName": "complete-vol",
+                "sourceKind": "configMap",
+                "configMapName": "complete-config",
+                "items": [{ "key": "mode" }]
+              },
+              {
+                "volumeName": "partial-vol",
+                "sourceKind": "projectedConfigMap",
+                "configMapName": "partial-config",
+                "items": [{ "key": "tax.table" }, { "key": "region.map" }]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "evidenceCeiling": "static_tool",
+        "missingKeys": [],
+        "optionalReferences": [],
+        "unfilteredMounts": [],
+        "unavailableKeyInventories": [
+          {
+            "code": "configmap-key-inventory-unavailable",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "invoice-job",
+              "namespace": "billing",
+              "source": { "templatePath": "templates/invoice.yaml", "documentIndex": 0 }
+            },
+            "volumeName": "partial-vol",
+            "sourceKind": "projectedConfigMap",
+            "configMap": { "name": "partial-config", "namespace": "billing" },
+            "configMapSource": { "templatePath": "templates/partial-cm.yaml", "documentIndex": 1 },
+            "selectedKeys": ["region.map", "tax.table"],
+            "optional": false,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "ambiguousResources": [],
+        "unresolvedResources": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "ambiguous-same-namespace-configmap",
+      "description": "Two ConfigMaps share the same namespace and name, so missing keys are not guessed and both source locations are reported.",
+      "determinate": false,
+      "input": {
+        "chart": { "name": "router", "version": "1.0.0" },
+        "renderRevision": "rev-ambig-1",
+        "completeness": "complete",
+        "configMaps": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "dup-config",
+            "namespace": "platform",
+            "source": { "templatePath": "templates/cm-b.yaml", "documentIndex": 1 },
+            "keyInventoryStatus": "available",
+            "keys": ["other.key"]
+          },
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "dup-config",
+            "namespace": "platform",
+            "source": { "templatePath": "templates/cm-a.yaml", "documentIndex": 0 },
+            "keyInventoryStatus": "available",
+            "keys": ["route.key"]
+          }
+        ],
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "router",
+            "namespace": "platform",
+            "source": { "templatePath": "templates/router.yaml", "documentIndex": 0 },
+            "volumeRefs": [
+              {
+                "volumeName": "dup-vol",
+                "sourceKind": "configMap",
+                "configMapName": "dup-config",
+                "items": [{ "key": "route.key" }]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "evidenceCeiling": "static_tool",
+        "missingKeys": [],
+        "optionalReferences": [],
+        "unfilteredMounts": [],
+        "unavailableKeyInventories": [],
+        "ambiguousResources": [
+          {
+            "code": "ambiguous-configmap-resource",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "router",
+              "namespace": "platform",
+              "source": { "templatePath": "templates/router.yaml", "documentIndex": 0 }
+            },
+            "volumeName": "dup-vol",
+            "sourceKind": "configMap",
+            "configMap": { "name": "dup-config", "namespace": "platform" },
+            "configMapSources": [
+              { "templatePath": "templates/cm-a.yaml", "documentIndex": 0 },
+              { "templatePath": "templates/cm-b.yaml", "documentIndex": 1 }
+            ],
+            "selectedKeys": ["route.key"],
+            "optional": false,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "unresolvedResources": [],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unresolved-omitted-namespace",
+      "description": "Omitted workload namespace is never inferred to be default, so the ConfigMap reference stays unresolved.",
+      "determinate": false,
+      "input": {
+        "chart": { "name": "unbound-app", "version": "1.0.0" },
+        "renderRevision": "rev-unresolved-1",
+        "completeness": "complete",
+        "configMaps": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "shared-env",
+            "namespace": "default",
+            "source": { "templatePath": "templates/default-cm.yaml", "documentIndex": 0 },
+            "keyInventoryStatus": "available",
+            "keys": ["env.name"]
+          }
+        ],
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "unbound",
+            "source": { "templatePath": "templates/unbound.yaml", "documentIndex": 0 },
+            "volumeRefs": [
+              {
+                "volumeName": "env-vol",
+                "sourceKind": "configMap",
+                "configMapName": "shared-env",
+                "items": [{ "key": "env.name" }]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "evidenceCeiling": "static_tool",
+        "missingKeys": [],
+        "optionalReferences": [],
+        "unfilteredMounts": [],
+        "unavailableKeyInventories": [],
+        "ambiguousResources": [],
+        "unresolvedResources": [
+          {
+            "code": "unresolved-configmap-resource",
+            "workload": {
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "unbound",
+              "source": { "templatePath": "templates/unbound.yaml", "documentIndex": 0 }
+            },
+            "volumeName": "env-vol",
+            "sourceKind": "configMap",
+            "configMap": { "name": "shared-env" },
+            "selectedKeys": ["env.name"],
+            "optional": false,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "incomplete-render-inconclusive",
+      "description": "Incomplete render returns status inconclusive with empty finding lists and a render-unavailable diagnostic.",
+      "determinate": false,
+      "input": {
+        "chart": { "name": "partial-render", "version": "0.1.0" },
+        "renderRevision": "rev-incomplete-1",
+        "completeness": "incomplete",
+        "configMaps": [
+          {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "app-config",
+            "namespace": "staging",
+            "source": { "templatePath": "templates/cm.yaml", "documentIndex": 0 },
+            "keyInventoryStatus": "available",
+            "keys": ["existing.key"]
+          }
+        ],
+        "workloads": [
+          {
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "staging-app",
+            "namespace": "staging",
+            "source": { "templatePath": "templates/app.yaml", "documentIndex": 0 },
+            "volumeRefs": [
+              {
+                "volumeName": "cfg",
+                "sourceKind": "configMap",
+                "configMapName": "app-config",
+                "items": [{ "key": "absent.key" }]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "evidenceCeiling": "static_tool",
+        "missingKeys": [],
+        "optionalReferences": [],
+        "unfilteredMounts": [],
+        "unavailableKeyInventories": [],
+        "ambiguousResources": [],
+        "unresolvedResources": [],
+        "diagnostics": [{ "code": "render-unavailable", "evidenceLevel": "static_tool" }]
+      }
+    }
+  ]
+}
