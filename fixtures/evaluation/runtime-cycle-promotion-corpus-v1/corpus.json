@@ -1,0 +1,522 @@
+{
+  "version": 1,
+  "description": "Synthetic offline base and head import inventories with hand-labeled runtime components and promoted edges for ArchGuard.",
+  "cases": [
+    {
+      "id": "both-edges-promoted",
+      "category": "scored",
+      "input": {
+        "base": {
+          "modules": ["cart", "stock", "quote"],
+          "edges": [
+            {
+              "importer": "cart",
+              "target": "stock",
+              "usage": "type",
+              "file": "cart.ts",
+              "line": 2
+            },
+            {
+              "importer": "stock",
+              "target": "quote",
+              "usage": "type",
+              "file": "stock.ts",
+              "line": 5
+            },
+            {
+              "importer": "quote",
+              "target": "cart",
+              "usage": "value",
+              "file": "quote.ts",
+              "line": 7
+            }
+          ]
+        },
+        "head": {
+          "modules": ["cart", "stock", "quote"],
+          "edges": [
+            {
+              "importer": "cart",
+              "target": "stock",
+              "usage": "value",
+              "file": "cart.ts",
+              "line": 3
+            },
+            {
+              "importer": "stock",
+              "target": "quote",
+              "usage": "value",
+              "file": "stock.ts",
+              "line": 6
+            },
+            {
+              "importer": "quote",
+              "target": "cart",
+              "usage": "value",
+              "file": "quote.ts",
+              "line": 7
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "status": "new",
+          "modules": ["cart", "quote", "stock"],
+          "promotedEdges": [
+            {
+              "importer": "cart",
+              "target": "stock",
+              "locations": [{ "file": "cart.ts", "line": 3 }]
+            },
+            {
+              "importer": "stock",
+              "target": "quote",
+              "locations": [{ "file": "stock.ts", "line": 6 }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "one-edge-still-type-only",
+      "category": "scored",
+      "input": {
+        "base": {
+          "modules": ["cart", "stock", "quote"],
+          "edges": [
+            {
+              "importer": "cart",
+              "target": "stock",
+              "usage": "type",
+              "file": "cart.ts",
+              "line": 2
+            },
+            {
+              "importer": "stock",
+              "target": "quote",
+              "usage": "type",
+              "file": "stock.ts",
+              "line": 5
+            },
+            {
+              "importer": "quote",
+              "target": "cart",
+              "usage": "value",
+              "file": "quote.ts",
+              "line": 7
+            }
+          ]
+        },
+        "head": {
+          "modules": ["cart", "stock", "quote"],
+          "edges": [
+            {
+              "importer": "cart",
+              "target": "stock",
+              "usage": "value",
+              "file": "cart.ts",
+              "line": 3
+            },
+            {
+              "importer": "stock",
+              "target": "quote",
+              "usage": "type",
+              "file": "stock.ts",
+              "line": 6
+            },
+            {
+              "importer": "quote",
+              "target": "cart",
+              "usage": "value",
+              "file": "quote.ts",
+              "line": 7
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "mixed-edge-survives",
+      "category": "scored",
+      "input": {
+        "base": {
+          "modules": ["cart", "stock", "quote"],
+          "edges": [
+            {
+              "importer": "cart",
+              "target": "stock",
+              "usage": "value",
+              "file": "cart.ts",
+              "line": 3
+            },
+            {
+              "importer": "cart",
+              "target": "stock",
+              "usage": "value",
+              "file": "cart.ts",
+              "line": 9
+            },
+            {
+              "importer": "stock",
+              "target": "quote",
+              "usage": "value",
+              "file": "stock.ts",
+              "line": 6
+            },
+            {
+              "importer": "quote",
+              "target": "cart",
+              "usage": "value",
+              "file": "quote.ts",
+              "line": 7
+            }
+          ]
+        },
+        "head": {
+          "modules": ["cart", "stock", "quote"],
+          "edges": [
+            {
+              "importer": "cart",
+              "target": "stock",
+              "usage": "value",
+              "file": "cart.ts",
+              "line": 3
+            },
+            {
+              "importer": "cart",
+              "target": "stock",
+              "usage": "type",
+              "file": "cart.ts",
+              "line": 9
+            },
+            {
+              "importer": "stock",
+              "target": "quote",
+              "usage": "value",
+              "file": "stock.ts",
+              "line": 6
+            },
+            {
+              "importer": "quote",
+              "target": "cart",
+              "usage": "value",
+              "file": "quote.ts",
+              "line": 7
+            }
+          ]
+        }
+      },
+      "expected": [
+        { "status": "existing", "modules": ["cart", "quote", "stock"], "promotedEdges": [] }
+      ]
+    },
+    {
+      "id": "mixed-edge-in-new-cycle",
+      "category": "scored",
+      "input": {
+        "base": {
+          "modules": ["cart", "stock", "quote"],
+          "edges": [
+            {
+              "importer": "cart",
+              "target": "stock",
+              "usage": "value",
+              "file": "cart.ts",
+              "line": 3
+            },
+            {
+              "importer": "cart",
+              "target": "stock",
+              "usage": "type",
+              "file": "cart.ts",
+              "line": 9
+            },
+            {
+              "importer": "stock",
+              "target": "quote",
+              "usage": "type",
+              "file": "stock.ts",
+              "line": 5
+            },
+            {
+              "importer": "quote",
+              "target": "cart",
+              "usage": "value",
+              "file": "quote.ts",
+              "line": 7
+            }
+          ]
+        },
+        "head": {
+          "modules": ["cart", "stock", "quote"],
+          "edges": [
+            {
+              "importer": "cart",
+              "target": "stock",
+              "usage": "value",
+              "file": "cart.ts",
+              "line": 3
+            },
+            {
+              "importer": "cart",
+              "target": "stock",
+              "usage": "type",
+              "file": "cart.ts",
+              "line": 9
+            },
+            {
+              "importer": "stock",
+              "target": "quote",
+              "usage": "value",
+              "file": "stock.ts",
+              "line": 6
+            },
+            {
+              "importer": "quote",
+              "target": "cart",
+              "usage": "value",
+              "file": "quote.ts",
+              "line": 7
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "status": "new",
+          "modules": ["cart", "quote", "stock"],
+          "promotedEdges": [
+            {
+              "importer": "stock",
+              "target": "quote",
+              "locations": [{ "file": "stock.ts", "line": 6 }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "independent-components",
+      "category": "scored",
+      "input": {
+        "base": {
+          "modules": ["a", "b", "c", "d", "e", "f"],
+          "edges": [
+            { "importer": "a", "target": "b", "usage": "type", "file": "a.ts", "line": 1 },
+            { "importer": "b", "target": "a", "usage": "value", "file": "b.ts", "line": 2 },
+            { "importer": "c", "target": "d", "usage": "type", "file": "c.ts", "line": 1 },
+            { "importer": "d", "target": "c", "usage": "value", "file": "d.ts", "line": 2 },
+            { "importer": "e", "target": "f", "usage": "value", "file": "e.ts", "line": 1 },
+            { "importer": "f", "target": "e", "usage": "value", "file": "f.ts", "line": 2 },
+            { "importer": "b", "target": "c", "usage": "type", "file": "b.ts", "line": 4 },
+            { "importer": "d", "target": "a", "usage": "type", "file": "d.ts", "line": 4 }
+          ]
+        },
+        "head": {
+          "modules": ["a", "b", "c", "d", "e", "f"],
+          "edges": [
+            { "importer": "a", "target": "b", "usage": "value", "file": "a.ts", "line": 3 },
+            { "importer": "b", "target": "a", "usage": "value", "file": "b.ts", "line": 2 },
+            { "importer": "c", "target": "d", "usage": "value", "file": "c.ts", "line": 3 },
+            { "importer": "d", "target": "c", "usage": "value", "file": "d.ts", "line": 2 },
+            { "importer": "e", "target": "f", "usage": "value", "file": "e.ts", "line": 1 },
+            { "importer": "f", "target": "e", "usage": "value", "file": "f.ts", "line": 2 },
+            { "importer": "b", "target": "c", "usage": "value", "file": "b.ts", "line": 4 },
+            { "importer": "d", "target": "a", "usage": "type", "file": "d.ts", "line": 4 }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "status": "new",
+          "modules": ["a", "b"],
+          "promotedEdges": [
+            { "importer": "a", "target": "b", "locations": [{ "file": "a.ts", "line": 3 }] }
+          ]
+        },
+        {
+          "status": "new",
+          "modules": ["c", "d"],
+          "promotedEdges": [
+            { "importer": "c", "target": "d", "locations": [{ "file": "c.ts", "line": 3 }] }
+          ]
+        },
+        { "status": "existing", "modules": ["e", "f"], "promotedEdges": [] }
+      ]
+    },
+    {
+      "id": "repeated-head-locations",
+      "category": "scored",
+      "input": {
+        "base": {
+          "modules": ["api", "store"],
+          "edges": [
+            { "importer": "api", "target": "store", "usage": "type", "file": "api.ts", "line": 1 },
+            {
+              "importer": "store",
+              "target": "api",
+              "usage": "value",
+              "file": "store.ts",
+              "line": 5
+            }
+          ]
+        },
+        "head": {
+          "modules": ["api", "store"],
+          "edges": [
+            {
+              "importer": "api",
+              "target": "store",
+              "usage": "value",
+              "file": "index.ts",
+              "line": 2
+            },
+            {
+              "importer": "api",
+              "target": "store",
+              "usage": "value",
+              "file": "api.ts",
+              "line": 10,
+              "column": 12
+            },
+            { "importer": "api", "target": "store", "usage": "type", "file": "api.ts", "line": 4 },
+            {
+              "importer": "api",
+              "target": "store",
+              "usage": "value",
+              "file": "api.ts",
+              "line": 10,
+              "column": 3
+            },
+            {
+              "importer": "api",
+              "target": "store",
+              "usage": "value",
+              "file": "api.ts",
+              "line": 10,
+              "column": 12
+            },
+            {
+              "importer": "store",
+              "target": "api",
+              "usage": "value",
+              "file": "store.ts",
+              "line": 5
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "status": "new",
+          "modules": ["api", "store"],
+          "promotedEdges": [
+            {
+              "importer": "api",
+              "target": "store",
+              "locations": [
+                { "file": "api.ts", "line": 4 },
+                { "file": "api.ts", "line": 10, "column": 3 },
+                { "file": "api.ts", "line": 10, "column": 12 },
+                { "file": "index.ts", "line": 2 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "removed-cycle",
+      "category": "scored",
+      "input": {
+        "base": {
+          "modules": ["api", "store"],
+          "edges": [
+            { "importer": "api", "target": "store", "usage": "value", "file": "api.ts", "line": 1 },
+            {
+              "importer": "store",
+              "target": "api",
+              "usage": "value",
+              "file": "store.ts",
+              "line": 5
+            }
+          ]
+        },
+        "head": {
+          "modules": ["api", "store"],
+          "edges": [
+            { "importer": "api", "target": "store", "usage": "type", "file": "api.ts", "line": 1 },
+            {
+              "importer": "store",
+              "target": "api",
+              "usage": "value",
+              "file": "store.ts",
+              "line": 5
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "fresh-value-edge",
+      "category": "scored",
+      "input": {
+        "base": {
+          "modules": ["api", "store"],
+          "edges": [
+            {
+              "importer": "store",
+              "target": "api",
+              "usage": "value",
+              "file": "store.ts",
+              "line": 5
+            }
+          ]
+        },
+        "head": {
+          "modules": ["api", "store"],
+          "edges": [
+            { "importer": "api", "target": "store", "usage": "value", "file": "api.ts", "line": 1 },
+            {
+              "importer": "store",
+              "target": "api",
+              "usage": "value",
+              "file": "store.ts",
+              "line": 5
+            }
+          ]
+        }
+      },
+      "expected": [{ "status": "new", "modules": ["api", "store"], "promotedEdges": [] }]
+    },
+    {
+      "id": "unresolved-head-import",
+      "category": "unavailable",
+      "input": {
+        "base": {
+          "modules": ["api", "store"],
+          "edges": [
+            { "importer": "api", "target": "store", "usage": "type", "file": "api.ts", "line": 1 },
+            {
+              "importer": "store",
+              "target": "api",
+              "usage": "value",
+              "file": "store.ts",
+              "line": 5
+            }
+          ]
+        },
+        "head": {
+          "modules": ["api"],
+          "edges": [
+            { "importer": "api", "target": "store", "usage": "value", "file": "api.ts", "line": 1 }
+          ]
+        }
+      },
+      "expectedError": "invalid import runtime cycle promotion input"
+    }
+  ]
+}
