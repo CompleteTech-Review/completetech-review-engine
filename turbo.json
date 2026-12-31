@@ -161,6 +161,8 @@
         "$TURBO_ROOT$/fixtures/evaluation/api-shield-baseline-v1/corpus.json",
         "$TURBO_ROOT$/fixtures/evaluation/access-first-baseline-v1/**",
         "$TURBO_ROOT$/fixtures/evaluation/locale-guard-baseline-v1/**",
+        "$TURBO_ROOT$/fixtures/evaluation/pgbackrest-retention-corpus-v1/**",
+        "$TURBO_ROOT$/docs/evaluation/pgbackrest-retention-corpus.md",
         "$TURBO_ROOT$/fixtures/evaluation/pipeline-guard-baseline-v1/**",
         "$TURBO_ROOT$/fixtures/evaluation/resilience-guard-baseline-v1/corpus.json",
         "$TURBO_ROOT$/fixtures/evaluation/policy-audit-baseline-v1/**",
