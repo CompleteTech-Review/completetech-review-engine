@@ -1,0 +1,378 @@
+{
+  "version": 1,
+  "description": "Normalized Velero namespace schedule corpus for offline RecoveryGuard evaluation of definite namespace exclusions.",
+  "cases": [
+    {
+      "id": "same-namespace-two-clusters-definite-exclusion",
+      "description": "Same payments namespace on cluster-a and cluster-b at rev-2, with an older rev-1 selection on cluster-a that must not cover rev-2.",
+      "category": "definite-exclusion",
+      "input": {
+        "requiredNamespaces": [
+          { "clusterId": "cluster-a", "revision": "rev-2", "namespace": "payments" },
+          { "clusterId": "cluster-b", "revision": "rev-2", "namespace": "payments" }
+        ],
+        "schedules": [
+          {
+            "clusterId": "cluster-a",
+            "revision": "rev-1",
+            "namespace": "velero",
+            "name": "daily-a",
+            "selectionMode": "include",
+            "extractionComplete": true,
+            "includedNamespaces": ["payments"],
+            "excludedNamespaces": []
+          },
+          {
+            "clusterId": "cluster-a",
+            "revision": "rev-2",
+            "namespace": "velero",
+            "name": "daily-a",
+            "selectionMode": "include",
+            "extractionComplete": true,
+            "includedNamespaces": ["orders"],
+            "excludedNamespaces": ["payments"]
+          },
+          {
+            "clusterId": "cluster-b",
+            "revision": "rev-2",
+            "namespace": "velero",
+            "name": "daily-b",
+            "selectionMode": "include",
+            "extractionComplete": true,
+            "includedNamespaces": ["payments"],
+            "excludedNamespaces": []
+          }
+        ]
+      },
+      "expectedExclusions": [
+        {
+          "clusterId": "cluster-a",
+          "revision": "rev-2",
+          "namespace": "payments",
+          "excludedSchedules": [
+            {
+              "clusterId": "cluster-a",
+              "revision": "rev-2",
+              "namespace": "velero",
+              "name": "daily-a"
+            }
+          ]
+        }
+      ],
+      "expectedSelections": [
+        {
+          "clusterId": "cluster-b",
+          "revision": "rev-2",
+          "namespace": "payments",
+          "selectedSchedules": [
+            {
+              "clusterId": "cluster-b",
+              "revision": "rev-2",
+              "namespace": "velero",
+              "name": "daily-b"
+            }
+          ]
+        }
+      ],
+      "expectedUnknowns": [],
+      "expectedConflicts": []
+    },
+    {
+      "id": "corrected-revision-restores-selection",
+      "description": "A corrected revision (rev-3) explicitly selects payments after an exclusion at rev-2.",
+      "category": "corrected-revision",
+      "input": {
+        "requiredNamespaces": [
+          { "clusterId": "cluster-a", "revision": "rev-3", "namespace": "payments" }
+        ],
+        "schedules": [
+          {
+            "clusterId": "cluster-a",
+            "revision": "rev-2",
+            "namespace": "velero",
+            "name": "daily-a",
+            "selectionMode": "include",
+            "extractionComplete": true,
+            "includedNamespaces": [],
+            "excludedNamespaces": ["payments"]
+          },
+          {
+            "clusterId": "cluster-a",
+            "revision": "rev-3",
+            "namespace": "velero",
+            "name": "daily-a",
+            "selectionMode": "include",
+            "extractionComplete": true,
+            "includedNamespaces": ["payments"],
+            "excludedNamespaces": []
+          }
+        ]
+      },
+      "expectedExclusions": [],
+      "expectedSelections": [
+        {
+          "clusterId": "cluster-a",
+          "revision": "rev-3",
+          "namespace": "payments",
+          "selectedSchedules": [
+            {
+              "clusterId": "cluster-a",
+              "revision": "rev-3",
+              "namespace": "velero",
+              "name": "daily-a"
+            }
+          ]
+        }
+      ],
+      "expectedUnknowns": [],
+      "expectedConflicts": []
+    },
+    {
+      "id": "supported-explicit-inclusion-clean",
+      "description": "Independent clean change with complete explicit inclusion of billing and ledger namespaces.",
+      "category": "clean-change",
+      "input": {
+        "requiredNamespaces": [
+          { "clusterId": "cluster-a", "revision": "rev-2", "namespace": "billing" },
+          { "clusterId": "cluster-a", "revision": "rev-2", "namespace": "ledger" }
+        ],
+        "schedules": [
+          {
+            "clusterId": "cluster-a",
+            "revision": "rev-2",
+            "namespace": "velero",
+            "name": "nightly-core",
+            "selectionMode": "include",
+            "extractionComplete": true,
+            "includedNamespaces": ["billing", "ledger"],
+            "excludedNamespaces": []
+          }
+        ]
+      },
+      "expectedExclusions": [],
+      "expectedSelections": [
+        {
+          "clusterId": "cluster-a",
+          "revision": "rev-2",
+          "namespace": "billing",
+          "selectedSchedules": [
+            {
+              "clusterId": "cluster-a",
+              "revision": "rev-2",
+              "namespace": "velero",
+              "name": "nightly-core"
+            }
+          ]
+        },
+        {
+          "clusterId": "cluster-a",
+          "revision": "rev-2",
+          "namespace": "ledger",
+          "selectedSchedules": [
+            {
+              "clusterId": "cluster-a",
+              "revision": "rev-2",
+              "namespace": "velero",
+              "name": "nightly-core"
+            }
+          ]
+        }
+      ],
+      "expectedUnknowns": [],
+      "expectedConflicts": []
+    },
+    {
+      "id": "unrelated-namespace-excluded-clean",
+      "description": "Independent clean change where an unrelated scratch namespace is excluded while required analytics is selected.",
+      "category": "clean-change",
+      "input": {
+        "requiredNamespaces": [
+          { "clusterId": "cluster-c", "revision": "rev-1", "namespace": "analytics" }
+        ],
+        "schedules": [
+          {
+            "clusterId": "cluster-c",
+            "revision": "rev-1",
+            "namespace": "velero",
+            "name": "nightly-c",
+            "selectionMode": "include",
+            "extractionComplete": true,
+            "includedNamespaces": ["analytics"],
+            "excludedNamespaces": ["scratch"]
+          }
+        ]
+      },
+      "expectedExclusions": [],
+      "expectedSelections": [
+        {
+          "clusterId": "cluster-c",
+          "revision": "rev-1",
+          "namespace": "analytics",
+          "selectedSchedules": [
+            {
+              "clusterId": "cluster-c",
+              "revision": "rev-1",
+              "namespace": "velero",
+              "name": "nightly-c"
+            }
+          ]
+        }
+      ],
+      "expectedUnknowns": [],
+      "expectedConflicts": []
+    },
+    {
+      "id": "contradictory-schedule-declarations",
+      "description": "Contradictory declarations for the same schedule identity remain unknown and report conflicts.",
+      "category": "unscored-unknown",
+      "input": {
+        "requiredNamespaces": [
+          { "clusterId": "cluster-a", "revision": "rev-2", "namespace": "payments" }
+        ],
+        "schedules": [
+          {
+            "clusterId": "cluster-a",
+            "revision": "rev-2",
+            "namespace": "velero",
+            "name": "daily-a",
+            "selectionMode": "include",
+            "extractionComplete": true,
+            "includedNamespaces": ["payments"],
+            "excludedNamespaces": []
+          },
+          {
+            "clusterId": "cluster-a",
+            "revision": "rev-2",
+            "namespace": "velero",
+            "name": "daily-a",
+            "selectionMode": "include",
+            "extractionComplete": true,
+            "includedNamespaces": [],
+            "excludedNamespaces": ["payments"]
+          }
+        ]
+      },
+      "expectedExclusions": [],
+      "expectedSelections": [],
+      "expectedUnknowns": [
+        {
+          "clusterId": "cluster-a",
+          "revision": "rev-2",
+          "namespace": "payments",
+          "unknownSchedules": [
+            {
+              "clusterId": "cluster-a",
+              "revision": "rev-2",
+              "namespace": "velero",
+              "name": "daily-a"
+            }
+          ]
+        }
+      ],
+      "expectedConflicts": [
+        {
+          "clusterId": "cluster-a",
+          "revision": "rev-2",
+          "namespace": "velero",
+          "name": "daily-a",
+          "reasons": ["excluded-namespaces-mismatch", "included-namespaces-mismatch"]
+        }
+      ]
+    },
+    {
+      "id": "incomplete-extraction-remains-unknown",
+      "description": "Incomplete schedule extraction remains unknown even when payments appears in excludedNamespaces.",
+      "category": "unscored-unknown",
+      "input": {
+        "requiredNamespaces": [
+          { "clusterId": "cluster-a", "revision": "rev-2", "namespace": "payments" }
+        ],
+        "schedules": [
+          {
+            "clusterId": "cluster-a",
+            "revision": "rev-2",
+            "namespace": "velero",
+            "name": "partial-daily",
+            "selectionMode": "include",
+            "extractionComplete": false,
+            "includedNamespaces": [],
+            "excludedNamespaces": ["payments"]
+          }
+        ]
+      },
+      "expectedExclusions": [],
+      "expectedSelections": [],
+      "expectedUnknowns": [
+        {
+          "clusterId": "cluster-a",
+          "revision": "rev-2",
+          "namespace": "payments",
+          "unknownSchedules": [
+            {
+              "clusterId": "cluster-a",
+              "revision": "rev-2",
+              "namespace": "velero",
+              "name": "partial-daily"
+            }
+          ]
+        }
+      ],
+      "expectedConflicts": []
+    },
+    {
+      "id": "definite-exclusion-exclude-mode-secondary-cluster",
+      "description": "Exclude-mode schedule explicitly excludes audit while unlisted sessions remains unknown.",
+      "category": "definite-exclusion",
+      "input": {
+        "requiredNamespaces": [
+          { "clusterId": "cluster-b", "revision": "rev-2", "namespace": "audit" },
+          { "clusterId": "cluster-b", "revision": "rev-2", "namespace": "sessions" }
+        ],
+        "schedules": [
+          {
+            "clusterId": "cluster-b",
+            "revision": "rev-2",
+            "namespace": "velero",
+            "name": "exclude-policy",
+            "selectionMode": "exclude",
+            "extractionComplete": true,
+            "includedNamespaces": [],
+            "excludedNamespaces": ["audit"]
+          }
+        ]
+      },
+      "expectedExclusions": [
+        {
+          "clusterId": "cluster-b",
+          "revision": "rev-2",
+          "namespace": "audit",
+          "excludedSchedules": [
+            {
+              "clusterId": "cluster-b",
+              "revision": "rev-2",
+              "namespace": "velero",
+              "name": "exclude-policy"
+            }
+          ]
+        }
+      ],
+      "expectedSelections": [],
+      "expectedUnknowns": [
+        {
+          "clusterId": "cluster-b",
+          "revision": "rev-2",
+          "namespace": "sessions",
+          "unknownSchedules": [
+            {
+              "clusterId": "cluster-b",
+              "revision": "rev-2",
+              "namespace": "velero",
+              "name": "exclude-policy"
+            }
+          ]
+        }
+      ],
+      "expectedConflicts": []
+    }
+  ]
+}
