@@ -1,0 +1,1626 @@
+{
+  "version": 1,
+  "description": "Synthetic offline revision pairs for scoring SignalWatch compareLogConsumerTupleOrder by consumer and projected field position.",
+  "cases": [
+    {
+      "id": "worker-reordered",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "base",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "tenant",
+                        "field": "account_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 10, "column": 3 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+                      },
+                      {
+                        "id": "region",
+                        "field": "edge_region",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 12, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 13, "column": 3 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "tenant",
+                        "field": "org",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 20, "column": 5 }
+                      },
+                      {
+                        "id": "trace",
+                        "field": "trace_ref",
+                        "required": false,
+                        "location": { "path": "src/worker.ts", "line": 21, "column": 5 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 22, "column": 5 }
+                      },
+                      {
+                        "id": "region",
+                        "field": "zone",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 23, "column": 5 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 24, "column": 5 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "ledger",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "tenant",
+                        "field": "tenant_key",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 30, "column": 7 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "entry_ref",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 31, "column": 7 }
+                      },
+                      {
+                        "id": "region",
+                        "field": "site",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 32, "column": 7 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "sequence",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 33, "column": 7 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "head",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "tenant",
+                        "field": "account_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 10, "column": 3 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+                      },
+                      {
+                        "id": "region",
+                        "field": "edge_region",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 12, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 13, "column": 3 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "tenant",
+                        "field": "org",
+                        "required": true,
+                        "location": { "path": "src/worker/payment.ts", "line": 50, "column": 9 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker/payment.ts", "line": 51, "column": 9 }
+                      },
+                      {
+                        "id": "trace",
+                        "field": "trace_ref",
+                        "required": false,
+                        "location": { "path": "src/worker/payment.ts", "line": 52, "column": 9 }
+                      },
+                      {
+                        "id": "region",
+                        "field": "zone",
+                        "required": true,
+                        "location": { "path": "src/worker/payment.ts", "line": 53, "column": 9 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker/payment.ts", "line": 54, "column": 9 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "ledger",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "tenant",
+                        "field": "tenant_key",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 30, "column": 7 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "entry_ref",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 31, "column": 7 }
+                      },
+                      {
+                        "id": "region",
+                        "field": "site",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 32, "column": 7 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "sequence",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 33, "column": 7 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "latency",
+            "schemaVersion": "latency-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "gateway",
+            "rightProducer": "worker",
+            "componentIds": ["tenant", "request", "attempt"]
+          },
+          {
+            "id": "routing",
+            "schemaVersion": "routing-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "gateway",
+            "rightProducer": "worker",
+            "componentIds": ["tenant", "request"]
+          },
+          {
+            "id": "settlement",
+            "schemaVersion": "settlement-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "ledger",
+            "rightProducer": "gateway",
+            "componentIds": ["request", "attempt"]
+          },
+          {
+            "id": "detail",
+            "schemaVersion": "detail-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "gateway",
+            "rightProducer": "worker",
+            "componentIds": ["tenant", "request", "region", "attempt"]
+          },
+          {
+            "id": "audit",
+            "schemaVersion": "audit-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "worker",
+            "rightProducer": "ledger",
+            "componentIds": ["request", "region", "attempt"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "field-order-changed",
+          "consumerId": "audit",
+          "schemaVersion": "audit-3",
+          "event": "payment",
+          "eventVersion": "v2",
+          "leftProducer": "worker",
+          "rightProducer": "ledger",
+          "positions": [
+            {
+              "position": 1,
+              "leftComponentId": "attempt",
+              "rightComponentId": "request",
+              "left": {
+                "field": "run_no",
+                "location": { "path": "src/worker/payment.ts", "line": 51, "column": 9 }
+              },
+              "right": {
+                "field": "entry_ref",
+                "location": { "path": "src/ledger.ts", "line": 31, "column": 7 }
+              }
+            },
+            {
+              "position": 3,
+              "leftComponentId": "request",
+              "rightComponentId": "attempt",
+              "left": {
+                "field": "job_id",
+                "location": { "path": "src/worker/payment.ts", "line": 54, "column": 9 }
+              },
+              "right": {
+                "field": "sequence",
+                "location": { "path": "src/ledger.ts", "line": 33, "column": 7 }
+              }
+            }
+          ]
+        },
+        {
+          "code": "field-order-changed",
+          "consumerId": "detail",
+          "schemaVersion": "detail-3",
+          "event": "payment",
+          "eventVersion": "v2",
+          "leftProducer": "gateway",
+          "rightProducer": "worker",
+          "positions": [
+            {
+              "position": 2,
+              "leftComponentId": "request",
+              "rightComponentId": "attempt",
+              "left": {
+                "field": "request_id",
+                "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+              },
+              "right": {
+                "field": "run_no",
+                "location": { "path": "src/worker/payment.ts", "line": 51, "column": 9 }
+              }
+            },
+            {
+              "position": 4,
+              "leftComponentId": "attempt",
+              "rightComponentId": "request",
+              "left": {
+                "field": "try_no",
+                "location": { "path": "src/gateway.ts", "line": 13, "column": 3 }
+              },
+              "right": {
+                "field": "job_id",
+                "location": { "path": "src/worker/payment.ts", "line": 54, "column": 9 }
+              }
+            }
+          ]
+        },
+        {
+          "code": "field-order-changed",
+          "consumerId": "latency",
+          "schemaVersion": "latency-3",
+          "event": "payment",
+          "eventVersion": "v2",
+          "leftProducer": "gateway",
+          "rightProducer": "worker",
+          "positions": [
+            {
+              "position": 2,
+              "leftComponentId": "request",
+              "rightComponentId": "attempt",
+              "left": {
+                "field": "request_id",
+                "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+              },
+              "right": {
+                "field": "run_no",
+                "location": { "path": "src/worker/payment.ts", "line": 51, "column": 9 }
+              }
+            },
+            {
+              "position": 3,
+              "leftComponentId": "attempt",
+              "rightComponentId": "request",
+              "left": {
+                "field": "try_no",
+                "location": { "path": "src/gateway.ts", "line": 13, "column": 3 }
+              },
+              "right": {
+                "field": "job_id",
+                "location": { "path": "src/worker/payment.ts", "line": 54, "column": 9 }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gateway-and-worker-reordered",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "base",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "tenant",
+                        "field": "account_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 10, "column": 3 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+                      },
+                      {
+                        "id": "region",
+                        "field": "edge_region",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 12, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 13, "column": 3 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "tenant",
+                        "field": "org",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 20, "column": 5 }
+                      },
+                      {
+                        "id": "trace",
+                        "field": "trace_ref",
+                        "required": false,
+                        "location": { "path": "src/worker.ts", "line": 21, "column": 5 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 22, "column": 5 }
+                      },
+                      {
+                        "id": "region",
+                        "field": "zone",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 23, "column": 5 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 24, "column": 5 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "ledger",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "tenant",
+                        "field": "tenant_key",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 30, "column": 7 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "entry_ref",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 31, "column": 7 }
+                      },
+                      {
+                        "id": "region",
+                        "field": "site",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 32, "column": 7 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "sequence",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 33, "column": 7 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "head",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "tenant",
+                        "field": "account_id",
+                        "required": true,
+                        "location": { "path": "src/gateway/payment.ts", "line": 70, "column": 11 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway/payment.ts", "line": 71, "column": 11 }
+                      },
+                      {
+                        "id": "region",
+                        "field": "edge_region",
+                        "required": true,
+                        "location": { "path": "src/gateway/payment.ts", "line": 72, "column": 11 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway/payment.ts", "line": 73, "column": 11 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "tenant",
+                        "field": "org",
+                        "required": true,
+                        "location": { "path": "src/worker/payment.ts", "line": 50, "column": 9 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker/payment.ts", "line": 51, "column": 9 }
+                      },
+                      {
+                        "id": "trace",
+                        "field": "trace_ref",
+                        "required": false,
+                        "location": { "path": "src/worker/payment.ts", "line": 52, "column": 9 }
+                      },
+                      {
+                        "id": "region",
+                        "field": "zone",
+                        "required": true,
+                        "location": { "path": "src/worker/payment.ts", "line": 53, "column": 9 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker/payment.ts", "line": 54, "column": 9 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "ledger",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "tenant",
+                        "field": "tenant_key",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 30, "column": 7 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "entry_ref",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 31, "column": 7 }
+                      },
+                      {
+                        "id": "region",
+                        "field": "site",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 32, "column": 7 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "sequence",
+                        "required": true,
+                        "location": { "path": "src/ledger.ts", "line": 33, "column": 7 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "latency",
+            "schemaVersion": "latency-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "gateway",
+            "rightProducer": "worker",
+            "componentIds": ["tenant", "request", "attempt"]
+          },
+          {
+            "id": "routing",
+            "schemaVersion": "routing-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "gateway",
+            "rightProducer": "worker",
+            "componentIds": ["tenant", "request"]
+          },
+          {
+            "id": "settlement",
+            "schemaVersion": "settlement-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "ledger",
+            "rightProducer": "gateway",
+            "componentIds": ["request", "attempt"]
+          },
+          {
+            "id": "detail",
+            "schemaVersion": "detail-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "gateway",
+            "rightProducer": "worker",
+            "componentIds": ["tenant", "request", "region", "attempt"]
+          },
+          {
+            "id": "audit",
+            "schemaVersion": "audit-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "worker",
+            "rightProducer": "ledger",
+            "componentIds": ["request", "region", "attempt"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "field-order-changed",
+          "consumerId": "audit",
+          "schemaVersion": "audit-3",
+          "event": "payment",
+          "eventVersion": "v2",
+          "leftProducer": "worker",
+          "rightProducer": "ledger",
+          "positions": [
+            {
+              "position": 1,
+              "leftComponentId": "attempt",
+              "rightComponentId": "request",
+              "left": {
+                "field": "run_no",
+                "location": { "path": "src/worker/payment.ts", "line": 51, "column": 9 }
+              },
+              "right": {
+                "field": "entry_ref",
+                "location": { "path": "src/ledger.ts", "line": 31, "column": 7 }
+              }
+            },
+            {
+              "position": 3,
+              "leftComponentId": "request",
+              "rightComponentId": "attempt",
+              "left": {
+                "field": "job_id",
+                "location": { "path": "src/worker/payment.ts", "line": 54, "column": 9 }
+              },
+              "right": {
+                "field": "sequence",
+                "location": { "path": "src/ledger.ts", "line": 33, "column": 7 }
+              }
+            }
+          ]
+        },
+        {
+          "code": "field-order-changed",
+          "consumerId": "settlement",
+          "schemaVersion": "settlement-3",
+          "event": "payment",
+          "eventVersion": "v2",
+          "leftProducer": "ledger",
+          "rightProducer": "gateway",
+          "positions": [
+            {
+              "position": 1,
+              "leftComponentId": "request",
+              "rightComponentId": "attempt",
+              "left": {
+                "field": "entry_ref",
+                "location": { "path": "src/ledger.ts", "line": 31, "column": 7 }
+              },
+              "right": {
+                "field": "try_no",
+                "location": { "path": "src/gateway/payment.ts", "line": 71, "column": 11 }
+              }
+            },
+            {
+              "position": 2,
+              "leftComponentId": "attempt",
+              "rightComponentId": "request",
+              "left": {
+                "field": "sequence",
+                "location": { "path": "src/ledger.ts", "line": 33, "column": 7 }
+              },
+              "right": {
+                "field": "request_id",
+                "location": { "path": "src/gateway/payment.ts", "line": 73, "column": 11 }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "matching-reorder",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "base",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 10, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 20, "column": 5 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 21, "column": 5 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "head",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 40, "column": 3 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 41, "column": 3 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 50, "column": 5 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 51, "column": 5 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "retry",
+            "schemaVersion": "retry-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "gateway",
+            "rightProducer": "worker",
+            "componentIds": ["request", "attempt"]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "unrelated-optional-field-moved",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "base",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 10, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "trace",
+                        "field": "trace_ref",
+                        "required": false,
+                        "location": { "path": "src/worker.ts", "line": 20, "column": 5 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 21, "column": 5 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 22, "column": 5 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "head",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 10, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 20, "column": 5 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 21, "column": 5 }
+                      },
+                      {
+                        "id": "trace",
+                        "field": "trace_ref",
+                        "required": false,
+                        "location": { "path": "src/worker.ts", "line": 22, "column": 5 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "retry",
+            "schemaVersion": "retry-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "gateway",
+            "rightProducer": "worker",
+            "componentIds": ["request", "attempt"]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "preexisting-mismatch",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "base",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 10, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 50, "column": 5 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 51, "column": 5 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "head",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 10, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 50, "column": 5 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 51, "column": 5 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "retry",
+            "schemaVersion": "retry-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "gateway",
+            "rightProducer": "worker",
+            "componentIds": ["request", "attempt"]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "other-event-version-reordered",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "base",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v1",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 60, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 61, "column": 3 }
+                      }
+                    ]
+                  },
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 10, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v1",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 70, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 71, "column": 3 }
+                      }
+                    ]
+                  },
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 20, "column": 5 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 21, "column": 5 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "head",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v1",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 60, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 61, "column": 3 }
+                      }
+                    ]
+                  },
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 10, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v1",
+                    "components": [
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 70, "column": 3 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 71, "column": 3 }
+                      }
+                    ]
+                  },
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 20, "column": 5 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 21, "column": 5 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "retry",
+            "schemaVersion": "retry-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "gateway",
+            "rightProducer": "worker",
+            "componentIds": ["request", "attempt"]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "incomplete-head",
+      "category": "inconclusive",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "base",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 10, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 20, "column": 5 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 21, "column": 5 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": false,
+          "contract": {
+            "version": "head",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 10, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 50, "column": 5 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 51, "column": 5 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "retry",
+            "schemaVersion": "retry-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "gateway",
+            "rightProducer": "worker",
+            "componentIds": ["request", "attempt"]
+          }
+        ]
+      },
+      "expected": [{ "code": "inconclusive" }]
+    },
+    {
+      "id": "duplicate-consumer-rejected",
+      "category": "rejected",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "base",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 10, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 20, "column": 5 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 21, "column": 5 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "head",
+            "producers": [
+              {
+                "id": "gateway",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "request",
+                        "field": "request_id",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 10, "column": 3 }
+                      },
+                      {
+                        "id": "attempt",
+                        "field": "try_no",
+                        "required": true,
+                        "location": { "path": "src/gateway.ts", "line": 11, "column": 3 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "worker",
+                "events": [
+                  {
+                    "name": "payment",
+                    "version": "v2",
+                    "components": [
+                      {
+                        "id": "attempt",
+                        "field": "run_no",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 50, "column": 5 }
+                      },
+                      {
+                        "id": "request",
+                        "field": "job_id",
+                        "required": true,
+                        "location": { "path": "src/worker.ts", "line": 51, "column": 5 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "retry",
+            "schemaVersion": "retry-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "gateway",
+            "rightProducer": "worker",
+            "componentIds": ["request", "attempt"]
+          },
+          {
+            "id": "retry",
+            "schemaVersion": "retry-3",
+            "event": "payment",
+            "eventVersion": "v2",
+            "leftProducer": "gateway",
+            "rightProducer": "worker",
+            "componentIds": ["request", "attempt"]
+          }
+        ]
+      },
+      "expectedError": "invalid input"
+    }
+  ]
+}
