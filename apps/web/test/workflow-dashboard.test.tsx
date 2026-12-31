@@ -1158,6 +1158,63 @@ describe('workflow dashboard lifecycle', () => {
     oldEditor.props.onInvalid('unavailable');
     expect(find(render(), (node) => node.type === WorkflowEditor)).toBeTruthy();
   });
+  it.each(['hidden', 'expired', 'draft replaced'])(
+    'drops model diagnostics when interrupted during confirmation (%s)',
+    async (state) => {
+      const { fetcher, doc } = setup();
+      const dashboard = new Driver();
+      const render = () => dashboard.render(TenantDashboard, { tenantId: tenant });
+      render();
+      await flush();
+      const source = JSON.stringify({
+        nodes: [
+          {
+            id: 'review',
+            type: 'model_turn',
+            config: { provider: 'p', model: 'm', modelRevision: 'r' },
+          },
+        ],
+      });
+      find(render(), (node) => node.type === WorkflowEditor).props.onSourceChange(source);
+      let props = find(render(), (node) => node.type === WorkflowEditor).props;
+      const editor = new Driver();
+      const confirmation = deferredResponse();
+      fetcher
+        .mockResolvedValueOnce(response(session))
+        .mockResolvedValueOnce(
+          response({
+            graphValid: true,
+            valid: false,
+            complete: false,
+            errors: [
+              {
+                code: 'model_turn_unavailable',
+                path: ['nodes', '0', 'config'],
+                message: 'Unavailable',
+              },
+            ],
+          }),
+        )
+        .mockReturnValueOnce(confirmation.promise);
+      find(editor.render(WorkflowEditor, props), (node) => node.type === 'button').props.onClick();
+      await flush();
+      expect(fetcher.mock.calls.at(-1)![0]).toBe(`/tenants/${tenant}/auth/session`);
+      if (state === 'hidden') doc.visibilityState = 'hidden';
+      else if (state === 'expired') props.identity.snapshot.deadline = 0;
+      else {
+        props.onSourceChange('{}');
+        props = find(render(), (node) => node.type === WorkflowEditor).props;
+        editor.render(WorkflowEditor, props);
+      }
+      confirmation.resolve(response(session));
+      await flush();
+      const tree = editor.render(WorkflowEditor, props);
+      expect(find(tree, (node) => node.props?.children === 'Policy linter')).toBeUndefined();
+      expect(
+        find(tree, (node) => node.props?.['aria-label'] === 'Model selections'),
+      ).toBeUndefined();
+    },
+  );
   it('keeps the dashboard open when only workflow validation is denied', async () => {
     const { fetcher } = setup();
     const dashboard = new Driver();
