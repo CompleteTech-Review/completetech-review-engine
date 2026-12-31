@@ -1,0 +1,421 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "query-fragment-link-corpus-v1",
+  "agentId": "docsmith",
+  "checkerVersion": "1.0.0",
+  "scope": "Fictional offline paired inventories for query-bearing internal documentation links with fragments. Covers path resolution, decoded fragment handling, stable occurrence identity, head locations, unknown anchor metadata, corrected links, and ignored external URLs. No network checks or extraction claims.",
+  "cases": [
+    {
+      "id": "lost-nested-page-query-fragment",
+      "description": "A query-bearing link to a nested page loses its target page.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": []
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "nested-loss",
+            "sourcePath": "docs/index.md",
+            "line": 21,
+            "destination": "../guide/advanced/page.md?view=full#details"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "lost-nested-page-query-fragment",
+          "status": "new",
+          "code": "missing-file",
+          "occurrenceId": "nested-loss",
+          "sourcePath": "docs/index.md",
+          "line": 21
+        }
+      ]
+    },
+    {
+      "id": "removed-same-page-anchor-query",
+      "description": "A same-page anchor is removed while its query remains.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/index.md",
+            "anchors": ["overview", "setup"]
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "same-page-anchor",
+            "sourcePath": "docs/index.md",
+            "line": 4,
+            "destination": "?view=compact#setup"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/index.md",
+            "anchors": ["overview"]
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "same-page-anchor",
+            "sourcePath": "docs/index.md",
+            "line": 14,
+            "destination": "?view=compact#setup"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "removed-same-page-anchor-query",
+          "status": "new",
+          "code": "missing-anchor",
+          "occurrenceId": "same-page-anchor",
+          "sourcePath": "docs/index.md",
+          "line": 14
+        }
+      ]
+    },
+    {
+      "id": "percent-encoded-anchor",
+      "description": "A percent-encoded fragment resolves to the exact decoded anchor.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/guide.md",
+            "anchors": ["first steps"]
+          },
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "encoded-space",
+            "sourcePath": "docs/index.md",
+            "line": 5,
+            "destination": "guide.md?lang=en#first%20steps"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/guide.md",
+            "anchors": ["first steps"]
+          },
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "encoded-space",
+            "sourcePath": "docs/index.md",
+            "line": 15,
+            "destination": "guide.md?lang=fr#first%20steps"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "literal-plus-anchor",
+      "description": "A literal plus in a fragment remains a plus and is checked literally.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/guide.md",
+            "anchors": ["c++"]
+          },
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "literal-plus",
+            "sourcePath": "docs/index.md",
+            "line": 6,
+            "destination": "guide.md?mode=raw#c++"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/guide.md",
+            "anchors": ["c++"]
+          },
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "literal-plus",
+            "sourcePath": "docs/index.md",
+            "line": 16,
+            "destination": "guide.md?mode=changed#c++"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "encoded-question-mark-anchor",
+      "description": "An encoded question mark in a fragment is decoded as anchor content.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/guide.md",
+            "anchors": ["why?now"]
+          },
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "encoded-question",
+            "sourcePath": "docs/index.md",
+            "line": 7,
+            "destination": "guide.md?mode=before#why%3Fnow"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/guide.md",
+            "anchors": []
+          },
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "encoded-question",
+            "sourcePath": "docs/index.md",
+            "line": 17,
+            "destination": "guide.md?mode=after#why%3Fnow"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "encoded-question-mark-anchor",
+          "status": "new",
+          "code": "missing-anchor",
+          "occurrenceId": "encoded-question",
+          "sourcePath": "docs/index.md",
+          "line": 17
+        }
+      ]
+    },
+    {
+      "id": "unknown-anchor-inventory-query",
+      "description": "The target page exists but its anchor inventory is unavailable.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/guide.md"
+          },
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "unknown-anchor",
+            "sourcePath": "docs/index.md",
+            "line": 8,
+            "destination": "guide.md?view=old#intro"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/guide.md"
+          },
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "unknown-anchor",
+            "sourcePath": "docs/index.md",
+            "line": 18,
+            "destination": "guide.md?view=new#intro"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "unknown-anchor-inventory-query",
+          "status": "inconclusive",
+          "code": "unknown-anchors",
+          "occurrenceId": "unknown-anchor",
+          "sourcePath": "docs/index.md",
+          "line": 18
+        }
+      ]
+    },
+    {
+      "id": "moved-pre-existing-query-failure",
+      "description": "A pre-existing missing nested destination moves path and line; identity survives input permutation.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          },
+          {
+            "path": "docs/appendix.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "legacy-query-target",
+            "sourcePath": "docs/index.md",
+            "line": 9,
+            "destination": "appendix/removed.md?view=old#part"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/appendix.md",
+            "anchors": []
+          },
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "other-clean",
+            "sourcePath": "docs/appendix.md",
+            "line": 3,
+            "destination": "index.md?x=1"
+          },
+          {
+            "occurrenceId": "legacy-query-target",
+            "sourcePath": "docs/appendix.md",
+            "line": 27,
+            "destination": "appendix/removed.md?view=new#part"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "moved-pre-existing-query-failure",
+          "status": "pre-existing",
+          "code": "missing-file",
+          "occurrenceId": "legacy-query-target",
+          "sourcePath": "docs/appendix.md",
+          "line": 27
+        }
+      ]
+    },
+    {
+      "id": "corrected-query-destination",
+      "description": "A previously missing page is restored and its query-bearing link resolves.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "corrected-query",
+            "sourcePath": "docs/index.md",
+            "line": 10,
+            "destination": "guide/current.md?view=old#start"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          },
+          {
+            "path": "docs/guide/current.md",
+            "anchors": ["start"]
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "corrected-query",
+            "sourcePath": "docs/index.md",
+            "line": 11,
+            "destination": "guide/current.md?view=new#start"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "ignored-external-query-url",
+      "description": "An external URL with query and fragment is ignored.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": []
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/index.md",
+            "anchors": []
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "external-link",
+            "sourcePath": "docs/index.md",
+            "line": 12,
+            "destination": "https://example.invalid/page?token=not-diagnostic#section"
+          }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
