@@ -232,17 +232,18 @@ export function createAggregateCheckLifecycle(
   writer: CheckRunWriter,
   options: AggregateCheckOptions,
 ): AggregateCheckLifecycle {
-  if (typeof options.headSha !== 'string' || !SHA.test(options.headSha)) {
+  const headSha = options.headSha;
+  if (typeof headSha !== 'string' || !SHA.test(headSha)) {
     throw new CheckRunLifecycleError('configuration', 'head SHA must be a full lowercase SHA');
   }
   const runId = options.runId;
   const detailsUrl = dashboardRunUrl(options.dashboardOrigin, runId);
-  const headSha = options.headSha;
   const externalId = `run:${runId}`;
+  const queuedEstimate = options.queuedEstimate;
   const queuedOutput =
-    options.queuedEstimate === undefined
+    queuedEstimate === undefined
       ? undefined
-      : validateQueuedEstimate(options.queuedEstimate, runId, headSha);
+      : validateQueuedEstimate(queuedEstimate, runId, headSha);
   const now = options.now ?? (() => new Date());
   function timestamp(): string {
     let value: string;
@@ -258,29 +259,40 @@ export function createAggregateCheckLifecycle(
   }
   let status: CheckRunStatus | 'unstarted' | 'create_uncertain' | 'update_uncertain' = 'unstarted';
   let checkRunId: number | undefined;
-  if (options.existing) {
-    if (!Number.isSafeInteger(options.existing.id) || options.existing.id <= 0) {
+  const existing = options.existing;
+  if (existing) {
+    const existingId = existing.id;
+    if (!Number.isSafeInteger(existingId) || existingId <= 0) {
       throw new CheckRunLifecycleError('configuration', 'existing check run id is invalid');
     }
-    if (
-      typeof options.existing.status !== 'string' ||
-      !Object.hasOwn(ORDER, options.existing.status)
-    ) {
+    const existingStatus = existing.status;
+    if (typeof existingStatus !== 'string' || !Object.hasOwn(ORDER, existingStatus)) {
       throw new CheckRunLifecycleError('configuration', 'existing check run status is invalid');
     }
-    checkRunId = options.existing.id;
-    status = options.existing.status;
+    checkRunId = existingId;
+    status = existingStatus;
   }
   let busy = false;
 
   function verify(
-    record: CheckRunRecord,
+    response: CheckRunRecord,
     expected: CheckRunStatus,
     id: number | undefined,
     conclusion: CheckConclusion | null,
   ): CheckRunRecord {
+    if (!response || typeof response !== 'object') {
+      throw new CheckRunLifecycleError('response', `check run response does not match ${expected}`);
+    }
+    const record: CheckRunRecord = {
+      id: response.id,
+      name: response.name,
+      headSha: response.headSha,
+      externalId: response.externalId,
+      status: response.status,
+      conclusion: response.conclusion,
+      detailsUrl: response.detailsUrl,
+    };
     if (
-      !record ||
       !Number.isSafeInteger(record.id) ||
       record.id <= 0 ||
       (id !== undefined && record.id !== id) ||
@@ -293,7 +305,7 @@ export function createAggregateCheckLifecycle(
     ) {
       throw new CheckRunLifecycleError('response', `check run response does not match ${expected}`);
     }
-    return record;
+    return Object.freeze(record);
   }
 
   async function step(
