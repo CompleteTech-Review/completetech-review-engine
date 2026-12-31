@@ -75,7 +75,7 @@ const groupIdentity = (corpusDigest: string, configuration: GroupedReceiptInput[
     configuration.modelVersion,
   ]);
 const pullRequestIdentity = (repository: string, pullRequestNumber: number) =>
-  JSON.stringify([repository, pullRequestNumber]);
+  JSON.stringify([repository.toLowerCase(), pullRequestNumber]);
 
 const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -216,8 +216,9 @@ export function reviewLatencyByPullRequest(
     ) {
       throw new Error('Invalid evaluation case pull-request mapping');
     }
-    mappingsByCase.set(cKey, mapping);
-    ensureBucket(run.groupKey, mapping.repository, mapping.pullRequestNumber);
+    const normalizedMapping = { ...mapping, repository: mapping.repository.toLowerCase() };
+    mappingsByCase.set(cKey, normalizedMapping);
+    ensureBucket(run.groupKey, normalizedMapping.repository, normalizedMapping.pullRequestNumber);
   }
 
   const earliestPubByBinding = new Map<string, VerifiedReviewPublication>();
