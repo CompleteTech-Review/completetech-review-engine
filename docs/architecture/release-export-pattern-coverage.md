@@ -1,0 +1,7 @@
+# Offline release export pattern coverage
+
+`compareReleaseExportPatternCoverage` compares caller-provided public subpath examples against explicit base and head export mappings and each snapshot's packed-file inventory. It supports exact subpaths and mappings with one `*`; the captured text may contain nested path segments. A single condition is evaluated per mapping. Exact mappings have priority over wildcard mappings, including an exact `null` exclusion. A more specific matching wildcard wins by pattern length. Equal-ranked matching patterns are unsupported and make the result inconclusive.
+
+A base mapping that resolves an example while head resolves it to no target is reported as `lost-exposure`. A head mapping that resolves to a path absent from the head inventory is reported as `missing-target`. Both observations can be reported independently. Candidate expansion is limited to 5,000 subpath/condition pairs; inputs and inventories are also bounded and validated.
+
+Examples must be supplied by the caller. The helper does not enumerate a package's possible public subpaths, load packages, invoke Node resolution, interpret condition ordering or fallback, authenticate inventories, infer a release version, or prove that an inventory is complete. Unsupported multi-star patterns are rejected; ambiguous matching patterns produce inconclusive evidence. Results are internal to `@ctr/evidence` and do not enter shared exports or release policy.
