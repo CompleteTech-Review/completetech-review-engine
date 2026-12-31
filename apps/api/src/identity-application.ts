@@ -29,6 +29,7 @@ export async function buildIdentityApplication(
       connectionString: identity.database.identityUrl,
       schema: identity.database.schema,
       includeRouting: identity.database.includeRouting === true,
+      includePullRequestNumber: identity.database.includePullRequestNumber === true,
       appNamespace: identity.github.namespace,
       githubAppId: identity.github.appId,
     });

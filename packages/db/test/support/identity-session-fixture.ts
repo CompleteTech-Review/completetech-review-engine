@@ -142,17 +142,22 @@ export async function startIdentitySessionFixture() {
         stores.push(store);
         return store;
       },
-      async seedReview(tenantId = tenantA, repositoryId = repositoryA, headSha = 'a'.repeat(40)) {
+      async seedReview(
+        tenantId = tenantA,
+        repositoryId = repositoryA,
+        headSha = 'a'.repeat(40),
+        pullRequestNumber = 1,
+      ) {
         const pullRequestId = randomUUID(),
           snapshotId = randomUUID(),
           runId = randomUUID();
         await cluster.admin.query(
-          `INSERT INTO "${schema}".pull_requests(id,tenant_id,repository_id,github_pr_number,title,author_login,base_ref,head_ref,state) VALUES($1,$2,$3,1,'Synthetic identity fixture','alice','main','fixture','open') ON CONFLICT(tenant_id,repository_id,github_pr_number) DO UPDATE SET title=EXCLUDED.title RETURNING id`,
-          [pullRequestId, tenantId, repositoryId],
+          `INSERT INTO "${schema}".pull_requests(id,tenant_id,repository_id,github_pr_number,title,author_login,base_ref,head_ref,state) VALUES($1,$2,$3,$4,'Synthetic identity fixture','alice','main','fixture','open') ON CONFLICT(tenant_id,repository_id,github_pr_number) DO UPDATE SET title=EXCLUDED.title RETURNING id`,
+          [pullRequestId, tenantId, repositoryId, pullRequestNumber],
         );
         const pr = await cluster.admin.query<{ id: string }>(
-          `SELECT id FROM "${schema}".pull_requests WHERE tenant_id=$1 AND repository_id=$2 AND github_pr_number=1`,
-          [tenantId, repositoryId],
+          `SELECT id FROM "${schema}".pull_requests WHERE tenant_id=$1 AND repository_id=$2 AND github_pr_number=$3`,
+          [tenantId, repositoryId, pullRequestNumber],
         );
         await cluster.admin.query(
           `INSERT INTO "${schema}".commit_snapshots(id,tenant_id,repository_id,pull_request_id,head_sha) VALUES($1,$2,$3,$4,$5)`,
@@ -162,7 +167,7 @@ export async function startIdentitySessionFixture() {
           `INSERT INTO "${schema}".review_runs(id,tenant_id,repository_id,pull_request_id,commit_snapshot_id,head_sha) VALUES($1,$2,$3,$4,$5,$6)`,
           [runId, tenantId, repositoryId, pr.rows[0]!.id, snapshotId, headSha],
         );
-        return { runId, snapshotId, headSha };
+        return { runId, snapshotId, headSha, pullRequestNumber };
       },
       async close() {
         await Promise.all(stores.map((store) => store.close()));

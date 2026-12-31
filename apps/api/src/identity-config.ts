@@ -19,6 +19,7 @@ export interface IdentityServerConfiguration {
     readonly securityAuditUrl: string;
     readonly schema: string;
     readonly includeRouting?: boolean;
+    readonly includePullRequestNumber?: boolean;
   };
 }
 
@@ -180,9 +181,13 @@ function parse(value: unknown): IdentityServerConfiguration {
   const database = record(root.database);
   const databaseFields = ['identityUrl', 'tenantAuditUrl', 'securityAuditUrl', 'schema'];
   if (
-    Object.keys(database).some((key) => ![...databaseFields, 'includeRouting'].includes(key)) ||
+    Object.keys(database).some(
+      (key) => ![...databaseFields, 'includeRouting', 'includePullRequestNumber'].includes(key),
+    ) ||
     databaseFields.some((key) => !Object.hasOwn(database, key)) ||
-    (Object.hasOwn(database, 'includeRouting') && typeof database.includeRouting !== 'boolean')
+    (Object.hasOwn(database, 'includeRouting') && typeof database.includeRouting !== 'boolean') ||
+    (Object.hasOwn(database, 'includePullRequestNumber') &&
+      typeof database.includePullRequestNumber !== 'boolean')
   )
     throw unavailable();
   const identity = postgres(database.identityUrl);
@@ -212,6 +217,9 @@ function parse(value: unknown): IdentityServerConfiguration {
       ...(database.includeRouting === undefined
         ? {}
         : { includeRouting: database.includeRouting as boolean }),
+      ...(database.includePullRequestNumber === undefined
+        ? {}
+        : { includePullRequestNumber: database.includePullRequestNumber as boolean }),
     }),
   });
 }

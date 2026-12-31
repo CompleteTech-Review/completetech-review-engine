@@ -25,6 +25,7 @@ export interface DashboardReview {
   readonly headSha: string;
   readonly status: string;
   readonly decision: string | null;
+  readonly pullRequestNumber?: number;
   readonly routing?: PassiveRoutingRecord | null;
 }
 

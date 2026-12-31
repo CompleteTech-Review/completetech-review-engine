@@ -968,6 +968,111 @@ describe.skipIf(!enabled)('identity store with real restricted PostgreSQL roles'
     }
   }, 30_000);
 
+  it('projects PR numbers by run identity with the exact opt-in grants', async () => {
+    const isolated = await startIdentitySessionFixture();
+    try {
+      const store = isolated.store();
+      const input = await makeSession(isolated.tenantA, store);
+      await store.createSession(input);
+      const scope = {
+        tenantId: input.tenantId,
+        sessionHash: input.sessionHash,
+        githubUserId: input.githubUserId,
+      };
+      const refresh = await store.beginPermissionRefresh!(scope);
+      await store.completePermissionRefresh!({
+        ...scope,
+        refreshId: refresh!.refreshId,
+        repositories: refresh!.repositories,
+      });
+      const first = await isolated.seedReview(
+        isolated.tenantA,
+        isolated.repositoryA,
+        'c'.repeat(40),
+        11,
+      );
+      const second = await isolated.seedReview(
+        isolated.tenantA,
+        isolated.repositoryA,
+        'c'.repeat(40),
+        12,
+      );
+      await isolated.admin.query(
+        `UPDATE "${isolated.schema}".review_runs SET created_at=statement_timestamp()-interval '1 minute' WHERE id=$1`,
+        [first.runId],
+      );
+      const request = {
+        ...scope,
+        repositoryId: isolated.repositoryA,
+        githubRepoId: '101',
+        fullName: 'tenant-a/repo-a',
+      };
+      const projected = isolated.store({ includePullRequestNumber: true });
+      await expect(projected.reviews(request)).rejects.toThrow('Identity session unavailable');
+      expect((await store.reviews(request)).reviews).toEqual([
+        { id: second.runId, headSha: second.headSha, status: 'admitted', decision: null },
+        { id: first.runId, headSha: first.headSha, status: 'admitted', decision: null },
+      ]);
+      const pullRequestColumns = 'id,tenant_id,repository_id,github_pr_number';
+      await isolated.admin.query(
+        `GRANT SELECT (${pullRequestColumns}) ON "${isolated.schema}".pull_requests TO identity_service`,
+      );
+      try {
+        await expect(store.reviews(request)).rejects.toThrow('Identity session unavailable');
+        expect(
+          (await projected.reviews(request)).reviews.map((review) => review.pullRequestNumber),
+        ).toEqual([12, 11]);
+        expect(await projected.reviews({ ...request, repositoryId: isolated.repositoryB })).toEqual(
+          {
+            allowed: false,
+            reviews: [],
+          },
+        );
+        const routingColumns = 'tenant_id,review_run_id,head_sha,snapshot_id,decision,floor_depth';
+        await isolated.admin.query(
+          `GRANT SELECT (${routingColumns}) ON "${isolated.schema}".review_run_routing TO identity_service`,
+        );
+        try {
+          const both = isolated.store({ includePullRequestNumber: true, includeRouting: true });
+          expect(
+            (await both.reviews(request)).reviews.map((review) => [
+              review.pullRequestNumber,
+              review.routing,
+            ]),
+          ).toEqual([
+            [12, null],
+            [11, null],
+          ]);
+          await isolated.admin.query(
+            `UPDATE "${isolated.schema}".identity_sessions SET permission_observed_at=statement_timestamp()-interval '5 minutes' WHERE id=$1`,
+            [input.id],
+          );
+          expect(await both.reviews(request)).toEqual({ allowed: false, reviews: [] });
+        } finally {
+          await isolated.admin.query(
+            `REVOKE SELECT (${routingColumns}) ON "${isolated.schema}".review_run_routing FROM identity_service`,
+          );
+        }
+        await isolated.admin.query(
+          `GRANT SELECT (title) ON "${isolated.schema}".pull_requests TO identity_service`,
+        );
+        try {
+          await expect(projected.reviews(request)).rejects.toThrow('Identity session unavailable');
+        } finally {
+          await isolated.admin.query(
+            `REVOKE SELECT (title) ON "${isolated.schema}".pull_requests FROM identity_service`,
+          );
+        }
+      } finally {
+        await isolated.admin.query(
+          `REVOKE SELECT (${pullRequestColumns}) ON "${isolated.schema}".pull_requests FROM identity_service`,
+        );
+      }
+    } finally {
+      await isolated.close();
+    }
+  }, 30_000);
+
   it('refuses extra read/write and column-only grants, including broad session UPDATE', async () => {
     const store = fixture.store();
     for (const privilege of [
