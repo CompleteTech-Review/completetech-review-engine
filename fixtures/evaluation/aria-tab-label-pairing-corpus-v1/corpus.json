@@ -1,0 +1,318 @@
+{
+  "version": 1,
+  "validatorVersion": "1.0.0",
+  "mapping": {
+    "version": "wcag-2026.1",
+    "inconsistentPairing": ["1.3.1"]
+  },
+  "cases": [
+    {
+      "document": {
+        "id": "swapped-and-mixed-siblings",
+        "complete": true,
+        "dynamicContent": false,
+        "nodes": [
+          {
+            "treeScope": "left",
+            "id": "overview",
+            "role": "tab",
+            "location": { "path": "src/tabs.tsx", "line": 4, "column": 5 },
+            "ariaControls": "summary"
+          },
+          {
+            "treeScope": "left",
+            "id": "history",
+            "role": "tab",
+            "location": { "path": "src/tabs.tsx", "line": 5, "column": 5 },
+            "ariaControls": "timeline"
+          },
+          {
+            "treeScope": "left",
+            "id": "summary",
+            "role": "tabpanel",
+            "location": { "path": "src/tabs.tsx", "line": 8, "column": 5 },
+            "ariaLabelledby": "history"
+          },
+          {
+            "treeScope": "left",
+            "id": "timeline",
+            "role": "tabpanel",
+            "location": { "path": "src/tabs.tsx", "line": 9, "column": 5 },
+            "ariaLabelledby": "overview"
+          },
+          {
+            "treeScope": "right",
+            "id": "overview",
+            "role": "tab",
+            "location": { "path": "src/tabs.tsx", "line": 4, "column": 60 },
+            "ariaControls": "summary"
+          },
+          {
+            "treeScope": "right",
+            "id": "history",
+            "role": "tab",
+            "location": { "path": "src/tabs.tsx", "line": 5, "column": 60 },
+            "ariaControls": "timeline"
+          },
+          {
+            "treeScope": "right",
+            "id": "summary",
+            "role": "tabpanel",
+            "location": { "path": "src/tabs.tsx", "line": 8, "column": 60 },
+            "ariaLabelledby": "heading overview"
+          },
+          {
+            "treeScope": "right",
+            "id": "timeline",
+            "role": "tabpanel",
+            "location": { "path": "src/tabs.tsx", "line": 9, "column": 60 },
+            "ariaLabelledby": "history heading"
+          },
+          {
+            "treeScope": "right",
+            "id": "heading",
+            "role": "heading",
+            "location": { "path": "src/tabs.tsx", "line": 3, "column": 60 }
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "swapped-and-mixed-siblings",
+          "treeScope": "left",
+          "controllingTab": "overview",
+          "panel": "summary",
+          "location": { "path": "src/tabs.tsx", "line": 4, "column": 5 },
+          "status": "inconsistent"
+        },
+        {
+          "document": "swapped-and-mixed-siblings",
+          "treeScope": "left",
+          "controllingTab": "history",
+          "panel": "timeline",
+          "location": { "path": "src/tabs.tsx", "line": 5, "column": 5 },
+          "status": "inconsistent"
+        },
+        {
+          "document": "swapped-and-mixed-siblings",
+          "treeScope": "right",
+          "controllingTab": "overview",
+          "panel": "summary",
+          "location": { "path": "src/tabs.tsx", "line": 4, "column": 60 },
+          "status": "consistent"
+        },
+        {
+          "document": "swapped-and-mixed-siblings",
+          "treeScope": "right",
+          "controllingTab": "history",
+          "panel": "timeline",
+          "location": { "path": "src/tabs.tsx", "line": 5, "column": 60 },
+          "status": "consistent"
+        }
+      ],
+      "expectedObservations": [
+        {
+          "document": "swapped-and-mixed-siblings",
+          "treeScope": "left",
+          "code": "inconsistent_tab_panel_pairing",
+          "controllingTab": "overview",
+          "panel": "summary",
+          "location": { "path": "src/tabs.tsx", "line": 4, "column": 5 },
+          "panelLocation": { "path": "src/tabs.tsx", "line": 8, "column": 5 },
+          "mappingVersion": "wcag-2026.1",
+          "wcag": ["1.3.1"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        },
+        {
+          "document": "swapped-and-mixed-siblings",
+          "treeScope": "left",
+          "code": "inconsistent_tab_panel_pairing",
+          "controllingTab": "history",
+          "panel": "timeline",
+          "location": { "path": "src/tabs.tsx", "line": 5, "column": 5 },
+          "panelLocation": { "path": "src/tabs.tsx", "line": 9, "column": 5 },
+          "mappingVersion": "wcag-2026.1",
+          "wcag": ["1.3.1"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "document": {
+        "id": "omitted-controls",
+        "complete": true,
+        "dynamicContent": false,
+        "nodes": [
+          {
+            "treeScope": "root",
+            "id": "overview",
+            "role": "tab",
+            "location": { "path": "src/tabs.tsx", "line": 12 }
+          },
+          {
+            "treeScope": "root",
+            "id": "summary",
+            "role": "tabpanel",
+            "location": { "path": "src/tabs.tsx", "line": 13 },
+            "ariaLabelledby": "overview"
+          }
+        ]
+      },
+      "expectedResults": [],
+      "expectedObservations": []
+    },
+    {
+      "document": {
+        "id": "omitted-labelledby",
+        "complete": true,
+        "dynamicContent": false,
+        "nodes": [
+          {
+            "treeScope": "root",
+            "id": "overview",
+            "role": "tab",
+            "location": { "path": "src/tabs.tsx", "line": 16 },
+            "ariaControls": "summary"
+          },
+          {
+            "treeScope": "root",
+            "id": "summary",
+            "role": "tabpanel",
+            "location": { "path": "src/tabs.tsx", "line": 17 }
+          }
+        ]
+      },
+      "expectedResults": [],
+      "expectedObservations": []
+    },
+    {
+      "document": {
+        "id": "ambiguous-panel",
+        "complete": true,
+        "dynamicContent": false,
+        "nodes": [
+          {
+            "treeScope": "root",
+            "id": "overview",
+            "role": "tab",
+            "location": { "path": "src/tabs.tsx", "line": 20 },
+            "ariaControls": "summary"
+          },
+          {
+            "treeScope": "root",
+            "id": "history",
+            "role": "tab",
+            "location": { "path": "src/tabs.tsx", "line": 21 }
+          },
+          {
+            "treeScope": "root",
+            "id": "summary",
+            "role": "tabpanel",
+            "location": { "path": "src/tabs.tsx", "line": 22 },
+            "ariaLabelledby": "history"
+          },
+          {
+            "treeScope": "root",
+            "id": "summary",
+            "role": "tabpanel",
+            "location": { "path": "src/tabs.tsx", "line": 23 },
+            "ariaLabelledby": "overview"
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "ambiguous-panel",
+          "treeScope": "root",
+          "controllingTab": "overview",
+          "panel": "summary",
+          "location": { "path": "src/tabs.tsx", "line": 20 },
+          "status": "unknown"
+        }
+      ],
+      "expectedObservations": []
+    },
+    {
+      "document": {
+        "id": "dynamic-document",
+        "complete": true,
+        "dynamicContent": true,
+        "nodes": [
+          {
+            "treeScope": "root",
+            "id": "overview",
+            "role": "tab",
+            "location": { "path": "src/tabs.tsx", "line": 26 },
+            "ariaControls": "summary"
+          },
+          {
+            "treeScope": "root",
+            "id": "history",
+            "role": "tab",
+            "location": { "path": "src/tabs.tsx", "line": 27 }
+          },
+          {
+            "treeScope": "root",
+            "id": "summary",
+            "role": "tabpanel",
+            "location": { "path": "src/tabs.tsx", "line": 28 },
+            "ariaLabelledby": "history"
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "dynamic-document",
+          "treeScope": "root",
+          "controllingTab": "overview",
+          "panel": "summary",
+          "location": { "path": "src/tabs.tsx", "line": 26 },
+          "status": "unknown"
+        }
+      ],
+      "expectedObservations": []
+    },
+    {
+      "document": {
+        "id": "incomplete-document",
+        "complete": false,
+        "dynamicContent": false,
+        "nodes": [
+          {
+            "treeScope": "root",
+            "id": "overview",
+            "role": "tab",
+            "location": { "path": "src/tabs.tsx", "line": 31 },
+            "ariaControls": "summary"
+          },
+          {
+            "treeScope": "root",
+            "id": "history",
+            "role": "tab",
+            "location": { "path": "src/tabs.tsx", "line": 32 }
+          },
+          {
+            "treeScope": "root",
+            "id": "summary",
+            "role": "tabpanel",
+            "location": { "path": "src/tabs.tsx", "line": 33 },
+            "ariaLabelledby": "history"
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "incomplete-document",
+          "treeScope": "root",
+          "controllingTab": "overview",
+          "panel": "summary",
+          "location": { "path": "src/tabs.tsx", "line": 31 },
+          "status": "unknown"
+        }
+      ],
+      "expectedObservations": []
+    }
+  ]
+}
