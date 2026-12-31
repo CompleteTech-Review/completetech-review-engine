@@ -18,10 +18,10 @@ test('feedback handoff records the storage requirements and links to the detaile
   await access(new URL('../packages/github-app/README.md', import.meta.url));
 });
 
-test('retention handoff links to the single-relationship and transitive rehearsals separately', async () => {
+test('retention handoff links to the ledger descendant and transitive rehearsals separately', async () => {
   assert.match(
     evidence,
-    /\[single-relationship rehearsal\]\(\.\.\/operations\/history-retention-rehearsal\.md#single-relationship-rehearsal\)/,
+    /\[ledger descendant rehearsal\]\(\.\.\/operations\/history-retention-rehearsal\.md#ledger-descendant-rehearsal\)/,
   );
   assert.match(
     evidence,
@@ -32,6 +32,6 @@ test('retention handoff links to the single-relationship and transitive rehearsa
     new URL('../docs/operations/history-retention-rehearsal.md', import.meta.url),
     'utf8',
   );
-  assert.match(rehearsal, /^## Single-relationship rehearsal$/m);
+  assert.match(rehearsal, /^## Ledger descendant rehearsal$/m);
   assert.match(rehearsal, /^## Transitive catalog inventory rehearsal$/m);
 });

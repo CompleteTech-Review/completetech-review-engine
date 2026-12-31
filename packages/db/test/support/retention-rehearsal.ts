@@ -32,6 +32,36 @@ export async function runReservationReference(
   return { constraints: constraints.rows, reservationIds: rows.rows.map((row) => row.id) };
 }
 
+/** Read the fixture's ledger descendants using the same tenant and composite keys as the FKs. */
+export async function runLedgerEvidence(
+  client: PoolClient,
+  schema: string,
+  tenant: string,
+  run: string,
+) {
+  const safe = `"${schema}"`;
+  const reservations = await client.query<{ id: string }>(
+    `SELECT id::text FROM ${safe}.usage_reservations WHERE review_run_id=$1 AND tenant_id=$2 ORDER BY id`,
+    [run, tenant],
+  );
+  const events = await client.query<{ id: string; reservation_id: string }>(
+    `SELECT id::text, reservation_id::text FROM ${safe}.usage_events
+      WHERE review_run_id=$1 AND tenant_id=$2 ORDER BY id`,
+    [run, tenant],
+  );
+  const settlements = await client.query<{ id: string; reservation_id: string }>(
+    `SELECT s.id::text, s.reservation_id::text FROM ${safe}.usage_settlements s
+      JOIN ${safe}.usage_reservations r ON (r.id,r.tenant_id)=(s.reservation_id,s.tenant_id)
+      WHERE r.review_run_id=$1 AND r.tenant_id=$2 ORDER BY s.id`,
+    [run, tenant],
+  );
+  return {
+    reservationIds: reservations.rows.map((row) => row.id),
+    events: events.rows,
+    settlements: settlements.rows,
+  };
+}
+
 /** Read-only schema-level aid for a disposable rehearsal, not a row inventory or purge authorization. */
 export async function inventoryReferences(client: PoolClient, schema: string, table: string) {
   const root = await client.query<{ oid: string }>(
