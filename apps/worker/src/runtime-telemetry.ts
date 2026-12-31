@@ -118,10 +118,13 @@ export function createWorkerShutdownHandler(worker: { getState(): string; shutdo
   wasRequested: () => boolean;
 } {
   let requested = false;
+  let shutdownHandedOff = false;
   return {
     handler() {
       requested = true;
-      if (worker.getState() === 'RUNNING') worker.shutdown();
+      if (shutdownHandedOff || worker.getState() !== 'RUNNING') return;
+      worker.shutdown();
+      shutdownHandedOff = true;
     },
     wasRequested: () => requested,
   };
