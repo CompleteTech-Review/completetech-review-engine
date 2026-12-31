@@ -1,0 +1,375 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "newly-required-property",
+      "category": "regression",
+      "description": "Checkout requires a new cart_id and promotes currency to required across two call sites; one site has a preexisting amount type failure. Invoice shares identical property names without changing schema.",
+      "before": {
+        "complete": true,
+        "events": [
+          {
+            "name": "checkout_submitted",
+            "properties": [
+              { "name": "amount", "type": "number", "required": true },
+              { "name": "currency", "type": "string", "required": false }
+            ]
+          },
+          {
+            "name": "invoice_issued",
+            "properties": [
+              { "name": "amount", "type": "number", "required": true },
+              { "name": "currency", "type": "string", "required": false }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "events": [
+          {
+            "name": "checkout_submitted",
+            "properties": [
+              { "name": "amount", "type": "number", "required": true },
+              { "name": "currency", "type": "string", "required": true },
+              { "name": "cart_id", "type": "string", "required": true }
+            ]
+          },
+          {
+            "name": "invoice_issued",
+            "properties": [
+              { "name": "amount", "type": "number", "required": true },
+              { "name": "currency", "type": "string", "required": false }
+            ]
+          }
+        ]
+      },
+      "emissions": [
+        {
+          "event": "checkout_submitted",
+          "path": "src/checkout/submit.ts",
+          "line": 42,
+          "properties": [{ "name": "amount", "type": "number" }],
+          "hasDynamicProperties": false
+        },
+        {
+          "event": "checkout_submitted",
+          "path": "src/checkout/express.ts",
+          "line": 18,
+          "properties": [
+            { "name": "amount", "type": "string" },
+            { "name": "cart_id", "type": "string" }
+          ],
+          "hasDynamicProperties": false
+        },
+        {
+          "event": "invoice_issued",
+          "path": "src/billing/invoice.ts",
+          "line": 27,
+          "properties": [{ "name": "amount", "type": "number" }],
+          "hasDynamicProperties": false
+        }
+      ],
+      "expectedStatus": "complete",
+      "expectedNewFailures": [
+        {
+          "path": "src/checkout/submit.ts",
+          "line": 42,
+          "event": "checkout_submitted",
+          "property": "cart_id",
+          "code": "missing-required-property"
+        },
+        {
+          "path": "src/checkout/express.ts",
+          "line": 18,
+          "event": "checkout_submitted",
+          "property": "currency",
+          "code": "missing-required-property"
+        },
+        {
+          "path": "src/checkout/submit.ts",
+          "line": 42,
+          "event": "checkout_submitted",
+          "property": "currency",
+          "code": "missing-required-property"
+        }
+      ],
+      "expectedPersistentFailures": [
+        {
+          "path": "src/checkout/express.ts",
+          "line": 18,
+          "event": "checkout_submitted",
+          "property": "amount",
+          "code": "incompatible-property-type"
+        }
+      ]
+    },
+    {
+      "id": "incompatible-property-type",
+      "category": "regression",
+      "description": "Signup changes user_id from string to number. One call site hits the new type incompatibility; another already omitted required plan in both revisions.",
+      "before": {
+        "complete": true,
+        "events": [
+          {
+            "name": "signup_completed",
+            "properties": [
+              { "name": "user_id", "type": "string", "required": true },
+              { "name": "plan", "type": "string", "required": true }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "events": [
+          {
+            "name": "signup_completed",
+            "properties": [
+              { "name": "user_id", "type": "number", "required": true },
+              { "name": "plan", "type": "string", "required": true }
+            ]
+          }
+        ]
+      },
+      "emissions": [
+        {
+          "event": "signup_completed",
+          "path": "src/auth/signup.ts",
+          "line": 31,
+          "properties": [
+            { "name": "user_id", "type": "string" },
+            { "name": "plan", "type": "string" }
+          ],
+          "hasDynamicProperties": false
+        },
+        {
+          "event": "signup_completed",
+          "path": "src/auth/invite.ts",
+          "line": 14,
+          "properties": [{ "name": "user_id", "type": "number" }],
+          "hasDynamicProperties": false
+        }
+      ],
+      "expectedStatus": "complete",
+      "expectedNewFailures": [
+        {
+          "path": "src/auth/signup.ts",
+          "line": 31,
+          "event": "signup_completed",
+          "property": "user_id",
+          "code": "incompatible-property-type"
+        }
+      ],
+      "expectedPersistentFailures": [
+        {
+          "path": "src/auth/invite.ts",
+          "line": 14,
+          "event": "signup_completed",
+          "property": "plan",
+          "code": "missing-required-property"
+        }
+      ]
+    },
+    {
+      "id": "persistent-failure-only",
+      "category": "persistent",
+      "description": "Unchanged profile schema with a caller that already omitted required locale before and after the revision.",
+      "before": {
+        "complete": true,
+        "events": [
+          {
+            "name": "profile_updated",
+            "properties": [
+              { "name": "user_id", "type": "string", "required": true },
+              { "name": "locale", "type": "string", "required": true }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "events": [
+          {
+            "name": "profile_updated",
+            "properties": [
+              { "name": "user_id", "type": "string", "required": true },
+              { "name": "locale", "type": "string", "required": true }
+            ]
+          }
+        ]
+      },
+      "emissions": [
+        {
+          "event": "profile_updated",
+          "path": "src/settings/profile.ts",
+          "line": 55,
+          "properties": [{ "name": "user_id", "type": "string" }],
+          "hasDynamicProperties": false
+        }
+      ],
+      "expectedStatus": "complete",
+      "expectedNewFailures": [],
+      "expectedPersistentFailures": [
+        {
+          "path": "src/settings/profile.ts",
+          "line": 55,
+          "event": "profile_updated",
+          "property": "locale",
+          "code": "missing-required-property"
+        }
+      ]
+    },
+    {
+      "id": "corrected-revision-clean",
+      "category": "clean",
+      "description": "Corrected checkout revision keeps both currency and added cart_id optional so both existing call sites remain clean.",
+      "before": {
+        "complete": true,
+        "events": [
+          {
+            "name": "checkout_submitted",
+            "properties": [
+              { "name": "amount", "type": "number", "required": true },
+              { "name": "currency", "type": "string", "required": false }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "events": [
+          {
+            "name": "checkout_submitted",
+            "properties": [
+              { "name": "amount", "type": "number", "required": true },
+              { "name": "currency", "type": "string", "required": false },
+              { "name": "cart_id", "type": "string", "required": false }
+            ]
+          }
+        ]
+      },
+      "emissions": [
+        {
+          "event": "checkout_submitted",
+          "path": "src/checkout/submit.ts",
+          "line": 42,
+          "properties": [{ "name": "amount", "type": "number" }],
+          "hasDynamicProperties": false
+        },
+        {
+          "event": "checkout_submitted",
+          "path": "src/checkout/express.ts",
+          "line": 18,
+          "properties": [
+            { "name": "amount", "type": "number" },
+            { "name": "cart_id", "type": "string" }
+          ],
+          "hasDynamicProperties": false
+        }
+      ],
+      "expectedStatus": "complete",
+      "expectedNewFailures": [],
+      "expectedPersistentFailures": []
+    },
+    {
+      "id": "dynamic-values-unknown",
+      "category": "unknown",
+      "description": "Search adds a required filter_count property while the caller spreads dynamic properties, so absence cannot be proven or cleared.",
+      "before": {
+        "complete": true,
+        "events": [
+          {
+            "name": "search_performed",
+            "properties": [{ "name": "query", "type": "string", "required": true }]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "events": [
+          {
+            "name": "search_performed",
+            "properties": [
+              { "name": "query", "type": "string", "required": true },
+              { "name": "filter_count", "type": "number", "required": true }
+            ]
+          }
+        ]
+      },
+      "emissions": [
+        {
+          "event": "search_performed",
+          "path": "src/search/bar.ts",
+          "line": 19,
+          "properties": [{ "name": "query", "type": "string" }],
+          "hasDynamicProperties": true
+        }
+      ],
+      "expectedStatus": "inconclusive",
+      "expectedNewFailures": [
+        {
+          "path": "src/search/bar.ts",
+          "line": 19,
+          "event": "search_performed",
+          "property": "filter_count",
+          "code": "inconclusive",
+          "reason": "dynamic-properties"
+        }
+      ],
+      "expectedPersistentFailures": []
+    },
+    {
+      "id": "incomplete-schema-unknown",
+      "category": "unknown",
+      "description": "Both schema snapshots are incomplete and the emitted filter_applied event is absent from the snapshot, so the outcome is unknown rather than clean.",
+      "before": {
+        "complete": false,
+        "events": [
+          {
+            "name": "search_performed",
+            "properties": [{ "name": "query", "type": "string", "required": true }]
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "events": [
+          {
+            "name": "search_performed",
+            "properties": [{ "name": "query", "type": "string", "required": true }]
+          }
+        ]
+      },
+      "emissions": [
+        {
+          "event": "filter_applied",
+          "path": "src/search/filters.ts",
+          "line": 63,
+          "properties": [{ "name": "query", "type": "string" }],
+          "hasDynamicProperties": false
+        }
+      ],
+      "expectedStatus": "inconclusive",
+      "expectedNewFailures": [],
+      "expectedPersistentFailures": [
+        {
+          "path": "",
+          "line": 0,
+          "event": "",
+          "property": "",
+          "code": "inconclusive",
+          "reason": "incomplete-schema"
+        },
+        {
+          "path": "src/search/filters.ts",
+          "line": 63,
+          "event": "filter_applied",
+          "property": "",
+          "code": "inconclusive",
+          "reason": "incomplete-schema"
+        }
+      ]
+    }
+  ]
+}
