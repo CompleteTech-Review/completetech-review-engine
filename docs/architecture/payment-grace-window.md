@@ -20,10 +20,11 @@ inferred from a retry, the passage of time, or an unverified payment claim.
 An unresolved episode produces a billing-owner notification intent unless its key
 is already recorded. The key is the JSON encoding of the account and episode IDs,
 so identities with delimiters do not collide. Recovery suppresses a new intent.
-The calculation neither sends messages nor persists anything. A caller must atomically
-claim the intent key in durable storage to deduplicate concurrent evaluations, and
-must handle delivery retries and failures. An input list alone cannot ensure once-only
-delivery. There is no subscription creation or access enforcement here.
+The calculation neither sends messages nor persists anything. The transactional
+adapter and its queue contract are documented in
+[`grace-notification-outbox.md`](grace-notification-outbox.md). Enqueueing and
+notification delivery are separate; there is no subscription creation, runtime access
+enforcement or delivery authorization here.
 
 The existing payment-event projection and replay checks are separate; their verified
 ingestion path is not operational under the current database policy, as described in
