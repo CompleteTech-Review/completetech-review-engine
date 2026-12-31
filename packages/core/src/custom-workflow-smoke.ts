@@ -21,7 +21,7 @@ export interface CustomWorkflowSmokeInput<Fixture> {
 
 /** Offline sequential smoke execution; all identity and approval inputs come from the caller. */
 export async function runCustomWorkflowSmoke<Fixture>(input: CustomWorkflowSmokeInput<Fixture>) {
-  const { tenant, approval, identity } = input;
+  const { tenant, approval, identity, fixture, handler } = input;
   const { key, version, contentDigest } = identity;
   if (
     !tenant ||
@@ -81,7 +81,7 @@ export async function runCustomWorkflowSmoke<Fixture>(input: CustomWorkflowSmoke
   while (replay.ready.length) {
     const id = replay.ready[0]!;
     const node = graph.nodes.find((item) => item.id === id)!;
-    const status = await input.handler(structuredClone(node), input.fixture);
+    const status = await handler.call(input, structuredClone(node), fixture);
     if (status !== 'succeeded' && status !== 'failed') throw new Error('Invalid handler status');
     history.records.push({ nodeId: id, status });
     replay = replayWorkflowGraph(graph, contentDigest, history);
