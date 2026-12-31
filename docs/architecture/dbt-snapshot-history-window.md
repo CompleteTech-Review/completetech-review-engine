@@ -1,0 +1,7 @@
+# dbt snapshot history window
+
+`reviewDbtSnapshotHistoryWindow` compares caller supplied normalized dbt snapshot nodes from two manifests. Nodes are paired by exact `unique_id`, so snapshots with the same name in separate packages remain distinct. Only retained nodes are assessed, and the report includes both source locations, both resolved modes and a deterministic status.
+
+For enabled snapshots with explicit modes, `distinct-record-lost` means a change from `new_record`, which preserves a distinct deletion record, to either `invalidate`, which invalidates the existing snapshot record, or `ignore`, which stops tracking hard deletes. A change from `invalidate` to `ignore` is `deletion-tracking-lost`; a change from `ignore` to either tracking mode is `deletion-tracking-enabled`. The `invalidate` to `new_record` transition is `reverse-transition`, and equal modes are `unchanged`. If either side is disabled, the result is `disabled`. A missing, legacy-only, or unrecognized mode is `inconclusive`; the legacy `invalidate_hard_deletes` setting is not treated as an effective resolved mode. Detection is therefore reported only when both sides are enabled and both modes are explicit.
+
+The helper emits only normalized identifiers, modes, locations and statuses. It does not include SQL or row values, connect to a warehouse, infer whether historical records exist, or set retention policy. Results carry `model_inferred` evidence and describe supplied manifests only; they do not prove runtime behavior or a retention outcome.
