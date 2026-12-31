@@ -2,6 +2,7 @@ import { AgentStages, type AgentStagesData } from './agent-stages';
 import { FusionMemberCards, type FusionMemberRecordView } from './fusion-member-cards';
 import { ReviewOutcomes, reviewOutcomesFixture } from './review-outcomes';
 import { ReviewSummary } from './review-summary';
+import { ResultHistoryPreview, type ResultHistoryView } from './result-history';
 import { StageGraph, type Stage } from './stage-graph';
 import styles from './stage-graph.module.css';
 
@@ -59,6 +60,27 @@ const fusionMembers: FusionMemberRecordView[] = [
   { agentId: 'performance', status: 'missing', findings: [], count: 0 },
 ];
 
+const resultHistory: ResultHistoryView = {
+  status: 'available',
+  conclusion: 'incomplete',
+  history: [
+    {
+      id: 'security-old-8f31d6b2a0c4e7f9',
+      agentId: 'security',
+      headSha: 'def5678',
+      outcome: 'non_blocking',
+      stale: true,
+    },
+    {
+      id: 'quality-current-9a2e5c7b1d4f8a0c',
+      agentId: 'quality',
+      headSha: 'abc1234',
+      outcome: 'incomplete',
+      stale: false,
+    },
+  ],
+};
+
 export default function ReviewPage() {
   return (
     <main className={`shell ${styles.review}`}>
@@ -73,6 +95,7 @@ export default function ReviewPage() {
         ))}
       </section>
       <FusionMemberCards records={fusionMembers} />
+      <ResultHistoryPreview data={resultHistory} />
       <ReviewOutcomes data={{ ...reviewOutcomesFixture, actualMicros: null }} />
     </main>
   );
