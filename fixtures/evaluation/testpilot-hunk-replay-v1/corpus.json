@@ -1,0 +1,201 @@
+{
+  "version": 1,
+  "profile": "testpilot-hunk-replay-v1",
+  "provenance": "independently-authored-synthetic",
+  "repository": "synthetic/testpilot-hunk-replay",
+  "cases": [
+    {
+      "id": "adjacent-hunks-initial",
+      "head": "1111111111111111111111111111111111111111",
+      "changedFiles": [
+        {
+          "path": "src/checkout.ts",
+          "hunks": [
+            { "id": "hunk-left", "start": 10, "end": 12 },
+            { "id": "hunk-right", "start": 13, "end": 15 },
+            { "id": "hunk-uncovered", "start": 20, "end": 21 }
+          ]
+        },
+        {
+          "path": "src/invoice.ts",
+          "hunks": [
+            { "id": "hunk-left", "start": 10, "end": 11 },
+            { "id": "hunk-uncovered", "start": 30, "end": 30 }
+          ]
+        }
+      ],
+      "reports": [
+        {
+          "testId": "test-span-both",
+          "format": "lcov",
+          "content": "SF:src/checkout.ts\nDA:11,1\nDA:12,1\nDA:13,1\nDA:14,1\nend_of_record\nSF:src/invoice.ts\nDA:10,1\nend_of_record\n"
+        },
+        {
+          "testId": "test-single-line",
+          "format": "lcov",
+          "content": "SF:src/checkout.ts\nDA:12,1\nend_of_record\n"
+        }
+      ],
+      "expected": {
+        "summary": { "changedLines": 11, "coveredLines": 5 },
+        "fileTotals": [
+          { "path": "src/checkout.ts", "changedLines": 8, "coveredLines": 4 },
+          { "path": "src/invoice.ts", "changedLines": 3, "coveredLines": 1 }
+        ],
+        "hunks": [
+          {
+            "path": "src/checkout.ts",
+            "id": "hunk-left",
+            "start": 10,
+            "end": 12,
+            "changedLines": 3,
+            "coveredLines": 2,
+            "testIds": ["test-single-line", "test-span-both"]
+          },
+          {
+            "path": "src/checkout.ts",
+            "id": "hunk-right",
+            "start": 13,
+            "end": 15,
+            "changedLines": 3,
+            "coveredLines": 2,
+            "testIds": ["test-span-both"]
+          },
+          {
+            "path": "src/checkout.ts",
+            "id": "hunk-uncovered",
+            "start": 20,
+            "end": 21,
+            "changedLines": 2,
+            "coveredLines": 0,
+            "testIds": []
+          },
+          {
+            "path": "src/invoice.ts",
+            "id": "hunk-left",
+            "start": 10,
+            "end": 11,
+            "changedLines": 2,
+            "coveredLines": 1,
+            "testIds": ["test-span-both"]
+          },
+          {
+            "path": "src/invoice.ts",
+            "id": "hunk-uncovered",
+            "start": 30,
+            "end": 30,
+            "changedLines": 1,
+            "coveredLines": 0,
+            "testIds": []
+          }
+        ],
+        "associations": [
+          { "path": "src/checkout.ts", "hunkId": "hunk-left", "testId": "test-single-line" },
+          { "path": "src/checkout.ts", "hunkId": "hunk-left", "testId": "test-span-both" },
+          { "path": "src/checkout.ts", "hunkId": "hunk-right", "testId": "test-span-both" },
+          { "path": "src/invoice.ts", "hunkId": "hunk-left", "testId": "test-span-both" }
+        ]
+      }
+    },
+    {
+      "id": "adjacent-hunks-corrected",
+      "head": "2222222222222222222222222222222222222222",
+      "changedFiles": [
+        {
+          "path": "src/checkout.ts",
+          "hunks": [
+            { "id": "hunk-left", "start": 10, "end": 12 },
+            { "id": "hunk-right", "start": 13, "end": 15 },
+            { "id": "hunk-uncovered", "start": 20, "end": 21 }
+          ]
+        },
+        {
+          "path": "src/invoice.ts",
+          "hunks": [
+            { "id": "hunk-left", "start": 10, "end": 11 },
+            { "id": "hunk-uncovered", "start": 30, "end": 30 }
+          ]
+        }
+      ],
+      "reports": [
+        {
+          "testId": "test-span-both",
+          "format": "lcov",
+          "content": "SF:src/checkout.ts\nDA:10,1\nDA:11,1\nDA:12,1\nDA:13,1\nDA:14,1\nDA:15,1\nend_of_record\nSF:src/invoice.ts\nDA:10,1\nDA:11,1\nend_of_record\n"
+        },
+        {
+          "testId": "test-single-line",
+          "format": "lcov",
+          "content": "SF:src/checkout.ts\nDA:12,1\nend_of_record\n"
+        },
+        {
+          "testId": "test-uncovered-fix",
+          "format": "lcov",
+          "content": "SF:src/checkout.ts\nDA:20,1\nDA:21,1\nend_of_record\nSF:src/invoice.ts\nDA:30,1\nend_of_record\n"
+        }
+      ],
+      "expected": {
+        "summary": { "changedLines": 11, "coveredLines": 11 },
+        "fileTotals": [
+          { "path": "src/checkout.ts", "changedLines": 8, "coveredLines": 8 },
+          { "path": "src/invoice.ts", "changedLines": 3, "coveredLines": 3 }
+        ],
+        "hunks": [
+          {
+            "path": "src/checkout.ts",
+            "id": "hunk-left",
+            "start": 10,
+            "end": 12,
+            "changedLines": 3,
+            "coveredLines": 3,
+            "testIds": ["test-single-line", "test-span-both"]
+          },
+          {
+            "path": "src/checkout.ts",
+            "id": "hunk-right",
+            "start": 13,
+            "end": 15,
+            "changedLines": 3,
+            "coveredLines": 3,
+            "testIds": ["test-span-both"]
+          },
+          {
+            "path": "src/checkout.ts",
+            "id": "hunk-uncovered",
+            "start": 20,
+            "end": 21,
+            "changedLines": 2,
+            "coveredLines": 2,
+            "testIds": ["test-uncovered-fix"]
+          },
+          {
+            "path": "src/invoice.ts",
+            "id": "hunk-left",
+            "start": 10,
+            "end": 11,
+            "changedLines": 2,
+            "coveredLines": 2,
+            "testIds": ["test-span-both"]
+          },
+          {
+            "path": "src/invoice.ts",
+            "id": "hunk-uncovered",
+            "start": 30,
+            "end": 30,
+            "changedLines": 1,
+            "coveredLines": 1,
+            "testIds": ["test-uncovered-fix"]
+          }
+        ],
+        "associations": [
+          { "path": "src/checkout.ts", "hunkId": "hunk-left", "testId": "test-single-line" },
+          { "path": "src/checkout.ts", "hunkId": "hunk-left", "testId": "test-span-both" },
+          { "path": "src/checkout.ts", "hunkId": "hunk-right", "testId": "test-span-both" },
+          { "path": "src/checkout.ts", "hunkId": "hunk-uncovered", "testId": "test-uncovered-fix" },
+          { "path": "src/invoice.ts", "hunkId": "hunk-left", "testId": "test-span-both" },
+          { "path": "src/invoice.ts", "hunkId": "hunk-uncovered", "testId": "test-uncovered-fix" }
+        ]
+      }
+    }
+  ]
+}
