@@ -1,0 +1,7 @@
+# Planned Specialists paginated routing replay
+
+`apps/worker/test/planned-specialists-page-replay.test.ts` follows synthetic approved specialist assignments through `proposeSpecialistsFieldValues` and the actual `evaluateReferencedIssueSpecialistsPages` adapter. The controlled reader splits three associated Project items across two pages; two issues close in the pull request, and one of those is also present in the referenced issue list. The same specialist appears on multiple closing issues, the routing floor includes area and policy agents, and a fourth unrelated item has an assignment that must not enter routing.
+
+The replay compares the routed result with the original floor plus an independently derived union of specialist IDs across the page partitions. It repeats the read after clearing assignments on both closing issues and confirms that every original mandatory agent remains. A missing item and a changed observation timestamp on the final page each reject the read, so the adapter never returns a partial routed result.
+
+This is local synthetic evidence only. It verifies proposal conversion, pagination, issue deduplication, additive routing, and fail-closed handling in the offline adapter. It does not establish Project access or authorization, verify real GitHub issue associations or live option values, exercise production routing, or prove an end-to-end sandbox run. Those operational and owner-authorized checks remain open.
