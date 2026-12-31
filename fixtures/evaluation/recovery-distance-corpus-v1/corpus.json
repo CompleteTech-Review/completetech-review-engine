@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "shared": {
+    "startStateId": "submit",
+    "states": [
+      { "id": "submit" },
+      {
+        "id": "timeout",
+        "error": {
+          "goals": [{ "id": "retry-payment", "kind": "retry", "targetStateIds": ["retry"] }]
+        }
+      },
+      {
+        "id": "offline",
+        "error": {
+          "goals": [{ "id": "retry-payment", "kind": "retry", "targetStateIds": ["retry"] }]
+        }
+      },
+      { "id": "checking" },
+      { "id": "ready" },
+      { "id": "wallet" },
+      { "id": "card" },
+      { "id": "confirm" },
+      { "id": "retry" }
+    ],
+    "edges": [
+      { "from": "submit", "to": "timeout", "kind": "automatic" },
+      { "from": "submit", "to": "offline", "kind": "automatic" },
+      { "from": "timeout", "to": "checking", "kind": "automatic" },
+      { "from": "offline", "to": "checking", "kind": "user" },
+      { "from": "checking", "to": "ready", "kind": "automatic" },
+      { "from": "ready", "to": "checking", "kind": "automatic" }
+    ]
+  },
+  "routes": {
+    "direct": [{ "from": "ready", "to": "retry", "kind": "user" }],
+    "required": [
+      { "from": "ready", "to": "wallet", "kind": "user" },
+      { "from": "ready", "to": "card", "kind": "user" },
+      { "from": "wallet", "to": "confirm", "kind": "automatic" },
+      { "from": "card", "to": "confirm", "kind": "automatic" },
+      { "from": "confirm", "to": "retry", "kind": "user" }
+    ],
+    "optional": [
+      { "from": "ready", "to": "wallet", "kind": "user" },
+      { "from": "ready", "to": "card", "kind": "user" },
+      { "from": "wallet", "to": "confirm", "kind": "automatic" },
+      { "from": "card", "to": "confirm", "kind": "automatic" },
+      { "from": "confirm", "to": "retry", "kind": "user" },
+      { "from": "ready", "to": "retry", "kind": "user" }
+    ]
+  },
+  "cases": [
+    {
+      "id": "required-confirmation",
+      "previous": { "checkout": "direct", "renewal": "direct" },
+      "head": { "checkout": "required", "renewal": "optional" },
+      "labels": [
+        {
+          "flowId": "checkout",
+          "errorStateId": "timeout",
+          "goalId": "retry-payment",
+          "targetStateId": "retry",
+          "before": 1,
+          "after": 2
+        },
+        {
+          "flowId": "checkout",
+          "errorStateId": "offline",
+          "goalId": "retry-payment",
+          "targetStateId": "retry",
+          "before": 2,
+          "after": 3
+        },
+        {
+          "flowId": "renewal",
+          "errorStateId": "timeout",
+          "goalId": "retry-payment",
+          "targetStateId": "retry",
+          "before": 1,
+          "after": 1
+        },
+        {
+          "flowId": "renewal",
+          "errorStateId": "offline",
+          "goalId": "retry-payment",
+          "targetStateId": "retry",
+          "before": 2,
+          "after": 2
+        }
+      ]
+    },
+    {
+      "id": "shortcut-kept",
+      "previous": { "checkout": "direct", "renewal": "direct" },
+      "head": { "checkout": "optional", "renewal": "optional" },
+      "labels": [
+        {
+          "flowId": "checkout",
+          "errorStateId": "timeout",
+          "goalId": "retry-payment",
+          "targetStateId": "retry",
+          "before": 1,
+          "after": 1
+        },
+        {
+          "flowId": "checkout",
+          "errorStateId": "offline",
+          "goalId": "retry-payment",
+          "targetStateId": "retry",
+          "before": 2,
+          "after": 2
+        },
+        {
+          "flowId": "renewal",
+          "errorStateId": "timeout",
+          "goalId": "retry-payment",
+          "targetStateId": "retry",
+          "before": 1,
+          "after": 1
+        },
+        {
+          "flowId": "renewal",
+          "errorStateId": "offline",
+          "goalId": "retry-payment",
+          "targetStateId": "retry",
+          "before": 2,
+          "after": 2
+        }
+      ]
+    },
+    {
+      "id": "shortcut-restored",
+      "previous": { "checkout": "required", "renewal": "optional" },
+      "head": { "checkout": "optional", "renewal": "optional" },
+      "labels": [
+        {
+          "flowId": "checkout",
+          "errorStateId": "timeout",
+          "goalId": "retry-payment",
+          "targetStateId": "retry",
+          "before": 2,
+          "after": 1
+        },
+        {
+          "flowId": "checkout",
+          "errorStateId": "offline",
+          "goalId": "retry-payment",
+          "targetStateId": "retry",
+          "before": 3,
+          "after": 2
+        },
+        {
+          "flowId": "renewal",
+          "errorStateId": "timeout",
+          "goalId": "retry-payment",
+          "targetStateId": "retry",
+          "before": 1,
+          "after": 1
+        },
+        {
+          "flowId": "renewal",
+          "errorStateId": "offline",
+          "goalId": "retry-payment",
+          "targetStateId": "retry",
+          "before": 2,
+          "after": 2
+        }
+      ]
+    }
+  ]
+}
