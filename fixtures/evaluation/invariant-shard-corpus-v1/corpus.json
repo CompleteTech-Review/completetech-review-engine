@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "invariant-shard-corpus-v1",
+  "scope": {
+    "tenantId": "tenant-evaluation",
+    "installationId": 101,
+    "repositoryId": 202,
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "invariants": [
+    {
+      "invariantId": "invoice-total",
+      "cases": [
+        {
+          "caseId": "invoice-usd",
+          "classname": "InvoiceSuite.USD",
+          "name": "calculates total",
+          "expectedPromotion": true
+        },
+        {
+          "caseId": "invoice-eur",
+          "classname": "InvoiceSuite.EUR",
+          "name": "calculates total",
+          "expectedPromotion": false
+        }
+      ]
+    },
+    {
+      "invariantId": "tax-rounding",
+      "cases": [
+        {
+          "caseId": "tax-usd",
+          "classname": "TaxSuite.USD",
+          "name": "calculates total",
+          "expectedPromotion": false
+        },
+        {
+          "caseId": "tax-eur",
+          "classname": "TaxSuite.EUR",
+          "name": "calculates total",
+          "expectedPromotion": true
+        }
+      ]
+    }
+  ],
+  "replays": [
+    {
+      "id": "split-shards",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "shards": [
+        "<testsuite><testcase classname=\"InvoiceSuite.USD\" name=\"calculates total\"><failure/></testcase><testcase classname=\"InvoiceSuite.EUR\" name=\"calculates total\"/><testcase classname=\"TaxSuite.USD\" name=\"calculates total\"/></testsuite>",
+        "<testsuite><testcase classname=\"TaxSuite.EUR\" name=\"calculates total\"><failure/></testcase></testsuite>"
+      ],
+      "expectedPromotions": ["invoice-total/invoice-usd", "tax-rounding/tax-eur"]
+    },
+    {
+      "id": "recombined-shard",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "shards": [
+        "<testsuite><testcase classname=\"InvoiceSuite.USD\" name=\"calculates total\"><failure/></testcase><testcase classname=\"InvoiceSuite.EUR\" name=\"calculates total\"/><testcase classname=\"TaxSuite.USD\" name=\"calculates total\"/><testcase classname=\"TaxSuite.EUR\" name=\"calculates total\"><failure/></testcase></testsuite>"
+      ],
+      "expectedPromotions": ["invoice-total/invoice-usd", "tax-rounding/tax-eur"]
+    },
+    {
+      "id": "failure-moved-between-classes",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "shards": [
+        "<testsuite><testcase classname=\"InvoiceSuite.USD\" name=\"calculates total\"/><testcase classname=\"InvoiceSuite.EUR\" name=\"calculates total\"><failure/></testcase></testsuite>"
+      ],
+      "expectedPromotions": ["invoice-total/invoice-eur"]
+    },
+    {
+      "id": "overlapping-shard",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "shards": [
+        "<testsuite><testcase classname=\"InvoiceSuite.USD\" name=\"calculates total\"><failure/></testcase><testcase classname=\"InvoiceSuite.EUR\" name=\"calculates total\"><skipped/></testcase><testcase classname=\"TaxSuite.EUR\" name=\"calculates total\"><failure/></testcase></testsuite>",
+        "<testsuite><testcase classname=\"InvoiceSuite.USD\" name=\"calculates total\"><failure/></testcase><testcase classname=\"TaxSuite.EUR\" name=\"calculates total\"/></testsuite>"
+      ],
+      "expectedPromotions": [],
+      "expectedStatuses": {
+        "invoice-total/invoice-usd": "duplicate",
+        "invoice-total/invoice-eur": "skipped",
+        "tax-rounding/tax-usd": "missing",
+        "tax-rounding/tax-eur": "contradictory"
+      }
+    },
+    {
+      "id": "corrected-head-unrelated-failure",
+      "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+      "shards": [
+        "<testsuite><testcase classname=\"UnrelatedSuite\" name=\"calculates total\"><failure/></testcase></testsuite>"
+      ],
+      "expectedPromotions": []
+    },
+    {
+      "id": "stale-report",
+      "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+      "shards": [
+        "<testsuite><testcase classname=\"InvoiceSuite.USD\" name=\"calculates total\"><failure/></testcase></testsuite>"
+      ],
+      "expectedPromotions": [],
+      "stale": true
+    }
+  ]
+}
