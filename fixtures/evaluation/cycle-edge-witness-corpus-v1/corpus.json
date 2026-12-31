@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "cycle-edge-witness-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic complete directed module graphs. Labels identify each newly added directed edge that lies on a head-graph cycle and its directed witness.",
+  "cases": [
+    {
+      "id": "shortcut-inside-existing-component",
+      "description": "A new shortcut lies inside an already strongly connected component and closes a shorter cycle.",
+      "base": [
+        {
+          "module": "a",
+          "imports": ["b"]
+        },
+        {
+          "module": "b",
+          "imports": ["c"]
+        },
+        {
+          "module": "c",
+          "imports": ["a"]
+        }
+      ],
+      "head": [
+        {
+          "module": "a",
+          "imports": ["b", "c"]
+        },
+        {
+          "module": "b",
+          "imports": ["c"]
+        },
+        {
+          "module": "c",
+          "imports": ["a"]
+        }
+      ],
+      "labels": [
+        {
+          "from": "a",
+          "to": "c",
+          "witness": ["a", "c", "a"]
+        }
+      ]
+    },
+    {
+      "id": "acyclic-exit-from-existing-component",
+      "description": "A new edge exits an existing strongly connected component and has no return path.",
+      "base": [
+        {
+          "module": "insideA",
+          "imports": ["insideB"]
+        },
+        {
+          "module": "insideB",
+          "imports": ["insideA"]
+        },
+        {
+          "module": "outside",
+          "imports": []
+        }
+      ],
+      "head": [
+        {
+          "module": "insideA",
+          "imports": ["insideB"]
+        },
+        {
+          "module": "insideB",
+          "imports": ["insideA", "outside"]
+        },
+        {
+          "module": "outside",
+          "imports": []
+        }
+      ],
+      "labels": []
+    },
+    {
+      "id": "pre-existing-back-edge",
+      "description": "A new edge completes a cycle using the back edge already present in the base graph.",
+      "base": [
+        {
+          "module": "backA",
+          "imports": ["backB"]
+        },
+        {
+          "module": "backB",
+          "imports": []
+        },
+        {
+          "module": "backC",
+          "imports": ["backA"]
+        }
+      ],
+      "head": [
+        {
+          "module": "backA",
+          "imports": ["backB"]
+        },
+        {
+          "module": "backB",
+          "imports": ["backC"]
+        },
+        {
+          "module": "backC",
+          "imports": ["backA"]
+        }
+      ],
+      "labels": [
+        {
+          "from": "backB",
+          "to": "backC",
+          "witness": ["backB", "backC", "backA", "backB"]
+        }
+      ]
+    },
+    {
+      "id": "two-additions-create-cycle-together",
+      "description": "Neither added edge closes a cycle alone; the two added edges together form a directed cycle.",
+      "base": [
+        {
+          "module": "pairA",
+          "imports": ["pairB"]
+        },
+        {
+          "module": "pairB",
+          "imports": []
+        },
+        {
+          "module": "pairC",
+          "imports": []
+        }
+      ],
+      "head": [
+        {
+          "module": "pairA",
+          "imports": ["pairB"]
+        },
+        {
+          "module": "pairB",
+          "imports": ["pairC"]
+        },
+        {
+          "module": "pairC",
+          "imports": ["pairA"]
+        }
+      ],
+      "labels": [
+        {
+          "from": "pairB",
+          "to": "pairC",
+          "witness": ["pairB", "pairC", "pairA", "pairB"]
+        },
+        {
+          "from": "pairC",
+          "to": "pairA",
+          "witness": ["pairC", "pairA", "pairB", "pairC"]
+        }
+      ]
+    }
+  ],
+  "unavailableCases": [
+    {
+      "id": "work-budget-exhaustion",
+      "reason": "The bounded checker abandons the complete label set when shared traversal work exceeds its limit.",
+      "expectedStatus": "budget_exceeded"
+    }
+  ]
+}
