@@ -1,24 +1,11 @@
-import { findNodeAtLocation, parseTree, visit } from 'jsonc-parser';
-import { parseDraft } from './workflow-data';
+import { findNodeAtLocation, parseTree } from 'jsonc-parser';
+import { assertUniqueObjectKeys, parseDraft } from './workflow-data';
 
 export type BuilderNode = { id: string; type: string };
 
 export function readNodes(source: string): BuilderNode[] {
   const draft = parseDraft(source);
-  const keys: Set<string>[] = [];
-  visit(source, {
-    onObjectBegin: () => {
-      keys.push(new Set());
-    },
-    onObjectProperty: (key) => {
-      const current = keys[keys.length - 1]!;
-      if (current.has(key)) throw new Error('Duplicate object key');
-      current.add(key);
-    },
-    onObjectEnd: () => {
-      keys.pop();
-    },
-  });
+  assertUniqueObjectKeys(source);
   if (!draft || typeof draft !== 'object' || Array.isArray(draft)) throw new Error('Invalid draft');
   const nodes = (draft as Record<string, unknown>).nodes;
   if (!Array.isArray(nodes) || nodes.length > 128) throw new Error('Invalid nodes');

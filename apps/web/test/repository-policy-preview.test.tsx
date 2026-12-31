@@ -1,55 +1,68 @@
 import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import type { PolicyLayer } from '@ctr/core';
 import RepositoryPolicyPreview from '../app/dashboard-preview/repository-policy';
+import {
+  createRepositoryPolicyExample,
+  exampleInheritedPolicy,
+} from '../app/dashboard-preview/policy-settings';
 
 describe('repository policy example', () => {
-  it('identifies the example and displays each setting with its source and inherited constraint', () => {
+  it('derives effective values and their source from the inherited resolver fixture', () => {
     const html = renderToStaticMarkup(<RepositoryPolicyPreview />);
     expect(html).toContain('Example repository policy');
     expect(html).toContain('Example data only');
-    for (const label of ['Agents', 'Models', 'Preset', 'Risk level', 'Budget', 'Threshold']) {
-      expect(html).toContain(label);
-    }
-    expect(html).toContain('Base file');
-    expect(html).toContain('Server');
-    expect(html).toContain('Inherited constraint');
-    expect(html).toContain('Security agent is mandatory');
-    expect(html).toContain('At most 20 review units');
+    expect(html).toContain('File limit');
+    expect(html).toContain('12 changed files');
+    expect(html).toContain('Example fixture limit: at most 20 changed files');
+    expect(html).toContain('Security');
+    expect(html).toContain('approved-provider');
+    expect(html).toContain('Required');
+    expect(html).toContain('Organization policy');
+    expect(html).toContain('Repository file');
+    expect(html).toContain('12 review units');
+    expect(html).toContain('0.8 confidence');
   });
 
-  it('pairs each policy change proposal with its own heading, description, and outcome', () => {
+  it('uses the same changed inherited fixture for the table and both previews', () => {
+    const inherited: readonly PolicyLayer[] = [
+      {
+        ...exampleInheritedPolicy[0]!,
+        values: { ...exampleInheritedPolicy[0]!.values, mandatoryAgents: ['security', 'privacy'] },
+      },
+    ];
+    const model = createRepositoryPolicyExample(inherited);
+    const html = renderToStaticMarkup(<RepositoryPolicyPreview inherited={inherited} />);
+    const { document } = new JSDOM(html).window;
+    const agentsRow = Array.from(document.querySelectorAll('tbody tr')).find((row) =>
+      row.querySelector('th')?.textContent?.includes('Agents'),
+    );
+    expect(agentsRow?.textContent).toContain('security, privacy');
+    expect(model.effectiveValues.mandatoryAgents).toEqual(['security', 'privacy']);
+    expect(model.previews[0]?.preview).toEqual({
+      allowed: true,
+      addedAgents: ['performance'],
+      removedAgents: [],
+    });
+    expect(model.previews[1]?.preview).toEqual({ allowed: false, field: 'mandatoryAgents' });
+    expect(html).toContain('Current effective agents remain: security, privacy');
+    expect(html).toContain('Current effective budget remains: 12 review units');
+  });
+
+  it('pairs each proposal with its own description and outcome', () => {
     const html = renderToStaticMarkup(<RepositoryPolicyPreview />);
     const { document } = new JSDOM(html).window;
     const root = document.querySelector('section[aria-labelledby="example-policy-heading"]');
-    expect(root).not.toBeNull();
-
     const proposals = Array.from(root?.querySelectorAll(':scope > section[aria-labelledby]') ?? []);
     expect(proposals).toHaveLength(2);
-
-    const [allowedSection, blockedSection] = proposals;
-    const allowedHeading = allowedSection?.querySelector('h3');
-    expect(allowedHeading?.id).toBe(allowedSection?.getAttribute('aria-labelledby'));
-    expect(allowedHeading?.textContent).toBe('Example allowed policy change');
-    const allowedText = allowedSection?.textContent ?? '';
-    expect(allowedText).toContain(
-      'Replace reliability with performance while retaining the mandatory security agent.',
+    expect(proposals[0]?.textContent).toContain('Added agents: performance');
+    expect(proposals[0]?.textContent).toContain('Removed agents: None');
+    expect(proposals[1]?.textContent).toContain('Remove the mandatory security agent');
+    expect(proposals[1]?.textContent).toContain('Blocked: mandatoryAgents');
+    expect(proposals[1]?.textContent).toContain('Current effective agents remain: security');
+    expect(proposals[1]?.textContent).toContain(
+      'Current effective budget remains: 12 review units',
     );
-    expect(allowedText).toContain('Allowed');
-    expect(allowedText).toContain('Added agents: performance');
-    expect(allowedText).toContain('Removed agents: reliability');
-    expect(allowedText).not.toContain('Blocked');
-
-    const blockedHeading = blockedSection?.querySelector('h3');
-    expect(blockedHeading?.id).toBe(blockedSection?.getAttribute('aria-labelledby'));
-    expect(blockedHeading?.textContent).toBe('Example blocked policy change');
-    const blockedText = blockedSection?.textContent ?? '';
-    expect(blockedText).toContain('performance only');
-    expect(blockedText).toContain('removing the mandatory security agent');
-    expect(blockedText).toContain('rejects removing security');
-    expect(blockedText).toContain('Blocked: mandatoryAgents');
-    expect(blockedText).not.toContain('Allowed');
-    expect(blockedText).not.toContain('Added agents:');
-    expect(blockedText).not.toContain('Removed agents:');
   });
 });

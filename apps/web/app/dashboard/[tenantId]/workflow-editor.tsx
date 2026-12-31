@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   parseDraft,
+  locateDiagnostic,
   previewDraft,
   SessionError,
   validateDraft,
@@ -26,11 +27,13 @@ export default function WorkflowEditor({
   onInvalid: (state: 'unavailable') => void;
 }) {
   const [result, setResult] = useState<Validation | null>(null);
+  const [resultSource, setResultSource] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [preview, setPreview] = useState('');
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
+  const textarea = useRef<HTMLTextAreaElement>(null);
   useEffect(
     () => () => {
       generation.current++;
@@ -42,10 +45,14 @@ export default function WorkflowEditor({
     generation.current++;
     controller.current?.abort();
     setResult(null);
+    setResultSource(null);
     setPreview('');
     setMessage('');
     setBusy(false);
   };
+  useEffect(() => {
+    invalidate();
+  }, [source, tenantId, identity.userId, identity.login, identity.csrf]);
   const validate = async () => {
     invalidate();
     let draft: unknown;
@@ -67,7 +74,10 @@ export default function WorkflowEditor({
     setBusy(true);
     try {
       const diagnostics = await validateDraft(tenantId, identity, draft, fetch, request.signal);
-      if (generation.current === current) setResult(diagnostics);
+      if (generation.current === current) {
+        setResult(diagnostics);
+        setResultSource(source);
+      }
     } catch (error) {
       if (
         generation.current === current &&
@@ -96,6 +106,7 @@ export default function WorkflowEditor({
       <label htmlFor="workflow-draft">Workflow JSON</label>
       <br />
       <textarea
+        ref={textarea}
         id="workflow-draft"
         rows={16}
         cols={65}
@@ -113,7 +124,7 @@ export default function WorkflowEditor({
       </div>
       <div id="workflow-diagnostics" aria-live="polite">
         {message && <p>{message}</p>}
-        {result && (
+        {result && resultSource === source && (
           <>
             <h3>Policy linter</h3>
             <p>
@@ -126,7 +137,22 @@ export default function WorkflowEditor({
               {result.errors.map((issue, index) => (
                 <li key={index}>
                   <strong>{issue.path.length ? issue.path.join(' / ') : 'Workflow'}</strong>:{' '}
-                  {issue.message}
+                  {issue.message}{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const range = locateDiagnostic(source, issue.path);
+                      const input = textarea.current;
+                      if (!input) return;
+                      input.focus();
+                      if (range) input.setSelectionRange(range.offset, range.offset + range.length);
+                      else input.select();
+                    }}
+                  >
+                    {locateDiagnostic(source, issue.path)
+                      ? 'Show location in JSON'
+                      : 'Select workflow document'}
+                  </button>
                 </li>
               ))}
             </ul>

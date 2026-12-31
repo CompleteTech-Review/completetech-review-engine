@@ -13,6 +13,7 @@ import {
   type Snapshot,
 } from './data';
 import styles from './tenant-dashboard.module.css';
+import { ReviewStateSummary } from './review-state-summary';
 import WorkflowEditor from './workflow-editor';
 import {
   createReviewRefresher,
@@ -824,68 +825,74 @@ function RepositoryReviews({
           ) : result === 'unavailable' ? (
             <p>Reviews are unavailable. Retrying automatically.</p>
           ) : result.length === 0 ? (
-            <p>No reviews available.</p>
+            <>
+              <ReviewStateSummary reviews={result} />
+              <p>No reviews available.</p>
+            </>
           ) : (
-            <ul className={styles.reviews}>
-              {result.map((review) => (
-                <li key={review.id}>
-                  <strong>Review {review.headSha.slice(0, 12)}</strong> · {review.status}
-                  {review.decision !== null && ` · ${review.decision}`}
-                  {review.routing ? (
-                    <dl>
-                      <dt>Routing table</dt>
-                      <dd>{review.routing.tableVersion}</dd>
-                      {review.routing.policy && (
-                        <>
-                          <dt>Policy</dt>
-                          <dd>{review.routing.policy}</dd>
-                        </>
-                      )}
-                      <dt>Selected agents</dt>
-                      <dd>{review.routing.selectedAgents.join(', ') || 'None'}</dd>
-                      <dt>Mandatory agents</dt>
-                      <dd>{review.routing.mandatoryAgents.join(', ') || 'None'}</dd>
-                      <dt>Depth</dt>
-                      <dd>{review.routing.depth}</dd>
-                      {review.routing.tiers && (
-                        <>
-                          <dt>Tiers</dt>
-                          <dd>
-                            {Object.entries(review.routing.tiers)
-                              .map(([agent, tier]) => `${agent}: ${tier}`)
-                              .join(', ') || 'None'}
-                          </dd>
-                        </>
-                      )}
-                      {review.routing.risk && (
-                        <>
-                          <dt>Risk</dt>
-                          <dd>{review.routing.risk}</dd>
-                        </>
-                      )}
-                      {review.routing.fusionGroups && (
-                        <>
-                          <dt>Fusion groups</dt>
-                          <dd>
-                            {review.routing.fusionGroups
-                              .map((group) => group.join(', '))
-                              .join(' · ') || 'None'}
-                          </dd>
-                        </>
-                      )}
-                      {review.routing.justification && (
-                        <>
-                          <dt>Justification</dt>
-                          <dd>{review.routing.justification}</dd>
-                        </>
-                      )}
-                    </dl>
-                  ) : review.routing === null ? (
-                    <p>No routing details recorded.</p>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
+            <>
+              <ReviewStateSummary reviews={result} />
+              <ul className={styles.reviews}>
+                {result.map((review) => (
+                  <li key={review.id}>
+                    <strong>Review {review.headSha.slice(0, 12)}</strong> · {review.status}
+                    {review.decision !== null && ` · ${review.decision}`}
+                    {review.routing ? (
+                      <dl>
+                        <dt>Routing table</dt>
+                        <dd>{review.routing.tableVersion}</dd>
+                        {review.routing.policy && (
+                          <>
+                            <dt>Policy</dt>
+                            <dd>{review.routing.policy}</dd>
+                          </>
+                        )}
+                        <dt>Selected agents</dt>
+                        <dd>{review.routing.selectedAgents.join(', ') || 'None'}</dd>
+                        <dt>Mandatory agents</dt>
+                        <dd>{review.routing.mandatoryAgents.join(', ') || 'None'}</dd>
+                        <dt>Depth</dt>
+                        <dd>{review.routing.depth}</dd>
+                        {review.routing.tiers && (
+                          <>
+                            <dt>Tiers</dt>
+                            <dd>
+                              {Object.entries(review.routing.tiers)
+                                .map(([agent, tier]) => `${agent}: ${tier}`)
+                                .join(', ') || 'None'}
+                            </dd>
+                          </>
+                        )}
+                        {review.routing.risk && (
+                          <>
+                            <dt>Risk</dt>
+                            <dd>{review.routing.risk}</dd>
+                          </>
+                        )}
+                        {review.routing.fusionGroups && (
+                          <>
+                            <dt>Fusion groups</dt>
+                            <dd>
+                              {review.routing.fusionGroups
+                                .map((group) => group.join(', '))
+                                .join(' · ') || 'None'}
+                            </dd>
+                          </>
+                        )}
+                        {review.routing.justification && (
+                          <>
+                            <dt>Justification</dt>
+                            <dd>{review.routing.justification}</dd>
+                          </>
+                        )}
+                      </dl>
+                    ) : review.routing === null ? (
+                      <p>No routing details recorded.</p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </div>
       )}

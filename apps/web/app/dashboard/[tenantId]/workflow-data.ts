@@ -1,4 +1,5 @@
 import { parseSession } from './data';
+import { findNodeAtLocation, parseTree, visit, type Node } from 'jsonc-parser';
 
 type Identity = { userId: string; login: string; csrf: string };
 type Issue = { code: string; path: string[]; message: string };
@@ -8,6 +9,60 @@ export type Validation = {
   complete: boolean;
   errors: Issue[];
 };
+
+export type SourceRange = { offset: number; length: number };
+
+export function assertUniqueObjectKeys(source: string): void {
+  const keys: Set<string>[] = [];
+  let duplicate = false;
+  visit(source, {
+    onObjectBegin: () => {
+      keys.push(new Set());
+    },
+    onObjectProperty: (key) => {
+      const current = keys[keys.length - 1]!;
+      if (current.has(key)) duplicate = true;
+      current.add(key);
+    },
+    onObjectEnd: () => keys.pop(),
+  });
+  if (duplicate) throw new Error('Duplicate object key');
+}
+
+/** Return a source range only when every path segment identifies one node. */
+export function locateDiagnostic(source: string, path: string[]): SourceRange | null {
+  try {
+    assertUniqueObjectKeys(source);
+    parseDraft(source);
+    const tree = parseTree(source);
+    if (!tree) return null;
+    let node: Node | undefined = tree;
+    const location: (string | number)[] = [];
+    for (const part of path) {
+      if (!node) return null;
+      const current: Node = node;
+      if (current.type === 'array') {
+        if (!/^(0|[1-9]\d*)$/.test(part)) return null;
+        const index = Number(part);
+        const child: Node | undefined = current.children?.[index];
+        if (!child) return null;
+        location.push(index);
+        node = child;
+      } else if (current.type === 'object') {
+        const matches = (current.children ?? []).filter(
+          (property) => property.children?.[0]?.value === part,
+        );
+        if (matches.length !== 1 || !matches[0]?.children?.[1]) return null;
+        location.push(part);
+        node = matches[0].children[1];
+      } else return null;
+    }
+    const resolved = findNodeAtLocation(tree, location);
+    return resolved ? { offset: resolved.offset, length: resolved.length } : null;
+  } catch {
+    return null;
+  }
+}
 
 export class SessionError extends Error {}
 
