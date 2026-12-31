@@ -1,0 +1,291 @@
+{
+  "version": 1,
+  "revisions": {
+    "r0": {
+      "complete": true,
+      "indexes": [
+        {
+          "schema": "sales",
+          "table": "orders",
+          "name": "orders_reference",
+          "unique": true,
+          "predicate": { "kind": "unrestricted" }
+        },
+        {
+          "schema": "sales",
+          "table": "orders",
+          "name": "orders_by_customer",
+          "unique": false,
+          "predicate": { "kind": "filtered", "predicateId": "open" }
+        },
+        {
+          "schema": "archive",
+          "table": "orders",
+          "name": "orders_reference",
+          "unique": false,
+          "predicate": { "kind": "filtered", "predicateId": "fulfilled" }
+        }
+      ]
+    },
+    "r1": {
+      "complete": true,
+      "indexes": [
+        {
+          "schema": "sales",
+          "table": "orders",
+          "name": "orders_reference",
+          "unique": true,
+          "predicate": { "kind": "filtered", "predicateId": "open" }
+        },
+        {
+          "schema": "sales",
+          "table": "orders",
+          "name": "orders_by_customer",
+          "unique": false,
+          "predicate": { "kind": "filtered", "predicateId": "open" }
+        },
+        {
+          "schema": "archive",
+          "table": "orders",
+          "name": "orders_reference",
+          "unique": false,
+          "predicate": { "kind": "filtered", "predicateId": "fulfilled" }
+        }
+      ]
+    },
+    "r2": {
+      "complete": true,
+      "indexes": [
+        {
+          "schema": "sales",
+          "table": "orders",
+          "name": "orders_reference",
+          "unique": false,
+          "predicate": { "kind": "filtered", "predicateId": "awaiting-payment" }
+        },
+        {
+          "schema": "sales",
+          "table": "orders",
+          "name": "orders_by_customer",
+          "unique": false,
+          "predicate": { "kind": "filtered", "predicateId": "open" }
+        },
+        {
+          "schema": "archive",
+          "table": "orders",
+          "name": "orders_reference",
+          "unique": false,
+          "predicate": { "kind": "filtered", "predicateId": "fulfilled" }
+        }
+      ]
+    },
+    "r3": {
+      "complete": true,
+      "indexes": [
+        {
+          "schema": "sales",
+          "table": "orders",
+          "name": "orders_reference",
+          "unique": true,
+          "predicate": { "kind": "unrestricted" }
+        },
+        {
+          "schema": "sales",
+          "table": "orders",
+          "name": "orders_by_customer",
+          "unique": false,
+          "predicate": { "kind": "filtered", "predicateId": "open" }
+        },
+        {
+          "schema": "archive",
+          "table": "orders",
+          "name": "orders_reference",
+          "unique": false,
+          "predicate": { "kind": "filtered", "predicateId": "fulfilled" }
+        }
+      ]
+    },
+    "r1-reordered": {
+      "complete": true,
+      "indexes": [
+        {
+          "schema": "archive",
+          "table": "orders",
+          "name": "orders_reference",
+          "unique": false,
+          "predicate": { "kind": "filtered", "predicateId": "fulfilled" }
+        },
+        {
+          "schema": "sales",
+          "table": "orders",
+          "name": "orders_by_customer",
+          "unique": false,
+          "predicate": { "kind": "filtered", "predicateId": "open" }
+        },
+        {
+          "schema": "sales",
+          "table": "orders",
+          "name": "orders_reference",
+          "unique": true,
+          "predicate": { "kind": "filtered", "predicateId": "open" }
+        }
+      ]
+    },
+    "unknown": {
+      "complete": true,
+      "indexes": [
+        {
+          "schema": "sales",
+          "table": "orders",
+          "name": "orders_reference",
+          "unique": true,
+          "predicate": { "kind": "unknown" }
+        }
+      ]
+    },
+    "partial": {
+      "complete": false,
+      "indexes": [
+        {
+          "schema": "sales",
+          "table": "orders",
+          "name": "orders_reference",
+          "unique": true,
+          "predicate": { "kind": "filtered", "predicateId": "open" }
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "add",
+      "base": "r0",
+      "head": "r1",
+      "sources": [
+        { "path": "migrations/021_open.sql", "line": 12 },
+        { "path": "migrations/020_orders.sql", "line": 8 }
+      ],
+      "labels": {
+        "outcome": "regression",
+        "diagnostics": [
+          {
+            "code": "index-filter-added",
+            "schema": "sales",
+            "table": "orders",
+            "name": "orders_reference",
+            "beforeUnique": true,
+            "afterUnique": true,
+            "afterPredicateId": "open",
+            "sources": [
+              { "path": "migrations/020_orders.sql", "line": 8 },
+              { "path": "migrations/021_open.sql", "line": 12 }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "replace",
+      "base": "r1",
+      "head": "r2",
+      "sources": [
+        { "path": "migrations/022_payment.sql", "line": 15 },
+        { "path": "migrations/022_payment.sql", "line": 4 }
+      ],
+      "labels": {
+        "outcome": "regression",
+        "diagnostics": [
+          {
+            "code": "index-filter-replaced",
+            "schema": "sales",
+            "table": "orders",
+            "name": "orders_reference",
+            "beforeUnique": true,
+            "afterUnique": false,
+            "beforePredicateId": "open",
+            "afterPredicateId": "awaiting-payment",
+            "sources": [
+              { "path": "migrations/022_payment.sql", "line": 4 },
+              { "path": "migrations/022_payment.sql", "line": 15 }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "remove",
+      "base": "r2",
+      "head": "r3",
+      "sources": [{ "path": "migrations/023_restore.sql", "line": 9 }],
+      "labels": {
+        "outcome": "regression",
+        "diagnostics": [
+          {
+            "code": "index-filter-removed",
+            "schema": "sales",
+            "table": "orders",
+            "name": "orders_reference",
+            "beforeUnique": false,
+            "afterUnique": true,
+            "beforePredicateId": "awaiting-payment",
+            "sources": [{ "path": "migrations/023_restore.sql", "line": 9 }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "round-trip",
+      "base": "r0",
+      "head": "r3",
+      "sources": [
+        { "path": "migrations/021_open.sql", "line": 12 },
+        { "path": "migrations/022_payment.sql", "line": 15 },
+        { "path": "migrations/023_restore.sql", "line": 9 }
+      ],
+      "labels": { "outcome": "clean", "diagnostics": [] }
+    },
+    {
+      "id": "equivalent",
+      "base": "r1",
+      "head": "r1-reordered",
+      "sources": [{ "path": "migrations/024_reorder.sql", "line": 6 }],
+      "labels": { "outcome": "clean", "diagnostics": [] }
+    },
+    {
+      "id": "unknown",
+      "base": "r1",
+      "head": "unknown",
+      "sources": [{ "path": "migrations/025_orders.sql", "line": 7 }],
+      "labels": {
+        "outcome": "uncertain",
+        "diagnostics": [
+          {
+            "code": "partial-index-inconclusive",
+            "side": "after",
+            "reason": "missing-predicate-metadata",
+            "schema": "sales",
+            "table": "orders",
+            "name": "orders_reference",
+            "sources": [{ "path": "migrations/025_orders.sql", "line": 7 }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete",
+      "base": "r0",
+      "head": "partial",
+      "sources": [{ "path": "migrations/026_partial.sql", "line": 3 }],
+      "labels": {
+        "outcome": "uncertain",
+        "diagnostics": [
+          {
+            "code": "partial-index-inventory-incomplete",
+            "side": "after",
+            "sources": [{ "path": "migrations/026_partial.sql", "line": 3 }]
+          }
+        ]
+      }
+    }
+  ]
+}
