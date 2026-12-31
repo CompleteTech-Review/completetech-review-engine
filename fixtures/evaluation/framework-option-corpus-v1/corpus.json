@@ -1,0 +1,329 @@
+{
+  "version": 1,
+  "inventory": [
+    {
+      "source": "platform",
+      "configurationRef": "platform-v1",
+      "ruleIds": ["vue/order-in-components", "react/jsx-key", "react-hooks/exhaustive-deps"]
+    },
+    {
+      "source": "platform",
+      "configurationRef": "platform-v2",
+      "ruleIds": ["vue/order-in-components", "react/jsx-key", "react-hooks/exhaustive-deps"]
+    },
+    {
+      "source": "repository",
+      "configurationRef": "repo-v1",
+      "ruleIds": ["custom/repo-only"]
+    }
+  ],
+  "plugins": [
+    { "plugin": "vue", "version": "9.28.0" },
+    { "plugin": "react", "version": "7.37.0" },
+    { "plugin": "react-hooks", "version": "5.0.0" },
+    { "plugin": "custom", "version": "1.0.0" }
+  ],
+  "cases": [
+    {
+      "id": "ordered-array-override",
+      "selection": { "snapshot": { "baseRepositoryId": "42", "headRepositoryId": "42" } },
+      "before": {
+        "platformConfigRef": "platform-v1",
+        "execution": { "source": "platform", "configurationRef": "platform-v1" },
+        "entries": [
+          {
+            "file": "src/Checkout.vue",
+            "plugin": "vue",
+            "ruleId": "vue/order-in-components",
+            "severity": "error",
+            "options": [{ "order": ["props", "emits", "setup"] }]
+          },
+          {
+            "file": "src/Profile.vue",
+            "plugin": "vue",
+            "ruleId": "vue/order-in-components",
+            "severity": "error",
+            "options": [
+              { "order": ["props", "methods"], "groups": { "public": true, "private": false } }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "platformConfigRef": "platform-v2",
+        "execution": { "source": "platform", "configurationRef": "platform-v2" },
+        "entries": [
+          {
+            "file": "src/Checkout.vue",
+            "plugin": "vue",
+            "ruleId": "vue/order-in-components",
+            "severity": "error",
+            "options": [{ "order": ["emits", "props", "setup"] }]
+          },
+          {
+            "file": "src/Profile.vue",
+            "plugin": "vue",
+            "ruleId": "vue/order-in-components",
+            "severity": "error",
+            "options": [
+              { "groups": { "private": false, "public": true }, "order": ["props", "methods"] }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "compared",
+        "unchangedCount": 1,
+        "skippedCount": 0,
+        "changes": [
+          {
+            "file": "src/Checkout.vue",
+            "plugin": "vue",
+            "ruleId": "vue/order-in-components",
+            "severity": "error",
+            "change": "options_changed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "equivalent-object-keys",
+      "selection": { "snapshot": { "baseRepositoryId": "42", "headRepositoryId": "42" } },
+      "before": {
+        "platformConfigRef": "platform-v1",
+        "execution": { "source": "platform", "configurationRef": "platform-v1" },
+        "entries": [
+          {
+            "file": "src/Profile.vue",
+            "plugin": "vue",
+            "ruleId": "vue/order-in-components",
+            "severity": 2,
+            "options": [
+              { "order": ["props", "methods"], "groups": { "public": true, "private": false } }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "platformConfigRef": "platform-v2",
+        "execution": { "source": "platform", "configurationRef": "platform-v2" },
+        "entries": [
+          {
+            "file": "src/Profile.vue",
+            "plugin": "vue",
+            "ruleId": "vue/order-in-components",
+            "severity": "error",
+            "options": [
+              { "groups": { "private": false, "public": true }, "order": ["props", "methods"] }
+            ]
+          }
+        ]
+      },
+      "expected": { "status": "compared", "unchangedCount": 1, "skippedCount": 0, "changes": [] }
+    },
+    {
+      "id": "missing-vs-null",
+      "selection": { "snapshot": { "baseRepositoryId": "42", "headRepositoryId": "42" } },
+      "before": {
+        "platformConfigRef": "platform-v1",
+        "execution": { "source": "platform", "configurationRef": "platform-v1" },
+        "entries": [
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "react",
+            "ruleId": "react/jsx-key",
+            "severity": "error"
+          },
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "react-hooks",
+            "ruleId": "react-hooks/exhaustive-deps",
+            "severity": 1,
+            "options": [{}]
+          }
+        ]
+      },
+      "after": {
+        "platformConfigRef": "platform-v2",
+        "execution": { "source": "platform", "configurationRef": "platform-v2" },
+        "entries": [
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "react",
+            "ruleId": "react/jsx-key",
+            "severity": "error",
+            "options": null
+          },
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "react-hooks",
+            "ruleId": "react-hooks/exhaustive-deps",
+            "severity": "warn",
+            "options": [{ "additionalHooks": null }]
+          }
+        ]
+      },
+      "expected": {
+        "status": "compared",
+        "unchangedCount": 0,
+        "skippedCount": 0,
+        "changes": [
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "react",
+            "ruleId": "react/jsx-key",
+            "severity": "error",
+            "change": "options_changed"
+          },
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "react-hooks",
+            "ruleId": "react-hooks/exhaustive-deps",
+            "severity": "warn",
+            "change": "options_changed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "severity-only",
+      "selection": { "snapshot": { "baseRepositoryId": "42", "headRepositoryId": "42" } },
+      "before": {
+        "platformConfigRef": "platform-v1",
+        "execution": { "source": "platform", "configurationRef": "platform-v1" },
+        "entries": [
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "react",
+            "ruleId": "react/jsx-key",
+            "severity": "warn",
+            "options": [{ "checkFragmentShorthand": true }]
+          },
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "react-hooks",
+            "ruleId": "react-hooks/exhaustive-deps",
+            "severity": "warn",
+            "options": [{ "additionalHooks": "useCart" }]
+          }
+        ]
+      },
+      "after": {
+        "platformConfigRef": "platform-v2",
+        "execution": { "source": "platform", "configurationRef": "platform-v2" },
+        "entries": [
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "react",
+            "ruleId": "react/jsx-key",
+            "severity": "error",
+            "options": [{ "checkFragmentShorthand": true }]
+          },
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "react-hooks",
+            "ruleId": "react-hooks/exhaustive-deps",
+            "severity": "warn",
+            "options": [{ "additionalHooks": "useCart" }]
+          }
+        ]
+      },
+      "expected": { "status": "compared", "unchangedCount": 1, "skippedCount": 1, "changes": [] }
+    },
+    {
+      "id": "fork-platform-only",
+      "selection": {
+        "snapshot": { "baseRepositoryId": "42", "headRepositoryId": "43" },
+        "repositoryConfigRef": "repo-v1"
+      },
+      "before": {
+        "platformConfigRef": "platform-v1",
+        "execution": { "source": "platform", "configurationRef": "platform-v1" },
+        "entries": [
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "custom",
+            "ruleId": "custom/repo-only",
+            "severity": "error",
+            "options": [{ "mode": "strict" }]
+          },
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "react-hooks",
+            "ruleId": "react-hooks/exhaustive-deps",
+            "severity": "warn",
+            "options": [{ "additionalHooks": "useCart" }]
+          }
+        ]
+      },
+      "after": {
+        "platformConfigRef": "platform-v2",
+        "execution": { "source": "platform", "configurationRef": "platform-v2" },
+        "entries": [
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "custom",
+            "ruleId": "custom/repo-only",
+            "severity": "error",
+            "options": [{ "mode": "loose" }]
+          },
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "react-hooks",
+            "ruleId": "react-hooks/exhaustive-deps",
+            "severity": "warn",
+            "options": [{ "additionalHooks": "useBasket" }]
+          }
+        ]
+      },
+      "expected": {
+        "status": "compared",
+        "unchangedCount": 0,
+        "skippedCount": 1,
+        "changes": [
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "react-hooks",
+            "ruleId": "react-hooks/exhaustive-deps",
+            "severity": "warn",
+            "change": "options_changed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mismatched-execution",
+      "selection": {
+        "snapshot": { "baseRepositoryId": "42", "headRepositoryId": "43" },
+        "repositoryConfigRef": "repo-v1"
+      },
+      "before": {
+        "platformConfigRef": "platform-v1",
+        "execution": { "source": "platform", "configurationRef": "platform-v1" },
+        "entries": [
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "react-hooks",
+            "ruleId": "react-hooks/exhaustive-deps",
+            "severity": "warn",
+            "options": [{ "additionalHooks": "useCart" }]
+          }
+        ]
+      },
+      "after": {
+        "platformConfigRef": "platform-v2",
+        "execution": { "source": "platform", "configurationRef": "platform-v1" },
+        "entries": [
+          {
+            "file": "src/Cart.tsx",
+            "plugin": "react-hooks",
+            "ruleId": "react-hooks/exhaustive-deps",
+            "severity": "warn",
+            "options": [{ "additionalHooks": "useBasket" }]
+          }
+        ]
+      },
+      "expected": { "status": "unavailable", "side": "after", "reason": "execution_mismatch" }
+    }
+  ]
+}
