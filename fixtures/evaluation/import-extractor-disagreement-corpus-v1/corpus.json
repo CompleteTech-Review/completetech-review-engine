@@ -1,0 +1,344 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "import-extractor-disagreement-corpus-v1",
+  "adapterVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "equal-count-swapped-targets",
+      "input": {
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "fileScope": ["app.ts", "job.ts", "data.ts", "cache.ts", "log.ts"],
+        "dependencyCruiser": {
+          "repositoryFiles": ["app.ts", "job.ts", "data.ts", "cache.ts", "log.ts"],
+          "modules": [
+            {
+              "source": "app.ts",
+              "dependencies": [
+                { "kind": "local", "resolved": "data.ts" },
+                { "kind": "local", "resolved": "log.ts" }
+              ]
+            },
+            { "source": "job.ts", "dependencies": [{ "kind": "local", "resolved": "cache.ts" }] },
+            { "source": "data.ts", "dependencies": [] },
+            { "source": "cache.ts", "dependencies": [] },
+            { "source": "log.ts", "dependencies": [] }
+          ],
+          "extractionComplete": true
+        },
+        "madge": {
+          "toolVersion": "madge@8.0.0",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "complete": true,
+          "adjacency": {
+            "app.ts": ["cache.ts", "log.ts"],
+            "job.ts": ["data.ts"],
+            "data.ts": [],
+            "cache.ts": [],
+            "log.ts": []
+          }
+        }
+      },
+      "expected": {
+        "missingModules": [],
+        "missingEdges": [
+          { "source": "app.ts", "target": "data.ts", "missingFrom": "madge" },
+          { "source": "job.ts", "target": "cache.ts", "missingFrom": "madge" },
+          { "source": "app.ts", "target": "cache.ts", "missingFrom": "dependency_cruiser" },
+          { "source": "job.ts", "target": "data.ts", "missingFrom": "dependency_cruiser" }
+        ]
+      }
+    },
+    {
+      "id": "reversed-cycle-edge",
+      "input": {
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "fileScope": ["a.ts", "b.ts", "c.ts"],
+        "dependencyCruiser": {
+          "repositoryFiles": ["a.ts", "b.ts", "c.ts"],
+          "modules": [
+            { "source": "a.ts", "dependencies": [{ "kind": "local", "resolved": "b.ts" }] },
+            { "source": "b.ts", "dependencies": [{ "kind": "local", "resolved": "c.ts" }] },
+            { "source": "c.ts", "dependencies": [{ "kind": "local", "resolved": "a.ts" }] }
+          ],
+          "extractionComplete": true
+        },
+        "madge": {
+          "toolVersion": "madge@8.0.0",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "complete": true,
+          "adjacency": { "a.ts": ["b.ts", "c.ts"], "b.ts": ["c.ts"], "c.ts": [] }
+        }
+      },
+      "expected": {
+        "missingModules": [],
+        "missingEdges": [
+          { "source": "c.ts", "target": "a.ts", "missingFrom": "madge" },
+          { "source": "a.ts", "target": "c.ts", "missingFrom": "dependency_cruiser" }
+        ]
+      }
+    },
+    {
+      "id": "isolated-module-omitted",
+      "input": {
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "fileScope": ["app.ts", "log.ts", "unused.ts"],
+        "dependencyCruiser": {
+          "repositoryFiles": ["app.ts", "log.ts", "unused.ts"],
+          "modules": [
+            { "source": "app.ts", "dependencies": [{ "kind": "local", "resolved": "log.ts" }] },
+            { "source": "log.ts", "dependencies": [] },
+            { "source": "unused.ts", "dependencies": [] }
+          ],
+          "extractionComplete": true
+        },
+        "madge": {
+          "toolVersion": "madge@8.0.0",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "complete": true,
+          "adjacency": { "app.ts": ["log.ts"], "log.ts": [] }
+        }
+      },
+      "expected": {
+        "missingModules": [{ "module": "unused.ts", "missingFrom": "madge" }],
+        "missingEdges": []
+      }
+    },
+    {
+      "id": "omitted-module-and-edges",
+      "input": {
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "fileScope": ["app.ts", "data.ts", "cache.ts", "log.ts"],
+        "dependencyCruiser": {
+          "repositoryFiles": ["app.ts", "data.ts", "cache.ts", "log.ts"],
+          "modules": [
+            {
+              "source": "app.ts",
+              "dependencies": [
+                { "kind": "local", "resolved": "log.ts" },
+                { "kind": "local", "resolved": "data.ts" },
+                { "kind": "local", "resolved": "data.ts" }
+              ]
+            },
+            { "source": "data.ts", "dependencies": [] },
+            { "source": "cache.ts", "dependencies": [] },
+            { "source": "log.ts", "dependencies": [] }
+          ],
+          "extractionComplete": true
+        },
+        "madge": {
+          "toolVersion": "madge@8.0.0",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "complete": true,
+          "adjacency": {
+            "app.ts": ["cache.ts", "cache.ts", "log.ts"],
+            "cache.ts": [],
+            "log.ts": []
+          }
+        }
+      },
+      "expected": {
+        "missingModules": [{ "module": "data.ts", "missingFrom": "madge" }],
+        "missingEdges": [
+          { "source": "app.ts", "target": "cache.ts", "missingFrom": "dependency_cruiser" },
+          { "source": "app.ts", "target": "data.ts", "missingFrom": "madge" }
+        ]
+      }
+    },
+    {
+      "id": "duplicate-references",
+      "input": {
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "fileScope": ["app.ts", "data.ts", "log.ts"],
+        "dependencyCruiser": {
+          "repositoryFiles": ["app.ts", "data.ts", "log.ts"],
+          "modules": [
+            {
+              "source": "app.ts",
+              "dependencies": [
+                { "kind": "local", "resolved": "data.ts" },
+                { "kind": "local", "resolved": "data.ts" },
+                { "kind": "local", "resolved": "log.ts" }
+              ]
+            },
+            { "source": "data.ts", "dependencies": [] },
+            { "source": "log.ts", "dependencies": [] }
+          ],
+          "extractionComplete": true
+        },
+        "madge": {
+          "toolVersion": "madge@8.0.0",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "complete": true,
+          "adjacency": { "app.ts": ["data.ts", "log.ts", "log.ts"], "data.ts": [], "log.ts": [] }
+        }
+      },
+      "expected": { "missingModules": [], "missingEdges": [] }
+    },
+    {
+      "id": "reordered-match",
+      "input": {
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "fileScope": ["log.ts", "app.ts", "data.ts"],
+        "dependencyCruiser": {
+          "repositoryFiles": ["log.ts", "app.ts", "data.ts"],
+          "modules": [
+            {
+              "source": "app.ts",
+              "dependencies": [
+                { "kind": "local", "resolved": "data.ts" },
+                { "kind": "local", "resolved": "log.ts" }
+              ]
+            },
+            { "source": "data.ts", "dependencies": [{ "kind": "local", "resolved": "log.ts" }] },
+            { "source": "log.ts", "dependencies": [] }
+          ],
+          "extractionComplete": true
+        },
+        "madge": {
+          "toolVersion": "madge@8.0.0",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "complete": true,
+          "adjacency": { "log.ts": [], "data.ts": ["log.ts"], "app.ts": ["log.ts", "data.ts"] }
+        }
+      },
+      "expected": { "missingModules": [], "missingEdges": [] }
+    }
+  ],
+  "unavailableCases": [
+    {
+      "id": "cruiser-incomplete",
+      "input": {
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "fileScope": ["app.ts", "log.ts"],
+        "dependencyCruiser": {
+          "repositoryFiles": ["app.ts", "log.ts"],
+          "modules": [
+            { "source": "app.ts", "dependencies": [{ "kind": "local", "resolved": "log.ts" }] },
+            { "source": "log.ts", "dependencies": [] }
+          ],
+          "extractionComplete": false
+        },
+        "madge": {
+          "toolVersion": "madge@8.0.0",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "complete": true,
+          "adjacency": { "app.ts": ["log.ts"], "log.ts": [] }
+        }
+      },
+      "unavailableReasons": ["dependency_cruiser_extraction_incomplete"]
+    },
+    {
+      "id": "cruiser-missing-report-module",
+      "input": {
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "fileScope": ["app.ts", "log.ts", "unused.ts"],
+        "dependencyCruiser": {
+          "repositoryFiles": ["app.ts", "log.ts", "unused.ts"],
+          "modules": [
+            { "source": "app.ts", "dependencies": [{ "kind": "local", "resolved": "log.ts" }] },
+            { "source": "log.ts", "dependencies": [] }
+          ],
+          "extractionComplete": true
+        },
+        "madge": {
+          "toolVersion": "madge@8.0.0",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "complete": true,
+          "adjacency": { "app.ts": ["log.ts"], "log.ts": [], "unused.ts": [] }
+        }
+      },
+      "unavailableReasons": ["dependency_cruiser_missing_report_module"]
+    },
+    {
+      "id": "cruiser-unresolved",
+      "input": {
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "fileScope": ["app.ts", "log.ts"],
+        "dependencyCruiser": {
+          "repositoryFiles": ["app.ts", "log.ts"],
+          "modules": [
+            {
+              "source": "app.ts",
+              "dependencies": [{ "kind": "local", "resolved": "log.ts" }, { "kind": "local" }]
+            },
+            { "source": "log.ts", "dependencies": [] }
+          ],
+          "extractionComplete": true
+        },
+        "madge": {
+          "toolVersion": "madge@8.0.0",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "complete": true,
+          "adjacency": { "app.ts": ["log.ts"], "log.ts": [] }
+        }
+      },
+      "unavailableReasons": ["dependency_cruiser_unresolved_local_dependency"]
+    },
+    {
+      "id": "madge-incomplete",
+      "input": {
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "fileScope": ["app.ts", "log.ts"],
+        "dependencyCruiser": {
+          "repositoryFiles": ["app.ts", "log.ts"],
+          "modules": [
+            { "source": "app.ts", "dependencies": [{ "kind": "local", "resolved": "log.ts" }] },
+            { "source": "log.ts", "dependencies": [] }
+          ],
+          "extractionComplete": true
+        },
+        "madge": {
+          "toolVersion": "madge@8.0.0",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "complete": false,
+          "adjacency": { "app.ts": ["log.ts"], "log.ts": [] }
+        }
+      },
+      "unavailableReasons": ["madge_incomplete"]
+    },
+    {
+      "id": "madge-unresolved",
+      "input": {
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "fileScope": ["app.ts", "log.ts"],
+        "dependencyCruiser": {
+          "repositoryFiles": ["app.ts", "log.ts"],
+          "modules": [
+            { "source": "app.ts", "dependencies": [{ "kind": "local", "resolved": "log.ts" }] },
+            { "source": "log.ts", "dependencies": [] }
+          ],
+          "extractionComplete": true
+        },
+        "madge": {
+          "toolVersion": "madge@8.0.0",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "complete": true,
+          "adjacency": { "app.ts": ["log.ts", "unknown.ts"], "log.ts": [] }
+        }
+      },
+      "unavailableReasons": ["madge_unresolved_local_dependency"]
+    },
+    {
+      "id": "revision-mismatch",
+      "input": {
+        "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "fileScope": ["app.ts", "log.ts"],
+        "dependencyCruiser": {
+          "repositoryFiles": ["app.ts", "log.ts"],
+          "modules": [
+            { "source": "app.ts", "dependencies": [{ "kind": "local", "resolved": "log.ts" }] },
+            { "source": "log.ts", "dependencies": [] }
+          ],
+          "extractionComplete": true
+        },
+        "madge": {
+          "toolVersion": "madge@8.0.0",
+          "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "complete": true,
+          "adjacency": { "app.ts": ["log.ts"], "log.ts": [] }
+        }
+      },
+      "unavailableReasons": ["revision_mismatch"]
+    }
+  ]
+}
