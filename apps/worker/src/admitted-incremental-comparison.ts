@@ -36,6 +36,37 @@ export type AdmittedIncrementalInventory = Readonly<{
   findings: IncrementalReviewInput['findings'];
 }>;
 
+// Match planIncrementalReview's own-index semantics and bound the copy before iterating.
+function copyIndexed<T>(values: readonly T[], limit: number, copy: (value: T) => T): T[] {
+  if (!Array.isArray(values)) throw new Error('Invalid incremental review input');
+  const length = values.length;
+  if (length > limit) throw new Error('Invalid incremental review input');
+  const result: T[] = [];
+  for (let i = 0; i < length; i++) {
+    if (!Object.hasOwn(values, i)) throw new Error('Invalid incremental review input');
+    result.push(copy(values[i]!));
+  }
+  return result;
+}
+
+function snapshotInventory(input: AdmittedIncrementalInventory): AdmittedIncrementalInventory {
+  const previousReviewedSha = input.previousReviewedSha;
+  check(sha.test(previousReviewedSha));
+  let remainingPaths = 30_000;
+  const agents = copyIndexed(input.agents, 256, (agent) => {
+    if (!agent) throw new Error('Invalid incremental review input');
+    const id = agent.id;
+    const paths = copyIndexed(agent.paths, remainingPaths, (path) => path);
+    remainingPaths -= paths.length;
+    return { id, paths };
+  });
+  const findings = copyIndexed(input.findings, 10_000, (finding) => {
+    if (!finding) throw new Error('Invalid incremental review input');
+    return { id: finding.id, status: finding.status };
+  });
+  return { previousReviewedSha, agents, findings };
+}
+
 /** Read and validate the canonical admitted snapshot independently of delta eligibility. */
 export async function readAdmittedSnapshot(
   reader: AdmittedCaptureReader,
@@ -51,8 +82,10 @@ export async function readAdmittedSnapshot(
     signal,
   );
   signal?.throwIfAborted();
-  const { binding, capture } = admitted;
-  check(binding && capture && binding.tenantId === pins.tenantId && binding.runId === pins.runId);
+  const { binding: sourceBinding, capture } = admitted;
+  check(sourceBinding && capture);
+  const binding = { ...sourceBinding };
+  check(binding.tenantId === pins.tenantId && binding.runId === pins.runId);
   check(
     binding.repositoryId === pins.repositoryId &&
       binding.pullNumber === pins.pullNumber &&
@@ -137,8 +170,8 @@ export async function planAdmittedIncrementalComparison(
   inventory: AdmittedIncrementalInventory,
   signal?: AbortSignal,
 ) {
-  const previousReviewedSha = inventory.previousReviewedSha;
-  check(sha.test(previousReviewedSha));
+  signal?.throwIfAborted();
+  const { previousReviewedSha, agents, findings } = snapshotInventory(inventory);
   const { binding, snapshot } = await readAdmittedSnapshot(reader, pins, signal);
   signal?.throwIfAborted();
   if (snapshot.mergeBaseSha !== previousReviewedSha)
@@ -151,8 +184,8 @@ export async function planAdmittedIncrementalComparison(
     baseSha: previousReviewedSha,
     headSha: snapshot.headSha,
     changes,
-    agents: inventory.agents,
-    findings: inventory.findings,
+    agents,
+    findings,
   });
   signal?.throwIfAborted();
   return { binding, snapshot, eligible: true as const, plan };
