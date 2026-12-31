@@ -1,0 +1,239 @@
+{
+  "version": 1,
+  "scope": "Fictional changed-file sets and caller-attested jscpd scan inventories replayed through projectCloneReportFileCoverage; no jscpd execution.",
+  "cases": [
+    {
+      "id": "partial-scan-omitted-changed-files-and-cross-file-pair",
+      "description": "Two changed files are absent from a partial inventory; one scanned changed file pairs with an unchanged scanned counterpart, with equivalent reversed duplicate observations.",
+      "input": {
+        "executionId": "run-partial",
+        "repositoryRoot": "/fixture/repo",
+        "reviewedRevision": "head-v1",
+        "changedFiles": [
+          {
+            "path": "src/with-clone.ts",
+            "lines": []
+          },
+          {
+            "path": "src/scanned-empty.ts",
+            "lines": []
+          },
+          {
+            "path": "src/omitted-a.ts",
+            "lines": []
+          },
+          {
+            "path": "src/omitted-b.ts",
+            "lines": []
+          }
+        ],
+        "inventory": {
+          "executionId": "run-partial",
+          "repositoryRoot": "/fixture/repo",
+          "revision": "head-v1",
+          "files": ["src/with-clone.ts", "src/scanned-empty.ts", "src/unchanged.ts"]
+        },
+        "pairs": [
+          {
+            "first": {
+              "path": "src/with-clone.ts",
+              "start": 4,
+              "end": 9
+            },
+            "second": {
+              "path": "src/unchanged.ts",
+              "start": 20,
+              "end": 25
+            }
+          },
+          {
+            "first": {
+              "path": "src/unchanged.ts",
+              "start": 20,
+              "end": 25
+            },
+            "second": {
+              "path": "src/with-clone.ts",
+              "start": 4,
+              "end": 9
+            }
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "filesWithClones": ["src/with-clone.ts"],
+        "filesWithoutClones": ["src/scanned-empty.ts"],
+        "omittedFiles": ["src/omitted-a.ts", "src/omitted-b.ts"],
+        "pairs": [
+          {
+            "first": {
+              "path": "src/unchanged.ts",
+              "start": 20,
+              "end": 25
+            },
+            "second": {
+              "path": "src/with-clone.ts",
+              "start": 4,
+              "end": 9
+            }
+          }
+        ]
+      },
+      "omissionLabels": ["src/omitted-a.ts", "src/omitted-b.ts"]
+    },
+    {
+      "id": "complete-empty-scan-is-clean",
+      "description": "A complete inventory with no pairs distinguishes scanned changed files from omissions and reports no omissions.",
+      "input": {
+        "executionId": "run-empty",
+        "repositoryRoot": "/fixture/repo",
+        "reviewedRevision": "head-v1",
+        "changedFiles": [
+          {
+            "path": "src/alpha.ts",
+            "lines": []
+          },
+          {
+            "path": "src/beta.ts",
+            "lines": []
+          }
+        ],
+        "inventory": {
+          "executionId": "run-empty",
+          "repositoryRoot": "/fixture/repo",
+          "revision": "head-v1",
+          "files": ["src/alpha.ts", "src/beta.ts", "src/unchanged.ts"]
+        },
+        "pairs": []
+      },
+      "expected": {
+        "status": "complete",
+        "filesWithClones": [],
+        "filesWithoutClones": ["src/alpha.ts", "src/beta.ts"],
+        "omittedFiles": [],
+        "pairs": []
+      },
+      "omissionLabels": []
+    },
+    {
+      "id": "complete-scan-with-normalized-pairs",
+      "description": "A complete non-empty scan canonicalizes duplicate reversed pairs and reports the changed endpoint with a clone.",
+      "input": {
+        "executionId": "run-pairs",
+        "repositoryRoot": "/fixture/repo",
+        "reviewedRevision": "head-v1",
+        "changedFiles": [
+          {
+            "path": "lib/changed.ts",
+            "lines": []
+          },
+          {
+            "path": "lib/quiet.ts",
+            "lines": []
+          }
+        ],
+        "inventory": {
+          "executionId": "run-pairs",
+          "repositoryRoot": "/fixture/repo",
+          "revision": "head-v1",
+          "files": ["lib/changed.ts", "lib/quiet.ts", "lib/peer.ts"]
+        },
+        "pairs": [
+          {
+            "first": {
+              "path": "lib/peer.ts",
+              "start": 30,
+              "end": 35
+            },
+            "second": {
+              "path": "lib/changed.ts",
+              "start": 10,
+              "end": 15
+            }
+          },
+          {
+            "first": {
+              "path": "lib/changed.ts",
+              "start": 10,
+              "end": 15
+            },
+            "second": {
+              "path": "lib/peer.ts",
+              "start": 30,
+              "end": 35
+            }
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "filesWithClones": ["lib/changed.ts"],
+        "filesWithoutClones": ["lib/quiet.ts"],
+        "omittedFiles": [],
+        "pairs": [
+          {
+            "first": {
+              "path": "lib/changed.ts",
+              "start": 10,
+              "end": 15
+            },
+            "second": {
+              "path": "lib/peer.ts",
+              "start": 30,
+              "end": 35
+            }
+          }
+        ]
+      },
+      "omissionLabels": []
+    },
+    {
+      "id": "absent-inventory-inconclusive",
+      "description": "Without an inventory the projection is incomplete, even when changed paths are known.",
+      "input": {
+        "executionId": "run-absent",
+        "repositoryRoot": "/fixture/repo",
+        "reviewedRevision": "head-v1",
+        "changedFiles": [
+          {
+            "path": "src/unknown.ts",
+            "lines": []
+          }
+        ],
+        "pairs": []
+      },
+      "expected": {
+        "status": "incomplete",
+        "filesWithClones": null,
+        "filesWithoutClones": null,
+        "omittedFiles": null,
+        "pairs": null
+      },
+      "inconclusive": "inventory absent; omission status cannot be measured"
+    },
+    {
+      "id": "mismatched-revision-rejected-control",
+      "description": "A scan inventory bound to a different revision is rejected before it can be scored.",
+      "input": {
+        "executionId": "run-stale",
+        "repositoryRoot": "/fixture/repo",
+        "reviewedRevision": "head-v2",
+        "changedFiles": [
+          {
+            "path": "src/omitted.ts",
+            "lines": []
+          }
+        ],
+        "inventory": {
+          "executionId": "run-stale",
+          "repositoryRoot": "/fixture/repo",
+          "revision": "head-v1",
+          "files": []
+        },
+        "pairs": []
+      },
+      "rejected": "invalid_provenance"
+    }
+  ]
+}
