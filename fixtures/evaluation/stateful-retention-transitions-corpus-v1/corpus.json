@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "before": {
+    "path": "templates/db.yaml",
+    "documents": [
+      {
+        "documentIndex": 0,
+        "apiVersion": "apps/v1",
+        "kind": "StatefulSet",
+        "name": "db",
+        "namespace": "blue",
+        "volumeClaimTemplates": [{ "name": "wal" }, { "name": "data" }]
+      },
+      {
+        "documentIndex": 1,
+        "apiVersion": "apps/v1",
+        "kind": "StatefulSet",
+        "name": "db",
+        "namespace": "green",
+        "volumeClaimTemplates": [{ "name": "index" }, { "name": "cache" }]
+      }
+    ]
+  },
+  "after": {
+    "path": "templates/storage.yaml",
+    "documents": [
+      {
+        "documentIndex": 0,
+        "apiVersion": "apps/v1",
+        "kind": "StatefulSet",
+        "name": "db",
+        "namespace": "green",
+        "volumeClaimTemplates": [{ "name": "cache" }, { "name": "index" }]
+      },
+      {
+        "documentIndex": 1,
+        "apiVersion": "apps/v1",
+        "kind": "StatefulSet",
+        "name": "db",
+        "namespace": "blue",
+        "volumeClaimTemplates": [{ "name": "logs" }, { "name": "data" }]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "seeded-deletion",
+      "before": { "blue": {}, "green": { "whenDeleted": "Delete" } },
+      "after": { "blue": { "whenDeleted": "Delete" }, "green": { "whenDeleted": "Delete" } },
+      "expected": [
+        {
+          "resource": {
+            "apiVersion": "apps/v1",
+            "kind": "StatefulSet",
+            "name": "db",
+            "namespace": "blue"
+          },
+          "source": {
+            "before": { "templatePath": "templates/db.yaml", "documentIndex": 0 },
+            "after": { "templatePath": "templates/storage.yaml", "documentIndex": 1 }
+          },
+          "field": "whenDeleted",
+          "defaulted": { "before": true, "after": false },
+          "claimTemplates": [
+            { "name": "data", "state": "retained" },
+            { "name": "logs", "state": "added" },
+            { "name": "wal", "state": "removed" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seeded-scale-down",
+      "before": { "blue": {}, "green": { "whenScaled": "Retain" } },
+      "after": { "blue": {}, "green": { "whenScaled": "Delete" } },
+      "expected": [
+        {
+          "resource": {
+            "apiVersion": "apps/v1",
+            "kind": "StatefulSet",
+            "name": "db",
+            "namespace": "green"
+          },
+          "source": {
+            "before": { "templatePath": "templates/db.yaml", "documentIndex": 1 },
+            "after": { "templatePath": "templates/storage.yaml", "documentIndex": 0 }
+          },
+          "field": "whenScaled",
+          "defaulted": { "before": false, "after": false },
+          "claimTemplates": [
+            { "name": "cache", "state": "retained" },
+            { "name": "index", "state": "retained" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seeded-opposite-directions",
+      "before": {
+        "blue": { "whenDeleted": "Retain", "whenScaled": "Delete" },
+        "green": { "whenDeleted": "Delete" }
+      },
+      "after": {
+        "blue": { "whenDeleted": "Delete", "whenScaled": "Retain" },
+        "green": { "whenScaled": "Delete" }
+      },
+      "expected": [
+        {
+          "resource": {
+            "apiVersion": "apps/v1",
+            "kind": "StatefulSet",
+            "name": "db",
+            "namespace": "blue"
+          },
+          "source": {
+            "before": { "templatePath": "templates/db.yaml", "documentIndex": 0 },
+            "after": { "templatePath": "templates/storage.yaml", "documentIndex": 1 }
+          },
+          "field": "whenDeleted",
+          "defaulted": { "before": false, "after": false },
+          "claimTemplates": [
+            { "name": "data", "state": "retained" },
+            { "name": "logs", "state": "added" },
+            { "name": "wal", "state": "removed" }
+          ]
+        },
+        {
+          "resource": {
+            "apiVersion": "apps/v1",
+            "kind": "StatefulSet",
+            "name": "db",
+            "namespace": "green"
+          },
+          "source": {
+            "before": { "templatePath": "templates/db.yaml", "documentIndex": 1 },
+            "after": { "templatePath": "templates/storage.yaml", "documentIndex": 0 }
+          },
+          "field": "whenScaled",
+          "defaulted": { "before": true, "after": false },
+          "claimTemplates": [
+            { "name": "cache", "state": "retained" },
+            { "name": "index", "state": "retained" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seeded-both-fields",
+      "before": { "blue": { "whenScaled": "Retain" }, "green": {} },
+      "after": { "blue": { "whenDeleted": "Delete", "whenScaled": "Delete" }, "green": {} },
+      "expected": [
+        {
+          "resource": {
+            "apiVersion": "apps/v1",
+            "kind": "StatefulSet",
+            "name": "db",
+            "namespace": "blue"
+          },
+          "source": {
+            "before": { "templatePath": "templates/db.yaml", "documentIndex": 0 },
+            "after": { "templatePath": "templates/storage.yaml", "documentIndex": 1 }
+          },
+          "field": "whenDeleted",
+          "defaulted": { "before": true, "after": false },
+          "claimTemplates": [
+            { "name": "data", "state": "retained" },
+            { "name": "logs", "state": "added" },
+            { "name": "wal", "state": "removed" }
+          ]
+        },
+        {
+          "resource": {
+            "apiVersion": "apps/v1",
+            "kind": "StatefulSet",
+            "name": "db",
+            "namespace": "blue"
+          },
+          "source": {
+            "before": { "templatePath": "templates/db.yaml", "documentIndex": 0 },
+            "after": { "templatePath": "templates/storage.yaml", "documentIndex": 1 }
+          },
+          "field": "whenScaled",
+          "defaulted": { "before": false, "after": false },
+          "claimTemplates": [
+            { "name": "data", "state": "retained" },
+            { "name": "logs", "state": "added" },
+            { "name": "wal", "state": "removed" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "clean-defaults",
+      "before": { "blue": {}, "green": { "whenDeleted": "Retain", "whenScaled": "Retain" } },
+      "after": { "blue": { "whenDeleted": "Retain", "whenScaled": "Retain" }, "green": {} },
+      "expected": []
+    },
+    {
+      "id": "clean-existing-and-reversed",
+      "before": {
+        "blue": { "whenDeleted": "Delete", "whenScaled": "Delete" },
+        "green": { "whenDeleted": "Delete", "whenScaled": "Delete" }
+      },
+      "after": {
+        "blue": { "whenDeleted": "Delete", "whenScaled": "Retain" },
+        "green": { "whenScaled": "Delete" }
+      },
+      "expected": []
+    }
+  ]
+}
