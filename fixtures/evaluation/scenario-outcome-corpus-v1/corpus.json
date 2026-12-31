@@ -1,0 +1,684 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "scenario-outcome-corpus-v1",
+  "agentId": "spectrace",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic offline paired normalized revisions for compareGherkinStepOutcomes. Expected labels are authored independently and measure only static scenario outcome-loss detection, never live test execution, authorization, parser extraction, external datasets, or release thresholds.",
+  "cases": [
+    {
+      "id": "all-then-steps-removed",
+      "description": "The requirement link remains intact while every Then step is removed from the sole linked scenario.",
+      "input": {
+        "previous": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "north/orders#42",
+              "source": "github-issue"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "orders:checkout",
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "Complete checkout",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/orders#42"
+                }
+              ],
+              "steps": [
+                { "line": 11, "keyword": "given", "resolvedKeyword": "given" },
+                { "line": 12, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 13, "keyword": "then", "resolvedKeyword": "then" },
+                { "line": 14, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "north/orders#42",
+              "source": "github-issue"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "orders:checkout",
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "Complete checkout",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/orders#42"
+                }
+              ],
+              "steps": [
+                { "line": 11, "keyword": "given", "resolvedKeyword": "given" },
+                { "line": 12, "keyword": "when", "resolvedKeyword": "when" }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "losses": [
+          {
+            "caseId": "all-then-steps-removed",
+            "scenarioId": "orders:checkout",
+            "kind": "issue",
+            "identifier": "north/orders#42",
+            "source": "github-issue"
+          }
+        ],
+        "alternateCoverage": [
+          {
+            "caseId": "all-then-steps-removed",
+            "scenarioId": "orders:checkout",
+            "kind": "issue",
+            "identifier": "north/orders#42",
+            "source": "github-issue",
+            "requirementHasOtherOutcome": false
+          }
+        ],
+        "retained": [],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "retained-outcome-via-resolved-and",
+      "description": "The primary Then step is removed while a caller-resolved And step preserves an outcome for the linked scenario.",
+      "input": {
+        "previous": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "north/orders#42",
+              "source": "github-issue"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "orders:refund",
+              "path": "features/refunds.feature",
+              "line": 10,
+              "name": "Refund an order",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/orders#42"
+                }
+              ],
+              "steps": [
+                { "line": 11, "keyword": "given", "resolvedKeyword": "given" },
+                { "line": 12, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 13, "keyword": "then", "resolvedKeyword": "then" },
+                { "line": 14, "keyword": "and", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "north/orders#42",
+              "source": "github-issue"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "orders:refund",
+              "path": "features/refunds.feature",
+              "line": 10,
+              "name": "Refund an order",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/orders#42"
+                }
+              ],
+              "steps": [
+                { "line": 11, "keyword": "given", "resolvedKeyword": "given" },
+                { "line": 12, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 13, "keyword": "and", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "losses": [],
+        "alternateCoverage": [],
+        "retained": [
+          {
+            "caseId": "retained-outcome-via-resolved-and",
+            "scenarioId": "orders:refund",
+            "kind": "issue",
+            "identifier": "north/orders#42",
+            "source": "github-issue"
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "moved-scenario-stable-id",
+      "description": "A linked scenario moves to another file, line, and title without changing its stable ID and loses its last Then step.",
+      "input": {
+        "previous": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "north/orders#42",
+              "source": "github-issue"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "orders:cancel",
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "Cancel open order",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/orders#42"
+                }
+              ],
+              "steps": [
+                { "line": 11, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 12, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "north/orders#42",
+              "source": "github-issue"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "orders:cancel",
+              "path": "features/cancellations.feature",
+              "line": 42,
+              "name": "Customer cancels an open order",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/orders#42"
+                }
+              ],
+              "steps": [{ "line": 43, "keyword": "when", "resolvedKeyword": "when" }]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "losses": [
+          {
+            "caseId": "moved-scenario-stable-id",
+            "scenarioId": "orders:cancel",
+            "kind": "issue",
+            "identifier": "north/orders#42",
+            "source": "github-issue"
+          }
+        ],
+        "alternateCoverage": [
+          {
+            "caseId": "moved-scenario-stable-id",
+            "scenarioId": "orders:cancel",
+            "kind": "issue",
+            "identifier": "north/orders#42",
+            "source": "github-issue",
+            "requirementHasOtherOutcome": false
+          }
+        ],
+        "retained": [],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "alternate-coverage-survives",
+      "description": "One scenario linked to the requirement loses its last outcome while another linked scenario keeps its outcome.",
+      "input": {
+        "previous": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "north/orders#42",
+              "source": "github-issue"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "orders:pay-card",
+              "path": "features/payments.feature",
+              "line": 10,
+              "name": "Pay by card",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/orders#42"
+                }
+              ],
+              "steps": [
+                { "line": 11, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 12, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            },
+            {
+              "id": "orders:pay-bank",
+              "path": "features/payments.feature",
+              "line": 20,
+              "name": "Pay by bank transfer",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/orders#42"
+                }
+              ],
+              "steps": [
+                { "line": 21, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 22, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "north/orders#42",
+              "source": "github-issue"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "orders:pay-card",
+              "path": "features/payments.feature",
+              "line": 10,
+              "name": "Pay by card",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/orders#42"
+                }
+              ],
+              "steps": [{ "line": 11, "keyword": "when", "resolvedKeyword": "when" }]
+            },
+            {
+              "id": "orders:pay-bank",
+              "path": "features/payments.feature",
+              "line": 20,
+              "name": "Pay by bank transfer",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/orders#42"
+                }
+              ],
+              "steps": [
+                { "line": 21, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 22, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "losses": [
+          {
+            "caseId": "alternate-coverage-survives",
+            "scenarioId": "orders:pay-card",
+            "kind": "issue",
+            "identifier": "north/orders#42",
+            "source": "github-issue"
+          }
+        ],
+        "alternateCoverage": [
+          {
+            "caseId": "alternate-coverage-survives",
+            "scenarioId": "orders:pay-card",
+            "kind": "issue",
+            "identifier": "north/orders#42",
+            "source": "github-issue",
+            "requirementHasOtherOutcome": true
+          }
+        ],
+        "retained": [
+          {
+            "caseId": "alternate-coverage-survives",
+            "scenarioId": "orders:pay-bank",
+            "kind": "issue",
+            "identifier": "north/orders#42",
+            "source": "github-issue"
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "same-issue-number-two-repos",
+      "description": "Two repositories share issue number 42; losing the outcome in one repository does not borrow coverage from the other.",
+      "input": {
+        "previous": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "north/alpha#42",
+              "source": "github-issue"
+            },
+            {
+              "kind": "issue",
+              "identifier": "north/beta#42",
+              "source": "github-issue"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "alpha:42",
+              "path": "features/alpha.feature",
+              "line": 10,
+              "name": "Alpha issue 42",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/alpha#42"
+                }
+              ],
+              "steps": [
+                { "line": 11, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 12, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            },
+            {
+              "id": "beta:42",
+              "path": "features/beta.feature",
+              "line": 20,
+              "name": "Beta issue 42",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/beta#42"
+                }
+              ],
+              "steps": [
+                { "line": 21, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 22, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "north/alpha#42",
+              "source": "github-issue"
+            },
+            {
+              "kind": "issue",
+              "identifier": "north/beta#42",
+              "source": "github-issue"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "alpha:42",
+              "path": "features/alpha.feature",
+              "line": 10,
+              "name": "Alpha issue 42",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/alpha#42"
+                }
+              ],
+              "steps": [{ "line": 11, "keyword": "when", "resolvedKeyword": "when" }]
+            },
+            {
+              "id": "beta:42",
+              "path": "features/beta.feature",
+              "line": 20,
+              "name": "Beta issue 42",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/beta#42"
+                }
+              ],
+              "steps": [
+                { "line": 21, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 22, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "losses": [
+          {
+            "caseId": "same-issue-number-two-repos",
+            "scenarioId": "alpha:42",
+            "kind": "issue",
+            "identifier": "north/alpha#42",
+            "source": "github-issue"
+          }
+        ],
+        "alternateCoverage": [
+          {
+            "caseId": "same-issue-number-two-repos",
+            "scenarioId": "alpha:42",
+            "kind": "issue",
+            "identifier": "north/alpha#42",
+            "source": "github-issue",
+            "requirementHasOtherOutcome": false
+          }
+        ],
+        "retained": [
+          {
+            "caseId": "same-issue-number-two-repos",
+            "scenarioId": "beta:42",
+            "kind": "issue",
+            "identifier": "north/beta#42",
+            "source": "github-issue"
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "dynamic-expansion-inconclusive",
+      "description": "A scenario using dynamic expansion in head remains inconclusive instead of reporting an outcome loss.",
+      "input": {
+        "previous": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "north/orders#42",
+              "source": "github-issue"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "orders:outline",
+              "path": "features/outline.feature",
+              "line": 10,
+              "name": "Discount tiers",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/orders#42"
+                }
+              ],
+              "steps": [
+                { "line": 11, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 12, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "north/orders#42",
+              "source": "github-issue"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "orders:outline",
+              "path": "features/outline.feature",
+              "line": 10,
+              "name": "Discount tiers",
+              "dynamicExpansion": true,
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/orders#42"
+                }
+              ],
+              "steps": [{ "line": 11, "keyword": "when", "resolvedKeyword": "when" }]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "losses": [],
+        "alternateCoverage": [],
+        "retained": [],
+        "inconclusive": [
+          {
+            "caseId": "dynamic-expansion-inconclusive",
+            "stage": "head",
+            "scenarioId": "orders:outline",
+            "reason": "dynamic_expansion"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-dialect-inconclusive",
+      "description": "A head revision with an unknown dialect remains inconclusive instead of reporting an outcome loss.",
+      "input": {
+        "previous": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "north/orders#42",
+              "source": "github-issue"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "orders:localized",
+              "path": "features/localized.feature",
+              "line": 10,
+              "name": "Localized order check",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/orders#42"
+                }
+              ],
+              "steps": [
+                { "line": 11, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 12, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": false,
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "north/orders#42",
+              "source": "github-issue"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "orders:localized",
+              "path": "features/localized.feature",
+              "line": 10,
+              "name": "Localized order check",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "north/orders#42"
+                }
+              ],
+              "steps": [{ "line": 11, "keyword": "when", "resolvedKeyword": "when" }]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "losses": [],
+        "alternateCoverage": [],
+        "retained": [],
+        "inconclusive": [
+          {
+            "caseId": "unknown-dialect-inconclusive",
+            "stage": "head",
+            "scenarioId": "orders:localized",
+            "reason": "unknown_dialect"
+          }
+        ]
+      }
+    }
+  ]
+}
