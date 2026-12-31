@@ -1,0 +1,285 @@
+{
+  "version": 1,
+  "provenance": {
+    "status": "synthetic",
+    "source": "hand-authored normalized translation inventories",
+    "runtime": "none",
+    "localeData": "none"
+  },
+  "cases": [
+    {
+      "id": "earlier-namespace-shadows-identical-nested-target",
+      "input": {
+        "sourceLocale": "en",
+        "translatedLocale": "fr",
+        "sourceInventoryComplete": true,
+        "translatedInventoryComplete": true,
+        "sourceNamespaces": [
+          { "locale": "en", "namespace": "screen", "keys": [["title"]], "complete": true },
+          {
+            "locale": "en",
+            "namespace": "billing",
+            "keys": [["checkout", "title"]],
+            "complete": true
+          }
+        ],
+        "translatedNamespaces": [
+          {
+            "locale": "fr",
+            "namespace": "billing",
+            "keys": [["checkout", "title"], ["checkout.title"]],
+            "complete": true
+          },
+          {
+            "locale": "fr",
+            "namespace": "common",
+            "keys": [["checkout", "title"]],
+            "complete": true
+          },
+          { "locale": "fr", "namespace": "partial", "keys": [], "complete": false }
+        ],
+        "edges": [
+          {
+            "from": { "locale": "en", "namespace": "screen", "keyPath": ["title"] },
+            "target": { "locale": "en", "namespace": "billing", "keyPath": ["checkout", "title"] },
+            "namespaceLookupOrder": ["common", "billing"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "from": { "locale": "en", "namespace": "screen", "keyPath": ["title"] },
+          "target": { "locale": "en", "namespace": "billing", "keyPath": ["checkout", "title"] },
+          "status": "shadowed-target",
+          "resolvedNamespace": "common"
+        }
+      ]
+    },
+    {
+      "id": "corrected-order-selects-intended-target",
+      "input": {
+        "sourceLocale": "en",
+        "translatedLocale": "fr",
+        "sourceInventoryComplete": true,
+        "translatedInventoryComplete": true,
+        "sourceNamespaces": [
+          { "locale": "en", "namespace": "screen", "keys": [["title"]], "complete": true },
+          {
+            "locale": "en",
+            "namespace": "billing",
+            "keys": [["checkout", "title"]],
+            "complete": true
+          }
+        ],
+        "translatedNamespaces": [
+          {
+            "locale": "fr",
+            "namespace": "common",
+            "keys": [["checkout", "title"]],
+            "complete": true
+          },
+          {
+            "locale": "fr",
+            "namespace": "billing",
+            "keys": [["checkout", "title"], ["checkout.title"]],
+            "complete": true
+          }
+        ],
+        "edges": [
+          {
+            "from": { "locale": "en", "namespace": "screen", "keyPath": ["title"] },
+            "target": { "locale": "en", "namespace": "billing", "keyPath": ["checkout", "title"] },
+            "namespaceLookupOrder": ["billing"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "from": { "locale": "en", "namespace": "screen", "keyPath": ["title"] },
+          "target": { "locale": "en", "namespace": "billing", "keyPath": ["checkout", "title"] },
+          "status": "unchanged"
+        }
+      ]
+    },
+    {
+      "id": "complete-absence-in-all-candidates",
+      "input": {
+        "sourceLocale": "en",
+        "translatedLocale": "fr",
+        "sourceInventoryComplete": true,
+        "translatedInventoryComplete": true,
+        "sourceNamespaces": [
+          { "locale": "en", "namespace": "screen", "keys": [["title"]], "complete": true },
+          {
+            "locale": "en",
+            "namespace": "billing",
+            "keys": [["checkout", "title"]],
+            "complete": true
+          }
+        ],
+        "translatedNamespaces": [
+          { "locale": "fr", "namespace": "billing", "keys": [["other"]], "complete": true },
+          { "locale": "fr", "namespace": "common", "keys": [["other"]], "complete": true }
+        ],
+        "edges": [
+          {
+            "from": { "locale": "en", "namespace": "screen", "keyPath": ["title"] },
+            "target": { "locale": "en", "namespace": "billing", "keyPath": ["checkout", "title"] },
+            "namespaceLookupOrder": ["common", "billing"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "from": { "locale": "en", "namespace": "screen", "keyPath": ["title"] },
+          "target": { "locale": "en", "namespace": "billing", "keyPath": ["checkout", "title"] },
+          "status": "missing-target"
+        }
+      ]
+    },
+    {
+      "id": "partial-earlier-namespace-prevents-conclusion",
+      "input": {
+        "sourceLocale": "en",
+        "translatedLocale": "fr",
+        "sourceInventoryComplete": true,
+        "translatedInventoryComplete": true,
+        "sourceNamespaces": [
+          { "locale": "en", "namespace": "screen", "keys": [["title"]], "complete": true },
+          {
+            "locale": "en",
+            "namespace": "billing",
+            "keys": [["checkout", "title"]],
+            "complete": true
+          }
+        ],
+        "translatedNamespaces": [
+          { "locale": "fr", "namespace": "common", "keys": [], "complete": false },
+          {
+            "locale": "fr",
+            "namespace": "billing",
+            "keys": [["checkout", "title"]],
+            "complete": true
+          }
+        ],
+        "edges": [
+          {
+            "from": { "locale": "en", "namespace": "screen", "keyPath": ["title"] },
+            "target": { "locale": "en", "namespace": "billing", "keyPath": ["checkout", "title"] },
+            "namespaceLookupOrder": ["common", "billing"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "from": { "locale": "en", "namespace": "screen", "keyPath": ["title"] },
+          "target": { "locale": "en", "namespace": "billing", "keyPath": ["checkout", "title"] },
+          "status": "inconclusive",
+          "reason": "incomplete-translated-inventory"
+        }
+      ]
+    },
+    {
+      "id": "literal-dotted-segment-is-not-multi-segment-path",
+      "input": {
+        "sourceLocale": "en",
+        "translatedLocale": "fr",
+        "sourceInventoryComplete": true,
+        "translatedInventoryComplete": true,
+        "sourceNamespaces": [
+          { "locale": "en", "namespace": "screen", "keys": [["title"]], "complete": true },
+          {
+            "locale": "en",
+            "namespace": "billing",
+            "keys": [["checkout", "title"]],
+            "complete": true
+          }
+        ],
+        "translatedNamespaces": [
+          { "locale": "fr", "namespace": "billing", "keys": [["checkout.title"]], "complete": true }
+        ],
+        "edges": [
+          {
+            "from": { "locale": "en", "namespace": "screen", "keyPath": ["title"] },
+            "target": { "locale": "en", "namespace": "billing", "keyPath": ["checkout", "title"] },
+            "namespaceLookupOrder": ["billing"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "from": { "locale": "en", "namespace": "screen", "keyPath": ["title"] },
+          "target": { "locale": "en", "namespace": "billing", "keyPath": ["checkout", "title"] },
+          "status": "missing-target"
+        }
+      ]
+    },
+    {
+      "id": "dynamic-reference",
+      "input": {
+        "sourceLocale": "en",
+        "translatedLocale": "fr",
+        "sourceInventoryComplete": true,
+        "translatedInventoryComplete": true,
+        "sourceNamespaces": [
+          { "locale": "en", "namespace": "screen", "keys": [["title"]], "complete": true }
+        ],
+        "translatedNamespaces": [],
+        "edges": [
+          {
+            "from": { "locale": "en", "namespace": "screen", "keyPath": ["title"] },
+            "kind": "dynamic"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "from": { "locale": "en", "namespace": "screen", "keyPath": ["title"] },
+          "status": "inconclusive",
+          "reason": "dynamic-key"
+        }
+      ]
+    },
+    {
+      "id": "another-locale-does-not-satisfy-lookup",
+      "input": {
+        "sourceLocale": "en",
+        "translatedLocale": "fr",
+        "sourceInventoryComplete": true,
+        "translatedInventoryComplete": true,
+        "sourceNamespaces": [
+          { "locale": "en", "namespace": "screen", "keys": [["title"]], "complete": true },
+          {
+            "locale": "en",
+            "namespace": "billing",
+            "keys": [["checkout", "title"]],
+            "complete": true
+          }
+        ],
+        "translatedNamespaces": [
+          {
+            "locale": "de",
+            "namespace": "billing",
+            "keys": [["checkout", "title"]],
+            "complete": true
+          },
+          { "locale": "fr", "namespace": "billing", "keys": [["other"]], "complete": true }
+        ],
+        "edges": [
+          {
+            "from": { "locale": "en", "namespace": "screen", "keyPath": ["title"] },
+            "target": { "locale": "en", "namespace": "billing", "keyPath": ["checkout", "title"] },
+            "namespaceLookupOrder": ["billing"]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "from": { "locale": "en", "namespace": "screen", "keyPath": ["title"] },
+          "target": { "locale": "en", "namespace": "billing", "keyPath": ["checkout", "title"] },
+          "status": "missing-target"
+        }
+      ]
+    }
+  ]
+}
