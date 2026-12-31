@@ -1,0 +1,209 @@
+{
+  "version": 1,
+  "scope": {
+    "installationId": 17,
+    "repositoryId": 204,
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "cases": [
+    {
+      "id": "seeded-mixed-evidence",
+      "revision": "seeded",
+      "findings": [
+        { "id": "seeded-test-failure", "evidenceLevel": "model_inferred" },
+        { "id": "seeded-runtime-failure", "evidenceLevel": "static_tool" },
+        { "id": "seeded-context-only", "evidenceLevel": "model_inferred" },
+        { "id": "seeded-already-strong", "evidenceLevel": "runtime_verified" }
+      ],
+      "evidence": [
+        {
+          "id": "seeded-check-failed",
+          "kind": "check-run",
+          "tier": 1,
+          "source": "context",
+          "outcome": "failed",
+          "matchedFindingId": "seeded-test-failure"
+        },
+        {
+          "id": "seeded-coverage",
+          "kind": "coverage",
+          "tier": 1,
+          "source": "context",
+          "outcome": "failed",
+          "matchedFindingId": "seeded-test-failure"
+        },
+        {
+          "id": "seeded-test",
+          "kind": "test-runs",
+          "tier": 1,
+          "source": "test",
+          "outcome": "failed",
+          "matchedFindingId": "seeded-test-failure"
+        },
+        {
+          "id": "seeded-runtime",
+          "kind": "test-runs",
+          "tier": 2,
+          "source": "runtime",
+          "outcome": "failed",
+          "matchedFindingId": "seeded-runtime-failure"
+        },
+        {
+          "id": "seeded-skipped",
+          "kind": "test-runs",
+          "tier": 1,
+          "source": "test",
+          "outcome": "skipped",
+          "matchedFindingId": "seeded-context-only"
+        },
+        {
+          "id": "seeded-passed",
+          "kind": "test-runs",
+          "tier": 1,
+          "source": "test",
+          "outcome": "passed",
+          "matchedFindingId": "seeded-already-strong"
+        },
+        {
+          "id": "seeded-unrelated",
+          "kind": "test-runs",
+          "tier": 1,
+          "source": "test",
+          "outcome": "failed",
+          "matchedFindingId": "not-in-this-review"
+        }
+      ],
+      "expected": {
+        "findings": [
+          {
+            "id": "seeded-test-failure",
+            "evidenceLevel": "test_reproduced",
+            "card": "Matching CI evidence is available for this finding."
+          },
+          {
+            "id": "seeded-runtime-failure",
+            "evidenceLevel": "runtime_verified",
+            "card": "Matching CI evidence is available for this finding."
+          },
+          {
+            "id": "seeded-context-only",
+            "evidenceLevel": "model_inferred",
+            "card": "Matching CI evidence is available for this finding."
+          },
+          {
+            "id": "seeded-already-strong",
+            "evidenceLevel": "runtime_verified",
+            "card": "Matching CI evidence is available for this finding."
+          }
+        ],
+        "summary": "CI evidence matches at least one supplied finding."
+      }
+    },
+    {
+      "id": "corrected-no-failed-tests",
+      "revision": "corrected",
+      "findings": [
+        { "id": "corrected-test-failure", "evidenceLevel": "model_inferred" },
+        { "id": "corrected-unmatched", "evidenceLevel": "static_tool" }
+      ],
+      "evidence": [
+        {
+          "id": "corrected-check-passed",
+          "kind": "check-run",
+          "tier": 1,
+          "source": "context",
+          "outcome": "passed",
+          "matchedFindingId": "corrected-test-failure"
+        },
+        {
+          "id": "corrected-coverage",
+          "kind": "coverage",
+          "tier": 1,
+          "source": "context",
+          "outcome": "passed",
+          "matchedFindingId": "corrected-test-failure"
+        },
+        {
+          "id": "corrected-test-passed",
+          "kind": "test-runs",
+          "tier": 1,
+          "source": "test",
+          "outcome": "passed",
+          "matchedFindingId": "corrected-test-failure"
+        },
+        {
+          "id": "corrected-test-skipped",
+          "kind": "test-runs",
+          "tier": 1,
+          "source": "test",
+          "outcome": "skipped",
+          "matchedFindingId": null
+        }
+      ],
+      "expected": {
+        "findings": [
+          {
+            "id": "corrected-test-failure",
+            "evidenceLevel": "model_inferred",
+            "card": "Matching CI evidence is available for this finding."
+          },
+          {
+            "id": "corrected-unmatched",
+            "evidenceLevel": "static_tool",
+            "card": "No matching CI evidence for this finding."
+          }
+        ],
+        "summary": "CI evidence matches at least one supplied finding."
+      }
+    },
+    {
+      "id": "independent-clean-revision",
+      "revision": "independent-clean",
+      "findings": [
+        { "id": "clean-finding-a", "evidenceLevel": "model_inferred" },
+        { "id": "clean-finding-b", "evidenceLevel": "test_reproduced" }
+      ],
+      "evidence": [
+        {
+          "id": "clean-check-passed",
+          "kind": "check-run",
+          "tier": 1,
+          "source": "context",
+          "outcome": "passed",
+          "matchedFindingId": "clean-finding-a"
+        },
+        {
+          "id": "clean-coverage",
+          "kind": "coverage",
+          "tier": 1,
+          "source": "context",
+          "outcome": "passed",
+          "matchedFindingId": "clean-finding-a"
+        },
+        {
+          "id": "clean-test-passed",
+          "kind": "test-runs",
+          "tier": 1,
+          "source": "test",
+          "outcome": "passed",
+          "matchedFindingId": "clean-finding-a"
+        }
+      ],
+      "expected": {
+        "findings": [
+          {
+            "id": "clean-finding-a",
+            "evidenceLevel": "model_inferred",
+            "card": "Matching CI evidence is available for this finding."
+          },
+          {
+            "id": "clean-finding-b",
+            "evidenceLevel": "test_reproduced",
+            "card": "No matching CI evidence for this finding."
+          }
+        ],
+        "summary": "CI evidence matches at least one supplied finding."
+      }
+    }
+  ]
+}
