@@ -15,6 +15,14 @@ null change and is marked `incomparable`. The overall result is `regression` if 
 regresses, otherwise `incomparable` if any metric is incomparable, otherwise
 `within-tolerance`.
 
+The gate derives adverse differences from integer counts before dividing: missed
+contradictions and requirements use their count deltas over the shared expected counts,
+and rounds use the candidate-minus-baseline total over the number of cases. It compares
+that numeric ratio directly with the supplied tolerance, so equality passes and the
+immediately smaller representable tolerance fails. Aggregate round totals must remain
+safe integers; unsafe additions reject the replay. Display scores and signed changes
+remain the ordinary JavaScript numbers computed by the scorer.
+
 ## Local example
 
 Use the committed fictional `scoping-v1` corpus and caller-provided replay labels. The
