@@ -1,0 +1,7 @@
+# Derived context byte ownership
+
+The derived context lineage writer and readback reader accept encoded context as a `Uint8Array` view. Each snapshots that view before entering asynchronous database work and computes SHA-256 over the view's bytes only. A view's backing buffer may contain unrelated prefix or suffix bytes; only its `byteOffset` and `byteLength` range belongs to the supplied context. Neither operation sends encoded plaintext as a query parameter.
+
+The offline `@ctr/db` byte ownership suite uses a controlled `TenantDatabase` double to hold transactions after admission and capture query parameters. It checks a nonzero-offset view containing the UTF-8 bytes for `€` against an independent SHA-256 fixture, then mutates the original backing array before allowing database work to continue. It also checks the exact 4 MiB boundary against a separate digest fixture, rejects empty and over-limit views before transaction admission, preserves identical content digests for distinct parent IDs, and verifies generic cancellation failure during readback without plaintext query arguments.
+
+These tests establish byte selection and ownership across the asynchronous boundary for the local writer and reader functions. They do not exercise PostgreSQL transaction behavior, persistence, schema constraints, or live replay; those remain covered by the existing database suites and require the configured PostgreSQL fixture environment.
