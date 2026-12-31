@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "unbounded-maximum-becomes-finite",
+      "before": {
+        "type": "object",
+        "properties": { "message": { "type": "string" } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "message": { "type": "string", "maxLength": 80 } }
+      },
+      "expected": [
+        { "property": "message", "direction": "maximum", "beforeLimit": null, "afterLimit": 80 }
+      ]
+    },
+    {
+      "id": "omitted-minimum-becomes-positive",
+      "before": {
+        "type": "object",
+        "properties": { "name": { "type": "string" } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "name": { "type": "string", "minLength": 3 } }
+      },
+      "expected": [
+        { "property": "name", "direction": "minimum", "beforeLimit": 0, "afterLimit": 3 }
+      ]
+    },
+    {
+      "id": "both-ends-tighten",
+      "before": {
+        "type": "object",
+        "properties": { "summary": { "type": "string", "minLength": 2, "maxLength": 40 } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "summary": { "type": "string", "minLength": 5, "maxLength": 24 } }
+      },
+      "expected": [
+        { "property": "summary", "direction": "minimum", "beforeLimit": 2, "afterLimit": 5 },
+        { "property": "summary", "direction": "maximum", "beforeLimit": 40, "afterLimit": 24 }
+      ]
+    },
+    {
+      "id": "tightening-with-relaxation-on-another-property",
+      "before": {
+        "type": "object",
+        "properties": {
+          "alpha": { "type": "string", "maxLength": 30 },
+          "beta": { "type": "string", "minLength": 4, "maxLength": 12 }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "alpha": { "type": "string", "maxLength": 18 },
+          "beta": { "type": "string", "minLength": 1, "maxLength": 20 }
+        }
+      },
+      "expected": [
+        { "property": "alpha", "direction": "maximum", "beforeLimit": 30, "afterLimit": 18 }
+      ]
+    },
+    {
+      "id": "removed-property-and-clean-reordering",
+      "before": {
+        "type": "object",
+        "properties": {
+          "removed": { "type": "string", "maxLength": 9 },
+          "zeta": { "type": "string", "minLength": 1 },
+          "alpha": { "type": "string", "maxLength": 50 }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "alpha": { "type": "string", "maxLength": 50 },
+          "zeta": { "type": "string", "minLength": 1 }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unsupported-composed-schema-is-inconclusive",
+      "before": {
+        "type": "object",
+        "properties": {
+          "plain": { "type": "string", "maxLength": 25 },
+          "composed": { "type": "string", "maxLength": 40 }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "plain": { "type": "string", "maxLength": 10 },
+          "composed": { "anyOf": [{ "type": "string", "maxLength": 20 }, { "type": "null" }] }
+        }
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    },
+    {
+      "id": "invalid-limit-suppresses-other-measurable-edit",
+      "before": {
+        "type": "object",
+        "properties": {
+          "valid": { "type": "string", "maxLength": 30 },
+          "invalid": { "type": "string", "maxLength": 10 }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "valid": { "type": "string", "maxLength": 12 },
+          "invalid": { "type": "string", "minLength": 8, "maxLength": 7 }
+        }
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    }
+  ]
+}
