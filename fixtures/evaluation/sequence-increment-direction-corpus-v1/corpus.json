@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "reverse-ascending",
+      "sources": [{ "path": "migrations/010_tickets.sql", "line": 7 }],
+      "sequences": [
+        {
+          "schema": "loans",
+          "name": "ticket_seq",
+          "before": "7",
+          "after": "-7",
+          "label": "reversal"
+        }
+      ]
+    },
+    {
+      "id": "reverse-descending",
+      "sources": [{ "path": "migrations/011_tickets.sql", "line": 7 }],
+      "sequences": [
+        {
+          "schema": "loans",
+          "name": "ticket_seq",
+          "before": "-9007199254740993",
+          "after": "9007199254740993",
+          "label": "reversal"
+        }
+      ]
+    },
+    {
+      "id": "adjacent-ascending",
+      "sources": [{ "path": "migrations/012_tickets.sql", "line": 7 }],
+      "sequences": [
+        {
+          "schema": "loans",
+          "name": "receipt_seq",
+          "before": "9007199254740992",
+          "after": "9007199254740993",
+          "label": "magnitude"
+        }
+      ]
+    },
+    {
+      "id": "adjacent-descending",
+      "sources": [{ "path": "migrations/013_tickets.sql", "line": 7 }],
+      "sequences": [
+        {
+          "schema": "loans",
+          "name": "receipt_seq",
+          "before": "-9007199254740993",
+          "after": "-9007199254740992",
+          "label": "magnitude"
+        }
+      ]
+    },
+    {
+      "id": "reverse-and-shrink",
+      "sources": [{ "path": "migrations/014_tickets.sql", "line": 7 }],
+      "sequences": [
+        {
+          "schema": "loans",
+          "name": "receipt_seq",
+          "before": "-9007199254740993",
+          "after": "9007199254740992",
+          "label": "both"
+        }
+      ]
+    },
+    {
+      "id": "shared-name",
+      "sources": [{ "path": "migrations/015_tickets.sql", "line": 7 }],
+      "sequences": [
+        {
+          "schema": "loans",
+          "name": "ticket_seq",
+          "before": "4",
+          "after": "-4",
+          "label": "reversal"
+        },
+        {
+          "schema": "archive",
+          "name": "ticket_seq",
+          "before": "4",
+          "after": "4",
+          "label": "clean"
+        },
+        {
+          "schema": "shelves",
+          "name": "ticket_seq",
+          "before": "4",
+          "after": "8",
+          "label": "magnitude"
+        }
+      ]
+    },
+    {
+      "id": "unchanged",
+      "sources": [{ "path": "migrations/016_tickets.sql", "line": 7 }],
+      "sequences": [
+        {
+          "schema": "shelves",
+          "name": "book_seq",
+          "before": "-9007199254740993",
+          "after": "-9007199254740993",
+          "label": "clean"
+        }
+      ]
+    },
+    {
+      "id": "metadata-only",
+      "sources": [{ "path": "migrations/017_tickets.sql", "line": 7 }],
+      "sequences": [
+        {
+          "schema": "archive",
+          "name": "ticket_seq",
+          "before": "3",
+          "after": "3",
+          "label": "clean",
+          "beforeMetadata": { "start": "1", "minValue": "1", "maxValue": "1000" },
+          "afterMetadata": { "start": "21", "minValue": "0", "maxValue": "2000" }
+        }
+      ]
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "unknown-increments",
+      "input": {
+        "before": {
+          "complete": true,
+          "sequences": [
+            {
+              "schema": "loans",
+              "name": "ticket_seq",
+              "increment": { "kind": "integer", "value": "1" }
+            },
+            { "schema": "shelves", "name": "ticket_seq", "increment": { "kind": "unknown" } },
+            { "schema": "archive", "name": "ticket_seq", "increment": { "kind": "unknown" } }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sequences": [
+            {
+              "schema": "archive",
+              "name": "ticket_seq",
+              "increment": { "kind": "integer", "value": "1" }
+            },
+            { "schema": "shelves", "name": "ticket_seq", "increment": { "kind": "unknown" } },
+            { "schema": "loans", "name": "ticket_seq", "increment": { "kind": "unknown" } }
+          ]
+        },
+        "renames": [],
+        "sources": [{ "path": "migrations/020_tickets.sql", "line": 9 }]
+      }
+    },
+    {
+      "id": "incomplete-inventory",
+      "input": {
+        "before": {
+          "complete": true,
+          "sequences": [
+            {
+              "schema": "archive",
+              "name": "ticket_seq",
+              "increment": { "kind": "integer", "value": "1" }
+            }
+          ]
+        },
+        "after": {
+          "complete": false,
+          "sequences": [
+            {
+              "schema": "archive",
+              "name": "ticket_seq",
+              "increment": { "kind": "integer", "value": "-2" }
+            }
+          ]
+        },
+        "renames": [],
+        "sources": [{ "path": "migrations/021_tickets.sql", "line": 9 }]
+      }
+    },
+    {
+      "id": "zero-increment",
+      "input": {
+        "before": {
+          "complete": true,
+          "sequences": [
+            {
+              "schema": "loans",
+              "name": "ticket_seq",
+              "increment": { "kind": "integer", "value": "7" }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sequences": [
+            {
+              "schema": "loans",
+              "name": "ticket_seq",
+              "increment": { "kind": "integer", "value": "0" }
+            }
+          ]
+        },
+        "renames": [],
+        "sources": [{ "path": "migrations/022_tickets.sql", "line": 9 }]
+      }
+    }
+  ]
+}
