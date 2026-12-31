@@ -1,0 +1,281 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-shortening-separated-by-group",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "service",
+            "group": "api",
+            "kind": "alert",
+            "name": "QueueStalled",
+            "file": "rules/api.yml",
+            "line": 8,
+            "keepFiringFor": { "status": "fixed", "duration": "10m" }
+          },
+          {
+            "ruleset": "service",
+            "group": "worker",
+            "kind": "alert",
+            "name": "QueueStalled",
+            "file": "rules/worker.yml",
+            "line": 12,
+            "keepFiringFor": { "status": "fixed", "duration": "5m" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "service",
+            "group": "api",
+            "kind": "alert",
+            "name": "QueueStalled",
+            "file": "rules/api.yml",
+            "line": 9,
+            "keepFiringFor": { "status": "fixed", "duration": "2m" }
+          },
+          {
+            "ruleset": "service",
+            "group": "worker",
+            "kind": "alert",
+            "name": "QueueStalled",
+            "file": "rules/worker.yml",
+            "line": 12,
+            "keepFiringFor": { "status": "fixed", "duration": "5m" }
+          }
+        ]
+      },
+      "expected": {
+        "status": "compared",
+        "diagnostics": [
+          {
+            "type": "change",
+            "ruleset": "service",
+            "group": "api",
+            "alert": "QueueStalled",
+            "kind": "shortened",
+            "previousDurationMs": 600000,
+            "currentDurationMs": 120000,
+            "previousLocations": [{ "file": "rules/api.yml", "line": 8 }],
+            "currentLocations": [{ "file": "rules/api.yml", "line": 9 }],
+            "policyDecision": "not_evaluated"
+          }
+        ]
+      }
+    },
+    {
+      "id": "explicit-setting-removed",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "service",
+            "group": "api",
+            "kind": "alert",
+            "name": "LatencyHigh",
+            "file": "rules/api.yml",
+            "line": 20,
+            "keepFiringFor": { "status": "fixed", "duration": "3m" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "service",
+            "group": "api",
+            "kind": "alert",
+            "name": "LatencyHigh",
+            "file": "rules/api.yml",
+            "line": 20,
+            "keepFiringFor": { "status": "omitted" }
+          }
+        ]
+      },
+      "expected": {
+        "status": "compared",
+        "diagnostics": [
+          {
+            "type": "change",
+            "ruleset": "service",
+            "group": "api",
+            "alert": "LatencyHigh",
+            "kind": "removed",
+            "previousDurationMs": 180000,
+            "currentDurationMs": null,
+            "previousLocations": [{ "file": "rules/api.yml", "line": 20 }],
+            "currentLocations": [{ "file": "rules/api.yml", "line": 20 }],
+            "policyDecision": "not_evaluated"
+          }
+        ]
+      }
+    },
+    {
+      "id": "equivalent-duration-units",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "service",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestErrors",
+            "file": "rules/api.yml",
+            "line": 30,
+            "keepFiringFor": { "status": "fixed", "duration": "1m30s" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "service",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestErrors",
+            "file": "rules/api.yml",
+            "line": 30,
+            "keepFiringFor": { "status": "fixed", "duration": "90s" }
+          }
+        ]
+      },
+      "expected": { "status": "compared", "diagnostics": [] }
+    },
+    {
+      "id": "restored-setting-is-not-a-loss",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "service",
+            "group": "worker",
+            "kind": "alert",
+            "name": "WorkerBacklog",
+            "file": "rules/worker.yml",
+            "line": 41,
+            "keepFiringFor": { "status": "fixed", "duration": "2m" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "service",
+            "group": "worker",
+            "kind": "alert",
+            "name": "WorkerBacklog",
+            "file": "rules/worker.yml",
+            "line": 42,
+            "keepFiringFor": { "status": "fixed", "duration": "5m" }
+          }
+        ]
+      },
+      "expected": { "status": "compared", "diagnostics": [] }
+    },
+    {
+      "id": "missing-observation-is-unresolved",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "service",
+            "group": "api",
+            "kind": "alert",
+            "name": "DiskPressure",
+            "file": "rules/api.yml",
+            "line": 50
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "service",
+            "group": "api",
+            "kind": "alert",
+            "name": "DiskPressure",
+            "file": "rules/api.yml",
+            "line": 51,
+            "keepFiringFor": { "status": "omitted" }
+          }
+        ]
+      },
+      "expected": {
+        "status": "compared",
+        "diagnostics": [
+          {
+            "type": "unresolved",
+            "ruleset": "service",
+            "group": "api",
+            "alert": "DiskPressure",
+            "reason": "incomplete-observation",
+            "previousLocations": [{ "file": "rules/api.yml", "line": 50 }],
+            "currentLocations": [{ "file": "rules/api.yml", "line": 51 }]
+          }
+        ]
+      }
+    },
+    {
+      "id": "failed-rule-parse-is-incomplete",
+      "base": { "status": "parse_failed" },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "service",
+            "group": "worker",
+            "kind": "alert",
+            "name": "DiskPressure",
+            "file": "rules/worker.yml",
+            "line": 14,
+            "keepFiringFor": { "status": "fixed", "duration": "10m" }
+          }
+        ]
+      },
+      "expected": {
+        "status": "incomplete",
+        "diagnostics": [{ "type": "incomplete", "unavailable": ["base"] }]
+      }
+    },
+    {
+      "id": "clean-inventory",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "service",
+            "group": "worker",
+            "kind": "alert",
+            "name": "WorkerBacklog",
+            "file": "rules/worker.yml",
+            "line": 60,
+            "keepFiringFor": { "status": "fixed", "duration": "5m" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "service",
+            "group": "worker",
+            "kind": "alert",
+            "name": "WorkerBacklog",
+            "file": "rules/worker.yml",
+            "line": 60,
+            "keepFiringFor": { "status": "fixed", "duration": "5m" }
+          }
+        ]
+      },
+      "expected": { "status": "compared", "diagnostics": [] }
+    }
+  ]
+}
