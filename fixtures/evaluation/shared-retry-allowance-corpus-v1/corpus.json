@@ -1,0 +1,366 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "exact-shared-fit",
+      "groups": [
+        {
+          "id": "quota-exact",
+          "window": "hour-1",
+          "retryAllowance": 5,
+          "memberOperationIds": ["op-a", "op-b"]
+        }
+      ],
+      "operations": [
+        {
+          "id": "op-a",
+          "source": { "repository": "sample", "revision": "rev1", "path": "src/a.ts", "line": 10 },
+          "quotaGroup": "quota-exact",
+          "window": "hour-1",
+          "maxOriginalCalls": 2,
+          "totalAttempts": 2
+        },
+        {
+          "id": "op-b",
+          "source": { "repository": "sample", "revision": "rev1", "path": "src/b.ts", "line": 20 },
+          "quotaGroup": "quota-exact",
+          "window": "hour-1",
+          "maxOriginalCalls": 3,
+          "totalAttempts": 2
+        }
+      ],
+      "expected": [
+        {
+          "groupId": "quota-exact",
+          "status": "fits",
+          "additionalAttempts": 5,
+          "members": [
+            {
+              "id": "op-a",
+              "source": {
+                "repository": "sample",
+                "revision": "rev1",
+                "path": "src/a.ts",
+                "line": 10
+              },
+              "additionalAttempts": 2
+            },
+            {
+              "id": "op-b",
+              "source": {
+                "repository": "sample",
+                "revision": "rev1",
+                "path": "src/b.ts",
+                "line": 20
+              },
+              "additionalAttempts": 3
+            }
+          ]
+        }
+      ],
+      "confirmedExcesses": []
+    },
+    {
+      "id": "members-exceed-only-together",
+      "groups": [
+        {
+          "id": "quota-shared",
+          "window": "day-1",
+          "retryAllowance": 10,
+          "memberOperationIds": ["op-c", "op-d"]
+        }
+      ],
+      "operations": [
+        {
+          "id": "op-c",
+          "source": { "repository": "sample", "revision": "rev1", "path": "src/c.ts", "line": 30 },
+          "quotaGroup": "quota-shared",
+          "window": "day-1",
+          "maxOriginalCalls": 3,
+          "totalAttempts": 3
+        },
+        {
+          "id": "op-d",
+          "source": { "repository": "sample", "revision": "rev1", "path": "src/d.ts", "line": 40 },
+          "quotaGroup": "quota-shared",
+          "window": "day-1",
+          "maxOriginalCalls": 2,
+          "totalAttempts": 4
+        }
+      ],
+      "expected": [
+        {
+          "groupId": "quota-shared",
+          "status": "exceeds",
+          "additionalAttempts": 12,
+          "members": [
+            {
+              "id": "op-c",
+              "source": {
+                "repository": "sample",
+                "revision": "rev1",
+                "path": "src/c.ts",
+                "line": 30
+              },
+              "additionalAttempts": 6
+            },
+            {
+              "id": "op-d",
+              "source": {
+                "repository": "sample",
+                "revision": "rev1",
+                "path": "src/d.ts",
+                "line": 40
+              },
+              "additionalAttempts": 6
+            }
+          ]
+        }
+      ],
+      "confirmedExcesses": ["quota-shared"]
+    },
+    {
+      "id": "single-attempt-no-retries",
+      "groups": [
+        {
+          "id": "quota-single",
+          "window": "hour-2",
+          "retryAllowance": 0,
+          "memberOperationIds": ["op-e"]
+        }
+      ],
+      "operations": [
+        {
+          "id": "op-e",
+          "source": { "repository": "sample", "revision": "rev1", "path": "src/e.ts", "line": 50 },
+          "quotaGroup": "quota-single",
+          "window": "hour-2",
+          "maxOriginalCalls": 100,
+          "totalAttempts": 1
+        }
+      ],
+      "expected": [
+        {
+          "groupId": "quota-single",
+          "status": "fits",
+          "additionalAttempts": 0,
+          "members": [
+            {
+              "id": "op-e",
+              "source": {
+                "repository": "sample",
+                "revision": "rev1",
+                "path": "src/e.ts",
+                "line": 50
+              },
+              "additionalAttempts": 0
+            }
+          ]
+        }
+      ],
+      "confirmedExcesses": []
+    },
+    {
+      "id": "zero-original-calls",
+      "groups": [
+        {
+          "id": "quota-zero",
+          "window": "hour-3",
+          "retryAllowance": 0,
+          "memberOperationIds": ["op-f"]
+        }
+      ],
+      "operations": [
+        {
+          "id": "op-f",
+          "source": { "repository": "sample", "revision": "rev1", "path": "src/f.ts", "line": 60 },
+          "quotaGroup": "quota-zero",
+          "window": "hour-3",
+          "maxOriginalCalls": 0,
+          "totalAttempts": 4
+        }
+      ],
+      "expected": [
+        {
+          "groupId": "quota-zero",
+          "status": "fits",
+          "additionalAttempts": 0,
+          "members": [
+            {
+              "id": "op-f",
+              "source": {
+                "repository": "sample",
+                "revision": "rev1",
+                "path": "src/f.ts",
+                "line": 60
+              },
+              "additionalAttempts": 0
+            }
+          ]
+        }
+      ],
+      "confirmedExcesses": []
+    },
+    {
+      "id": "incompatible-window",
+      "groups": [
+        {
+          "id": "quota-window",
+          "window": "hour-4",
+          "retryAllowance": 5,
+          "memberOperationIds": ["op-g"]
+        }
+      ],
+      "operations": [
+        {
+          "id": "op-g",
+          "source": { "repository": "sample", "revision": "rev1", "path": "src/g.ts", "line": 70 },
+          "quotaGroup": "quota-window",
+          "window": "hour-5",
+          "maxOriginalCalls": 2,
+          "totalAttempts": 2
+        }
+      ],
+      "expected": [
+        {
+          "groupId": "quota-window",
+          "status": "unknown",
+          "reason": "incompatible-window",
+          "members": [
+            {
+              "id": "op-g",
+              "source": {
+                "repository": "sample",
+                "revision": "rev1",
+                "path": "src/g.ts",
+                "line": 70
+              },
+              "additionalAttempts": 2
+            }
+          ]
+        }
+      ],
+      "confirmedExcesses": []
+    },
+    {
+      "id": "mismatched-membership",
+      "groups": [
+        {
+          "id": "quota-membership",
+          "window": "hour-6",
+          "retryAllowance": 5,
+          "memberOperationIds": ["op-h", "op-i"]
+        }
+      ],
+      "operations": [
+        {
+          "id": "op-h",
+          "source": { "repository": "sample", "revision": "rev1", "path": "src/h.ts", "line": 80 },
+          "quotaGroup": "quota-membership",
+          "window": "hour-6",
+          "maxOriginalCalls": 2,
+          "totalAttempts": 3
+        }
+      ],
+      "expected": [
+        {
+          "groupId": "quota-membership",
+          "status": "unknown",
+          "reason": "membership-mismatch",
+          "members": [
+            {
+              "id": "op-h",
+              "source": {
+                "repository": "sample",
+                "revision": "rev1",
+                "path": "src/h.ts",
+                "line": 80
+              },
+              "additionalAttempts": 4
+            }
+          ]
+        }
+      ],
+      "confirmedExcesses": []
+    },
+    {
+      "id": "missing-call-bound",
+      "groups": [
+        {
+          "id": "quota-missing",
+          "window": "hour-7",
+          "retryAllowance": 5,
+          "memberOperationIds": ["op-j"]
+        }
+      ],
+      "operations": [
+        {
+          "id": "op-j",
+          "source": { "repository": "sample", "revision": "rev1", "path": "src/j.ts", "line": 90 },
+          "quotaGroup": "quota-missing",
+          "window": "hour-7",
+          "totalAttempts": 2
+        }
+      ],
+      "expected": [
+        {
+          "groupId": "quota-missing",
+          "status": "unknown",
+          "reason": "missing-evidence",
+          "members": [
+            {
+              "id": "op-j",
+              "source": {
+                "repository": "sample",
+                "revision": "rev1",
+                "path": "src/j.ts",
+                "line": 90
+              }
+            }
+          ]
+        }
+      ],
+      "confirmedExcesses": []
+    },
+    {
+      "id": "unsafe-product",
+      "groups": [
+        {
+          "id": "quota-unsafe",
+          "window": "hour-8",
+          "retryAllowance": 5,
+          "memberOperationIds": ["op-k"]
+        }
+      ],
+      "operations": [
+        {
+          "id": "op-k",
+          "source": { "repository": "sample", "revision": "rev1", "path": "src/k.ts", "line": 100 },
+          "quotaGroup": "quota-unsafe",
+          "window": "hour-8",
+          "maxOriginalCalls": 9007199254740991,
+          "totalAttempts": 3
+        }
+      ],
+      "expected": [
+        {
+          "groupId": "quota-unsafe",
+          "status": "unknown",
+          "reason": "unsafe-arithmetic",
+          "members": [
+            {
+              "id": "op-k",
+              "source": {
+                "repository": "sample",
+                "revision": "rev1",
+                "path": "src/k.ts",
+                "line": 100
+              }
+            }
+          ]
+        }
+      ],
+      "confirmedExcesses": []
+    }
+  ]
+}
