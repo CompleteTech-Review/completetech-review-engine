@@ -36,16 +36,31 @@ function cancelled(signal?: AbortSignal): void {
 
 /** Collect a complete coherent inventory before delegating to the private routing helper. */
 export async function evaluateReferencedIssueSpecialistsPages(input: ReferencedIssuePagesInput) {
-  if (!Number.isSafeInteger(input.maxPages) || input.maxPages < 1 || input.maxPages > 1000)
+  const projectId = input.projectId;
+  const fieldId = input.fieldId;
+  const binding = { ...input.binding };
+  const associations = {
+    binding: { ...input.associations.binding },
+    referencedIssueNumbers: [...input.associations.referencedIssueNumbers],
+    closingIssueNumbers: [...input.associations.closingIssueNumbers],
+    itemByIssue: new Map(input.associations.itemByIssue),
+  };
+  const mapping = input.mapping.map((entry) => ({ ...entry }));
+  const floor = structuredClone(input.floor);
+  const maxReadAgeMs = input.maxReadAgeMs;
+  const now = input.now;
+  const maxPages = input.maxPages;
+  const readPage = input.readPage;
+  const signal = input.signal;
+
+  if (!Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 1000)
     throw new Error('invalid Specialists page bound');
 
   const issues = new Set([
-    ...input.associations.referencedIssueNumbers,
-    ...input.associations.closingIssueNumbers,
+    ...associations.referencedIssueNumbers,
+    ...associations.closingIssueNumbers,
   ]);
-  const itemIds = [...issues].map((issueNumber) =>
-    input.associations.itemByIssue.get(issueNumber)!,
-  );
+  const itemIds = [...issues].map((issueNumber) => associations.itemByIssue.get(issueNumber)!);
   if (
     itemIds.some((itemId) => typeof itemId !== 'string' || itemId.length === 0) ||
     new Set(itemIds).size !== itemIds.length
@@ -58,18 +73,18 @@ export async function evaluateReferencedIssueSpecialistsPages(input: ReferencedI
   let observedAt: string | undefined;
   let pages = 0;
   while (true) {
-    cancelled(input.signal);
-    if (pages >= input.maxPages) throw new Error('Specialists page limit exceeded');
-    const result = await input.readPage({
-      projectId: input.projectId,
-      fieldId: input.fieldId,
-      itemIds,
+    cancelled(signal);
+    if (pages >= maxPages) throw new Error('Specialists page limit exceeded');
+    const result = await readPage({
+      projectId,
+      fieldId,
+      itemIds: [...itemIds],
       cursor,
-      ...(input.signal ? { signal: input.signal } : {}),
+      ...(signal ? { signal } : {}),
     });
-    cancelled(input.signal);
+    cancelled(signal);
     pages += 1;
-    if (!result || result.projectId !== input.projectId || result.fieldId !== input.fieldId)
+    if (!result || result.projectId !== projectId || result.fieldId !== fieldId)
       throw new Error('mismatched Specialists page identity');
     if (
       typeof result.observedAt !== 'string' ||
@@ -101,21 +116,21 @@ export async function evaluateReferencedIssueSpecialistsPages(input: ReferencedI
     throw new Error('incomplete Specialists item inventory');
 
   const observation: SpecialistsFieldRead = {
-    projectId: input.projectId,
-    fieldId: input.fieldId,
+    projectId,
+    fieldId,
     complete: true,
     observedAt: observedAt!,
     items: [...observedItems.values()],
   };
   return evaluateReferencedIssueSpecialists({
-    projectId: input.projectId,
-    fieldId: input.fieldId,
-    binding: input.binding,
-    associations: input.associations,
-    mapping: input.mapping,
+    projectId,
+    fieldId,
+    binding,
+    associations,
+    mapping,
     reader: { readSpecialistsField: async () => observation },
-    maxReadAgeMs: input.maxReadAgeMs,
-    ...(input.now === undefined ? {} : { now: input.now }),
-    floor: input.floor,
+    maxReadAgeMs,
+    ...(now === undefined ? {} : { now }),
+    floor,
   });
 }
