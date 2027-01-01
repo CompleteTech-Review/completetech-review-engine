@@ -1,0 +1,840 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "overlapping-match-full-shared-column-tightened",
+      "description": "One migration tightens the shared tenant_id column across two overlapping MATCH FULL composite foreign keys on sales.orders; each constraint is labeled independently with its exact tightened and still-nullable members and sorted source references.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nullable"
+              }
+            ]
+          },
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_account_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "account_id",
+                "nullability": "nullable"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nonnullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nullable"
+              }
+            ]
+          },
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_account_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nonnullable"
+              },
+              {
+                "name": "account_id",
+                "nullability": "nullable"
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/010_orders_tenant_not_null.sql",
+          "line": 28
+        },
+        {
+          "path": "migrations/010_orders_tenant_not_null.sql",
+          "line": 11
+        },
+        {
+          "path": "migrations/001_orders.sql",
+          "line": 14
+        }
+      ],
+      "expected": {
+        "outcome": "determinate",
+        "conclusive": true,
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        },
+        "diagnostics": [
+          {
+            "code": "composite-match-full-nullability-tightened",
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_account_fk",
+            "match": "FULL",
+            "columns": ["tenant_id", "account_id"],
+            "tightenedColumns": ["tenant_id"],
+            "affectedNullableColumns": ["account_id"],
+            "sources": [
+              {
+                "path": "migrations/001_orders.sql",
+                "line": 14
+              },
+              {
+                "path": "migrations/010_orders_tenant_not_null.sql",
+                "line": 11
+              },
+              {
+                "path": "migrations/010_orders_tenant_not_null.sql",
+                "line": 28
+              }
+            ]
+          },
+          {
+            "code": "composite-match-full-nullability-tightened",
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": ["tenant_id", "region_id", "customer_id"],
+            "tightenedColumns": ["tenant_id"],
+            "affectedNullableColumns": ["region_id", "customer_id"],
+            "sources": [
+              {
+                "path": "migrations/001_orders.sql",
+                "line": 14
+              },
+              {
+                "path": "migrations/010_orders_tenant_not_null.sql",
+                "line": 11
+              },
+              {
+                "path": "migrations/010_orders_tenant_not_null.sql",
+                "line": 28
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "overlapping-match-full-both-keys-completed",
+      "description": "Paired clean migration that completes both overlapping MATCH FULL composite foreign keys by tightening every member column to nonnullable.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_account_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "account_id",
+                "nullability": "nullable"
+              }
+            ]
+          },
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nullable"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_account_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nonnullable"
+              },
+              {
+                "name": "account_id",
+                "nullability": "nonnullable"
+              }
+            ]
+          },
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nonnullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nonnullable"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nonnullable"
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/011_orders_complete_keys.sql",
+          "line": 19
+        }
+      ],
+      "expected": {
+        "outcome": "determinate",
+        "conclusive": true,
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        },
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "match-simple-sibling-with-match-full",
+      "description": "Shared tenant_id is tightened across a MATCH FULL key and a MATCH SIMPLE sibling; only the MATCH FULL constraint emits a diagnostic.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_billing_fk",
+            "match": "SIMPLE",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "billing_id",
+                "nullability": "nullable"
+              }
+            ]
+          },
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nullable"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_billing_fk",
+            "match": "SIMPLE",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nonnullable"
+              },
+              {
+                "name": "billing_id",
+                "nullability": "nullable"
+              }
+            ]
+          },
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nonnullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nullable"
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/012_orders_simple_sibling.sql",
+          "line": 22
+        },
+        {
+          "path": "migrations/012_orders_simple_sibling.sql",
+          "line": 8
+        }
+      ],
+      "expected": {
+        "outcome": "determinate",
+        "conclusive": true,
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        },
+        "diagnostics": [
+          {
+            "code": "composite-match-full-nullability-tightened",
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": ["tenant_id", "region_id", "customer_id"],
+            "tightenedColumns": ["tenant_id"],
+            "affectedNullableColumns": ["region_id", "customer_id"],
+            "sources": [
+              {
+                "path": "migrations/012_orders_simple_sibling.sql",
+                "line": 8
+              },
+              {
+                "path": "migrations/012_orders_simple_sibling.sql",
+                "line": 22
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "previously-mixed-key-with-all-nullable-sibling",
+      "description": "A previously mixed MATCH FULL key tightens an additional column alongside an all-nullable MATCH FULL sibling; only the transition from all-nullable emits a diagnostic.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_region_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nonnullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "branch_id",
+                "nullability": "nullable"
+              }
+            ]
+          },
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nullable"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_region_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nonnullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nonnullable"
+              },
+              {
+                "name": "branch_id",
+                "nullability": "nullable"
+              }
+            ]
+          },
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nonnullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nullable"
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/013_orders_mixed_key.sql",
+          "line": 16
+        }
+      ],
+      "expected": {
+        "outcome": "determinate",
+        "conclusive": true,
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        },
+        "diagnostics": [
+          {
+            "code": "composite-match-full-nullability-tightened",
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": ["tenant_id", "region_id", "customer_id"],
+            "tightenedColumns": ["tenant_id"],
+            "affectedNullableColumns": ["region_id", "customer_id"],
+            "sources": [
+              {
+                "path": "migrations/013_orders_mixed_key.sql",
+                "line": 16
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "namesake-constraint-across-schemas",
+      "description": "Two schemas share the same table name (orders) and constraint name (orders_customer_fk); only alpha.orders tightens tenant_id, so beta.orders must not receive a diagnostic.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "table": {
+              "schema": "beta",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nullable"
+              }
+            ]
+          },
+          {
+            "table": {
+              "schema": "alpha",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nullable"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "table": {
+              "schema": "beta",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nullable"
+              }
+            ]
+          },
+          {
+            "table": {
+              "schema": "alpha",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nonnullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nullable"
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/014_alpha_orders.sql",
+          "line": 27
+        }
+      ],
+      "expected": {
+        "outcome": "determinate",
+        "conclusive": true,
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        },
+        "diagnostics": [
+          {
+            "code": "composite-match-full-nullability-tightened",
+            "table": {
+              "schema": "alpha",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": ["tenant_id", "region_id", "customer_id"],
+            "tightenedColumns": ["tenant_id"],
+            "affectedNullableColumns": ["region_id", "customer_id"],
+            "sources": [
+              {
+                "path": "migrations/014_alpha_orders.sql",
+                "line": 27
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-column-nullability-state",
+      "description": "A retained MATCH FULL composite foreign key has an unknown column nullability state in the after snapshot, so the comparison is inconclusive rather than clean.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nullable"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nonnullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "unknown"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nullable"
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/015_orders_unknown_column.sql",
+          "line": 13
+        }
+      ],
+      "expected": {
+        "outcome": "unknown",
+        "reason": "unknown column nullability",
+        "conclusive": false,
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        },
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "incomplete-after-inventory",
+      "description": "The after snapshot is marked incomplete, so the comparison is inconclusive and must not be reported as clean.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nullable"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "foreignKeys": [
+          {
+            "table": {
+              "schema": "sales",
+              "table": "orders"
+            },
+            "constraint": "orders_customer_fk",
+            "match": "FULL",
+            "columns": [
+              {
+                "name": "tenant_id",
+                "nullability": "nonnullable"
+              },
+              {
+                "name": "region_id",
+                "nullability": "nullable"
+              },
+              {
+                "name": "customer_id",
+                "nullability": "nullable"
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/016_orders_incomplete_after.sql",
+          "line": 21
+        }
+      ],
+      "expected": {
+        "outcome": "unknown",
+        "reason": "incomplete inventory",
+        "conclusive": false,
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        },
+        "diagnostics": []
+      }
+    }
+  ]
+}
