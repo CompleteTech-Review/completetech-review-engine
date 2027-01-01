@@ -144,6 +144,13 @@ export function resolveDeliveryAttempt(input: ResolveDeliveryAttemptInput): Deli
       };
     }
 
+    if (
+      confirmed.attemptId !== confirmation.requestId &&
+      history.unresolvedRequestIds.includes(confirmed.attemptId)
+    ) {
+      throw new Error('Attempt identity matches another unresolved request');
+    }
+
     return {
       attempts: [...clonedAttempts, confirmed],
       unresolvedRequestIds: history.unresolvedRequestIds.filter(
