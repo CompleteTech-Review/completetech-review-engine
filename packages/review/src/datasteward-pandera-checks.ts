@@ -4,9 +4,10 @@ import { assessDataStewardCi } from './data-steward-ci.js';
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const identity = z.string().trim().min(1).max(256);
+const columnName = z.string().min(1).max(256).regex(/\S/);
 const scopeSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('dataframe') }),
-  z.strictObject({ kind: z.literal('column'), name: identity }),
+  z.strictObject({ kind: z.literal('column'), name: columnName }),
 ]);
 const validationScope = z.strictObject({
   installationId: z.number().int().positive().safe(),
