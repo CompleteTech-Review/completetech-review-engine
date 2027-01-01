@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "shared-schedule-class-specific-floors",
+      "description": "Four error classes use one normalized schedule; three non-terminal classes have different floors and one is terminal.",
+      "input": {
+        "schedules": [
+          {
+            "id": "shared",
+            "source": {
+              "repository": "payments",
+              "revision": "r1",
+              "path": "src/retry.ts",
+              "line": 10
+            },
+            "entries": [
+              {
+                "ordinal": 1,
+                "minDelayMs": 400,
+                "maxDelayMs": 800
+              },
+              {
+                "ordinal": 2,
+                "minDelayMs": 800,
+                "maxDelayMs": 1000
+              },
+              {
+                "ordinal": 3,
+                "minDelayMs": 1000,
+                "maxDelayMs": 1500
+              },
+              {
+                "ordinal": 4,
+                "maxDelayMs": 1500
+              },
+              {
+                "ordinal": 5,
+                "minDelayMs": 1200
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "policyId": "checkout",
+            "errorClass": "rate_limit",
+            "scheduleId": "shared",
+            "minWaitMs": 1000,
+            "source": {
+              "repository": "payments",
+              "revision": "r1",
+              "path": "src/policy.ts",
+              "line": 20
+            }
+          },
+          {
+            "policyId": "checkout",
+            "errorClass": "upstream_timeout",
+            "scheduleId": "shared",
+            "minWaitMs": 800,
+            "source": {
+              "repository": "payments",
+              "revision": "r1",
+              "path": "src/policy.ts",
+              "line": 21
+            }
+          },
+          {
+            "policyId": "webhook",
+            "errorClass": "quota",
+            "scheduleId": "shared",
+            "minWaitMs": 1200,
+            "source": {
+              "repository": "payments",
+              "revision": "r1",
+              "path": "src/webhook.ts",
+              "line": 14
+            }
+          },
+          {
+            "policyId": "webhook",
+            "errorClass": "invalid_request",
+            "terminal": true,
+            "scheduleId": "shared",
+            "source": {
+              "repository": "payments",
+              "revision": "r1",
+              "path": "src/webhook.ts",
+              "line": 15
+            }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "policyId": "checkout",
+          "errorClass": "rate_limit",
+          "ordinal": 1,
+          "certainty": "guaranteed-too-early"
+        },
+        {
+          "policyId": "checkout",
+          "errorClass": "rate_limit",
+          "ordinal": 2,
+          "certainty": "may-retry-too-early"
+        },
+        {
+          "policyId": "checkout",
+          "errorClass": "rate_limit",
+          "ordinal": 3,
+          "certainty": "meets-floor"
+        },
+        {
+          "policyId": "checkout",
+          "errorClass": "rate_limit",
+          "ordinal": 4,
+          "certainty": "unknown"
+        },
+        {
+          "policyId": "checkout",
+          "errorClass": "rate_limit",
+          "ordinal": 5,
+          "certainty": "unknown"
+        },
+        {
+          "policyId": "checkout",
+          "errorClass": "upstream_timeout",
+          "ordinal": 1,
+          "certainty": "may-retry-too-early"
+        },
+        {
+          "policyId": "checkout",
+          "errorClass": "upstream_timeout",
+          "ordinal": 2,
+          "certainty": "meets-floor"
+        },
+        {
+          "policyId": "checkout",
+          "errorClass": "upstream_timeout",
+          "ordinal": 3,
+          "certainty": "meets-floor"
+        },
+        {
+          "policyId": "checkout",
+          "errorClass": "upstream_timeout",
+          "ordinal": 4,
+          "certainty": "unknown"
+        },
+        {
+          "policyId": "checkout",
+          "errorClass": "upstream_timeout",
+          "ordinal": 5,
+          "certainty": "unknown"
+        },
+        {
+          "policyId": "webhook",
+          "errorClass": "quota",
+          "ordinal": 1,
+          "certainty": "guaranteed-too-early"
+        },
+        {
+          "policyId": "webhook",
+          "errorClass": "quota",
+          "ordinal": 2,
+          "certainty": "guaranteed-too-early"
+        },
+        {
+          "policyId": "webhook",
+          "errorClass": "quota",
+          "ordinal": 3,
+          "certainty": "may-retry-too-early"
+        },
+        {
+          "policyId": "webhook",
+          "errorClass": "quota",
+          "ordinal": 4,
+          "certainty": "unknown"
+        },
+        {
+          "policyId": "webhook",
+          "errorClass": "quota",
+          "ordinal": 5,
+          "certainty": "unknown"
+        },
+        {
+          "policyId": "webhook",
+          "errorClass": "invalid_request",
+          "certainty": "terminal"
+        }
+      ]
+    }
+  ]
+}
