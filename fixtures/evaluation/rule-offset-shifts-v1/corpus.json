@@ -1,0 +1,359 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "increase-after-move",
+      "label": "defect",
+      "base": {
+        "status": "complete",
+        "groups": [
+          {
+            "ruleset": "checkout",
+            "group": "latency",
+            "file": "rules/api.yml",
+            "line": 14,
+            "queryOffset": { "status": "fixed", "duration": "45s" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "groups": [
+          {
+            "ruleset": "checkout",
+            "group": "latency",
+            "file": "rules/checkout/api.yml",
+            "line": 6,
+            "queryOffset": { "status": "fixed", "duration": "1m15s250ms" }
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "compared",
+        "changes": [
+          {
+            "ruleset": "checkout",
+            "group": "latency",
+            "kind": "increased",
+            "previousOffsetMs": 45000,
+            "currentOffsetMs": 75250,
+            "deltaMs": 30250,
+            "previousLocations": [{ "file": "rules/api.yml", "line": 14 }],
+            "currentLocations": [{ "file": "rules/checkout/api.yml", "line": 6 }],
+            "policyDecision": "not_evaluated"
+          }
+        ],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "decrease-across-declarations",
+      "label": "defect",
+      "base": {
+        "status": "complete",
+        "groups": [
+          {
+            "ruleset": "delivery",
+            "group": "backlog",
+            "file": "rules/west.yml",
+            "line": 28,
+            "queryOffset": { "status": "fixed", "duration": "2m" }
+          },
+          {
+            "ruleset": "delivery",
+            "group": "backlog",
+            "file": "rules/east.yml",
+            "line": 16,
+            "queryOffset": { "status": "fixed", "duration": "120s" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "groups": [
+          {
+            "ruleset": "delivery",
+            "group": "backlog",
+            "file": "rules/west.yml",
+            "line": 31,
+            "queryOffset": { "status": "fixed", "duration": "89s750ms" }
+          },
+          {
+            "ruleset": "delivery",
+            "group": "backlog",
+            "file": "rules/east.yml",
+            "line": 18,
+            "queryOffset": { "status": "fixed", "duration": "89750ms" }
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "compared",
+        "changes": [
+          {
+            "ruleset": "delivery",
+            "group": "backlog",
+            "kind": "decreased",
+            "previousOffsetMs": 120000,
+            "currentOffsetMs": 89750,
+            "deltaMs": -30250,
+            "previousLocations": [
+              { "file": "rules/east.yml", "line": 16 },
+              { "file": "rules/west.yml", "line": 28 }
+            ],
+            "currentLocations": [
+              { "file": "rules/east.yml", "line": 18 },
+              { "file": "rules/west.yml", "line": 31 }
+            ],
+            "policyDecision": "not_evaluated"
+          }
+        ],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "from-and-to-zero",
+      "label": "defect",
+      "base": {
+        "status": "complete",
+        "groups": [
+          {
+            "ruleset": "billing",
+            "group": "refunds",
+            "file": "rules/billing.yml",
+            "line": 23,
+            "queryOffset": { "status": "fixed", "duration": "500ms" }
+          },
+          {
+            "ruleset": "billing",
+            "group": "charges",
+            "file": "rules/billing.yml",
+            "line": 4,
+            "queryOffset": { "status": "fixed", "duration": "0" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "groups": [
+          {
+            "ruleset": "billing",
+            "group": "charges",
+            "file": "rules/billing.yml",
+            "line": 9,
+            "queryOffset": { "status": "fixed", "duration": "500ms" }
+          },
+          {
+            "ruleset": "billing",
+            "group": "refunds",
+            "file": "rules/billing.yml",
+            "line": 26,
+            "queryOffset": { "status": "fixed", "duration": "0" }
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "compared",
+        "changes": [
+          {
+            "ruleset": "billing",
+            "group": "charges",
+            "kind": "increased",
+            "previousOffsetMs": 0,
+            "currentOffsetMs": 500,
+            "deltaMs": 500,
+            "previousLocations": [{ "file": "rules/billing.yml", "line": 4 }],
+            "currentLocations": [{ "file": "rules/billing.yml", "line": 9 }],
+            "policyDecision": "not_evaluated"
+          },
+          {
+            "ruleset": "billing",
+            "group": "refunds",
+            "kind": "decreased",
+            "previousOffsetMs": 500,
+            "currentOffsetMs": 0,
+            "deltaMs": -500,
+            "previousLocations": [{ "file": "rules/billing.yml", "line": 23 }],
+            "currentLocations": [{ "file": "rules/billing.yml", "line": 26 }],
+            "policyDecision": "not_evaluated"
+          }
+        ],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "shared-name-across-files",
+      "label": "defect",
+      "base": {
+        "status": "complete",
+        "groups": [
+          {
+            "ruleset": "search",
+            "group": "errors",
+            "file": "rules/search.yml",
+            "line": 7,
+            "queryOffset": { "status": "fixed", "duration": "1m" }
+          },
+          {
+            "ruleset": "catalog",
+            "group": "errors",
+            "file": "rules/catalog.yml",
+            "line": 7,
+            "queryOffset": { "status": "fixed", "duration": "1m" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "groups": [
+          {
+            "ruleset": "catalog",
+            "group": "errors",
+            "file": "rules/catalog.yml",
+            "line": 7,
+            "queryOffset": { "status": "fixed", "duration": "1m" }
+          },
+          {
+            "ruleset": "search",
+            "group": "errors",
+            "file": "rules/search.yml",
+            "line": 11,
+            "queryOffset": { "status": "fixed", "duration": "15s" }
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "compared",
+        "changes": [
+          {
+            "ruleset": "search",
+            "group": "errors",
+            "kind": "decreased",
+            "previousOffsetMs": 60000,
+            "currentOffsetMs": 15000,
+            "deltaMs": -45000,
+            "previousLocations": [{ "file": "rules/search.yml", "line": 7 }],
+            "currentLocations": [{ "file": "rules/search.yml", "line": 11 }],
+            "policyDecision": "not_evaluated"
+          }
+        ],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "equivalent-composite",
+      "label": "clean",
+      "base": {
+        "status": "complete",
+        "groups": [
+          {
+            "ruleset": "ingest",
+            "group": "lag",
+            "file": "rules/ingest.yml",
+            "line": 8,
+            "queryOffset": { "status": "fixed", "duration": "1m30s" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "groups": [
+          {
+            "ruleset": "ingest",
+            "group": "lag",
+            "file": "rules/ingest.yml",
+            "line": 8,
+            "queryOffset": { "status": "fixed", "duration": "90s" }
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "compared",
+        "changes": [],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "explicit-zero",
+      "label": "clean",
+      "base": {
+        "status": "complete",
+        "groups": [
+          {
+            "ruleset": "gateway",
+            "group": "traffic",
+            "file": "rules/gateway.yml",
+            "line": 3,
+            "queryOffset": { "status": "fixed", "duration": "0" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "groups": [
+          {
+            "ruleset": "gateway",
+            "group": "traffic",
+            "file": "rules/gateway.yml",
+            "line": 3,
+            "queryOffset": { "status": "fixed", "duration": "0ms" }
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "compared",
+        "changes": [],
+        "unresolved": []
+      }
+    },
+    {
+      "id": "interval-only",
+      "label": "clean",
+      "base": {
+        "status": "complete",
+        "groups": [
+          {
+            "ruleset": "storage",
+            "group": "capacity",
+            "file": "rules/storage.yml",
+            "line": 12,
+            "queryOffset": { "status": "fixed", "duration": "10s" },
+            "interval": { "status": "fixed", "duration": "30s" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "groups": [
+          {
+            "ruleset": "storage",
+            "group": "capacity",
+            "file": "rules/storage.yml",
+            "line": 12,
+            "queryOffset": { "status": "fixed", "duration": "10s" },
+            "interval": { "status": "fixed", "duration": "2m" }
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "compared",
+        "changes": [],
+        "unresolved": []
+      }
+    }
+  ]
+}
