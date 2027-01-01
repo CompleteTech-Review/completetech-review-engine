@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "doc-version-link-leakage-v1",
+  "releases": [
+    { "id": "v1", "path": "docs/v1" },
+    { "id": "v10", "path": "docs/v10" },
+    { "id": "v2", "path": "docs/v2" },
+    { "id": "v2-guide", "path": "docs/v2/guide" }
+  ],
+  "sharedRoots": ["docs/shared"],
+  "permittedCrossRelease": [{ "from": "v1", "to": "v2-guide" }],
+  "cases": [
+    {
+      "id": "new-leak-with-exact-witness",
+      "base": {
+        "files": ["docs/v1/start.md", "docs/v1/overview.md", "docs/v10/guide.md"],
+        "links": [
+          {
+            "occurrenceId": "same-link",
+            "sourcePath": "docs/v1/start.md",
+            "line": 2,
+            "destination": "overview.md"
+          }
+        ]
+      },
+      "head": {
+        "files": ["docs/v1/start.md", "docs/v1/overview.md", "docs/v10/guide.md"],
+        "links": [
+          {
+            "occurrenceId": "same-link",
+            "sourcePath": "docs/v1/start.md",
+            "line": 9,
+            "destination": "../v10/guide.md"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "occurrenceId": "same-link",
+          "sourcePath": "docs/v1/start.md",
+          "line": 9,
+          "sourceReleaseId": "v1",
+          "destinationPath": "docs/v10/guide.md",
+          "destinationReleaseId": "v10",
+          "status": "new"
+        }
+      ]
+    },
+    {
+      "id": "clean-approved-and-shared",
+      "base": {
+        "files": [
+          "docs/v1/start.md",
+          "docs/v1/old.md",
+          "docs/v2/guide/migration.md",
+          "docs/shared/glossary.md"
+        ],
+        "links": []
+      },
+      "head": {
+        "files": [
+          "docs/v1/start.md",
+          "docs/v1/old.md",
+          "docs/v2/guide/migration.md",
+          "docs/shared/glossary.md"
+        ],
+        "links": [
+          {
+            "occurrenceId": "approved",
+            "sourcePath": "docs/v1/start.md",
+            "line": 4,
+            "destination": "../v2/guide/migration.md"
+          },
+          {
+            "occurrenceId": "glossary",
+            "sourcePath": "docs/v1/start.md",
+            "line": 5,
+            "destination": "../shared/glossary.md"
+          },
+          {
+            "occurrenceId": "same-release",
+            "sourcePath": "docs/v1/start.md",
+            "line": 6,
+            "destination": "old.md"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "missing-destination-and-partial-inventory",
+      "base": { "files": ["docs/v1/start.md"], "links": [] },
+      "head": {
+        "files": ["docs/v1/start.md"],
+        "links": [
+          {
+            "occurrenceId": "missing",
+            "sourcePath": "docs/v1/start.md",
+            "line": 3,
+            "destination": "../v10/absent.md"
+          }
+        ]
+      },
+      "headInventoryComplete": false,
+      "expected": []
+    }
+  ]
+}
