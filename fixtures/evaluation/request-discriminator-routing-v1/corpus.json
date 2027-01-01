@@ -1,0 +1,621 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "removed-explicit-mapping",
+      "description": "Removes an explicit discriminator mapping on a retained POST operation while keeping the schema in oneOf.",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/payments": {
+            "post": {
+              "operationId": "createPayment",
+              "tags": ["payments", "billing"],
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "oneOf": [
+                        { "$ref": "#/components/schemas/Card" },
+                        { "$ref": "#/components/schemas/Bank" },
+                        { "$ref": "#/components/schemas/Wallet" }
+                      ],
+                      "discriminator": {
+                        "propertyName": "kind",
+                        "mapping": {
+                          "card": "#/components/schemas/Card",
+                          "bank": "#/components/schemas/Bank",
+                          "wallet": "#/components/schemas/Wallet"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "schemas": {
+            "Card": { "type": "object" },
+            "Bank": { "type": "object" },
+            "Wallet": { "type": "object" }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/payments": {
+            "post": {
+              "operationId": "createPayment",
+              "tags": ["billing", "payments"],
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "oneOf": [
+                        { "$ref": "#/components/schemas/Card" },
+                        { "$ref": "#/components/schemas/Bank" },
+                        { "$ref": "#/components/schemas/Wallet" }
+                      ],
+                      "discriminator": {
+                        "propertyName": "kind",
+                        "mapping": {
+                          "card": "#/components/schemas/Card",
+                          "bank": "#/components/schemas/Bank"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "schemas": {
+            "Card": { "type": "object" },
+            "Bank": { "type": "object" },
+            "Wallet": { "type": "object" }
+          }
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "removed-request-discriminator-mapping",
+            "path": "/payments",
+            "method": "post",
+            "propertyName": "kind",
+            "discriminatorValue": "wallet",
+            "beforeTarget": "#/components/schemas/Wallet",
+            "operationId": "createPayment",
+            "tags": ["billing", "payments"],
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "retargeted-explicit-mapping",
+      "description": "Retargets an explicit discriminator mapping to a different schema on a retained POST operation.",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/payments": {
+            "post": {
+              "operationId": "createPayment",
+              "tags": ["payments"],
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "oneOf": [
+                        { "$ref": "#/components/schemas/Card" },
+                        { "$ref": "#/components/schemas/CardV2" },
+                        { "$ref": "#/components/schemas/Bank" }
+                      ],
+                      "discriminator": {
+                        "propertyName": "kind",
+                        "mapping": {
+                          "card": "#/components/schemas/Card",
+                          "bank": "#/components/schemas/Bank"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "schemas": {
+            "Card": { "type": "object" },
+            "CardV2": { "type": "object" },
+            "Bank": { "type": "object" }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/payments": {
+            "post": {
+              "operationId": "createPayment",
+              "tags": ["payments"],
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "oneOf": [
+                        { "$ref": "#/components/schemas/Card" },
+                        { "$ref": "#/components/schemas/CardV2" },
+                        { "$ref": "#/components/schemas/Bank" }
+                      ],
+                      "discriminator": {
+                        "propertyName": "kind",
+                        "mapping": {
+                          "card": "#/components/schemas/CardV2",
+                          "bank": "#/components/schemas/Bank"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "schemas": {
+            "Card": { "type": "object" },
+            "CardV2": { "type": "object" },
+            "Bank": { "type": "object" }
+          }
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "changed-request-discriminator-target",
+            "path": "/payments",
+            "method": "post",
+            "propertyName": "kind",
+            "discriminatorValue": "card",
+            "beforeTarget": "#/components/schemas/Card",
+            "afterTarget": "#/components/schemas/CardV2",
+            "operationId": "createPayment",
+            "tags": ["payments"],
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "simultaneous-same-tag-across-methods",
+      "description": "Retargets invoice on POST and removes invoice on PUT at the same path simultaneously.",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/events": {
+            "post": {
+              "operationId": "postEvent",
+              "tags": ["events", "billing"],
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "oneOf": [
+                        { "$ref": "#/components/schemas/InvoiceV1" },
+                        { "$ref": "#/components/schemas/InvoiceV2" },
+                        { "$ref": "#/components/schemas/Receipt" }
+                      ],
+                      "discriminator": {
+                        "propertyName": "eventType",
+                        "mapping": {
+                          "invoice": "#/components/schemas/InvoiceV1",
+                          "receipt": "#/components/schemas/Receipt"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "put": {
+              "tags": ["events"],
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "oneOf": [
+                        { "$ref": "#/components/schemas/InvoiceV1" },
+                        { "$ref": "#/components/schemas/Receipt" }
+                      ],
+                      "discriminator": {
+                        "propertyName": "eventType",
+                        "mapping": {
+                          "invoice": "#/components/schemas/InvoiceV1",
+                          "receipt": "#/components/schemas/Receipt"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "schemas": {
+            "InvoiceV1": { "type": "object" },
+            "InvoiceV2": { "type": "object" },
+            "Receipt": { "type": "object" }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/events": {
+            "post": {
+              "operationId": "postEvent",
+              "tags": ["billing", "events"],
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "oneOf": [
+                        { "$ref": "#/components/schemas/InvoiceV1" },
+                        { "$ref": "#/components/schemas/InvoiceV2" },
+                        { "$ref": "#/components/schemas/Receipt" }
+                      ],
+                      "discriminator": {
+                        "propertyName": "eventType",
+                        "mapping": {
+                          "invoice": "#/components/schemas/InvoiceV2",
+                          "receipt": "#/components/schemas/Receipt"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "put": {
+              "tags": ["events"],
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "oneOf": [
+                        { "$ref": "#/components/schemas/InvoiceV1" },
+                        { "$ref": "#/components/schemas/Receipt" }
+                      ],
+                      "discriminator": {
+                        "propertyName": "eventType",
+                        "mapping": {
+                          "receipt": "#/components/schemas/Receipt"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "schemas": {
+            "InvoiceV1": { "type": "object" },
+            "InvoiceV2": { "type": "object" },
+            "Receipt": { "type": "object" }
+          }
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "diagnostics": [
+          {
+            "code": "changed-request-discriminator-target",
+            "path": "/events",
+            "method": "post",
+            "propertyName": "eventType",
+            "discriminatorValue": "invoice",
+            "beforeTarget": "#/components/schemas/InvoiceV1",
+            "afterTarget": "#/components/schemas/InvoiceV2",
+            "operationId": "postEvent",
+            "tags": ["billing", "events"],
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "removed-request-discriminator-mapping",
+            "path": "/events",
+            "method": "put",
+            "propertyName": "eventType",
+            "discriminatorValue": "invoice",
+            "beforeTarget": "#/components/schemas/InvoiceV1",
+            "tags": ["events"],
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "reordered-alternatives-only",
+      "description": "Reorders oneOf alternatives and explicit mapping keys with identical targets.",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/pets": {
+            "post": {
+              "operationId": "createPet",
+              "tags": ["pets"],
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "oneOf": [
+                        { "$ref": "#/components/schemas/Cat" },
+                        { "$ref": "#/components/schemas/Dog" }
+                      ],
+                      "discriminator": {
+                        "propertyName": "species",
+                        "mapping": {
+                          "cat": "#/components/schemas/Cat",
+                          "dog": "#/components/schemas/Dog"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "schemas": {
+            "Cat": { "type": "object" },
+            "Dog": { "type": "object" }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/pets": {
+            "post": {
+              "operationId": "createPet",
+              "tags": ["pets"],
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "oneOf": [
+                        { "$ref": "#/components/schemas/Dog" },
+                        { "$ref": "#/components/schemas/Cat" }
+                      ],
+                      "discriminator": {
+                        "propertyName": "species",
+                        "mapping": {
+                          "dog": "#/components/schemas/Dog",
+                          "cat": "#/components/schemas/Cat"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "schemas": {
+            "Cat": { "type": "object" },
+            "Dog": { "type": "object" }
+          }
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "added-discriminator-tags-and-operation",
+      "description": "Adds a new explicit discriminator mapping tag and a new PUT operation without altering existing mappings.",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/pets": {
+            "post": {
+              "tags": ["pets"],
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "oneOf": [
+                        { "$ref": "#/components/schemas/Cat" },
+                        { "$ref": "#/components/schemas/Dog" }
+                      ],
+                      "discriminator": {
+                        "propertyName": "species",
+                        "mapping": {
+                          "cat": "#/components/schemas/Cat",
+                          "dog": "#/components/schemas/Dog"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "schemas": {
+            "Cat": { "type": "object" },
+            "Dog": { "type": "object" },
+            "Bird": { "type": "object" }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/pets": {
+            "post": {
+              "tags": ["pets"],
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "oneOf": [
+                        { "$ref": "#/components/schemas/Bird" },
+                        { "$ref": "#/components/schemas/Cat" },
+                        { "$ref": "#/components/schemas/Dog" }
+                      ],
+                      "discriminator": {
+                        "propertyName": "species",
+                        "mapping": {
+                          "bird": "#/components/schemas/Bird",
+                          "cat": "#/components/schemas/Cat",
+                          "dog": "#/components/schemas/Dog"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "put": {
+              "tags": ["pets"],
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "oneOf": [{ "$ref": "#/components/schemas/Cat" }],
+                      "discriminator": {
+                        "propertyName": "species",
+                        "mapping": {
+                          "cat": "#/components/schemas/Cat"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "schemas": {
+            "Cat": { "type": "object" },
+            "Dog": { "type": "object" },
+            "Bird": { "type": "object" }
+          }
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "operation-display-changes-only",
+      "description": "Changes document title, operationId, tags and requestBody description while keeping discriminator mapping targets intact.",
+      "before": {
+        "openapi": "3.1.0",
+        "info": { "title": "Orders API", "version": "1.0.0" },
+        "paths": {
+          "/orders": {
+            "patch": {
+              "operationId": "updateOrder",
+              "tags": ["orders", "legacy"],
+              "requestBody": {
+                "description": "Order update payload",
+                "required": true,
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "oneOf": [
+                        { "$ref": "#/components/schemas/CancelOrder" },
+                        { "$ref": "#/components/schemas/ShipOrder" }
+                      ],
+                      "discriminator": {
+                        "propertyName": "action",
+                        "mapping": {
+                          "cancel": "#/components/schemas/CancelOrder",
+                          "ship": "#/components/schemas/ShipOrder"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "schemas": {
+            "CancelOrder": { "type": "object" },
+            "ShipOrder": { "type": "object" }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "info": { "title": "Orders Platform API", "version": "1.1.0" },
+        "paths": {
+          "/orders": {
+            "patch": {
+              "operationId": "patchOrder",
+              "tags": ["commerce", "orders"],
+              "requestBody": {
+                "description": "Revised order update payload",
+                "required": true,
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "oneOf": [
+                        { "$ref": "#/components/schemas/CancelOrder" },
+                        { "$ref": "#/components/schemas/ShipOrder" }
+                      ],
+                      "discriminator": {
+                        "propertyName": "action",
+                        "mapping": {
+                          "cancel": "#/components/schemas/CancelOrder",
+                          "ship": "#/components/schemas/ShipOrder"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "components": {
+          "schemas": {
+            "CancelOrder": { "type": "object" },
+            "ShipOrder": { "type": "object" }
+          }
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "diagnostics": []
+      }
+    }
+  ]
+}
