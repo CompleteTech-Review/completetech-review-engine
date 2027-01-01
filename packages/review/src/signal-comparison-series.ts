@@ -69,10 +69,14 @@ const inputSchema = z.strictObject({
 
 type Series = z.infer<typeof seriesSchema>;
 
+function compareExact(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function seriesKey(series: Series): string {
   return JSON.stringify([
     series.metricName,
-    Object.entries(series.labels).sort(([a], [b]) => a.localeCompare(b)),
+    Object.entries(series.labels).sort(([a], [b]) => compareExact(a, b)),
   ]);
 }
 
@@ -97,20 +101,29 @@ export function assessSignalComparisonSeriesForTenant(input: unknown) {
     }
   }
 
-  const comparisonIds = new Set(parsed.comparisons.map((comparison) => comparison.comparisonId));
-  if (comparisonIds.size !== parsed.comparisons.length) {
-    throw new TypeError('Duplicate comparison ID');
+  const comparisonIds = new Set<string>();
+  const verifiedByComparisonId = new Map<
+    string,
+    {
+      tool: 'grafana-comparison' | 'prometheus-comparison';
+      seriesKeys: Set<string>;
+    }
+  >();
+  for (const comparison of parsed.comparisons) {
+    if (comparisonIds.has(comparison.comparisonId)) {
+      throw new TypeError('Duplicate comparison ID');
+    }
+    comparisonIds.add(comparison.comparisonId);
+    if (comparison.status === 'verified') {
+      verifiedByComparisonId.set(comparison.comparisonId, {
+        tool: comparison.tool,
+        seriesKeys: new Set(comparison.series.map(seriesKey)),
+      });
+    }
   }
-  const comparisonById = new Map(
-    parsed.comparisons.map((comparison) => [comparison.comparisonId, comparison]),
-  );
   const observations = parsed.associations.flatMap((association) => {
-    const comparison = comparisonById.get(association.comparisonId);
-    if (
-      !comparison ||
-      comparison.status !== 'verified' ||
-      !comparison.series.some((series) => seriesKey(series) === seriesKey(association.series))
-    ) {
+    const comparison = verifiedByComparisonId.get(association.comparisonId);
+    if (!comparison || !comparison.seriesKeys.has(seriesKey(association.series))) {
       return [];
     }
     return [
