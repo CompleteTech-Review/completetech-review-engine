@@ -113,6 +113,99 @@ describe('default Project view preservation', () => {
     ]);
   });
 
+  it('rejects unsupported values and sparse arrays, including nested holes', () => {
+    const nestedSparse: unknown[] = [];
+    nestedSparse[1] = null;
+    const sparse: unknown[] = [];
+    sparse[1] = null;
+    const before: ProjectInventory = {
+      ...empty,
+      views: [
+        view('sparse-top', 'Sparse Top', [null]),
+        view('sparse-nested', 'Sparse Nested', { filters: [null] }),
+        view('undefined-value', 'Undefined Value', { field: undefined }),
+      ],
+    } as ProjectInventory;
+    const after: ProjectInventory = {
+      ...empty,
+      views: [
+        view('sparse-top', 'Sparse Top', sparse),
+        view('sparse-nested', 'Sparse Nested', { filters: [nestedSparse] }),
+        view('undefined-value', 'Undefined Value', { field: null }),
+      ],
+    } as ProjectInventory;
+
+    const result = verifyDefaultViewPreservation(before, after, []);
+    expect(result.discrepancies).toEqual([
+      { kind: 'settings_unverified', viewId: 'sparse-top', name: 'Sparse Top' },
+      { kind: 'settings_unverified', viewId: 'sparse-nested', name: 'Sparse Nested' },
+      { kind: 'settings_unverified', viewId: 'undefined-value', name: 'Undefined Value' },
+    ]);
+    expect(JSON.stringify(result)).not.toContain('filters');
+    expect(JSON.stringify(result)).not.toContain('field');
+  });
+
+  it('counts UTF-8 bytes and preserves explicit nulls, object key insensitivity, and array order', () => {
+    const before: ProjectInventory = {
+      ...empty,
+      views: [
+        view('multibyte', 'Multibyte', {
+          a: 'é'.repeat(2_050),
+          b: 'é'.repeat(2_050),
+          c: 'é'.repeat(2_050),
+          d: 'é'.repeat(2_050),
+        }),
+        view('null', 'Null', { setting: null, order: ['first', 'second'] }),
+        view('ordinary-keys', 'Ordinary Keys', JSON.parse('{"__proto__":null,"ordinary":null}')),
+      ],
+    } as ProjectInventory;
+    const after: ProjectInventory = {
+      ...empty,
+      views: [
+        view('multibyte', 'Multibyte', {
+          a: 'é'.repeat(2_050),
+          b: 'é'.repeat(2_050),
+          c: 'é'.repeat(2_050),
+          d: 'é'.repeat(2_050),
+        }),
+        view('null', 'Null', { order: ['second', 'first'], setting: null }),
+        view('ordinary-keys', 'Ordinary Keys', JSON.parse('{"ordinary":null,"__proto__":null}')),
+      ],
+    } as ProjectInventory;
+
+    const result = verifyDefaultViewPreservation(before, after, []);
+    expect(result.discrepancies).toEqual([
+      { kind: 'settings_unverified', viewId: 'multibyte', name: 'Multibyte' },
+      { kind: 'settings_changed', viewId: 'null', name: 'Null' },
+    ]);
+    expect(JSON.stringify(result)).not.toContain('é');
+  });
+
+  it('keeps all six proposed defaults while reporting a changed customer view without settings', () => {
+    const before: ProjectInventory = {
+      ...empty,
+      views: [view('customer', 'Customer View', { confidentialLabel: 'private-value' })],
+    };
+    const proposals = planFor(before).operations;
+    const after: ProjectInventory = {
+      ...empty,
+      views: [
+        view('customer', 'Customer View', { confidentialLabel: 'changed-private-value' }),
+        ...proposals
+          .filter((operation) => operation.kind === 'create_view')
+          .map((operation, index) => view(`default-${index}`, operation.name, { layout: 'table' })),
+      ],
+    };
+
+    expect(proposals.filter((operation) => operation.kind === 'create_view')).toHaveLength(6);
+    const result = verifyDefaultViewPreservation(before, after, proposals);
+    expect(result).toEqual({
+      status: 'discrepancies',
+      discrepancies: [{ kind: 'settings_changed', viewId: 'customer', name: 'Customer View' }],
+    });
+    expect(JSON.stringify(result)).not.toContain('private-value');
+  });
+
   it('marks partial or ambiguous observations incomplete and binds both reads to one Project', () => {
     const complete = { ...empty, views: [view('same', 'A', { layout: 'table' })] };
     const partial = { ...empty, complete: false };

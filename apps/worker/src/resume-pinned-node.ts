@@ -1,7 +1,9 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { WorkflowCompletionLedger } from '@ctr/core';
 import { readPinnedWorkflow, type PinnedWorkflowSelection, type TenantDatabase } from '@ctr/db';
 import {
   dispatchWorkflowNode,
+  type WorkflowFinishInput,
   type WorkflowNodeDispatchInput,
   type WorkflowNodeDispatchResult,
   type WorkflowNodeHandlers,
@@ -50,6 +52,8 @@ export interface ResumePinnedWorkflowNodeInput {
   copyOutput: WorkflowNodeDispatchInput['copyOutput'];
   router?: WorkflowRouter;
   handlers?: WorkflowNodeHandlers;
+  /** Opt in to deriving product state when resuming a finish node. */
+  finish?: WorkflowFinishInput;
 }
 
 /**
@@ -106,6 +110,31 @@ export async function resumePinnedWorkflowNode(
   const copyOutput = input.copyOutput;
   const router = input.router;
   const handlers = input.handlers;
+  const finishInput = input.finish;
+  const finish: WorkflowFinishInput | undefined =
+    finishInput !== undefined
+      ? {
+          requiredSpecialists: Array.isArray(finishInput.requiredSpecialists)
+            ? [...finishInput.requiredSpecialists]
+            : finishInput.requiredSpecialists,
+          decision: structuredClone(finishInput.decision),
+          specialistOutputs: Array.isArray(finishInput.specialistOutputs)
+            ? finishInput.specialistOutputs.map((mapping) =>
+                mapping && typeof mapping === 'object'
+                  ? {
+                      nodeId: mapping.nodeId,
+                      agentId: mapping.agentId,
+                      ...(mapping.required !== undefined ? { required: mapping.required } : {}),
+                    }
+                  : mapping,
+              )
+            : finishInput.specialistOutputs,
+          ...(finishInput.humanReviewRequested !== undefined
+            ? { humanReviewRequested: finishInput.humanReviewRequested }
+            : {}),
+          ...(finishInput.hasNotes !== undefined ? { hasNotes: finishInput.hasNotes } : {}),
+        }
+      : undefined;
   if (typeof runId !== 'string' || runId.length === 0 || runId.trim() !== runId) {
     throw new Error('Invalid run id');
   }
@@ -153,6 +182,34 @@ export async function resumePinnedWorkflowNode(
         record.nodeId !== snapshot.ledger.ledger?.records?.[index]?.nodeId ||
         record.status !== snapshot.ledger.ledger?.records?.[index]?.status,
     );
+  const finishDrifted =
+    input.finish !== finishInput ||
+    (finish !== undefined &&
+      finishInput !== undefined &&
+      (finishInput.humanReviewRequested !== finish.humanReviewRequested ||
+        finishInput.hasNotes !== finish.hasNotes ||
+        !isDeepStrictEqual(finishInput.decision, finish.decision) ||
+        (Array.isArray(finish.requiredSpecialists)
+          ? !Array.isArray(finishInput.requiredSpecialists) ||
+            finishInput.requiredSpecialists.length !== finish.requiredSpecialists.length ||
+            finishInput.requiredSpecialists.some(
+              (agentId, index) => agentId !== finish.requiredSpecialists[index],
+            )
+          : finishInput.requiredSpecialists !== finish.requiredSpecialists) ||
+        (Array.isArray(finish.specialistOutputs)
+          ? !Array.isArray(finishInput.specialistOutputs) ||
+            finishInput.specialistOutputs.length !== finish.specialistOutputs.length ||
+            finishInput.specialistOutputs.some((mapping, index) => {
+              const captured = finish.specialistOutputs[index];
+              return (
+                !mapping ||
+                typeof mapping !== 'object' ||
+                mapping.nodeId !== captured?.nodeId ||
+                mapping.agentId !== captured?.agentId ||
+                mapping.required !== captured?.required
+              );
+            })
+          : finishInput.specialistOutputs !== finish.specialistOutputs)));
   if (
     input.selection.tenantId !== selection.tenantId ||
     input.selection.versionId !== selection.versionId ||
@@ -169,7 +226,8 @@ export async function resumePinnedWorkflowNode(
     snapshotInput.outputs.runId !== snapshot.outputs.runId ||
     snapshotInput.outputs.versionId !== snapshot.outputs.versionId ||
     outputDrifted ||
-    ledgerDrifted
+    ledgerDrifted ||
+    finishDrifted
   ) {
     throw new Error('Resume inputs changed during pinned workflow lookup');
   }
@@ -199,5 +257,6 @@ export async function resumePinnedWorkflowNode(
     copyOutput,
     ...(router !== undefined ? { router } : {}),
     ...(handlers !== undefined ? { handlers } : {}),
+    ...(finish !== undefined ? { finish } : {}),
   });
 }

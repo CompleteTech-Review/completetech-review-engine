@@ -53,8 +53,17 @@ const specialistSchemas = new Map<string, { parse(value: unknown): Finding }>([
 
 function parseFinding(value: unknown): Finding {
   const data = record(value);
-  const schema = typeof data.agentId === 'string' ? specialistSchemas.get(data.agentId) : undefined;
-  return (schema ?? FindingSchema).parse(value);
+  const observed: Record<string, unknown> = {};
+  for (const key of Object.keys(data)) {
+    observed[key] = data[key];
+  }
+  const agentId = Object.hasOwn(observed, 'agentId') ? observed.agentId : undefined;
+  const schema = typeof agentId === 'string' ? specialistSchemas.get(agentId) : undefined;
+  const parsed = (schema ?? FindingSchema).parse(observed);
+  if (parsed.agentId !== agentId) {
+    throw new Error('finding agentId must match the selected schema');
+  }
+  return parsed;
 }
 
 type StageResult = {
@@ -73,10 +82,13 @@ export type WorkflowBudgetResult = {
 
 function denseArray(value: unknown, name: string): unknown[] {
   if (!Array.isArray(value)) throw new Error(`${name} must be an array`);
-  for (let index = 0; index < value.length; index += 1) {
+  const length = value.length;
+  const items: unknown[] = [];
+  for (let index = 0; index < length; index += 1) {
     if (!Object.hasOwn(value, index)) throw new Error(`${name} must not contain holes`);
+    items.push(value[index]);
   }
-  return value;
+  return items;
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -95,31 +107,32 @@ export function decideWorkflowBudgetStop(input: unknown): WorkflowBudgetResult {
   const findings: Finding[] = [];
   const stages: StageResult[] = stageValues.map((value: unknown) => {
     const stage = record(value);
-    if (typeof stage.id !== 'string' || stage.id.trim().length === 0 || ids.has(stage.id)) {
+    const id = stage.id;
+    if (typeof id !== 'string' || id.trim().length === 0 || ids.has(id)) {
       throw new Error('stage IDs must be nonempty and unique');
     }
-    ids.add(stage.id);
-    if (
-      typeof stage.required !== 'boolean' ||
-      (stage.status !== 'completed' && stage.status !== 'pending')
-    ) {
+    ids.add(id);
+    const required = stage.required;
+    const status = stage.status;
+    if (typeof required !== 'boolean' || (status !== 'completed' && status !== 'pending')) {
       throw new Error('stage requirement and status must be explicit');
     }
-    if (!Array.isArray(stage.findings)) {
+    const rawFindings = stage.findings;
+    if (!Array.isArray(rawFindings)) {
       throw new Error('only completed stages may contain findings');
     }
-    const stageFindings = denseArray(stage.findings, 'findings');
-    if (stage.status === 'pending' && stageFindings.length > 0) {
+    const stageFindings = denseArray(rawFindings, 'findings');
+    if (status === 'pending' && stageFindings.length > 0) {
       throw new Error('only completed stages may contain findings');
     }
     findings.push(...stageFindings.map(parseFinding));
     return {
-      id: stage.id,
-      required: stage.required,
+      id,
+      required,
       status:
-        stage.status === 'completed'
+        status === 'completed'
           ? 'completed'
-          : !gate.allowed && !stage.required
+          : !gate.allowed && !required
             ? 'stopped_budget'
             : 'waiting',
     };
