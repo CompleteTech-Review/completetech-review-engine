@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "new-get-retained-post",
+      "head": "seeded",
+      "baseRevision": "beds-01",
+      "headRevision": "beds-02",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/beds": {
+            "parameters": [
+              { "in": "header", "name": "X-Plot" },
+              { "in": "header", "name": "X-Row" }
+            ],
+            "get": { "parameters": [{ "in": "header", "name": "X-Row", "required": true }] },
+            "post": {
+              "parameters": [
+                { "in": "header", "name": "X-Plot", "required": true },
+                { "in": "header", "name": "x-plot" }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/beds": {
+            "parameters": [
+              { "in": "header", "name": "X-Plot" },
+              { "in": "header", "name": "X-Row" }
+            ],
+            "get": {
+              "parameters": [
+                { "in": "header", "name": "X-Row", "required": true },
+                { "in": "header", "name": "x-plot" },
+                { "in": "query", "name": "X-Plot" }
+              ]
+            },
+            "post": {
+              "parameters": [
+                { "in": "header", "name": "X-Plot", "required": true },
+                { "in": "header", "name": "x-plot" }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "new-request-header-case-collision",
+          "path": "/beds",
+          "method": "get",
+          "normalizedName": "x-plot",
+          "headers": [
+            { "name": "X-Plot", "origin": "path" },
+            { "name": "x-plot", "origin": "operation" }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "remove-get-spelling",
+      "head": "seeded-corrected",
+      "baseRevision": "beds-02",
+      "headRevision": "beds-03",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/beds": {
+            "parameters": [
+              { "in": "header", "name": "X-Plot" },
+              { "in": "header", "name": "X-Row" }
+            ],
+            "get": {
+              "parameters": [
+                { "in": "header", "name": "X-Row", "required": true },
+                { "in": "header", "name": "x-plot" },
+                { "in": "query", "name": "X-Plot" }
+              ]
+            },
+            "post": {
+              "parameters": [
+                { "in": "header", "name": "X-Plot", "required": true },
+                { "in": "header", "name": "x-plot" }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/beds": {
+            "parameters": [
+              { "in": "header", "name": "X-Plot" },
+              { "in": "header", "name": "X-Row" }
+            ],
+            "get": {
+              "parameters": [
+                { "in": "header", "name": "X-Row", "required": true },
+                { "in": "query", "name": "X-Plot" }
+              ]
+            },
+            "post": {
+              "parameters": [
+                { "in": "header", "name": "X-Plot", "required": true },
+                { "in": "header", "name": "x-plot" }
+              ]
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "different-pairs-per-method",
+      "head": "seeded",
+      "baseRevision": "harvests-01",
+      "headRevision": "harvests-02",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/harvests": {
+            "parameters": [{ "in": "header", "name": "X-Bin" }],
+            "get": { "parameters": [] },
+            "post": { "parameters": [] }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/harvests": {
+            "parameters": [{ "in": "header", "name": "X-Bin" }],
+            "get": { "parameters": [{ "in": "header", "name": "x-bin" }] },
+            "post": {
+              "parameters": [
+                { "in": "header", "name": "X-Bin", "required": true },
+                { "in": "header", "name": "X-BIN" },
+                { "in": "query", "name": "X-Bin" }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "new-request-header-case-collision",
+          "path": "/harvests",
+          "method": "get",
+          "normalizedName": "x-bin",
+          "headers": [
+            { "name": "X-Bin", "origin": "path" },
+            { "name": "x-bin", "origin": "operation" }
+          ],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "new-request-header-case-collision",
+          "path": "/harvests",
+          "method": "post",
+          "normalizedName": "x-bin",
+          "headers": [
+            { "name": "X-BIN", "origin": "operation" },
+            { "name": "X-Bin", "origin": "operation" }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "exact-override-and-query",
+      "head": "clean",
+      "baseRevision": "trays-01",
+      "headRevision": "trays-02",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/trays": {
+            "parameters": [{ "in": "header", "name": "X-Tray" }],
+            "get": { "parameters": [] },
+            "post": { "parameters": [] }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/trays": {
+            "parameters": [{ "in": "header", "name": "X-Tray" }],
+            "get": {
+              "parameters": [
+                { "in": "header", "name": "X-Tray", "required": true },
+                { "in": "query", "name": "X-Tray" }
+              ]
+            },
+            "post": { "parameters": [{ "in": "query", "name": "x-tray" }] }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unsupported-reference",
+      "head": "unsupported",
+      "baseRevision": "harvests-01",
+      "headRevision": "harvests-ref",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/harvests": {
+            "parameters": [{ "in": "header", "name": "X-Bin" }],
+            "get": { "parameters": [] },
+            "post": { "parameters": [] }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/harvests": {
+            "parameters": [{ "in": "header", "name": "X-Bin" }],
+            "get": { "parameters": [{ "in": "header", "name": "x-bin" }] },
+            "post": { "parameters": [{ "$ref": "#/components/parameters/Bin" }] }
+          }
+        }
+      },
+      "expected": [{ "code": "inconclusive" }]
+    }
+  ]
+}
