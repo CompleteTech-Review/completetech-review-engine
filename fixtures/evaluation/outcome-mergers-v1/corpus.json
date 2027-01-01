@@ -1,0 +1,223 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "prId": "pr-1042",
+      "id": "success-validation-share-destination",
+      "before": {
+        "complete": true,
+        "actions": [
+          {
+            "flowId": "checkout",
+            "stateId": "payment-form",
+            "actionId": "submit",
+            "outcomes": {
+              "success": { "kind": "state", "stateId": "confirmation" },
+              "validation-error": { "kind": "state", "stateId": "payment-errors" }
+            }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "actions": [
+          {
+            "flowId": "checkout",
+            "stateId": "payment-form",
+            "actionId": "submit",
+            "outcomes": {
+              "success": { "kind": "state", "stateId": "payment-errors" },
+              "validation-error": { "kind": "state", "stateId": "payment-errors" }
+            }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "flowId": "checkout",
+          "stateId": "payment-form",
+          "actionId": "submit",
+          "outcomes": ["success", "validation-error"]
+        }
+      ]
+    },
+    {
+      "prId": "pr-1043",
+      "id": "three-outcomes-collapse",
+      "before": {
+        "complete": true,
+        "actions": [
+          {
+            "flowId": "signup",
+            "stateId": "details",
+            "actionId": "submit",
+            "outcomes": {
+              "success": { "kind": "state", "stateId": "welcome" },
+              "validation-error": { "kind": "state", "stateId": "inline-error" },
+              "rate-limited": { "kind": "state", "stateId": "cooldown" }
+            }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "actions": [
+          {
+            "flowId": "signup",
+            "stateId": "details",
+            "actionId": "submit",
+            "outcomes": {
+              "success": { "kind": "state", "stateId": "fallback" },
+              "validation-error": { "kind": "state", "stateId": "fallback" },
+              "rate-limited": { "kind": "state", "stateId": "fallback" }
+            }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "flowId": "signup",
+          "stateId": "details",
+          "actionId": "submit",
+          "outcomes": ["rate-limited", "success"]
+        },
+        {
+          "flowId": "signup",
+          "stateId": "details",
+          "actionId": "submit",
+          "outcomes": ["rate-limited", "validation-error"]
+        },
+        {
+          "flowId": "signup",
+          "stateId": "details",
+          "actionId": "submit",
+          "outcomes": ["success", "validation-error"]
+        }
+      ]
+    },
+    {
+      "prId": "pr-1044",
+      "id": "pre-existing-convergence",
+      "before": {
+        "complete": true,
+        "actions": [
+          {
+            "flowId": "checkout",
+            "stateId": "form",
+            "actionId": "submit",
+            "outcomes": {
+              "network-error": { "kind": "state", "stateId": "retry-banner" },
+              "timeout-error": { "kind": "state", "stateId": "retry-banner" }
+            }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "actions": [
+          {
+            "flowId": "checkout",
+            "stateId": "form",
+            "actionId": "submit",
+            "outcomes": {
+              "network-error": { "kind": "state", "stateId": "error-summary" },
+              "timeout-error": { "kind": "state", "stateId": "error-summary" }
+            }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "prId": "pr-1045",
+      "id": "distinct-destinations-remain-distinct",
+      "before": {
+        "complete": true,
+        "actions": [
+          {
+            "flowId": "profile",
+            "stateId": "edit",
+            "actionId": "save",
+            "outcomes": {
+              "saved": { "kind": "state", "stateId": "profile-view" },
+              "invalid": { "kind": "state", "stateId": "field-errors" }
+            }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "actions": [
+          {
+            "flowId": "profile",
+            "stateId": "edit",
+            "actionId": "save",
+            "outcomes": {
+              "saved": { "kind": "state", "stateId": "profile-view" },
+              "invalid": { "kind": "state", "stateId": "field-errors" }
+            }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "prId": "pr-1046",
+      "id": "same-action-label-in-separate-states",
+      "before": {
+        "complete": true,
+        "actions": [
+          {
+            "flowId": "onboarding",
+            "stateId": "account",
+            "actionId": "continue",
+            "outcomes": {
+              "success": { "kind": "state", "stateId": "preferences" },
+              "invalid": { "kind": "state", "stateId": "account-errors" }
+            }
+          },
+          {
+            "flowId": "onboarding",
+            "stateId": "preferences",
+            "actionId": "continue",
+            "outcomes": {
+              "success": { "kind": "state", "stateId": "review" },
+              "invalid": { "kind": "state", "stateId": "preferences-errors" }
+            }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "actions": [
+          {
+            "flowId": "onboarding",
+            "stateId": "account",
+            "actionId": "continue",
+            "outcomes": {
+              "success": { "kind": "state", "stateId": "account-errors" },
+              "invalid": { "kind": "state", "stateId": "account-errors" }
+            }
+          },
+          {
+            "flowId": "onboarding",
+            "stateId": "preferences",
+            "actionId": "continue",
+            "outcomes": {
+              "success": { "kind": "state", "stateId": "review" },
+              "invalid": { "kind": "state", "stateId": "preferences-errors" }
+            }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "flowId": "onboarding",
+          "stateId": "account",
+          "actionId": "continue",
+          "outcomes": ["invalid", "success"]
+        }
+      ]
+    }
+  ]
+}
