@@ -7,7 +7,7 @@ const observed = vi.hoisted(() => ({
   workers: [] as { readonly threadId: number }[],
   options: [] as WorkerOptions[],
   terminations: 0,
-  holdTermination: undefined as (() => Promise<void>) | undefined,
+  holdTermination: undefined as ((workerData: unknown) => Promise<void>) | undefined,
 }));
 
 // This records actual native workers. It adds no command port or injectable worker to
@@ -26,7 +26,7 @@ vi.mock('node:worker_threads', async (importOriginal) => {
       const hold = observed.holdTermination;
       return hold
         ? finished.then(async (code) => {
-            await hold();
+            await hold(observed.options[observed.workers.indexOf(this)]?.workerData);
             return code;
           })
         : finished;
@@ -35,7 +35,7 @@ vi.mock('node:worker_threads', async (importOriginal) => {
   return { ...native, Worker: ObservedWorker };
 });
 
-import { executeMockStage } from '../src/bounded-mock-stage.js';
+import { executeMockStage, executeObservedMockStage } from '../src/bounded-mock-stage.js';
 
 function input(): ReviewInput {
   return {
@@ -45,6 +45,16 @@ function input(): ReviewInput {
     headSha: 'a'.repeat(40),
     files: [{ path: 'safe.tsx', content: 'export const answer = 42;\n' }],
   };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
 }
 
 beforeEach(() => {
@@ -141,6 +151,44 @@ describe('bounded shared mock stage', () => {
       await pending;
     }
   }, 15000);
+
+  it.each([false, true])(
+    'returns an incomplete failure when termination acknowledgement rejects for observed=%s',
+    async (observedStage) => {
+      const entered = deferred<void>();
+      const rejectAck = deferred<void>();
+      observed.holdTermination = async (workerData) => {
+        expect(observed.workers[0]?.threadId).toBe(-1);
+        if (observedStage) expect(workerData).toMatchObject({ mode: 'observed-mock-v1' });
+        else expect(workerData).not.toHaveProperty('mode');
+        entered.resolve();
+        await rejectAck.promise;
+      };
+      const controller = new AbortController();
+      const clearedTimers = vi.spyOn(globalThis, 'clearTimeout');
+      const adds = vi.spyOn(controller.signal, 'addEventListener');
+      const removes = vi.spyOn(controller.signal, 'removeEventListener');
+
+      const stage = observedStage ? executeObservedMockStage : executeMockStage;
+      const pending = stage(input(), 10000, controller.signal);
+      try {
+        await entered.promise;
+        rejectAck.reject(new Error('controlled termination acknowledgement failure'));
+        const result = await pending;
+        expect(result).toMatchObject({ executionStatus: 'failed', decision: 'incomplete' });
+        expect(result.evidence.publication).toBeUndefined();
+        expect(observed.workers).toHaveLength(1);
+        expect(observed.workers.every((worker) => worker.threadId === -1)).toBe(true);
+        expect(adds).toHaveBeenCalledTimes(1);
+        expect(removes).toHaveBeenCalledTimes(1);
+        expect(clearedTimers).toHaveBeenCalled();
+      } finally {
+        rejectAck.reject(new Error('release held termination acknowledgement'));
+        await pending;
+      }
+    },
+    30000,
+  );
 
   it('times out and cancels started native workers without leaking a late result', async () => {
     const timed = await executeMockStage(input(), 1);
