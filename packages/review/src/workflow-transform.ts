@@ -9,13 +9,27 @@ const bindingSchema = z.strictObject({
   runId: identity,
   headSha: z.string().regex(/^[0-9a-f]{40}$/),
 });
+function isWellFormedUtf16(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const unit = value.charCodeAt(i);
+    if (unit >= 0xd800 && unit <= 0xdbff) {
+      const next = value.charCodeAt(i + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return false;
+      i++;
+    } else if (unit >= 0xdc00 && unit <= 0xdfff) {
+      return false;
+    }
+  }
+  return true;
+}
+
 const inputSchema = z.strictObject({
   binding: bindingSchema,
   node: WorkflowNodeSchema,
   source: z.strictObject({
     binding: bindingSchema,
     nodeId: identity,
-    content: z.string().max(MAX_INPUT),
+    content: z.string().max(MAX_INPUT).refine(isWellFormedUtf16),
   }),
 });
 
@@ -40,7 +54,8 @@ export function transformWorkflowContext(input: unknown, redact?: (content: stri
     if (typeof redact !== 'function') throw new Error('redactor_unavailable');
     try {
       content = redact(content);
-      if (typeof content !== 'string' || content.length > MAX_INPUT) throw new Error();
+      if (typeof content !== 'string' || content.length > MAX_INPUT || !isWellFormedUtf16(content))
+        throw new Error();
     } catch {
       throw new Error('redactor_failed');
     }

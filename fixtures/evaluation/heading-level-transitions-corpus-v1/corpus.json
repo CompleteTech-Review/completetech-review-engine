@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "corpusId": "heading-level-transitions-corpus-v1",
+  "scope": "Synthetic normalized role observations; native roles are resolved by the fixture and the supplied mapping is authoritative only for these observations.",
+  "mapping": {
+    "version": "fixture-heading-roles-1",
+    "roles": [
+      { "role": "heading", "requiresExplicitLevel": true, "wcag": ["1.3.1", "2.4.6"] },
+      { "role": "presentation", "requiresExplicitLevel": false, "wcag": [] }
+    ]
+  },
+  "cases": [
+    {
+      "id": "preserved-native-heading-level",
+      "before": [
+        {
+          "role": "heading",
+          "nativeLevel": 3,
+          "location": { "path": "src/page.tsx", "line": 8, "column": 3 },
+          "attributesComplete": true
+        }
+      ],
+      "after": [
+        {
+          "role": "heading",
+          "nativeLevel": 3,
+          "location": { "path": "src/page.tsx", "line": 8, "column": 3 },
+          "attributesComplete": true
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "converted-heading-missing-level",
+      "before": [
+        {
+          "role": "heading",
+          "nativeLevel": 2,
+          "location": { "path": "src/article.tsx", "line": 14, "column": 5 },
+          "attributesComplete": true
+        }
+      ],
+      "after": [
+        {
+          "role": "heading",
+          "location": { "path": "src/article.tsx", "line": 14, "column": 5 },
+          "attributesComplete": true
+        }
+      ],
+      "expected": [
+        {
+          "code": "missing_aria_level",
+          "role": "heading",
+          "location": { "path": "src/article.tsx", "line": 14, "column": 5 },
+          "wcag": ["1.3.1", "2.4.6"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "positive-level-above-six",
+      "before": [
+        {
+          "role": "heading",
+          "nativeLevel": 7,
+          "location": { "path": "src/deep.tsx", "line": 20 },
+          "attributesComplete": true
+        }
+      ],
+      "after": [
+        {
+          "role": "heading",
+          "ariaLevel": "12",
+          "location": { "path": "src/deep.tsx", "line": 20 },
+          "attributesComplete": true
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "invalid-explicit-level-tokens",
+      "before": [],
+      "after": [
+        {
+          "role": "heading",
+          "ariaLevel": "0",
+          "location": { "path": "src/invalid.tsx", "line": 6, "column": 9 },
+          "attributesComplete": true
+        },
+        {
+          "role": "heading",
+          "ariaLevel": "2.5",
+          "location": { "path": "src/invalid.tsx", "line": 9, "column": 9 },
+          "attributesComplete": true
+        }
+      ],
+      "expected": [
+        {
+          "code": "invalid_aria_level",
+          "role": "heading",
+          "value": "0",
+          "location": { "path": "src/invalid.tsx", "line": 6, "column": 9 },
+          "wcag": ["1.3.1", "2.4.6"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        },
+        {
+          "code": "invalid_aria_level",
+          "role": "heading",
+          "value": "2.5",
+          "location": { "path": "src/invalid.tsx", "line": 9, "column": 9 },
+          "wcag": ["1.3.1", "2.4.6"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ]
+    },
+    {
+      "id": "incomplete-inventory-with-definite-error",
+      "before": [],
+      "after": [
+        {
+          "role": "heading",
+          "location": { "path": "src/mixed.tsx", "line": 30, "column": 3 },
+          "attributesComplete": false
+        },
+        {
+          "role": "heading",
+          "ariaLevel": "00",
+          "location": { "path": "src/mixed.tsx", "line": 34, "column": 3 },
+          "attributesComplete": false
+        }
+      ],
+      "expected": [
+        {
+          "code": "invalid_aria_level",
+          "role": "heading",
+          "value": "00",
+          "location": { "path": "src/mixed.tsx", "line": 34, "column": 3 },
+          "wcag": ["1.3.1", "2.4.6"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ],
+      "expectedStatus": "incomplete",
+      "expectedIncompleteElements": 2
+    }
+  ]
+}

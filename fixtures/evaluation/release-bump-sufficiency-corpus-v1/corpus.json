@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "partial-and-competing-declarations",
+      "input": {
+        "releasePackages": [
+          { "packageName": "@fictional/widget", "exportPackageName": "@fictional/widget" },
+          { "packageName": "@fictional/contracts", "exportPackageName": "@fictional/contracts" },
+          {
+            "packageName": "@fictional/undocumented",
+            "exportPackageName": "@fictional/undocumented"
+          }
+        ],
+        "removals": [
+          {
+            "code": "removed-export",
+            "packageName": "@fictional/widget",
+            "entryPoint": ".",
+            "name": "Widget",
+            "namespace": "value",
+            "requiredLevel": "major"
+          },
+          {
+            "code": "lost-value",
+            "packageName": "@fictional/widget",
+            "entryPoint": "./client",
+            "name": "WidgetOptions",
+            "namespace": "type",
+            "requiredLevel": "minor"
+          },
+          {
+            "code": "removed-export",
+            "packageName": "@fictional/contracts",
+            "entryPoint": "./request",
+            "name": "Request",
+            "namespace": "value",
+            "requiredLevel": "major"
+          },
+          {
+            "code": "lost-value",
+            "packageName": "@fictional/contracts",
+            "entryPoint": ".",
+            "name": "LegacyCode",
+            "namespace": "value",
+            "requiredLevel": "minor"
+          },
+          {
+            "code": "removed-export",
+            "packageName": "@fictional/undocumented",
+            "entryPoint": ".",
+            "name": "OldClient",
+            "namespace": "value",
+            "requiredLevel": "major"
+          }
+        ],
+        "declarations": [
+          { "packageName": "@fictional/widget", "bump": "minor" },
+          { "packageName": "@fictional/contracts", "bump": "patch" },
+          { "packageName": "@fictional/contracts", "bump": "major" }
+        ]
+      },
+      "expected": [
+        {
+          "code": "insufficient-bump",
+          "packageName": "@fictional/widget",
+          "highestDeclaredLevel": "minor",
+          "removals": [
+            {
+              "code": "removed-export",
+              "packageName": "@fictional/widget",
+              "entryPoint": ".",
+              "name": "Widget",
+              "namespace": "value",
+              "requiredLevel": "major"
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "missing-declaration",
+          "packageName": "@fictional/undocumented",
+          "removals": [
+            {
+              "code": "removed-export",
+              "packageName": "@fictional/undocumented",
+              "entryPoint": ".",
+              "name": "OldClient",
+              "namespace": "value",
+              "requiredLevel": "major"
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "independent-mappings-and-visible-ambiguity",
+      "input": {
+        "releasePackages": [
+          {
+            "packageName": "@fictional/alpha-release",
+            "exportPackageName": "@fictional/shared-exports"
+          },
+          {
+            "packageName": "@fictional/second-release",
+            "exportPackageName": "@fictional/second-exports"
+          },
+          {
+            "packageName": "@fictional/beta-release",
+            "exportPackageName": "@fictional/beta-exports"
+          },
+          {
+            "packageName": "@fictional/gamma-release",
+            "exportPackageName": "@fictional/beta-exports"
+          }
+        ],
+        "removals": [
+          {
+            "code": "removed-export",
+            "packageName": "@fictional/shared-exports",
+            "entryPoint": "./client",
+            "name": "Client",
+            "namespace": "value",
+            "requiredLevel": "major"
+          },
+          {
+            "code": "lost-value",
+            "packageName": "@fictional/shared-exports",
+            "entryPoint": ".",
+            "name": "ClientConfig",
+            "namespace": "type",
+            "requiredLevel": "minor"
+          },
+          {
+            "code": "removed-export",
+            "packageName": "@fictional/second-exports",
+            "entryPoint": "./client",
+            "name": "Client",
+            "namespace": "value",
+            "requiredLevel": "major"
+          },
+          {
+            "code": "removed-export",
+            "packageName": "@fictional/beta-exports",
+            "entryPoint": ".",
+            "name": "BetaClient",
+            "namespace": "value",
+            "requiredLevel": "major"
+          }
+        ],
+        "declarations": [{ "packageName": "@fictional/alpha-release", "bump": "patch" }]
+      },
+      "expected": [
+        {
+          "code": "insufficient-bump",
+          "packageName": "@fictional/alpha-release",
+          "highestDeclaredLevel": "patch",
+          "removals": [
+            {
+              "code": "lost-value",
+              "packageName": "@fictional/shared-exports",
+              "entryPoint": ".",
+              "name": "ClientConfig",
+              "namespace": "type",
+              "requiredLevel": "minor"
+            },
+            {
+              "code": "removed-export",
+              "packageName": "@fictional/shared-exports",
+              "entryPoint": "./client",
+              "name": "Client",
+              "namespace": "value",
+              "requiredLevel": "major"
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "ambiguous-package-mapping",
+          "packageName": "@fictional/beta-exports",
+          "entryPoint": ".",
+          "name": "BetaClient",
+          "namespace": "value",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "missing-declaration",
+          "packageName": "@fictional/second-release",
+          "removals": [
+            {
+              "code": "removed-export",
+              "packageName": "@fictional/second-exports",
+              "entryPoint": "./client",
+              "name": "Client",
+              "namespace": "value",
+              "requiredLevel": "major"
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    }
+  ]
+}
