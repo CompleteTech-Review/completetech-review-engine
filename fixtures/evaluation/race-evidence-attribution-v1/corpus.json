@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "scope": {
+    "installationId": 15,
+    "repositoryId": 539,
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "cases": [
+    {
+      "id": "two-similar-findings-mixed-tools",
+      "kind": "positive",
+      "complete": true,
+      "findings": [
+        { "fingerprint": "shared-counter-lost-update", "evidenceLevel": "model_inferred" },
+        { "fingerprint": "shared-counter-stale-read", "evidenceLevel": "static_tool" }
+      ],
+      "observations": [
+        {
+          "tool": "go-race-detector",
+          "tier": 1,
+          "findingFingerprint": "shared-counter-lost-update",
+          "verification": "test",
+          "supportsFinding": true
+        },
+        {
+          "tool": "thread-sanitizer",
+          "tier": 1,
+          "findingFingerprint": "shared-counter-lost-update",
+          "verification": "test",
+          "supportsFinding": true
+        },
+        {
+          "tool": "jcstress",
+          "tier": 2,
+          "findingFingerprint": "shared-counter-stale-read",
+          "verification": "runtime",
+          "supportsFinding": true
+        }
+      ],
+      "expected": [
+        { "fingerprint": "shared-counter-lost-update", "evidenceLevel": "test_reproduced" },
+        { "fingerprint": "shared-counter-stale-read", "evidenceLevel": "runtime_verified" }
+      ]
+    },
+    {
+      "id": "observations-belong-to-other-finding",
+      "kind": "positive",
+      "complete": true,
+      "findings": [
+        { "fingerprint": "queue-duplicate-delivery", "evidenceLevel": "model_inferred" },
+        { "fingerprint": "queue-lost-acknowledgement", "evidenceLevel": "static_tool" }
+      ],
+      "observations": [
+        {
+          "tool": "loom",
+          "tier": 2,
+          "findingFingerprint": "queue-lost-acknowledgement",
+          "verification": "runtime",
+          "supportsFinding": true
+        }
+      ],
+      "expected": [
+        { "fingerprint": "queue-duplicate-delivery", "evidenceLevel": "model_inferred" },
+        { "fingerprint": "queue-lost-acknowledgement", "evidenceLevel": "runtime_verified" }
+      ]
+    },
+    {
+      "id": "same-fingerprint-observation-does-not-support",
+      "kind": "clean",
+      "complete": true,
+      "findings": [{ "fingerprint": "lock-order-cycle", "evidenceLevel": "model_inferred" }],
+      "observations": [
+        {
+          "tool": "thread-sanitizer",
+          "tier": 1,
+          "findingFingerprint": "lock-order-cycle",
+          "verification": "runtime",
+          "supportsFinding": false
+        }
+      ],
+      "expected": [{ "fingerprint": "lock-order-cycle", "evidenceLevel": "model_inferred" }]
+    },
+    {
+      "id": "complete-empty-snapshot-confirms-absence",
+      "kind": "clean",
+      "complete": true,
+      "findings": [{ "fingerprint": "worker-shutdown-race", "evidenceLevel": "static_tool" }],
+      "observations": [],
+      "expectedCard": "No RaceWatch observations available.",
+      "expected": [{ "fingerprint": "worker-shutdown-race", "evidenceLevel": "static_tool" }]
+    },
+    {
+      "id": "incomplete-inventory-keeps-availability-unknown",
+      "kind": "clean",
+      "complete": false,
+      "findings": [{ "fingerprint": "async-cancellation-race", "evidenceLevel": "model_inferred" }],
+      "observations": [
+        {
+          "tool": "go-race-detector",
+          "tier": 1,
+          "findingFingerprint": "async-cancellation-race",
+          "verification": "runtime",
+          "supportsFinding": true
+        }
+      ],
+      "expectedCard": "RaceWatch observation availability is unknown.",
+      "expected": [{ "fingerprint": "async-cancellation-race", "evidenceLevel": "model_inferred" }]
+    },
+    {
+      "id": "stronger-existing-evidence-is-retained",
+      "kind": "clean",
+      "complete": true,
+      "findings": [
+        { "fingerprint": "atomic-publication-order", "evidenceLevel": "runtime_verified" }
+      ],
+      "observations": [
+        {
+          "tool": "loom",
+          "tier": 2,
+          "findingFingerprint": "atomic-publication-order",
+          "verification": "test",
+          "supportsFinding": true
+        }
+      ],
+      "expected": [
+        { "fingerprint": "atomic-publication-order", "evidenceLevel": "runtime_verified" }
+      ]
+    }
+  ]
+}
