@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "default-dot-scoped-pr",
+      "pullRequest": "synthetic-pr-101",
+      "input": {
+        "resources": [
+          {
+            "locale": "en",
+            "namespace": "common",
+            "tree": { "menu.title": "Literal title", "menu": { "title": "Nested title" } },
+            "complete": true
+          },
+          {
+            "locale": "fr",
+            "namespace": "common",
+            "tree": { "menu.title": "Literal seulement" },
+            "complete": true
+          },
+          {
+            "locale": "en",
+            "namespace": "admin",
+            "tree": { "menu": { "title": "Nested only" } },
+            "complete": true
+          }
+        ],
+        "requiredKeys": [
+          { "locale": "en", "namespace": "common", "key": "menu.title" },
+          { "locale": "fr", "namespace": "common", "key": "menu.title" },
+          { "locale": "en", "namespace": "admin", "key": "menu.title" }
+        ],
+        "keySeparator": "."
+      },
+      "expected": [
+        {
+          "code": "ambiguous-lookup",
+          "locale": "en",
+          "namespace": "common",
+          "requiredKey": "menu.title",
+          "sourcePaths": [["menu", "title"], ["menu.title"]]
+        }
+      ]
+    },
+    {
+      "id": "custom-separator-boundary-pr",
+      "pullRequest": "synthetic-pr-102",
+      "input": {
+        "resources": [
+          {
+            "locale": "en",
+            "namespace": "checkout",
+            "tree": {
+              "billing::address": "Literal address",
+              "billing": { "address": "Nested address" }
+            },
+            "complete": true
+          }
+        ],
+        "requiredKeys": [{ "locale": "en", "namespace": "checkout", "key": "billing::address" }],
+        "keySeparator": "::"
+      },
+      "expected": [
+        {
+          "code": "ambiguous-lookup",
+          "locale": "en",
+          "namespace": "checkout",
+          "requiredKey": "billing::address",
+          "sourcePaths": [["billing", "address"], ["billing::address"]]
+        }
+      ]
+    },
+    {
+      "id": "disabled-separator-pr",
+      "pullRequest": "synthetic-pr-103",
+      "input": {
+        "resources": [
+          {
+            "locale": "en",
+            "namespace": "common",
+            "tree": { "menu.title": "Literal title", "menu": { "title": "Nested title" } },
+            "complete": true
+          }
+        ],
+        "requiredKeys": [{ "locale": "en", "namespace": "common", "key": "menu.title" }],
+        "keySeparator": false
+      },
+      "expected": []
+    },
+    {
+      "id": "unrelated-ambiguity-control-pr",
+      "pullRequest": "synthetic-pr-104",
+      "input": {
+        "resources": [
+          {
+            "locale": "en",
+            "namespace": "common",
+            "tree": {
+              "menu.title": "Literal title",
+              "menu": { "title": "Nested title" },
+              "account.name": "Literal account",
+              "account": { "name": "Nested account" },
+              "help": "Help"
+            },
+            "complete": true
+          }
+        ],
+        "requiredKeys": [{ "locale": "en", "namespace": "common", "key": "help" }],
+        "keySeparator": "."
+      },
+      "expected": []
+    }
+  ]
+}
