@@ -1,0 +1,7 @@
+# ModelGuard template budget expansion
+
+`compareModelTemplateBudgetExpansion` compares caller-normalized ordered template segments and estimates how changes in placeholder multiplicity affect a token budget. A single caller-provided table supplies per-binding token estimates, scoped by template ID and binding name. Results report each binding's before and after occurrence counts and token contribution, plus literal estimates in a separate aggregate. Reordering is reported independently from multiplicity. Identical binding names in different templates remain independent.
+
+Literal segments contain only an optional token estimate; raw literal text and bound values are not accepted or copied. A missing estimate is represented as `null`, while an explicit zero remains `0`. When any segment on either side lacks an estimate, that side's total is unknown and no budget crossing is asserted. Crossings are reported only when both totals are known. Unsafe integer addition or multiplication makes the whole comparison inconclusive, and inputs have fixed template, segment, and estimate limits.
+
+All findings are capped at `model_inferred`. Estimates are caller-supplied approximations, not measurements from a tokenizer. In particular, tokenization can merge or split tokens across segment boundaries, so adding per-segment estimates may differ from tokenizing the rendered prompt. This helper does not perform tokenization, pricing, routing, provider calls, or live budget enforcement.
