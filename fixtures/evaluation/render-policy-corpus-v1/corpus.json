@@ -1,0 +1,181 @@
+{
+  "version": 1,
+  "chart": { "name": "infra-sentry-demo", "version": "1.4.2" },
+  "renderRevision": "render-v7",
+  "toolRevision": "conftest-0.56.0",
+  "policyRevision": "infra-policy-2026-11",
+  "templates": [
+    {
+      "path": "templates/second.yaml",
+      "documents": [
+        {
+          "documentIndex": 0,
+          "apiVersion": "v1",
+          "kind": "ConfigMap",
+          "name": "shared",
+          "namespace": "green"
+        },
+        {
+          "documentIndex": 1,
+          "apiVersion": "v1",
+          "kind": "ConfigMap",
+          "name": "settings",
+          "namespace": "green"
+        }
+      ]
+    },
+    {
+      "path": "templates/first.yaml",
+      "documents": [
+        {
+          "documentIndex": 0,
+          "apiVersion": "v1",
+          "kind": "ConfigMap",
+          "name": "shared",
+          "namespace": "blue"
+        },
+        {
+          "documentIndex": 1,
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "worker",
+          "namespace": "blue"
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "path": "templates/first.yaml",
+      "documentIndex": 0,
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "name": "shared",
+      "namespace": "blue",
+      "ruleId": "SEC001",
+      "status": "fail"
+    },
+    {
+      "path": "templates/second.yaml",
+      "documentIndex": 0,
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "name": "shared",
+      "namespace": "green",
+      "ruleId": "SEC002",
+      "status": "warn"
+    },
+    {
+      "path": "templates/first.yaml",
+      "documentIndex": 1,
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "name": "worker",
+      "namespace": "blue",
+      "ruleId": "SEC003",
+      "status": "fail"
+    },
+    {
+      "path": "templates/second.yaml",
+      "documentIndex": 1,
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "name": "settings",
+      "namespace": "green",
+      "ruleId": "SEC004",
+      "status": "warn"
+    }
+  ],
+  "observations": [
+    {
+      "path": "templates/second.yaml",
+      "documentIndex": 0,
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "name": "shared",
+      "namespace": "green",
+      "ruleId": "SEC002",
+      "status": "warn"
+    },
+    {
+      "path": "templates/first.yaml",
+      "documentIndex": 1,
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "name": "worker",
+      "namespace": "blue",
+      "ruleId": "SEC003",
+      "status": "fail"
+    },
+    {
+      "path": "templates/first.yaml",
+      "documentIndex": 0,
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "name": "shared",
+      "namespace": "blue",
+      "ruleId": "SEC001",
+      "status": "fail"
+    },
+    {
+      "path": "templates/second.yaml",
+      "documentIndex": 1,
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "name": "settings",
+      "namespace": "green",
+      "ruleId": "SEC004",
+      "status": "warn"
+    },
+    {
+      "path": "templates/first.yaml",
+      "documentIndex": 0,
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "name": "shared",
+      "namespace": "blue",
+      "ruleId": "SEC001",
+      "status": "fail"
+    },
+    {
+      "path": "templates/second.yaml",
+      "documentIndex": 0,
+      "apiVersion": "v1",
+      "kind": "ConfigMap",
+      "name": "shared",
+      "namespace": "green",
+      "ruleId": "SEC005",
+      "status": "pass"
+    },
+    {
+      "path": "templates/first.yaml",
+      "documentIndex": 1,
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "name": "worker",
+      "namespace": "blue",
+      "ruleId": "SEC006",
+      "status": "skip"
+    }
+  ],
+  "conflict": {
+    "path": "templates/second.yaml",
+    "documentIndex": 1,
+    "apiVersion": "v1",
+    "kind": "ConfigMap",
+    "name": "settings",
+    "namespace": "green",
+    "ruleId": "SEC004",
+    "status": "fail"
+  },
+  "staleCoordinate": {
+    "path": "templates/first.yaml",
+    "documentIndex": 7,
+    "apiVersion": "v1",
+    "kind": "ConfigMap",
+    "name": "shared",
+    "namespace": "blue",
+    "ruleId": "SEC001",
+    "status": "fail"
+  }
+}

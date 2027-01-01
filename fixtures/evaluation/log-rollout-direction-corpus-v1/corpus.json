@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "log-rollout-direction-corpus-v1",
+  "scope": "Fictional, caller-normalized structured-log contract revisions and pinned consumer requirements. No emitted logs or external datasets.",
+  "cases": [
+    {
+      "id": "forward-rollout",
+      "description": "The revision tightens optional nullable note and adds required source; it loosens id for consumers with different null requirements, while a legacy reader was already broken.",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  { "name": "id", "type": "string", "required": true, "nullable": false },
+                  { "name": "note", "type": "string", "required": false, "nullable": true }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  { "name": "id", "type": "string", "required": false, "nullable": false },
+                  { "name": "note", "type": "string", "required": true, "nullable": false },
+                  { "name": "source", "type": "string", "required": true, "nullable": false }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "reader-nonnull",
+            "schemaVersion": "reader-3",
+            "requirements": [
+              { "event": "request", "field": "id", "requiresNonNull": true },
+              { "event": "request", "field": "note", "requiresNonNull": true },
+              { "event": "request", "field": "source", "requiresNonNull": true },
+              { "event": "request", "field": "retired", "requiresNonNull": true }
+            ]
+          },
+          {
+            "id": "reader-nullable",
+            "schemaVersion": "reader-2",
+            "requirements": [
+              { "event": "request", "field": "id", "requiresNonNull": false },
+              { "event": "request", "field": "note", "requiresNonNull": false }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "producer": [
+          { "code": "nullable-became-invalid", "event": "request", "field": "note" },
+          { "code": "newly-required-field", "event": "request", "field": "source" },
+          { "code": "optional-became-required", "event": "request", "field": "note" }
+        ],
+        "consumers": [
+          {
+            "code": "not-guaranteed",
+            "consumerId": "reader-nonnull",
+            "schemaVersion": "reader-3",
+            "event": "request",
+            "field": "id",
+            "state": "newly-incompatible"
+          },
+          {
+            "code": "missing-field",
+            "consumerId": "reader-nonnull",
+            "schemaVersion": "reader-3",
+            "event": "request",
+            "field": "retired",
+            "state": "existing-mismatch"
+          }
+        ]
+      }
+    },
+    {
+      "id": "reversed-rollout",
+      "description": "Reversing the same revisions makes id newly required for older producers and restores the reader guarantee that had been loosened.",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "2.0.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  { "name": "id", "type": "string", "required": false, "nullable": false },
+                  { "name": "note", "type": "string", "required": true, "nullable": false },
+                  { "name": "source", "type": "string", "required": true, "nullable": false }
+                ]
+              }
+            ]
+          }
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": [
+              {
+                "name": "request",
+                "fields": [
+                  { "name": "id", "type": "string", "required": true, "nullable": false },
+                  { "name": "note", "type": "string", "required": false, "nullable": true }
+                ]
+              }
+            ]
+          }
+        },
+        "consumers": [
+          {
+            "id": "reader-nonnull",
+            "schemaVersion": "reader-3",
+            "requirements": [{ "event": "request", "field": "id", "requiresNonNull": true }]
+          }
+        ]
+      },
+      "expected": {
+        "producer": [{ "code": "optional-became-required", "event": "request", "field": "id" }],
+        "consumers": []
+      }
+    },
+    {
+      "id": "incomplete-inventory",
+      "description": "An incomplete contract inventory makes both directional comparisons inconclusive.",
+      "input": {
+        "before": {
+          "complete": false,
+          "contract": { "version": "3.0.0", "events": [] }
+        },
+        "after": {
+          "complete": true,
+          "contract": { "version": "4.0.0", "events": [] }
+        },
+        "consumers": [
+          {
+            "id": "reader-nonnull",
+            "schemaVersion": "reader-3",
+            "requirements": [{ "event": "request", "field": "id", "requiresNonNull": true }]
+          }
+        ]
+      },
+      "expected": {
+        "producer": [{ "code": "inconclusive" }],
+        "consumers": [{ "code": "inconclusive" }]
+      }
+    }
+  ]
+}

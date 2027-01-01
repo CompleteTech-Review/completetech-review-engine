@@ -1,0 +1,136 @@
+{
+  "version": "1.0.0",
+  "target": ["compareDbtModelClassificationLoss", "compareDbtColumnClassificationLoss"],
+  "cases": [
+    {
+      "id": "independent-model-and-column-changes",
+      "description": "Synthetic annotation edits across stable dbt identities, including an alias change.",
+      "before": [
+        {
+          "unique_id": "model.shop.customer",
+          "package_name": "shop",
+          "name": "customer",
+          "alias": "customer",
+          "classification": { "complete": true, "labels": ["finance", "privacy"] },
+          "columns": { "email": ["pii"], "phone": ["pii"] }
+        },
+        {
+          "unique_id": "model.shop.orders",
+          "package_name": "shop",
+          "name": "orders",
+          "alias": "orders",
+          "classification": { "complete": true, "labels": ["pii", "regulated"] },
+          "columns": { "email": ["pii"], "shipping_address": ["pii"], "retired_code": ["legacy"] }
+        },
+        {
+          "unique_id": "model.shop.unknown",
+          "package_name": "shop",
+          "name": "unknown",
+          "alias": "unknown",
+          "classification": { "complete": true, "labels": ["confidential"] },
+          "columns": {}
+        }
+      ],
+      "after": [
+        {
+          "unique_id": "model.shop.customer",
+          "package_name": "shop",
+          "name": "customer",
+          "alias": "customer_v2",
+          "classification": { "complete": true, "labels": ["finance", "public"] },
+          "columns": { "email": ["pii"], "phone": ["pii"] }
+        },
+        {
+          "unique_id": "model.shop.orders",
+          "package_name": "shop",
+          "name": "orders",
+          "alias": "orders",
+          "classification": { "complete": true, "labels": ["pii", "regulated"] },
+          "columns": { "email": [], "shipping_address": ["pii"] }
+        },
+        {
+          "unique_id": "model.shop.unknown",
+          "package_name": "shop",
+          "name": "unknown",
+          "alias": "unknown",
+          "classification": { "complete": false, "labels": [] },
+          "columns": {}
+        }
+      ],
+      "baseInventory": {
+        "complete": true,
+        "models": [
+          {
+            "uniqueId": "model.shop.orders",
+            "metadataState": "available",
+            "columns": [
+              { "name": "email", "classificationIds": ["pii", "regulated"] },
+              { "name": "shipping_address", "classificationIds": ["pii"] },
+              { "name": "retired_code", "classificationIds": ["legacy"] }
+            ]
+          },
+          {
+            "uniqueId": "model.shop.unknown",
+            "metadataState": "available",
+            "columns": [{ "name": "token", "classificationIds": ["secret"] }]
+          }
+        ]
+      },
+      "headInventory": {
+        "complete": true,
+        "models": [
+          {
+            "uniqueId": "model.shop.orders",
+            "metadataState": "available",
+            "columns": [
+              { "name": "email", "classificationIds": [] },
+              { "name": "shipping_address", "classificationIds": ["pii"] }
+            ]
+          },
+          {
+            "uniqueId": "model.shop.unknown",
+            "metadataState": "unavailable",
+            "columns": [{ "name": "token" }]
+          }
+        ]
+      },
+      "expected": {
+        "losses": [
+          {
+            "modelId": "model.shop.customer",
+            "scope": "model",
+            "columnName": null,
+            "label": "privacy"
+          },
+          {
+            "modelId": "model.shop.orders",
+            "scope": "column",
+            "columnName": "email",
+            "label": "regulated"
+          },
+          {
+            "modelId": "model.shop.orders",
+            "scope": "column",
+            "columnName": "email",
+            "label": "pii"
+          }
+        ],
+        "replacements": [
+          { "modelId": "model.shop.customer", "scope": "model", "labels": ["public"] }
+        ],
+        "modelDiagnostics": [
+          { "code": "column-annotations-changed", "modelId": "model.shop.orders" },
+          { "code": "unknown-classification-metadata", "modelId": "model.shop.unknown" }
+        ],
+        "columnUncomparable": [
+          {
+            "modelId": "model.shop.orders",
+            "columnName": "retired_code",
+            "reason": "column-missing"
+          },
+          { "modelId": "model.shop.unknown", "reason": "metadata-unavailable" }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,331 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "new-required-unbound-with-sibling-binding",
+      "before": {
+        "complete": true,
+        "declarations": [
+          {
+            "templateId": "alpha",
+            "source": { "file": "src/alpha.ts", "line": 10 },
+            "name": "shared",
+            "required": false
+          },
+          {
+            "templateId": "beta",
+            "source": { "file": "src/beta.ts", "line": 20 },
+            "name": "shared",
+            "required": true
+          }
+        ],
+        "bindings": [
+          {
+            "templateId": "alpha",
+            "source": { "file": "src/alpha.ts", "line": 10 },
+            "names": [],
+            "complete": true,
+            "dynamic": false
+          },
+          {
+            "templateId": "beta",
+            "source": { "file": "src/beta.ts", "line": 20 },
+            "names": ["shared"],
+            "complete": true,
+            "dynamic": false
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "declarations": [
+          {
+            "templateId": "alpha",
+            "source": { "file": "src/alpha.ts", "line": 10 },
+            "name": "shared",
+            "required": true
+          },
+          {
+            "templateId": "beta",
+            "source": { "file": "src/beta.ts", "line": 20 },
+            "name": "shared",
+            "required": true
+          }
+        ],
+        "bindings": [
+          {
+            "templateId": "alpha",
+            "source": { "file": "src/alpha.ts", "line": 10 },
+            "names": [],
+            "complete": true,
+            "dynamic": false
+          },
+          {
+            "templateId": "beta",
+            "source": { "file": "src/beta.ts", "line": 20 },
+            "names": ["shared"],
+            "complete": true,
+            "dynamic": false
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "new-required-variable-unbound",
+          "templateId": "alpha",
+          "file": "src/alpha.ts",
+          "line": 10,
+          "variable": "shared",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "existing-binding-disappears",
+      "before": {
+        "complete": true,
+        "declarations": [
+          {
+            "templateId": "gamma",
+            "source": { "file": "src/gamma.ts", "line": 30 },
+            "name": "account",
+            "required": true
+          }
+        ],
+        "bindings": [
+          {
+            "templateId": "gamma",
+            "source": { "file": "src/gamma.ts", "line": 30 },
+            "names": ["account"],
+            "complete": true,
+            "dynamic": false
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "declarations": [
+          {
+            "templateId": "gamma",
+            "source": { "file": "src/gamma.ts", "line": 30 },
+            "name": "account",
+            "required": true
+          }
+        ],
+        "bindings": [
+          {
+            "templateId": "gamma",
+            "source": { "file": "src/gamma.ts", "line": 30 },
+            "names": [],
+            "complete": true,
+            "dynamic": false
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "binding-disappeared",
+          "templateId": "gamma",
+          "file": "src/gamma.ts",
+          "line": 30,
+          "variable": "account",
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "optional-and-corrected-mapping",
+      "before": {
+        "complete": true,
+        "declarations": [
+          {
+            "templateId": "delta",
+            "source": { "file": "src/delta.ts", "line": 40 },
+            "name": "region",
+            "required": false
+          },
+          {
+            "templateId": "delta",
+            "source": { "file": "src/delta.ts", "line": 40 },
+            "name": "locale",
+            "required": true
+          }
+        ],
+        "bindings": [
+          {
+            "templateId": "delta",
+            "source": { "file": "src/delta.ts", "line": 40 },
+            "names": [],
+            "complete": true,
+            "dynamic": false
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "declarations": [
+          {
+            "templateId": "delta",
+            "source": { "file": "src/delta.ts", "line": 40 },
+            "name": "region",
+            "required": false
+          },
+          {
+            "templateId": "delta",
+            "source": { "file": "src/delta.ts", "line": 40 },
+            "name": "locale",
+            "required": true
+          }
+        ],
+        "bindings": [
+          {
+            "templateId": "delta",
+            "source": { "file": "src/delta.ts", "line": 40 },
+            "names": ["locale"],
+            "complete": true,
+            "dynamic": false
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "source-file-move",
+      "before": {
+        "complete": true,
+        "declarations": [
+          {
+            "templateId": "epsilon",
+            "source": { "file": "src/old.ts", "line": 50 },
+            "name": "payload",
+            "required": true
+          }
+        ],
+        "bindings": [
+          {
+            "templateId": "epsilon",
+            "source": { "file": "src/old.ts", "line": 50 },
+            "names": ["payload"],
+            "complete": true,
+            "dynamic": false
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "declarations": [
+          {
+            "templateId": "epsilon",
+            "source": { "file": "src/new.ts", "line": 50 },
+            "name": "payload",
+            "required": true
+          }
+        ],
+        "bindings": [
+          {
+            "templateId": "epsilon",
+            "source": { "file": "src/new.ts", "line": 50 },
+            "names": ["payload"],
+            "complete": true,
+            "dynamic": false
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "dynamic-binding-inventory",
+      "before": {
+        "complete": true,
+        "declarations": [
+          {
+            "templateId": "zeta",
+            "source": { "file": "src/zeta.ts", "line": 60 },
+            "name": "input",
+            "required": false
+          }
+        ],
+        "bindings": [
+          {
+            "templateId": "zeta",
+            "source": { "file": "src/zeta.ts", "line": 60 },
+            "names": [],
+            "complete": true,
+            "dynamic": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "declarations": [
+          {
+            "templateId": "zeta",
+            "source": { "file": "src/zeta.ts", "line": 60 },
+            "name": "input",
+            "required": true
+          }
+        ],
+        "bindings": [
+          {
+            "templateId": "zeta",
+            "source": { "file": "src/zeta.ts", "line": 60 },
+            "names": [],
+            "complete": true,
+            "dynamic": true
+          }
+        ]
+      },
+      "expectedStatus": "inconclusive",
+      "expected": [{ "code": "inconclusive", "evidenceLevel": "model_inferred" }]
+    },
+    {
+      "id": "incomplete-inventory",
+      "before": {
+        "complete": true,
+        "declarations": [
+          {
+            "templateId": "eta",
+            "source": { "file": "src/eta.ts", "line": 70 },
+            "name": "input",
+            "required": false
+          }
+        ],
+        "bindings": [
+          {
+            "templateId": "eta",
+            "source": { "file": "src/eta.ts", "line": 70 },
+            "names": [],
+            "complete": true,
+            "dynamic": false
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "declarations": [
+          {
+            "templateId": "eta",
+            "source": { "file": "src/eta.ts", "line": 70 },
+            "name": "input",
+            "required": true
+          }
+        ],
+        "bindings": [
+          {
+            "templateId": "eta",
+            "source": { "file": "src/eta.ts", "line": 70 },
+            "names": [],
+            "complete": true,
+            "dynamic": false
+          }
+        ]
+      },
+      "expectedStatus": "inconclusive",
+      "expected": [{ "code": "inconclusive", "evidenceLevel": "model_inferred" }]
+    }
+  ]
+}
