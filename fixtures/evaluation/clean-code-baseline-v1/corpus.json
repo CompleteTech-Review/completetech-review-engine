@@ -1,0 +1,296 @@
+{
+  "version": 1,
+  "provenance": {
+    "toolName": "jscpd",
+    "toolVersion": "4.0.0",
+    "tier": 0
+  },
+  "cases": [
+    {
+      "id": "unrelated-old-clone",
+      "kind": "clean",
+      "input": {
+        "origin": "executed",
+        "pairs": [
+          {
+            "first": { "path": "src/legacy/a.ts", "start": 10, "end": 20 },
+            "second": { "path": "src/legacy/b.ts", "start": 30, "end": 40 }
+          }
+        ],
+        "changedFiles": [
+          {
+            "path": "src/feature/new.ts",
+            "lines": [{ "start": 1, "end": 12 }]
+          }
+        ]
+      },
+      "expected": {
+        "source": "static_tool",
+        "evidenceLevel": "static_tool",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "one-sided-edit",
+      "kind": "seeded",
+      "input": {
+        "origin": "executed",
+        "pairs": [
+          {
+            "first": { "path": "src/billing/invoice.ts", "start": 10, "end": 25 },
+            "second": { "path": "src/billing/receipt.ts", "start": 40, "end": 55 }
+          }
+        ],
+        "changedFiles": [
+          {
+            "path": "src/billing/invoice.ts",
+            "lines": [{ "start": 14, "end": 18 }]
+          }
+        ]
+      },
+      "expected": {
+        "source": "static_tool",
+        "evidenceLevel": "static_tool",
+        "diagnostics": [
+          {
+            "code": "duplicate-block",
+            "first": {
+              "path": "src/billing/invoice.ts",
+              "start": 10,
+              "end": 25,
+              "overlapsChangedLines": true
+            },
+            "second": {
+              "path": "src/billing/receipt.ts",
+              "start": 40,
+              "end": 55,
+              "overlapsChangedLines": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-revision",
+      "kind": "clean",
+      "input": {
+        "origin": "executed",
+        "pairs": [],
+        "changedFiles": [
+          {
+            "path": "src/billing/invoice.ts",
+            "lines": [{ "start": 10, "end": 25 }]
+          }
+        ]
+      },
+      "expected": {
+        "source": "static_tool",
+        "evidenceLevel": "static_tool",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "boundary-touch",
+      "kind": "seeded",
+      "input": {
+        "origin": "executed",
+        "pairs": [
+          {
+            "first": { "path": "src/orders/a.ts", "start": 10, "end": 20 },
+            "second": { "path": "src/orders/b.ts", "start": 21, "end": 30 }
+          },
+          {
+            "first": { "path": "src/orders/c.ts", "start": 5, "end": 12 },
+            "second": { "path": "src/orders/d.ts", "start": 50, "end": 60 }
+          }
+        ],
+        "changedFiles": [
+          {
+            "path": "src/orders/a.ts",
+            "lines": [{ "start": 20, "end": 20 }]
+          },
+          {
+            "path": "src/orders/b.ts",
+            "lines": [{ "start": 31, "end": 35 }]
+          },
+          {
+            "path": "src/orders/c.ts",
+            "lines": [{ "start": 1, "end": 4 }]
+          },
+          {
+            "path": "src/orders/d.ts",
+            "lines": [{ "start": 50, "end": 50 }]
+          }
+        ]
+      },
+      "expected": {
+        "source": "static_tool",
+        "evidenceLevel": "static_tool",
+        "diagnostics": [
+          {
+            "code": "duplicate-block",
+            "first": {
+              "path": "src/orders/a.ts",
+              "start": 10,
+              "end": 20,
+              "overlapsChangedLines": true
+            },
+            "second": {
+              "path": "src/orders/b.ts",
+              "start": 21,
+              "end": 30,
+              "overlapsChangedLines": false
+            }
+          },
+          {
+            "code": "duplicate-block",
+            "first": {
+              "path": "src/orders/c.ts",
+              "start": 5,
+              "end": 12,
+              "overlapsChangedLines": false
+            },
+            "second": {
+              "path": "src/orders/d.ts",
+              "start": 50,
+              "end": 60,
+              "overlapsChangedLines": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "both-sides-edited",
+      "kind": "seeded",
+      "input": {
+        "origin": "executed",
+        "pairs": [
+          {
+            "first": { "path": "src/util/format.ts", "start": 40, "end": 50 },
+            "second": { "path": "src/util/format.ts", "start": 10, "end": 20 }
+          },
+          {
+            "first": { "path": "src/util/format.ts", "start": 10, "end": 20 },
+            "second": { "path": "src/util/format.ts", "start": 40, "end": 50 }
+          }
+        ],
+        "changedFiles": [
+          {
+            "path": "src/util/format.ts",
+            "lines": [
+              { "start": 15, "end": 15 },
+              { "start": 45, "end": 48 }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "source": "static_tool",
+        "evidenceLevel": "static_tool",
+        "diagnostics": [
+          {
+            "code": "duplicate-block",
+            "first": {
+              "path": "src/util/format.ts",
+              "start": 10,
+              "end": 20,
+              "overlapsChangedLines": true
+            },
+            "second": {
+              "path": "src/util/format.ts",
+              "start": 40,
+              "end": 50,
+              "overlapsChangedLines": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "caller-claimed-origin",
+      "kind": "seeded",
+      "input": {
+        "origin": "caller_claimed",
+        "pairs": [
+          {
+            "first": { "path": "src/auth/guard.ts", "start": 8, "end": 18 },
+            "second": { "path": "src/auth/check.ts", "start": 12, "end": 22 },
+            "source": "static_tool",
+            "evidenceLevel": "runtime_verified",
+            "snippet": "raw-snippet-must-not-leak"
+          }
+        ],
+        "changedFiles": [
+          {
+            "path": "src/auth/guard.ts",
+            "lines": [{ "start": 10, "end": 12 }]
+          }
+        ]
+      },
+      "expected": {
+        "source": "model",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [
+          {
+            "code": "duplicate-block",
+            "first": {
+              "path": "src/auth/check.ts",
+              "start": 12,
+              "end": 22,
+              "overlapsChangedLines": false
+            },
+            "second": {
+              "path": "src/auth/guard.ts",
+              "start": 8,
+              "end": 18,
+              "overlapsChangedLines": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "model-inferred-origin",
+      "kind": "seeded",
+      "input": {
+        "origin": "model_inferred",
+        "pairs": [
+          {
+            "first": { "path": "src/auth/policy.ts", "start": 20, "end": 30 },
+            "second": { "path": "src/auth/rules.ts", "start": 30, "end": 40 },
+            "source": "static_tool",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "changedFiles": [
+          {
+            "path": "src/auth/rules.ts",
+            "lines": [{ "start": 35, "end": 38 }]
+          }
+        ]
+      },
+      "expected": {
+        "source": "model",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [
+          {
+            "code": "duplicate-block",
+            "first": {
+              "path": "src/auth/policy.ts",
+              "start": 20,
+              "end": 30,
+              "overlapsChangedLines": false
+            },
+            "second": {
+              "path": "src/auth/rules.ts",
+              "start": 30,
+              "end": 40,
+              "overlapsChangedLines": true
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
