@@ -1,0 +1,411 @@
+{
+  "version": 1,
+  "description": "Synthetic caller-decoded PR dependency observations for buildDependencyManifestFanout. Group and manifest labels are authored independently of helper output.",
+  "cases": [
+    {
+      "id": "three-path-fanout",
+      "description": "One package added across three distinct manifest paths.",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "1111111111111111111111111111111111111111",
+        "headSha": "2222222222222222222222222222222222222222"
+      },
+      "complete": true,
+      "changes": [
+        {
+          "repository": "acme/platform",
+          "baseSha": "1111111111111111111111111111111111111111",
+          "headSha": "2222222222222222222222222222222222222222",
+          "ecosystem": "npm",
+          "packageName": "tiny-cache",
+          "version": "1.2.3",
+          "action": "added",
+          "source": "dependency-review",
+          "manifest": "packages/core/package-lock.json"
+        },
+        {
+          "repository": "acme/platform",
+          "baseSha": "1111111111111111111111111111111111111111",
+          "headSha": "2222222222222222222222222222222222222222",
+          "ecosystem": "npm",
+          "packageName": "tiny-cache",
+          "version": "1.2.3",
+          "action": "added",
+          "source": "dependency-review",
+          "manifest": "apps/api/package-lock.json"
+        },
+        {
+          "repository": "acme/platform",
+          "baseSha": "1111111111111111111111111111111111111111",
+          "headSha": "2222222222222222222222222222222222222222",
+          "ecosystem": "npm",
+          "packageName": "tiny-cache",
+          "version": "1.2.3",
+          "action": "added",
+          "source": "dependency-review",
+          "manifest": "apps/web/package-lock.json"
+        }
+      ],
+      "expectedStatus": "complete",
+      "expectedCompleteness": "complete",
+      "expectedGroups": [
+        {
+          "ecosystem": "npm",
+          "packageName": "tiny-cache",
+          "version": "1.2.3",
+          "action": "added",
+          "source": "dependency-review",
+          "manifests": [
+            "apps/api/package-lock.json",
+            "apps/web/package-lock.json",
+            "packages/core/package-lock.json"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "repeated-row-one-path",
+      "description": "Identical observation repeated in the same manifest path collapses to one attributed path.",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "1111111111111111111111111111111111111112",
+        "headSha": "2222222222222222222222222222222222222223"
+      },
+      "complete": true,
+      "changes": [
+        {
+          "repository": "acme/platform",
+          "baseSha": "1111111111111111111111111111111111111112",
+          "headSha": "2222222222222222222222222222222222222223",
+          "ecosystem": "npm",
+          "packageName": "http-retry",
+          "version": "3.0.1",
+          "action": "added",
+          "source": "dependency-review",
+          "manifest": "services/worker/package-lock.json"
+        },
+        {
+          "repository": "acme/platform",
+          "baseSha": "1111111111111111111111111111111111111112",
+          "headSha": "2222222222222222222222222222222222222223",
+          "ecosystem": "npm",
+          "packageName": "http-retry",
+          "version": "3.0.1",
+          "action": "added",
+          "source": "dependency-review",
+          "manifest": "services/worker/package-lock.json"
+        }
+      ],
+      "expectedStatus": "complete",
+      "expectedCompleteness": "complete",
+      "expectedGroups": [
+        {
+          "ecosystem": "npm",
+          "packageName": "http-retry",
+          "version": "3.0.1",
+          "action": "added",
+          "source": "dependency-review",
+          "manifests": ["services/worker/package-lock.json"]
+        }
+      ]
+    },
+    {
+      "id": "same-name-different-ecosystems",
+      "description": "The same package name and version in Cargo, PyPI, and npm stay in separate groups.",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "1111111111111111111111111111111111111113",
+        "headSha": "2222222222222222222222222222222222222224"
+      },
+      "complete": true,
+      "changes": [
+        {
+          "repository": "acme/platform",
+          "baseSha": "1111111111111111111111111111111111111113",
+          "headSha": "2222222222222222222222222222222222222224",
+          "ecosystem": "npm",
+          "packageName": "logger",
+          "version": "2.0.0",
+          "action": "added",
+          "source": "dependency-review",
+          "manifest": "package-lock.json"
+        },
+        {
+          "repository": "acme/platform",
+          "baseSha": "1111111111111111111111111111111111111113",
+          "headSha": "2222222222222222222222222222222222222224",
+          "ecosystem": "Cargo",
+          "packageName": "logger",
+          "version": "2.0.0",
+          "action": "added",
+          "source": "dependency-review",
+          "manifest": "Cargo.lock"
+        },
+        {
+          "repository": "acme/platform",
+          "baseSha": "1111111111111111111111111111111111111113",
+          "headSha": "2222222222222222222222222222222222222224",
+          "ecosystem": "PyPI",
+          "packageName": "logger",
+          "version": "2.0.0",
+          "action": "added",
+          "source": "dependency-review",
+          "manifest": "requirements.txt"
+        }
+      ],
+      "expectedStatus": "complete",
+      "expectedCompleteness": "complete",
+      "expectedGroups": [
+        {
+          "ecosystem": "Cargo",
+          "packageName": "logger",
+          "version": "2.0.0",
+          "action": "added",
+          "source": "dependency-review",
+          "manifests": ["Cargo.lock"]
+        },
+        {
+          "ecosystem": "PyPI",
+          "packageName": "logger",
+          "version": "2.0.0",
+          "action": "added",
+          "source": "dependency-review",
+          "manifests": ["requirements.txt"]
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "logger",
+          "version": "2.0.0",
+          "action": "added",
+          "source": "dependency-review",
+          "manifests": ["package-lock.json"]
+        }
+      ]
+    },
+    {
+      "id": "coexisting-versions",
+      "description": "Two coexisting versions of the same package in different manifests remain separate groups with equal path counts.",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "1111111111111111111111111111111111111114",
+        "headSha": "2222222222222222222222222222222222222225"
+      },
+      "complete": true,
+      "changes": [
+        {
+          "repository": "acme/platform",
+          "baseSha": "1111111111111111111111111111111111111114",
+          "headSha": "2222222222222222222222222222222222222225",
+          "ecosystem": "npm",
+          "packageName": "schema-kit",
+          "version": "1.4.0",
+          "action": "added",
+          "source": "dependency-review",
+          "manifest": "apps/legacy/package-lock.json"
+        },
+        {
+          "repository": "acme/platform",
+          "baseSha": "1111111111111111111111111111111111111114",
+          "headSha": "2222222222222222222222222222222222222225",
+          "ecosystem": "npm",
+          "packageName": "schema-kit",
+          "version": "2.1.0",
+          "action": "added",
+          "source": "dependency-review",
+          "manifest": "apps/modern/package-lock.json"
+        }
+      ],
+      "expectedStatus": "complete",
+      "expectedCompleteness": "complete",
+      "expectedGroups": [
+        {
+          "ecosystem": "npm",
+          "packageName": "schema-kit",
+          "version": "1.4.0",
+          "action": "added",
+          "source": "dependency-review",
+          "manifests": ["apps/legacy/package-lock.json"]
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "schema-kit",
+          "version": "2.1.0",
+          "action": "added",
+          "source": "dependency-review",
+          "manifests": ["apps/modern/package-lock.json"]
+        }
+      ]
+    },
+    {
+      "id": "different-sources",
+      "description": "Observations from different sources remain separate groups.",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "1111111111111111111111111111111111111115",
+        "headSha": "2222222222222222222222222222222222222226"
+      },
+      "complete": true,
+      "changes": [
+        {
+          "repository": "acme/platform",
+          "baseSha": "1111111111111111111111111111111111111115",
+          "headSha": "2222222222222222222222222222222222222226",
+          "ecosystem": "npm",
+          "packageName": "yaml-parse",
+          "version": "4.2.0",
+          "action": "added",
+          "source": "manifest",
+          "manifest": "apps/web/package.json"
+        },
+        {
+          "repository": "acme/platform",
+          "baseSha": "1111111111111111111111111111111111111115",
+          "headSha": "2222222222222222222222222222222222222226",
+          "ecosystem": "npm",
+          "packageName": "yaml-parse",
+          "version": "4.2.0",
+          "action": "added",
+          "source": "lockfile",
+          "manifest": "apps/api/package-lock.json"
+        }
+      ],
+      "expectedStatus": "complete",
+      "expectedCompleteness": "complete",
+      "expectedGroups": [
+        {
+          "ecosystem": "npm",
+          "packageName": "yaml-parse",
+          "version": "4.2.0",
+          "action": "added",
+          "source": "lockfile",
+          "manifests": ["apps/api/package-lock.json"]
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "yaml-parse",
+          "version": "4.2.0",
+          "action": "added",
+          "source": "manifest",
+          "manifests": ["apps/web/package.json"]
+        }
+      ]
+    },
+    {
+      "id": "opposing-actions",
+      "description": "Removed and added entries in the same manifest stay separate without inferring an upgrade.",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "1111111111111111111111111111111111111116",
+        "headSha": "2222222222222222222222222222222222222227"
+      },
+      "complete": true,
+      "changes": [
+        {
+          "repository": "acme/platform",
+          "baseSha": "1111111111111111111111111111111111111116",
+          "headSha": "2222222222222222222222222222222222222227",
+          "ecosystem": "npm",
+          "packageName": "date-util",
+          "version": "2.0.0",
+          "action": "added",
+          "source": "dependency-review",
+          "manifest": "apps/web/package-lock.json"
+        },
+        {
+          "repository": "acme/platform",
+          "baseSha": "1111111111111111111111111111111111111116",
+          "headSha": "2222222222222222222222222222222222222227",
+          "ecosystem": "npm",
+          "packageName": "date-util",
+          "version": "1.0.0",
+          "action": "removed",
+          "source": "dependency-review",
+          "manifest": "apps/web/package-lock.json"
+        }
+      ],
+      "expectedStatus": "complete",
+      "expectedCompleteness": "complete",
+      "expectedGroups": [
+        {
+          "ecosystem": "npm",
+          "packageName": "date-util",
+          "version": "1.0.0",
+          "action": "removed",
+          "source": "dependency-review",
+          "manifests": ["apps/web/package-lock.json"]
+        },
+        {
+          "ecosystem": "npm",
+          "packageName": "date-util",
+          "version": "2.0.0",
+          "action": "added",
+          "source": "dependency-review",
+          "manifests": ["apps/web/package-lock.json"]
+        }
+      ]
+    },
+    {
+      "id": "complete-empty-control",
+      "description": "Complete empty dependency delta control with zero expected groups.",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "1111111111111111111111111111111111111117",
+        "headSha": "2222222222222222222222222222222222222228"
+      },
+      "complete": true,
+      "changes": [],
+      "expectedStatus": "complete",
+      "expectedCompleteness": "complete",
+      "expectedGroups": []
+    },
+    {
+      "id": "partial-observation",
+      "description": "Incomplete observation keeps its group visible as inconclusive without scoring as clean.",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "1111111111111111111111111111111111111118",
+        "headSha": "2222222222222222222222222222222222222229"
+      },
+      "complete": false,
+      "changes": [
+        {
+          "repository": "acme/platform",
+          "baseSha": "1111111111111111111111111111111111111118",
+          "headSha": "2222222222222222222222222222222222222229",
+          "ecosystem": "npm",
+          "packageName": "xml-stream",
+          "version": "0.9.0",
+          "action": "added",
+          "source": "dependency-review",
+          "manifest": "packages/parser/package-lock.json"
+        }
+      ],
+      "expectedStatus": "inconclusive",
+      "expectedCompleteness": "incomplete",
+      "expectedGroups": [
+        {
+          "ecosystem": "npm",
+          "packageName": "xml-stream",
+          "version": "0.9.0",
+          "action": "added",
+          "source": "dependency-review",
+          "manifests": ["packages/parser/package-lock.json"]
+        }
+      ]
+    },
+    {
+      "id": "partial-empty-observation",
+      "description": "Incomplete empty observation remains inconclusive and is not scored as a clean empty control.",
+      "binding": {
+        "repository": "acme/platform",
+        "baseSha": "1111111111111111111111111111111111111119",
+        "headSha": "222222222222222222222222222222222222222a"
+      },
+      "complete": false,
+      "changes": [],
+      "expectedStatus": "inconclusive",
+      "expectedCompleteness": "incomplete",
+      "expectedGroups": []
+    }
+  ]
+}

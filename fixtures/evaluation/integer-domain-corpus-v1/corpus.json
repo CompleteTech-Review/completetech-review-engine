@@ -1,0 +1,216 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "signedness-change-64-bit-exact",
+      "before": [
+        {
+          "schema": "ledger",
+          "table": "entries",
+          "column": "amount",
+          "type": "integer",
+          "signed": true,
+          "bits": 64
+        }
+      ],
+      "after": [
+        {
+          "schema": "ledger",
+          "table": "entries",
+          "column": "amount",
+          "type": "integer",
+          "signed": false,
+          "bits": 64
+        }
+      ],
+      "expected": [
+        {
+          "column": { "schema": "ledger", "table": "entries", "column": "amount" },
+          "before": { "min": "-9223372036854775808", "max": "9223372036854775807" },
+          "after": { "min": "0", "max": "18446744073709551615" }
+        }
+      ]
+    },
+    {
+      "id": "narrower-signed-width",
+      "before": [
+        {
+          "schema": "billing",
+          "table": "invoices",
+          "column": "sequence",
+          "type": "integer",
+          "signed": true,
+          "bits": 32
+        }
+      ],
+      "after": [
+        {
+          "schema": "billing",
+          "table": "invoices",
+          "column": "sequence",
+          "type": "integer",
+          "signed": true,
+          "bits": 16
+        }
+      ],
+      "expected": [
+        {
+          "column": { "schema": "billing", "table": "invoices", "column": "sequence" },
+          "before": { "min": "-2147483648", "max": "2147483647" },
+          "after": { "min": "-32768", "max": "32767" }
+        }
+      ]
+    },
+    {
+      "id": "unsigned-32-to-signed-64-preserves-range",
+      "before": [
+        {
+          "schema": "warehouse",
+          "table": "stock",
+          "column": "units",
+          "type": "integer",
+          "signed": false,
+          "bits": 32
+        }
+      ],
+      "after": [
+        {
+          "schema": "warehouse",
+          "table": "stock",
+          "column": "units",
+          "type": "integer",
+          "signed": true,
+          "bits": 64
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "signed-to-wider-unsigned-loses-negative-values",
+      "before": [
+        {
+          "schema": "accounts",
+          "table": "balances",
+          "column": "delta",
+          "type": "integer",
+          "signed": true,
+          "bits": 32
+        }
+      ],
+      "after": [
+        {
+          "schema": "accounts",
+          "table": "balances",
+          "column": "delta",
+          "type": "integer",
+          "signed": false,
+          "bits": 64
+        }
+      ],
+      "expected": [
+        {
+          "column": { "schema": "accounts", "table": "balances", "column": "delta" },
+          "before": { "min": "-2147483648", "max": "2147483647" },
+          "after": { "min": "0", "max": "18446744073709551615" }
+        }
+      ]
+    },
+    {
+      "id": "qualified-identities-and-removed-column",
+      "before": [
+        {
+          "schema": "east",
+          "table": "records",
+          "column": "id",
+          "type": "integer",
+          "signed": true,
+          "bits": 32
+        },
+        {
+          "schema": "west",
+          "table": "records",
+          "column": "id",
+          "type": "integer",
+          "signed": true,
+          "bits": 32
+        },
+        {
+          "schema": "east",
+          "table": "records",
+          "column": "retired",
+          "type": "integer",
+          "signed": true,
+          "bits": 16
+        }
+      ],
+      "after": [
+        {
+          "schema": "east",
+          "table": "records",
+          "column": "id",
+          "type": "integer",
+          "signed": true,
+          "bits": 32
+        },
+        {
+          "schema": "west",
+          "table": "records",
+          "column": "id",
+          "type": "integer",
+          "signed": true,
+          "bits": 16
+        }
+      ],
+      "expected": [
+        {
+          "column": { "schema": "west", "table": "records", "column": "id" },
+          "before": { "min": "-2147483648", "max": "2147483647" },
+          "after": { "min": "-32768", "max": "32767" }
+        }
+      ]
+    },
+    {
+      "id": "incomplete-inventory-excluded",
+      "before": [
+        {
+          "schema": "app",
+          "table": "items",
+          "column": "count",
+          "type": "integer",
+          "signed": true,
+          "bits": 32
+        }
+      ],
+      "after": [],
+      "beforeComplete": true,
+      "afterComplete": false,
+      "expected": [],
+      "expectedInconclusive": [{ "code": "inconclusive", "reason": "incomplete-inventory" }]
+    },
+    {
+      "id": "malformed-width-excluded",
+      "before": [
+        {
+          "schema": "app",
+          "table": "items",
+          "column": "count",
+          "type": "integer",
+          "signed": true,
+          "bits": 24
+        }
+      ],
+      "after": [
+        {
+          "schema": "app",
+          "table": "items",
+          "column": "count",
+          "type": "integer",
+          "signed": true,
+          "bits": 32
+        }
+      ],
+      "expected": [],
+      "expectedError": "invalid integer metadata"
+    }
+  ]
+}
