@@ -155,6 +155,13 @@ export async function consumeSharedPrContext(
   )
     throw new Error('Shared context run binding rejected');
   const { binding, capture } = admitted;
+  const sectionBinding = {
+    formatVersion: 1 as const,
+    tenantId: binding.tenantId,
+    runId: binding.runId,
+    snapshotId: binding.snapshotId,
+    headSha: binding.headSha,
+  };
   const artifact = await resolveSharedPrContextArtifact(
     repository,
     { binding, budgetBytes },
@@ -162,13 +169,6 @@ export async function consumeSharedPrContext(
       signal?.throwIfAborted();
       const document = JSON.parse(capture.document) as {
         files: Array<{ filename: string; status: string; content: string | null }>;
-      };
-      const sectionBinding = {
-        formatVersion: 1 as const,
-        tenantId: binding.tenantId,
-        runId: binding.runId,
-        snapshotId: binding.snapshotId,
-        headSha: binding.headSha,
       };
       const requirements = requirementsLoader
         ? validateRequirementsSection(
@@ -254,8 +254,18 @@ export async function consumeSharedPrContext(
   signal?.throwIfAborted();
   const payload = JSON.parse(
     artifact.encodedContext.slice('ctr-shared-pr-context-v1\n'.length),
-  ) as { captureContentHash?: unknown };
+  ) as { captureContentHash?: unknown; auxiliary?: unknown };
   if (payload.captureContentHash !== capture.contentHash)
     throw new Error('Shared context capture binding rejected');
+  if (
+    !payload.auxiliary ||
+    typeof payload.auxiliary !== 'object' ||
+    Array.isArray(payload.auxiliary)
+  )
+    throw new Error('Shared context requirements section rejected');
+  validateRequirementsSection(
+    (payload.auxiliary as Record<string, unknown>).requirements,
+    sectionBinding,
+  );
   return artifact;
 }
