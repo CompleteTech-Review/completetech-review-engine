@@ -1,0 +1,598 @@
+{
+  "version": 1,
+  "description": "Synthetic normalized snapshots for offline scoring of AccessFirst inspectAriaTabStopSelectionFit.",
+  "cases": [
+    {
+      "id": "reused-ids-across-documents",
+      "category": "scored",
+      "input": {
+        "mapping": {
+          "version": "tabs-v2",
+          "disagreement": ["4.1.2", "2.4.3"]
+        },
+        "documents": [
+          {
+            "id": "preview",
+            "complete": true,
+            "tablists": [
+              {
+                "id": "sidebar",
+                "role": "tablist",
+                "activation": "automatic",
+                "settled": true,
+                "membershipComplete": true,
+                "location": { "path": "src/Panel.tsx", "line": 30 },
+                "tabs": [
+                  {
+                    "id": "summary",
+                    "tablistId": "sidebar",
+                    "role": "tab",
+                    "selected": "true",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 1,
+                    "location": { "path": "src/Panel.tsx", "line": 31, "column": 7 }
+                  },
+                  {
+                    "id": "detail",
+                    "tablistId": "sidebar",
+                    "role": "tab",
+                    "selected": "false",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 0,
+                    "location": { "path": "src/Panel.tsx", "line": 32, "column": 7 }
+                  }
+                ]
+              },
+              {
+                "id": "main",
+                "role": "tablist",
+                "activation": "automatic",
+                "settled": true,
+                "membershipComplete": true,
+                "location": { "path": "src/Panel.tsx", "line": 10 },
+                "tabs": [
+                  {
+                    "id": "summary",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "true",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 0,
+                    "location": { "path": "src/Panel.tsx", "line": 11, "column": 7 }
+                  },
+                  {
+                    "id": "detail",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "false",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 1,
+                    "location": { "path": "src/Panel.tsx", "line": 12, "column": 7 }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "editor",
+            "complete": true,
+            "tablists": [
+              {
+                "id": "main",
+                "role": "tablist",
+                "activation": "automatic",
+                "settled": true,
+                "membershipComplete": true,
+                "location": { "path": "src/Panel.tsx", "line": 10 },
+                "tabs": [
+                  {
+                    "id": "summary",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "true",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 1,
+                    "location": { "path": "src/Panel.tsx", "line": 11, "column": 7 }
+                  },
+                  {
+                    "id": "detail",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "false",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 0,
+                    "location": { "path": "src/Panel.tsx", "line": 12, "column": 7 }
+                  }
+                ]
+              },
+              {
+                "id": "sidebar",
+                "role": "tablist",
+                "activation": "automatic",
+                "settled": true,
+                "membershipComplete": true,
+                "location": { "path": "src/Panel.tsx", "line": 30 },
+                "tabs": [
+                  {
+                    "id": "summary",
+                    "tablistId": "sidebar",
+                    "role": "tab",
+                    "selected": "true",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 0,
+                    "location": { "path": "src/Panel.tsx", "line": 31, "column": 7 }
+                  },
+                  {
+                    "id": "detail",
+                    "tablistId": "sidebar",
+                    "role": "tab",
+                    "selected": "false",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 1,
+                    "location": { "path": "src/Panel.tsx", "line": 32, "column": 7 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "editor",
+          "tablist": "main",
+          "status": "disagreement",
+          "selectedTab": "summary",
+          "focusedTab": "detail",
+          "selectedLocation": { "path": "src/Panel.tsx", "line": 11, "column": 7 },
+          "focusedLocation": { "path": "src/Panel.tsx", "line": 12, "column": 7 }
+        },
+        {
+          "document": "editor",
+          "tablist": "sidebar",
+          "status": "matching",
+          "selectedTab": "summary",
+          "focusedTab": "summary"
+        },
+        {
+          "document": "preview",
+          "tablist": "main",
+          "status": "matching",
+          "selectedTab": "summary",
+          "focusedTab": "summary"
+        },
+        {
+          "document": "preview",
+          "tablist": "sidebar",
+          "status": "disagreement",
+          "selectedTab": "summary",
+          "focusedTab": "detail",
+          "selectedLocation": { "path": "src/Panel.tsx", "line": 31, "column": 7 },
+          "focusedLocation": { "path": "src/Panel.tsx", "line": 32, "column": 7 }
+        }
+      ],
+      "expectedObservations": [
+        {
+          "code": "tab_selection_focus_order_disagreement",
+          "document": "editor",
+          "tablist": "main",
+          "selectedTab": "summary",
+          "focusedTab": "detail",
+          "selectedLocation": { "path": "src/Panel.tsx", "line": 11, "column": 7 },
+          "focusedLocation": { "path": "src/Panel.tsx", "line": 12, "column": 7 },
+          "wcag": ["4.1.2", "2.4.3"],
+          "evidenceLevel": "static_tool",
+          "evidence": {
+            "source": "static_tool",
+            "tier": 0
+          }
+        },
+        {
+          "code": "tab_selection_focus_order_disagreement",
+          "document": "preview",
+          "tablist": "sidebar",
+          "selectedTab": "summary",
+          "focusedTab": "detail",
+          "selectedLocation": { "path": "src/Panel.tsx", "line": 31, "column": 7 },
+          "focusedLocation": { "path": "src/Panel.tsx", "line": 32, "column": 7 },
+          "wcag": ["4.1.2", "2.4.3"],
+          "evidenceLevel": "static_tool",
+          "evidence": {
+            "source": "static_tool",
+            "tier": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "disabled-before-disagreement",
+      "category": "scored",
+      "input": {
+        "mapping": {
+          "version": "tabs-v1",
+          "disagreement": ["2.4.3"]
+        },
+        "documents": [
+          {
+            "id": "preview",
+            "complete": true,
+            "tablists": [
+              {
+                "id": "main",
+                "role": "tablist",
+                "activation": "automatic",
+                "settled": true,
+                "membershipComplete": true,
+                "location": { "path": "src/Panel.tsx", "line": 10 },
+                "tabs": [
+                  {
+                    "id": "archive",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "false",
+                    "enabled": "false",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": null,
+                    "location": { "path": "src/Panel.tsx", "line": 11, "column": 7 }
+                  },
+                  {
+                    "id": "summary",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "false",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 0,
+                    "location": { "path": "src/Panel.tsx", "line": 12, "column": 7 }
+                  },
+                  {
+                    "id": "detail",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "true",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 1,
+                    "location": { "path": "src/Panel.tsx", "line": 13, "column": 7 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "preview",
+          "tablist": "main",
+          "status": "disagreement",
+          "selectedTab": "detail",
+          "focusedTab": "summary",
+          "selectedLocation": { "path": "src/Panel.tsx", "line": 13, "column": 7 },
+          "focusedLocation": { "path": "src/Panel.tsx", "line": 12, "column": 7 }
+        }
+      ],
+      "expectedObservations": [
+        {
+          "code": "tab_selection_focus_order_disagreement",
+          "document": "preview",
+          "tablist": "main",
+          "selectedTab": "detail",
+          "focusedTab": "summary",
+          "selectedLocation": { "path": "src/Panel.tsx", "line": 13, "column": 7 },
+          "focusedLocation": { "path": "src/Panel.tsx", "line": 12, "column": 7 },
+          "wcag": ["2.4.3"],
+          "evidenceLevel": "static_tool",
+          "evidence": {
+            "source": "static_tool",
+            "tier": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "disabled-before-match",
+      "category": "scored",
+      "input": {
+        "mapping": {
+          "version": "tabs-v1",
+          "disagreement": ["2.4.3"]
+        },
+        "documents": [
+          {
+            "id": "preview",
+            "complete": true,
+            "tablists": [
+              {
+                "id": "main",
+                "role": "tablist",
+                "activation": "automatic",
+                "settled": true,
+                "membershipComplete": true,
+                "location": { "path": "src/Panel.tsx", "line": 10 },
+                "tabs": [
+                  {
+                    "id": "archive",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "false",
+                    "enabled": "false",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": null,
+                    "location": { "path": "src/Panel.tsx", "line": 11, "column": 7 }
+                  },
+                  {
+                    "id": "summary",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "true",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 0,
+                    "location": { "path": "src/Panel.tsx", "line": 12, "column": 7 }
+                  },
+                  {
+                    "id": "detail",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "false",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 1,
+                    "location": { "path": "src/Panel.tsx", "line": 13, "column": 7 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "preview",
+          "tablist": "main",
+          "status": "matching",
+          "selectedTab": "summary",
+          "focusedTab": "summary"
+        }
+      ],
+      "expectedObservations": []
+    },
+    {
+      "id": "disabled-selection",
+      "category": "unavailable",
+      "input": {
+        "mapping": {
+          "version": "tabs-v1",
+          "disagreement": ["2.4.3"]
+        },
+        "documents": [
+          {
+            "id": "preview",
+            "complete": true,
+            "tablists": [
+              {
+                "id": "main",
+                "role": "tablist",
+                "activation": "automatic",
+                "settled": true,
+                "membershipComplete": true,
+                "location": { "path": "src/Panel.tsx", "line": 10 },
+                "tabs": [
+                  {
+                    "id": "archive",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "true",
+                    "enabled": "false",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": null,
+                    "location": { "path": "src/Panel.tsx", "line": 11, "column": 7 }
+                  },
+                  {
+                    "id": "summary",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "false",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 0,
+                    "location": { "path": "src/Panel.tsx", "line": 12, "column": 7 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "preview",
+          "tablist": "main",
+          "status": "unknown",
+          "reason": "unresolved_state"
+        }
+      ],
+      "expectedObservations": []
+    },
+    {
+      "id": "manual-activation",
+      "category": "unavailable",
+      "input": {
+        "mapping": {
+          "version": "tabs-v1",
+          "disagreement": ["2.4.3"]
+        },
+        "documents": [
+          {
+            "id": "preview",
+            "complete": true,
+            "tablists": [
+              {
+                "id": "main",
+                "role": "tablist",
+                "activation": "manual",
+                "settled": true,
+                "membershipComplete": true,
+                "location": { "path": "src/Panel.tsx", "line": 10 },
+                "tabs": [
+                  {
+                    "id": "summary",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "true",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 1,
+                    "location": { "path": "src/Panel.tsx", "line": 11, "column": 7 }
+                  },
+                  {
+                    "id": "detail",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "false",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 0,
+                    "location": { "path": "src/Panel.tsx", "line": 12, "column": 7 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "preview",
+          "tablist": "main",
+          "status": "unknown",
+          "reason": "manual_activation"
+        }
+      ],
+      "expectedObservations": []
+    },
+    {
+      "id": "missing-focus-order",
+      "category": "unavailable",
+      "input": {
+        "mapping": {
+          "version": "tabs-v1",
+          "disagreement": ["2.4.3"]
+        },
+        "documents": [
+          {
+            "id": "preview",
+            "complete": true,
+            "tablists": [
+              {
+                "id": "main",
+                "role": "tablist",
+                "activation": "automatic",
+                "settled": true,
+                "membershipComplete": true,
+                "location": { "path": "src/Panel.tsx", "line": 10 },
+                "tabs": [
+                  {
+                    "id": "summary",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "true",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": null,
+                    "location": { "path": "src/Panel.tsx", "line": 11, "column": 7 }
+                  },
+                  {
+                    "id": "detail",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "false",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 0,
+                    "location": { "path": "src/Panel.tsx", "line": 12, "column": 7 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "preview",
+          "tablist": "main",
+          "status": "unknown",
+          "reason": "missing_focus_evidence"
+        }
+      ],
+      "expectedObservations": []
+    },
+    {
+      "id": "incomplete-membership",
+      "category": "unavailable",
+      "input": {
+        "mapping": {
+          "version": "tabs-v1",
+          "disagreement": ["2.4.3"]
+        },
+        "documents": [
+          {
+            "id": "preview",
+            "complete": true,
+            "tablists": [
+              {
+                "id": "main",
+                "role": "tablist",
+                "activation": "automatic",
+                "settled": true,
+                "membershipComplete": false,
+                "location": { "path": "src/Panel.tsx", "line": 10 },
+                "tabs": [
+                  {
+                    "id": "summary",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "true",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 1,
+                    "location": { "path": "src/Panel.tsx", "line": 11, "column": 7 }
+                  },
+                  {
+                    "id": "detail",
+                    "tablistId": "main",
+                    "role": "tab",
+                    "selected": "false",
+                    "enabled": "true",
+                    "focusability": "focusable",
+                    "sequentialFocusOrder": 0,
+                    "location": { "path": "src/Panel.tsx", "line": 12, "column": 7 }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "expectedResults": [
+        {
+          "document": "preview",
+          "tablist": "main",
+          "status": "unknown",
+          "reason": "incomplete_membership"
+        }
+      ],
+      "expectedObservations": []
+    }
+  ]
+}
