@@ -82,9 +82,14 @@ export async function executeRemediationCycles(
   const signal = input.signal;
   const limit = Math.min(node.config.maxIterations, cap ?? node.config.maxIterations);
   signal?.throwIfAborted();
-  return operations.store.withLock({ runId, nodeId }, async () => {
+  const store = operations.store;
+  const withLock = store.withLock.bind(store);
+  const list = store.list.bind(store);
+  const append = store.append.bind(store);
+  const verify = operations.verify.bind(operations);
+  return withLock({ runId, nodeId }, async () => {
     signal?.throwIfAborted();
-    const history = await operations.store.list({ runId, nodeId });
+    const history = await list({ runId, nodeId });
     if (!Array.isArray(history)) throw new Error('Invalid cycle history');
     const historyLength = history.length;
     if (historyLength > node.config.maxIterations) throw new Error('Invalid cycle history');
@@ -117,7 +122,7 @@ export async function executeRemediationCycles(
     if (lastOutcome === 'resolved') return { outcome: 'resolved', cycles: historyLength };
     for (let cycle = historyLength + 1; cycle <= limit; cycle++) {
       signal?.throwIfAborted();
-      const result = await operations.verify({
+      const result = await verify({
         runId,
         node: structuredClone(node),
         cycle,
@@ -125,7 +130,7 @@ export async function executeRemediationCycles(
       });
       const verified = snapshotResult(result);
       if (!verified) throw new Error('Invalid verification result');
-      await operations.store.append({
+      await append({
         runId,
         nodeId,
         nodeConfig: { ...node.config },
