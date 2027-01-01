@@ -1,0 +1,841 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "named-and-numbered-destinations",
+      "score": true,
+      "input": {
+        "before": {
+          "ingresses": [],
+          "services": []
+        },
+        "after": {
+          "ingresses": [
+            {
+              "path": "templates/web-a-ingress.yaml",
+              "resource": {
+                "documentIndex": 2,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "web-a",
+                "namespace": "blue"
+              },
+              "spec": {
+                "ingressClassName": "public",
+                "rules": [
+                  {
+                    "host": "SHOP.example.",
+                    "http": {
+                      "paths": [
+                        {
+                          "path": "/cart",
+                          "pathType": "Exact",
+                          "backend": {
+                            "service": {
+                              "name": "cart-a",
+                              "port": {
+                                "name": "http"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "path": "templates/web-b-ingress.yaml",
+              "resource": {
+                "documentIndex": 5,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "web-b",
+                "namespace": "blue"
+              },
+              "spec": {
+                "ingressClassName": "public",
+                "rules": [
+                  {
+                    "host": "SHOP.example.",
+                    "http": {
+                      "paths": [
+                        {
+                          "path": "/cart",
+                          "pathType": "Exact",
+                          "backend": {
+                            "service": {
+                              "name": "cart-a",
+                              "port": {
+                                "number": 80
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "path": "templates/web-c-ingress.yaml",
+              "resource": {
+                "documentIndex": 8,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "web-c",
+                "namespace": "blue"
+              },
+              "spec": {
+                "ingressClassName": "public",
+                "rules": [
+                  {
+                    "host": "SHOP.example.",
+                    "http": {
+                      "paths": [
+                        {
+                          "path": "/cart",
+                          "pathType": "Exact",
+                          "backend": {
+                            "service": {
+                              "name": "cart-c",
+                              "port": {
+                                "number": 8080
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "services": [
+            {
+              "path": "templates/cart-a-service.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "cart-a",
+                "namespace": "blue"
+              },
+              "ports": [
+                {
+                  "port": 80,
+                  "name": "http"
+                }
+              ]
+            },
+            {
+              "path": "templates/cart-c-service.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "cart-c",
+                "namespace": "blue"
+              },
+              "ports": [
+                {
+                  "port": 8080,
+                  "name": "http"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "ingress-exact-route-collision",
+          "route": {
+            "ingressClassName": "public",
+            "namespace": "blue",
+            "host": "shop.example",
+            "path": "/cart"
+          },
+          "sources": [
+            {
+              "path": "templates/web-a-ingress.yaml",
+              "resource": {
+                "documentIndex": 2,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "web-a",
+                "namespace": "blue"
+              }
+            },
+            {
+              "path": "templates/web-c-ingress.yaml",
+              "resource": {
+                "documentIndex": 8,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "web-c",
+                "namespace": "blue"
+              }
+            }
+          ],
+          "destinations": [
+            {
+              "namespace": "blue",
+              "service": "cart-a",
+              "port": 80
+            },
+            {
+              "namespace": "blue",
+              "service": "cart-c",
+              "port": 8080
+            }
+          ],
+          "evidenceLevel": "static_tool",
+          "message": "Multiple Ingress routes claim the same exact host and path with different Service destinations; controller configuration may be ambiguous."
+        },
+        {
+          "code": "ingress-exact-route-collision",
+          "route": {
+            "ingressClassName": "public",
+            "namespace": "blue",
+            "host": "shop.example",
+            "path": "/cart"
+          },
+          "sources": [
+            {
+              "path": "templates/web-b-ingress.yaml",
+              "resource": {
+                "documentIndex": 5,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "web-b",
+                "namespace": "blue"
+              }
+            },
+            {
+              "path": "templates/web-c-ingress.yaml",
+              "resource": {
+                "documentIndex": 8,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "web-c",
+                "namespace": "blue"
+              }
+            }
+          ],
+          "destinations": [
+            {
+              "namespace": "blue",
+              "service": "cart-a",
+              "port": 80
+            },
+            {
+              "namespace": "blue",
+              "service": "cart-c",
+              "port": 8080
+            }
+          ],
+          "evidenceLevel": "static_tool",
+          "message": "Multiple Ingress routes claim the same exact host and path with different Service destinations; controller configuration may be ambiguous."
+        }
+      ]
+    },
+    {
+      "id": "separate-classes",
+      "score": true,
+      "input": {
+        "before": {
+          "ingresses": [],
+          "services": []
+        },
+        "after": {
+          "ingresses": [
+            {
+              "path": "templates/public-ingress.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "public",
+                "namespace": "blue"
+              },
+              "spec": {
+                "ingressClassName": "public",
+                "rules": [
+                  {
+                    "host": "SHOP.example.",
+                    "http": {
+                      "paths": [
+                        {
+                          "path": "/cart",
+                          "pathType": "Exact",
+                          "backend": {
+                            "service": {
+                              "name": "cart-a",
+                              "port": {
+                                "number": 80
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "path": "templates/internal-ingress.yaml",
+              "resource": {
+                "documentIndex": 1,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "internal",
+                "namespace": "blue"
+              },
+              "spec": {
+                "ingressClassName": "internal",
+                "rules": [
+                  {
+                    "host": "SHOP.example.",
+                    "http": {
+                      "paths": [
+                        {
+                          "path": "/cart",
+                          "pathType": "Exact",
+                          "backend": {
+                            "service": {
+                              "name": "cart-b",
+                              "port": {
+                                "number": 80
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "services": [
+            {
+              "path": "templates/cart-a-service.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "cart-a",
+                "namespace": "blue"
+              },
+              "ports": [
+                {
+                  "port": 80,
+                  "name": "http"
+                }
+              ]
+            },
+            {
+              "path": "templates/cart-b-service.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "cart-b",
+                "namespace": "blue"
+              },
+              "ports": [
+                {
+                  "port": 80,
+                  "name": "http"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "sibling-namespaces",
+      "score": true,
+      "input": {
+        "before": {
+          "ingresses": [],
+          "services": []
+        },
+        "after": {
+          "ingresses": [
+            {
+              "path": "templates/blue-web-ingress.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "blue-web",
+                "namespace": "blue"
+              },
+              "spec": {
+                "ingressClassName": "public",
+                "rules": [
+                  {
+                    "host": "SHOP.example.",
+                    "http": {
+                      "paths": [
+                        {
+                          "path": "/cart",
+                          "pathType": "Exact",
+                          "backend": {
+                            "service": {
+                              "name": "cart-a",
+                              "port": {
+                                "number": 80
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "path": "templates/green-web-ingress.yaml",
+              "resource": {
+                "documentIndex": 1,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "green-web",
+                "namespace": "green"
+              },
+              "spec": {
+                "ingressClassName": "public",
+                "rules": [
+                  {
+                    "host": "SHOP.example.",
+                    "http": {
+                      "paths": [
+                        {
+                          "path": "/cart",
+                          "pathType": "Exact",
+                          "backend": {
+                            "service": {
+                              "name": "cart-b",
+                              "port": {
+                                "number": 80
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "services": [
+            {
+              "path": "templates/cart-a-service.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "cart-a",
+                "namespace": "blue"
+              },
+              "ports": [
+                {
+                  "port": 80,
+                  "name": "http"
+                }
+              ]
+            },
+            {
+              "path": "templates/cart-b-service.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "cart-b",
+                "namespace": "green"
+              },
+              "ports": [
+                {
+                  "port": 80,
+                  "name": "http"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "preexisting-pair-and-new-competitor",
+      "score": true,
+      "input": {
+        "before": {
+          "ingresses": [
+            {
+              "path": "templates/existing-a-ingress.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "existing-a",
+                "namespace": "blue"
+              },
+              "spec": {
+                "ingressClassName": "public",
+                "rules": [
+                  {
+                    "host": "SHOP.example.",
+                    "http": {
+                      "paths": [
+                        {
+                          "path": "/cart",
+                          "pathType": "Exact",
+                          "backend": {
+                            "service": {
+                              "name": "cart-a",
+                              "port": {
+                                "number": 80
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "path": "templates/existing-b-ingress.yaml",
+              "resource": {
+                "documentIndex": 1,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "existing-b",
+                "namespace": "blue"
+              },
+              "spec": {
+                "ingressClassName": "public",
+                "rules": [
+                  {
+                    "host": "SHOP.example.",
+                    "http": {
+                      "paths": [
+                        {
+                          "path": "/cart",
+                          "pathType": "Exact",
+                          "backend": {
+                            "service": {
+                              "name": "cart-b",
+                              "port": {
+                                "number": 80
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "services": [
+            {
+              "path": "templates/cart-a-service.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "cart-a",
+                "namespace": "blue"
+              },
+              "ports": [
+                {
+                  "port": 80,
+                  "name": "http"
+                }
+              ]
+            },
+            {
+              "path": "templates/cart-b-service.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "cart-b",
+                "namespace": "blue"
+              },
+              "ports": [
+                {
+                  "port": 80,
+                  "name": "http"
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "ingresses": [
+            {
+              "path": "templates/existing-a-ingress.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "existing-a",
+                "namespace": "blue"
+              },
+              "spec": {
+                "ingressClassName": "public",
+                "rules": [
+                  {
+                    "host": "SHOP.example.",
+                    "http": {
+                      "paths": [
+                        {
+                          "path": "/cart",
+                          "pathType": "Exact",
+                          "backend": {
+                            "service": {
+                              "name": "cart-a",
+                              "port": {
+                                "number": 80
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "path": "templates/existing-b-ingress.yaml",
+              "resource": {
+                "documentIndex": 1,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "existing-b",
+                "namespace": "blue"
+              },
+              "spec": {
+                "ingressClassName": "public",
+                "rules": [
+                  {
+                    "host": "SHOP.example.",
+                    "http": {
+                      "paths": [
+                        {
+                          "path": "/cart",
+                          "pathType": "Exact",
+                          "backend": {
+                            "service": {
+                              "name": "cart-b",
+                              "port": {
+                                "number": 80
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "path": "templates/new-c-ingress.yaml",
+              "resource": {
+                "documentIndex": 3,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "new-c",
+                "namespace": "blue"
+              },
+              "spec": {
+                "ingressClassName": "public",
+                "rules": [
+                  {
+                    "host": "SHOP.example.",
+                    "http": {
+                      "paths": [
+                        {
+                          "path": "/cart",
+                          "pathType": "Exact",
+                          "backend": {
+                            "service": {
+                              "name": "cart-c",
+                              "port": {
+                                "number": 80
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "services": [
+            {
+              "path": "templates/cart-a-service.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "cart-a",
+                "namespace": "blue"
+              },
+              "ports": [
+                {
+                  "port": 80,
+                  "name": "http"
+                }
+              ]
+            },
+            {
+              "path": "templates/cart-b-service.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "cart-b",
+                "namespace": "blue"
+              },
+              "ports": [
+                {
+                  "port": 80,
+                  "name": "http"
+                }
+              ]
+            },
+            {
+              "path": "templates/cart-c-service.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "cart-c",
+                "namespace": "blue"
+              },
+              "ports": [
+                {
+                  "port": 80,
+                  "name": "http"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "ingress-exact-route-collision",
+          "route": {
+            "ingressClassName": "public",
+            "namespace": "blue",
+            "host": "shop.example",
+            "path": "/cart"
+          },
+          "sources": [
+            {
+              "path": "templates/existing-a-ingress.yaml",
+              "resource": {
+                "documentIndex": 0,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "existing-a",
+                "namespace": "blue"
+              }
+            },
+            {
+              "path": "templates/new-c-ingress.yaml",
+              "resource": {
+                "documentIndex": 3,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "new-c",
+                "namespace": "blue"
+              }
+            }
+          ],
+          "destinations": [
+            {
+              "namespace": "blue",
+              "service": "cart-a",
+              "port": 80
+            },
+            {
+              "namespace": "blue",
+              "service": "cart-c",
+              "port": 80
+            }
+          ],
+          "evidenceLevel": "static_tool",
+          "message": "Multiple Ingress routes claim the same exact host and path with different Service destinations; controller configuration may be ambiguous."
+        },
+        {
+          "code": "ingress-exact-route-collision",
+          "route": {
+            "ingressClassName": "public",
+            "namespace": "blue",
+            "host": "shop.example",
+            "path": "/cart"
+          },
+          "sources": [
+            {
+              "path": "templates/existing-b-ingress.yaml",
+              "resource": {
+                "documentIndex": 1,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "existing-b",
+                "namespace": "blue"
+              }
+            },
+            {
+              "path": "templates/new-c-ingress.yaml",
+              "resource": {
+                "documentIndex": 3,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "new-c",
+                "namespace": "blue"
+              }
+            }
+          ],
+          "destinations": [
+            {
+              "namespace": "blue",
+              "service": "cart-b",
+              "port": 80
+            },
+            {
+              "namespace": "blue",
+              "service": "cart-c",
+              "port": 80
+            }
+          ],
+          "evidenceLevel": "static_tool",
+          "message": "Multiple Ingress routes claim the same exact host and path with different Service destinations; controller configuration may be ambiguous."
+        }
+      ]
+    }
+  ]
+}
