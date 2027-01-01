@@ -1,0 +1,776 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "pipeline-attempt-job-coverage-v1",
+  "note": "Synthetic offline fixtures only. Fixture scores are not production evaluation floors.",
+  "cases": [
+    {
+      "id": "reused-job-names-across-workflows",
+      "description": "Two workflows share the exact job names build and verify; coverage is tracked per workflowId, runId, attempt, and jobId.",
+      "request": {
+        "scope": {
+          "repositoryId": 101,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workflowIds": [".github/workflows/ci.yml", ".github/workflows/release.yml"],
+        "runs": [
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1001,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/release.yml",
+            "runId": 2001,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          }
+        ],
+        "expectations": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1001,
+            "attempt": 1,
+            "rerunScope": "full",
+            "jobIds": ["build", "verify"]
+          },
+          {
+            "workflowId": ".github/workflows/release.yml",
+            "runId": 2001,
+            "attempt": 1,
+            "rerunScope": "full",
+            "jobIds": ["build", "verify"]
+          }
+        ],
+        "inventories": [
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1001,
+            "attempt": 1,
+            "complete": true,
+            "jobs": [
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1001,
+                "attempt": 1,
+                "jobId": "build",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1001,
+                "attempt": 1,
+                "jobId": "verify",
+                "status": "completed",
+                "conclusion": "success"
+              }
+            ]
+          },
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/release.yml",
+            "runId": 2001,
+            "attempt": 1,
+            "complete": true,
+            "jobs": [
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/release.yml",
+                "runId": 2001,
+                "attempt": 1,
+                "jobId": "build",
+                "status": "completed",
+                "conclusion": "success"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "absent_jobs",
+      "expectedLabels": [
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "runId": 1001,
+          "attempt": 1,
+          "jobId": "build",
+          "classification": "matched"
+        },
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "runId": 1001,
+          "attempt": 1,
+          "jobId": "verify",
+          "classification": "matched"
+        },
+        {
+          "workflowId": ".github/workflows/release.yml",
+          "runId": 2001,
+          "attempt": 1,
+          "jobId": "build",
+          "classification": "matched"
+        },
+        {
+          "workflowId": ".github/workflows/release.yml",
+          "runId": 2001,
+          "attempt": 1,
+          "jobId": "verify",
+          "classification": "absent"
+        }
+      ]
+    },
+    {
+      "id": "matrix-variants-absent-vs-unobserved",
+      "description": "Matrix variants are matched by exact identity; a missing variant in a complete inventory is absent while one in a partial inventory is unobserved.",
+      "request": {
+        "scope": {
+          "repositoryId": 101,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workflowIds": [
+          ".github/workflows/matrix-complete.yml",
+          ".github/workflows/matrix-partial.yml"
+        ],
+        "runs": [
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/matrix-complete.yml",
+            "runId": 1101,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/matrix-partial.yml",
+            "runId": 1102,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ],
+        "expectations": [
+          {
+            "workflowId": ".github/workflows/matrix-complete.yml",
+            "runId": 1101,
+            "attempt": 1,
+            "rerunScope": "full",
+            "jobIds": ["test (ubuntu-latest, node-22)", "test (ubuntu-latest, node-24)"]
+          },
+          {
+            "workflowId": ".github/workflows/matrix-partial.yml",
+            "runId": 1102,
+            "attempt": 1,
+            "rerunScope": "full",
+            "jobIds": ["test (macos-latest, node-24)", "test (ubuntu-latest, node-24)"]
+          }
+        ],
+        "inventories": [
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/matrix-complete.yml",
+            "runId": 1101,
+            "attempt": 1,
+            "complete": true,
+            "jobs": [
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/matrix-complete.yml",
+                "runId": 1101,
+                "attempt": 1,
+                "jobId": "test (ubuntu-latest, node-22)",
+                "status": "completed",
+                "conclusion": "success"
+              }
+            ]
+          },
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/matrix-partial.yml",
+            "runId": 1102,
+            "attempt": 1,
+            "complete": false,
+            "jobs": [
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/matrix-partial.yml",
+                "runId": 1102,
+                "attempt": 1,
+                "jobId": "test (ubuntu-latest, node-24)",
+                "status": "completed",
+                "conclusion": "success"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "absent_jobs",
+      "expectedLabels": [
+        {
+          "workflowId": ".github/workflows/matrix-complete.yml",
+          "runId": 1101,
+          "attempt": 1,
+          "jobId": "test (ubuntu-latest, node-22)",
+          "classification": "matched"
+        },
+        {
+          "workflowId": ".github/workflows/matrix-complete.yml",
+          "runId": 1101,
+          "attempt": 1,
+          "jobId": "test (ubuntu-latest, node-24)",
+          "classification": "absent"
+        },
+        {
+          "workflowId": ".github/workflows/matrix-partial.yml",
+          "runId": 1102,
+          "attempt": 1,
+          "jobId": "test (ubuntu-latest, node-24)",
+          "classification": "matched"
+        },
+        {
+          "workflowId": ".github/workflows/matrix-partial.yml",
+          "runId": 1102,
+          "attempt": 1,
+          "jobId": "test (macos-latest, node-24)",
+          "classification": "unobserved"
+        }
+      ]
+    },
+    {
+      "id": "stale-head-ignored",
+      "description": "Runs and job inventories from a stale head SHA never fill gaps for the requested head.",
+      "request": {
+        "scope": {
+          "repositoryId": 101,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workflowIds": [".github/workflows/ci.yml"],
+        "runs": [
+          {
+            "repositoryId": 101,
+            "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1200,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1201,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ],
+        "expectations": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1201,
+            "attempt": 1,
+            "rerunScope": "full",
+            "jobIds": ["lint", "test"]
+          }
+        ],
+        "inventories": [
+          {
+            "repositoryId": 101,
+            "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1201,
+            "attempt": 1,
+            "complete": true,
+            "jobs": [
+              {
+                "repositoryId": 101,
+                "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1201,
+                "attempt": 1,
+                "jobId": "lint",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "repositoryId": 101,
+                "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1201,
+                "attempt": 1,
+                "jobId": "test",
+                "status": "completed",
+                "conclusion": "success"
+              }
+            ]
+          },
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1201,
+            "attempt": 1,
+            "complete": true,
+            "jobs": [
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1201,
+                "attempt": 1,
+                "jobId": "lint",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "repositoryId": 101,
+                "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1201,
+                "attempt": 1,
+                "jobId": "test",
+                "status": "completed",
+                "conclusion": "success"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "absent_jobs",
+      "expectedLabels": [
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "runId": 1201,
+          "attempt": 1,
+          "jobId": "lint",
+          "classification": "matched"
+        },
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "runId": 1201,
+          "attempt": 1,
+          "jobId": "test",
+          "classification": "absent"
+        }
+      ]
+    },
+    {
+      "id": "pending-rerun-never-filled-by-attempt-one",
+      "description": "When attempt 2 is pending, completed jobs from attempt 1 do not fill gaps in attempt 2.",
+      "request": {
+        "scope": {
+          "repositoryId": 101,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workflowIds": [".github/workflows/ci.yml"],
+        "runs": [
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1301,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1301,
+            "attempt": 2,
+            "status": "in_progress",
+            "conclusion": null
+          }
+        ],
+        "expectations": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1301,
+            "attempt": 2,
+            "rerunScope": "full",
+            "jobIds": ["build", "test"]
+          }
+        ],
+        "inventories": [
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1301,
+            "attempt": 1,
+            "complete": true,
+            "jobs": [
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1301,
+                "attempt": 1,
+                "jobId": "build",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1301,
+                "attempt": 1,
+                "jobId": "test",
+                "status": "completed",
+                "conclusion": "success"
+              }
+            ]
+          },
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1301,
+            "attempt": 2,
+            "complete": false,
+            "jobs": [
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1301,
+                "attempt": 2,
+                "jobId": "build",
+                "status": "in_progress",
+                "conclusion": null
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "incomplete",
+      "expectedLabels": [
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "runId": 1301,
+          "attempt": 2,
+          "jobId": "build",
+          "classification": "matched"
+        },
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "runId": 1301,
+          "attempt": 2,
+          "jobId": "test",
+          "classification": "unobserved"
+        }
+      ]
+    },
+    {
+      "id": "pending-complete-inventory",
+      "description": "When every expected job is present in a complete inventory but one is still queued, status is pending.",
+      "request": {
+        "scope": {
+          "repositoryId": 101,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workflowIds": [".github/workflows/ci.yml"],
+        "runs": [
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1350,
+            "attempt": 1,
+            "status": "in_progress",
+            "conclusion": null
+          }
+        ],
+        "expectations": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1350,
+            "attempt": 1,
+            "rerunScope": "full",
+            "jobIds": ["build", "test"]
+          }
+        ],
+        "inventories": [
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1350,
+            "attempt": 1,
+            "complete": true,
+            "jobs": [
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1350,
+                "attempt": 1,
+                "jobId": "build",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1350,
+                "attempt": 1,
+                "jobId": "test",
+                "status": "queued",
+                "conclusion": null
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "pending",
+      "expectedLabels": [
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "runId": 1350,
+          "attempt": 1,
+          "jobId": "build",
+          "classification": "matched"
+        },
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "runId": 1350,
+          "attempt": 1,
+          "jobId": "test",
+          "classification": "matched"
+        }
+      ]
+    },
+    {
+      "id": "clean-scoped-rerun",
+      "description": "Explicitly scoped rerun on attempt 2 matches its exact expected subset without borrowing attempt 1 jobs.",
+      "request": {
+        "scope": {
+          "repositoryId": 101,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workflowIds": [".github/workflows/ci.yml"],
+        "runs": [
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1401,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1401,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          }
+        ],
+        "expectations": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1401,
+            "attempt": 2,
+            "rerunScope": "scoped",
+            "jobIds": ["test (ubuntu-latest, node-24)"]
+          }
+        ],
+        "inventories": [
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1401,
+            "attempt": 1,
+            "complete": true,
+            "jobs": [
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1401,
+                "attempt": 1,
+                "jobId": "lint",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1401,
+                "attempt": 1,
+                "jobId": "test (ubuntu-latest, node-24)",
+                "status": "completed",
+                "conclusion": "failure"
+              }
+            ]
+          },
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1401,
+            "attempt": 2,
+            "complete": true,
+            "jobs": [
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1401,
+                "attempt": 2,
+                "jobId": "test (ubuntu-latest, node-24)",
+                "status": "completed",
+                "conclusion": "success"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "covered",
+      "expectedLabels": [
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "runId": 1401,
+          "attempt": 2,
+          "jobId": "test (ubuntu-latest, node-24)",
+          "classification": "matched"
+        }
+      ]
+    },
+    {
+      "id": "clean-full-rerun-with-unexpected-job",
+      "description": "Clean full rerun covers every expected job and reports an extra unexpected job separately.",
+      "request": {
+        "scope": {
+          "repositoryId": 101,
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "workflowIds": [".github/workflows/ci.yml"],
+        "runs": [
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1501,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1501,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ],
+        "expectations": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1501,
+            "attempt": 2,
+            "rerunScope": "full",
+            "jobIds": ["build", "test"]
+          }
+        ],
+        "inventories": [
+          {
+            "repositoryId": 101,
+            "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1501,
+            "attempt": 2,
+            "complete": true,
+            "jobs": [
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1501,
+                "attempt": 2,
+                "jobId": "build",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1501,
+                "attempt": 2,
+                "jobId": "test",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "repositoryId": 101,
+                "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "workflowId": ".github/workflows/ci.yml",
+                "runId": 1501,
+                "attempt": 2,
+                "jobId": "debug-artifact",
+                "status": "completed",
+                "conclusion": "neutral"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "covered",
+      "expectedLabels": [
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "runId": 1501,
+          "attempt": 2,
+          "jobId": "build",
+          "classification": "matched"
+        },
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "runId": 1501,
+          "attempt": 2,
+          "jobId": "test",
+          "classification": "matched"
+        },
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "runId": 1501,
+          "attempt": 2,
+          "jobId": "debug-artifact",
+          "classification": "unexpected"
+        }
+      ]
+    }
+  ]
+}
