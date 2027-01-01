@@ -1,0 +1,622 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "coordinated-change",
+      "category": "seeded",
+      "before": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "base_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "constant", "canonicalId": "def-101" },
+            "generated": { "generation": "none" }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "charge_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "stored",
+              "expressionDigest": "gen-201",
+              "normalizationVersion": "norm-v1"
+            }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "charge_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "stored",
+              "expressionDigest": "gen-202",
+              "normalizationVersion": "norm-v1"
+            }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "base_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "function", "canonicalId": "def-102" },
+            "generated": { "generation": "none" }
+          }
+        ]
+      },
+      "renames": [],
+      "sources": [
+        { "path": "migrations/012_rates.sql", "line": 22 },
+        { "path": "migrations/011_rates.sql", "line": 6 },
+        { "path": "migrations/012_rates.sql", "line": 9 }
+      ],
+      "labels": {
+        "defaults": [
+          {
+            "code": "default-expression-changed",
+            "column": { "schema": "billing", "table": "rates", "column": "base_cents" },
+            "beforeKind": "constant",
+            "afterKind": "function",
+            "beforeCanonicalId": "def-101",
+            "afterCanonicalId": "def-102"
+          }
+        ],
+        "generated": [
+          {
+            "code": "generated-expression-changed",
+            "column": { "schema": "billing", "table": "rates", "column": "charge_cents" },
+            "beforeGeneration": "stored",
+            "afterGeneration": "stored",
+            "beforeExpressionDigest": "gen-201",
+            "afterExpressionDigest": "gen-202",
+            "beforeNormalizationVersion": "norm-v1",
+            "afterNormalizationVersion": "norm-v1"
+          }
+        ],
+        "sourceAttribution": [
+          { "path": "migrations/011_rates.sql", "line": 6 },
+          { "path": "migrations/012_rates.sql", "line": 9 },
+          { "path": "migrations/012_rates.sql", "line": 22 }
+        ]
+      }
+    },
+    {
+      "id": "changed-after-renames",
+      "category": "seeded",
+      "before": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "minimum",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "constant", "canonicalId": "def-103" },
+            "generated": { "generation": "none" }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "estimate",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "virtual",
+              "expressionDigest": "gen-203",
+              "normalizationVersion": "norm-v1"
+            }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "estimate_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "virtual",
+              "expressionDigest": "gen-204",
+              "normalizationVersion": "norm-v1"
+            }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "minimum_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "constant", "canonicalId": "def-104" },
+            "generated": { "generation": "none" }
+          }
+        ]
+      },
+      "renames": [
+        {
+          "from": { "schema": "billing", "table": "rates", "column": "minimum" },
+          "to": { "schema": "billing", "table": "rates", "column": "minimum_cents" }
+        },
+        {
+          "from": { "schema": "billing", "table": "rates", "column": "estimate" },
+          "to": { "schema": "billing", "table": "rates", "column": "estimate_cents" }
+        }
+      ],
+      "sources": [
+        { "path": "migrations/013_units.sql", "line": 17 },
+        { "path": "migrations/013_units.sql", "line": 5 }
+      ],
+      "labels": {
+        "defaults": [
+          {
+            "code": "default-expression-changed",
+            "column": { "schema": "billing", "table": "rates", "column": "minimum" },
+            "renamedTo": { "schema": "billing", "table": "rates", "column": "minimum_cents" },
+            "beforeKind": "constant",
+            "afterKind": "constant",
+            "beforeCanonicalId": "def-103",
+            "afterCanonicalId": "def-104"
+          }
+        ],
+        "generated": [
+          {
+            "code": "generated-expression-changed",
+            "column": { "schema": "billing", "table": "rates", "column": "estimate" },
+            "renamedTo": { "schema": "billing", "table": "rates", "column": "estimate_cents" },
+            "beforeGeneration": "virtual",
+            "afterGeneration": "virtual",
+            "beforeExpressionDigest": "gen-203",
+            "afterExpressionDigest": "gen-204",
+            "beforeNormalizationVersion": "norm-v1",
+            "afterNormalizationVersion": "norm-v1"
+          }
+        ],
+        "sourceAttribution": [
+          { "path": "migrations/013_units.sql", "line": 5 },
+          { "path": "migrations/013_units.sql", "line": 17 }
+        ]
+      }
+    },
+    {
+      "id": "swapped-defaults",
+      "category": "seeded",
+      "before": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "peak_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "constant", "canonicalId": "def-105" },
+            "generated": { "generation": "none" }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "offpeak_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "constant", "canonicalId": "def-106" },
+            "generated": { "generation": "none" }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "spread_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "stored",
+              "expressionDigest": "gen-205",
+              "normalizationVersion": "norm-v1"
+            }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "offpeak_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "constant", "canonicalId": "def-105" },
+            "generated": { "generation": "none" }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "spread_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "stored",
+              "expressionDigest": "gen-205",
+              "normalizationVersion": "norm-v1"
+            }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "peak_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "constant", "canonicalId": "def-106" },
+            "generated": { "generation": "none" }
+          }
+        ]
+      },
+      "renames": [],
+      "sources": [{ "path": "migrations/014_bands.sql", "line": 10 }],
+      "labels": {
+        "defaults": [
+          {
+            "code": "default-expression-changed",
+            "column": { "schema": "billing", "table": "rates", "column": "peak_cents" },
+            "beforeKind": "constant",
+            "afterKind": "constant",
+            "beforeCanonicalId": "def-105",
+            "afterCanonicalId": "def-106"
+          },
+          {
+            "code": "default-expression-changed",
+            "column": { "schema": "billing", "table": "rates", "column": "offpeak_cents" },
+            "beforeKind": "constant",
+            "afterKind": "constant",
+            "beforeCanonicalId": "def-106",
+            "afterCanonicalId": "def-105"
+          }
+        ],
+        "generated": [],
+        "sourceAttribution": [{ "path": "migrations/014_bands.sql", "line": 10 }]
+      }
+    },
+    {
+      "id": "swapped-generators",
+      "category": "seeded",
+      "before": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "base_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "constant", "canonicalId": "def-101" },
+            "generated": { "generation": "none" }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "retail_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "virtual",
+              "expressionDigest": "gen-206",
+              "normalizationVersion": "norm-v1"
+            }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "bulk_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "virtual",
+              "expressionDigest": "gen-207",
+              "normalizationVersion": "norm-v1"
+            }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "bulk_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "virtual",
+              "expressionDigest": "gen-206",
+              "normalizationVersion": "norm-v1"
+            }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "retail_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "virtual",
+              "expressionDigest": "gen-207",
+              "normalizationVersion": "norm-v1"
+            }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "base_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "constant", "canonicalId": "def-101" },
+            "generated": { "generation": "none" }
+          }
+        ]
+      },
+      "renames": [],
+      "sources": [{ "path": "migrations/015_prices.sql", "line": 13 }],
+      "labels": {
+        "defaults": [],
+        "generated": [
+          {
+            "code": "generated-expression-changed",
+            "column": { "schema": "billing", "table": "rates", "column": "retail_cents" },
+            "beforeGeneration": "virtual",
+            "afterGeneration": "virtual",
+            "beforeExpressionDigest": "gen-206",
+            "afterExpressionDigest": "gen-207",
+            "beforeNormalizationVersion": "norm-v1",
+            "afterNormalizationVersion": "norm-v1"
+          },
+          {
+            "code": "generated-expression-changed",
+            "column": { "schema": "billing", "table": "rates", "column": "bulk_cents" },
+            "beforeGeneration": "virtual",
+            "afterGeneration": "virtual",
+            "beforeExpressionDigest": "gen-207",
+            "afterExpressionDigest": "gen-206",
+            "beforeNormalizationVersion": "norm-v1",
+            "afterNormalizationVersion": "norm-v1"
+          }
+        ],
+        "sourceAttribution": [{ "path": "migrations/015_prices.sql", "line": 13 }]
+      }
+    },
+    {
+      "id": "stable-renames",
+      "category": "clean",
+      "before": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "minimum",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "constant", "canonicalId": "def-103" },
+            "generated": { "generation": "none" }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "estimate",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "virtual",
+              "expressionDigest": "gen-203",
+              "normalizationVersion": "norm-v1"
+            }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "estimate_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "virtual",
+              "expressionDigest": "gen-203",
+              "normalizationVersion": "norm-v1"
+            }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "minimum_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "constant", "canonicalId": "def-103" },
+            "generated": { "generation": "none" }
+          }
+        ]
+      },
+      "renames": [
+        {
+          "from": { "schema": "billing", "table": "rates", "column": "minimum" },
+          "to": { "schema": "billing", "table": "rates", "column": "minimum_cents" }
+        },
+        {
+          "from": { "schema": "billing", "table": "rates", "column": "estimate" },
+          "to": { "schema": "billing", "table": "rates", "column": "estimate_cents" }
+        }
+      ],
+      "sources": [{ "path": "migrations/016_names.sql", "line": 3 }],
+      "labels": {
+        "defaults": [],
+        "generated": [],
+        "sourceAttribution": [{ "path": "migrations/016_names.sql", "line": 3 }]
+      }
+    },
+    {
+      "id": "storage-transition",
+      "category": "clean",
+      "before": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "base_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "constant", "canonicalId": "def-101" },
+            "generated": { "generation": "none" }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "charge_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "stored",
+              "expressionDigest": "gen-201",
+              "normalizationVersion": "norm-v1"
+            }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "base_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "constant", "canonicalId": "def-101" },
+            "generated": { "generation": "none" }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "charge_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "virtual",
+              "expressionDigest": "gen-202",
+              "normalizationVersion": "norm-v1"
+            }
+          }
+        ]
+      },
+      "renames": [],
+      "sources": [{ "path": "migrations/017_storage.sql", "line": 7 }],
+      "labels": {
+        "defaults": [],
+        "generated": [],
+        "sourceAttribution": [{ "path": "migrations/017_storage.sql", "line": 7 }]
+      }
+    },
+    {
+      "id": "corrected-revision",
+      "category": "clean",
+      "before": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "base_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "constant", "canonicalId": "def-101" },
+            "generated": { "generation": "none" }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "charge_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "stored",
+              "expressionDigest": "gen-201",
+              "normalizationVersion": "norm-v1"
+            }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "columns": [
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "base_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "present", "kind": "constant", "canonicalId": "def-101" },
+            "generated": { "generation": "none" }
+          },
+          {
+            "schema": "billing",
+            "table": "rates",
+            "column": "charge_cents",
+            "nullable": false,
+            "typeId": "int32",
+            "default": { "defaultState": "absent" },
+            "generated": {
+              "generation": "stored",
+              "expressionDigest": "gen-201",
+              "normalizationVersion": "norm-v1"
+            }
+          }
+        ]
+      },
+      "renames": [],
+      "sources": [
+        { "path": "migrations/012_rates.sql", "line": 9 },
+        { "path": "migrations/011_rates.sql", "line": 6 }
+      ],
+      "labels": {
+        "defaults": [],
+        "generated": [],
+        "sourceAttribution": [
+          { "path": "migrations/011_rates.sql", "line": 6 },
+          { "path": "migrations/012_rates.sql", "line": 9 }
+        ]
+      }
+    }
+  ]
+}
