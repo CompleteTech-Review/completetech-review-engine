@@ -1,3 +1,4 @@
+import { isProxy } from 'node:util/types';
 import { evaluationDocumentDigest, type EvaluationReceipt } from '@ctr/db';
 import {
   comparePrecision,
@@ -75,6 +76,8 @@ export function evaluateManifestRegressionMatrix(
   const failed = (): ManifestRegressionMatrixResult => ({ status: 'failed', entries: [] });
   if (
     !input ||
+    typeof input !== 'object' ||
+    isProxy(input) ||
     !Array.isArray(input.changedKeys) ||
     !input.changedKeys.length ||
     input.changedKeys.length > 1000 ||
@@ -88,6 +91,18 @@ export function evaluateManifestRegressionMatrix(
     input.bindings.length > 1000
   )
     return failed();
+  const policyDescriptor = Object.getOwnPropertyDescriptor(input, 'policy');
+  if (!policyDescriptor || !('value' in policyDescriptor) || !policyDescriptor.enumerable)
+    return failed();
+  let policy: RegressionPolicy;
+  try {
+    const rawPolicy: unknown = policyDescriptor.value;
+    if (!rawPolicy || typeof rawPolicy !== 'object' || Array.isArray(rawPolicy)) return failed();
+    evaluationDocumentDigest(rawPolicy);
+    policy = Object.freeze(JSON.parse(JSON.stringify(rawPolicy)) as RegressionPolicy);
+  } catch {
+    return failed();
+  }
   try {
     input = JSON.parse(JSON.stringify(input)) as ManifestRegressionMatrixInput;
   } catch {
@@ -208,7 +223,7 @@ export function evaluateManifestRegressionMatrix(
           current.configuration.agentVersion !== binding.candidateAgentVersion
         )
           return { ...base, status: 'missing_evidence', comparison: null };
-        const comparison = comparePrecision(current, baseline, input.policy);
+        const comparison = comparePrecision(current, baseline, policy);
         return { ...base, status: comparison.status, comparison };
       } catch {
         return { ...base, status: 'missing_evidence', comparison: null };
