@@ -1,0 +1,619 @@
+{
+  "version": 1,
+  "scope": "Fictional base/head jscpd pair snapshots, changed-line ranges, and explicit unchanged line segment mappings replayed through attributeMovedClonePairs; no jscpd execution or source parsing.",
+  "cases": [
+    {
+      "id": "inserted-header-shifted-retained-clean",
+      "description": "A 6-line header inserted above an existing clone shifts one endpoint down while unchanged segments prove both endpoints match base.",
+      "classification": "clean",
+      "input": {
+        "base": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/billing.ts", "start": 10, "end": 20 },
+              "second": { "path": "src/invoicing.ts", "start": 30, "end": 40 }
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/billing.ts", "start": 16, "end": 26 },
+              "second": { "path": "src/invoicing.ts", "start": 30, "end": 40 }
+            }
+          ]
+        },
+        "changedFiles": [{ "path": "src/billing.ts", "lines": [{ "start": 1, "end": 6 }] }],
+        "unchangedSegments": [
+          {
+            "base": { "path": "src/billing.ts", "start": 1, "end": 50 },
+            "head": { "path": "src/billing.ts", "start": 7, "end": 56 }
+          },
+          {
+            "base": { "path": "src/invoicing.ts", "start": 1, "end": 60 },
+            "head": { "path": "src/invoicing.ts", "start": 1, "end": 60 }
+          }
+        ]
+      },
+      "defectLabels": [],
+      "expectedRetained": [
+        {
+          "code": "retained-duplicate-block",
+          "first": {
+            "base": { "path": "src/billing.ts", "start": 10, "end": 20 },
+            "head": { "path": "src/billing.ts", "start": 16, "end": 26 }
+          },
+          "second": {
+            "base": { "path": "src/invoicing.ts", "start": 30, "end": 40 },
+            "head": { "path": "src/invoicing.ts", "start": 30, "end": 40 }
+          }
+        }
+      ],
+      "expectedAmbiguous": []
+    },
+    {
+      "id": "deleted-interval-above-clone-retained-clean",
+      "description": "An 8-line deletion above a clone shifts the endpoint upward; unchanged segments around the deleted interval prove the duplicate is retained.",
+      "classification": "clean",
+      "input": {
+        "base": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/ledger.ts", "start": 25, "end": 35 },
+              "second": { "path": "src/reports.ts", "start": 10, "end": 20 }
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/ledger.ts", "start": 17, "end": 27 },
+              "second": { "path": "src/reports.ts", "start": 10, "end": 20 }
+            }
+          ]
+        },
+        "changedFiles": [],
+        "unchangedSegments": [
+          {
+            "base": { "path": "src/ledger.ts", "start": 1, "end": 4 },
+            "head": { "path": "src/ledger.ts", "start": 1, "end": 4 }
+          },
+          {
+            "base": { "path": "src/ledger.ts", "start": 13, "end": 50 },
+            "head": { "path": "src/ledger.ts", "start": 5, "end": 42 }
+          },
+          {
+            "base": { "path": "src/reports.ts", "start": 1, "end": 40 },
+            "head": { "path": "src/reports.ts", "start": 1, "end": 40 }
+          }
+        ]
+      },
+      "defectLabels": [],
+      "expectedRetained": [
+        {
+          "code": "retained-duplicate-block",
+          "first": {
+            "base": { "path": "src/ledger.ts", "start": 25, "end": 35 },
+            "head": { "path": "src/ledger.ts", "start": 17, "end": 27 }
+          },
+          "second": {
+            "base": { "path": "src/reports.ts", "start": 10, "end": 20 },
+            "head": { "path": "src/reports.ts", "start": 10, "end": 20 }
+          }
+        }
+      ],
+      "expectedAmbiguous": []
+    },
+    {
+      "id": "file-move-and-reversed-orientation-retained-clean",
+      "description": "Both files move and shift so canonical pair ordering flips; duplicate reversed head pairs collapse into one proven retained witness even when a rename-unaware diff marks the moved file as changed.",
+      "classification": "clean",
+      "input": {
+        "base": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/z-worker.ts", "start": 40, "end": 48 },
+              "second": { "path": "src/a-parser.ts", "start": 12, "end": 20 }
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/moved/parser.ts", "start": 16, "end": 24 },
+              "second": { "path": "src/00-worker.ts", "start": 35, "end": 43 }
+            },
+            {
+              "first": { "path": "src/00-worker.ts", "start": 35, "end": 43 },
+              "second": { "path": "src/moved/parser.ts", "start": 16, "end": 24 }
+            }
+          ]
+        },
+        "changedFiles": [{ "path": "src/moved/parser.ts", "lines": [{ "start": 1, "end": 54 }] }],
+        "unchangedSegments": [
+          {
+            "base": { "path": "src/a-parser.ts", "start": 1, "end": 50 },
+            "head": { "path": "src/moved/parser.ts", "start": 5, "end": 54 }
+          },
+          {
+            "base": { "path": "src/z-worker.ts", "start": 6, "end": 60 },
+            "head": { "path": "src/00-worker.ts", "start": 1, "end": 55 }
+          }
+        ]
+      },
+      "defectLabels": [],
+      "expectedRetained": [
+        {
+          "code": "retained-duplicate-block",
+          "first": {
+            "base": { "path": "src/z-worker.ts", "start": 40, "end": 48 },
+            "head": { "path": "src/00-worker.ts", "start": 35, "end": 43 }
+          },
+          "second": {
+            "base": { "path": "src/a-parser.ts", "start": 12, "end": 20 },
+            "head": { "path": "src/moved/parser.ts", "start": 16, "end": 24 }
+          }
+        }
+      ],
+      "expectedAmbiguous": []
+    },
+    {
+      "id": "contiguous-split-segments-retained-clean",
+      "description": "An endpoint crossing two adjacent unchanged segments with zero gap on base and head coalesces cleanly to prove a retained duplicate.",
+      "classification": "clean",
+      "input": {
+        "base": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/auth.ts", "start": 10, "end": 22 },
+              "second": { "path": "src/session.ts", "start": 20, "end": 32 }
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/auth.ts", "start": 15, "end": 27 },
+              "second": { "path": "src/session.ts", "start": 20, "end": 32 }
+            }
+          ]
+        },
+        "changedFiles": [{ "path": "src/auth.ts", "lines": [{ "start": 1, "end": 5 }] }],
+        "unchangedSegments": [
+          {
+            "base": { "path": "src/auth.ts", "start": 1, "end": 15 },
+            "head": { "path": "src/auth.ts", "start": 6, "end": 20 }
+          },
+          {
+            "base": { "path": "src/auth.ts", "start": 16, "end": 40 },
+            "head": { "path": "src/auth.ts", "start": 21, "end": 45 }
+          },
+          {
+            "base": { "path": "src/session.ts", "start": 1, "end": 50 },
+            "head": { "path": "src/session.ts", "start": 1, "end": 50 }
+          }
+        ]
+      },
+      "defectLabels": [],
+      "expectedRetained": [
+        {
+          "code": "retained-duplicate-block",
+          "first": {
+            "base": { "path": "src/auth.ts", "start": 10, "end": 22 },
+            "head": { "path": "src/auth.ts", "start": 15, "end": 27 }
+          },
+          "second": {
+            "base": { "path": "src/session.ts", "start": 20, "end": 32 },
+            "head": { "path": "src/session.ts", "start": 20, "end": 32 }
+          }
+        }
+      ],
+      "expectedAmbiguous": []
+    },
+    {
+      "id": "two-matching-copies-shifted-and-third-introduced-defect",
+      "description": "Two existing same-file copies shift by different offsets while a third copy is newly added on changed lines, yielding one retained pair and two new changed-line pairs.",
+      "classification": "defect",
+      "input": {
+        "base": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/format.ts", "start": 10, "end": 16 },
+              "second": { "path": "src/format.ts", "start": 40, "end": 46 }
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/format.ts", "start": 13, "end": 19 },
+              "second": { "path": "src/format.ts", "start": 50, "end": 56 }
+            },
+            {
+              "first": { "path": "src/format.ts", "start": 13, "end": 19 },
+              "second": { "path": "src/format.ts", "start": 75, "end": 81 }
+            },
+            {
+              "first": { "path": "src/format.ts", "start": 50, "end": 56 },
+              "second": { "path": "src/format.ts", "start": 75, "end": 81 }
+            }
+          ]
+        },
+        "changedFiles": [
+          {
+            "path": "src/format.ts",
+            "lines": [
+              { "start": 1, "end": 3 },
+              { "start": 25, "end": 31 },
+              { "start": 75, "end": 81 }
+            ]
+          }
+        ],
+        "unchangedSegments": [
+          {
+            "base": { "path": "src/format.ts", "start": 1, "end": 21 },
+            "head": { "path": "src/format.ts", "start": 4, "end": 24 }
+          },
+          {
+            "base": { "path": "src/format.ts", "start": 22, "end": 60 },
+            "head": { "path": "src/format.ts", "start": 32, "end": 70 }
+          }
+        ]
+      },
+      "defectLabels": [
+        {
+          "code": "new-duplicate-block",
+          "first": {
+            "path": "src/format.ts",
+            "start": 13,
+            "end": 19,
+            "overlapsChangedLines": false
+          },
+          "second": {
+            "path": "src/format.ts",
+            "start": 75,
+            "end": 81,
+            "overlapsChangedLines": true
+          }
+        },
+        {
+          "code": "new-duplicate-block",
+          "first": {
+            "path": "src/format.ts",
+            "start": 50,
+            "end": 56,
+            "overlapsChangedLines": false
+          },
+          "second": {
+            "path": "src/format.ts",
+            "start": 75,
+            "end": 81,
+            "overlapsChangedLines": true
+          }
+        }
+      ],
+      "expectedRetained": [
+        {
+          "code": "retained-duplicate-block",
+          "first": {
+            "base": { "path": "src/format.ts", "start": 10, "end": 16 },
+            "head": { "path": "src/format.ts", "start": 13, "end": 19 }
+          },
+          "second": {
+            "base": { "path": "src/format.ts", "start": 40, "end": 46 },
+            "head": { "path": "src/format.ts", "start": 50, "end": 56 }
+          }
+        }
+      ],
+      "expectedAmbiguous": []
+    },
+    {
+      "id": "changed-content-inside-one-endpoint-defect",
+      "description": "Line 15 inside an 11-line endpoint changes while coordinates and length stay equal; it must be attributed as a new changed-line pair rather than retained.",
+      "classification": "defect",
+      "input": {
+        "base": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/calc.ts", "start": 10, "end": 20 },
+              "second": { "path": "src/mirror.ts", "start": 30, "end": 40 }
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/calc.ts", "start": 10, "end": 20 },
+              "second": { "path": "src/mirror.ts", "start": 30, "end": 40 }
+            }
+          ]
+        },
+        "changedFiles": [{ "path": "src/calc.ts", "lines": [{ "start": 15, "end": 15 }] }],
+        "unchangedSegments": [
+          {
+            "base": { "path": "src/calc.ts", "start": 1, "end": 14 },
+            "head": { "path": "src/calc.ts", "start": 1, "end": 14 }
+          },
+          {
+            "base": { "path": "src/calc.ts", "start": 16, "end": 40 },
+            "head": { "path": "src/calc.ts", "start": 16, "end": 40 }
+          },
+          {
+            "base": { "path": "src/mirror.ts", "start": 1, "end": 50 },
+            "head": { "path": "src/mirror.ts", "start": 1, "end": 50 }
+          }
+        ]
+      },
+      "defectLabels": [
+        {
+          "code": "new-duplicate-block",
+          "first": {
+            "path": "src/calc.ts",
+            "start": 10,
+            "end": 20,
+            "overlapsChangedLines": true
+          },
+          "second": {
+            "path": "src/mirror.ts",
+            "start": 30,
+            "end": 40,
+            "overlapsChangedLines": false
+          }
+        }
+      ],
+      "expectedRetained": [],
+      "expectedAmbiguous": []
+    },
+    {
+      "id": "new-copy-in-changed-file-with-shifted-peer-defect",
+      "description": "A new block added in a changed file matches an unchanged block shifted by an inserted header in another file.",
+      "classification": "defect",
+      "input": {
+        "base": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": []
+        },
+        "head": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/new-feature.ts", "start": 12, "end": 22 },
+              "second": { "path": "src/existing.ts", "start": 24, "end": 34 }
+            }
+          ]
+        },
+        "changedFiles": [
+          { "path": "src/existing.ts", "lines": [{ "start": 1, "end": 4 }] },
+          { "path": "src/new-feature.ts", "lines": [{ "start": 12, "end": 22 }] }
+        ],
+        "unchangedSegments": [
+          {
+            "base": { "path": "src/existing.ts", "start": 1, "end": 50 },
+            "head": { "path": "src/existing.ts", "start": 5, "end": 54 }
+          }
+        ]
+      },
+      "defectLabels": [
+        {
+          "code": "new-duplicate-block",
+          "first": {
+            "path": "src/existing.ts",
+            "start": 24,
+            "end": 34,
+            "overlapsChangedLines": false
+          },
+          "second": {
+            "path": "src/new-feature.ts",
+            "start": 12,
+            "end": 22,
+            "overlapsChangedLines": true
+          }
+        }
+      ],
+      "expectedRetained": [],
+      "expectedAmbiguous": []
+    },
+    {
+      "id": "partial-mapping-and-deleted-interior-ambiguous-unknown",
+      "description": "One pair has only a partial endpoint mapping despite equal block lengths; another spans a deleted interior interval with no head changed lines. Both stay ambiguous unknowns.",
+      "classification": "unknown",
+      "unknownReason": "ambiguous_partial_and_non_contiguous_mappings",
+      "input": {
+        "base": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/alpha.ts", "start": 10, "end": 20 },
+              "second": { "path": "src/beta.ts", "start": 30, "end": 40 }
+            },
+            {
+              "first": { "path": "src/gamma.ts", "start": 10, "end": 22 },
+              "second": { "path": "src/delta.ts", "start": 30, "end": 40 }
+            }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/alpha.ts", "start": 15, "end": 25 },
+              "second": { "path": "src/beta.ts", "start": 30, "end": 40 }
+            },
+            {
+              "first": { "path": "src/gamma.ts", "start": 10, "end": 20 },
+              "second": { "path": "src/delta.ts", "start": 30, "end": 40 }
+            }
+          ]
+        },
+        "changedFiles": [],
+        "unchangedSegments": [
+          {
+            "base": { "path": "src/alpha.ts", "start": 10, "end": 15 },
+            "head": { "path": "src/alpha.ts", "start": 15, "end": 20 }
+          },
+          {
+            "base": { "path": "src/beta.ts", "start": 1, "end": 50 },
+            "head": { "path": "src/beta.ts", "start": 1, "end": 50 }
+          },
+          {
+            "base": { "path": "src/gamma.ts", "start": 1, "end": 14 },
+            "head": { "path": "src/gamma.ts", "start": 1, "end": 14 }
+          },
+          {
+            "base": { "path": "src/gamma.ts", "start": 17, "end": 40 },
+            "head": { "path": "src/gamma.ts", "start": 15, "end": 38 }
+          },
+          {
+            "base": { "path": "src/delta.ts", "start": 1, "end": 50 },
+            "head": { "path": "src/delta.ts", "start": 1, "end": 50 }
+          }
+        ]
+      },
+      "defectLabels": [],
+      "expectedRetained": [],
+      "expectedAmbiguous": [
+        {
+          "code": "ambiguous-duplicate-block",
+          "reason": "partial_endpoint_mapping",
+          "first": {
+            "path": "src/alpha.ts",
+            "start": 15,
+            "end": 25,
+            "mappingStatus": "partial",
+            "mappedBase": null
+          },
+          "second": {
+            "path": "src/beta.ts",
+            "start": 30,
+            "end": 40,
+            "mappingStatus": "exact",
+            "mappedBase": { "path": "src/beta.ts", "start": 30, "end": 40 }
+          }
+        },
+        {
+          "code": "ambiguous-duplicate-block",
+          "reason": "non_contiguous_segment_mapping",
+          "first": {
+            "path": "src/delta.ts",
+            "start": 30,
+            "end": 40,
+            "mappingStatus": "exact",
+            "mappedBase": { "path": "src/delta.ts", "start": 30, "end": 40 }
+          },
+          "second": {
+            "path": "src/gamma.ts",
+            "start": 10,
+            "end": 20,
+            "mappingStatus": "split_non_contiguous",
+            "mappedBase": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "incomplete-head-scan-unknown",
+      "description": "An incomplete head scan returns an incomplete static_tool result and is excluded from precision and recall.",
+      "classification": "unknown",
+      "unknownReason": "incomplete_scan",
+      "input": {
+        "base": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": []
+        },
+        "head": {
+          "complete": false,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": [
+            {
+              "first": { "path": "src/a.ts", "start": 10, "end": 20 },
+              "second": { "path": "src/b.ts", "start": 10, "end": 20 }
+            }
+          ]
+        },
+        "changedFiles": [{ "path": "src/a.ts", "lines": [{ "start": 10, "end": 20 }] }],
+        "unchangedSegments": []
+      },
+      "defectLabels": [],
+      "expectedRetained": [],
+      "expectedAmbiguous": []
+    },
+    {
+      "id": "invalid-overlapping-segments-rejected-control",
+      "description": "Overlapping head unchanged line segments are rejected before attribution.",
+      "classification": "rejected",
+      "rejected": "invalid_input",
+      "input": {
+        "base": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": []
+        },
+        "head": {
+          "complete": true,
+          "provenance": { "toolName": "jscpd", "toolVersion": "4.0.5", "tier": 0 },
+          "origin": "executed",
+          "pairs": []
+        },
+        "changedFiles": [],
+        "unchangedSegments": [
+          {
+            "base": { "path": "src/a.ts", "start": 1, "end": 11 },
+            "head": { "path": "src/a.ts", "start": 5, "end": 15 }
+          },
+          {
+            "base": { "path": "src/a.ts", "start": 20, "end": 28 },
+            "head": { "path": "src/a.ts", "start": 12, "end": 20 }
+          }
+        ]
+      }
+    }
+  ]
+}
