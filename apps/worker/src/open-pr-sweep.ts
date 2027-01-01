@@ -68,9 +68,11 @@ function snapshotPageRows<TRaw, TRow>(
   own: (row: TRaw) => TRow,
 ): (TRow | { error: true })[] {
   if (!Array.isArray(rawRows)) throw new Error('Invalid page container');
+  const length = rawRows.length;
   const rows: (TRow | { error: true })[] = [];
-  for (let index = 0; index < rawRows.length; index++) {
+  for (let index = 0; index < length; index++) {
     try {
+      if (!Object.hasOwn(rawRows, index)) throw new Error('Missing page row');
       rows.push(own(rawRows[index] as TRaw));
     } catch {
       rows.push({ error: true });
