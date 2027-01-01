@@ -147,20 +147,30 @@ async function runProbe(
         { signal: operation.signal, ...tracking },
       ),
     );
+    // Read adapter-owned fields exactly once, while still in the invocation
+    // continuation. Adapters may reuse/mutate response objects on later calls.
+    const {
+      provider: responseProvider,
+      model: responseModel,
+      finishReason,
+      text,
+      output,
+      usage: responseUsage,
+    } = response;
     if (
-      response.provider !== provider ||
-      response.model !== model ||
-      response.finishReason !== 'stop' ||
-      typeof response.text !== 'string' ||
-      Buffer.byteLength(response.text) > MAX_STREAM_BYTES
+      responseProvider !== provider ||
+      responseModel !== model ||
+      finishReason !== 'stop' ||
+      typeof text !== 'string' ||
+      Buffer.byteLength(text) > MAX_STREAM_BYTES
     )
       throw invalid();
-    const parsed = await operation.wait(() =>
-      parseStructuredOutput(provider, SCHEMA, response.text),
-    );
-    if (!SCHEMA.safeParse(response.output).success || response.output?.verdict !== parsed.verdict)
-      throw invalid();
-    const invokedUsage = usage(response.usage);
+    const validatedOutput = SCHEMA.safeParse(output);
+    if (!validatedOutput.success) throw invalid();
+    const structuredVerdict = validatedOutput.data.verdict;
+    const invokedUsage = usage(responseUsage);
+    const parsed = await operation.wait(() => parseStructuredOutput(provider, SCHEMA, text));
+    if (structuredVerdict !== parsed.verdict) throw invalid();
     const events = adapter.stream(plain, { signal: operation.signal, ...tracking });
     const stream = events[Symbol.asyncIterator]();
     let completed = false;
