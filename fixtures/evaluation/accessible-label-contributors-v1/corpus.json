@@ -1,0 +1,361 @@
+{
+  "version": 1,
+  "corpusId": "accessible-label-contributors-v1",
+  "scope": "Synthetic offline caller-normalized snapshots for distinct ARIA referenced-text and progressbar accessible-name loss checks.",
+  "cases": [
+    {
+      "id": "multi-target-one-survives",
+      "owner": {
+        "document": "page",
+        "treeScope": "root",
+        "path": "src/form.tsx",
+        "line": 10,
+        "reference": "first second"
+      },
+      "targets": [
+        {
+          "id": "first",
+          "scope": "root",
+          "path": "src/form.tsx",
+          "line": 2,
+          "before": "nonempty",
+          "after": "empty"
+        },
+        {
+          "id": "second",
+          "scope": "root",
+          "path": "src/form.tsx",
+          "line": 3,
+          "before": "nonempty",
+          "after": "nonempty"
+        }
+      ],
+      "progressbars": [
+        {
+          "id": "pb-survivor",
+          "before": "resolved",
+          "after": "resolved",
+          "beforeLine": 20,
+          "afterLine": 20,
+          "afterNameTargets": [
+            {
+              "source": "aria-labelledby",
+              "status": "present",
+              "targetId": "second"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "textLoss": [],
+        "uncertainties": [],
+        "nameLoss": []
+      }
+    },
+    {
+      "id": "multi-target-all-lost",
+      "owner": {
+        "document": "page",
+        "treeScope": "root",
+        "path": "src/form.tsx",
+        "line": 10,
+        "reference": "first second"
+      },
+      "targets": [
+        {
+          "id": "first",
+          "scope": "root",
+          "path": "src/form.tsx",
+          "line": 2,
+          "before": "nonempty",
+          "after": "empty"
+        },
+        {
+          "id": "second",
+          "scope": "root",
+          "path": "src/form.tsx",
+          "line": 3,
+          "before": "nonempty",
+          "after": "empty"
+        }
+      ],
+      "progressbars": [
+        {
+          "id": "pb-lost",
+          "before": "resolved",
+          "after": "missing",
+          "beforeLine": 20,
+          "afterLine": 24,
+          "afterNameTargets": [
+            {
+              "source": "aria-labelledby",
+              "status": "missing",
+              "targetId": "first"
+            },
+            {
+              "source": "aria-labelledby",
+              "status": "missing",
+              "targetId": "second"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "textLoss": [
+          {
+            "owner": {
+              "document": "page",
+              "treeScope": "root",
+              "location": {
+                "path": "src/form.tsx",
+                "line": 10
+              }
+            },
+            "referenceIds": ["first", "second"],
+            "beforeTargets": [
+              {
+                "path": "src/form.tsx",
+                "line": 2
+              },
+              {
+                "path": "src/form.tsx",
+                "line": 3
+              }
+            ],
+            "afterTargets": [
+              {
+                "path": "src/form.tsx",
+                "line": 2
+              },
+              {
+                "path": "src/form.tsx",
+                "line": 3
+              }
+            ]
+          }
+        ],
+        "uncertainties": [],
+        "nameLoss": [
+          {
+            "documentId": "page",
+            "elementId": "pb-lost",
+            "baselineLocation": {
+              "path": "src/progress.tsx",
+              "line": 20
+            },
+            "currentLocation": {
+              "path": "src/progress.tsx",
+              "line": 24
+            },
+            "lossReason": "missing_target",
+            "missingTargetIds": ["first", "second"],
+            "labelCount": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "duplicate-id-in-distinct-tree-scopes",
+      "owner": {
+        "document": "page",
+        "treeScope": "root",
+        "path": "src/panel.tsx",
+        "line": 8,
+        "reference": "label"
+      },
+      "targets": [
+        {
+          "id": "label",
+          "scope": "root",
+          "path": "src/panel.tsx",
+          "line": 2,
+          "before": "nonempty",
+          "after": "empty"
+        },
+        {
+          "id": "label",
+          "scope": "shadow-card",
+          "path": "src/card.tsx",
+          "line": 4,
+          "before": "nonempty",
+          "after": "empty"
+        }
+      ],
+      "progressbars": [],
+      "expected": {
+        "textLoss": [
+          {
+            "owner": {
+              "document": "page",
+              "treeScope": "root",
+              "location": {
+                "path": "src/panel.tsx",
+                "line": 8
+              }
+            },
+            "referenceIds": ["label"],
+            "beforeTargets": [
+              {
+                "path": "src/panel.tsx",
+                "line": 2
+              }
+            ],
+            "afterTargets": [
+              {
+                "path": "src/panel.tsx",
+                "line": 2
+              }
+            ]
+          }
+        ],
+        "uncertainties": [],
+        "nameLoss": []
+      }
+    },
+    {
+      "id": "referenced-text-lost-other-name-source-survives",
+      "owner": {
+        "document": "page",
+        "treeScope": "root",
+        "path": "src/status.tsx",
+        "line": 12,
+        "reference": "status-label"
+      },
+      "targets": [
+        {
+          "id": "status-label",
+          "scope": "root",
+          "path": "src/status.tsx",
+          "line": 3,
+          "before": "nonempty",
+          "after": "empty"
+        }
+      ],
+      "progressbars": [
+        {
+          "id": "pb-aria-label-survives",
+          "before": "resolved",
+          "after": "resolved",
+          "beforeLine": 30,
+          "afterLine": 31,
+          "afterNameTargets": [
+            {
+              "source": "aria-labelledby",
+              "status": "missing",
+              "targetId": "status-label"
+            },
+            {
+              "source": "aria-label",
+              "status": "present"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "textLoss": [
+          {
+            "owner": {
+              "document": "page",
+              "treeScope": "root",
+              "location": {
+                "path": "src/status.tsx",
+                "line": 12
+              }
+            },
+            "referenceIds": ["status-label"],
+            "beforeTargets": [
+              {
+                "path": "src/status.tsx",
+                "line": 3
+              }
+            ],
+            "afterTargets": [
+              {
+                "path": "src/status.tsx",
+                "line": 3
+              }
+            ]
+          }
+        ],
+        "uncertainties": [],
+        "nameLoss": []
+      }
+    },
+    {
+      "id": "unknown-text-and-missing-observation",
+      "owner": {
+        "document": "page",
+        "treeScope": "root",
+        "path": "src/summary.tsx",
+        "line": 9,
+        "reference": "known unknown"
+      },
+      "targets": [
+        {
+          "id": "known",
+          "scope": "root",
+          "path": "src/summary.tsx",
+          "line": 2,
+          "before": "nonempty",
+          "after": "empty",
+          "observeAfter": false
+        },
+        {
+          "id": "unknown",
+          "scope": "root",
+          "path": "src/summary.tsx",
+          "line": 3,
+          "before": "nonempty",
+          "after": "unknown"
+        }
+      ],
+      "progressbars": [
+        {
+          "id": "pb-indeterminate-name",
+          "before": "resolved",
+          "after": "indeterminate",
+          "beforeLine": 40,
+          "afterLine": 41,
+          "indeterminate": true,
+          "afterNameTargets": [
+            {
+              "source": "aria-labelledby",
+              "status": "unresolved",
+              "targetId": "dynamic-label"
+            }
+          ]
+        },
+        {
+          "id": "pb-missing-name-observation",
+          "before": "resolved",
+          "after": "missing",
+          "beforeLine": 50,
+          "afterLine": 51,
+          "afterNamingEvidenceSupplied": false,
+          "afterNameTargets": [
+            {
+              "source": "aria-labelledby",
+              "status": "missing",
+              "targetId": "gone"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "textLoss": [],
+        "uncertainties": [
+          {
+            "reason": "text_unavailable",
+            "document": "page",
+            "treeScope": "root",
+            "location": {
+              "path": "src/summary.tsx",
+              "line": 9
+            }
+          }
+        ],
+        "nameLoss": []
+      }
+    }
+  ]
+}
