@@ -1,0 +1,913 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "basic-new-restrictive",
+      "description": "New restrictive external reference targets a cascade descendant.",
+      "roots": [
+        {
+          "schema": "app",
+          "table": "root"
+        }
+      ],
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "root_child",
+            "source": {
+              "schema": "app",
+              "table": "child"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 1
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "root_child",
+            "source": {
+              "schema": "app",
+              "table": "child"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 1
+              }
+            ]
+          },
+          {
+            "name": "external_child",
+            "source": {
+              "schema": "app",
+              "table": "external"
+            },
+            "target": {
+              "schema": "app",
+              "table": "child"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "RESTRICT",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 2
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "outcome": "determinate",
+        "witnesses": [
+          [
+            "basic-new-restrictive",
+            ["app", "root"],
+            [
+              [
+                ["app", "child"],
+                ["app", "root"],
+                "root_child",
+                [
+                  {
+                    "path": "migrations/001.sql",
+                    "line": 1
+                  }
+                ]
+              ]
+            ],
+            [
+              ["app", "external"],
+              ["app", "child"],
+              "external_child",
+              "RESTRICT",
+              [
+                {
+                  "path": "migrations/001.sql",
+                  "line": 2
+                }
+              ]
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "diamond-cycle-closure",
+      "description": "Diamond and cycle closure select a shortest deterministic chain and detect an outside reference.",
+      "roots": [
+        {
+          "schema": "app",
+          "table": "root"
+        }
+      ],
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "root_a",
+            "source": {
+              "schema": "app",
+              "table": "a"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 3
+              }
+            ]
+          },
+          {
+            "name": "root_b",
+            "source": {
+              "schema": "app",
+              "table": "b"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 4
+              }
+            ]
+          },
+          {
+            "name": "a_leaf",
+            "source": {
+              "schema": "app",
+              "table": "leaf"
+            },
+            "target": {
+              "schema": "app",
+              "table": "a"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 5
+              }
+            ]
+          },
+          {
+            "name": "b_leaf",
+            "source": {
+              "schema": "app",
+              "table": "leaf"
+            },
+            "target": {
+              "schema": "app",
+              "table": "b"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 6
+              }
+            ]
+          },
+          {
+            "name": "leaf_root",
+            "source": {
+              "schema": "app",
+              "table": "root"
+            },
+            "target": {
+              "schema": "app",
+              "table": "leaf"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 7
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "root_a",
+            "source": {
+              "schema": "app",
+              "table": "a"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 3
+              }
+            ]
+          },
+          {
+            "name": "root_b",
+            "source": {
+              "schema": "app",
+              "table": "b"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 4
+              }
+            ]
+          },
+          {
+            "name": "a_leaf",
+            "source": {
+              "schema": "app",
+              "table": "leaf"
+            },
+            "target": {
+              "schema": "app",
+              "table": "a"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 5
+              }
+            ]
+          },
+          {
+            "name": "b_leaf",
+            "source": {
+              "schema": "app",
+              "table": "leaf"
+            },
+            "target": {
+              "schema": "app",
+              "table": "b"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 6
+              }
+            ]
+          },
+          {
+            "name": "leaf_root",
+            "source": {
+              "schema": "app",
+              "table": "root"
+            },
+            "target": {
+              "schema": "app",
+              "table": "leaf"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 7
+              }
+            ]
+          },
+          {
+            "name": "outside_leaf",
+            "source": {
+              "schema": "app",
+              "table": "outside"
+            },
+            "target": {
+              "schema": "app",
+              "table": "leaf"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "NO ACTION",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 8
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "outcome": "determinate",
+        "witnesses": [
+          [
+            "diamond-cycle-closure",
+            ["app", "root"],
+            [
+              [
+                ["app", "a"],
+                ["app", "root"],
+                "root_a",
+                [
+                  {
+                    "path": "migrations/001.sql",
+                    "line": 3
+                  }
+                ]
+              ],
+              [
+                ["app", "leaf"],
+                ["app", "a"],
+                "a_leaf",
+                [
+                  {
+                    "path": "migrations/001.sql",
+                    "line": 5
+                  }
+                ]
+              ]
+            ],
+            [
+              ["app", "outside"],
+              ["app", "leaf"],
+              "outside_leaf",
+              "NO ACTION",
+              [
+                {
+                  "path": "migrations/001.sql",
+                  "line": 8
+                }
+              ]
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "self-reference-and-inside-closure",
+      "description": "Self references and restrictive references sourced inside the closure do not warn; outside source does.",
+      "roots": [
+        {
+          "schema": "app",
+          "table": "root"
+        }
+      ],
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "root_self",
+            "source": {
+              "schema": "app",
+              "table": "root"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 9
+              }
+            ]
+          },
+          {
+            "name": "root_child",
+            "source": {
+              "schema": "app",
+              "table": "child"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 10
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "root_self",
+            "source": {
+              "schema": "app",
+              "table": "root"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 9
+              }
+            ]
+          },
+          {
+            "name": "root_child",
+            "source": {
+              "schema": "app",
+              "table": "child"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 10
+              }
+            ]
+          },
+          {
+            "name": "child_self",
+            "source": {
+              "schema": "app",
+              "table": "child"
+            },
+            "target": {
+              "schema": "app",
+              "table": "child"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "RESTRICT",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 11
+              }
+            ]
+          },
+          {
+            "name": "outside_child",
+            "source": {
+              "schema": "app",
+              "table": "outside"
+            },
+            "target": {
+              "schema": "app",
+              "table": "child"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "RESTRICT",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 12
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "outcome": "determinate",
+        "witnesses": [
+          [
+            "self-reference-and-inside-closure",
+            ["app", "root"],
+            [
+              [
+                ["app", "child"],
+                ["app", "root"],
+                "root_child",
+                [
+                  {
+                    "path": "migrations/001.sql",
+                    "line": 10
+                  }
+                ]
+              ]
+            ],
+            [
+              ["app", "outside"],
+              ["app", "child"],
+              "outside_child",
+              "RESTRICT",
+              [
+                {
+                  "path": "migrations/001.sql",
+                  "line": 12
+                }
+              ]
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "renamed-constraint-clean",
+      "description": "Renamed normalized relationship is not newly restrictive.",
+      "roots": [
+        {
+          "schema": "app",
+          "table": "root"
+        }
+      ],
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "root_child",
+            "source": {
+              "schema": "app",
+              "table": "child"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 1
+              }
+            ]
+          },
+          {
+            "name": "old_ref",
+            "source": {
+              "schema": "app",
+              "table": "external"
+            },
+            "target": {
+              "schema": "app",
+              "table": "child"
+            },
+            "sourceColumns": ["tenant_id", "parent_id"],
+            "targetColumns": ["tenant_id", "id"],
+            "onDelete": "RESTRICT",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 13
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "root_child",
+            "source": {
+              "schema": "app",
+              "table": "child"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 1
+              }
+            ]
+          },
+          {
+            "name": "new_ref",
+            "source": {
+              "schema": "app",
+              "table": "external"
+            },
+            "target": {
+              "schema": "app",
+              "table": "child"
+            },
+            "sourceColumns": ["parent_id", "tenant_id"],
+            "targetColumns": ["id", "tenant_id"],
+            "onDelete": "RESTRICT",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 14
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "outcome": "determinate",
+        "witnesses": []
+      }
+    },
+    {
+      "id": "unrelated-root-clean",
+      "description": "A restrictive reference on a different root does not enter this root closure.",
+      "roots": [
+        {
+          "schema": "app",
+          "table": "root"
+        }
+      ],
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "root_child",
+            "source": {
+              "schema": "app",
+              "table": "child"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 1
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "root_child",
+            "source": {
+              "schema": "app",
+              "table": "child"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 1
+              }
+            ]
+          },
+          {
+            "name": "other_cascade",
+            "source": {
+              "schema": "app",
+              "table": "other_child"
+            },
+            "target": {
+              "schema": "app",
+              "table": "other_root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 15
+              }
+            ]
+          },
+          {
+            "name": "external_other",
+            "source": {
+              "schema": "app",
+              "table": "external"
+            },
+            "target": {
+              "schema": "app",
+              "table": "other_child"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "RESTRICT",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 16
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "outcome": "determinate",
+        "witnesses": []
+      }
+    },
+    {
+      "id": "incomplete-inventory-unknown",
+      "description": "Incomplete inventory cannot establish whether a reference is new.",
+      "roots": [
+        {
+          "schema": "app",
+          "table": "root"
+        }
+      ],
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "root_child",
+            "source": {
+              "schema": "app",
+              "table": "child"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 1
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "foreignKeys": []
+      },
+      "expected": {
+        "outcome": "unknown",
+        "reason": "incomplete or invalid inventory"
+      }
+    },
+    {
+      "id": "unknown-action-unknown",
+      "description": "An unknown delete action is not interpreted.",
+      "roots": [
+        {
+          "schema": "app",
+          "table": "root"
+        }
+      ],
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "root_child",
+            "source": {
+              "schema": "app",
+              "table": "child"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 1
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "name": "root_child",
+            "source": {
+              "schema": "app",
+              "table": "child"
+            },
+            "target": {
+              "schema": "app",
+              "table": "root"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "CASCADE",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 1
+              }
+            ]
+          },
+          {
+            "name": "unknown_ref",
+            "source": {
+              "schema": "app",
+              "table": "outside"
+            },
+            "target": {
+              "schema": "app",
+              "table": "child"
+            },
+            "sourceColumns": ["parent_id"],
+            "targetColumns": ["id"],
+            "onDelete": "MYSTERY",
+            "sources": [
+              {
+                "path": "migrations/001.sql",
+                "line": 17
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "outcome": "unknown",
+        "reason": "unsupported or unknown delete action"
+      }
+    }
+  ]
+}
