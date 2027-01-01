@@ -1,0 +1,397 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "boolean-default-changes",
+      "status": "compared",
+      "before": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "catalog.v1.Flags",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 1,
+                "name": "enabled",
+                "type": "bool",
+                "optional": true,
+                "defaultValue": true
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "catalog.v1.Flags",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 1,
+                "name": "enabled",
+                "type": "bool",
+                "optional": true,
+                "defaultValue": false
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "default-changed",
+          "fullName": "catalog.v1.Flags",
+          "fieldNumber": 1,
+          "fieldName": "enabled",
+          "fieldType": "bool",
+          "declarationChange": "changed",
+          "effectiveValueChange": true,
+          "beforeValue": true,
+          "afterValue": false,
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "integer-default-changes-with-shared-number",
+      "status": "compared",
+      "before": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "catalog.v1.RetryPolicy",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 1,
+                "name": "attempts",
+                "type": "int32",
+                "optional": true,
+                "defaultValue": "2"
+              }
+            ]
+          },
+          {
+            "fullName": "catalog.v1.CachePolicy",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 1,
+                "name": "ttl_seconds",
+                "type": "int32",
+                "optional": true,
+                "defaultValue": "30"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "catalog.v1.RetryPolicy",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 1,
+                "name": "attempts",
+                "type": "int32",
+                "optional": true,
+                "defaultValue": "4"
+              }
+            ]
+          },
+          {
+            "fullName": "catalog.v1.CachePolicy",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 1,
+                "name": "ttl_seconds",
+                "type": "int32",
+                "optional": true,
+                "defaultValue": "30"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "default-changed",
+          "fullName": "catalog.v1.RetryPolicy",
+          "fieldNumber": 1,
+          "fieldName": "attempts",
+          "fieldType": "int32",
+          "declarationChange": "changed",
+          "effectiveValueChange": true,
+          "beforeValue": "2",
+          "afterValue": "4",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "string-default-changes",
+      "status": "compared",
+      "before": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "catalog.v1.Display",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 3,
+                "name": "label",
+                "type": "string",
+                "optional": true,
+                "defaultValue": "untitled"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "catalog.v1.Display",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 3,
+                "name": "label",
+                "type": "string",
+                "optional": true,
+                "defaultValue": "new item"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "default-changed",
+          "fullName": "catalog.v1.Display",
+          "fieldNumber": 3,
+          "fieldName": "label",
+          "fieldType": "string",
+          "declarationChange": "changed",
+          "effectiveValueChange": true,
+          "beforeValue": "untitled",
+          "afterValue": "new item",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "explicit-nonzero-default-removed",
+      "status": "compared",
+      "before": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "catalog.v1.Limits",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 5,
+                "name": "page_size",
+                "type": "uint32",
+                "optional": true,
+                "defaultValue": "25"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "catalog.v1.Limits",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 5,
+                "name": "page_size",
+                "type": "uint32",
+                "optional": true
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "default-removed",
+          "fullName": "catalog.v1.Limits",
+          "fieldNumber": 5,
+          "fieldName": "page_size",
+          "fieldType": "uint32",
+          "declarationChange": "removed",
+          "effectiveValueChange": true,
+          "beforeValue": "25",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "explicit-effective-zero-added",
+      "status": "compared",
+      "before": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "catalog.v1.Cursor",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 2,
+                "name": "offset",
+                "type": "int64",
+                "optional": true
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "catalog.v1.Cursor",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 2,
+                "name": "offset",
+                "type": "int64",
+                "optional": true,
+                "defaultValue": "0"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "default-added",
+          "fullName": "catalog.v1.Cursor",
+          "fieldNumber": 2,
+          "fieldName": "offset",
+          "fieldType": "int64",
+          "declarationChange": "added",
+          "effectiveValueChange": false,
+          "afterValue": "0",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "restored-revision-has-no-default-change",
+      "status": "compared",
+      "before": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "catalog.v1.Render",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 4,
+                "name": "mode",
+                "type": "string",
+                "optional": true,
+                "defaultValue": "compact"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "catalog.v1.Render",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 4,
+                "name": "mode",
+                "type": "string",
+                "optional": true,
+                "defaultValue": "compact"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "incomplete-inventory-keeps-available-label-inconclusive",
+      "status": "inconclusive",
+      "before": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "catalog.v1.Flags",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 1,
+                "name": "enabled",
+                "type": "bool",
+                "optional": true,
+                "defaultValue": true
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "status": "incomplete",
+        "messages": [
+          {
+            "fullName": "catalog.v1.Flags",
+            "syntax": "proto2",
+            "fields": [
+              {
+                "number": 1,
+                "name": "enabled",
+                "type": "bool",
+                "optional": true,
+                "defaultValue": false
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "default-changed",
+          "fullName": "catalog.v1.Flags",
+          "fieldNumber": 1,
+          "fieldName": "enabled",
+          "fieldType": "bool",
+          "declarationChange": "changed",
+          "effectiveValueChange": true,
+          "beforeValue": true,
+          "afterValue": false,
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "inventory-incomplete",
+          "side": "after",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    }
+  ]
+}
