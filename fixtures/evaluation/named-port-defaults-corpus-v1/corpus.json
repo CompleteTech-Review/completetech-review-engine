@@ -1,0 +1,363 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-mixed-default-and-number-changes",
+      "description": "One workload combines UDP ports becoming implicit TCP, explicit TCP becoming implicit TCP, a number-only edit, sibling containers reusing a port name, and a duplicate ambiguous port; templates are reordered between renders.",
+      "beforeRevision": "named-port-seed-base-v1",
+      "afterRevision": "named-port-seed-head-v1",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/api.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "workload": {
+                  "kind": "Deployment",
+                  "name": "api",
+                  "namespace": "blue",
+                  "containers": [
+                    {
+                      "name": "server",
+                      "ports": [
+                        {
+                          "name": "web",
+                          "containerPort": 8080,
+                          "protocol": "UDP"
+                        },
+                        {
+                          "name": "admin",
+                          "containerPort": 9000,
+                          "protocol": "TCP"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "metrics",
+                      "ports": [
+                        {
+                          "name": "web",
+                          "containerPort": 9090,
+                          "protocol": "UDP"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "worker",
+                      "ports": [
+                        {
+                          "name": "jobs",
+                          "containerPort": 7000
+                        },
+                        {
+                          "name": "ambiguous",
+                          "containerPort": 7001,
+                          "protocol": "UDP"
+                        },
+                        {
+                          "name": "ambiguous",
+                          "containerPort": 7002
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "path": "templates/health.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "workload": {
+                  "kind": "Deployment",
+                  "name": "health",
+                  "namespace": "blue",
+                  "containers": [
+                    {
+                      "name": "probe",
+                      "ports": [
+                        {
+                          "name": "health",
+                          "containerPort": 7070,
+                          "protocol": "TCP"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/health.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "workload": {
+                  "kind": "Deployment",
+                  "name": "health",
+                  "namespace": "blue",
+                  "containers": [
+                    {
+                      "name": "probe",
+                      "ports": [
+                        {
+                          "name": "health",
+                          "containerPort": 7070
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "path": "templates/api.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "workload": {
+                  "kind": "Deployment",
+                  "name": "api",
+                  "namespace": "blue",
+                  "containers": [
+                    {
+                      "name": "server",
+                      "ports": [
+                        {
+                          "name": "web",
+                          "containerPort": 8080
+                        },
+                        {
+                          "name": "admin",
+                          "containerPort": 9100
+                        }
+                      ]
+                    },
+                    {
+                      "name": "metrics",
+                      "ports": [
+                        {
+                          "name": "web",
+                          "containerPort": 9090,
+                          "protocol": "TCP"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "worker",
+                      "ports": [
+                        {
+                          "name": "jobs",
+                          "containerPort": 7000
+                        },
+                        {
+                          "name": "ambiguous",
+                          "containerPort": 7001
+                        },
+                        {
+                          "name": "ambiguous",
+                          "containerPort": 7002,
+                          "protocol": "UDP"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "findings": [
+          {
+            "workload": {
+              "kind": "Deployment",
+              "name": "api",
+              "namespace": "blue"
+            },
+            "container": "server",
+            "portName": "web",
+            "fromPort": 8080,
+            "toPort": 8080,
+            "fromProtocol": "UDP",
+            "toProtocol": "TCP",
+            "changeKind": "protocol-default"
+          },
+          {
+            "workload": {
+              "kind": "Deployment",
+              "name": "api",
+              "namespace": "blue"
+            },
+            "container": "server",
+            "portName": "admin",
+            "fromPort": 9000,
+            "toPort": 9100,
+            "fromProtocol": "TCP",
+            "toProtocol": "TCP",
+            "changeKind": "number-only"
+          },
+          {
+            "workload": {
+              "kind": "Deployment",
+              "name": "api",
+              "namespace": "blue"
+            },
+            "container": "metrics",
+            "portName": "web",
+            "fromPort": 9090,
+            "toPort": 9090,
+            "fromProtocol": "UDP",
+            "toProtocol": "TCP",
+            "changeKind": "protocol-default"
+          }
+        ],
+        "unscored": false
+      }
+    },
+    {
+      "id": "clean-tcp-default-equivalence",
+      "description": "Explicit TCP and omitted protocol remain equivalent, including a reused port name in a sibling container.",
+      "beforeRevision": "named-port-clean-base-v1",
+      "afterRevision": "named-port-clean-head-v1",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/clean.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "workload": {
+                  "kind": "Deployment",
+                  "name": "steady",
+                  "namespace": "blue",
+                  "containers": [
+                    {
+                      "name": "server",
+                      "ports": [
+                        {
+                          "name": "web",
+                          "containerPort": 8080,
+                          "protocol": "TCP"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "sidecar",
+                      "ports": [
+                        {
+                          "name": "web",
+                          "containerPort": 9090
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/clean.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "workload": {
+                  "kind": "Deployment",
+                  "name": "steady",
+                  "namespace": "blue",
+                  "containers": [
+                    {
+                      "name": "server",
+                      "ports": [
+                        {
+                          "name": "web",
+                          "containerPort": 8080,
+                          "protocol": "TCP"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "sidecar",
+                      "ports": [
+                        {
+                          "name": "web",
+                          "containerPort": 9090
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "findings": [],
+        "unscored": false
+      }
+    },
+    {
+      "id": "failed-render-candidate",
+      "description": "A visible UDP to implicit-TCP candidate is excluded because the after render failed.",
+      "beforeRevision": "named-port-failed-base-v1",
+      "afterRevision": "named-port-failed-head-v1",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/failed.yaml",
+            "documents": [
+              {
+                "documentIndex": 0,
+                "workload": {
+                  "kind": "Deployment",
+                  "name": "candidate",
+                  "namespace": "blue",
+                  "containers": [
+                    {
+                      "name": "server",
+                      "ports": [
+                        {
+                          "name": "web",
+                          "containerPort": 8080,
+                          "protocol": "UDP"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "failed",
+        "templates": []
+      },
+      "labels": {
+        "findings": [],
+        "unscored": true
+      }
+    }
+  ]
+}
