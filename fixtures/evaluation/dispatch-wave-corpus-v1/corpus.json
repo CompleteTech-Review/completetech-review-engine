@@ -1,0 +1,414 @@
+{
+  "version": 1,
+  "description": "Synthetic caller-normalized loop query dispatch observations for offline replay against compareLoopQuerySerialization. Expected labels and both dispatch wave counts are authored by hand independently of the implementation; no benchmarks or database calls are used.",
+  "cases": [
+    {
+      "id": "lower-ceiling-unchanged-waves",
+      "category": "determinate",
+      "rationale": "With 10 work items, concurrency 6 runs in 2 waves (6 + 4) and concurrency 5 runs in 2 waves (5 + 5). Wave count is unchanged, so this site is not affected.",
+      "input": {
+        "workItemCount": 10,
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-catalog-sync",
+              "siteIdentity": "site-fetch-categories",
+              "functionName": "fetchCategories",
+              "file": "src/catalog/sync.ts",
+              "line": 18,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 6
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-catalog-sync",
+              "siteIdentity": "site-fetch-categories",
+              "functionName": "fetchCategories",
+              "file": "src/catalog/sync.ts",
+              "line": 22,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 5
+            }
+          ]
+        }
+      },
+      "expectedStatus": "complete",
+      "expectedDiagnostics": []
+    },
+    {
+      "id": "one-item-boundary-adds-wave",
+      "category": "determinate",
+      "rationale": "With 9 work items, concurrency 5 completes in 2 waves (5 + 4). Lowering the limit to 4 leaves 1 item after two waves (4 + 4 + 1), adding a 3rd wave.",
+      "input": {
+        "workItemCount": 9,
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-invoice-batch",
+              "siteIdentity": "site-load-ledger",
+              "functionName": "loadLedger",
+              "file": "src/billing/batch.ts",
+              "line": 42,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 5
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-invoice-batch",
+              "siteIdentity": "site-load-ledger",
+              "functionName": "loadLedger",
+              "file": "src/billing/batch.ts",
+              "line": 44,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 4
+            }
+          ]
+        }
+      },
+      "expectedStatus": "complete",
+      "expectedDiagnostics": [
+        {
+          "code": "dispatch-waves-increased",
+          "functionIdentity": "fn-invoice-batch",
+          "siteIdentity": "site-load-ledger",
+          "functionName": "loadLedger",
+          "before": {
+            "file": "src/billing/batch.ts",
+            "line": 42,
+            "concurrencyLimit": 5,
+            "dispatchWaves": 2
+          },
+          "after": {
+            "file": "src/billing/batch.ts",
+            "line": 44,
+            "concurrencyLimit": 4,
+            "dispatchWaves": 3
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "complete-serialization",
+      "category": "determinate",
+      "rationale": "With 8 work items, queryLineItems drops from concurrency 4 (4 + 4 = 2 waves) to 1 (1 * 8 = 8 waves). The sibling auditTotal site stays at concurrency 4 (2 -> 2 waves) and must not contribute to scoring.",
+      "input": {
+        "workItemCount": 8,
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-order-export",
+              "siteIdentity": "site-query-line-items",
+              "functionName": "queryLineItems",
+              "file": "src/orders/export.ts",
+              "line": 31,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 4
+            },
+            {
+              "functionIdentity": "fn-order-export-audit",
+              "siteIdentity": "site-audit-total",
+              "functionName": "auditTotal",
+              "file": "src/orders/audit.ts",
+              "line": 12,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 4
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-order-export",
+              "siteIdentity": "site-query-line-items",
+              "functionName": "queryLineItems",
+              "file": "src/orders/export.ts",
+              "line": 35,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 1
+            },
+            {
+              "functionIdentity": "fn-order-export-audit",
+              "siteIdentity": "site-audit-total",
+              "functionName": "auditTotal",
+              "file": "src/orders/audit.ts",
+              "line": 12,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 4
+            }
+          ]
+        }
+      },
+      "expectedStatus": "complete",
+      "expectedDiagnostics": [
+        {
+          "code": "dispatch-waves-increased",
+          "functionIdentity": "fn-order-export",
+          "siteIdentity": "site-query-line-items",
+          "functionName": "queryLineItems",
+          "before": {
+            "file": "src/orders/export.ts",
+            "line": 31,
+            "concurrencyLimit": 4,
+            "dispatchWaves": 2
+          },
+          "after": {
+            "file": "src/orders/export.ts",
+            "line": 35,
+            "concurrencyLimit": 1,
+            "dispatchWaves": 8
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "moved-code-same-identity",
+      "category": "determinate",
+      "rationale": "With 7 work items, fetchMetrics moves from src/reports/legacy-builder.ts:14 to src/reports/v2/builder.ts:67 while keeping the same functionIdentity and siteIdentity. Concurrency drops from 4 (4 + 3 = 2 waves) to 2 (2 + 2 + 2 + 1 = 4 waves).",
+      "input": {
+        "workItemCount": 7,
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-report-builder",
+              "siteIdentity": "site-fetch-metrics",
+              "functionName": "fetchMetrics",
+              "file": "src/reports/legacy-builder.ts",
+              "line": 14,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 4
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-report-builder",
+              "siteIdentity": "site-fetch-metrics",
+              "functionName": "fetchMetrics",
+              "file": "src/reports/v2/builder.ts",
+              "line": 67,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 2
+            }
+          ]
+        }
+      },
+      "expectedStatus": "complete",
+      "expectedDiagnostics": [
+        {
+          "code": "dispatch-waves-increased",
+          "functionIdentity": "fn-report-builder",
+          "siteIdentity": "site-fetch-metrics",
+          "functionName": "fetchMetrics",
+          "before": {
+            "file": "src/reports/legacy-builder.ts",
+            "line": 14,
+            "concurrencyLimit": 4,
+            "dispatchWaves": 2
+          },
+          "after": {
+            "file": "src/reports/v2/builder.ts",
+            "line": 67,
+            "concurrencyLimit": 2,
+            "dispatchWaves": 4
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "same-name-distinct-identities",
+      "category": "determinate",
+      "rationale": "Both functions are named loadRecords with the same siteIdentity, but they carry distinct functionIdentity values (fn-profile-alpha vs fn-profile-beta). Matching by identity yields no regression.",
+      "input": {
+        "workItemCount": 6,
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-profile-alpha",
+              "siteIdentity": "site-load-records",
+              "functionName": "loadRecords",
+              "file": "src/alpha/profile.ts",
+              "line": 10,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 3
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-profile-beta",
+              "siteIdentity": "site-load-records",
+              "functionName": "loadRecords",
+              "file": "src/beta/profile.ts",
+              "line": 15,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 1
+            }
+          ]
+        }
+      },
+      "expectedStatus": "complete",
+      "expectedDiagnostics": []
+    },
+    {
+      "id": "single-dispatch-control",
+      "category": "determinate",
+      "rationale": "A single-dispatch site whose concurrency limit drops from 5 to 1 is not repeated and must not be flagged. The repeated sibling refreshClaims keeps concurrency 5 (2 -> 2 waves) and must not contribute to scoring.",
+      "input": {
+        "workItemCount": 10,
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-session-lookup",
+              "siteIdentity": "site-fetch-user",
+              "functionName": "fetchUser",
+              "file": "src/auth/session.ts",
+              "line": 12,
+              "multiplicity": "single",
+              "concurrencyLimit": 5
+            },
+            {
+              "functionIdentity": "fn-session-claims",
+              "siteIdentity": "site-refresh-claims",
+              "functionName": "refreshClaims",
+              "file": "src/auth/claims.ts",
+              "line": 8,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 5
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-session-lookup",
+              "siteIdentity": "site-fetch-user",
+              "functionName": "fetchUser",
+              "file": "src/auth/session.ts",
+              "line": 14,
+              "multiplicity": "single",
+              "concurrencyLimit": 1
+            },
+            {
+              "functionIdentity": "fn-session-claims",
+              "siteIdentity": "site-refresh-claims",
+              "functionName": "refreshClaims",
+              "file": "src/auth/claims.ts",
+              "line": 8,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 5
+            }
+          ]
+        }
+      },
+      "expectedStatus": "complete",
+      "expectedDiagnostics": []
+    },
+    {
+      "id": "unknown-after-limit",
+      "category": "unknown",
+      "rationale": "The after revision has an unresolved concurrency limit (null), so wave counts cannot be determined and the case is reported separately as inconclusive.",
+      "input": {
+        "workItemCount": 10,
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-analytics-sync",
+              "siteIdentity": "site-fetch-events",
+              "functionName": "fetchEvents",
+              "file": "src/analytics/sync.ts",
+              "line": 20,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 4
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-analytics-sync",
+              "siteIdentity": "site-fetch-events",
+              "functionName": "fetchEvents",
+              "file": "src/analytics/sync.ts",
+              "line": 25,
+              "multiplicity": "repeated",
+              "concurrencyLimit": null
+            }
+          ]
+        }
+      },
+      "expectedStatus": "inconclusive",
+      "expectedDiagnostics": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    },
+    {
+      "id": "unknown-before-limit",
+      "category": "unknown",
+      "rationale": "The before revision has an unresolved concurrency limit (null), so wave counts cannot be determined and the case is reported separately as inconclusive.",
+      "input": {
+        "workItemCount": 6,
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-search-index",
+              "siteIdentity": "site-fetch-docs",
+              "functionName": "fetchDocs",
+              "file": "src/search/index.ts",
+              "line": 9,
+              "multiplicity": "repeated",
+              "concurrencyLimit": null
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-search-index",
+              "siteIdentity": "site-fetch-docs",
+              "functionName": "fetchDocs",
+              "file": "src/search/index.ts",
+              "line": 12,
+              "multiplicity": "repeated",
+              "concurrencyLimit": 1
+            }
+          ]
+        }
+      },
+      "expectedStatus": "inconclusive",
+      "expectedDiagnostics": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    }
+  ]
+}

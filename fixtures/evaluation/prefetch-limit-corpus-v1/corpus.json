@@ -1,0 +1,516 @@
+{
+  "version": 1,
+  "description": "Versioned synthetic fixtures for offline queue consumer prefetch limit review.",
+  "cases": [
+    {
+      "id": "replica-growth-crosses-limit",
+      "category": "determinate",
+      "description": "Unchanged per-consumer prefetch crosses the declared limit when replicas grow from 2 to 3 (12 * 2 * 2 = 48 <= 50 before; 12 * 2 * 3 = 72 > 50 after).",
+      "input": {
+        "headSha": "1111111111111111111111111111111111111111",
+        "before": [
+          {
+            "queue": { "scope": "billing", "name": "events" },
+            "consumer": { "group": "workers", "name": "event-processor" },
+            "replica": "pool-a",
+            "revision": "rev-base-01",
+            "location": { "file": "deploy/billing-events.yaml", "line": 20 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 12,
+              "unit": "messages",
+              "semantics": "per-consumer"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "finite", "value": 2 }
+          }
+        ],
+        "after": [
+          {
+            "queue": { "scope": "billing", "name": "events" },
+            "consumer": { "group": "workers", "name": "event-processor" },
+            "replica": "pool-a",
+            "revision": "rev-head-01",
+            "location": { "file": "deploy/billing-events.yaml", "line": 24 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 12,
+              "unit": "messages",
+              "semantics": "per-consumer"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "finite", "value": 3 }
+          }
+        ],
+        "limits": [
+          {
+            "queue": { "scope": "billing", "name": "events" },
+            "consumer": { "group": "workers", "name": "event-processor" },
+            "replica": "pool-a",
+            "revision": "rev-head-01",
+            "location": { "file": "limits/billing-events.json", "line": 6 },
+            "maximum": { "value": 50, "unit": "messages" }
+          }
+        ]
+      },
+      "expected": {
+        "kind": "observations",
+        "observations": [
+          {
+            "code": "capacity-newly-exceeded",
+            "queue": { "scope": "billing", "name": "events" },
+            "consumer": { "group": "workers", "name": "event-processor" },
+            "replica": "pool-a",
+            "revision": "rev-head-01",
+            "file": "deploy/billing-events.yaml",
+            "line": 24,
+            "headSha": "1111111111111111111111111111111111111111",
+            "evidenceLevel": "model_inferred",
+            "beforeDerivedMaximum": { "kind": "finite", "value": 48 },
+            "derivedMaximum": { "kind": "finite", "value": 72 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "exact-equality-at-limit",
+      "category": "determinate",
+      "description": "Derived maximum equals the declared limit exactly (8 * 2 * 3 = 48 == 48) and produces no observation.",
+      "input": {
+        "headSha": "2222222222222222222222222222222222222222",
+        "before": [
+          {
+            "queue": { "scope": "orders", "name": "fulfillment" },
+            "consumer": { "group": "workers", "name": "order-shipper" },
+            "replica": "pool-b",
+            "revision": "rev-base-02",
+            "location": { "file": "deploy/orders.yaml", "line": 12 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 5,
+              "unit": "messages",
+              "semantics": "per-consumer"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "finite", "value": 3 }
+          }
+        ],
+        "after": [
+          {
+            "queue": { "scope": "orders", "name": "fulfillment" },
+            "consumer": { "group": "workers", "name": "order-shipper" },
+            "replica": "pool-b",
+            "revision": "rev-head-02",
+            "location": { "file": "deploy/orders.yaml", "line": 14 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 8,
+              "unit": "messages",
+              "semantics": "per-consumer"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "finite", "value": 3 }
+          }
+        ],
+        "limits": [
+          {
+            "queue": { "scope": "orders", "name": "fulfillment" },
+            "consumer": { "group": "workers", "name": "order-shipper" },
+            "replica": "pool-b",
+            "revision": "rev-head-02",
+            "location": { "file": "limits/orders.json", "line": 4 },
+            "maximum": { "value": 48, "unit": "messages" }
+          }
+        ]
+      },
+      "expected": {
+        "kind": "observations",
+        "observations": []
+      }
+    },
+    {
+      "id": "reduced-prefetch-stays-within-limit",
+      "category": "determinate",
+      "description": "Prefetch reduced from 15 to 8 brings derived maximum from 60 down to 32, safely below the limit of 40 (8 * 2 * 2 = 32 <= 40).",
+      "input": {
+        "headSha": "3333333333333333333333333333333333333333",
+        "before": [
+          {
+            "queue": { "scope": "payments", "name": "settlements" },
+            "consumer": { "group": "workers", "name": "settlement-runner" },
+            "replica": "pool-c",
+            "revision": "rev-base-03",
+            "location": { "file": "deploy/payments.yaml", "line": 8 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 15,
+              "unit": "messages",
+              "semantics": "per-consumer"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "finite", "value": 2 }
+          }
+        ],
+        "after": [
+          {
+            "queue": { "scope": "payments", "name": "settlements" },
+            "consumer": { "group": "workers", "name": "settlement-runner" },
+            "replica": "pool-c",
+            "revision": "rev-head-03",
+            "location": { "file": "deploy/payments.yaml", "line": 10 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 8,
+              "unit": "messages",
+              "semantics": "per-consumer"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "finite", "value": 2 }
+          }
+        ],
+        "limits": [
+          {
+            "queue": { "scope": "payments", "name": "settlements" },
+            "consumer": { "group": "workers", "name": "settlement-runner" },
+            "replica": "pool-c",
+            "revision": "rev-head-03",
+            "location": { "file": "limits/payments.json", "line": 5 },
+            "maximum": { "value": 40, "unit": "messages" }
+          }
+        ]
+      },
+      "expected": {
+        "kind": "observations",
+        "observations": []
+      }
+    },
+    {
+      "id": "same-queue-name-separate-scopes",
+      "category": "determinate",
+      "description": "Identical queue name 'jobs' in scopes 'alpha' and 'beta': only alpha/jobs exceeds its limit (4 * 2 * 4 = 32 > 24); beta/jobs equals its limit (4 * 2 * 3 = 24 == 24).",
+      "input": {
+        "headSha": "4444444444444444444444444444444444444444",
+        "before": [
+          {
+            "queue": { "scope": "alpha", "name": "jobs" },
+            "consumer": { "group": "workers", "name": "job-runner" },
+            "replica": "shared-pool",
+            "revision": "rev-base-04",
+            "location": { "file": "deploy/alpha-jobs.yaml", "line": 15 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 4,
+              "unit": "messages",
+              "semantics": "per-consumer"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "finite", "value": 2 }
+          },
+          {
+            "queue": { "scope": "beta", "name": "jobs" },
+            "consumer": { "group": "workers", "name": "job-runner" },
+            "replica": "shared-pool",
+            "revision": "rev-base-04",
+            "location": { "file": "deploy/beta-jobs.yaml", "line": 15 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 4,
+              "unit": "messages",
+              "semantics": "per-consumer"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "finite", "value": 2 }
+          }
+        ],
+        "after": [
+          {
+            "queue": { "scope": "beta", "name": "jobs" },
+            "consumer": { "group": "workers", "name": "job-runner" },
+            "replica": "shared-pool",
+            "revision": "rev-head-04",
+            "location": { "file": "deploy/beta-jobs.yaml", "line": 18 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 4,
+              "unit": "messages",
+              "semantics": "per-consumer"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "finite", "value": 3 }
+          },
+          {
+            "queue": { "scope": "alpha", "name": "jobs" },
+            "consumer": { "group": "workers", "name": "job-runner" },
+            "replica": "shared-pool",
+            "revision": "rev-head-04",
+            "location": { "file": "deploy/alpha-jobs.yaml", "line": 18 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 4,
+              "unit": "messages",
+              "semantics": "per-consumer"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "finite", "value": 4 }
+          }
+        ],
+        "limits": [
+          {
+            "queue": { "scope": "alpha", "name": "jobs" },
+            "consumer": { "group": "workers", "name": "job-runner" },
+            "replica": "shared-pool",
+            "revision": "rev-head-04",
+            "location": { "file": "limits/alpha-jobs.json", "line": 3 },
+            "maximum": { "value": 24, "unit": "messages" }
+          },
+          {
+            "queue": { "scope": "beta", "name": "jobs" },
+            "consumer": { "group": "workers", "name": "job-runner" },
+            "replica": "shared-pool",
+            "revision": "rev-head-04",
+            "location": { "file": "limits/beta-jobs.json", "line": 3 },
+            "maximum": { "value": 24, "unit": "messages" }
+          }
+        ]
+      },
+      "expected": {
+        "kind": "observations",
+        "observations": [
+          {
+            "code": "capacity-newly-exceeded",
+            "queue": { "scope": "alpha", "name": "jobs" },
+            "consumer": { "group": "workers", "name": "job-runner" },
+            "replica": "shared-pool",
+            "revision": "rev-head-04",
+            "file": "deploy/alpha-jobs.yaml",
+            "line": 18,
+            "headSha": "4444444444444444444444444444444444444444",
+            "evidenceLevel": "model_inferred",
+            "beforeDerivedMaximum": { "kind": "finite", "value": 16 },
+            "derivedMaximum": { "kind": "finite", "value": 32 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-replica-multiplicity",
+      "category": "unknown",
+      "description": "Reviewed head has unknown replica count, so the derived maximum cannot be computed and is reported as incomplete-topology.",
+      "input": {
+        "headSha": "5555555555555555555555555555555555555555",
+        "before": [
+          {
+            "queue": { "scope": "notifications", "name": "dispatch" },
+            "consumer": { "group": "workers", "name": "notifier" },
+            "replica": "pool-d",
+            "revision": "rev-base-05",
+            "location": { "file": "deploy/notifications.yaml", "line": 28 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 10,
+              "unit": "messages",
+              "semantics": "per-consumer"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "finite", "value": 1 }
+          }
+        ],
+        "after": [
+          {
+            "queue": { "scope": "notifications", "name": "dispatch" },
+            "consumer": { "group": "workers", "name": "notifier" },
+            "replica": "pool-d",
+            "revision": "rev-head-05",
+            "location": { "file": "deploy/notifications.yaml", "line": 31 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 10,
+              "unit": "messages",
+              "semantics": "per-consumer"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "unknown" }
+          }
+        ],
+        "limits": [
+          {
+            "queue": { "scope": "notifications", "name": "dispatch" },
+            "consumer": { "group": "workers", "name": "notifier" },
+            "replica": "pool-d",
+            "revision": "rev-head-05",
+            "location": { "file": "limits/notifications.json", "line": 7 },
+            "maximum": { "value": 40, "unit": "messages" }
+          }
+        ]
+      },
+      "expected": {
+        "kind": "observations",
+        "observations": [
+          {
+            "code": "incomplete-topology",
+            "queue": { "scope": "notifications", "name": "dispatch" },
+            "consumer": { "group": "workers", "name": "notifier" },
+            "replica": "pool-d",
+            "revision": "rev-head-05",
+            "file": "deploy/notifications.yaml",
+            "line": 31,
+            "headSha": "5555555555555555555555555555555555555555",
+            "evidenceLevel": "model_inferred",
+            "beforeDerivedMaximum": { "kind": "finite", "value": 20 },
+            "derivedMaximum": { "kind": "unknown" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "unsupported-channel-semantics",
+      "category": "unknown",
+      "description": "Reviewed head uses per-channel prefetch semantics instead of explicit per-consumer semantics; no broker default is assumed and non-comparable-semantics is reported.",
+      "input": {
+        "headSha": "6666666666666666666666666666666666666666",
+        "before": [
+          {
+            "queue": { "scope": "telemetry", "name": "ingest" },
+            "consumer": { "group": "workers", "name": "ingester" },
+            "replica": "pool-e",
+            "revision": "rev-base-06",
+            "location": { "file": "deploy/telemetry.yaml", "line": 40 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 5,
+              "unit": "messages",
+              "semantics": "per-channel"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "finite", "value": 2 }
+          }
+        ],
+        "after": [
+          {
+            "queue": { "scope": "telemetry", "name": "ingest" },
+            "consumer": { "group": "workers", "name": "ingester" },
+            "replica": "pool-e",
+            "revision": "rev-head-06",
+            "location": { "file": "deploy/telemetry.yaml", "line": 42 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 20,
+              "unit": "messages",
+              "semantics": "per-channel"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "finite", "value": 2 }
+          }
+        ],
+        "limits": [
+          {
+            "queue": { "scope": "telemetry", "name": "ingest" },
+            "consumer": { "group": "workers", "name": "ingester" },
+            "replica": "pool-e",
+            "revision": "rev-head-06",
+            "location": { "file": "limits/telemetry.json", "line": 9 },
+            "maximum": { "value": 40, "unit": "messages" }
+          }
+        ]
+      },
+      "expected": {
+        "kind": "observations",
+        "observations": [
+          {
+            "code": "non-comparable-semantics",
+            "queue": { "scope": "telemetry", "name": "ingest" },
+            "consumer": { "group": "workers", "name": "ingester" },
+            "replica": "pool-e",
+            "revision": "rev-head-06",
+            "file": "deploy/telemetry.yaml",
+            "line": 42,
+            "headSha": "6666666666666666666666666666666666666666",
+            "evidenceLevel": "model_inferred",
+            "beforeDerivedMaximum": { "kind": "unknown" },
+            "derivedMaximum": { "kind": "unknown" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "mixed-revisions-after-and-limits-rejected",
+      "category": "rejection",
+      "description": "Rejects input when after entries and limits do not share the same revision.",
+      "input": {
+        "headSha": "7777777777777777777777777777777777777777",
+        "before": [],
+        "after": [
+          {
+            "queue": { "scope": "billing", "name": "events" },
+            "consumer": { "group": "workers", "name": "event-processor" },
+            "replica": "pool-a",
+            "revision": "rev-head-07a",
+            "location": { "file": "deploy/billing-events.yaml", "line": 24 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 10,
+              "unit": "messages",
+              "semantics": "per-consumer"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "finite", "value": 2 }
+          }
+        ],
+        "limits": [
+          {
+            "queue": { "scope": "billing", "name": "events" },
+            "consumer": { "group": "workers", "name": "event-processor" },
+            "replica": "pool-a",
+            "revision": "rev-head-07b",
+            "location": { "file": "limits/billing-events.json", "line": 6 },
+            "maximum": { "value": 50, "unit": "messages" }
+          }
+        ]
+      },
+      "expected": {
+        "kind": "error",
+        "messageContains": "mixed revisions in after and limits"
+      }
+    },
+    {
+      "id": "mixed-units-rejected",
+      "category": "rejection",
+      "description": "Rejects input when finite prefetch unit ('bytes') does not match the limit unit ('messages').",
+      "input": {
+        "headSha": "8888888888888888888888888888888888888888",
+        "before": [],
+        "after": [
+          {
+            "queue": { "scope": "billing", "name": "events" },
+            "consumer": { "group": "workers", "name": "event-processor" },
+            "replica": "pool-a",
+            "revision": "rev-head-08",
+            "location": { "file": "deploy/billing-events.yaml", "line": 24 },
+            "prefetch": {
+              "kind": "finite",
+              "value": 10,
+              "unit": "bytes",
+              "semantics": "per-consumer"
+            },
+            "concurrency": { "kind": "finite", "value": 2 },
+            "replicas": { "kind": "finite", "value": 2 }
+          }
+        ],
+        "limits": [
+          {
+            "queue": { "scope": "billing", "name": "events" },
+            "consumer": { "group": "workers", "name": "event-processor" },
+            "replica": "pool-a",
+            "revision": "rev-head-08",
+            "location": { "file": "limits/billing-events.json", "line": 6 },
+            "maximum": { "value": 50, "unit": "messages" }
+          }
+        ]
+      },
+      "expected": {
+        "kind": "error",
+        "messageContains": "inconsistent units"
+      }
+    }
+  ]
+}
