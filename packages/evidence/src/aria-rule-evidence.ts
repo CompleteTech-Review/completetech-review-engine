@@ -56,19 +56,32 @@ function validPath(value: unknown): value is string {
     return false;
   }
 }
-function validLocation(value: unknown): value is AriaLocation {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+function captureLocation(value: unknown): AriaLocation | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
   const loc = value as AriaLocation;
-  return (
-    validPath(loc.path) &&
-    positive(loc.line) &&
-    (loc.column === undefined || positive(loc.column)) &&
-    (loc.endLine === undefined || (positive(loc.endLine) && loc.endLine >= loc.line)) &&
-    (loc.endColumn === undefined ||
-      (positive(loc.endColumn) &&
-        loc.endLine !== undefined &&
-        (loc.endLine > loc.line || loc.column === undefined || loc.endColumn >= loc.column)))
-  );
+  const path: unknown = loc.path;
+  const line: unknown = loc.line;
+  const column: unknown = loc.column;
+  const endLine: unknown = loc.endLine;
+  const endColumn: unknown = loc.endColumn;
+  if (
+    !validPath(path) ||
+    !positive(line) ||
+    (column !== undefined && !positive(column)) ||
+    (endLine !== undefined && (!positive(endLine) || endLine < line)) ||
+    (endColumn !== undefined &&
+      (!positive(endColumn) ||
+        endLine === undefined ||
+        (endLine <= line && column !== undefined && endColumn < column)))
+  )
+    return undefined;
+  return {
+    path,
+    line,
+    ...(column === undefined ? {} : { column }),
+    ...(endLine === undefined ? {} : { endLine }),
+    ...(endColumn === undefined ? {} : { endColumn }),
+  };
 }
 function key(tool: string, version: string, rule: string): string {
   return JSON.stringify([tool, version, rule]);
@@ -84,34 +97,47 @@ export function mapAriaRuleEvidence(
   readonly mappingVersion: string;
   readonly diagnostics: readonly AriaRuleDiagnostic[];
 } {
+  const tool: unknown = provenance?.tool;
+  const toolVersion: unknown = provenance?.toolVersion;
+  const mappingVersion: unknown = mappings?.version;
+  const rules: unknown = mappings?.rules;
+  const inputObservations: unknown = observations;
   if (
     !provenance ||
     provenance.status !== 'executed' ||
-    !identifier(provenance.tool) ||
-    !versionIdentifier(provenance.toolVersion) ||
+    !identifier(tool) ||
+    !versionIdentifier(toolVersion) ||
     !mappings ||
-    !versionIdentifier(mappings.version) ||
-    !Array.isArray(mappings.rules) ||
-    mappings.rules.length > ARIA_RULE_EVIDENCE_MAX_ITEMS ||
-    !Array.isArray(observations) ||
-    observations.length > ARIA_RULE_EVIDENCE_MAX_ITEMS
+    !versionIdentifier(mappingVersion) ||
+    !Array.isArray(rules) ||
+    rules.length > ARIA_RULE_EVIDENCE_MAX_ITEMS ||
+    !Array.isArray(inputObservations) ||
+    inputObservations.length > ARIA_RULE_EVIDENCE_MAX_ITEMS
   )
     throw new Error('invalid normalized input');
-  const index = new Map<string, AriaRuleMapping>();
-  for (const mapping of mappings.rules) {
+  const index = new Map<string, { findingType: FindingType; wcag: string[] }>();
+  for (const mapping of rules as readonly unknown[]) {
+    if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping))
+      throw new Error('invalid normalized input');
+    const row = mapping as AriaRuleMapping;
+    const rowTool: unknown = row.tool;
+    const rowToolVersion: unknown = row.toolVersion;
+    const rowRule: unknown = row.rule;
+    const findingType: unknown = row.findingType;
+    const wcagInput: unknown = row.wcag;
     if (
-      !mapping ||
-      !identifier(mapping.tool) ||
-      !versionIdentifier(mapping.toolVersion) ||
-      !identifier(mapping.rule) ||
-      !['semantics', 'aria'].includes(mapping.findingType) ||
-      !Array.isArray(mapping.wcag) ||
-      mapping.wcag.length < 1 ||
-      mapping.wcag.length > 10
+      !identifier(rowTool) ||
+      !versionIdentifier(rowToolVersion) ||
+      !identifier(rowRule) ||
+      (findingType !== 'semantics' && findingType !== 'aria') ||
+      !Array.isArray(wcagInput) ||
+      wcagInput.length < 1 ||
+      wcagInput.length > 10
     )
       throw new Error('invalid normalized input');
+    const wcag = [...wcagInput] as unknown[];
     const criteria = new Set<string>();
-    for (const criterion of mapping.wcag) {
+    for (const criterion of wcag) {
       if (
         typeof criterion !== 'string' ||
         !/^[1-4]\.[1-9][0-9]*\.[1-9][0-9]*$/.test(criterion) ||
@@ -121,25 +147,21 @@ export function mapAriaRuleEvidence(
         throw new Error('invalid normalized input');
       criteria.add(criterion);
     }
-    const id = key(mapping.tool, mapping.toolVersion, mapping.rule);
+    const id = key(rowTool, rowToolVersion, rowRule);
     if (index.has(id)) throw new Error('invalid normalized input');
-    index.set(id, mapping);
+    index.set(id, { findingType, wcag: [...criteria] });
   }
   const diagnostics: AriaRuleDiagnostic[] = [];
-  for (const observation of observations) {
-    if (!observation || !identifier(observation.rule) || !validLocation(observation.location))
+  for (const observation of inputObservations as readonly unknown[]) {
+    if (!observation || typeof observation !== 'object' || Array.isArray(observation))
       throw new Error('invalid normalized input');
-    const { path, line, column, endLine, endColumn } = observation.location;
-    const location = {
-      path,
-      line,
-      ...(column === undefined ? {} : { column }),
-      ...(endLine === undefined ? {} : { endLine }),
-      ...(endColumn === undefined ? {} : { endColumn }),
-    };
-    const mapping = index.get(key(provenance.tool, provenance.toolVersion, observation.rule));
+    const item = observation as AriaObservation;
+    const rule: unknown = item.rule;
+    const location = captureLocation(item.location);
+    if (!identifier(rule) || !location) throw new Error('invalid normalized input');
+    const mapping = index.get(key(tool, toolVersion, rule));
     diagnostics.push({
-      rule: observation.rule,
+      rule,
       location,
       mapping: mapping ? 'mapped' : 'unmapped',
       ...(mapping ? { findingType: mapping.findingType } : {}),
@@ -150,7 +172,7 @@ export function mapAriaRuleEvidence(
   }
   return {
     validatorVersion: ARIA_RULE_EVIDENCE_VERSION,
-    mappingVersion: mappings.version,
+    mappingVersion,
     diagnostics,
   };
 }
