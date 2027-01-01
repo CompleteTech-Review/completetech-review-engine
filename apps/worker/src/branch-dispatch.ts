@@ -1,8 +1,14 @@
 import { replayWorkflowGraph, WorkflowDocumentSchema } from '@ctr/core';
 import { dispatchWorkflowNode, type WorkflowNodeDispatchInput } from './workflow-node-dispatch.js';
+import {
+  dispatchWorkflowNodeWithObservation,
+  type WorkflowStageObservation,
+  type WorkflowStageRunIdentity,
+} from './workflow-stage-observations.js';
 
 export interface WorkflowBranchDispatchInput extends WorkflowNodeDispatchInput {
   signal?: AbortSignal;
+  observation?: { run: WorkflowStageRunIdentity; clock: () => number };
 }
 
 const detachOutput = (copyOutput: (value: unknown) => unknown, value: unknown) =>
@@ -17,6 +23,12 @@ export async function dispatchWorkflowBranch(input: WorkflowBranchDispatchInput)
   if (!branch || branch.type !== 'parallel_branch') throw new Error('Expected parallel branch');
   const contentDigest = input.contentDigest;
   const signal = input.signal;
+  const observationOptions = input.observation
+    ? {
+        run: { tenantId: input.observation.run.tenantId, runId: input.observation.run.runId },
+        clock: input.observation.clock,
+      }
+    : undefined;
   const copyOutput = input.copyOutput;
   const router = input.router;
   const handlers = input.handlers ? { ...input.handlers } : undefined;
@@ -60,6 +72,19 @@ export async function dispatchWorkflowBranch(input: WorkflowBranchDispatchInput)
   );
   const unavailable: string[] = [];
   const errors: string[] = [];
+  const observations: WorkflowStageObservation[] = [];
+  const dispatchNode = async (nodeInput: WorkflowNodeDispatchInput) => {
+    if (!observationOptions) return { result: await dispatchWorkflowNode(nodeInput) };
+    const observed = await dispatchWorkflowNodeWithObservation(
+      nodeInput,
+      observationOptions.run,
+      observationOptions.clock,
+    );
+    return {
+      result: observed.result,
+      ...(observed.observation ? { observation: observed.observation } : {}),
+    };
+  };
   const recordResult = (result: Awaited<ReturnType<typeof dispatchWorkflowNode>>) => {
     if (result.kind === 'executed') {
       if (result.outcome === 'succeeded') {
@@ -78,21 +103,27 @@ export async function dispatchWorkflowBranch(input: WorkflowBranchDispatchInput)
     } else if (result.kind === 'unavailable') unavailable.push(result.nodeId);
   };
   if (!signal?.aborted && replay.ready.includes(branch.id)) {
-    recordResult(await dispatchWorkflowNode(dispatchInput(branch.id, ledger)));
+    const dispatched = await dispatchNode(dispatchInput(branch.id, ledger));
+    if (dispatched.observation) observations.push(dispatched.observation);
+    recordResult(dispatched.result);
   }
   const running = new Map<
     string,
-    Promise<{ id: string; result?: Awaited<ReturnType<typeof dispatchWorkflowNode>> }>
+    Promise<{
+      id: string;
+      result?: Awaited<ReturnType<typeof dispatchWorkflowNode>>;
+      observation?: WorkflowStageObservation;
+    }>
   >();
   while (true) {
     for (const id of [...pending].sort()) {
       if (running.size >= branch.config.maxConcurrency || signal?.aborted) break;
       if (!replay.ready.includes(id)) continue;
       pending.delete(id);
-      const promise = dispatchWorkflowNode(
+      const promise = dispatchNode(
         dispatchInput(id, { ...ledger, records: [...ledger.records] }),
       ).then(
-        (result) => ({ id, result }),
+        (dispatched) => ({ id, ...dispatched }),
         () => ({ id }),
       );
       running.set(id, promise);
@@ -100,6 +131,7 @@ export async function dispatchWorkflowBranch(input: WorkflowBranchDispatchInput)
     if (!running.size) break;
     const settled = await Promise.race(running.values());
     running.delete(settled.id);
+    if (settled.observation) observations.push(settled.observation);
     if (settled.result) recordResult(settled.result);
     else errors.push(settled.id);
   }
@@ -116,5 +148,12 @@ export async function dispatchWorkflowBranch(input: WorkflowBranchDispatchInput)
     errors: errors.sort(),
     cancelled: signal?.aborted === true,
     replay,
+    ...(observationOptions
+      ? {
+          observations: observations.sort((a, b) =>
+            a.node.id < b.node.id ? -1 : a.node.id > b.node.id ? 1 : 0,
+          ),
+        }
+      : {}),
   };
 }
