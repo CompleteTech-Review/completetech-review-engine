@@ -1,0 +1,478 @@
+{
+  "version": "1.0.0",
+  "description": "Labeled offline examples for required journey step order reversal detection.",
+  "cases": [
+    {
+      "id": "reversed-order-regression",
+      "description": "Both milestones still occur on the path, but their order reverses in after.",
+      "expectedStatus": "complete",
+      "expectedOrderViolations": 1,
+      "expectedSkipped": 0,
+      "expectedWitnessStateIds": ["start", "payment", "review", "done"],
+      "input": {
+        "before": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "complete",
+              "states": [
+                { "id": "start", "source": { "path": "journeys/checkout.ts", "line": 10 } },
+                { "id": "review", "source": { "path": "journeys/checkout.ts", "line": 20 } },
+                { "id": "payment", "source": { "path": "journeys/checkout.ts", "line": 30 } },
+                { "id": "done", "source": { "path": "journeys/checkout.ts", "line": 40 } }
+              ],
+              "edges": [
+                {
+                  "from": "start",
+                  "to": "review",
+                  "source": { "path": "journeys/checkout.ts", "line": 12 }
+                },
+                {
+                  "from": "review",
+                  "to": "payment",
+                  "source": { "path": "journeys/checkout.ts", "line": 22 }
+                },
+                {
+                  "from": "payment",
+                  "to": "done",
+                  "source": { "path": "journeys/checkout.ts", "line": 32 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "complete",
+              "states": [
+                { "id": "start", "source": { "path": "journeys/checkout.ts", "line": 10 } },
+                { "id": "review", "source": { "path": "journeys/checkout.ts", "line": 20 } },
+                { "id": "payment", "source": { "path": "journeys/checkout.ts", "line": 30 } },
+                { "id": "done", "source": { "path": "journeys/checkout.ts", "line": 40 } }
+              ],
+              "edges": [
+                {
+                  "from": "start",
+                  "to": "payment",
+                  "source": { "path": "journeys/checkout.ts", "line": 14 }
+                },
+                {
+                  "from": "payment",
+                  "to": "review",
+                  "source": { "path": "journeys/checkout.ts", "line": 24 }
+                },
+                {
+                  "from": "review",
+                  "to": "done",
+                  "source": { "path": "journeys/checkout.ts", "line": 34 }
+                }
+              ]
+            }
+          ]
+        },
+        "orderedMilestones": [
+          { "flowId": "checkout", "firstStateId": "review", "secondStateId": "payment" }
+        ],
+        "entryStates": [{ "flowId": "checkout", "stateId": "start" }],
+        "successStates": [{ "flowId": "checkout", "stateId": "done" }]
+      }
+    },
+    {
+      "id": "cycle-reversed-order",
+      "description": "A cycle allows visiting second before first and then reaching success.",
+      "expectedStatus": "complete",
+      "expectedOrderViolations": 1,
+      "expectedSkipped": 0,
+      "expectedWitnessStateIds": ["start", "payment", "loop", "review", "done"],
+      "input": {
+        "before": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "complete",
+              "states": [
+                { "id": "start" },
+                { "id": "review" },
+                { "id": "payment" },
+                { "id": "loop" },
+                { "id": "done" }
+              ],
+              "edges": [
+                { "from": "start", "to": "review" },
+                { "from": "review", "to": "payment" },
+                { "from": "payment", "to": "loop" },
+                { "from": "loop", "to": "loop" },
+                { "from": "loop", "to": "done" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "complete",
+              "states": [
+                { "id": "start" },
+                { "id": "review" },
+                { "id": "payment" },
+                { "id": "loop" },
+                { "id": "done" }
+              ],
+              "edges": [
+                { "from": "start", "to": "payment" },
+                { "from": "payment", "to": "loop" },
+                { "from": "loop", "to": "loop" },
+                { "from": "loop", "to": "review" },
+                { "from": "review", "to": "done" }
+              ]
+            }
+          ]
+        },
+        "orderedMilestones": [
+          { "flowId": "checkout", "firstStateId": "review", "secondStateId": "payment" }
+        ],
+        "entryStates": [{ "flowId": "checkout", "stateId": "start" }],
+        "successStates": [{ "flowId": "checkout", "stateId": "done" }]
+      }
+    },
+    {
+      "id": "retry-after-ordered-visits",
+      "description": "Revisiting the first milestone after correctly ordered first visits is not a violation.",
+      "expectedStatus": "complete",
+      "expectedOrderViolations": 0,
+      "expectedSkipped": 0,
+      "input": {
+        "before": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "complete",
+              "states": [
+                { "id": "start" },
+                { "id": "review" },
+                { "id": "payment" },
+                { "id": "done" }
+              ],
+              "edges": [
+                { "from": "start", "to": "review" },
+                { "from": "review", "to": "payment" },
+                { "from": "payment", "to": "done" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "complete",
+              "states": [
+                { "id": "start" },
+                { "id": "review" },
+                { "id": "payment" },
+                { "id": "done" }
+              ],
+              "edges": [
+                { "from": "start", "to": "review" },
+                { "from": "review", "to": "payment" },
+                { "from": "payment", "to": "review" },
+                { "from": "payment", "to": "done" }
+              ]
+            }
+          ]
+        },
+        "orderedMilestones": [
+          { "flowId": "checkout", "firstStateId": "review", "secondStateId": "payment" }
+        ],
+        "entryStates": [{ "flowId": "checkout", "stateId": "start" }],
+        "successStates": [{ "flowId": "checkout", "stateId": "done" }]
+      }
+    },
+    {
+      "id": "dead-end-wrong-order",
+      "description": "A wrong-order path that ends at a dead end without reaching success is not a violation.",
+      "expectedStatus": "complete",
+      "expectedOrderViolations": 0,
+      "expectedSkipped": 0,
+      "input": {
+        "before": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "complete",
+              "states": [
+                { "id": "start" },
+                { "id": "review" },
+                { "id": "payment" },
+                { "id": "error" },
+                { "id": "done" }
+              ],
+              "edges": [
+                { "from": "start", "to": "review" },
+                { "from": "review", "to": "payment" },
+                { "from": "payment", "to": "done" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "complete",
+              "states": [
+                { "id": "start" },
+                { "id": "review" },
+                { "id": "payment" },
+                { "id": "error" },
+                { "id": "done" }
+              ],
+              "edges": [
+                { "from": "start", "to": "payment" },
+                { "from": "payment", "to": "review" },
+                { "from": "review", "to": "error" }
+              ]
+            }
+          ]
+        },
+        "orderedMilestones": [
+          { "flowId": "checkout", "firstStateId": "review", "secondStateId": "payment" }
+        ],
+        "entryStates": [{ "flowId": "checkout", "stateId": "start" }],
+        "successStates": [{ "flowId": "checkout", "stateId": "done" }]
+      }
+    },
+    {
+      "id": "equivalent-branch-pre-existing-reversal",
+      "description": "An added equivalent branch with a wrong order does not fire when baseline already had a wrong-order witness.",
+      "expectedStatus": "complete",
+      "expectedOrderViolations": 0,
+      "expectedSkipped": 0,
+      "input": {
+        "before": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "complete",
+              "states": [
+                { "id": "start" },
+                { "id": "branchA" },
+                { "id": "branchB" },
+                { "id": "review" },
+                { "id": "payment" },
+                { "id": "done" }
+              ],
+              "edges": [
+                { "from": "start", "to": "branchA" },
+                { "from": "branchA", "to": "payment" },
+                { "from": "payment", "to": "review" },
+                { "from": "review", "to": "done" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "complete",
+              "states": [
+                { "id": "start" },
+                { "id": "branchA" },
+                { "id": "branchB" },
+                { "id": "review" },
+                { "id": "payment" },
+                { "id": "done" }
+              ],
+              "edges": [
+                { "from": "start", "to": "branchA" },
+                { "from": "branchA", "to": "payment" },
+                { "from": "start", "to": "branchB" },
+                { "from": "branchB", "to": "payment" },
+                { "from": "payment", "to": "review" },
+                { "from": "review", "to": "done" }
+              ]
+            }
+          ]
+        },
+        "orderedMilestones": [
+          { "flowId": "checkout", "firstStateId": "review", "secondStateId": "payment" }
+        ],
+        "entryStates": [{ "flowId": "checkout", "stateId": "start" }],
+        "successStates": [{ "flowId": "checkout", "stateId": "done" }]
+      }
+    },
+    {
+      "id": "skipped-milestone-not-order-violation",
+      "description": "Skipping the first milestone reaches success without triggering an order reversal finding.",
+      "expectedStatus": "complete",
+      "expectedOrderViolations": 0,
+      "expectedSkipped": 1,
+      "input": {
+        "before": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "complete",
+              "states": [
+                { "id": "start" },
+                { "id": "review" },
+                { "id": "payment" },
+                { "id": "done" }
+              ],
+              "edges": [
+                { "from": "start", "to": "review" },
+                { "from": "review", "to": "payment" },
+                { "from": "payment", "to": "done" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "complete",
+              "states": [
+                { "id": "start" },
+                { "id": "review" },
+                { "id": "payment" },
+                { "id": "done" }
+              ],
+              "edges": [
+                { "from": "start", "to": "review" },
+                { "from": "review", "to": "payment" },
+                { "from": "payment", "to": "done" },
+                { "from": "start", "to": "payment" }
+              ]
+            }
+          ]
+        },
+        "orderedMilestones": [
+          { "flowId": "checkout", "firstStateId": "review", "secondStateId": "payment" }
+        ],
+        "entryStates": [{ "flowId": "checkout", "stateId": "start" }],
+        "successStates": [{ "flowId": "checkout", "stateId": "done" }]
+      }
+    },
+    {
+      "id": "unrelated-incomplete-flow-ignored",
+      "description": "An incomplete unrelated flow does not block analysis of the checked flow.",
+      "expectedStatus": "complete",
+      "expectedOrderViolations": 0,
+      "expectedSkipped": 0,
+      "input": {
+        "before": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "complete",
+              "states": [
+                { "id": "start" },
+                { "id": "review" },
+                { "id": "payment" },
+                { "id": "done" }
+              ],
+              "edges": [
+                { "from": "start", "to": "review" },
+                { "from": "review", "to": "payment" },
+                { "from": "payment", "to": "done" }
+              ]
+            },
+            {
+              "id": "onboarding",
+              "status": "incomplete",
+              "states": [{ "id": "welcome" }],
+              "edges": []
+            }
+          ]
+        },
+        "after": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "complete",
+              "states": [
+                { "id": "start" },
+                { "id": "review" },
+                { "id": "payment" },
+                { "id": "done" }
+              ],
+              "edges": [
+                { "from": "start", "to": "review" },
+                { "from": "review", "to": "payment" },
+                { "from": "payment", "to": "done" }
+              ]
+            },
+            {
+              "id": "onboarding",
+              "status": "ambiguous",
+              "states": [{ "id": "welcome" }],
+              "edges": [{ "from": "welcome", "to": "welcome", "condition": "unknown" }]
+            }
+          ]
+        },
+        "orderedMilestones": [
+          { "flowId": "checkout", "firstStateId": "review", "secondStateId": "payment" }
+        ],
+        "entryStates": [{ "flowId": "checkout", "stateId": "start" }],
+        "successStates": [{ "flowId": "checkout", "stateId": "done" }]
+      }
+    },
+    {
+      "id": "incomplete-checked-flow",
+      "description": "An incomplete checked flow produces an inconclusive result with no findings.",
+      "expectedStatus": "inconclusive",
+      "expectedOrderViolations": 0,
+      "expectedSkipped": 0,
+      "input": {
+        "before": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "complete",
+              "states": [
+                { "id": "start" },
+                { "id": "review" },
+                { "id": "payment" },
+                { "id": "done" }
+              ],
+              "edges": [
+                { "from": "start", "to": "review" },
+                { "from": "review", "to": "payment" },
+                { "from": "payment", "to": "done" }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "flows": [
+            {
+              "id": "checkout",
+              "status": "incomplete",
+              "states": [
+                { "id": "start" },
+                { "id": "review" },
+                { "id": "payment" },
+                { "id": "done" }
+              ],
+              "edges": [
+                { "from": "start", "to": "payment" },
+                { "from": "payment", "to": "review" },
+                { "from": "review", "to": "done" }
+              ]
+            }
+          ]
+        },
+        "orderedMilestones": [
+          { "flowId": "checkout", "firstStateId": "review", "secondStateId": "payment" }
+        ],
+        "entryStates": [{ "flowId": "checkout", "stateId": "start" }],
+        "successStates": [{ "flowId": "checkout", "stateId": "done" }]
+      }
+    }
+  ]
+}
