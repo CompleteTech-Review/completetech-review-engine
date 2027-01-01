@@ -1,0 +1,184 @@
+{
+  "id": "seeded-two-locale-revisions",
+  "revision": "seeded",
+  "input": {
+    "source": {
+      "locale": "en",
+      "messages": [
+        {
+          "id": "welcome",
+          "defaultMessage": "Hello, {name}",
+          "location": {
+            "file": "messages/en.json",
+            "line": 4
+          }
+        },
+        {
+          "id": "same",
+          "defaultMessage": "Account settings",
+          "location": {
+            "file": "messages/en.json",
+            "line": 8
+          }
+        },
+        {
+          "id": "checkout",
+          "defaultMessage": "Pay now",
+          "location": {
+            "file": "messages/en.json",
+            "line": 12
+          }
+        },
+        {
+          "id": "no-provenance",
+          "defaultMessage": "Source text without recorded provenance",
+          "location": {
+            "file": "messages/en.json",
+            "line": 16
+          }
+        }
+      ]
+    },
+    "translations": [
+      {
+        "locale": "fr",
+        "messages": [
+          {
+            "id": "welcome",
+            "message": "Bienvenue, {name}",
+            "location": {
+              "file": "messages/fr.json",
+              "line": 5
+            },
+            "sourceDigest": "c5d9b4ccf8cb35e8fdfcd54a6898a577374b86e59dfc395eab7466dfbf2c0c05"
+          },
+          {
+            "id": "same",
+            "message": "Paramètres du compte",
+            "location": {
+              "file": "messages/fr.json",
+              "line": 9
+            },
+            "sourceDigest": "a587aa1f4ffc501682f3874f8fae815e39a88739eb6f95830120cf4efe1d1621"
+          },
+          {
+            "id": "checkout",
+            "message": "Payer maintenant",
+            "location": {
+              "file": "messages/fr.json",
+              "line": 13
+            },
+            "sourceDigest": "a63deadb8b917f712ee3a3403d38996606a06db0070f2e8559ff35432a0fb863"
+          },
+          {
+            "id": "no-provenance",
+            "message": "Sans origine",
+            "location": {
+              "file": "messages/fr.json",
+              "line": 17
+            }
+          }
+        ]
+      },
+      {
+        "locale": "de",
+        "messages": [
+          {
+            "id": "welcome",
+            "message": "Willkommen, {name}",
+            "location": {
+              "file": "messages/de.json",
+              "line": 5
+            },
+            "sourceDigest": "ca234318c52e34de43e6966185cb55836a833ddf2383d11f5b460e2d5ea66b10"
+          },
+          {
+            "id": "same",
+            "message": "Kontoeinstellungen",
+            "location": {
+              "file": "messages/de.json",
+              "line": 9
+            },
+            "sourceDigest": "a587aa1f4ffc501682f3874f8fae815e39a88739eb6f95830120cf4efe1d1621"
+          },
+          {
+            "id": "checkout",
+            "message": "Jetzt bezahlen",
+            "location": {
+              "file": "messages/de.json",
+              "line": 13
+            },
+            "sourceDigest": "07d58a16d86906fd668f264ce64bd9d9c5ee688a08e989de5fb556b47ba3f8e1"
+          },
+          {
+            "id": "no-provenance",
+            "message": "Ohne Herkunft",
+            "location": {
+              "file": "messages/de.json",
+              "line": 17
+            },
+            "sourceDigestStatus": "incomplete"
+          }
+        ]
+      }
+    ]
+  },
+  "expected": [
+    {
+      "code": "stale-translation",
+      "locale": "fr",
+      "messageId": "welcome",
+      "sourceLocation": {
+        "file": "messages/en.json",
+        "line": 4
+      },
+      "targetLocation": {
+        "file": "messages/fr.json",
+        "line": 5
+      },
+      "expectedSourceDigest": "ca234318c52e34de43e6966185cb55836a833ddf2383d11f5b460e2d5ea66b10",
+      "recordedSourceDigest": "c5d9b4ccf8cb35e8fdfcd54a6898a577374b86e59dfc395eab7466dfbf2c0c05"
+    },
+    {
+      "code": "stale-translation",
+      "locale": "de",
+      "messageId": "checkout",
+      "sourceLocation": {
+        "file": "messages/en.json",
+        "line": 12
+      },
+      "targetLocation": {
+        "file": "messages/de.json",
+        "line": 13
+      },
+      "expectedSourceDigest": "a63deadb8b917f712ee3a3403d38996606a06db0070f2e8559ff35432a0fb863",
+      "recordedSourceDigest": "07d58a16d86906fd668f264ce64bd9d9c5ee688a08e989de5fb556b47ba3f8e1"
+    },
+    {
+      "code": "missing-source-digest",
+      "locale": "fr",
+      "messageId": "no-provenance",
+      "sourceLocation": {
+        "file": "messages/en.json",
+        "line": 16
+      },
+      "targetLocation": {
+        "file": "messages/fr.json",
+        "line": 17
+      }
+    },
+    {
+      "code": "incomplete-source-digest",
+      "locale": "de",
+      "messageId": "no-provenance",
+      "sourceLocation": {
+        "file": "messages/en.json",
+        "line": 16
+      },
+      "targetLocation": {
+        "file": "messages/de.json",
+        "line": 17
+      }
+    }
+  ]
+}

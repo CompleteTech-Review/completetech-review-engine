@@ -1,0 +1,345 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "anchor-target-identity-corpus-v1",
+  "agentId": "docsmith",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline paired link and renderer-anchor inventories for silent heading retargets. No network requests or Markdown rendering.",
+  "cases": [
+    {
+      "id": "seeded-duplicate-suffix-retarget",
+      "description": "Inserting a duplicate title takes the still-valid suffix anchor from the original heading.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/guide.md",
+            "anchors": [
+              { "headingId": "guide-setup-original", "anchorId": "setup", "line": 8 },
+              { "headingId": "guide-setup-advanced", "anchorId": "setup-1", "line": 28 }
+            ]
+          },
+          { "path": "docs/index.md", "anchors": [] }
+        ],
+        "links": [
+          {
+            "occurrenceId": "index-advanced-setup",
+            "sourcePath": "docs/index.md",
+            "line": 11,
+            "destination": "guide.md#setup-1"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/guide.md",
+            "anchors": [
+              { "headingId": "guide-setup-original", "anchorId": "setup", "line": 8 },
+              { "headingId": "guide-setup-intro", "anchorId": "setup-1", "line": 19 },
+              { "headingId": "guide-setup-advanced", "anchorId": "setup-2", "line": 39 }
+            ]
+          },
+          { "path": "docs/index.md", "anchors": [] }
+        ],
+        "links": [
+          {
+            "occurrenceId": "index-advanced-setup",
+            "sourcePath": "docs/index.md",
+            "line": 14,
+            "destination": "guide.md#setup-1"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "seeded-duplicate-suffix-retarget",
+          "status": "retargeted",
+          "occurrenceId": "index-advanced-setup",
+          "sourcePath": "docs/index.md",
+          "line": 14,
+          "targetPath": "docs/guide.md",
+          "previousHeading": {
+            "headingId": "guide-setup-advanced",
+            "path": "docs/guide.md",
+            "line": 28
+          },
+          "currentHeading": {
+            "headingId": "guide-setup-intro",
+            "path": "docs/guide.md",
+            "line": 19
+          }
+        }
+      ]
+    },
+    {
+      "id": "same-page-encoded-fragment-retarget",
+      "description": "A same-page fragment remains valid but now resolves to an inserted duplicate heading.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/setup guide.md",
+            "anchors": [
+              { "headingId": "same-page-original", "anchorId": "quick-start", "line": 5 },
+              { "headingId": "same-page-reference", "anchorId": "quick-start-1", "line": 24 }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "same-page-reference-link",
+            "sourcePath": "docs/setup guide.md",
+            "line": 31,
+            "destination": "#quick-start-%31"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/setup guide.md",
+            "anchors": [
+              { "headingId": "same-page-original", "anchorId": "quick-start", "line": 5 },
+              { "headingId": "same-page-added", "anchorId": "quick-start-1", "line": 17 },
+              { "headingId": "same-page-reference", "anchorId": "quick-start-2", "line": 33 }
+            ]
+          }
+        ],
+        "links": [
+          {
+            "occurrenceId": "same-page-reference-link",
+            "sourcePath": "docs/setup guide.md",
+            "line": 36,
+            "destination": "#quick-start-%31"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "same-page-encoded-fragment-retarget",
+          "status": "retargeted",
+          "occurrenceId": "same-page-reference-link",
+          "sourcePath": "docs/setup guide.md",
+          "line": 36,
+          "targetPath": "docs/setup guide.md",
+          "previousHeading": {
+            "headingId": "same-page-reference",
+            "path": "docs/setup guide.md",
+            "line": 24
+          },
+          "currentHeading": {
+            "headingId": "same-page-added",
+            "path": "docs/setup guide.md",
+            "line": 17
+          }
+        }
+      ]
+    },
+    {
+      "id": "relative-query-encoded-fragment-retarget",
+      "description": "A relative link with a query and encoded fragment retains its destination and retargets.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/reference/api guide.md",
+            "anchors": [
+              { "headingId": "api-auth-original", "anchorId": "auth", "line": 9 },
+              { "headingId": "api-auth-details", "anchorId": "auth-%C3%A9-1", "line": 40 }
+            ]
+          },
+          { "path": "docs/reference/index.md", "anchors": [] }
+        ],
+        "links": [
+          {
+            "occurrenceId": "api-auth-details-link",
+            "sourcePath": "docs/reference/index.md",
+            "line": 7,
+            "destination": "api%20guide.md?view=full#auth-%25C3%25A9-1"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/reference/api guide.md",
+            "anchors": [
+              { "headingId": "api-auth-original", "anchorId": "auth", "line": 9 },
+              { "headingId": "api-auth-added", "anchorId": "auth-%C3%A9-1", "line": 22 },
+              { "headingId": "api-auth-details", "anchorId": "auth-%C3%A9-2", "line": 45 }
+            ]
+          },
+          { "path": "docs/reference/index.md", "anchors": [] }
+        ],
+        "links": [
+          {
+            "occurrenceId": "api-auth-details-link",
+            "sourcePath": "docs/reference/index.md",
+            "line": 12,
+            "destination": "api%20guide.md?view=full#auth-%25C3%25A9-1"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "relative-query-encoded-fragment-retarget",
+          "status": "retargeted",
+          "occurrenceId": "api-auth-details-link",
+          "sourcePath": "docs/reference/index.md",
+          "line": 12,
+          "targetPath": "docs/reference/api guide.md",
+          "previousHeading": {
+            "headingId": "api-auth-details",
+            "path": "docs/reference/api guide.md",
+            "line": 40
+          },
+          "currentHeading": {
+            "headingId": "api-auth-added",
+            "path": "docs/reference/api guide.md",
+            "line": 22
+          }
+        }
+      ]
+    },
+    {
+      "id": "corrected-link-to-shifted-suffix",
+      "description": "The link is deliberately corrected to the original heading's new suffix in the head.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/guide.md",
+            "anchors": [
+              { "headingId": "corrected-original", "anchorId": "install", "line": 4 },
+              { "headingId": "corrected-target", "anchorId": "install-1", "line": 20 }
+            ]
+          },
+          { "path": "docs/index.md", "anchors": [] }
+        ],
+        "links": [
+          {
+            "occurrenceId": "corrected-install-link",
+            "sourcePath": "docs/index.md",
+            "line": 4,
+            "destination": "guide.md#install-1"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/guide.md",
+            "anchors": [
+              { "headingId": "corrected-original", "anchorId": "install", "line": 4 },
+              { "headingId": "corrected-added", "anchorId": "install-1", "line": 12 },
+              { "headingId": "corrected-target", "anchorId": "install-2", "line": 29 }
+            ]
+          },
+          { "path": "docs/index.md", "anchors": [] }
+        ],
+        "links": [
+          {
+            "occurrenceId": "corrected-install-link",
+            "sourcePath": "docs/index.md",
+            "line": 6,
+            "destination": "guide.md#install-2"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "independent-clean-line-shift",
+      "description": "Independent clean revisions move a heading and link while preserving the resolved heading identity.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/clean.md",
+            "anchors": [
+              { "headingId": "clean-stable-heading", "anchorId": "stable", "line": 10 },
+              { "headingId": "clean-other-heading", "anchorId": "other", "line": 26 }
+            ]
+          },
+          { "path": "docs/index.md", "anchors": [] }
+        ],
+        "links": [
+          {
+            "occurrenceId": "clean-stable-link",
+            "sourcePath": "docs/index.md",
+            "line": 3,
+            "destination": "clean.md#stable"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/clean.md",
+            "anchors": [
+              { "headingId": "clean-other-heading", "anchorId": "other", "line": 3 },
+              { "headingId": "clean-stable-heading", "anchorId": "stable", "line": 37 }
+            ]
+          },
+          { "path": "docs/index.md", "anchors": [] }
+        ],
+        "links": [
+          {
+            "occurrenceId": "clean-stable-link",
+            "sourcePath": "docs/index.md",
+            "line": 15,
+            "destination": "clean.md#stable"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "ambiguous-anchor-inventories",
+      "description": "Duplicate matching anchors prevent a confirmed heading comparison and remain unscored.",
+      "base": {
+        "files": [
+          {
+            "path": "docs/ambiguous.md",
+            "anchors": [{ "headingId": "ambiguous-base-heading", "anchorId": "repeat", "line": 6 }]
+          },
+          { "path": "docs/index.md", "anchors": [] }
+        ],
+        "links": [
+          {
+            "occurrenceId": "ambiguous-link",
+            "sourcePath": "docs/index.md",
+            "line": 9,
+            "destination": "ambiguous.md#repeat"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          {
+            "path": "docs/ambiguous.md",
+            "anchors": [
+              { "headingId": "ambiguous-head-one", "anchorId": "repeat", "line": 7 },
+              { "headingId": "ambiguous-head-two", "anchorId": "repeat", "line": 20 }
+            ]
+          },
+          { "path": "docs/index.md", "anchors": [] }
+        ],
+        "links": [
+          {
+            "occurrenceId": "ambiguous-link",
+            "sourcePath": "docs/index.md",
+            "line": 11,
+            "destination": "ambiguous.md#repeat"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "caseId": "ambiguous-anchor-inventories",
+          "status": "inconclusive",
+          "reason": "ambiguous-anchor",
+          "occurrenceId": "ambiguous-link",
+          "sourcePath": "docs/index.md",
+          "line": 11,
+          "targetPath": "docs/ambiguous.md"
+        }
+      ]
+    }
+  ]
+}

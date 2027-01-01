@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-remove-event-and-sibling-field",
+      "description": "Removes one complete event and drops a required field from a similarly named surviving event while retaining optional additions.",
+      "before": {
+        "complete": true,
+        "contract": {
+          "version": "1.0.0",
+          "events": [
+            {
+              "name": "job.finished",
+              "fields": [
+                { "name": "status", "type": "string", "required": true, "nullable": false },
+                { "name": "durationMs", "type": "number", "required": true, "nullable": false }
+              ]
+            },
+            {
+              "name": "job.finish",
+              "fields": [
+                { "name": "status", "type": "string", "required": true, "nullable": false },
+                { "name": "workerId", "type": "string", "required": true, "nullable": false },
+                { "name": "note", "type": "string", "required": false, "nullable": true }
+              ]
+            },
+            {
+              "name": "queue.ready",
+              "fields": [{ "name": "queue", "type": "string", "required": true, "nullable": false }]
+            }
+          ]
+        }
+      },
+      "after": {
+        "complete": true,
+        "contract": {
+          "version": "1.1.0",
+          "events": [
+            {
+              "name": "queue.ready",
+              "fields": [
+                { "name": "depth", "type": "number", "required": false, "nullable": false },
+                { "name": "queue", "type": "string", "required": true, "nullable": false }
+              ]
+            },
+            {
+              "name": "job.finish",
+              "fields": [
+                { "name": "workerId", "type": "string", "required": true, "nullable": false },
+                { "name": "traceId", "type": "string", "required": false, "nullable": true },
+                { "name": "note", "type": "string", "required": false, "nullable": true }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        { "code": "removed-event", "event": "job.finished" },
+        { "code": "removed-required-field", "event": "job.finish", "field": "status" }
+      ]
+    },
+    {
+      "id": "corrected-seeded-retains-additions",
+      "description": "Restores the removed event and field in a corrected revision while retaining the unrelated optional trace identifier.",
+      "before": {
+        "complete": true,
+        "contract": {
+          "version": "1.0.0",
+          "events": [
+            {
+              "name": "job.finished",
+              "fields": [
+                { "name": "status", "type": "string", "required": true, "nullable": false },
+                { "name": "durationMs", "type": "number", "required": true, "nullable": false }
+              ]
+            },
+            {
+              "name": "job.finish",
+              "fields": [
+                { "name": "status", "type": "string", "required": true, "nullable": false },
+                { "name": "workerId", "type": "string", "required": true, "nullable": false }
+              ]
+            }
+          ]
+        }
+      },
+      "after": {
+        "complete": true,
+        "contract": {
+          "version": "1.2.0",
+          "events": [
+            {
+              "name": "job.finish",
+              "fields": [
+                { "name": "traceId", "type": "string", "required": false, "nullable": true },
+                { "name": "workerId", "type": "string", "required": true, "nullable": false },
+                { "name": "status", "type": "string", "required": true, "nullable": false }
+              ]
+            },
+            {
+              "name": "job.finished",
+              "fields": [
+                { "name": "durationMs", "type": "number", "required": true, "nullable": false },
+                { "name": "status", "type": "string", "required": true, "nullable": false }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "independent-clean-reorder-and-optional-addition",
+      "description": "An independent clean revision reorders declarations and adds optional fields.",
+      "before": {
+        "complete": true,
+        "contract": {
+          "version": "3.0.0",
+          "events": [
+            {
+              "name": "cache.refresh",
+              "fields": [
+                { "name": "cache", "type": "string", "required": true, "nullable": false },
+                { "name": "startedAt", "type": "number", "required": true, "nullable": false }
+              ]
+            },
+            {
+              "name": "cache.refreshed",
+              "fields": [
+                { "name": "itemCount", "type": "number", "required": true, "nullable": false }
+              ]
+            }
+          ]
+        }
+      },
+      "after": {
+        "complete": true,
+        "contract": {
+          "version": "3.1.0",
+          "events": [
+            {
+              "name": "cache.refreshed",
+              "fields": [
+                { "name": "source", "type": "string", "required": false, "nullable": true },
+                { "name": "itemCount", "type": "number", "required": true, "nullable": false }
+              ]
+            },
+            {
+              "name": "cache.refresh",
+              "fields": [
+                { "name": "startedAt", "type": "number", "required": true, "nullable": false },
+                { "name": "cache", "type": "string", "required": true, "nullable": false },
+                { "name": "trigger", "type": "string", "required": false, "nullable": true }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "incomplete-inventory-unscored",
+      "description": "A visible event removal is withheld from scoring because the after inventory is incomplete.",
+      "before": {
+        "complete": true,
+        "contract": {
+          "version": "4.0.0",
+          "events": [
+            {
+              "name": "report.ready",
+              "fields": [
+                { "name": "reportId", "type": "string", "required": true, "nullable": false }
+              ]
+            }
+          ]
+        }
+      },
+      "after": {
+        "complete": false,
+        "contract": { "version": "4.1.0", "events": [] }
+      },
+      "expected": [],
+      "unscored": true
+    }
+  ]
+}
