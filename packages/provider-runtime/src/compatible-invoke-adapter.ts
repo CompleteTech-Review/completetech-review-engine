@@ -13,6 +13,7 @@ import {
   encodeOpenAICompatibleRequest,
   type OpenAICompatibleProfile,
 } from './openai-compatible-codec.js';
+import type { RunCacheObservationHandoff } from './cache-observation-handoff.js';
 import { Operation } from './transport.js';
 
 const PROVIDER = 'openai-compatible';
@@ -30,6 +31,11 @@ export interface CompatibleInvokeAdapterOptions {
   readonly exchange: CompatibleByteExchange;
   /** Whole-operation deadline in milliseconds; default 5000 (100–30000). */
   readonly timeoutMs?: number;
+}
+
+/** Internal per-call observation opt-in; ordinary provider call options stay unchanged. */
+export interface CompatibleCallOptions extends ProviderCallOptions {
+  readonly runCacheObservation?: RunCacheObservationHandoff;
 }
 
 function assertPlainOptions(value: unknown, allowed: readonly string[]): Record<string, unknown> {
@@ -136,7 +142,7 @@ export class CompatibleInvokeAdapter implements ProviderAdapter {
 
   async invoke<T = never>(
     request: ProviderRequest<T>,
-    options?: ProviderCallOptions,
+    options?: CompatibleCallOptions,
   ): Promise<ProviderResponse<T>> {
     const operation = new Operation(
       options?.signal,
@@ -158,9 +164,15 @@ export class CompatibleInvokeAdapter implements ProviderAdapter {
       } catch {
         throw failure('output_invalid');
       }
-      const response = await operation.wait(() => encoded.decode(rawJson));
+      const decoded = await operation.wait(() => encoded.decodeWithCacheUsage(rawJson));
       operation.active();
-      return response;
+      options?.runCacheObservation?.capture({
+        usage: decoded.response.usage,
+        ...(decoded.cacheReadInputTokens === undefined
+          ? {}
+          : { cacheUsage: { cacheReadInputTokens: decoded.cacheReadInputTokens } }),
+      });
+      return decoded.response;
     } catch (error) {
       operation.active();
       throw normalizeFailure(error);
