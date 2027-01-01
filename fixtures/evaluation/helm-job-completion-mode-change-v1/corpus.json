@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "helm-job-completion-mode-change-v1",
+  "scope": "Synthetic offline render observations. Resource and source-document labels are independent; no Kubernetes default inference or controller behavior is evaluated.",
+  "cases": [
+    {
+      "id": "seeded-job-and-cronjob-transitions",
+      "input": {
+        "before": [
+          {
+            "kind": "Job",
+            "name": "reindex",
+            "namespace": "batch",
+            "documentIndex": 0,
+            "mode": "NonIndexed"
+          },
+          {
+            "kind": "CronJob",
+            "name": "rollup",
+            "namespace": "batch",
+            "documentIndex": 1,
+            "mode": "Indexed"
+          }
+        ],
+        "after": [
+          {
+            "kind": "Job",
+            "name": "reindex",
+            "namespace": "batch",
+            "documentIndex": 0,
+            "mode": "Indexed"
+          },
+          {
+            "kind": "CronJob",
+            "name": "rollup",
+            "namespace": "batch",
+            "documentIndex": 1,
+            "mode": "NonIndexed"
+          }
+        ]
+      },
+      "expected": {
+        "resources": ["batch/v1|Job|batch|reindex", "batch/v1|CronJob|batch|rollup"],
+        "sourceDocuments": [
+          "templates/before.yaml#0>templates/after.yaml#0",
+          "templates/before.yaml#1>templates/after.yaml#1"
+        ],
+        "uncertain": []
+      }
+    },
+    {
+      "id": "clean-relocation-and-count-only-change",
+      "input": {
+        "before": [
+          {
+            "kind": "Job",
+            "name": "steady",
+            "namespace": "batch",
+            "documentIndex": 0,
+            "mode": "Indexed"
+          }
+        ],
+        "after": [
+          {
+            "kind": "Job",
+            "name": "steady",
+            "namespace": "batch",
+            "documentIndex": 2,
+            "mode": "Indexed"
+          }
+        ]
+      },
+      "expected": { "resources": [], "sourceDocuments": [], "uncertain": [] }
+    },
+    {
+      "id": "missing-mode-remains-uncertain",
+      "input": {
+        "before": [
+          {
+            "kind": "Job",
+            "name": "unknown",
+            "namespace": "batch",
+            "documentIndex": 0,
+            "mode": "NonIndexed"
+          }
+        ],
+        "after": [{ "kind": "Job", "name": "unknown", "namespace": "batch", "documentIndex": 0 }]
+      },
+      "expected": {
+        "resources": [],
+        "sourceDocuments": [],
+        "uncertain": ["completion-mode-observation-missing|after|batch/v1|Job|batch|unknown"]
+      }
+    }
+  ]
+}
