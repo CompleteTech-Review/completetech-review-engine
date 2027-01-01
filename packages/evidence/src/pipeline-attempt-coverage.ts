@@ -55,6 +55,16 @@ function isPositiveSafeInt(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 
+function addSafeCount(left: number, right: number): number {
+  if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right) || left < 0 || right < 0) {
+    throw new PipelineRunHistoryError('invalid_input');
+  }
+  if (right > Number.MAX_SAFE_INTEGER - left) {
+    throw new PipelineRunHistoryError('size_limit');
+  }
+  return left + right;
+}
+
 function computeMissingIntervals(attempts: readonly PipelineRunAttempt[]): {
   readonly highestObservedAttempt: number;
   readonly missingIntervals: readonly MissingAttemptInterval[];
@@ -86,7 +96,7 @@ function computeMissingIntervals(attempts: readonly PipelineRunAttempt[]): {
       const start = expectedNext;
       const end = ordinal - 1;
       missingIntervals.push(Object.freeze({ start, end }));
-      missingAttemptCount += end - start + 1;
+      missingAttemptCount = addSafeCount(missingAttemptCount, end - start + 1);
     }
     previous = ordinal;
     if (ordinal < Number.MAX_SAFE_INTEGER) {
@@ -138,8 +148,8 @@ function assessWorkflowCoverage(
   let hasAttemptGaps = false;
 
   for (const run of runs) {
-    observedAttemptCount += run.observedAttemptCount;
-    missingAttemptCount += run.missingAttemptCount;
+    observedAttemptCount = addSafeCount(observedAttemptCount, run.observedAttemptCount);
+    missingAttemptCount = addSafeCount(missingAttemptCount, run.missingAttemptCount);
     if (run.state === 'pending') {
       hasPendingRun = true;
     }
@@ -188,8 +198,8 @@ export function assessPipelineAttemptCoverage(
   let hasAttemptGaps = false;
 
   for (const workflow of workflows) {
-    observedAttemptCount += workflow.observedAttemptCount;
-    missingAttemptCount += workflow.missingAttemptCount;
+    observedAttemptCount = addSafeCount(observedAttemptCount, workflow.observedAttemptCount);
+    missingAttemptCount = addSafeCount(missingAttemptCount, workflow.missingAttemptCount);
     if (workflow.absent) {
       hasAbsentWorkflows = true;
     }
