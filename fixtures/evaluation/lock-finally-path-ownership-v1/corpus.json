@@ -1,0 +1,135 @@
+[
+  {
+    "id": "failed-acquisition-defect",
+    "graph": {
+      "lock": "lock:queue",
+      "entry": "try-lock",
+      "complete": true,
+      "nodes": [
+        {
+          "id": "try-lock",
+          "operation": "acquire",
+          "location": { "path": "src/queue.ts", "line": 14 }
+        },
+        {
+          "id": "finally-release",
+          "operation": "release",
+          "location": { "path": "src/queue.ts", "line": 22 }
+        }
+      ],
+      "edges": [
+        { "from": "try-lock", "to": "finally-release", "kind": "failure" },
+        { "from": "try-lock", "to": "finally-release", "kind": "success" }
+      ]
+    },
+    "labels": [
+      { "release": { "path": "src/queue.ts", "line": 22 }, "witness": ["try-lock:failure"] }
+    ]
+  },
+  {
+    "id": "guarded-clean",
+    "graph": {
+      "lock": "lock:guarded",
+      "entry": "try-lock",
+      "complete": true,
+      "nodes": [
+        {
+          "id": "try-lock",
+          "operation": "acquire",
+          "location": { "path": "src/guarded.ts", "line": 4 }
+        },
+        {
+          "id": "release",
+          "operation": "release",
+          "location": { "path": "src/guarded.ts", "line": 9 }
+        }
+      ],
+      "edges": [{ "from": "try-lock", "to": "release", "kind": "success" }]
+    },
+    "labels": []
+  },
+  {
+    "id": "retry-clean",
+    "graph": {
+      "lock": "lock:retry",
+      "entry": "attempt-one",
+      "complete": true,
+      "nodes": [
+        {
+          "id": "attempt-one",
+          "operation": "acquire",
+          "location": { "path": "src/retry.ts", "line": 5 }
+        },
+        {
+          "id": "attempt-two",
+          "operation": "acquire",
+          "location": { "path": "src/retry.ts", "line": 8 }
+        },
+        {
+          "id": "release",
+          "operation": "release",
+          "location": { "path": "src/retry.ts", "line": 12 }
+        }
+      ],
+      "edges": [
+        { "from": "attempt-one", "to": "attempt-two", "kind": "failure" },
+        { "from": "attempt-two", "to": "release", "kind": "success" }
+      ]
+    },
+    "labels": []
+  },
+  {
+    "id": "join-defect",
+    "graph": {
+      "lock": "lock:joined",
+      "entry": "acquire",
+      "complete": true,
+      "nodes": [
+        {
+          "id": "acquire",
+          "operation": "acquire",
+          "location": { "path": "src/join.ts", "line": 3 }
+        },
+        { "id": "join", "operation": "none", "location": { "path": "src/join.ts", "line": 7 } },
+        {
+          "id": "release",
+          "operation": "release",
+          "location": { "path": "src/join.ts", "line": 10 }
+        }
+      ],
+      "edges": [
+        { "from": "acquire", "to": "join", "kind": "success" },
+        { "from": "acquire", "to": "join", "kind": "failure" },
+        { "from": "join", "to": "release", "kind": "normal" }
+      ]
+    },
+    "labels": [
+      {
+        "release": { "path": "src/join.ts", "line": 10 },
+        "witness": ["acquire:failure", "join:normal"]
+      }
+    ]
+  },
+  {
+    "id": "incomplete-unknown",
+    "graph": {
+      "lock": "lock:partial",
+      "entry": "acquire",
+      "complete": false,
+      "nodes": [
+        {
+          "id": "acquire",
+          "operation": "acquire",
+          "location": { "path": "src/partial.ts", "line": 2 }
+        },
+        {
+          "id": "release",
+          "operation": "release",
+          "location": { "path": "src/partial.ts", "line": 8 }
+        }
+      ],
+      "edges": [{ "from": "acquire", "to": "release", "kind": "exception" }]
+    },
+    "labels": []
+  }
+]
