@@ -29,25 +29,35 @@ const mismatch: LedgerMismatchDecision = {
   alert: { code: 'ledger_mismatch' },
 };
 
-function scoped(
-  snapshot: LedgerSnapshot | undefined,
-  tenantId: string,
-): snapshot is LedgerSnapshot {
-  return (
-    snapshot?.complete === true &&
-    Array.isArray(snapshot.entries) &&
-    snapshot.entries.every(
-      (entry: unknown) =>
-        typeof entry === 'object' &&
-        entry !== null &&
-        'tenantId' in entry &&
-        entry.tenantId === tenantId,
-    )
-  );
+function capture(snapshot: LedgerSnapshot | undefined, tenantId: string): LedgerLeg[] | undefined {
+  if (snapshot === undefined || snapshot.complete !== true || !Array.isArray(snapshot.entries))
+    return undefined;
+  const entries = snapshot.entries;
+  const length = entries.length;
+  if (!Number.isSafeInteger(length) || length < 0) return undefined;
+  const rows: LedgerLeg[] = [];
+  for (let index = 0; index < length; index += 1) {
+    if (!Object.hasOwn(entries, index)) return undefined;
+    const value: unknown = entries[index];
+    if (typeof value !== 'object' || value === null) return undefined;
+    const row = value as Record<string, unknown>;
+    const rowTenantId = row.tenantId;
+    const key = row.key;
+    const account = row.account;
+    const units = row.units;
+    if (rowTenantId !== tenantId) return undefined;
+    rows.push({
+      tenantId: rowTenantId,
+      key: key as string,
+      account: account as string,
+      units: units as bigint,
+    });
+  }
+  return rows;
 }
 
-function canonical(entries: readonly unknown[]): string[] {
-  return (entries as readonly LedgerLeg[])
+function canonical(entries: readonly LedgerLeg[]): string[] {
+  return entries
     .map(({ tenantId, key, account, units }) =>
       JSON.stringify([tenantId, key, account, units.toString()]),
     )
@@ -56,19 +66,23 @@ function canonical(entries: readonly unknown[]): string[] {
 
 /** Pure recommendation; callers must establish provenance, completeness and scope. */
 export function assessLedgerMismatch(input: LedgerMismatchInput): LedgerMismatchDecision {
-  if (
-    typeof input.tenantId !== 'string' ||
-    !input.tenantId.trim() ||
-    !scoped(input.ledger, input.tenantId)
-  )
-    return { ...unavailable, alert: { code: 'ledger_unavailable' } };
-  if (reconcileLedgerPostings(input.ledger.entries).length)
-    return { ...mismatch, alert: { code: 'ledger_mismatch' } };
-  if (!scoped(input.source, input.tenantId) || reconcileLedgerPostings(input.source.entries).length)
-    return { ...unavailable, alert: { code: 'ledger_unavailable' } };
-  const ledger = canonical(input.ledger.entries);
-  const source = canonical(input.source.entries);
-  if (ledger.length !== source.length || ledger.some((leg, index) => leg !== source[index]))
-    return { ...mismatch, alert: { code: 'ledger_mismatch' } };
-  return { observation: 'clean', hold: false, alert: null };
+  try {
+    const tenantId = input.tenantId;
+    if (typeof tenantId !== 'string' || !tenantId.trim()) return { ...unavailable };
+    const ledger = capture(input.ledger, tenantId);
+    if (!ledger) return { ...unavailable };
+    if (reconcileLedgerPostings(ledger).length) return { ...mismatch };
+    const source = capture(input.source, tenantId);
+    if (!source || reconcileLedgerPostings(source).length) return { ...unavailable };
+    const ledgerLegs = canonical(ledger);
+    const sourceLegs = canonical(source);
+    if (
+      ledgerLegs.length !== sourceLegs.length ||
+      ledgerLegs.some((leg, index) => leg !== sourceLegs[index])
+    )
+      return { ...mismatch };
+    return { observation: 'clean', hold: false, alert: null };
+  } catch {
+    return { ...unavailable };
+  }
 }
