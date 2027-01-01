@@ -16,6 +16,10 @@ import {
   type WorkflowNodeHandlers,
   type WorkflowRouter,
 } from './workflow-node-dispatch.js';
+import {
+  dispatchWorkflowNodeWithObservation,
+  type WorkflowStageObservation,
+} from './workflow-stage-observations.js';
 
 export interface WorkflowSerialReplayStore extends WorkflowCompletionCommitPort {
   /** Read the authoritative completion snapshot for this pinned run. */
@@ -24,6 +28,19 @@ export interface WorkflowSerialReplayStore extends WorkflowCompletionCommitPort 
     runId: string;
     versionId: string;
   }): Promise<PinnedNodeCompletionSnapshot>;
+}
+
+export interface WorkflowSerialReplayObserveOptions {
+  /** Monotonic finite millisecond clock passed to `dispatchWorkflowNodeWithObservation`. */
+  clock: () => number;
+}
+
+export type WorkflowSerialReplayPersistenceOutcome =
+  'committed' | 'conflict' | 'acknowledgement_unknown';
+
+export interface WorkflowSerialReplayObservation {
+  dispatch: WorkflowStageObservation;
+  persistence: WorkflowSerialReplayPersistenceOutcome;
 }
 
 export interface WorkflowSerialReplayInput {
@@ -44,6 +61,12 @@ export interface WorkflowSerialReplayInput {
   finish?: WorkflowFinishInput;
   /** Optional step limit; defaults to graph.nodes.length and cannot exceed graph.nodes.length. */
   maxSteps?: number;
+  /**
+   * Opt-in stage observation collection for this invocation. When omitted, the
+   * runner calls `dispatchWorkflowNode` directly and omits `observations` from
+   * the result.
+   */
+  observe?: WorkflowSerialReplayObserveOptions;
 }
 
 export type WorkflowSerialReplayStopReason =
@@ -65,6 +88,7 @@ export interface WorkflowSerialReplayResult {
     authoritativeSnapshot: PinnedNodeCompletionSnapshot;
     replay: WorkflowGraphReplay;
   };
+  observations?: WorkflowSerialReplayObservation[];
 }
 
 function assertSnapshotBinding(
@@ -103,9 +127,12 @@ function assertSnapshotBinding(
   }
 }
 
+const MAX_OBSERVED_RUN_IDENTITY_LENGTH = 128;
+
 /**
  * Drive multiple ready nodes of one pinned DAG serially and offline using
- * `replayWorkflowGraph`, `dispatchWorkflowNode` and `commitWorkflowNodeCompletion`.
+ * `replayWorkflowGraph`, `dispatchWorkflowNode` (or `dispatchWorkflowNodeWithObservation`
+ * when `observe` is provided) and `commitWorkflowNodeCompletion`.
  *
  * Chooses ready nodes in deterministic lexicographical order, checkpoints each
  * terminal result before advancing, pauses without spinning when remaining
@@ -116,8 +143,18 @@ function assertSnapshotBinding(
 export async function runWorkflowSerialReplay(
   input: WorkflowSerialReplayInput,
 ): Promise<WorkflowSerialReplayResult> {
-  const { selection, runId, contentDigest, event, copyOutput, store, router, handlers, finish } =
-    input;
+  const {
+    selection,
+    runId,
+    contentDigest,
+    event,
+    copyOutput,
+    store,
+    router,
+    handlers,
+    finish,
+    observe,
+  } = input;
   if (typeof runId !== 'string' || runId.length === 0 || runId.trim() !== runId) {
     throw new Error('Invalid run id');
   }
@@ -145,6 +182,17 @@ export async function runWorkflowSerialReplay(
   if (!Number.isInteger(stepLimit) || stepLimit < 0 || stepLimit > graph.nodes.length) {
     throw new Error('maxSteps must be an integer between 0 and the graph node count');
   }
+  if (observe !== undefined) {
+    if (!observe || typeof observe !== 'object' || typeof observe.clock !== 'function') {
+      throw new Error('Observation clock must be a function');
+    }
+    if (
+      selection.tenantId.length > MAX_OBSERVED_RUN_IDENTITY_LENGTH ||
+      runId.length > MAX_OBSERVED_RUN_IDENTITY_LENGTH
+    ) {
+      throw new Error('Workflow stage run identity is required');
+    }
+  }
 
   let snapshot = await store.readSnapshot({
     tenantId: selection.tenantId,
@@ -157,25 +205,36 @@ export async function runWorkflowSerialReplay(
   const dispatchedNodeIds: string[] = [];
   const unavailableNodeIds: string[] = [];
   const unavailable = new Set<string>();
+  const observations: WorkflowSerialReplayObservation[] | undefined = observe ? [] : undefined;
   let steps = 0;
+
+  const withObservations = (base: WorkflowSerialReplayResult): WorkflowSerialReplayResult =>
+    observations ? { ...base, observations } : base;
 
   while (steps < stepLimit) {
     if (replay.ready.length === 0) {
-      return { reason: 'complete', steps, dispatchedNodeIds, unavailableNodeIds, snapshot, replay };
+      return withObservations({
+        reason: 'complete',
+        steps,
+        dispatchedNodeIds,
+        unavailableNodeIds,
+        snapshot,
+        replay,
+      });
     }
     const nodeId = replay.ready.find((candidate) => !unavailable.has(candidate));
     if (!nodeId) {
-      return {
+      return withObservations({
         reason: 'paused_unavailable',
         steps,
         dispatchedNodeIds,
         unavailableNodeIds,
         snapshot,
         replay,
-      };
+      });
     }
 
-    const dispatchResult = await dispatchWorkflowNode({
+    const dispatchInput = {
       document: graph,
       contentDigest,
       ledger: snapshot.ledger.ledger,
@@ -186,7 +245,15 @@ export async function runWorkflowSerialReplay(
       ...(router !== undefined ? { router } : {}),
       ...(handlers !== undefined ? { handlers } : {}),
       ...(finish !== undefined ? { finish } : {}),
-    });
+    };
+    const observed = observe
+      ? await dispatchWorkflowNodeWithObservation(
+          dispatchInput,
+          { tenantId: selection.tenantId, runId },
+          observe.clock,
+        )
+      : { result: await dispatchWorkflowNode(dispatchInput), observation: undefined };
+    const dispatchResult = observed.result;
 
     if (dispatchResult.kind === 'unavailable') {
       unavailable.add(nodeId);
@@ -206,7 +273,7 @@ export async function runWorkflowSerialReplay(
         contentDigest,
         authoritativeSnapshot.ledger.ledger,
       );
-      return {
+      return withObservations({
         reason: 'commit_conflict',
         steps,
         dispatchedNodeIds,
@@ -218,7 +285,7 @@ export async function runWorkflowSerialReplay(
           authoritativeSnapshot,
           replay: authoritativeReplay,
         },
-      };
+      });
     }
 
     const commitResult = await commitWorkflowNodeCompletion({
@@ -235,6 +302,9 @@ export async function runWorkflowSerialReplay(
     dispatchedNodeIds.push(nodeId);
 
     if (commitResult.kind === 'committed') {
+      if (observations && observed.observation) {
+        observations.push({ dispatch: observed.observation, persistence: 'committed' });
+      }
       snapshot = {
         ledger: {
           tenantId: selection.tenantId,
@@ -254,6 +324,9 @@ export async function runWorkflowSerialReplay(
     }
 
     if (commitResult.kind === 'conflict' || commitResult.kind === 'acknowledgement_unknown') {
+      if (observations && observed.observation) {
+        observations.push({ dispatch: observed.observation, persistence: commitResult.kind });
+      }
       const authoritativeSnapshot = await store.readSnapshot({
         tenantId: selection.tenantId,
         runId,
@@ -265,7 +338,7 @@ export async function runWorkflowSerialReplay(
         contentDigest,
         authoritativeSnapshot.ledger.ledger,
       );
-      return {
+      return withObservations({
         reason:
           commitResult.kind === 'conflict' ? 'commit_conflict' : 'commit_acknowledgement_unknown',
         steps,
@@ -278,20 +351,27 @@ export async function runWorkflowSerialReplay(
           authoritativeSnapshot,
           replay: authoritativeReplay,
         },
-      };
+      });
     }
   }
 
   if (replay.ready.length === 0) {
-    return { reason: 'complete', steps, dispatchedNodeIds, unavailableNodeIds, snapshot, replay };
+    return withObservations({
+      reason: 'complete',
+      steps,
+      dispatchedNodeIds,
+      unavailableNodeIds,
+      snapshot,
+      replay,
+    });
   }
   const hasAvailableCandidate = replay.ready.some((candidate) => !unavailable.has(candidate));
-  return {
+  return withObservations({
     reason: hasAvailableCandidate ? 'paused_step_limit' : 'paused_unavailable',
     steps,
     dispatchedNodeIds,
     unavailableNodeIds,
     snapshot,
     replay,
-  };
+  });
 }
