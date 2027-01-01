@@ -1,0 +1,773 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "snapshot-lock-continuity-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic before/after composite-read inventories for the internal offline consistency checker.",
+  "cases": [
+    {
+      "id": "individually-locked-composite-loss",
+      "description": "Both fields retain a lock, while the shared uninterrupted protection disappears.",
+      "input": {
+        "groups": [
+          {
+            "groupId": "account-snapshot",
+            "fieldIds": ["balance", "pending"]
+          }
+        ],
+        "before": {
+          "complete": true,
+          "reads": [
+            {
+              "siteId": "lost--balance",
+              "groupId": "account-snapshot",
+              "fieldId": "balance",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 0,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 10,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "lost--pending",
+              "groupId": "account-snapshot",
+              "fieldId": "pending",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 1,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 11,
+                "column": 3
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "reads": [
+            {
+              "siteId": "lost--balance",
+              "groupId": "account-snapshot",
+              "fieldId": "balance",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 0,
+              "heldLocks": [
+                {
+                  "lockId": "balance-mu",
+                  "acquisitionId": "balance-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 10,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "lost--pending",
+              "groupId": "account-snapshot",
+              "fieldId": "pending",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 1,
+              "heldLocks": [
+                {
+                  "lockId": "pending-mu",
+                  "acquisitionId": "pending-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 11,
+                "column": 3
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "findings": [
+          {
+            "caseId": "individually-locked-composite-loss",
+            "groupId": "account-snapshot",
+            "actorId": "reader",
+            "pathId": "main",
+            "reason": "lost-shared-acquisition",
+            "individuallyProtected": true,
+            "beforeSharedAcquisitions": [
+              {
+                "lockId": "account-mu",
+                "acquisitionId": "held-1"
+              }
+            ],
+            "afterSharedLockIds": [],
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "same-lock-reacquired",
+      "description": "Every field remains under the same named lock, but reads use separate acquisitions.",
+      "input": {
+        "groups": [
+          {
+            "groupId": "account-snapshot",
+            "fieldIds": ["balance", "pending"]
+          }
+        ],
+        "before": {
+          "complete": true,
+          "reads": [
+            {
+              "siteId": "reacquire--balance",
+              "groupId": "account-snapshot",
+              "fieldId": "balance",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 0,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 10,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "reacquire--pending",
+              "groupId": "account-snapshot",
+              "fieldId": "pending",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 1,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 11,
+                "column": 3
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "reads": [
+            {
+              "siteId": "reacquire--balance",
+              "groupId": "account-snapshot",
+              "fieldId": "balance",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 0,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-2"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 10,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "reacquire--pending",
+              "groupId": "account-snapshot",
+              "fieldId": "pending",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 1,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-3"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 11,
+                "column": 3
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "findings": [
+          {
+            "caseId": "same-lock-reacquired",
+            "groupId": "account-snapshot",
+            "actorId": "reader",
+            "pathId": "main",
+            "reason": "lock-release-and-reacquire",
+            "individuallyProtected": true,
+            "beforeSharedAcquisitions": [
+              {
+                "lockId": "account-mu",
+                "acquisitionId": "held-1"
+              }
+            ],
+            "afterSharedLockIds": ["account-mu"],
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "outer-acquisition-survives",
+      "description": "Nested inner acquisitions change while a shared outer acquisition stays uninterrupted.",
+      "input": {
+        "groups": [
+          {
+            "groupId": "account-snapshot",
+            "fieldIds": ["balance", "pending"]
+          }
+        ],
+        "before": {
+          "complete": true,
+          "reads": [
+            {
+              "siteId": "nested-balance",
+              "groupId": "account-snapshot",
+              "fieldId": "balance",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 0,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "outer-1"
+                },
+                {
+                  "lockId": "inner-balance",
+                  "acquisitionId": "inner-a-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 20,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "nested-pending",
+              "groupId": "account-snapshot",
+              "fieldId": "pending",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 1,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "outer-1"
+                },
+                {
+                  "lockId": "inner-pending",
+                  "acquisitionId": "inner-b-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 21,
+                "column": 3
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "reads": [
+            {
+              "siteId": "nested-balance",
+              "groupId": "account-snapshot",
+              "fieldId": "balance",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 0,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "outer-2"
+                },
+                {
+                  "lockId": "inner-balance",
+                  "acquisitionId": "inner-a-2"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 20,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "nested-pending",
+              "groupId": "account-snapshot",
+              "fieldId": "pending",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 1,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "outer-2"
+                },
+                {
+                  "lockId": "inner-pending",
+                  "acquisitionId": "inner-b-2"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 21,
+                "column": 3
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "findings": [],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "actor-and-branch-isolation",
+      "description": "Matching lock names in another actor and branch do not join or create findings.",
+      "input": {
+        "groups": [
+          {
+            "groupId": "account-snapshot",
+            "fieldIds": ["balance", "pending"]
+          }
+        ],
+        "before": {
+          "complete": true,
+          "reads": [
+            {
+              "siteId": "target--balance",
+              "groupId": "account-snapshot",
+              "fieldId": "balance",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 0,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 10,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "target--pending",
+              "groupId": "account-snapshot",
+              "fieldId": "pending",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 1,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 11,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "other-actor--balance",
+              "groupId": "account-snapshot",
+              "fieldId": "balance",
+              "actorId": "other-reader",
+              "pathId": "main",
+              "order": 0,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 10,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "other-actor--pending",
+              "groupId": "account-snapshot",
+              "fieldId": "pending",
+              "actorId": "other-reader",
+              "pathId": "main",
+              "order": 1,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 11,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "other-branch--balance",
+              "groupId": "account-snapshot",
+              "fieldId": "balance",
+              "actorId": "reader",
+              "pathId": "feature-branch",
+              "order": 0,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 10,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "other-branch--pending",
+              "groupId": "account-snapshot",
+              "fieldId": "pending",
+              "actorId": "reader",
+              "pathId": "feature-branch",
+              "order": 1,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 11,
+                "column": 3
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "reads": [
+            {
+              "siteId": "target--balance",
+              "groupId": "account-snapshot",
+              "fieldId": "balance",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 0,
+              "heldLocks": [
+                {
+                  "lockId": "balance-mu",
+                  "acquisitionId": "balance-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 10,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "target--pending",
+              "groupId": "account-snapshot",
+              "fieldId": "pending",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 1,
+              "heldLocks": [
+                {
+                  "lockId": "pending-mu",
+                  "acquisitionId": "pending-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 11,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "other-actor--balance",
+              "groupId": "account-snapshot",
+              "fieldId": "balance",
+              "actorId": "other-reader",
+              "pathId": "main",
+              "order": 0,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 10,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "other-actor--pending",
+              "groupId": "account-snapshot",
+              "fieldId": "pending",
+              "actorId": "other-reader",
+              "pathId": "main",
+              "order": 1,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 11,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "other-branch--balance",
+              "groupId": "account-snapshot",
+              "fieldId": "balance",
+              "actorId": "reader",
+              "pathId": "feature-branch",
+              "order": 0,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 10,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "other-branch--pending",
+              "groupId": "account-snapshot",
+              "fieldId": "pending",
+              "actorId": "reader",
+              "pathId": "feature-branch",
+              "order": 1,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 11,
+                "column": 3
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "findings": [
+          {
+            "caseId": "actor-and-branch-isolation",
+            "groupId": "account-snapshot",
+            "actorId": "reader",
+            "pathId": "main",
+            "reason": "lost-shared-acquisition",
+            "individuallyProtected": true,
+            "beforeSharedAcquisitions": [
+              {
+                "lockId": "account-mu",
+                "acquisitionId": "held-1"
+              }
+            ],
+            "afterSharedLockIds": [],
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "changed-read-site-inventory",
+      "description": "A changed site inventory is reported as inconclusive, not a protection-loss finding.",
+      "input": {
+        "groups": [
+          {
+            "groupId": "account-snapshot",
+            "fieldIds": ["balance", "pending"]
+          }
+        ],
+        "before": {
+          "complete": true,
+          "reads": [
+            {
+              "siteId": "changed--balance",
+              "groupId": "account-snapshot",
+              "fieldId": "balance",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 0,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 10,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "changed--pending",
+              "groupId": "account-snapshot",
+              "fieldId": "pending",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 1,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 11,
+                "column": 3
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "reads": [
+            {
+              "siteId": "changed--balance",
+              "groupId": "account-snapshot",
+              "fieldId": "balance",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 0,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 10,
+                "column": 3
+              }
+            },
+            {
+              "siteId": "changed-new-site",
+              "groupId": "account-snapshot",
+              "fieldId": "pending",
+              "actorId": "reader",
+              "pathId": "main",
+              "order": 1,
+              "heldLocks": [
+                {
+                  "lockId": "account-mu",
+                  "acquisitionId": "held-1"
+                }
+              ],
+              "lockSetComplete": true,
+              "location": {
+                "file": "src/account/read.ts",
+                "line": 11,
+                "column": 3
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "findings": [],
+        "inconclusive": [
+          {
+            "caseId": "changed-read-site-inventory",
+            "groupId": "account-snapshot",
+            "actorId": "reader",
+            "pathId": "main",
+            "reason": "read-site-set-changed"
+          }
+        ]
+      }
+    }
+  ]
+}
