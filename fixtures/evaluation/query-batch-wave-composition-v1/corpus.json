@@ -1,0 +1,530 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "shared-pool-spare-capacity-absorbs-extra-request",
+      "description": "Ordered greedy packing increases requests from 2 to 3 when maxPayloadBytes drops from 130 to 110; the competing site uses 1 slot on shared pool-primary (capacity 4), so total calls grow from 3 to 4 and stay in 1 wave.",
+      "itemSizesBytes": [60, 60, 30, 30],
+      "payload": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-orders",
+              "siteIdentity": "query-orders",
+              "functionName": "loadOrders",
+              "file": "src/orders.ts",
+              "line": 18,
+              "multiplicity": "repeated",
+              "maxItems": 10,
+              "maxPayloadBytes": 130,
+              "requestOverheadBytes": 10
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-orders",
+              "siteIdentity": "query-orders",
+              "functionName": "loadOrders",
+              "file": "src/orders.ts",
+              "line": 47,
+              "multiplicity": "repeated",
+              "maxItems": 10,
+              "maxPayloadBytes": 110,
+              "requestOverheadBytes": 10
+            }
+          ]
+        }
+      },
+      "wave": {
+        "groupIdentity": "dispatch-group",
+        "targetSite": {
+          "functionIdentity": "fn-orders",
+          "siteIdentity": "query-orders",
+          "pool": { "poolIdentity": "pool-primary", "capacity": 4 }
+        },
+        "competitorSite": {
+          "functionIdentity": "fn-comp",
+          "siteIdentity": "query-comp",
+          "callCount": 1,
+          "pool": { "poolIdentity": "pool-primary", "capacity": 4 }
+        }
+      },
+      "expected": {
+        "payloadStatus": "complete",
+        "payloadDiagnostics": [
+          {
+            "code": "payload-batch-requests-increased",
+            "functionIdentity": "fn-orders",
+            "siteIdentity": "query-orders",
+            "functionName": "loadOrders",
+            "before": {
+              "file": "src/orders.ts",
+              "line": 18,
+              "maxItems": 10,
+              "maxPayloadBytes": 130,
+              "requestOverheadBytes": 10,
+              "requests": 2
+            },
+            "after": {
+              "file": "src/orders.ts",
+              "line": 47,
+              "maxItems": 10,
+              "maxPayloadBytes": 110,
+              "requestOverheadBytes": 10,
+              "requests": 3
+            },
+            "additionalRequests": 1,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "payloadCountIncreased": true,
+        "waveStatus": "complete",
+        "waveGroup": {
+          "groupIdentity": "dispatch-group",
+          "before": {
+            "minimumWaves": 1,
+            "largestPerSiteWaves": 1,
+            "contentionWaves": 0
+          },
+          "after": {
+            "minimumWaves": 1,
+            "largestPerSiteWaves": 1,
+            "contentionWaves": 0
+          },
+          "contentionWavesIncreased": false
+        },
+        "minimumWavesIncreased": false
+      }
+    },
+    {
+      "id": "shared-pool-crosses-wave-boundary",
+      "description": "Same ordered greedy packing regression (2 to 3 requests) paired with a competing site using 2 slots on shared pool-primary (capacity 4); total calls grow from 4 to 5, crossing the wave boundary from 1 to 2 waves.",
+      "itemSizesBytes": [60, 60, 30, 30],
+      "payload": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-orders",
+              "siteIdentity": "query-orders",
+              "functionName": "loadOrders",
+              "file": "src/orders.ts",
+              "line": 18,
+              "multiplicity": "repeated",
+              "maxItems": 10,
+              "maxPayloadBytes": 130,
+              "requestOverheadBytes": 10
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-orders",
+              "siteIdentity": "query-orders",
+              "functionName": "loadOrders",
+              "file": "src/orders.ts",
+              "line": 47,
+              "multiplicity": "repeated",
+              "maxItems": 10,
+              "maxPayloadBytes": 110,
+              "requestOverheadBytes": 10
+            }
+          ]
+        }
+      },
+      "wave": {
+        "groupIdentity": "dispatch-group",
+        "targetSite": {
+          "functionIdentity": "fn-orders",
+          "siteIdentity": "query-orders",
+          "pool": { "poolIdentity": "pool-primary", "capacity": 4 }
+        },
+        "competitorSite": {
+          "functionIdentity": "fn-comp",
+          "siteIdentity": "query-comp",
+          "callCount": 2,
+          "pool": { "poolIdentity": "pool-primary", "capacity": 4 }
+        }
+      },
+      "expected": {
+        "payloadStatus": "complete",
+        "payloadDiagnostics": [
+          {
+            "code": "payload-batch-requests-increased",
+            "functionIdentity": "fn-orders",
+            "siteIdentity": "query-orders",
+            "functionName": "loadOrders",
+            "before": {
+              "file": "src/orders.ts",
+              "line": 18,
+              "maxItems": 10,
+              "maxPayloadBytes": 130,
+              "requestOverheadBytes": 10,
+              "requests": 2
+            },
+            "after": {
+              "file": "src/orders.ts",
+              "line": 47,
+              "maxItems": 10,
+              "maxPayloadBytes": 110,
+              "requestOverheadBytes": 10,
+              "requests": 3
+            },
+            "additionalRequests": 1,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "payloadCountIncreased": true,
+        "waveStatus": "complete",
+        "waveGroup": {
+          "groupIdentity": "dispatch-group",
+          "before": {
+            "minimumWaves": 1,
+            "largestPerSiteWaves": 1,
+            "contentionWaves": 0
+          },
+          "after": {
+            "minimumWaves": 2,
+            "largestPerSiteWaves": 1,
+            "contentionWaves": 1
+          },
+          "contentionWavesIncreased": true
+        },
+        "minimumWavesIncreased": true
+      }
+    },
+    {
+      "id": "separate-pool-isolates-extra-request",
+      "description": "Same ordered greedy packing regression (2 to 3 requests) and same competitor call count (2) as the wave-boundary case, but the competitor uses pool-secondary (capacity 4), so both pools stay at 1 wave.",
+      "itemSizesBytes": [60, 60, 30, 30],
+      "payload": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-orders",
+              "siteIdentity": "query-orders",
+              "functionName": "loadOrders",
+              "file": "src/orders.ts",
+              "line": 18,
+              "multiplicity": "repeated",
+              "maxItems": 10,
+              "maxPayloadBytes": 130,
+              "requestOverheadBytes": 10
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-orders",
+              "siteIdentity": "query-orders",
+              "functionName": "loadOrders",
+              "file": "src/orders.ts",
+              "line": 47,
+              "multiplicity": "repeated",
+              "maxItems": 10,
+              "maxPayloadBytes": 110,
+              "requestOverheadBytes": 10
+            }
+          ]
+        }
+      },
+      "wave": {
+        "groupIdentity": "dispatch-group",
+        "targetSite": {
+          "functionIdentity": "fn-orders",
+          "siteIdentity": "query-orders",
+          "pool": { "poolIdentity": "pool-primary", "capacity": 4 }
+        },
+        "competitorSite": {
+          "functionIdentity": "fn-comp",
+          "siteIdentity": "query-comp",
+          "callCount": 2,
+          "pool": { "poolIdentity": "pool-secondary", "capacity": 4 }
+        }
+      },
+      "expected": {
+        "payloadStatus": "complete",
+        "payloadDiagnostics": [
+          {
+            "code": "payload-batch-requests-increased",
+            "functionIdentity": "fn-orders",
+            "siteIdentity": "query-orders",
+            "functionName": "loadOrders",
+            "before": {
+              "file": "src/orders.ts",
+              "line": 18,
+              "maxItems": 10,
+              "maxPayloadBytes": 130,
+              "requestOverheadBytes": 10,
+              "requests": 2
+            },
+            "after": {
+              "file": "src/orders.ts",
+              "line": 47,
+              "maxItems": 10,
+              "maxPayloadBytes": 110,
+              "requestOverheadBytes": 10,
+              "requests": 3
+            },
+            "additionalRequests": 1,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "payloadCountIncreased": true,
+        "waveStatus": "complete",
+        "waveGroup": {
+          "groupIdentity": "dispatch-group",
+          "before": {
+            "minimumWaves": 1,
+            "largestPerSiteWaves": 1,
+            "contentionWaves": 0
+          },
+          "after": {
+            "minimumWaves": 1,
+            "largestPerSiteWaves": 1,
+            "contentionWaves": 0
+          },
+          "contentionWavesIncreased": false
+        },
+        "minimumWavesIncreased": false
+      }
+    },
+    {
+      "id": "item-exceeds-empty-request",
+      "description": "Before fits item sizes [30, 105] in 2 requests (empty capacity 110), while after shrinks empty capacity to 100 so item index 1 (105 bytes) cannot fit in an empty request; no request count is available to feed into pool waves.",
+      "itemSizesBytes": [30, 105],
+      "payload": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-oversized",
+              "siteIdentity": "query-orders",
+              "functionName": "loadOrders",
+              "file": "src/orders.ts",
+              "line": 12,
+              "multiplicity": "repeated",
+              "maxItems": 10,
+              "maxPayloadBytes": 120,
+              "requestOverheadBytes": 10
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-oversized",
+              "siteIdentity": "query-orders",
+              "functionName": "loadOrders",
+              "file": "src/orders.ts",
+              "line": 29,
+              "multiplicity": "repeated",
+              "maxItems": 10,
+              "maxPayloadBytes": 110,
+              "requestOverheadBytes": 10
+            }
+          ]
+        }
+      },
+      "wave": {
+        "groupIdentity": "dispatch-group",
+        "targetSite": {
+          "functionIdentity": "fn-oversized",
+          "siteIdentity": "query-orders",
+          "pool": { "poolIdentity": "pool-primary", "capacity": 4 }
+        },
+        "competitorSite": {
+          "functionIdentity": "fn-comp",
+          "siteIdentity": "query-comp",
+          "callCount": 2,
+          "pool": { "poolIdentity": "pool-primary", "capacity": 4 }
+        }
+      },
+      "expected": {
+        "payloadStatus": "complete",
+        "payloadDiagnostics": [
+          {
+            "code": "item-exceeds-empty-request",
+            "functionIdentity": "fn-oversized",
+            "siteIdentity": "query-orders",
+            "functionName": "loadOrders",
+            "revision": "after",
+            "file": "src/orders.ts",
+            "line": 29,
+            "itemIndex": 1,
+            "itemBytes": 105,
+            "requestOverheadBytes": 10,
+            "maxPayloadBytes": 110,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "payloadCountIncreased": false,
+        "waveStatus": "unavailable",
+        "waveGroup": null,
+        "minimumWavesIncreased": null
+      }
+    },
+    {
+      "id": "inconclusive-unknown-item-sizes",
+      "description": "Ordered item sizes are unavailable, so payload batching is inconclusive and no request counts exist for pool wave estimation.",
+      "itemSizesBytes": null,
+      "payload": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-unknown-items",
+              "siteIdentity": "query-orders",
+              "functionName": "loadOrders",
+              "file": "src/orders.ts",
+              "line": 18,
+              "multiplicity": "repeated",
+              "maxItems": 10,
+              "maxPayloadBytes": 130,
+              "requestOverheadBytes": 10
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-unknown-items",
+              "siteIdentity": "query-orders",
+              "functionName": "loadOrders",
+              "file": "src/orders.ts",
+              "line": 47,
+              "multiplicity": "repeated",
+              "maxItems": 10,
+              "maxPayloadBytes": 110,
+              "requestOverheadBytes": 10
+            }
+          ]
+        }
+      },
+      "wave": {
+        "groupIdentity": "dispatch-group",
+        "targetSite": {
+          "functionIdentity": "fn-unknown-items",
+          "siteIdentity": "query-orders",
+          "pool": { "poolIdentity": "pool-primary", "capacity": 4 }
+        },
+        "competitorSite": {
+          "functionIdentity": "fn-comp",
+          "siteIdentity": "query-comp",
+          "callCount": 2,
+          "pool": { "poolIdentity": "pool-primary", "capacity": 4 }
+        }
+      },
+      "expected": {
+        "payloadStatus": "inconclusive",
+        "payloadDiagnostics": [
+          {
+            "code": "inconclusive",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "payloadCountIncreased": null,
+        "waveStatus": "unavailable",
+        "waveGroup": null,
+        "minimumWavesIncreased": null
+      }
+    },
+    {
+      "id": "inconclusive-unknown-pool-membership",
+      "description": "Payload packing completes and reports requests increasing from 2 to 3, but pool wave estimation is inconclusive because the competing site has unknown pool membership.",
+      "itemSizesBytes": [60, 60, 30, 30],
+      "payload": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-unknown-pool",
+              "siteIdentity": "query-orders",
+              "functionName": "loadOrders",
+              "file": "src/orders.ts",
+              "line": 18,
+              "multiplicity": "repeated",
+              "maxItems": 10,
+              "maxPayloadBytes": 130,
+              "requestOverheadBytes": 10
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-unknown-pool",
+              "siteIdentity": "query-orders",
+              "functionName": "loadOrders",
+              "file": "src/orders.ts",
+              "line": 47,
+              "multiplicity": "repeated",
+              "maxItems": 10,
+              "maxPayloadBytes": 110,
+              "requestOverheadBytes": 10
+            }
+          ]
+        }
+      },
+      "wave": {
+        "groupIdentity": "dispatch-group",
+        "targetSite": {
+          "functionIdentity": "fn-unknown-pool",
+          "siteIdentity": "query-orders",
+          "pool": { "poolIdentity": "pool-primary", "capacity": 4 }
+        },
+        "competitorSite": {
+          "functionIdentity": "fn-comp",
+          "siteIdentity": "query-comp",
+          "callCount": 2,
+          "pool": null
+        }
+      },
+      "expected": {
+        "payloadStatus": "complete",
+        "payloadDiagnostics": [
+          {
+            "code": "payload-batch-requests-increased",
+            "functionIdentity": "fn-unknown-pool",
+            "siteIdentity": "query-orders",
+            "functionName": "loadOrders",
+            "before": {
+              "file": "src/orders.ts",
+              "line": 18,
+              "maxItems": 10,
+              "maxPayloadBytes": 130,
+              "requestOverheadBytes": 10,
+              "requests": 2
+            },
+            "after": {
+              "file": "src/orders.ts",
+              "line": 47,
+              "maxItems": 10,
+              "maxPayloadBytes": 110,
+              "requestOverheadBytes": 10,
+              "requests": 3
+            },
+            "additionalRequests": 1,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "payloadCountIncreased": true,
+        "waveStatus": "inconclusive",
+        "waveGroup": null,
+        "minimumWavesIncreased": null
+      }
+    }
+  ]
+}
