@@ -87,6 +87,33 @@ const dimension = (value: string | null) => value ?? 'Unavailable';
 const precision = (value: number | null) =>
   value === null ? 'Unavailable' : `${(value * 100).toFixed(1)}%`;
 
+const RFC3339_TIMESTAMP = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})$/;
+
+function parseTimestamp(value: string): { seconds: number; fraction: string } {
+  const match = RFC3339_TIMESTAMP.exec(value);
+  const seconds = match === null ? Number.NaN : Date.parse(`${match[1]}${match[3]}`);
+  if (!Number.isFinite(seconds)) {
+    throw new Error(`Invalid RFC 3339 timestamp: ${value}`);
+  }
+  return {
+    seconds,
+    fraction: (match![2] ?? '').replace(/0+$/, ''),
+  };
+}
+
+function compareCodeUnits(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function compareAsOf(left: string, right: string): number {
+  const leftInstant = parseTimestamp(left);
+  const rightInstant = parseTimestamp(right);
+  return (
+    leftInstant.seconds - rightInstant.seconds ||
+    compareCodeUnits(leftInstant.fraction, rightInstant.fraction)
+  );
+}
+
 function groupKey(point: FeedbackPrecisionSeriesPoint) {
   return JSON.stringify([
     point.agentId,
@@ -140,7 +167,7 @@ export function AgentSeries({
             </thead>
             <tbody>
               {[...observations]
-                .sort((left, right) => left.asOf.localeCompare(right.asOf))
+                .sort((left, right) => compareAsOf(left.asOf, right.asOf))
                 .map((point) => (
                   <tr key={point.asOf} id={agentObservationId(point)}>
                     <th scope="row">

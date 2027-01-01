@@ -1,0 +1,222 @@
+{
+  "findings": [
+    {
+      "findingId": "finding-sub-r1-a",
+      "reviewRunId": "run-sub-rev-1",
+      "agentId": "subsecond-reviewer",
+      "modelProvenance": {
+        "reviewRunId": "run-sub-rev-1",
+        "provider": "ExampleAI",
+        "model": "ReviewModel",
+        "modelRevision": "rev-1"
+      }
+    },
+    {
+      "findingId": "finding-sub-r1-b",
+      "reviewRunId": "run-sub-rev-1",
+      "agentId": "subsecond-reviewer",
+      "modelProvenance": {
+        "reviewRunId": "run-sub-rev-1",
+        "provider": "ExampleAI",
+        "model": "ReviewModel",
+        "modelRevision": "rev-1"
+      }
+    },
+    {
+      "findingId": "finding-sub-r2-a",
+      "reviewRunId": "run-sub-rev-2",
+      "agentId": "subsecond-reviewer",
+      "modelProvenance": {
+        "reviewRunId": "run-sub-rev-2",
+        "provider": "ExampleAI",
+        "model": "ReviewModel",
+        "modelRevision": "rev-2"
+      }
+    }
+  ],
+  "trustedInputSignals": [
+    {
+      "findingId": "finding-sub-r1-a",
+      "reviewRunId": "run-sub-rev-1",
+      "kind": "resolve",
+      "source": "api",
+      "actorType": "user",
+      "actorId": "fixture-user",
+      "occurredAt": "2026-10-01T12:00:00.1Z",
+      "idempotencyKey": "sub-r1-a-resolve"
+    },
+    {
+      "findingId": "finding-sub-r1-b",
+      "reviewRunId": "run-sub-rev-1",
+      "kind": "thumbs_down",
+      "source": "api",
+      "actorType": "user",
+      "actorId": "fixture-user",
+      "occurredAt": "2026-10-01T12:00:00.1234Z",
+      "idempotencyKey": "sub-r1-b-down"
+    },
+    {
+      "findingId": "finding-sub-r1-b",
+      "reviewRunId": "run-sub-rev-1",
+      "kind": "thumbs_up",
+      "source": "api",
+      "actorType": "user",
+      "actorId": "fixture-user",
+      "occurredAt": "2026-10-01T12:00:00.12345Z",
+      "idempotencyKey": "sub-r1-b-up"
+    },
+    {
+      "findingId": "finding-sub-r2-a",
+      "reviewRunId": "run-sub-rev-2",
+      "kind": "dismiss",
+      "source": "api",
+      "actorType": "user",
+      "actorId": "fixture-user",
+      "occurredAt": "2026-10-01T12:00:00.1234Z",
+      "idempotencyKey": "sub-r2-a-dismiss"
+    }
+  ],
+  "runs": [
+    { "reviewRunId": "run-sub-rev-1", "preset": "Standard" },
+    { "reviewRunId": "run-sub-rev-2", "preset": "Standard" }
+  ],
+  "boundaries": [
+    "2026-10-01T12:00:00Z",
+    "2026-10-01T12:00:00.1Z",
+    "2026-10-01T12:00:00.12Z",
+    "2026-10-01T12:00:00.1234Z",
+    "2026-10-01T12:00:00.12345Z"
+  ],
+  "expectedPoints": [
+    {
+      "asOf": "2026-10-01T12:00:00Z",
+      "agentId": "subsecond-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-1",
+      "findings": 2,
+      "accepted": 0,
+      "rejected": 0,
+      "undetermined": 2,
+      "precision": null
+    },
+    {
+      "asOf": "2026-10-01T12:00:00.1Z",
+      "agentId": "subsecond-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-1",
+      "findings": 2,
+      "accepted": 1,
+      "rejected": 0,
+      "undetermined": 1,
+      "precision": 1
+    },
+    {
+      "asOf": "2026-10-01T12:00:00.12Z",
+      "agentId": "subsecond-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-1",
+      "findings": 2,
+      "accepted": 1,
+      "rejected": 0,
+      "undetermined": 1,
+      "precision": 1
+    },
+    {
+      "asOf": "2026-10-01T12:00:00.1234Z",
+      "agentId": "subsecond-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-1",
+      "findings": 2,
+      "accepted": 1,
+      "rejected": 1,
+      "undetermined": 0,
+      "precision": 0.5
+    },
+    {
+      "asOf": "2026-10-01T12:00:00.12345Z",
+      "agentId": "subsecond-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-1",
+      "findings": 2,
+      "accepted": 2,
+      "rejected": 0,
+      "undetermined": 0,
+      "precision": 1
+    },
+    {
+      "asOf": "2026-10-01T12:00:00Z",
+      "agentId": "subsecond-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-2",
+      "findings": 1,
+      "accepted": 0,
+      "rejected": 0,
+      "undetermined": 1,
+      "precision": null
+    },
+    {
+      "asOf": "2026-10-01T12:00:00.1Z",
+      "agentId": "subsecond-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-2",
+      "findings": 1,
+      "accepted": 0,
+      "rejected": 0,
+      "undetermined": 1,
+      "precision": null
+    },
+    {
+      "asOf": "2026-10-01T12:00:00.12Z",
+      "agentId": "subsecond-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-2",
+      "findings": 1,
+      "accepted": 0,
+      "rejected": 0,
+      "undetermined": 1,
+      "precision": null
+    },
+    {
+      "asOf": "2026-10-01T12:00:00.1234Z",
+      "agentId": "subsecond-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-2",
+      "findings": 1,
+      "accepted": 0,
+      "rejected": 1,
+      "undetermined": 0,
+      "precision": 0
+    },
+    {
+      "asOf": "2026-10-01T12:00:00.12345Z",
+      "agentId": "subsecond-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-2",
+      "findings": 1,
+      "accepted": 0,
+      "rejected": 1,
+      "undetermined": 0,
+      "precision": 0
+    }
+  ]
+}
