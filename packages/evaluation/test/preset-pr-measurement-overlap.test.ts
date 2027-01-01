@@ -60,7 +60,10 @@ function receipt(id: number, ids: string[]): EvaluationReceipt {
     replayed: false,
   };
 }
-const evaluation = (r: EvaluationReceipt) => ({ receipt: r, configuration });
+const evaluation = (r: EvaluationReceipt, c: typeof configuration = configuration) => ({
+  receipt: r,
+  configuration: c,
+});
 const mapping = (
   r: EvaluationReceipt,
   caseId: string,
@@ -167,5 +170,101 @@ describe('preset PR measurement overlap', () => {
     });
     expect(first.groups[0]?.incompleteMappingCount).toBe(1);
     expect(first.groups[0]?.incompleteCostCoverage).toBe(true);
+  });
+
+  it('uses case-insensitive repository identity across runs and heads within each preset', () => {
+    const firstRun = receipt(3, ['a', 'c', 'd']);
+    const secondRun = receipt(4, ['b']);
+    const otherPreset = { ...configuration, preset: 'strict' };
+    const otherRun = {
+      ...receipt(5, ['e']),
+      configuration: otherPreset,
+      configurationDigest: evaluationDocumentDigest(otherPreset),
+    };
+    const evaluations = [
+      evaluation(firstRun),
+      evaluation(secondRun),
+      evaluation(otherRun, otherPreset),
+    ];
+    const mappings = [
+      mapping(firstRun, 'a', 'Org/Repo', 5),
+      mapping(secondRun, 'b', 'org/repo', 5),
+      mapping(firstRun, 'c', 'ORG/REPO', 6),
+      mapping(firstRun, 'd', 'Other/Repo', 5),
+      { ...mapping(otherRun, 'e', 'ORG/REPO', 5), preset: 'strict' },
+    ];
+    const admissions = [
+      admission(firstRun, 'a'),
+      admission(secondRun, 'b'),
+      admission(firstRun, 'c'),
+      admission(firstRun, 'd'),
+    ];
+    const publications = [publication(admissions[0]!, 150), publication(admissions[3]!, 150)];
+    const observations = [
+      {
+        evaluationRunId: firstRun.runId,
+        caseId: 'a',
+        reviewRunId: 'cost-a',
+        completedAt: '2026-01-01T00:00:00Z',
+        actualMicros: 10,
+      },
+      {
+        evaluationRunId: secondRun.runId,
+        caseId: 'b',
+        reviewRunId: 'cost-b',
+        completedAt: '2026-01-01T00:00:00Z',
+        actualMicros: 20,
+      },
+      {
+        evaluationRunId: firstRun.runId,
+        caseId: 'd',
+        reviewRunId: 'cost-d',
+        completedAt: '2026-01-01T00:00:00Z',
+        actualMicros: 0,
+      },
+    ];
+    const input = {
+      evaluations,
+      mappings,
+      observations,
+      admissions,
+      publications,
+      asOfMs: 500,
+      deadlineMs: 100,
+    };
+    const report = presetPrMeasurementOverlap(input);
+    const standard = report.groups.find((group) => group.configuration.preset === 'standard')!;
+    expect(standard.pullRequestMeasurements).toEqual([
+      { repository: 'org/repo', pullRequestNumber: 5, costMeasured: true, latencyMeasured: true },
+      { repository: 'org/repo', pullRequestNumber: 6, costMeasured: false, latencyMeasured: false },
+      { repository: 'other/repo', pullRequestNumber: 5, costMeasured: true, latencyMeasured: true },
+    ]);
+    expect(standard.pullRequests).toEqual({ both: 2, costOnly: 0, latencyOnly: 0, neither: 1 });
+    expect(Object.values(standard.pullRequests).reduce((sum, count) => sum + count, 0)).toBe(
+      standard.pullRequestMeasurements.length,
+    );
+    const strict = report.groups.find((group) => group.configuration.preset === 'strict')!;
+    expect(strict.pullRequestMeasurements).toEqual([
+      { repository: 'org/repo', pullRequestNumber: 5, costMeasured: false, latencyMeasured: false },
+    ]);
+    expect(strict.pullRequests).toEqual({ both: 0, costOnly: 0, latencyOnly: 0, neither: 1 });
+    expect(() =>
+      presetPrMeasurementOverlap({
+        ...input,
+        mappings: mappings.map((item, index) =>
+          index === 0 ? { ...item, repository: ' Org/Repo ' } : item,
+        ),
+      }),
+    ).toThrow('Invalid evaluation case pull-request mapping');
+
+    const reversed = presetPrMeasurementOverlap({
+      ...input,
+      evaluations: [...evaluations].reverse(),
+      mappings: [...mappings].reverse(),
+      observations: [...observations].reverse(),
+      admissions: [...admissions].reverse(),
+      publications: [...publications].reverse(),
+    });
+    expect(reversed).toEqual(report);
   });
 });

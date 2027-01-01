@@ -54,7 +54,9 @@ const groupKey = (corpusDigest: string, c: GroupedReceiptInput['configuration'])
     c.model,
     c.modelVersion,
   ]);
-const prKey = (repository: string, number: number) => JSON.stringify([repository, number]);
+const normalizeRepository = (repository: string) => repository.toLowerCase();
+const prKey = (repository: string, number: number) =>
+  JSON.stringify([normalizeRepository(repository), number]);
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 function snapshotRows<T>(value: unknown): T[] {
@@ -146,7 +148,7 @@ export function presetPrMeasurementOverlap(
         const run = runById.get(mapping.evaluationRunId);
         if (run && groupKey(run.receipt.corpusDigest, run.configuration) === key) {
           universe.set(prKey(mapping.repository, mapping.pullRequestNumber), {
-            repository: mapping.repository,
+            repository: normalizeRepository(mapping.repository),
             pullRequestNumber: mapping.pullRequestNumber,
           });
         }
