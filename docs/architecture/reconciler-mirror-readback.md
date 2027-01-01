@@ -9,12 +9,23 @@ stops reconciliation before any writes so the status field and mirror labels
 cannot disagree.
 
 Each enriched operation passes through `evaluate_write_scope` before the
-injected writer is called. After each acknowledged operation, the adapter asks
-an injected readback port for a complete observation and checks the affected
-field or complete label set. Scope refusal, uncertain planner input, a lost
-write acknowledgement, or missing, incomplete or mismatched readback stops the
-sequence and produces no verified receipt. A synchronized retry performs no
-write and returns a bounded receipt of the observed state.
+injected writer is called. When the caller passes the optional `observed_issues`
+keyword argument, the adapter snapshots the mapping, checks that the selected
+`observed_issue` matches its inventory entry (`org`, `repo`, `number`,
+`project_item_id`, and `node_id`), and passes the full captured mapping to
+`evaluate_write_scope` for every proposed operation. Competing bindings such as
+duplicate issue numbers or duplicate Project item IDs therefore fail closed in
+preflight before any earlier label or field write runs, and denials include the
+bounded `audit` refusal record (`allowed`, `reason_code`, `reason`, `affected`).
+The caller remains responsible for capturing a complete binding inventory; if
+`observed_issues` is omitted, the adapter preserves the single-item fallback and
+cannot detect competing bindings on other manifest keys. After each
+acknowledged operation, the adapter asks an injected readback port for a
+complete observation and checks the affected field or complete label set. Scope
+refusal, uncertain planner input, a lost write acknowledgement, or missing,
+incomplete or mismatched readback stops the sequence and produces no verified
+receipt. A synchronized retry performs no write and returns a bounded receipt of
+the observed state.
 
 This is an offline adapter over caller supplied observations and local injected
 ports. It does not fetch authoritative GitHub state, establish freshness or
