@@ -1,0 +1,9 @@
+# Offline OpenAPI response link literal body targets
+
+`compareOpenApiResponseLinkBodyTargets` checks a narrow OpenAPI 3.1 subset. It follows retained Response Object links to a unique local target operation and compares literal JSON request body object keys with that operation's required JSON schema properties. A finding includes the source operation, response status, link name, resolved target, and missing property names. Shared targets are checked independently for each link.
+
+A retained link is identified by source path and method, response status, and link name. A finding requires a literal object body that supplied every previously required target property, followed by a body that omits a target property newly required after the change. Updating the literal request body is included in the comparison. Changing or ambiguously resolving the target does not produce a body compatibility finding. HTTP method is part of target identity.
+
+The supported target request body has inline content with `application/json` and an inline object schema containing `properties` and `required`. The comparator only inspects property names and does not validate values. Runtime expressions, schema references, non-JSON media types, malformed structures, duplicate operation IDs, and unresolved targets make the comparison inconclusive. Local `operationRef` JSON Pointers and unique `operationId` values are supported. No expressions are evaluated, remote documents fetched, or endpoints called.
+
+Inputs are bounded to 20,000 visited values, depth 12, 1,000 keys per object or array entries, and 512 UTF-16 units per string or key. Unsupported relevant shapes return one `inconclusive` diagnostic; cyclic, non-JSON, sparse, or oversized input throws `invalid or oversized input`. A complete result covers only this subset and is not a general API compatibility verdict.
