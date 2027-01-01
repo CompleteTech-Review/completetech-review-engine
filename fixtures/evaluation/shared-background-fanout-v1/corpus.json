@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "shared-background-fanout-v1",
+  "agentId": "spectrace",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic offline Gherkin background inheritance attribution; caller-parsed snapshots and authorized requirement targets only.",
+  "cases": [
+    {
+      "id": "partial-rule-fanout",
+      "description": "Moving one feature setup step into Rule alpha removes it from beta descendants; beta includes a restored setup case, while repeated scenario titles keep independent links.",
+      "linkedTargets": [
+        { "kind": "issue", "identifier": "acme/shop#41", "source": "issue-link" },
+        {
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-9",
+          "source": "project-field"
+        },
+        { "kind": "issue", "identifier": "acme/shop#52", "source": "issue-link" },
+        {
+          "kind": "project_requirement",
+          "identifier": "acme/roadmap/REQ-12",
+          "source": "project-field"
+        }
+      ],
+      "before": {
+        "complete": true,
+        "features": [
+          {
+            "path": "features/orders.feature",
+            "featureBackgroundSteps": [
+              { "id": "account-ready", "line": 3 },
+              { "id": "auth", "line": 4 }
+            ],
+            "rules": [
+              {
+                "id": "alpha",
+                "backgroundSteps": [
+                  { "id": "alpha-ready", "line": 10 },
+                  { "id": "auth", "line": 11 },
+                  { "id": "setup-equivalent", "line": 12 }
+                ]
+              },
+              { "id": "beta", "backgroundSteps": [{ "id": "beta-ready", "line": 20 }] },
+              { "id": "gamma", "backgroundSteps": [{ "id": "gamma-ready", "line": 21 }] }
+            ],
+            "scenarios": [
+              {
+                "id": "alpha-order-a",
+                "line": 13,
+                "name": "same order",
+                "ruleId": "alpha",
+                "references": [{ "kind": "issue", "identifier": "acme/shop#41" }]
+              },
+              {
+                "id": "alpha-order-b",
+                "line": 15,
+                "name": "same order",
+                "ruleId": "alpha",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-9" }
+                ]
+              },
+              {
+                "id": "alpha-stable",
+                "line": 17,
+                "name": "stable order",
+                "ruleId": "alpha",
+                "references": [{ "kind": "issue", "identifier": "acme/shop#52" }]
+              },
+              {
+                "id": "beta-order-a",
+                "line": 23,
+                "name": "same order",
+                "ruleId": "beta",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-12" }
+                ]
+              },
+              {
+                "id": "beta-order-b",
+                "line": 25,
+                "name": "same order",
+                "ruleId": "beta",
+                "references": [{ "kind": "issue", "identifier": "acme/shop#52" }]
+              },
+              {
+                "id": "gamma-restored",
+                "line": 27,
+                "name": "restored order",
+                "ruleId": "gamma",
+                "references": [{ "kind": "issue", "identifier": "acme/shop#41" }]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "features": [
+          {
+            "path": "features/orders.feature",
+            "featureBackgroundSteps": [{ "id": "auth", "line": 4 }],
+            "rules": [
+              {
+                "id": "alpha-v2",
+                "backgroundSteps": [
+                  { "id": "alpha-ready", "line": 30 },
+                  { "id": "account-ready", "line": 31 },
+                  { "id": "auth", "line": 32 },
+                  { "id": "setup-equivalent", "line": 33 }
+                ]
+              },
+              { "id": "beta-v2", "backgroundSteps": [{ "id": "beta-ready", "line": 40 }] },
+              {
+                "id": "gamma-v2",
+                "backgroundSteps": [
+                  { "id": "gamma-ready", "line": 41 },
+                  { "id": "account-ready", "line": 42 }
+                ]
+              }
+            ],
+            "scenarios": [
+              {
+                "id": "alpha-order-a",
+                "line": 33,
+                "name": "same order",
+                "ruleId": "alpha-v2",
+                "references": [{ "kind": "issue", "identifier": "acme/shop#41" }]
+              },
+              {
+                "id": "alpha-order-b",
+                "line": 35,
+                "name": "same order",
+                "ruleId": "alpha-v2",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-9" }
+                ]
+              },
+              {
+                "id": "alpha-stable",
+                "line": 37,
+                "name": "stable order",
+                "ruleId": "alpha-v2",
+                "references": [{ "kind": "issue", "identifier": "acme/shop#52" }]
+              },
+              {
+                "id": "beta-order-a",
+                "line": 43,
+                "name": "same order",
+                "ruleId": "beta-v2",
+                "references": [
+                  { "kind": "project_requirement", "identifier": "acme/roadmap/REQ-12" }
+                ]
+              },
+              {
+                "id": "beta-order-b",
+                "line": 45,
+                "name": "same order",
+                "ruleId": "beta-v2",
+                "references": [{ "kind": "issue", "identifier": "acme/shop#52" }]
+              },
+              {
+                "id": "gamma-restored",
+                "line": 47,
+                "name": "restored order",
+                "ruleId": "gamma-v2",
+                "references": [{ "kind": "issue", "identifier": "acme/shop#41" }]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "scenarioId": "beta-order-a",
+          "stepId": "account-ready",
+          "beforeLine": 3,
+          "afterLine": 43,
+          "targets": [{ "kind": "project_requirement", "identifier": "acme/roadmap/REQ-12" }]
+        },
+        {
+          "scenarioId": "beta-order-b",
+          "stepId": "account-ready",
+          "beforeLine": 3,
+          "afterLine": 45,
+          "targets": [{ "kind": "issue", "identifier": "acme/shop#52" }]
+        }
+      ],
+      "indeterminate": [
+        {
+          "scenarioId": "unknown-membership",
+          "reason": "after scenario lacks parser-supplied Rule membership"
+        }
+      ]
+    }
+  ]
+}
