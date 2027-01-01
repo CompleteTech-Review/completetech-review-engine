@@ -1,4 +1,5 @@
 import {
+  captureRequiredAgents,
   projectResultHistory,
   type HistoricalResult,
   type ResultOutcome,
@@ -39,17 +40,22 @@ export interface ReadBoundResultHistoryInput {
 const sha = (value: unknown): value is string =>
   typeof value === 'string' && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value);
 
-const validBinding = (value: unknown): value is ResultHistoryBinding => {
-  if (!value || typeof value !== 'object') return false;
-  const binding = value as ResultHistoryBinding;
-  return (
-    typeof binding.tenantId === 'string' &&
-    binding.tenantId.length > 0 &&
-    Number.isSafeInteger(binding.repositoryId) &&
-    binding.repositoryId > 0 &&
-    Number.isSafeInteger(binding.pullRequestNumber) &&
-    binding.pullRequestNumber > 0
-  );
+const captureBinding = (value: unknown): ResultHistoryBinding | undefined => {
+  if (!value || typeof value !== 'object') return undefined;
+  const source = value as ResultHistoryBinding;
+  const tenantId = source.tenantId;
+  const repositoryId = source.repositoryId;
+  const pullRequestNumber = source.pullRequestNumber;
+  if (
+    typeof tenantId !== 'string' ||
+    tenantId.length === 0 ||
+    !Number.isSafeInteger(repositoryId) ||
+    repositoryId <= 0 ||
+    !Number.isSafeInteger(pullRequestNumber) ||
+    pullRequestNumber <= 0
+  )
+    return undefined;
+  return { tenantId, repositoryId, pullRequestNumber };
 };
 
 const sameBinding = (left: ResultHistoryBinding, right: ResultHistoryBinding): boolean =>
@@ -65,27 +71,35 @@ const unavailable = (
 export async function readBoundResultHistory(
   input: ReadBoundResultHistoryInput,
 ): Promise<BoundResultHistoryReadResult> {
-  if (
-    !input ||
-    !validBinding(input.binding) ||
-    !sha(input.expectedHeadSha) ||
-    !Array.isArray(input.requiredAgents) ||
-    input.requiredAgents.length === 0 ||
-    typeof input.getCurrentHead !== 'function' ||
-    typeof input.readFixture !== 'function'
-  ) {
+  let capturedBinding: ResultHistoryBinding;
+  let capturedHeadSha: string;
+  let capturedRequiredAgents: string[];
+  let capturedGetCurrentHead: () => string;
+  let capturedReadFixture: ReadBoundResultHistoryInput['readFixture'];
+  try {
+    if (!input) return unavailable('scope_mismatch');
+    const binding = captureBinding(input.binding);
+    if (!binding) return unavailable('scope_mismatch');
+    const expectedHeadSha = input.expectedHeadSha;
+    const requiredAgents = captureRequiredAgents(input.requiredAgents);
+    const getCurrentHead = input.getCurrentHead;
+    const readFixture = input.readFixture;
+    if (
+      !sha(expectedHeadSha) ||
+      !requiredAgents ||
+      typeof getCurrentHead !== 'function' ||
+      typeof readFixture !== 'function'
+    ) {
+      return unavailable('scope_mismatch');
+    }
+    capturedBinding = binding;
+    capturedHeadSha = expectedHeadSha;
+    capturedRequiredAgents = requiredAgents;
+    capturedGetCurrentHead = getCurrentHead;
+    capturedReadFixture = readFixture;
+  } catch {
     return unavailable('scope_mismatch');
   }
-
-  const capturedBinding: ResultHistoryBinding = {
-    tenantId: input.binding.tenantId,
-    repositoryId: input.binding.repositoryId,
-    pullRequestNumber: input.binding.pullRequestNumber,
-  };
-  const capturedHeadSha = input.expectedHeadSha;
-  const capturedRequiredAgents = [...input.requiredAgents];
-  const capturedGetCurrentHead = input.getCurrentHead;
-  const capturedReadFixture = input.readFixture;
 
   try {
     if (capturedGetCurrentHead() !== capturedHeadSha) return unavailable('changed_head');

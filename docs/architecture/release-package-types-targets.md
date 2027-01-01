@@ -1,0 +1,7 @@
+# Release package declaration target evidence
+
+`checkReleasePackageTypesTargets` compares caller-resolved targets for retained package subpaths against complete package file inventories. Callers provide the resolution result for each `import` and `require` profile; this validator does not parse package exports, implement TypeScript resolution, contact a registry, or infer package contents.
+
+Each before and after inventory carries a revision identifier and a completeness flag. The caller is responsible for authenticating the evidence and binding each inventory and resolution set to the intended package revision. Paths are package-relative and compared case sensitively. Only retained entry points and profiles with a resolved JavaScript implementation target present in the after inventory are considered. Types-only profiles use a null implementation target and are skipped because the current check is specifically for declaration artifacts accompanying retained implementations.
+
+For an applicable profile, a null declaration target produces `missing-declaration-mapping`. A declaration target absent from a complete inventory produces `declaration-file-omitted`. Absence from an incomplete inventory produces `incomplete-inventory`, since omission cannot be established. These are static-tool findings, not publication or compatibility claims. The output is sorted deterministically, bounded, and includes only caller target paths and entry identity.
