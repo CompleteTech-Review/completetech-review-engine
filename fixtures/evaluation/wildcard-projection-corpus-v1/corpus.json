@@ -1,0 +1,316 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "multiple-sources-relocated-sites",
+      "description": "Two reads in one stable function widen against different sources after moving to new lines.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-load-dashboard",
+            "siteIdentity": "site-orders",
+            "dataSourceIdentity": "orders",
+            "functionName": "loadDashboard",
+            "file": "src/dashboard.ts",
+            "line": 18,
+            "multiplicity": "repeated",
+            "selection": { "kind": "explicit", "fields": ["id", "status"] }
+          },
+          {
+            "functionIdentity": "fn-load-dashboard",
+            "siteIdentity": "site-customers",
+            "dataSourceIdentity": "customers",
+            "functionName": "loadDashboard",
+            "file": "src/dashboard.ts",
+            "line": 24,
+            "multiplicity": "repeated",
+            "selection": { "kind": "explicit", "fields": ["id", "name"] }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-load-dashboard",
+            "siteIdentity": "site-orders",
+            "dataSourceIdentity": "orders",
+            "functionName": "loadDashboard",
+            "file": "src/dashboard.ts",
+            "line": 47,
+            "multiplicity": "repeated",
+            "selection": { "kind": "wildcard" }
+          },
+          {
+            "functionIdentity": "fn-load-dashboard",
+            "siteIdentity": "site-customers",
+            "dataSourceIdentity": "customers",
+            "functionName": "loadDashboard",
+            "file": "src/dashboard.ts",
+            "line": 53,
+            "multiplicity": "repeated",
+            "selection": { "kind": "wildcard" }
+          }
+        ]
+      },
+      "fieldInventories": [
+        {
+          "dataSourceIdentity": "orders",
+          "complete": true,
+          "fields": ["id", "status", "total", "payload"]
+        },
+        { "dataSourceIdentity": "customers", "complete": true, "fields": ["id", "name", "email"] }
+      ],
+      "labels": {
+        "widened": [
+          {
+            "functionIdentity": "fn-load-dashboard",
+            "siteIdentity": "site-orders",
+            "dataSourceIdentity": "orders",
+            "before": { "file": "src/dashboard.ts", "line": 18, "fieldCount": 2 },
+            "after": { "file": "src/dashboard.ts", "line": 47, "selectionKind": "wildcard" },
+            "addedFields": ["payload", "total"]
+          },
+          {
+            "functionIdentity": "fn-load-dashboard",
+            "siteIdentity": "site-customers",
+            "dataSourceIdentity": "customers",
+            "before": { "file": "src/dashboard.ts", "line": 24, "fieldCount": 2 },
+            "after": { "file": "src/dashboard.ts", "line": 53, "selectionKind": "wildcard" },
+            "addedFields": ["email"]
+          }
+        ],
+        "inconclusiveReasons": []
+      }
+    },
+    {
+      "id": "already-wide-query",
+      "description": "A wildcard that was already present does not count as a widening.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-export",
+            "siteIdentity": "site-export",
+            "dataSourceIdentity": "events",
+            "functionName": "exportEvents",
+            "file": "src/export.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "selection": { "kind": "wildcard" }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-export",
+            "siteIdentity": "site-export",
+            "dataSourceIdentity": "events",
+            "functionName": "exportEvents",
+            "file": "src/export.ts",
+            "line": 12,
+            "multiplicity": "repeated",
+            "selection": { "kind": "wildcard" }
+          }
+        ]
+      },
+      "fieldInventories": [
+        { "dataSourceIdentity": "events", "complete": true, "fields": ["id", "kind"] }
+      ],
+      "labels": { "widened": [], "inconclusiveReasons": [] }
+    },
+    {
+      "id": "single-read",
+      "description": "A single read switching to wildcard is outside repeated-read labels.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-get",
+            "siteIdentity": "site-one",
+            "dataSourceIdentity": "users",
+            "functionName": "getUser",
+            "file": "src/user.ts",
+            "line": 8,
+            "multiplicity": "single",
+            "selection": { "kind": "explicit", "fields": ["id"] }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-get",
+            "siteIdentity": "site-one",
+            "dataSourceIdentity": "users",
+            "functionName": "getUser",
+            "file": "src/user.ts",
+            "line": 15,
+            "multiplicity": "single",
+            "selection": { "kind": "wildcard" }
+          }
+        ]
+      },
+      "fieldInventories": [
+        { "dataSourceIdentity": "users", "complete": true, "fields": ["id", "name"] }
+      ],
+      "labels": { "widened": [], "inconclusiveReasons": [] }
+    },
+    {
+      "id": "unrelated-projection-narrowing",
+      "description": "An explicit projection narrowed at an unrelated site and is not a wildcard widening.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-audit",
+            "siteIdentity": "site-audit",
+            "dataSourceIdentity": "audit",
+            "functionName": "readAudit",
+            "file": "src/audit.ts",
+            "line": 20,
+            "multiplicity": "repeated",
+            "selection": { "kind": "explicit", "fields": ["id", "actor", "details"] }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-audit",
+            "siteIdentity": "site-audit",
+            "dataSourceIdentity": "audit",
+            "functionName": "readAudit",
+            "file": "src/audit.ts",
+            "line": 21,
+            "multiplicity": "repeated",
+            "selection": { "kind": "explicit", "fields": ["id", "actor"] }
+          }
+        ]
+      },
+      "fieldInventories": [
+        { "dataSourceIdentity": "audit", "complete": true, "fields": ["id", "actor", "details"] }
+      ],
+      "labels": { "widened": [], "inconclusiveReasons": [] }
+    },
+    {
+      "id": "incomplete-snapshot",
+      "description": "A visible widening candidate is unavailable because the after snapshot is incomplete.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-feed",
+            "siteIdentity": "site-feed",
+            "dataSourceIdentity": "feed",
+            "functionName": "loadFeed",
+            "file": "src/feed.ts",
+            "line": 4,
+            "multiplicity": "repeated",
+            "selection": { "kind": "explicit", "fields": ["id"] }
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "sites": [
+          {
+            "functionIdentity": "fn-feed",
+            "siteIdentity": "site-feed",
+            "dataSourceIdentity": "feed",
+            "functionName": "loadFeed",
+            "file": "src/feed.ts",
+            "line": 31,
+            "multiplicity": "repeated",
+            "selection": { "kind": "wildcard" }
+          }
+        ]
+      },
+      "fieldInventories": [
+        { "dataSourceIdentity": "feed", "complete": true, "fields": ["id", "body"] }
+      ],
+      "labels": { "widened": [], "inconclusiveReasons": ["incomplete-snapshot"] }
+    },
+    {
+      "id": "unresolved-dynamic-projection",
+      "description": "A dynamic prior projection cannot establish coverage after becoming wildcard.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-search",
+            "siteIdentity": "site-search",
+            "dataSourceIdentity": "documents",
+            "functionName": "search",
+            "file": "src/search.ts",
+            "line": 17,
+            "multiplicity": "repeated",
+            "selection": { "kind": "dynamic" }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-search",
+            "siteIdentity": "site-search",
+            "dataSourceIdentity": "documents",
+            "functionName": "search",
+            "file": "src/search.ts",
+            "line": 29,
+            "multiplicity": "repeated",
+            "selection": { "kind": "wildcard" }
+          }
+        ]
+      },
+      "fieldInventories": [
+        { "dataSourceIdentity": "documents", "complete": true, "fields": ["id", "title", "body"] }
+      ],
+      "labels": { "widened": [], "inconclusiveReasons": ["unknown-dynamic-select"] }
+    },
+    {
+      "id": "incomplete-field-inventory",
+      "description": "A candidate with an incomplete data source inventory remains inconclusive.",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-report",
+            "siteIdentity": "site-report",
+            "dataSourceIdentity": "reports",
+            "functionName": "loadReport",
+            "file": "src/report.ts",
+            "line": 6,
+            "multiplicity": "repeated",
+            "selection": { "kind": "explicit", "fields": ["id"] }
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-report",
+            "siteIdentity": "site-report",
+            "dataSourceIdentity": "reports",
+            "functionName": "loadReport",
+            "file": "src/report.ts",
+            "line": 19,
+            "multiplicity": "repeated",
+            "selection": { "kind": "wildcard" }
+          }
+        ]
+      },
+      "fieldInventories": [
+        { "dataSourceIdentity": "reports", "complete": false, "fields": ["id", "summary"] }
+      ],
+      "labels": { "widened": [], "inconclusiveReasons": ["incomplete-schema"] }
+    }
+  ]
+}

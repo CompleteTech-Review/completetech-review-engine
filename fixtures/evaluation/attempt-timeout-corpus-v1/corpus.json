@@ -1,0 +1,354 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "shared-policy-growth-by-operation-and-moved-source",
+      "before": {
+        "repository": "acme.service",
+        "revision": "base1",
+        "complete": true,
+        "policies": [
+          {
+            "policyId": "shared-retry",
+            "operationId": "create-order",
+            "source": {
+              "repository": "acme.service",
+              "revision": "base1",
+              "path": "src/orders.ts",
+              "line": 18
+            },
+            "perAttemptTimeout": { "value": 2, "unit": "s" }
+          },
+          {
+            "policyId": "shared-retry",
+            "operationId": "read-order",
+            "source": {
+              "repository": "acme.service",
+              "revision": "base1",
+              "path": "src/orders.ts",
+              "line": 44
+            },
+            "perAttemptTimeout": { "value": 800, "unit": "ms" }
+          }
+        ]
+      },
+      "after": {
+        "repository": "acme.service",
+        "revision": "head1",
+        "complete": true,
+        "policies": [
+          {
+            "policyId": "shared-retry",
+            "operationId": "create-order",
+            "source": {
+              "repository": "acme.service",
+              "revision": "head1",
+              "path": "src/order-client.ts",
+              "line": 27
+            },
+            "perAttemptTimeout": { "value": 2501, "unit": "ms" }
+          },
+          {
+            "policyId": "shared-retry",
+            "operationId": "read-order",
+            "source": {
+              "repository": "acme.service",
+              "revision": "head1",
+              "path": "src/orders.ts",
+              "line": 51
+            },
+            "perAttemptTimeout": { "value": 900, "unit": "ms" }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "increased",
+          "policyId": "shared-retry",
+          "operationId": "create-order",
+          "source": {
+            "repository": "acme.service",
+            "revision": "head1",
+            "path": "src/order-client.ts",
+            "line": 27
+          },
+          "beforeTimeoutMs": 2000,
+          "afterTimeoutMs": 2501
+        },
+        {
+          "status": "increased",
+          "policyId": "shared-retry",
+          "operationId": "read-order",
+          "source": {
+            "repository": "acme.service",
+            "revision": "head1",
+            "path": "src/orders.ts",
+            "line": 51
+          },
+          "beforeTimeoutMs": 800,
+          "afterTimeoutMs": 900
+        }
+      ]
+    },
+    {
+      "id": "explicit-null-removes-finite-bound",
+      "before": {
+        "repository": "acme.service",
+        "revision": "base2",
+        "complete": true,
+        "policies": [
+          {
+            "policyId": "shared-retry",
+            "operationId": "upload",
+            "source": {
+              "repository": "acme.service",
+              "revision": "base2",
+              "path": "src/upload.ts",
+              "line": 9
+            },
+            "perAttemptTimeout": { "value": 1500, "unit": "ms" }
+          }
+        ]
+      },
+      "after": {
+        "repository": "acme.service",
+        "revision": "head2",
+        "complete": true,
+        "policies": [
+          {
+            "policyId": "shared-retry",
+            "operationId": "upload",
+            "source": {
+              "repository": "acme.service",
+              "revision": "head2",
+              "path": "src/upload.ts",
+              "line": 12
+            },
+            "perAttemptTimeout": null
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "unbounded",
+          "policyId": "shared-retry",
+          "operationId": "upload",
+          "source": {
+            "repository": "acme.service",
+            "revision": "head2",
+            "path": "src/upload.ts",
+            "line": 12
+          },
+          "beforeTimeoutMs": 1500,
+          "afterTimeoutMs": null
+        }
+      ]
+    },
+    {
+      "id": "unit-equivalence-shorter-and-mixed-inventory",
+      "before": {
+        "repository": "acme.service",
+        "revision": "base3",
+        "complete": true,
+        "policies": [
+          {
+            "policyId": "shared-retry",
+            "operationId": "equal-units",
+            "source": {
+              "repository": "acme.service",
+              "revision": "base3",
+              "path": "src/client.ts",
+              "line": 10
+            },
+            "perAttemptTimeout": { "value": 2, "unit": "s" }
+          },
+          {
+            "policyId": "shared-retry",
+            "operationId": "shorter",
+            "source": {
+              "repository": "acme.service",
+              "revision": "base3",
+              "path": "src/client.ts",
+              "line": 20
+            },
+            "perAttemptTimeout": { "value": 1200, "unit": "ms" }
+          },
+          {
+            "policyId": "shared-retry",
+            "operationId": "quiet-neighbor",
+            "source": {
+              "repository": "acme.service",
+              "revision": "base3",
+              "path": "src/client.ts",
+              "line": 30
+            },
+            "perAttemptTimeout": { "value": 3, "unit": "s" }
+          },
+          {
+            "policyId": "shared-retry",
+            "operationId": "regressed-neighbor",
+            "source": {
+              "repository": "acme.service",
+              "revision": "base3",
+              "path": "src/client.ts",
+              "line": 40
+            },
+            "perAttemptTimeout": { "value": 1, "unit": "s" }
+          }
+        ]
+      },
+      "after": {
+        "repository": "acme.service",
+        "revision": "head3",
+        "complete": true,
+        "policies": [
+          {
+            "policyId": "shared-retry",
+            "operationId": "equal-units",
+            "source": {
+              "repository": "acme.service",
+              "revision": "head3",
+              "path": "src/client.ts",
+              "line": 11
+            },
+            "perAttemptTimeout": { "value": 2000, "unit": "ms" }
+          },
+          {
+            "policyId": "shared-retry",
+            "operationId": "shorter",
+            "source": {
+              "repository": "acme.service",
+              "revision": "head3",
+              "path": "src/client.ts",
+              "line": 21
+            },
+            "perAttemptTimeout": { "value": 1, "unit": "s" }
+          },
+          {
+            "policyId": "shared-retry",
+            "operationId": "quiet-neighbor",
+            "source": {
+              "repository": "acme.service",
+              "revision": "head3",
+              "path": "src/client.ts",
+              "line": 31
+            },
+            "perAttemptTimeout": { "value": 3, "unit": "s" }
+          },
+          {
+            "policyId": "shared-retry",
+            "operationId": "regressed-neighbor",
+            "source": {
+              "repository": "acme.service",
+              "revision": "head3",
+              "path": "src/client.ts",
+              "line": 41
+            },
+            "perAttemptTimeout": { "value": 1100, "unit": "ms" }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "increased",
+          "policyId": "shared-retry",
+          "operationId": "regressed-neighbor",
+          "source": {
+            "repository": "acme.service",
+            "revision": "head3",
+            "path": "src/client.ts",
+            "line": 41
+          },
+          "beforeTimeoutMs": 1000,
+          "afterTimeoutMs": 1100
+        }
+      ]
+    },
+    {
+      "id": "omitted-and-unsafe-timeout-evidence",
+      "before": {
+        "repository": "acme.service",
+        "revision": "base4",
+        "complete": true,
+        "policies": [
+          {
+            "policyId": "shared-retry",
+            "operationId": "omitted-head",
+            "source": {
+              "repository": "acme.service",
+              "revision": "base4",
+              "path": "src/client.ts",
+              "line": 5
+            },
+            "perAttemptTimeout": { "value": 1, "unit": "s" }
+          },
+          {
+            "policyId": "shared-retry",
+            "operationId": "unsafe-conversion",
+            "source": {
+              "repository": "acme.service",
+              "revision": "base4",
+              "path": "src/client.ts",
+              "line": 15
+            },
+            "perAttemptTimeout": { "value": 2, "unit": "s" }
+          }
+        ]
+      },
+      "after": {
+        "repository": "acme.service",
+        "revision": "head4",
+        "complete": true,
+        "policies": [
+          {
+            "policyId": "shared-retry",
+            "operationId": "omitted-head",
+            "source": {
+              "repository": "acme.service",
+              "revision": "head4",
+              "path": "src/client.ts",
+              "line": 6
+            }
+          },
+          {
+            "policyId": "shared-retry",
+            "operationId": "unsafe-conversion",
+            "source": {
+              "repository": "acme.service",
+              "revision": "head4",
+              "path": "src/client.ts",
+              "line": 16
+            },
+            "perAttemptTimeout": { "value": 9007199254740991, "unit": "s" }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "status": "inconclusive",
+          "policyId": "shared-retry",
+          "operationId": "omitted-head",
+          "source": {
+            "repository": "acme.service",
+            "revision": "head4",
+            "path": "src/client.ts",
+            "line": 6
+          },
+          "beforeTimeoutMs": 1000
+        },
+        {
+          "status": "inconclusive",
+          "policyId": "shared-retry",
+          "operationId": "unsafe-conversion",
+          "source": {
+            "repository": "acme.service",
+            "revision": "head4",
+            "path": "src/client.ts",
+            "line": 16
+          },
+          "beforeTimeoutMs": 2000
+        }
+      ]
+    }
+  ]
+}
