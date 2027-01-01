@@ -1,0 +1,327 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "direct-import-promotion-corpus-v1",
+  "agentId": "archguard",
+  "checkerVersion": "1.0.0",
+  "scope": "Hand-labeled synthetic module inventories for offline static import distance comparisons.",
+  "cases": [
+    {
+      "id": "shared-targets-by-entrypoint",
+      "kind": "seeded",
+      "description": "Both roots reach stock and prices through catalog. The API imports stock directly and the worker imports prices directly. The API has tied shortest paths through browse and search.",
+      "input": {
+        "entrypoints": ["worker", "api"],
+        "base": {
+          "complete": true,
+          "modules": [
+            { "module": "worker", "imports": ["batch"] },
+            { "module": "api", "imports": ["search", "browse"] },
+            { "module": "search", "imports": ["catalog"] },
+            { "module": "browse", "imports": ["catalog"] },
+            { "module": "batch", "imports": ["catalog"] },
+            { "module": "catalog", "imports": ["stock", "prices"] },
+            { "module": "stock", "imports": ["catalog"] },
+            { "module": "prices", "imports": [] }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "modules": [
+            { "module": "worker", "imports": ["prices", "batch"] },
+            { "module": "api", "imports": ["stock", "search", "browse"] },
+            { "module": "search", "imports": ["catalog"] },
+            { "module": "browse", "imports": ["catalog"] },
+            { "module": "batch", "imports": ["catalog"] },
+            { "module": "catalog", "imports": ["stock", "prices"] },
+            { "module": "stock", "imports": ["catalog"] },
+            { "module": "prices", "imports": [] }
+          ]
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [],
+        "directTransitions": [
+          {
+            "entrypoint": "api",
+            "target": "stock",
+            "previousWitness": ["api", "browse", "catalog", "stock"],
+            "newEdge": { "source": "api", "target": "stock" }
+          },
+          {
+            "entrypoint": "worker",
+            "target": "prices",
+            "previousWitness": ["worker", "batch", "catalog", "prices"],
+            "newEdge": { "source": "worker", "target": "prices" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cycle-entry-swap",
+      "kind": "seeded",
+      "description": "The CLI switches its only import from reader to index. The cycle keeps reader reachable.",
+      "input": {
+        "entrypoints": ["cli"],
+        "base": {
+          "complete": true,
+          "modules": [
+            { "module": "cli", "imports": ["reader"] },
+            { "module": "reader", "imports": ["index"] },
+            { "module": "index", "imports": ["reader"] }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "modules": [
+            { "module": "cli", "imports": ["index"] },
+            { "module": "reader", "imports": ["index"] },
+            { "module": "index", "imports": ["reader"] }
+          ]
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [],
+        "directTransitions": [
+          {
+            "entrypoint": "cli",
+            "target": "index",
+            "previousWitness": ["cli", "reader", "index"],
+            "newEdge": { "source": "cli", "target": "index" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "shortest-before-lexical-order",
+      "kind": "seeded",
+      "description": "The path through store is shorter than the route through audit and metrics, even though audit sorts first.",
+      "input": {
+        "entrypoints": ["app"],
+        "base": {
+          "complete": true,
+          "modules": [
+            { "module": "app", "imports": ["audit", "store"] },
+            { "module": "audit", "imports": ["metrics"] },
+            { "module": "metrics", "imports": ["log"] },
+            { "module": "store", "imports": ["log"] },
+            { "module": "log", "imports": [] }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "modules": [
+            { "module": "app", "imports": ["audit", "log", "store"] },
+            { "module": "audit", "imports": ["metrics"] },
+            { "module": "metrics", "imports": ["log"] },
+            { "module": "store", "imports": ["log"] },
+            { "module": "log", "imports": [] }
+          ]
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "diagnostics": [],
+        "directTransitions": [
+          {
+            "entrypoint": "app",
+            "target": "log",
+            "previousWitness": ["app", "store", "log"],
+            "newEdge": { "source": "app", "target": "log" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "new-target",
+      "kind": "clean",
+      "description": "The app directly imports trace when that module first appears in head.",
+      "input": {
+        "entrypoints": ["app"],
+        "base": {
+          "complete": true,
+          "modules": [
+            { "module": "app", "imports": ["store"] },
+            { "module": "store", "imports": [] }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "modules": [
+            { "module": "app", "imports": ["store", "trace"] },
+            { "module": "store", "imports": [] },
+            { "module": "trace", "imports": [] }
+          ]
+        }
+      },
+      "expected": { "status": "complete", "diagnostics": [], "directTransitions": [] }
+    },
+    {
+      "id": "unchanged-direct",
+      "kind": "clean",
+      "description": "The app already imports log directly as well as through store. Only the order changes.",
+      "input": {
+        "entrypoints": ["app"],
+        "base": {
+          "complete": true,
+          "modules": [
+            { "module": "app", "imports": ["store", "log"] },
+            { "module": "store", "imports": ["log"] },
+            { "module": "log", "imports": [] }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "modules": [
+            { "module": "log", "imports": [] },
+            { "module": "store", "imports": ["log"] },
+            { "module": "app", "imports": ["log", "store"] }
+          ]
+        }
+      },
+      "expected": { "status": "complete", "diagnostics": [], "directTransitions": [] }
+    },
+    {
+      "id": "shorter-but-indirect",
+      "kind": "clean",
+      "description": "Adding an import inside audit shortens the app's path to log from three edges to two.",
+      "input": {
+        "entrypoints": ["app"],
+        "base": {
+          "complete": true,
+          "modules": [
+            { "module": "app", "imports": ["audit"] },
+            { "module": "audit", "imports": ["metrics"] },
+            { "module": "metrics", "imports": ["log"] },
+            { "module": "log", "imports": [] }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "modules": [
+            { "module": "app", "imports": ["audit"] },
+            { "module": "audit", "imports": ["metrics", "log"] },
+            { "module": "metrics", "imports": ["log"] },
+            { "module": "log", "imports": [] }
+          ]
+        }
+      },
+      "expected": { "status": "complete", "diagnostics": [], "directTransitions": [] }
+    },
+    {
+      "id": "new-to-entrypoint",
+      "kind": "clean",
+      "description": "Only the worker could reach prices in base. The API gains its first path to this existing module.",
+      "input": {
+        "entrypoints": ["worker", "api"],
+        "base": {
+          "complete": true,
+          "modules": [
+            { "module": "worker", "imports": ["batch"] },
+            { "module": "batch", "imports": ["prices"] },
+            { "module": "api", "imports": [] },
+            { "module": "prices", "imports": [] }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "modules": [
+            { "module": "worker", "imports": ["batch"] },
+            { "module": "batch", "imports": ["prices"] },
+            { "module": "api", "imports": ["prices"] },
+            { "module": "prices", "imports": [] }
+          ]
+        }
+      },
+      "expected": { "status": "complete", "diagnostics": [], "directTransitions": [] }
+    },
+    {
+      "id": "incomplete-base",
+      "kind": "inconclusive",
+      "description": "The apparent shortcut lacks a complete base inventory.",
+      "input": {
+        "entrypoints": ["app"],
+        "base": {
+          "complete": false,
+          "modules": [
+            { "module": "app", "imports": ["store"] },
+            { "module": "store", "imports": ["log"] },
+            { "module": "log", "imports": [] }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "modules": [
+            { "module": "app", "imports": ["store", "log"] },
+            { "module": "store", "imports": ["log"] },
+            { "module": "log", "imports": [] }
+          ]
+        }
+      },
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": ["incomplete-input"],
+        "directTransitions": []
+      }
+    },
+    {
+      "id": "incomplete-head",
+      "kind": "inconclusive",
+      "description": "The apparent shortcut lacks a complete head inventory.",
+      "input": {
+        "entrypoints": ["app"],
+        "base": {
+          "complete": true,
+          "modules": [
+            { "module": "app", "imports": ["store"] },
+            { "module": "store", "imports": ["log"] },
+            { "module": "log", "imports": [] }
+          ]
+        },
+        "head": {
+          "complete": false,
+          "modules": [
+            { "module": "app", "imports": ["store", "log"] },
+            { "module": "store", "imports": ["log"] },
+            { "module": "log", "imports": [] }
+          ]
+        }
+      },
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": ["incomplete-input"],
+        "directTransitions": []
+      }
+    },
+    {
+      "id": "unresolved-head-import",
+      "kind": "inconclusive",
+      "description": "An unresolved import in store prevents even the apparent app to log promotion from being reported.",
+      "input": {
+        "entrypoints": ["app"],
+        "base": {
+          "complete": true,
+          "modules": [
+            { "module": "app", "imports": ["store"] },
+            { "module": "store", "imports": ["log"] },
+            { "module": "log", "imports": [] }
+          ]
+        },
+        "head": {
+          "complete": true,
+          "modules": [
+            { "module": "app", "imports": ["store", "log"] },
+            { "module": "store", "imports": ["log", "missing"] },
+            { "module": "log", "imports": [] }
+          ]
+        }
+      },
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": ["unresolved-module"],
+        "directTransitions": []
+      }
+    }
+  ]
+}
