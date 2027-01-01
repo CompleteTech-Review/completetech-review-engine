@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "matching",
+      "expected": "matching",
+      "document": {
+        "id": "fixture",
+        "complete": true,
+        "groups": [
+          {
+            "id": "plan",
+            "role": "radiogroup",
+            "toolbar": "false",
+            "selectionModel": "single",
+            "rovingTabindex": "true",
+            "activeDescendant": "absent",
+            "settled": true,
+            "membership": "complete",
+            "location": { "path": "src/form.tsx", "line": 8 },
+            "radios": [
+              {
+                "id": "a",
+                "groupId": "plan",
+                "role": "radio",
+                "checked": "true",
+                "enabled": "true",
+                "focusability": "focusable",
+                "sequentialFocusOrder": 4,
+                "location": { "path": "src/form.tsx", "line": 10 }
+              },
+              {
+                "id": "b",
+                "groupId": "plan",
+                "role": "radio",
+                "checked": "false",
+                "enabled": "true",
+                "focusability": "focusable",
+                "sequentialFocusOrder": 7,
+                "location": { "path": "src/form.tsx", "line": 20 }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mismatch-reordered",
+      "expected": "disagreement",
+      "checkedRadio": "b",
+      "entryRadio": "a",
+      "document": {
+        "id": "fixture",
+        "complete": true,
+        "groups": [
+          {
+            "id": "plan",
+            "role": "radiogroup",
+            "toolbar": "false",
+            "selectionModel": "single",
+            "rovingTabindex": "true",
+            "activeDescendant": "absent",
+            "settled": true,
+            "membership": "complete",
+            "location": { "path": "src/form.tsx", "line": 8 },
+            "radios": [
+              {
+                "id": "b",
+                "groupId": "plan",
+                "role": "radio",
+                "checked": "true",
+                "enabled": "true",
+                "focusability": "focusable",
+                "sequentialFocusOrder": 8,
+                "location": { "path": "src/form.tsx", "line": 20 }
+              },
+              {
+                "id": "a",
+                "groupId": "plan",
+                "role": "radio",
+                "checked": "false",
+                "enabled": "true",
+                "focusability": "focusable",
+                "sequentialFocusOrder": 3,
+                "location": { "path": "src/form.tsx", "line": 10 }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
