@@ -1,0 +1,232 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "fragment-repair-corpus-v1",
+  "helperVersion": "1.0.0",
+  "scope": "Fictional paired file, heading, and extracted-link inventories for offline fragment rename suggestions. Expected labels are authored as exact destinations or unresolved reasons per occurrence.",
+  "cases": [
+    {
+      "id": "paired-fragment-repair",
+      "description": "Moved files and sources, same-file fragments, query preservation, escaped anchors, repeated occurrences, and conservative no-suggestion controls.",
+      "base": {
+        "files": [
+          { "path": "docs/index.md", "fileId": "index", "anchors": [] },
+          {
+            "path": "docs/guide page.md",
+            "fileId": "guide",
+            "anchors": ["old intro"],
+            "headings": [{ "headingId": "intro", "anchor": "old intro" }]
+          },
+          {
+            "path": "docs/self.md",
+            "fileId": "self",
+            "anchors": ["old section"],
+            "headings": [{ "headingId": "section", "anchor": "old section" }]
+          },
+          {
+            "path": "docs/escaped.md",
+            "fileId": "escaped",
+            "anchors": ["old anchor"],
+            "headings": [{ "headingId": "escaped-heading", "anchor": "old anchor" }]
+          },
+          {
+            "path": "docs/ambiguous.md",
+            "fileId": "ambiguous",
+            "anchors": ["same"],
+            "headings": [
+              { "headingId": "one", "anchor": "same" },
+              { "headingId": "two", "anchor": "same" }
+            ]
+          },
+          { "path": "docs/no-heading-data.md", "fileId": "incomplete", "anchors": ["old"] },
+          { "path": "docs/other.md", "fileId": "other", "anchors": ["elsewhere"] }
+        ],
+        "links": [
+          {
+            "occurrenceId": "moved-target",
+            "sourcePath": "docs/index.md",
+            "line": 4,
+            "destination": "guide%20page.md#old%20intro"
+          },
+          {
+            "occurrenceId": "same-file",
+            "sourcePath": "docs/self.md",
+            "line": 8,
+            "destination": "#old%20section"
+          },
+          {
+            "occurrenceId": "query-preserved",
+            "sourcePath": "docs/index.md",
+            "line": 12,
+            "destination": "guide%20page.md?view=full#old%20intro"
+          },
+          {
+            "occurrenceId": "escaped-anchor",
+            "sourcePath": "docs/index.md",
+            "line": 16,
+            "destination": "escaped.md#old%20anchor"
+          },
+          {
+            "occurrenceId": "repeat-a",
+            "sourcePath": "docs/index.md",
+            "line": 20,
+            "destination": "guide%20page.md#old%20intro"
+          },
+          {
+            "occurrenceId": "repeat-b",
+            "sourcePath": "docs/index.md",
+            "line": 21,
+            "destination": "guide%20page.md#old%20intro"
+          },
+          {
+            "occurrenceId": "ambiguous",
+            "sourcePath": "docs/index.md",
+            "line": 25,
+            "destination": "ambiguous.md#same"
+          },
+          {
+            "occurrenceId": "unavailable-headings",
+            "sourcePath": "docs/index.md",
+            "line": 29,
+            "destination": "no-heading-data.md#old"
+          },
+          {
+            "occurrenceId": "head-target-elsewhere",
+            "sourcePath": "docs/index.md",
+            "line": 33,
+            "destination": "guide%20page.md#old%20intro"
+          }
+        ]
+      },
+      "head": {
+        "files": [
+          { "path": "docs/current/index.md", "fileId": "index", "anchors": [] },
+          {
+            "path": "docs/current/reference guide.md",
+            "fileId": "guide",
+            "anchors": ["welcome"],
+            "headings": [{ "headingId": "intro", "anchor": "welcome" }]
+          },
+          {
+            "path": "docs/current/self.md",
+            "fileId": "self",
+            "anchors": ["new section"],
+            "headings": [{ "headingId": "section", "anchor": "new section" }]
+          },
+          {
+            "path": "docs/current/escaped.md",
+            "fileId": "escaped",
+            "anchors": ["new anchor? #1"],
+            "headings": [{ "headingId": "escaped-heading", "anchor": "new anchor? #1" }]
+          },
+          {
+            "path": "docs/current/ambiguous.md",
+            "fileId": "ambiguous",
+            "anchors": ["first", "second"],
+            "headings": [
+              { "headingId": "one", "anchor": "first" },
+              { "headingId": "two", "anchor": "second" }
+            ]
+          },
+          { "path": "docs/current/no-heading-data.md", "fileId": "incomplete", "anchors": ["new"] },
+          { "path": "docs/current/other.md", "fileId": "other", "anchors": ["elsewhere"] }
+        ],
+        "links": [
+          {
+            "occurrenceId": "moved-target",
+            "sourcePath": "docs/current/index.md",
+            "line": 7,
+            "destination": "../guide%20page.md#old%20intro"
+          },
+          {
+            "occurrenceId": "same-file",
+            "sourcePath": "docs/current/self.md",
+            "line": 9,
+            "destination": "#old%20section"
+          },
+          {
+            "occurrenceId": "query-preserved",
+            "sourcePath": "docs/current/index.md",
+            "line": 13,
+            "destination": "../guide%20page.md?view=full#old%20intro"
+          },
+          {
+            "occurrenceId": "escaped-anchor",
+            "sourcePath": "docs/current/index.md",
+            "line": 17,
+            "destination": "escaped.md#old%20anchor"
+          },
+          {
+            "occurrenceId": "repeat-a",
+            "sourcePath": "docs/current/index.md",
+            "line": 22,
+            "destination": "../guide%20page.md#old%20intro"
+          },
+          {
+            "occurrenceId": "repeat-b",
+            "sourcePath": "docs/current/index.md",
+            "line": 23,
+            "destination": "../guide%20page.md#old%20intro"
+          },
+          {
+            "occurrenceId": "ambiguous",
+            "sourcePath": "docs/current/index.md",
+            "line": 26,
+            "destination": "ambiguous.md#same"
+          },
+          {
+            "occurrenceId": "unavailable-headings",
+            "sourcePath": "docs/current/index.md",
+            "line": 30,
+            "destination": "no-heading-data.md#old"
+          },
+          {
+            "occurrenceId": "head-target-elsewhere",
+            "sourcePath": "docs/current/index.md",
+            "line": 34,
+            "destination": "other.md#old%20intro"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "occurrenceId": "moved-target",
+          "status": "suggested",
+          "destination": "reference%20guide.md#welcome"
+        },
+        { "occurrenceId": "same-file", "status": "suggested", "destination": "#new%20section" },
+        {
+          "occurrenceId": "query-preserved",
+          "status": "suggested",
+          "destination": "reference%20guide.md?view=full#welcome"
+        },
+        {
+          "occurrenceId": "escaped-anchor",
+          "status": "suggested",
+          "destination": "escaped.md#new%20anchor%3F%20%231"
+        },
+        {
+          "occurrenceId": "repeat-a",
+          "status": "suggested",
+          "destination": "reference%20guide.md#welcome"
+        },
+        {
+          "occurrenceId": "repeat-b",
+          "status": "suggested",
+          "destination": "reference%20guide.md#welcome"
+        },
+        { "occurrenceId": "ambiguous", "status": "unresolved", "reason": "ambiguous-base-anchor" },
+        {
+          "occurrenceId": "unavailable-headings",
+          "status": "unresolved",
+          "reason": "unavailable-base-headings",
+          "incomplete": true
+        },
+        {
+          "occurrenceId": "head-target-elsewhere",
+          "status": "unresolved",
+          "reason": "head-target-mismatch"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,292 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "alert-collision-membership-corpus-v1",
+  "scope": "Fictional caller-normalized Prometheus declarations. Scores compare complete new collision groups and their ordered member locations; they do not represent alert firing or Alertmanager behavior.",
+  "base": [
+    {
+      "source": "prod",
+      "group": "api-a",
+      "kind": "alert",
+      "name": "RouteConflict",
+      "file": "rules/a.yml",
+      "line": 10,
+      "labels": { "severity": "critical" }
+    },
+    {
+      "source": "prod",
+      "group": "api-b",
+      "kind": "alert",
+      "name": "RouteConflict",
+      "file": "rules/b.yml",
+      "line": 20,
+      "labels": { "severity": "critical" }
+    },
+    {
+      "source": "prod",
+      "group": "api-c",
+      "kind": "alert",
+      "name": "RouteConflict",
+      "file": "rules/c.yml",
+      "line": 30,
+      "labels": { "severity": "critical", "team": "ops" }
+    },
+    {
+      "source": "prod",
+      "group": "worker-a",
+      "kind": "alert",
+      "name": "LabelDrop",
+      "file": "rules/worker-a.yml",
+      "line": 40,
+      "labels": { "severity": "warning", "team": "blue" }
+    },
+    {
+      "source": "prod",
+      "group": "worker-b",
+      "kind": "alert",
+      "name": "LabelDrop",
+      "file": "rules/worker-b.yml",
+      "line": 50,
+      "labels": { "severity": "warning", "team": "green" }
+    },
+    {
+      "source": "prod",
+      "group": "queue-a",
+      "kind": "alert",
+      "name": "CanonicalLabels",
+      "file": "rules/queue-a.yml",
+      "line": 60,
+      "labels": { "team": "data", "severity": "warning" }
+    },
+    {
+      "source": "staging",
+      "group": "web",
+      "kind": "alert",
+      "name": "SameName",
+      "file": "rules/staging.yml",
+      "line": 80,
+      "labels": { "severity": "warning" }
+    },
+    {
+      "source": "prod",
+      "group": "web",
+      "kind": "alert",
+      "name": "SameName",
+      "file": "rules/prod.yml",
+      "line": 90,
+      "labels": { "severity": "warning" }
+    },
+    {
+      "source": "prod",
+      "group": "metrics",
+      "kind": "recording",
+      "name": "RecordingDecoy",
+      "file": "rules/metrics.yml",
+      "line": 100,
+      "labels": { "severity": "critical" }
+    },
+    {
+      "source": "prod",
+      "group": "decoy-a",
+      "kind": "alert",
+      "name": "RecordingDecoy",
+      "file": "rules/decoy-a.yml",
+      "line": 101,
+      "labels": { "severity": "critical" }
+    },
+    {
+      "source": "prod",
+      "group": "stable-a",
+      "kind": "alert",
+      "name": "ExistingCollision",
+      "file": "rules/stable-a.yml",
+      "line": 130,
+      "labels": { "severity": "info" }
+    },
+    {
+      "source": "prod",
+      "group": "stable-b",
+      "kind": "alert",
+      "name": "ExistingCollision",
+      "file": "rules/stable-b.yml",
+      "line": 140,
+      "labels": { "severity": "info" }
+    }
+  ],
+  "head": [
+    {
+      "source": "prod",
+      "group": "api-a",
+      "kind": "alert",
+      "name": "RouteConflict",
+      "file": "rules/a.yml",
+      "line": 10,
+      "labels": { "severity": "critical" }
+    },
+    {
+      "source": "prod",
+      "group": "api-c",
+      "kind": "alert",
+      "name": "RouteConflict",
+      "file": "rules/c.yml",
+      "line": 30,
+      "labels": { "severity": "critical", "team": "ops" }
+    },
+    {
+      "source": "prod",
+      "group": "api-d",
+      "kind": "alert",
+      "name": "RouteConflict",
+      "file": "rules/d.yml",
+      "line": 35,
+      "labels": { "severity": "critical" }
+    },
+    {
+      "source": "prod",
+      "group": "worker-a",
+      "kind": "alert",
+      "name": "LabelDrop",
+      "file": "rules/worker-a.yml",
+      "line": 40,
+      "labels": { "severity": "warning" }
+    },
+    {
+      "source": "prod",
+      "group": "worker-b",
+      "kind": "alert",
+      "name": "LabelDrop",
+      "file": "rules/worker-b.yml",
+      "line": 50,
+      "labels": { "severity": "warning" }
+    },
+    {
+      "source": "prod",
+      "group": "queue-a",
+      "kind": "alert",
+      "name": "CanonicalLabels",
+      "file": "rules/queue-a.yml",
+      "line": 60,
+      "labels": { "team": "data", "severity": "warning" }
+    },
+    {
+      "source": "prod",
+      "group": "queue-b",
+      "kind": "alert",
+      "name": "CanonicalLabels",
+      "file": "rules/queue-b.yml",
+      "line": 70,
+      "labels": { "severity": "warning", "team": "data" }
+    },
+    {
+      "source": "staging",
+      "group": "web",
+      "kind": "alert",
+      "name": "SameName",
+      "file": "rules/staging.yml",
+      "line": 80,
+      "labels": { "severity": "warning" }
+    },
+    {
+      "source": "prod",
+      "group": "web",
+      "kind": "alert",
+      "name": "SameName",
+      "file": "rules/prod.yml",
+      "line": 90,
+      "labels": { "severity": "warning" }
+    },
+    {
+      "source": "prod",
+      "group": "metrics",
+      "kind": "recording",
+      "name": "RecordingDecoy",
+      "file": "rules/metrics.yml",
+      "line": 100,
+      "labels": { "severity": "critical" }
+    },
+    {
+      "source": "prod",
+      "group": "decoy-a",
+      "kind": "alert",
+      "name": "RecordingDecoy",
+      "file": "rules/decoy-a.yml",
+      "line": 101,
+      "labels": { "severity": "critical" }
+    },
+    {
+      "source": "prod",
+      "group": "stable-a",
+      "kind": "alert",
+      "name": "ExistingCollision",
+      "file": "rules/stable-a.yml",
+      "line": 130,
+      "labels": { "severity": "info" }
+    },
+    {
+      "source": "prod",
+      "group": "stable-b",
+      "kind": "alert",
+      "name": "ExistingCollision",
+      "file": "rules/stable-b.yml",
+      "line": 140,
+      "labels": { "severity": "info" }
+    }
+  ],
+  "expected": [
+    {
+      "source": "prod",
+      "alert": "CanonicalLabels",
+      "labels": { "severity": "warning", "team": "data" },
+      "declarationCount": 2,
+      "locations": [
+        { "group": "queue-a", "file": "rules/queue-a.yml", "line": 60 },
+        { "group": "queue-b", "file": "rules/queue-b.yml", "line": 70 }
+      ],
+      "locationsTruncated": false
+    },
+    {
+      "source": "prod",
+      "alert": "LabelDrop",
+      "labels": { "severity": "warning" },
+      "declarationCount": 2,
+      "locations": [
+        { "group": "worker-a", "file": "rules/worker-a.yml", "line": 40 },
+        { "group": "worker-b", "file": "rules/worker-b.yml", "line": 50 }
+      ],
+      "locationsTruncated": false
+    },
+    {
+      "source": "prod",
+      "alert": "RouteConflict",
+      "labels": { "severity": "critical" },
+      "declarationCount": 2,
+      "locations": [
+        { "group": "api-a", "file": "rules/a.yml", "line": 10 },
+        { "group": "api-d", "file": "rules/d.yml", "line": 35 }
+      ],
+      "locationsTruncated": false
+    }
+  ],
+  "uncertain": {
+    "dynamic": [
+      {
+        "source": "prod",
+        "group": "dynamic-a",
+        "kind": "alert",
+        "name": "DynamicLabels",
+        "file": "rules/dynamic-a.yml",
+        "line": 110,
+        "labels": { "severity": "{{ $labels.severity }}" }
+      },
+      {
+        "source": "prod",
+        "group": "dynamic-b",
+        "kind": "alert",
+        "name": "DynamicLabels",
+        "file": "rules/dynamic-b.yml",
+        "line": 120,
+        "labels": { "severity": "critical" }
+      }
+    ],
+    "incompleteStatus": "incomplete"
+  }
+}
