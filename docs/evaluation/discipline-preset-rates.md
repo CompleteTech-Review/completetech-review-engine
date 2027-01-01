@@ -13,6 +13,11 @@ clean-case counts and false blocks by discipline within each versioned
   and replay deduplication.
 - Checks for conflicting run identities across batches as well as within a
   batch; exact replays count once and conflicting records throw.
+- Establishes one canonical case-to-discipline inventory for each full corpus
+  identity (`id`, `revision`, `digest`) across all batches. Assignment order is
+  ignored; changed membership or labels throw, including when a batch contains
+  only incomplete receipts. Distinct corpus revisions retain independent
+  inventories.
 - Keeps distinct corpus identities (`id`, `revision`, `digest`) separate even
   when configuration labels match.
 - Keeps different `agentVersion`, `presetVersion`, or `modelVersion` values
@@ -34,7 +39,9 @@ clean-case counts and false blocks by discipline within each versioned
 
 - The caller supplies records from a single trusted tenant, an independently
   sourced corpus identity (`id`, `revision`, `digest`), and its complete
-  case-to-discipline assignment list.
+  case-to-discipline assignment list. Across batches, the helper treats that
+  full corpus identity as the trust boundary and rejects any different
+  canonical assignment inventory for it.
 - Like `disciplineReceipts`, this helper validates consistency among the
   supplied records; it does not authenticate the corpus, assignments, receipt
   writer, or provider execution claims.

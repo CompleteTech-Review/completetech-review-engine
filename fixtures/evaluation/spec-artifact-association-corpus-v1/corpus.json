@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-r101",
+      "revision": "rev-fictional-101",
+      "findings": ["invoice-total", "duplicate-guard"],
+      "inventory": ["art-seed-fail-101", "art-seed-pass-101"],
+      "reports": [
+        {
+          "artifactId": "art-seed-fail-101",
+          "xml": "<testsuite name=\"billing\"><testcase name=\"same case name\"><failure message=\"total mismatch\"/></testcase></testsuite>",
+          "links": [{ "testIndex": 0, "invariantId": "invoice-total" }]
+        },
+        {
+          "artifactId": "art-seed-pass-101",
+          "xml": "<testsuite name=\"billing\"><testcase name=\"same case name\"/></testsuite>",
+          "links": [{ "testIndex": 0, "invariantId": "duplicate-guard" }]
+        }
+      ],
+      "expectedPromoted": ["invoice-total"]
+    },
+    {
+      "id": "corrected-r102",
+      "revision": "rev-fictional-102",
+      "findings": ["invoice-total", "duplicate-guard"],
+      "inventory": ["art-fix-pass-102", "art-fix-pass-copy-102"],
+      "reports": [
+        {
+          "artifactId": "art-fix-pass-102",
+          "xml": "<testsuite name=\"billing\"><testcase name=\"same case name\"/></testsuite>",
+          "links": [{ "testIndex": 0, "invariantId": "invoice-total" }]
+        },
+        {
+          "artifactId": "art-fix-pass-copy-102",
+          "xml": "<testsuite name=\"billing\"><testcase name=\"same case name\"/></testsuite>",
+          "links": [{ "testIndex": 0, "invariantId": "duplicate-guard" }]
+        }
+      ],
+      "expectedPromoted": []
+    },
+    {
+      "id": "independent-clean-r103",
+      "revision": "rev-fictional-103",
+      "findings": ["invoice-total", "duplicate-guard"],
+      "inventory": ["art-clean-pass-103", "art-clean-skip-103"],
+      "reports": [
+        {
+          "artifactId": "art-clean-pass-103",
+          "xml": "<testsuite name=\"billing\"><testcase name=\"same case name\"/></testsuite>",
+          "links": [{ "testIndex": 0, "invariantId": "invoice-total" }]
+        },
+        {
+          "artifactId": "art-clean-skip-103",
+          "xml": "<testsuite name=\"billing\"><testcase name=\"same case name\"><skipped/></testcase></testsuite>",
+          "links": [{ "testIndex": 0, "invariantId": "duplicate-guard" }]
+        }
+      ],
+      "expectedPromoted": []
+    }
+  ]
+}

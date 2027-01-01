@@ -122,6 +122,7 @@ export function disciplinePresetRates(
   let totalRuns = 0;
   const groups = new Map<string, MutableGroup>();
   const seenRuns = new Map<string, string>();
+  const corpusAssignments = new Map<string, string>();
 
   for (const input of inputs) {
     if (!input || !Array.isArray(input.runs)) {
@@ -142,6 +143,17 @@ export function disciplinePresetRates(
       .sort(
         (a, b) => compareStrings(a.caseId, b.caseId) || compareStrings(a.discipline, b.discipline),
       );
+    const corpusKey = JSON.stringify([
+      report.corpus.id,
+      report.corpus.revision,
+      report.corpus.digest,
+    ]);
+    const assignmentInventory = JSON.stringify(normalizedAssignments);
+    const priorInventory = corpusAssignments.get(corpusKey);
+    if (priorInventory !== undefined && priorInventory !== assignmentInventory) {
+      throw new Error('Conflicting discipline assignments');
+    }
+    if (priorInventory === undefined) corpusAssignments.set(corpusKey, assignmentInventory);
 
     const duplicateRunIds = new Set<string>();
     const inputRunIdentities = new Map<string, string>();
