@@ -7,6 +7,7 @@ import {
   type WorkflowConsensusVote,
 } from '@ctr/core';
 import { validateIndependentVotes, type IndependentVoteSelection } from './independence.js';
+import { runWithTurnDeadline } from './smoke-turn-deadline.js';
 
 const tiers = ['deep', 'verifier', 'third'] as const;
 type Tier = (typeof tiers)[number];
@@ -93,12 +94,23 @@ export async function runTripleConsensusSmoke(input: SmokeInput) {
       { nodeId: 'parallel', status: 'succeeded' },
     ],
   };
+  const timeouts = new Map<Tier, number>();
+  for (const tier of tiers) {
+    const node = byId.get(tier);
+    if (node?.type === 'model_turn') {
+      timeouts.set(tier, node.config.timeoutMs);
+    }
+  }
   const pr = { title: input.pr.title, diff: input.pr.diff };
   const results = new Map<Tier, { raw: object; vote: Vote }>();
   await Promise.all(
     tiers.map(async (tier) => {
       try {
-        const result = await input.turn({ tier, input: { ...pr } });
+        const result = await runWithTurnDeadline(
+          () => input.turn({ tier, input: { ...pr } }),
+          timeouts.get(tier)!,
+          tier,
+        );
         const raw = result !== null && typeof result === 'object' ? result : null;
         const vote = raw?.vote;
         if (raw && (vote === 'agree' || vote === 'disagree' || vote === 'abstain')) {
