@@ -1,0 +1,374 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-branches",
+      "input": {
+        "inventoryId": "inventory.seeded",
+        "changedModelIds": ["model.shop.activity"],
+        "nodes": [
+          {
+            "unique_id": "model.shop.activity",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": [
+                "model.shop.preview",
+                "model.shop.history",
+                "model.shop.archive",
+                "model.shop.daily"
+              ]
+            }
+          },
+          {
+            "unique_id": "model.shop.daily",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.shop.raw.orders"] }
+          },
+          {
+            "unique_id": "model.shop.history",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.shop.raw.orders"] }
+          },
+          {
+            "unique_id": "model.shop.preview",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.shop.raw.orders"] }
+          },
+          {
+            "unique_id": "model.shop.archive",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.shop.raw.orders"] }
+          }
+        ],
+        "sources": [{ "unique_id": "source.shop.raw.orders" }],
+        "materializations": [
+          {
+            "inventoryId": "inventory.seeded",
+            "modelId": "model.shop.daily",
+            "before": "ephemeral",
+            "after": "table"
+          },
+          {
+            "inventoryId": "inventory.seeded",
+            "modelId": "model.shop.history",
+            "before": "ephemeral",
+            "after": "incremental"
+          },
+          {
+            "inventoryId": "inventory.seeded",
+            "modelId": "model.shop.preview",
+            "before": "view",
+            "after": "view"
+          },
+          {
+            "inventoryId": "inventory.seeded",
+            "modelId": "model.shop.archive",
+            "before": "table",
+            "after": "table"
+          }
+        ],
+        "sourceClassifications": [
+          {
+            "inventoryId": "inventory.seeded",
+            "sourceId": "source.shop.raw.orders",
+            "classificationIds": ["financial"]
+          }
+        ]
+      },
+      "expected": {
+        "witnesses": [
+          {
+            "changedModelId": "model.shop.activity",
+            "intermediateModelId": "model.shop.daily",
+            "sourceId": "source.shop.raw.orders",
+            "classificationIds": ["financial"],
+            "nodeIds": ["model.shop.activity", "model.shop.daily", "source.shop.raw.orders"],
+            "classificationInventoryId": "inventory.seeded",
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "changedModelId": "model.shop.activity",
+            "intermediateModelId": "model.shop.history",
+            "sourceId": "source.shop.raw.orders",
+            "classificationIds": ["financial"],
+            "nodeIds": ["model.shop.activity", "model.shop.history", "source.shop.raw.orders"],
+            "classificationInventoryId": "inventory.seeded",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "corrected-branches",
+      "input": {
+        "inventoryId": "inventory.corrected",
+        "changedModelIds": ["model.shop.activity"],
+        "nodes": [
+          {
+            "unique_id": "model.shop.activity",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": [
+                "model.shop.preview",
+                "model.shop.history",
+                "model.shop.archive",
+                "model.shop.daily"
+              ]
+            }
+          },
+          {
+            "unique_id": "model.shop.daily",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.shop.raw.orders"] }
+          },
+          {
+            "unique_id": "model.shop.history",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.shop.raw.orders"] }
+          },
+          {
+            "unique_id": "model.shop.preview",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.shop.raw.orders"] }
+          },
+          {
+            "unique_id": "model.shop.archive",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.shop.raw.orders"] }
+          }
+        ],
+        "sources": [{ "unique_id": "source.shop.raw.orders" }],
+        "materializations": [
+          {
+            "inventoryId": "inventory.corrected",
+            "modelId": "model.shop.daily",
+            "before": "ephemeral",
+            "after": "view"
+          },
+          {
+            "inventoryId": "inventory.corrected",
+            "modelId": "model.shop.history",
+            "before": "ephemeral",
+            "after": "ephemeral"
+          },
+          {
+            "inventoryId": "inventory.corrected",
+            "modelId": "model.shop.preview",
+            "before": "view",
+            "after": "view"
+          },
+          {
+            "inventoryId": "inventory.corrected",
+            "modelId": "model.shop.archive",
+            "before": "table",
+            "after": "table"
+          }
+        ],
+        "sourceClassifications": [
+          {
+            "inventoryId": "inventory.corrected",
+            "sourceId": "source.shop.raw.orders",
+            "classificationIds": ["financial"]
+          }
+        ]
+      },
+      "expected": { "witnesses": [] }
+    },
+    {
+      "id": "tied-routes",
+      "input": {
+        "inventoryId": "inventory.routes",
+        "changedModelIds": ["model.ops.summary"],
+        "nodes": [
+          {
+            "unique_id": "model.ops.summary",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["model.ops.west", "model.ops.east"] }
+          },
+          {
+            "unique_id": "model.ops.west",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["model.ops.accounts"] }
+          },
+          {
+            "unique_id": "model.ops.east",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["model.ops.accounts"] }
+          },
+          {
+            "unique_id": "model.ops.accounts",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.ops.raw.contacts", "source.ops.raw.balances"] }
+          }
+        ],
+        "sources": [
+          { "unique_id": "source.ops.raw.contacts" },
+          { "unique_id": "source.ops.raw.balances" }
+        ],
+        "materializations": [
+          {
+            "inventoryId": "inventory.routes",
+            "modelId": "model.ops.accounts",
+            "before": "ephemeral",
+            "after": "table"
+          }
+        ],
+        "sourceClassifications": [
+          {
+            "inventoryId": "inventory.routes",
+            "sourceId": "source.ops.raw.contacts",
+            "classificationIds": ["restricted", "pii"]
+          },
+          {
+            "inventoryId": "inventory.routes",
+            "sourceId": "source.ops.raw.balances",
+            "classificationIds": ["financial"]
+          }
+        ]
+      },
+      "expected": {
+        "witnesses": [
+          {
+            "changedModelId": "model.ops.summary",
+            "intermediateModelId": "model.ops.accounts",
+            "sourceId": "source.ops.raw.balances",
+            "classificationIds": ["financial"],
+            "nodeIds": [
+              "model.ops.summary",
+              "model.ops.east",
+              "model.ops.accounts",
+              "source.ops.raw.balances"
+            ],
+            "classificationInventoryId": "inventory.routes",
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "changedModelId": "model.ops.summary",
+            "intermediateModelId": "model.ops.accounts",
+            "sourceId": "source.ops.raw.contacts",
+            "classificationIds": ["pii", "restricted"],
+            "nodeIds": [
+              "model.ops.summary",
+              "model.ops.east",
+              "model.ops.accounts",
+              "source.ops.raw.contacts"
+            ],
+            "classificationInventoryId": "inventory.routes",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "package-twins",
+      "input": {
+        "inventoryId": "inventory.packages",
+        "changedModelIds": ["model.ops.orders"],
+        "nodes": [
+          {
+            "unique_id": "model.ops.orders",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["model.shop.stage", "model.billing.stage"] }
+          },
+          {
+            "unique_id": "model.shop.stage",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.shop.raw.orders"] }
+          },
+          {
+            "unique_id": "model.billing.stage",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.billing.raw.orders"] }
+          }
+        ],
+        "sources": [
+          { "unique_id": "source.shop.raw.orders" },
+          { "unique_id": "source.billing.raw.orders" }
+        ],
+        "materializations": [
+          {
+            "inventoryId": "inventory.packages",
+            "modelId": "model.billing.stage",
+            "before": "ephemeral",
+            "after": "incremental"
+          },
+          {
+            "inventoryId": "inventory.packages",
+            "modelId": "model.shop.stage",
+            "before": "view",
+            "after": "view"
+          }
+        ],
+        "sourceClassifications": [
+          {
+            "inventoryId": "inventory.packages",
+            "sourceId": "source.billing.raw.orders",
+            "classificationIds": ["financial"]
+          },
+          {
+            "inventoryId": "inventory.packages",
+            "sourceId": "source.shop.raw.orders",
+            "classificationIds": ["internal"]
+          }
+        ]
+      },
+      "expected": {
+        "witnesses": [
+          {
+            "changedModelId": "model.ops.orders",
+            "intermediateModelId": "model.billing.stage",
+            "sourceId": "source.billing.raw.orders",
+            "classificationIds": ["financial"],
+            "nodeIds": ["model.ops.orders", "model.billing.stage", "source.billing.raw.orders"],
+            "classificationInventoryId": "inventory.packages",
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-observations",
+      "input": {
+        "inventoryId": "inventory.partial",
+        "changedModelIds": ["model.ops.summary"],
+        "nodes": [
+          {
+            "unique_id": "model.ops.summary",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["model.ops.contacts", "model.ops.balances"] }
+          },
+          {
+            "unique_id": "model.ops.contacts",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.ops.raw.contacts"] }
+          },
+          {
+            "unique_id": "model.ops.balances",
+            "resource_type": "model",
+            "depends_on": { "nodes": ["source.ops.raw.balances"] }
+          }
+        ],
+        "sources": [
+          { "unique_id": "source.ops.raw.contacts" },
+          { "unique_id": "source.ops.raw.balances" }
+        ],
+        "materializations": [
+          {
+            "inventoryId": "inventory.partial",
+            "modelId": "model.ops.balances",
+            "before": "ephemeral",
+            "after": "table"
+          }
+        ],
+        "sourceClassifications": [
+          {
+            "inventoryId": "inventory.partial",
+            "sourceId": "source.ops.raw.contacts",
+            "classificationIds": ["pii"]
+          }
+        ]
+      },
+      "expected": { "witnesses": [] }
+    }
+  ]
+}
