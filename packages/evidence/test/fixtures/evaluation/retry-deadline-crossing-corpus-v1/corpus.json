@@ -1,0 +1,326 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "retry-deadline-crossing-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic caller-normalized retry policies evaluated offline by compareRetryDeadlineRegressions.",
+  "cases": [
+    {
+      "id": "payments-shorter-deadline",
+      "description": "The envelope remains 70 ms while the deadline shrinks from 70 ms to 59 ms.",
+      "repository": "acme.payments",
+      "operationId": "charge",
+      "path": "src/charge.ts",
+      "before": {
+        "totalAttempts": 3,
+        "perAttemptMs": 20,
+        "retryDelayBoundsMs": [
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          }
+        ],
+        "deadlineMs": 70
+      },
+      "after": {
+        "totalAttempts": 3,
+        "perAttemptMs": 20,
+        "retryDelayBoundsMs": [
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          }
+        ],
+        "deadlineMs": 59
+      },
+      "expected": {
+        "kind": "regression",
+        "beforeWorstCaseMs": 70,
+        "beforeDeadlineMs": 70,
+        "afterWorstCaseMs": 70,
+        "afterDeadlineMs": 59
+      }
+    },
+    {
+      "id": "orders-more-attempts-same-deadline",
+      "description": "Attempts increase from three to four under the unchanged 94 ms deadline; the envelope rises from 70 ms to 95 ms.",
+      "repository": "acme.orders",
+      "operationId": "submit",
+      "path": "src/submit.ts",
+      "before": {
+        "totalAttempts": 3,
+        "perAttemptMs": 20,
+        "retryDelayBoundsMs": [
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          }
+        ],
+        "deadlineMs": 94
+      },
+      "after": {
+        "totalAttempts": 4,
+        "perAttemptMs": 20,
+        "retryDelayBoundsMs": [
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          }
+        ],
+        "deadlineMs": 94
+      },
+      "expected": {
+        "kind": "regression",
+        "beforeWorstCaseMs": 70,
+        "beforeDeadlineMs": 94,
+        "afterWorstCaseMs": 95,
+        "afterDeadlineMs": 94
+      }
+    },
+    {
+      "id": "ledger-equality-control",
+      "description": "Both revisions equal the deadline exactly: three attempts and two 5 ms delays total 70 ms against 70 ms.",
+      "repository": "acme.ledger",
+      "operationId": "post",
+      "path": "src/post.ts",
+      "before": {
+        "totalAttempts": 3,
+        "perAttemptMs": 20,
+        "retryDelayBoundsMs": [
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          }
+        ],
+        "deadlineMs": 70
+      },
+      "after": {
+        "totalAttempts": 3,
+        "perAttemptMs": 20,
+        "retryDelayBoundsMs": [
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          }
+        ],
+        "deadlineMs": 70
+      },
+      "expected": {
+        "kind": "clean-control",
+        "status": "fits",
+        "worstCaseMs": 70,
+        "deadlineMs": 70
+      }
+    },
+    {
+      "id": "catalog-preexisting-overrun",
+      "description": "The 95 ms envelope already exceeds its deadline before the revision and remains over budget afterward.",
+      "repository": "acme.catalog",
+      "operationId": "refresh",
+      "path": "src/refresh.ts",
+      "before": {
+        "totalAttempts": 4,
+        "perAttemptMs": 20,
+        "retryDelayBoundsMs": [
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          }
+        ],
+        "deadlineMs": 80
+      },
+      "after": {
+        "totalAttempts": 4,
+        "perAttemptMs": 20,
+        "retryDelayBoundsMs": [
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          }
+        ],
+        "deadlineMs": 75
+      },
+      "expected": {
+        "kind": "existing-overrun",
+        "beforeWorstCaseMs": 95,
+        "beforeDeadlineMs": 80,
+        "afterWorstCaseMs": 95,
+        "afterDeadlineMs": 75
+      }
+    },
+    {
+      "id": "media-repaired-overrun",
+      "description": "A four-attempt 95 ms overrun is repaired to three attempts (70 ms), fitting the unchanged 80 ms deadline.",
+      "repository": "acme.media",
+      "operationId": "transcode",
+      "path": "src/transcode.ts",
+      "before": {
+        "totalAttempts": 4,
+        "perAttemptMs": 20,
+        "retryDelayBoundsMs": [
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          }
+        ],
+        "deadlineMs": 80
+      },
+      "after": {
+        "totalAttempts": 3,
+        "perAttemptMs": 20,
+        "retryDelayBoundsMs": [
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          }
+        ],
+        "deadlineMs": 80
+      },
+      "expected": {
+        "kind": "existing-overrun",
+        "beforeWorstCaseMs": 95,
+        "beforeDeadlineMs": 80,
+        "afterWorstCaseMs": 70,
+        "afterDeadlineMs": 80
+      }
+    },
+    {
+      "id": "identity-service-isolation",
+      "description": "Two services reuse the operation name but must bind to their exact repository and source path identities.",
+      "repository": "acme.identity",
+      "operationId": "authorize",
+      "path": "src/authorize.ts",
+      "before": {
+        "totalAttempts": 3,
+        "perAttemptMs": 20,
+        "retryDelayBoundsMs": [
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          }
+        ],
+        "deadlineMs": 70
+      },
+      "after": {
+        "totalAttempts": 3,
+        "perAttemptMs": 20,
+        "retryDelayBoundsMs": [
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          }
+        ],
+        "deadlineMs": 70
+      },
+      "expected": {
+        "kind": "clean-control",
+        "status": "fits",
+        "worstCaseMs": 70,
+        "deadlineMs": 70
+      }
+    },
+    {
+      "id": "billing-same-operation-other-service",
+      "description": "The same operation name in a different repository is a separate policy identity and stays within its deadline.",
+      "repository": "acme.billing",
+      "operationId": "authorize",
+      "path": "src/billing-authorize.ts",
+      "before": {
+        "totalAttempts": 3,
+        "perAttemptMs": 20,
+        "retryDelayBoundsMs": [
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          }
+        ],
+        "deadlineMs": 70
+      },
+      "after": {
+        "totalAttempts": 3,
+        "perAttemptMs": 20,
+        "retryDelayBoundsMs": [
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          }
+        ],
+        "deadlineMs": 70
+      },
+      "expected": {
+        "kind": "clean-control",
+        "status": "fits",
+        "worstCaseMs": 70,
+        "deadlineMs": 70
+      }
+    },
+    {
+      "id": "storage-unavailable-delay-bound",
+      "description": "A missing retry delay bound makes the after envelope unavailable, so it is not scored as a regression.",
+      "repository": "acme.storage",
+      "operationId": "write",
+      "path": "src/write.ts",
+      "before": {
+        "totalAttempts": 3,
+        "perAttemptMs": 20,
+        "retryDelayBoundsMs": [
+          {
+            "max": 5
+          },
+          {
+            "max": 5
+          }
+        ],
+        "deadlineMs": 70
+      },
+      "after": {
+        "totalAttempts": 3,
+        "perAttemptMs": 20,
+        "deadlineMs": 59
+      },
+      "expected": {
+        "kind": "unavailable",
+        "reason": "missing-evidence"
+      }
+    }
+  ]
+}
