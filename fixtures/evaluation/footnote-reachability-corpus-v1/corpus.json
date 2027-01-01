@@ -1,0 +1,618 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "footnote-reachability-corpus-v1",
+  "agentId": "docsmith",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic offline PRs with normalized local footnote inventories and hand-authored labels. No Markdown extraction or network checks.",
+  "cases": [
+    {
+      "id": "activate-unused-cycle",
+      "description": "One new body reference enters an existing three-note ring through guide. The aside loop stays unused.",
+      "base": {
+        "complete": true,
+        "definitions": [
+          { "documentPath": "docs/tides.md", "label": "guide", "line": 10 },
+          { "documentPath": "docs/tides.md", "label": "a", "line": 20 },
+          { "documentPath": "docs/tides.md", "label": "b", "line": 30 },
+          { "documentPath": "docs/tides.md", "label": "c", "line": 40 },
+          { "documentPath": "docs/tides.md", "label": "aside", "line": 50 }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "lead",
+            "documentPath": "docs/tides.md",
+            "label": "a",
+            "line": 11,
+            "owner": { "documentPath": "docs/tides.md", "label": "guide" }
+          },
+          {
+            "occurrenceId": "a-to-b",
+            "documentPath": "docs/tides.md",
+            "label": "b",
+            "line": 21,
+            "owner": { "documentPath": "docs/tides.md", "label": "a" }
+          },
+          {
+            "occurrenceId": "b-to-c",
+            "documentPath": "docs/tides.md",
+            "label": "c",
+            "line": 31,
+            "owner": { "documentPath": "docs/tides.md", "label": "b" }
+          },
+          {
+            "occurrenceId": "c-to-a",
+            "documentPath": "docs/tides.md",
+            "label": "a",
+            "line": 41,
+            "owner": { "documentPath": "docs/tides.md", "label": "c" }
+          },
+          {
+            "occurrenceId": "aside-loop",
+            "documentPath": "docs/tides.md",
+            "label": "aside",
+            "line": 51,
+            "owner": { "documentPath": "docs/tides.md", "label": "aside" }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "definitions": [
+          { "documentPath": "docs/tides.md", "label": "guide", "line": 10 },
+          { "documentPath": "docs/tides.md", "label": "a", "line": 20 },
+          { "documentPath": "docs/tides.md", "label": "b", "line": 30 },
+          { "documentPath": "docs/tides.md", "label": "c", "line": 40 },
+          { "documentPath": "docs/tides.md", "label": "aside", "line": 50 }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "forecast",
+            "documentPath": "docs/tides.md",
+            "label": "guide",
+            "line": 3
+          },
+          {
+            "occurrenceId": "lead",
+            "documentPath": "docs/tides.md",
+            "label": "a",
+            "line": 11,
+            "owner": { "documentPath": "docs/tides.md", "label": "guide" }
+          },
+          {
+            "occurrenceId": "a-to-b",
+            "documentPath": "docs/tides.md",
+            "label": "b",
+            "line": 21,
+            "owner": { "documentPath": "docs/tides.md", "label": "a" }
+          },
+          {
+            "occurrenceId": "b-to-c",
+            "documentPath": "docs/tides.md",
+            "label": "c",
+            "line": 31,
+            "owner": { "documentPath": "docs/tides.md", "label": "b" }
+          },
+          {
+            "occurrenceId": "c-to-a",
+            "documentPath": "docs/tides.md",
+            "label": "a",
+            "line": 41,
+            "owner": { "documentPath": "docs/tides.md", "label": "c" }
+          },
+          {
+            "occurrenceId": "aside-loop",
+            "documentPath": "docs/tides.md",
+            "label": "aside",
+            "line": 51,
+            "owner": { "documentPath": "docs/tides.md", "label": "aside" }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "new-reachable-cycle",
+          "documentPath": "docs/tides.md",
+          "occurrenceId": "forecast",
+          "line": 3,
+          "witness": [
+            { "label": "b", "line": 21 },
+            { "label": "c", "line": 31 },
+            { "label": "a", "line": 41 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "converging-bodies",
+      "description": "Two existing body references enter through different branches. A new return from chart to join affects both.",
+      "base": {
+        "complete": true,
+        "definitions": [
+          { "documentPath": "docs/routes.md", "label": "west", "line": 10 },
+          { "documentPath": "docs/routes.md", "label": "east", "line": 20 },
+          { "documentPath": "docs/routes.md", "label": "join", "line": 30 },
+          { "documentPath": "docs/routes.md", "label": "chart", "line": 40 }
+        ],
+        "uses": [
+          { "occurrenceId": "start", "documentPath": "docs/routes.md", "label": "west", "line": 2 },
+          {
+            "occurrenceId": "finish",
+            "documentPath": "docs/routes.md",
+            "label": "east",
+            "line": 6
+          },
+          {
+            "occurrenceId": "west-join",
+            "documentPath": "docs/routes.md",
+            "label": "join",
+            "line": 11,
+            "owner": { "documentPath": "docs/routes.md", "label": "west" }
+          },
+          {
+            "occurrenceId": "east-join",
+            "documentPath": "docs/routes.md",
+            "label": "join",
+            "line": 21,
+            "owner": { "documentPath": "docs/routes.md", "label": "east" }
+          },
+          {
+            "occurrenceId": "next",
+            "documentPath": "docs/routes.md",
+            "label": "chart",
+            "line": 31,
+            "owner": { "documentPath": "docs/routes.md", "label": "join" }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "definitions": [
+          { "documentPath": "docs/routes.md", "label": "west", "line": 10 },
+          { "documentPath": "docs/routes.md", "label": "east", "line": 20 },
+          { "documentPath": "docs/routes.md", "label": "join", "line": 30 },
+          { "documentPath": "docs/routes.md", "label": "chart", "line": 40 }
+        ],
+        "uses": [
+          { "occurrenceId": "start", "documentPath": "docs/routes.md", "label": "west", "line": 2 },
+          {
+            "occurrenceId": "finish",
+            "documentPath": "docs/routes.md",
+            "label": "east",
+            "line": 6
+          },
+          {
+            "occurrenceId": "west-join",
+            "documentPath": "docs/routes.md",
+            "label": "join",
+            "line": 11,
+            "owner": { "documentPath": "docs/routes.md", "label": "west" }
+          },
+          {
+            "occurrenceId": "east-join",
+            "documentPath": "docs/routes.md",
+            "label": "join",
+            "line": 21,
+            "owner": { "documentPath": "docs/routes.md", "label": "east" }
+          },
+          {
+            "occurrenceId": "next",
+            "documentPath": "docs/routes.md",
+            "label": "chart",
+            "line": 31,
+            "owner": { "documentPath": "docs/routes.md", "label": "join" }
+          },
+          {
+            "occurrenceId": "return",
+            "documentPath": "docs/routes.md",
+            "label": "join",
+            "line": 41,
+            "owner": { "documentPath": "docs/routes.md", "label": "chart" }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "new-reachable-cycle",
+          "documentPath": "docs/routes.md",
+          "occurrenceId": "start",
+          "line": 2,
+          "witness": [
+            { "label": "chart", "line": 31 },
+            { "label": "join", "line": 41 }
+          ]
+        },
+        {
+          "code": "new-reachable-cycle",
+          "documentPath": "docs/routes.md",
+          "occurrenceId": "finish",
+          "line": 6,
+          "witness": [
+            { "label": "chart", "line": 31 },
+            { "label": "join", "line": 41 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "direct-self-loop",
+      "description": "The key footnote starts referring directly to itself.",
+      "base": {
+        "complete": true,
+        "definitions": [{ "documentPath": "docs/map.md", "label": "key", "line": 15 }],
+        "uses": [
+          { "occurrenceId": "caption", "documentPath": "docs/map.md", "label": "key", "line": 5 }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "definitions": [{ "documentPath": "docs/map.md", "label": "key", "line": 15 }],
+        "uses": [
+          { "occurrenceId": "caption", "documentPath": "docs/map.md", "label": "key", "line": 5 },
+          {
+            "occurrenceId": "repeat",
+            "documentPath": "docs/map.md",
+            "label": "key",
+            "line": 16,
+            "owner": { "documentPath": "docs/map.md", "label": "key" }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "new-reachable-cycle",
+          "documentPath": "docs/map.md",
+          "occurrenceId": "caption",
+          "line": 5,
+          "witness": [{ "label": "key", "line": 16 }]
+        }
+      ]
+    },
+    {
+      "id": "reused-labels",
+      "description": "Three new editions share body lines and labels. Desk and field have local cycles at different lines. Pocket has no return edge.",
+      "base": { "complete": true, "definitions": [], "uses": [] },
+      "head": {
+        "complete": true,
+        "definitions": [
+          { "documentPath": "docs/desk.md", "label": "plan", "line": 10 },
+          { "documentPath": "docs/desk.md", "label": "index", "line": 20 },
+          { "documentPath": "docs/field.md", "label": "plan", "line": 30 },
+          { "documentPath": "docs/field.md", "label": "index", "line": 40 },
+          { "documentPath": "docs/pocket.md", "label": "plan", "line": 10 },
+          { "documentPath": "docs/pocket.md", "label": "index", "line": 20 }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "desk-note",
+            "documentPath": "docs/desk.md",
+            "label": "plan",
+            "line": 4
+          },
+          {
+            "occurrenceId": "desk-index",
+            "documentPath": "docs/desk.md",
+            "label": "index",
+            "line": 12,
+            "owner": { "documentPath": "docs/desk.md", "label": "plan" }
+          },
+          {
+            "occurrenceId": "desk-plan",
+            "documentPath": "docs/desk.md",
+            "label": "plan",
+            "line": 23,
+            "owner": { "documentPath": "docs/desk.md", "label": "index" }
+          },
+          {
+            "occurrenceId": "field-note",
+            "documentPath": "docs/field.md",
+            "label": "plan",
+            "line": 4
+          },
+          {
+            "occurrenceId": "field-index",
+            "documentPath": "docs/field.md",
+            "label": "index",
+            "line": 32,
+            "owner": { "documentPath": "docs/field.md", "label": "plan" }
+          },
+          {
+            "occurrenceId": "field-plan",
+            "documentPath": "docs/field.md",
+            "label": "plan",
+            "line": 43,
+            "owner": { "documentPath": "docs/field.md", "label": "index" }
+          },
+          {
+            "occurrenceId": "pocket-note",
+            "documentPath": "docs/pocket.md",
+            "label": "plan",
+            "line": 4
+          },
+          {
+            "occurrenceId": "pocket-index",
+            "documentPath": "docs/pocket.md",
+            "label": "index",
+            "line": 12,
+            "owner": { "documentPath": "docs/pocket.md", "label": "plan" }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "new-reachable-cycle",
+          "documentPath": "docs/desk.md",
+          "occurrenceId": "desk-note",
+          "line": 4,
+          "witness": [
+            { "label": "index", "line": 12 },
+            { "label": "plan", "line": 23 }
+          ]
+        },
+        {
+          "code": "new-reachable-cycle",
+          "documentPath": "docs/field.md",
+          "occurrenceId": "field-note",
+          "line": 4,
+          "witness": [
+            { "label": "index", "line": 32 },
+            { "label": "plan", "line": 43 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shared-acyclic-suffix",
+      "description": "Two new routes merge at join and end at chart without a return edge.",
+      "base": { "complete": true, "definitions": [], "uses": [] },
+      "head": {
+        "complete": true,
+        "definitions": [
+          { "documentPath": "docs/routes.md", "label": "west", "line": 10 },
+          { "documentPath": "docs/routes.md", "label": "east", "line": 20 },
+          { "documentPath": "docs/routes.md", "label": "join", "line": 30 },
+          { "documentPath": "docs/routes.md", "label": "chart", "line": 40 }
+        ],
+        "uses": [
+          { "occurrenceId": "start", "documentPath": "docs/routes.md", "label": "west", "line": 2 },
+          {
+            "occurrenceId": "finish",
+            "documentPath": "docs/routes.md",
+            "label": "east",
+            "line": 6
+          },
+          {
+            "occurrenceId": "west-join",
+            "documentPath": "docs/routes.md",
+            "label": "join",
+            "line": 11,
+            "owner": { "documentPath": "docs/routes.md", "label": "west" }
+          },
+          {
+            "occurrenceId": "east-join",
+            "documentPath": "docs/routes.md",
+            "label": "join",
+            "line": 21,
+            "owner": { "documentPath": "docs/routes.md", "label": "east" }
+          },
+          {
+            "occurrenceId": "next",
+            "documentPath": "docs/routes.md",
+            "label": "chart",
+            "line": 31,
+            "owner": { "documentPath": "docs/routes.md", "label": "join" }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "remove-one-edge",
+      "description": "Deleting only the reference from c to a breaks the reachable ring. All definitions and the body reference remain.",
+      "base": {
+        "complete": true,
+        "definitions": [
+          { "documentPath": "docs/tides.md", "label": "guide", "line": 10 },
+          { "documentPath": "docs/tides.md", "label": "a", "line": 20 },
+          { "documentPath": "docs/tides.md", "label": "b", "line": 30 },
+          { "documentPath": "docs/tides.md", "label": "c", "line": 40 },
+          { "documentPath": "docs/tides.md", "label": "aside", "line": 50 }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "forecast",
+            "documentPath": "docs/tides.md",
+            "label": "guide",
+            "line": 3
+          },
+          {
+            "occurrenceId": "lead",
+            "documentPath": "docs/tides.md",
+            "label": "a",
+            "line": 11,
+            "owner": { "documentPath": "docs/tides.md", "label": "guide" }
+          },
+          {
+            "occurrenceId": "a-to-b",
+            "documentPath": "docs/tides.md",
+            "label": "b",
+            "line": 21,
+            "owner": { "documentPath": "docs/tides.md", "label": "a" }
+          },
+          {
+            "occurrenceId": "b-to-c",
+            "documentPath": "docs/tides.md",
+            "label": "c",
+            "line": 31,
+            "owner": { "documentPath": "docs/tides.md", "label": "b" }
+          },
+          {
+            "occurrenceId": "c-to-a",
+            "documentPath": "docs/tides.md",
+            "label": "a",
+            "line": 41,
+            "owner": { "documentPath": "docs/tides.md", "label": "c" }
+          },
+          {
+            "occurrenceId": "aside-loop",
+            "documentPath": "docs/tides.md",
+            "label": "aside",
+            "line": 51,
+            "owner": { "documentPath": "docs/tides.md", "label": "aside" }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "definitions": [
+          { "documentPath": "docs/tides.md", "label": "guide", "line": 10 },
+          { "documentPath": "docs/tides.md", "label": "a", "line": 20 },
+          { "documentPath": "docs/tides.md", "label": "b", "line": 30 },
+          { "documentPath": "docs/tides.md", "label": "c", "line": 40 },
+          { "documentPath": "docs/tides.md", "label": "aside", "line": 50 }
+        ],
+        "uses": [
+          {
+            "occurrenceId": "forecast",
+            "documentPath": "docs/tides.md",
+            "label": "guide",
+            "line": 3
+          },
+          {
+            "occurrenceId": "lead",
+            "documentPath": "docs/tides.md",
+            "label": "a",
+            "line": 11,
+            "owner": { "documentPath": "docs/tides.md", "label": "guide" }
+          },
+          {
+            "occurrenceId": "a-to-b",
+            "documentPath": "docs/tides.md",
+            "label": "b",
+            "line": 21,
+            "owner": { "documentPath": "docs/tides.md", "label": "a" }
+          },
+          {
+            "occurrenceId": "b-to-c",
+            "documentPath": "docs/tides.md",
+            "label": "c",
+            "line": 31,
+            "owner": { "documentPath": "docs/tides.md", "label": "b" }
+          },
+          {
+            "occurrenceId": "aside-loop",
+            "documentPath": "docs/tides.md",
+            "label": "aside",
+            "line": 51,
+            "owner": { "documentPath": "docs/tides.md", "label": "aside" }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "moved-existing-cycle",
+      "description": "A retained body now enters the same ring at the other note. Body and edge line numbers move.",
+      "base": {
+        "complete": true,
+        "definitions": [
+          { "documentPath": "docs/log.md", "label": "rain", "line": 10 },
+          { "documentPath": "docs/log.md", "label": "snow", "line": 20 }
+        ],
+        "uses": [
+          { "occurrenceId": "weather", "documentPath": "docs/log.md", "label": "rain", "line": 3 },
+          {
+            "occurrenceId": "cold",
+            "documentPath": "docs/log.md",
+            "label": "snow",
+            "line": 12,
+            "owner": { "documentPath": "docs/log.md", "label": "rain" }
+          },
+          {
+            "occurrenceId": "warm",
+            "documentPath": "docs/log.md",
+            "label": "rain",
+            "line": 22,
+            "owner": { "documentPath": "docs/log.md", "label": "snow" }
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "definitions": [
+          { "documentPath": "docs/log.md", "label": "rain", "line": 14 },
+          { "documentPath": "docs/log.md", "label": "snow", "line": 24 }
+        ],
+        "uses": [
+          { "occurrenceId": "weather", "documentPath": "docs/log.md", "label": "snow", "line": 7 },
+          {
+            "occurrenceId": "cold",
+            "documentPath": "docs/log.md",
+            "label": "snow",
+            "line": 16,
+            "owner": { "documentPath": "docs/log.md", "label": "rain" }
+          },
+          {
+            "occurrenceId": "warm",
+            "documentPath": "docs/log.md",
+            "label": "rain",
+            "line": 26,
+            "owner": { "documentPath": "docs/log.md", "label": "snow" }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "incomplete-base",
+      "description": "The base inventory cannot establish novelty for the self-loop.",
+      "base": {
+        "complete": false,
+        "definitions": [{ "documentPath": "docs/map.md", "label": "key", "line": 15 }],
+        "uses": [
+          { "occurrenceId": "caption", "documentPath": "docs/map.md", "label": "key", "line": 5 }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "definitions": [{ "documentPath": "docs/map.md", "label": "key", "line": 15 }],
+        "uses": [
+          { "occurrenceId": "caption", "documentPath": "docs/map.md", "label": "key", "line": 5 },
+          {
+            "occurrenceId": "repeat",
+            "documentPath": "docs/map.md",
+            "label": "key",
+            "line": 16,
+            "owner": { "documentPath": "docs/map.md", "label": "key" }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "incomplete-head",
+      "description": "Head extraction is incomplete even though the self-loop is present.",
+      "base": {
+        "complete": true,
+        "definitions": [{ "documentPath": "docs/map.md", "label": "key", "line": 15 }],
+        "uses": [
+          { "occurrenceId": "caption", "documentPath": "docs/map.md", "label": "key", "line": 5 }
+        ]
+      },
+      "head": {
+        "complete": false,
+        "definitions": [{ "documentPath": "docs/map.md", "label": "key", "line": 15 }],
+        "uses": [
+          { "occurrenceId": "caption", "documentPath": "docs/map.md", "label": "key", "line": 5 },
+          {
+            "occurrenceId": "repeat",
+            "documentPath": "docs/map.md",
+            "label": "key",
+            "line": 16,
+            "owner": { "documentPath": "docs/map.md", "label": "key" }
+          }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
