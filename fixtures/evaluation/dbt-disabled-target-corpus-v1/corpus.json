@@ -1,0 +1,331 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "multi-model-disabled-independent-targets",
+      "before": {
+        "nodes": [
+          {
+            "unique_id": "model.shop.orders",
+            "resource_type": "model",
+            "enabled": true
+          },
+          {
+            "unique_id": "model.shop.customers",
+            "resource_type": "model",
+            "enabled": true
+          },
+          {
+            "unique_id": "test.shop.shared_not_null",
+            "resource_type": "test",
+            "enabled": true,
+            "depends_on": {
+              "nodes": ["model.shop.orders", "model.shop.customers"]
+            },
+            "display_name": "not_null_orders"
+          },
+          {
+            "unique_id": "test.shop.orders_status",
+            "resource_type": "test",
+            "enabled": true,
+            "column_name": "status",
+            "depends_on": {
+              "nodes": ["model.shop.orders"]
+            }
+          },
+          {
+            "unique_id": "test.shop.orders_status_backup",
+            "resource_type": "test",
+            "enabled": true,
+            "column_name": "status",
+            "depends_on": {
+              "nodes": ["model.shop.orders"]
+            },
+            "display_name": "not_null_orders"
+          },
+          {
+            "unique_id": "test.shop.customers_email",
+            "resource_type": "test",
+            "enabled": true,
+            "column_name": "email",
+            "depends_on": {
+              "nodes": ["model.shop.customers"]
+            }
+          }
+        ],
+        "disabled": [],
+        "sources": []
+      },
+      "after": {
+        "nodes": [
+          {
+            "unique_id": "model.shop.orders",
+            "resource_type": "model",
+            "enabled": true
+          },
+          {
+            "unique_id": "model.shop.customers",
+            "resource_type": "model",
+            "enabled": true
+          },
+          {
+            "unique_id": "test.shop.orders_status",
+            "resource_type": "test",
+            "enabled": true,
+            "column_name": "status",
+            "depends_on": {
+              "nodes": ["model.shop.orders"]
+            }
+          },
+          {
+            "unique_id": "test.shop.customers_email",
+            "resource_type": "test",
+            "enabled": true,
+            "column_name": "email",
+            "depends_on": {
+              "nodes": ["model.shop.customers"]
+            }
+          }
+        ],
+        "disabled": [
+          {
+            "unique_id": "test.shop.shared_not_null",
+            "resource_type": "test",
+            "enabled": false,
+            "depends_on": {
+              "nodes": ["model.shop.orders", "model.shop.customers"]
+            },
+            "display_name": "not_null_orders"
+          },
+          {
+            "unique_id": "test.shop.orders_status_backup",
+            "resource_type": "test",
+            "enabled": false,
+            "column_name": "status",
+            "depends_on": {
+              "nodes": ["model.shop.orders"]
+            },
+            "display_name": "not_null_orders"
+          }
+        ],
+        "sources": []
+      },
+      "expected": [
+        {
+          "model_id": "model.shop.customers",
+          "disabled_test_ids": ["test.shop.shared_not_null"],
+          "enabled_test_ids": [],
+          "still_covered": false,
+          "model_enabled": true,
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "model_id": "model.shop.orders",
+          "disabled_test_ids": ["test.shop.shared_not_null"],
+          "enabled_test_ids": [],
+          "still_covered": false,
+          "model_enabled": true,
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "model_id": "model.shop.orders",
+          "column_name": "status",
+          "disabled_test_ids": ["test.shop.orders_status_backup"],
+          "enabled_test_ids": ["test.shop.orders_status"],
+          "still_covered": true,
+          "model_enabled": true,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "section-move-and-changed-dependency",
+      "before": {
+        "nodes": [
+          {
+            "unique_id": "model.shop.orders",
+            "resource_type": "model",
+            "enabled": true
+          },
+          {
+            "unique_id": "model.shop.archive",
+            "resource_type": "model",
+            "enabled": true
+          },
+          {
+            "unique_id": "model.shop.ledger",
+            "resource_type": "model",
+            "enabled": true
+          },
+          {
+            "unique_id": "test.shop.same_state",
+            "resource_type": "test",
+            "enabled": true,
+            "depends_on": {
+              "nodes": ["model.shop.orders"]
+            }
+          },
+          {
+            "unique_id": "test.shop.changed_dependency",
+            "resource_type": "test",
+            "enabled": true,
+            "depends_on": {
+              "nodes": ["model.shop.archive"]
+            }
+          },
+          {
+            "unique_id": "test.shop.disabled_orders",
+            "resource_type": "test",
+            "enabled": true,
+            "depends_on": {
+              "nodes": ["model.shop.orders"]
+            }
+          }
+        ],
+        "disabled": [],
+        "sources": []
+      },
+      "after": {
+        "nodes": [
+          {
+            "unique_id": "model.shop.orders",
+            "resource_type": "model",
+            "enabled": true
+          },
+          {
+            "unique_id": "model.shop.archive",
+            "resource_type": "model",
+            "enabled": true
+          },
+          {
+            "unique_id": "model.shop.ledger",
+            "resource_type": "model",
+            "enabled": true
+          },
+          {
+            "unique_id": "test.shop.same_state",
+            "resource_type": "test",
+            "enabled": true,
+            "depends_on": {
+              "nodes": ["model.shop.orders"]
+            }
+          },
+          {
+            "unique_id": "test.shop.changed_dependency",
+            "resource_type": "test",
+            "enabled": false,
+            "depends_on": {
+              "nodes": ["model.shop.ledger"]
+            }
+          }
+        ],
+        "disabled": [
+          {
+            "unique_id": "test.shop.disabled_orders",
+            "resource_type": "test",
+            "enabled": false,
+            "depends_on": {
+              "nodes": ["model.shop.orders"]
+            }
+          }
+        ],
+        "sources": []
+      },
+      "expected": [
+        {
+          "model_id": "model.shop.orders",
+          "disabled_test_ids": ["test.shop.disabled_orders"],
+          "enabled_test_ids": ["test.shop.same_state"],
+          "still_covered": true,
+          "model_enabled": true,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "source-reference-and-missing-enabled-evidence",
+      "before": {
+        "nodes": [
+          {
+            "unique_id": "model.shop.raw_orders",
+            "resource_type": "model",
+            "enabled": true
+          },
+          {
+            "unique_id": "test.shop.known_source_ref",
+            "resource_type": "test",
+            "enabled": true,
+            "depends_on": {
+              "nodes": ["model.shop.raw_orders", "source.shop.upstream.orders"]
+            }
+          },
+          {
+            "unique_id": "test.shop.unknown_state",
+            "resource_type": "test",
+            "depends_on": {
+              "nodes": ["model.shop.raw_orders"]
+            }
+          }
+        ],
+        "disabled": [],
+        "sources": [
+          {
+            "unique_id": "source.shop.upstream.orders"
+          }
+        ]
+      },
+      "after": {
+        "nodes": [
+          {
+            "unique_id": "model.shop.raw_orders",
+            "resource_type": "model",
+            "enabled": true
+          },
+          {
+            "unique_id": "test.shop.known_source_ref",
+            "resource_type": "test",
+            "enabled": false,
+            "depends_on": {
+              "nodes": ["model.shop.raw_orders", "source.shop.upstream.orders"]
+            }
+          },
+          {
+            "unique_id": "test.shop.unknown_state",
+            "resource_type": "test",
+            "depends_on": {
+              "nodes": ["model.shop.raw_orders"]
+            }
+          }
+        ],
+        "disabled": [],
+        "sources": [
+          {
+            "unique_id": "source.shop.upstream.orders"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "model_id": "model.shop.raw_orders",
+          "disabled_test_ids": ["test.shop.known_source_ref"],
+          "enabled_test_ids": [],
+          "still_covered": false,
+          "model_enabled": true,
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "diagnostics": [
+        {
+          "side": "after",
+          "code": "incomplete-enabled-state",
+          "test_id": "test.shop.unknown_state"
+        },
+        {
+          "side": "before",
+          "code": "incomplete-enabled-state",
+          "test_id": "test.shop.unknown_state"
+        }
+      ]
+    }
+  ]
+}
