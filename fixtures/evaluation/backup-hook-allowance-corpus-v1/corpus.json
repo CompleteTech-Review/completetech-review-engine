@@ -1,0 +1,684 @@
+{
+  "version": 1,
+  "description": "Synthetic normalized backup hook declarations and independently authored workload assessments for RecoveryGuard reviewVeleroBackupHookBudget.",
+  "cases": [
+    {
+      "id": "combined-pre-post-overrun",
+      "category": "scored",
+      "input": {
+        "targets": [
+          {
+            "clusterId": "east",
+            "revision": "r2",
+            "namespace": "sales",
+            "workloadId": "ledger",
+            "allowanceSeconds": 60
+          }
+        ],
+        "hooks": [
+          {
+            "clusterId": "east",
+            "revision": "r2",
+            "namespace": "sales",
+            "workloadId": "ledger",
+            "hookId": "quiesce",
+            "phase": "pre",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 30
+          },
+          {
+            "clusterId": "east",
+            "revision": "r2",
+            "namespace": "sales",
+            "workloadId": "ledger",
+            "hookId": "flush",
+            "phase": "pre",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 12
+          },
+          {
+            "clusterId": "east",
+            "revision": "r2",
+            "namespace": "sales",
+            "workloadId": "ledger",
+            "hookId": "resume",
+            "phase": "post",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 19
+          }
+        ]
+      },
+      "expected": [
+        {
+          "clusterId": "east",
+          "revision": "r2",
+          "namespace": "sales",
+          "workloadId": "ledger",
+          "allowanceSeconds": 60,
+          "preTimeoutSeconds": 42,
+          "postTimeoutSeconds": 19,
+          "totalTimeoutSeconds": 61,
+          "status": "possible-overrun",
+          "contributingHooks": [
+            {
+              "hookId": "resume",
+              "phase": "post",
+              "timeoutSeconds": 19
+            },
+            {
+              "hookId": "flush",
+              "phase": "pre",
+              "timeoutSeconds": 12
+            },
+            {
+              "hookId": "quiesce",
+              "phase": "pre",
+              "timeoutSeconds": 30
+            }
+          ],
+          "uncertaintyReasons": [],
+          "evidence": {
+            "source": "model_inferred",
+            "attribution": "Caller-supplied normalized declarations for this exact workload target."
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "exact-allowance",
+      "category": "scored",
+      "input": {
+        "targets": [
+          {
+            "clusterId": "east",
+            "revision": "r3",
+            "namespace": "sales",
+            "workloadId": "ledger",
+            "allowanceSeconds": 60
+          }
+        ],
+        "hooks": [
+          {
+            "clusterId": "east",
+            "revision": "r3",
+            "namespace": "sales",
+            "workloadId": "ledger",
+            "hookId": "quiesce",
+            "phase": "pre",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 30
+          },
+          {
+            "clusterId": "east",
+            "revision": "r3",
+            "namespace": "sales",
+            "workloadId": "ledger",
+            "hookId": "flush",
+            "phase": "pre",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 12
+          },
+          {
+            "clusterId": "east",
+            "revision": "r3",
+            "namespace": "sales",
+            "workloadId": "ledger",
+            "hookId": "resume",
+            "phase": "post",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 18
+          }
+        ]
+      },
+      "expected": [
+        {
+          "clusterId": "east",
+          "revision": "r3",
+          "namespace": "sales",
+          "workloadId": "ledger",
+          "allowanceSeconds": 60,
+          "preTimeoutSeconds": 42,
+          "postTimeoutSeconds": 18,
+          "totalTimeoutSeconds": 60,
+          "status": "within-allowance",
+          "contributingHooks": [
+            {
+              "hookId": "resume",
+              "phase": "post",
+              "timeoutSeconds": 18
+            },
+            {
+              "hookId": "flush",
+              "phase": "pre",
+              "timeoutSeconds": 12
+            },
+            {
+              "hookId": "quiesce",
+              "phase": "pre",
+              "timeoutSeconds": 30
+            }
+          ],
+          "uncertaintyReasons": [],
+          "evidence": {
+            "source": "model_inferred",
+            "attribution": "Caller-supplied normalized declarations for this exact workload target."
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "same-name-across-namespaces-and-revisions",
+      "category": "scored",
+      "input": {
+        "targets": [
+          {
+            "clusterId": "east",
+            "revision": "r2",
+            "namespace": "sales",
+            "workloadId": "api",
+            "allowanceSeconds": 60
+          },
+          {
+            "clusterId": "east",
+            "revision": "r1",
+            "namespace": "sales",
+            "workloadId": "api",
+            "allowanceSeconds": 60
+          },
+          {
+            "clusterId": "east",
+            "revision": "r2",
+            "namespace": "support",
+            "workloadId": "api",
+            "allowanceSeconds": 30
+          }
+        ],
+        "hooks": [
+          {
+            "clusterId": "east",
+            "revision": "r2",
+            "namespace": "sales",
+            "workloadId": "api",
+            "hookId": "sync",
+            "phase": "pre",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 45
+          },
+          {
+            "clusterId": "east",
+            "revision": "r1",
+            "namespace": "sales",
+            "workloadId": "api",
+            "hookId": "sync",
+            "phase": "pre",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 32
+          },
+          {
+            "clusterId": "east",
+            "revision": "r2",
+            "namespace": "support",
+            "workloadId": "api",
+            "hookId": "sync",
+            "phase": "post",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 6
+          },
+          {
+            "clusterId": "east",
+            "revision": "r2",
+            "namespace": "sales",
+            "workloadId": "api",
+            "hookId": "sync",
+            "phase": "post",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 25
+          },
+          {
+            "clusterId": "east",
+            "revision": "r2",
+            "namespace": "support",
+            "workloadId": "api",
+            "hookId": "sync",
+            "phase": "pre",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 14
+          },
+          {
+            "clusterId": "east",
+            "revision": "r1",
+            "namespace": "sales",
+            "workloadId": "api",
+            "hookId": "sync",
+            "phase": "post",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 12
+          }
+        ]
+      },
+      "expected": [
+        {
+          "clusterId": "east",
+          "revision": "r2",
+          "namespace": "sales",
+          "workloadId": "api",
+          "allowanceSeconds": 60,
+          "preTimeoutSeconds": 45,
+          "postTimeoutSeconds": 25,
+          "totalTimeoutSeconds": 70,
+          "status": "possible-overrun",
+          "contributingHooks": [
+            {
+              "hookId": "sync",
+              "phase": "post",
+              "timeoutSeconds": 25
+            },
+            {
+              "hookId": "sync",
+              "phase": "pre",
+              "timeoutSeconds": 45
+            }
+          ],
+          "uncertaintyReasons": [],
+          "evidence": {
+            "source": "model_inferred",
+            "attribution": "Caller-supplied normalized declarations for this exact workload target."
+          },
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "clusterId": "east",
+          "revision": "r1",
+          "namespace": "sales",
+          "workloadId": "api",
+          "allowanceSeconds": 60,
+          "preTimeoutSeconds": 32,
+          "postTimeoutSeconds": 12,
+          "totalTimeoutSeconds": 44,
+          "status": "within-allowance",
+          "contributingHooks": [
+            {
+              "hookId": "sync",
+              "phase": "post",
+              "timeoutSeconds": 12
+            },
+            {
+              "hookId": "sync",
+              "phase": "pre",
+              "timeoutSeconds": 32
+            }
+          ],
+          "uncertaintyReasons": [],
+          "evidence": {
+            "source": "model_inferred",
+            "attribution": "Caller-supplied normalized declarations for this exact workload target."
+          },
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "clusterId": "east",
+          "revision": "r2",
+          "namespace": "support",
+          "workloadId": "api",
+          "allowanceSeconds": 30,
+          "preTimeoutSeconds": 14,
+          "postTimeoutSeconds": 6,
+          "totalTimeoutSeconds": 20,
+          "status": "within-allowance",
+          "contributingHooks": [
+            {
+              "hookId": "sync",
+              "phase": "post",
+              "timeoutSeconds": 6
+            },
+            {
+              "hookId": "sync",
+              "phase": "pre",
+              "timeoutSeconds": 14
+            }
+          ],
+          "uncertaintyReasons": [],
+          "evidence": {
+            "source": "model_inferred",
+            "attribution": "Caller-supplied normalized declarations for this exact workload target."
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "unrelated-and-parallel-hooks",
+      "category": "scored",
+      "input": {
+        "targets": [
+          {
+            "clusterId": "east",
+            "revision": "r1",
+            "namespace": "orders",
+            "workloadId": "worker",
+            "allowanceSeconds": 15
+          }
+        ],
+        "hooks": [
+          {
+            "clusterId": "east",
+            "revision": "r1",
+            "namespace": "orders",
+            "workloadId": "worker",
+            "hookId": "flush",
+            "phase": "pre",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 5
+          },
+          {
+            "clusterId": "east",
+            "revision": "r1",
+            "namespace": "orders",
+            "workloadId": "worker",
+            "hookId": "audit",
+            "phase": "post",
+            "sequential": false,
+            "selection": "explicit-match",
+            "timeoutSeconds": 90
+          },
+          {
+            "clusterId": "east",
+            "revision": "r1",
+            "namespace": "orders",
+            "workloadId": "queue",
+            "hookId": "flush",
+            "phase": "pre",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 90
+          },
+          {
+            "clusterId": "west",
+            "revision": "r1",
+            "namespace": "orders",
+            "workloadId": "worker",
+            "hookId": "flush",
+            "phase": "pre",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 90
+          },
+          {
+            "clusterId": "east",
+            "revision": "r1",
+            "namespace": "orders",
+            "workloadId": "queue",
+            "hookId": "resume",
+            "phase": "post",
+            "sequential": true,
+            "selection": "unknown",
+            "timeoutSeconds": null
+          }
+        ]
+      },
+      "expected": [
+        {
+          "clusterId": "east",
+          "revision": "r1",
+          "namespace": "orders",
+          "workloadId": "worker",
+          "allowanceSeconds": 15,
+          "preTimeoutSeconds": 5,
+          "postTimeoutSeconds": 0,
+          "totalTimeoutSeconds": 5,
+          "status": "within-allowance",
+          "contributingHooks": [
+            {
+              "hookId": "flush",
+              "phase": "pre",
+              "timeoutSeconds": 5
+            }
+          ],
+          "uncertaintyReasons": [],
+          "evidence": {
+            "source": "model_inferred",
+            "attribution": "Caller-supplied normalized declarations for this exact workload target."
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "missing-duration",
+      "category": "unavailable",
+      "input": {
+        "targets": [
+          {
+            "clusterId": "east",
+            "revision": "r1",
+            "namespace": "finance",
+            "workloadId": "ledger",
+            "allowanceSeconds": 40
+          }
+        ],
+        "hooks": [
+          {
+            "clusterId": "east",
+            "revision": "r1",
+            "namespace": "finance",
+            "workloadId": "ledger",
+            "hookId": "pause",
+            "phase": "pre",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 22
+          },
+          {
+            "clusterId": "east",
+            "revision": "r1",
+            "namespace": "finance",
+            "workloadId": "ledger",
+            "hookId": "resume",
+            "phase": "post",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": null
+          }
+        ]
+      },
+      "expected": [
+        {
+          "clusterId": "east",
+          "revision": "r1",
+          "namespace": "finance",
+          "workloadId": "ledger",
+          "allowanceSeconds": 40,
+          "preTimeoutSeconds": 22,
+          "postTimeoutSeconds": 0,
+          "totalTimeoutSeconds": 22,
+          "status": "unknown",
+          "contributingHooks": [
+            {
+              "hookId": "pause",
+              "phase": "pre",
+              "timeoutSeconds": 22
+            }
+          ],
+          "uncertaintyReasons": ["missing-duration"],
+          "evidence": {
+            "source": "model_inferred",
+            "attribution": "Caller-supplied normalized declarations for this exact workload target."
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "unknown-selection",
+      "category": "unavailable",
+      "input": {
+        "targets": [
+          {
+            "clusterId": "east",
+            "revision": "r2",
+            "namespace": "finance",
+            "workloadId": "ledger",
+            "allowanceSeconds": 40
+          }
+        ],
+        "hooks": [
+          {
+            "clusterId": "east",
+            "revision": "r2",
+            "namespace": "finance",
+            "workloadId": "ledger",
+            "hookId": "pause",
+            "phase": "pre",
+            "sequential": true,
+            "selection": "unknown",
+            "timeoutSeconds": 32
+          },
+          {
+            "clusterId": "east",
+            "revision": "r2",
+            "namespace": "finance",
+            "workloadId": "ledger",
+            "hookId": "resume",
+            "phase": "post",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 14
+          }
+        ]
+      },
+      "expected": [
+        {
+          "clusterId": "east",
+          "revision": "r2",
+          "namespace": "finance",
+          "workloadId": "ledger",
+          "allowanceSeconds": 40,
+          "preTimeoutSeconds": 0,
+          "postTimeoutSeconds": 14,
+          "totalTimeoutSeconds": 14,
+          "status": "unknown",
+          "contributingHooks": [
+            {
+              "hookId": "resume",
+              "phase": "post",
+              "timeoutSeconds": 14
+            }
+          ],
+          "uncertaintyReasons": ["unknown-selection"],
+          "evidence": {
+            "source": "model_inferred",
+            "attribution": "Caller-supplied normalized declarations for this exact workload target."
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "both-uncertainties",
+      "category": "unavailable",
+      "input": {
+        "targets": [
+          {
+            "clusterId": "east",
+            "revision": "r3",
+            "namespace": "finance",
+            "workloadId": "ledger",
+            "allowanceSeconds": 40
+          }
+        ],
+        "hooks": [
+          {
+            "clusterId": "east",
+            "revision": "r3",
+            "namespace": "finance",
+            "workloadId": "ledger",
+            "hookId": "pause",
+            "phase": "pre",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 32
+          },
+          {
+            "clusterId": "east",
+            "revision": "r3",
+            "namespace": "finance",
+            "workloadId": "ledger",
+            "hookId": "flush",
+            "phase": "pre",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": null
+          },
+          {
+            "clusterId": "east",
+            "revision": "r3",
+            "namespace": "finance",
+            "workloadId": "ledger",
+            "hookId": "audit",
+            "phase": "post",
+            "sequential": true,
+            "selection": "unknown",
+            "timeoutSeconds": 10
+          },
+          {
+            "clusterId": "east",
+            "revision": "r3",
+            "namespace": "finance",
+            "workloadId": "ledger",
+            "hookId": "resume",
+            "phase": "post",
+            "sequential": true,
+            "selection": "explicit-match",
+            "timeoutSeconds": 14
+          }
+        ]
+      },
+      "expected": [
+        {
+          "clusterId": "east",
+          "revision": "r3",
+          "namespace": "finance",
+          "workloadId": "ledger",
+          "allowanceSeconds": 40,
+          "preTimeoutSeconds": 32,
+          "postTimeoutSeconds": 14,
+          "totalTimeoutSeconds": 46,
+          "status": "unknown",
+          "contributingHooks": [
+            {
+              "hookId": "resume",
+              "phase": "post",
+              "timeoutSeconds": 14
+            },
+            {
+              "hookId": "pause",
+              "phase": "pre",
+              "timeoutSeconds": 32
+            }
+          ],
+          "uncertaintyReasons": ["unknown-selection", "missing-duration"],
+          "evidence": {
+            "source": "model_inferred",
+            "attribution": "Caller-supplied normalized declarations for this exact workload target."
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    }
+  ]
+}
