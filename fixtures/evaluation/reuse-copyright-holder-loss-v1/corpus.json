@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "reuse-copyright-holder-loss-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Local replay of normalized holder metadata only; labels are independent exact witnesses and do not assert legal conclusions.",
+  "cases": [
+    {
+      "id": "partial-holder-loss",
+      "labelKind": "defect",
+      "unknown": false,
+      "input": {
+        "before": {
+          "schemaVersion": 1,
+          "complete": true,
+          "files": [
+            {
+              "path": "src/a.ts",
+              "declarations": [
+                {
+                  "holderId": "opaque-a",
+                  "yearRange": "2020-2024",
+                  "source": { "path": "src/a.ts", "line": 1, "column": 1 }
+                },
+                {
+                  "holderId": "opaque-b",
+                  "yearRange": "2022-2024",
+                  "source": { "path": "REUSE.toml", "line": 7, "column": 1 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "schemaVersion": 1,
+          "complete": true,
+          "files": [
+            {
+              "path": "src/a.ts",
+              "declarations": [
+                {
+                  "holderId": "opaque-b",
+                  "yearRange": "2022-2024",
+                  "source": { "path": "REUSE.toml", "line": 7, "column": 1 }
+                }
+              ]
+            }
+          ]
+        },
+        "provenance": { "origin": "executed", "tool": "reuse", "version": "4.0.3" }
+      },
+      "label": [{ "code": "holder_lost_partial", "path": "src/a.ts", "holderId": "opaque-a" }]
+    },
+    {
+      "id": "notice-removed",
+      "labelKind": "defect",
+      "unknown": false,
+      "input": {
+        "before": {
+          "schemaVersion": 1,
+          "complete": true,
+          "files": [
+            {
+              "path": "src/b.ts",
+              "declarations": [
+                {
+                  "holderId": "opaque-c",
+                  "yearRange": "2019-2024",
+                  "source": { "path": "src/b.ts", "line": 2, "column": 1 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "schemaVersion": 1,
+          "complete": true,
+          "files": [{ "path": "src/b.ts", "declarations": [] }]
+        },
+        "provenance": { "origin": "caller_claimed", "tool": "reuse", "version": "4.0.3" }
+      },
+      "label": [{ "code": "notice_removed", "path": "src/b.ts" }]
+    },
+    {
+      "id": "unchanged-inventory",
+      "labelKind": "clean",
+      "unknown": false,
+      "input": {
+        "before": {
+          "schemaVersion": 1,
+          "complete": true,
+          "files": [
+            {
+              "path": "src/c.ts",
+              "declarations": [
+                {
+                  "holderId": "opaque-d",
+                  "yearRange": "2020-2024",
+                  "source": { "path": "src/c.ts", "line": 1, "column": 1 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "schemaVersion": 1,
+          "complete": true,
+          "files": [
+            {
+              "path": "src/c.ts",
+              "declarations": [
+                {
+                  "holderId": "opaque-d",
+                  "yearRange": "2020-2024",
+                  "source": { "path": "src/c.ts", "line": 1, "column": 1 }
+                }
+              ]
+            }
+          ]
+        },
+        "provenance": { "origin": "executed", "tool": "reuse", "version": "4.0.3" }
+      },
+      "label": []
+    },
+    {
+      "id": "partial-report-unknown",
+      "labelKind": "unknown",
+      "unknown": true,
+      "input": {
+        "before": {
+          "schemaVersion": 1,
+          "complete": true,
+          "files": [
+            {
+              "path": "src/d.ts",
+              "declarations": [
+                {
+                  "holderId": "opaque-e",
+                  "yearRange": "2020-2024",
+                  "source": { "path": "src/d.ts", "line": 1, "column": 1 }
+                },
+                {
+                  "holderId": "opaque-f",
+                  "yearRange": "2020-2024",
+                  "source": { "path": "src/d.ts", "line": 3, "column": 1 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "schemaVersion": 1,
+          "complete": false,
+          "files": [
+            {
+              "path": "src/d.ts",
+              "declarations": [
+                {
+                  "holderId": "opaque-f",
+                  "yearRange": "2020-2024",
+                  "source": { "path": "src/d.ts", "line": 3, "column": 1 }
+                }
+              ]
+            }
+          ]
+        },
+        "provenance": { "origin": "executed", "tool": "reuse", "version": "4.0.3" }
+      },
+      "label": []
+    }
+  ]
+}
