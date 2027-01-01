@@ -1,0 +1,7 @@
+# dbt model grain test coverage
+
+`compareDbtModelGrainTests` compares complete before and after inventories supplied by the caller. Each model uses its dbt `unique_id` as identity and carries explicit declared `grain_columns`. Test bindings carry a stable `test_id`, a resolved model ID, normalized semantics, columns and an enabled flag.
+
+For every declared grain column, enabled `not_null` bindings are compared independently. Grain uniqueness requires one enabled `unique_combination_of_columns` binding whose columns equal the full declared grain; column order does not matter. Separate `unique` tests on individual columns never establish composite uniqueness. Missing bindings are reported, and lost prior bindings retain their test IDs. Disabled bindings do not count. A model with an unknown enabled test semantic or a test referring to an unresolved model is marked inconclusive.
+
+Inputs must include complete model and test inventories for both snapshots. The caller supplies normalized test meaning and explicit grain columns; this module does not parse SQL, dbt YAML or manifests, infer grain, execute tests, validate data, or select policy. Results are `model_inferred` evidence only and do not claim that dbt or any test tool ran. Duplicate IDs, malformed names and oversized inventories are rejected. Inputs are limited to 5,000 combined model and test records per snapshot and 512 characters per identifier or column name.
