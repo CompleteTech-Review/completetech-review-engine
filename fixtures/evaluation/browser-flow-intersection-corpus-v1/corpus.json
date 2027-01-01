@@ -1,0 +1,404 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "browser-flow-intersection-corpus-v1",
+  "agentId": "platformscout",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic offline flow replay with pinned table entries. No network data or browser execution.",
+  "input": {
+    "flows": [
+      {
+        "id": "split-usages",
+        "usages": [
+          {
+            "feature": "api.read",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r7",
+              "path": "src/share.ts",
+              "line": 4
+            },
+            "fallbackPaths": []
+          },
+          {
+            "feature": "api.write",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r7",
+              "path": "src/share.ts",
+              "line": 5
+            },
+            "fallbackPaths": []
+          }
+        ]
+      },
+      {
+        "id": "split-fallback",
+        "usages": [
+          {
+            "feature": "api.share",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r7",
+              "path": "src/share.ts",
+              "line": 10
+            },
+            "fallbackPaths": [
+              {
+                "id": "bridge",
+                "requirements": [
+                  {
+                    "feature": "api.read",
+                    "source": {
+                      "repository": "sample-app",
+                      "revision": "r7",
+                      "path": "src/share.ts",
+                      "line": 12
+                    }
+                  },
+                  {
+                    "feature": "api.write",
+                    "source": {
+                      "repository": "sample-app",
+                      "revision": "r7",
+                      "path": "src/share.ts",
+                      "line": 13
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "alternate-fallback",
+        "usages": [
+          {
+            "feature": "api.open",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r7",
+              "path": "src/share.ts",
+              "line": 8
+            },
+            "fallbackPaths": []
+          },
+          {
+            "feature": "api.share",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r7",
+              "path": "src/share.ts",
+              "line": 10
+            },
+            "fallbackPaths": [
+              {
+                "id": "bridge",
+                "requirements": [
+                  {
+                    "feature": "api.read",
+                    "source": {
+                      "repository": "sample-app",
+                      "revision": "r7",
+                      "path": "src/share.ts",
+                      "line": 12
+                    }
+                  },
+                  {
+                    "feature": "api.write",
+                    "source": {
+                      "repository": "sample-app",
+                      "revision": "r7",
+                      "path": "src/share.ts",
+                      "line": 13
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "encoded-write",
+                "requirements": [
+                  {
+                    "feature": "api.encode",
+                    "source": {
+                      "repository": "sample-app",
+                      "revision": "r7",
+                      "path": "src/share.ts",
+                      "line": 16
+                    }
+                  },
+                  {
+                    "feature": "api.write",
+                    "source": {
+                      "repository": "sample-app",
+                      "revision": "r7",
+                      "path": "src/share.ts",
+                      "line": 17
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "missing-row",
+        "usages": [
+          {
+            "feature": "api.open",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r7",
+              "path": "src/share.ts",
+              "line": 20
+            },
+            "fallbackPaths": []
+          },
+          {
+            "feature": "api.preview",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r7",
+              "path": "src/share.ts",
+              "line": 21
+            },
+            "fallbackPaths": []
+          }
+        ]
+      },
+      {
+        "id": "partial-support",
+        "usages": [
+          {
+            "feature": "api.share",
+            "source": {
+              "repository": "sample-app",
+              "revision": "r7",
+              "path": "src/share.ts",
+              "line": 25
+            },
+            "fallbackPaths": [
+              {
+                "id": "archive",
+                "requirements": [
+                  {
+                    "feature": "api.encode",
+                    "source": {
+                      "repository": "sample-app",
+                      "revision": "r7",
+                      "path": "src/share.ts",
+                      "line": 27
+                    }
+                  },
+                  {
+                    "feature": "api.pack",
+                    "source": {
+                      "repository": "sample-app",
+                      "revision": "r7",
+                      "path": "src/share.ts",
+                      "line": 28
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "targets": [
+      { "browser": "northstar", "version": "1" },
+      { "browser": "northstar", "version": "1.0" }
+    ],
+    "table": {
+      "revision": "synthetic-flow-v1",
+      "entries": [
+        { "feature": "api.read", "browser": "northstar", "version": "1", "support": "supported" },
+        {
+          "feature": "api.read",
+          "browser": "northstar",
+          "version": "1.0",
+          "support": "unsupported"
+        },
+        {
+          "feature": "api.write",
+          "browser": "northstar",
+          "version": "1",
+          "support": "unsupported"
+        },
+        {
+          "feature": "api.write",
+          "browser": "northstar",
+          "version": "1.0",
+          "support": "supported"
+        },
+        {
+          "feature": "api.share",
+          "browser": "northstar",
+          "version": "1",
+          "support": "unsupported"
+        },
+        {
+          "feature": "api.share",
+          "browser": "northstar",
+          "version": "1.0",
+          "support": "unsupported"
+        },
+        { "feature": "api.open", "browser": "northstar", "version": "1", "support": "supported" },
+        { "feature": "api.open", "browser": "northstar", "version": "1.0", "support": "supported" },
+        { "feature": "api.encode", "browser": "northstar", "version": "1", "support": "supported" },
+        {
+          "feature": "api.encode",
+          "browser": "northstar",
+          "version": "1.0",
+          "support": "supported"
+        },
+        {
+          "feature": "api.preview",
+          "browser": "northstar",
+          "version": "1.0",
+          "support": "supported"
+        },
+        { "feature": "api.pack", "browser": "northstar", "version": "1", "support": "supported" },
+        { "feature": "api.pack", "browser": "northstar", "version": "1.0", "support": "partial" }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "matching-pin",
+      "expectedTableRevision": "synthetic-flow-v1",
+      "tableRevisionMatches": true,
+      "expected": [
+        {
+          "flowId": "split-usages",
+          "target": { "browser": "northstar", "version": "1" },
+          "status": "incompatible",
+          "blockingUsageIndices": [1]
+        },
+        {
+          "flowId": "split-usages",
+          "target": { "browser": "northstar", "version": "1.0" },
+          "status": "incompatible",
+          "blockingUsageIndices": [0]
+        },
+        {
+          "flowId": "split-fallback",
+          "target": { "browser": "northstar", "version": "1" },
+          "status": "incompatible",
+          "blockingUsageIndices": [0]
+        },
+        {
+          "flowId": "split-fallback",
+          "target": { "browser": "northstar", "version": "1.0" },
+          "status": "incompatible",
+          "blockingUsageIndices": [0]
+        },
+        {
+          "flowId": "alternate-fallback",
+          "target": { "browser": "northstar", "version": "1" },
+          "status": "incompatible",
+          "blockingUsageIndices": [1]
+        },
+        {
+          "flowId": "alternate-fallback",
+          "target": { "browser": "northstar", "version": "1.0" },
+          "status": "supported",
+          "blockingUsageIndices": []
+        },
+        {
+          "flowId": "missing-row",
+          "target": { "browser": "northstar", "version": "1" },
+          "status": "unresolved",
+          "blockingUsageIndices": [1]
+        },
+        {
+          "flowId": "missing-row",
+          "target": { "browser": "northstar", "version": "1.0" },
+          "status": "supported",
+          "blockingUsageIndices": []
+        },
+        {
+          "flowId": "partial-support",
+          "target": { "browser": "northstar", "version": "1" },
+          "status": "supported",
+          "blockingUsageIndices": []
+        },
+        {
+          "flowId": "partial-support",
+          "target": { "browser": "northstar", "version": "1.0" },
+          "status": "unresolved",
+          "blockingUsageIndices": [0]
+        }
+      ]
+    },
+    {
+      "id": "mismatched-pin",
+      "expectedTableRevision": "synthetic-flow-v2",
+      "tableRevisionMatches": false,
+      "expected": [
+        {
+          "flowId": "split-usages",
+          "target": { "browser": "northstar", "version": "1" },
+          "status": "unresolved",
+          "blockingUsageIndices": [0, 1]
+        },
+        {
+          "flowId": "split-usages",
+          "target": { "browser": "northstar", "version": "1.0" },
+          "status": "unresolved",
+          "blockingUsageIndices": [0, 1]
+        },
+        {
+          "flowId": "split-fallback",
+          "target": { "browser": "northstar", "version": "1" },
+          "status": "unresolved",
+          "blockingUsageIndices": [0]
+        },
+        {
+          "flowId": "split-fallback",
+          "target": { "browser": "northstar", "version": "1.0" },
+          "status": "unresolved",
+          "blockingUsageIndices": [0]
+        },
+        {
+          "flowId": "alternate-fallback",
+          "target": { "browser": "northstar", "version": "1" },
+          "status": "unresolved",
+          "blockingUsageIndices": [0, 1]
+        },
+        {
+          "flowId": "alternate-fallback",
+          "target": { "browser": "northstar", "version": "1.0" },
+          "status": "unresolved",
+          "blockingUsageIndices": [0, 1]
+        },
+        {
+          "flowId": "missing-row",
+          "target": { "browser": "northstar", "version": "1" },
+          "status": "unresolved",
+          "blockingUsageIndices": [0, 1]
+        },
+        {
+          "flowId": "missing-row",
+          "target": { "browser": "northstar", "version": "1.0" },
+          "status": "unresolved",
+          "blockingUsageIndices": [0, 1]
+        },
+        {
+          "flowId": "partial-support",
+          "target": { "browser": "northstar", "version": "1" },
+          "status": "unresolved",
+          "blockingUsageIndices": [0]
+        },
+        {
+          "flowId": "partial-support",
+          "target": { "browser": "northstar", "version": "1.0" },
+          "status": "unresolved",
+          "blockingUsageIndices": [0]
+        }
+      ]
+    }
+  ]
+}
