@@ -1,0 +1,52 @@
+{
+  "input": {
+    "sourceLocale": "en",
+    "targetLocale": "fr",
+    "sourceComplete": false,
+    "targetComplete": true,
+    "sourceCalls": [
+      {
+        "message": { "locale": "en", "namespace": "gate", "keyPath": ["notice"] },
+        "target": { "namespace": "travel", "keyPath": ["terminal"] },
+        "provenance": { "file": "en/gate.json", "line": 4, "column": 12 }
+      }
+    ],
+    "targetCalls": [
+      {
+        "message": { "locale": "fr", "namespace": "gate", "keyPath": ["notice"] },
+        "target": { "namespace": "travel", "keyPath": ["terminal"] },
+        "arguments": {},
+        "provenance": { "file": "fr/gate.json", "line": 6, "column": 12 }
+      },
+      {
+        "message": { "locale": "fr", "namespace": "gate", "keyPath": ["notice"] },
+        "target": { "namespace": "travel", "keyPath": ["terminal"] },
+        "provenance": { "file": "fr/gate.json", "line": 6, "column": 40 }
+      }
+    ]
+  },
+  "expected": {
+    "validatorVersion": "1.0.0",
+    "evidenceLevel": "static_tool",
+    "status": "unknown",
+    "uncertainty": ["incomplete-source"],
+    "findings": [
+      {
+        "status": "unknown",
+        "sourceMessage": { "locale": "en", "namespace": "gate", "keyPath": ["notice"] },
+        "targetMessage": { "locale": "fr", "namespace": "gate", "keyPath": ["notice"] },
+        "target": { "namespace": "travel", "keyPath": ["terminal"] },
+        "arguments": {},
+        "bindingId": "{}",
+        "expectedCount": 1,
+        "observedCount": 2,
+        "sourceProvenance": [{ "file": "en/gate.json", "line": 4, "column": 12 }],
+        "targetProvenance": [
+          { "file": "fr/gate.json", "line": 6, "column": 12 },
+          { "file": "fr/gate.json", "line": 6, "column": 40 }
+        ],
+        "reasons": ["incomplete-source"]
+      }
+    ]
+  }
+}
