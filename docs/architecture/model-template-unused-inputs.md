@@ -1,0 +1,7 @@
+# Newly unused model template inputs
+
+`compareModelTemplateUnusedInputs` compares caller-normalized declarations and binding name inventories across two revisions. Declarations are scoped by stable template ID and variable name. Binding sites use a caller-confirmed stable site ID scoped to the template, so moving a call site does not make it appear removed; diagnostics include the removed declaration's template file and line and the current binding site's file and line.
+
+A diagnostic is emitted only when a name was declared and supplied before, the same retained binding site still supplies it, and the retained template no longer declares it. This reports a newly stale input after a template variable is removed, while ignoring names that were already unused, bindings removed alongside the declaration, and caller updates that stop supplying the name. Identical names in different templates remain independent.
+
+Both snapshots and every binding site must be complete and statically resolved. Dynamic or incomplete evidence and malformed or ambiguous records produce one inconclusive diagnostic. The comparison uses names and locations only: it does not inspect prompt values, render templates, or infer provider receipt. Every result remains `model_inferred`, and diagnostics contain template and binding source locations plus identifiers, never prompt bodies or bound values. Integrators must supply accurate normalized declarations and confirm stable binding site identities.
