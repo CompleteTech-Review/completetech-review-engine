@@ -1,0 +1,514 @@
+{
+  "version": 1,
+  "corpusId": "exception-text-corpus-v1",
+  "description": "Synthetic offline evaluation corpus for assessLicenseExceptionCoverage. Covers WITH under AND and OR, repeated exceptions, unrelated text entries, two versions of one package, recognized missing text, incomplete inventories, unknown exceptions, and non-normalized scan outcomes. Text coverage is mechanical only and does not decide legal compliance.",
+  "cases": [
+    {
+      "id": "compound-and-or-repeated-and-versions",
+      "description": "Two versions of acme-core with WITH under AND and OR, repeated Classpath-exception-2.0, an unrelated text entry, and one recognized missing exception under a complete inventory.",
+      "inventoryCompleteness": "complete",
+      "reviewedExceptionTexts": [
+        {
+          "identifier": "Classpath-exception-2.0",
+          "text": "SYNTHETIC_SUPPLIED_TEXT_CLASSPATH_COMPLETE: Placeholder text for evaluation only."
+        },
+        {
+          "identifier": "LLVM-exception",
+          "text": "SYNTHETIC_SUPPLIED_TEXT_LLVM_COMPLETE: Placeholder text for evaluation only."
+        },
+        {
+          "identifier": "Unrelated-exception-1.0",
+          "text": "SYNTHETIC_SUPPLIED_TEXT_UNRELATED_COMPLETE: Should never appear in results."
+        }
+      ],
+      "scan": {
+        "validatorVersion": "1.0.0",
+        "normalizerVersion": "1.0.0",
+        "provenance": {
+          "origin": "caller_claimed",
+          "tool": "scancode-toolkit",
+          "version": "32.0.0"
+        },
+        "evidenceLevel": "model_inferred",
+        "packages": [
+          {
+            "name": "acme-core",
+            "version": "1.0.0",
+            "status": "normalized",
+            "scanRowCount": 1,
+            "duplicateRowCount": 0,
+            "detectedExpressions": [
+              "(MIT WITH Classpath-exception-2.0 AND Apache-2.0) OR (GPL-2.0-only WITH Classpath-exception-2.0)"
+            ],
+            "normalized": "(MIT WITH Classpath-exception-2.0 AND Apache-2.0) OR (GPL-2.0-only WITH Classpath-exception-2.0)",
+            "tree": {
+              "type": "or",
+              "left": {
+                "type": "and",
+                "left": {
+                  "type": "with",
+                  "license": { "type": "license", "id": "MIT" },
+                  "exception": "Classpath-exception-2.0"
+                },
+                "right": { "type": "license", "id": "Apache-2.0" }
+              },
+              "right": {
+                "type": "with",
+                "license": { "type": "license", "id": "GPL-2.0-only" },
+                "exception": "Classpath-exception-2.0"
+              }
+            },
+            "diagnostics": []
+          },
+          {
+            "name": "acme-core",
+            "version": "2.0.0",
+            "status": "normalized",
+            "scanRowCount": 1,
+            "duplicateRowCount": 0,
+            "detectedExpressions": [
+              "Apache-2.0 WITH LLVM-exception AND MIT WITH GCC-exception-3.1"
+            ],
+            "normalized": "Apache-2.0 WITH LLVM-exception AND MIT WITH GCC-exception-3.1",
+            "tree": {
+              "type": "and",
+              "left": {
+                "type": "with",
+                "license": { "type": "license", "id": "Apache-2.0" },
+                "exception": "LLVM-exception"
+              },
+              "right": {
+                "type": "with",
+                "license": { "type": "license", "id": "MIT" },
+                "exception": "GCC-exception-3.1"
+              }
+            },
+            "diagnostics": []
+          }
+        ],
+        "summary": {
+          "reviewedCount": 2,
+          "normalizedCount": 2,
+          "unknownCount": 0,
+          "unsupportedCount": 0,
+          "conflictCount": 0,
+          "missingCount": 0,
+          "scanRowCount": 2,
+          "duplicateRowCount": 0,
+          "unmatchedScanRowCount": 0
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "provenance": {
+          "origin": "caller_claimed",
+          "tool": "scancode-toolkit",
+          "version": "32.0.0"
+        },
+        "evidenceLevel": "model_inferred",
+        "inventoryCompleteness": "complete",
+        "packages": [
+          {
+            "name": "acme-core",
+            "version": "1.0.0",
+            "scanStatus": "normalized",
+            "exceptions": [{ "identifier": "Classpath-exception-2.0", "textStatus": "present" }]
+          },
+          {
+            "name": "acme-core",
+            "version": "2.0.0",
+            "scanStatus": "normalized",
+            "exceptions": [
+              { "identifier": "LLVM-exception", "textStatus": "present" },
+              { "identifier": "GCC-exception-3.1", "textStatus": "missing" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "incomplete-inventory-distinct-from-missing",
+      "description": "Two versions of acme-core where absent recognized exception text must be reported as inventory-incomplete rather than missing.",
+      "inventoryCompleteness": "incomplete",
+      "reviewedExceptionTexts": [
+        {
+          "identifier": "Classpath-exception-2.0",
+          "text": "SYNTHETIC_SUPPLIED_TEXT_CLASSPATH_INCOMPLETE: Placeholder text for evaluation only."
+        },
+        {
+          "identifier": "Unrelated-unused-exception",
+          "text": "SYNTHETIC_SUPPLIED_TEXT_UNUSED_INCOMPLETE: Should never appear in results."
+        }
+      ],
+      "scan": {
+        "validatorVersion": "1.0.0",
+        "normalizerVersion": "1.0.0",
+        "provenance": {
+          "origin": "caller_claimed",
+          "tool": "scancode-toolkit",
+          "version": "32.0.0"
+        },
+        "evidenceLevel": "model_inferred",
+        "packages": [
+          {
+            "name": "acme-core",
+            "version": "1.0.0",
+            "status": "normalized",
+            "scanRowCount": 1,
+            "duplicateRowCount": 0,
+            "detectedExpressions": [
+              "GPL-2.0-only WITH Classpath-exception-2.0 OR Apache-2.0 WITH Bison-exception-2.2"
+            ],
+            "normalized": "GPL-2.0-only WITH Classpath-exception-2.0 OR Apache-2.0 WITH Bison-exception-2.2",
+            "tree": {
+              "type": "or",
+              "left": {
+                "type": "with",
+                "license": { "type": "license", "id": "GPL-2.0-only" },
+                "exception": "Classpath-exception-2.0"
+              },
+              "right": {
+                "type": "with",
+                "license": { "type": "license", "id": "Apache-2.0" },
+                "exception": "Bison-exception-2.2"
+              }
+            },
+            "diagnostics": []
+          },
+          {
+            "name": "acme-core",
+            "version": "2.0.0",
+            "status": "normalized",
+            "scanRowCount": 1,
+            "duplicateRowCount": 0,
+            "detectedExpressions": ["MIT WITH Bison-exception-2.2"],
+            "normalized": "MIT WITH Bison-exception-2.2",
+            "tree": {
+              "type": "with",
+              "license": { "type": "license", "id": "MIT" },
+              "exception": "Bison-exception-2.2"
+            },
+            "diagnostics": []
+          }
+        ],
+        "summary": {
+          "reviewedCount": 2,
+          "normalizedCount": 2,
+          "unknownCount": 0,
+          "unsupportedCount": 0,
+          "conflictCount": 0,
+          "missingCount": 0,
+          "scanRowCount": 2,
+          "duplicateRowCount": 0,
+          "unmatchedScanRowCount": 0
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "provenance": {
+          "origin": "caller_claimed",
+          "tool": "scancode-toolkit",
+          "version": "32.0.0"
+        },
+        "evidenceLevel": "model_inferred",
+        "inventoryCompleteness": "incomplete",
+        "packages": [
+          {
+            "name": "acme-core",
+            "version": "1.0.0",
+            "scanStatus": "normalized",
+            "exceptions": [
+              { "identifier": "Classpath-exception-2.0", "textStatus": "present" },
+              { "identifier": "Bison-exception-2.2", "textStatus": "inventory-incomplete" }
+            ]
+          },
+          {
+            "name": "acme-core",
+            "version": "2.0.0",
+            "scanStatus": "normalized",
+            "exceptions": [
+              { "identifier": "Bison-exception-2.2", "textStatus": "inventory-incomplete" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "unknown-exception-with-complete-inventory",
+      "description": "Unrecognized exception remains unknown even when text is supplied under a complete inventory; recognized sibling exception is covered. Executed provenance preserves static_tool evidenceLevel.",
+      "inventoryCompleteness": "complete",
+      "reviewedExceptionTexts": [
+        {
+          "identifier": "Custom-mystery-exception",
+          "text": "SYNTHETIC_SUPPLIED_TEXT_MYSTERY_UNKNOWN: Placeholder text for an unknown exception."
+        },
+        {
+          "identifier": "Classpath-exception-2.0",
+          "text": "SYNTHETIC_SUPPLIED_TEXT_CLASSPATH_UNKNOWN_CASE: Placeholder text for evaluation only."
+        }
+      ],
+      "scan": {
+        "validatorVersion": "1.0.0",
+        "normalizerVersion": "1.0.0",
+        "provenance": {
+          "origin": "executed",
+          "tool": "scancode-toolkit",
+          "version": "32.0.0"
+        },
+        "evidenceLevel": "static_tool",
+        "packages": [
+          {
+            "name": "mystery-pkg",
+            "version": "1.0.0",
+            "status": "unknown",
+            "scanRowCount": 1,
+            "duplicateRowCount": 0,
+            "detectedExpressions": [
+              "(MIT WITH Custom-mystery-exception) AND (Apache-2.0 WITH Classpath-exception-2.0)"
+            ],
+            "normalized": "(MIT WITH Custom-mystery-exception) AND (Apache-2.0 WITH Classpath-exception-2.0)",
+            "tree": {
+              "type": "and",
+              "left": {
+                "type": "with",
+                "license": { "type": "license", "id": "MIT" },
+                "exception": "Custom-mystery-exception"
+              },
+              "right": {
+                "type": "with",
+                "license": { "type": "license", "id": "Apache-2.0" },
+                "exception": "Classpath-exception-2.0"
+              }
+            },
+            "diagnostics": [
+              { "code": "unknown-exception", "identifier": "Custom-mystery-exception" }
+            ]
+          }
+        ],
+        "summary": {
+          "reviewedCount": 1,
+          "normalizedCount": 0,
+          "unknownCount": 1,
+          "unsupportedCount": 0,
+          "conflictCount": 0,
+          "missingCount": 0,
+          "scanRowCount": 1,
+          "duplicateRowCount": 0,
+          "unmatchedScanRowCount": 0
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "provenance": {
+          "origin": "executed",
+          "tool": "scancode-toolkit",
+          "version": "32.0.0"
+        },
+        "evidenceLevel": "static_tool",
+        "inventoryCompleteness": "complete",
+        "packages": [
+          {
+            "name": "mystery-pkg",
+            "version": "1.0.0",
+            "scanStatus": "unknown",
+            "exceptions": [
+              { "identifier": "Custom-mystery-exception", "textStatus": "unknown" },
+              { "identifier": "Classpath-exception-2.0", "textStatus": "present" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "mixed-scan-statuses-no-exceptions",
+      "description": "Conflict, unsupported, and missing scan rows without normalized trees preserve scanStatus and emit no exception references. Unrelated supplied text is ignored.",
+      "inventoryCompleteness": "complete",
+      "reviewedExceptionTexts": [
+        {
+          "identifier": "Unrelated-only-exception",
+          "text": "SYNTHETIC_SUPPLIED_TEXT_UNRELATED_ONLY: Should never appear in results."
+        }
+      ],
+      "scan": {
+        "validatorVersion": "1.0.0",
+        "normalizerVersion": "1.0.0",
+        "provenance": {
+          "origin": "model_inferred",
+          "tool": "synthetic-review",
+          "version": "1.0.0"
+        },
+        "evidenceLevel": "model_inferred",
+        "packages": [
+          {
+            "name": "conflict-pkg",
+            "version": "1.0.0",
+            "status": "conflict",
+            "scanRowCount": 2,
+            "duplicateRowCount": 0,
+            "detectedExpressions": ["MIT", "Apache-2.0"],
+            "normalized": null,
+            "tree": null,
+            "diagnostics": [
+              { "code": "conflicting-expressions", "expressions": ["MIT", "Apache-2.0"] }
+            ]
+          },
+          {
+            "name": "unsupported-pkg",
+            "version": "1.0.0",
+            "status": "unsupported",
+            "scanRowCount": 1,
+            "duplicateRowCount": 0,
+            "detectedExpressions": ["MIT+"],
+            "normalized": null,
+            "tree": null,
+            "diagnostics": [{ "code": "unsupported-syntax" }]
+          },
+          {
+            "name": "missing-pkg",
+            "version": "1.0.0",
+            "status": "missing",
+            "scanRowCount": 0,
+            "duplicateRowCount": 0,
+            "detectedExpressions": [],
+            "normalized": null,
+            "tree": null,
+            "diagnostics": [{ "code": "missing-scan-coverage" }]
+          }
+        ],
+        "summary": {
+          "reviewedCount": 3,
+          "normalizedCount": 0,
+          "unknownCount": 0,
+          "unsupportedCount": 1,
+          "conflictCount": 1,
+          "missingCount": 1,
+          "scanRowCount": 3,
+          "duplicateRowCount": 0,
+          "unmatchedScanRowCount": 0
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "provenance": {
+          "origin": "model_inferred",
+          "tool": "synthetic-review",
+          "version": "1.0.0"
+        },
+        "evidenceLevel": "model_inferred",
+        "inventoryCompleteness": "complete",
+        "packages": [
+          {
+            "name": "conflict-pkg",
+            "version": "1.0.0",
+            "scanStatus": "conflict",
+            "exceptions": []
+          },
+          {
+            "name": "unsupported-pkg",
+            "version": "1.0.0",
+            "scanStatus": "unsupported",
+            "exceptions": []
+          },
+          {
+            "name": "missing-pkg",
+            "version": "1.0.0",
+            "scanStatus": "missing",
+            "exceptions": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-all-covered-static-tool",
+      "description": "Clean compound expression with repeated exception under AND and OR, all recognized exceptions covered, preserving static_tool evidence attribution.",
+      "inventoryCompleteness": "complete",
+      "reviewedExceptionTexts": [
+        {
+          "identifier": "Classpath-exception-2.0",
+          "text": "SYNTHETIC_SUPPLIED_TEXT_CLASSPATH_CLEAN: Placeholder text for evaluation only."
+        },
+        {
+          "identifier": "LLVM-exception",
+          "text": "SYNTHETIC_SUPPLIED_TEXT_LLVM_CLEAN: Placeholder text for evaluation only."
+        }
+      ],
+      "scan": {
+        "validatorVersion": "1.0.0",
+        "normalizerVersion": "1.0.0",
+        "provenance": {
+          "origin": "executed",
+          "tool": "scancode-toolkit",
+          "version": "32.0.0"
+        },
+        "evidenceLevel": "static_tool",
+        "packages": [
+          {
+            "name": "clean-pkg",
+            "version": "1.0.0",
+            "status": "normalized",
+            "scanRowCount": 1,
+            "duplicateRowCount": 0,
+            "detectedExpressions": [
+              "GPL-2.0-only WITH Classpath-exception-2.0 AND (Apache-2.0 WITH LLVM-exception OR GPL-2.0-only WITH Classpath-exception-2.0)"
+            ],
+            "normalized": "GPL-2.0-only WITH Classpath-exception-2.0 AND (Apache-2.0 WITH LLVM-exception OR GPL-2.0-only WITH Classpath-exception-2.0)",
+            "tree": {
+              "type": "and",
+              "left": {
+                "type": "with",
+                "license": { "type": "license", "id": "GPL-2.0-only" },
+                "exception": "Classpath-exception-2.0"
+              },
+              "right": {
+                "type": "or",
+                "left": {
+                  "type": "with",
+                  "license": { "type": "license", "id": "Apache-2.0" },
+                  "exception": "LLVM-exception"
+                },
+                "right": {
+                  "type": "with",
+                  "license": { "type": "license", "id": "GPL-2.0-only" },
+                  "exception": "Classpath-exception-2.0"
+                }
+              }
+            },
+            "diagnostics": []
+          }
+        ],
+        "summary": {
+          "reviewedCount": 1,
+          "normalizedCount": 1,
+          "unknownCount": 0,
+          "unsupportedCount": 0,
+          "conflictCount": 0,
+          "missingCount": 0,
+          "scanRowCount": 1,
+          "duplicateRowCount": 0,
+          "unmatchedScanRowCount": 0
+        }
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "provenance": {
+          "origin": "executed",
+          "tool": "scancode-toolkit",
+          "version": "32.0.0"
+        },
+        "evidenceLevel": "static_tool",
+        "inventoryCompleteness": "complete",
+        "packages": [
+          {
+            "name": "clean-pkg",
+            "version": "1.0.0",
+            "scanStatus": "normalized",
+            "exceptions": [
+              { "identifier": "Classpath-exception-2.0", "textStatus": "present" },
+              { "identifier": "LLVM-exception", "textStatus": "present" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
