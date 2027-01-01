@@ -15,17 +15,23 @@ export function createSweepReporter(
 ): (result: SweepReport) => Promise<void> {
   let previousMissedPullRequests: number | null = null;
   return (result) => {
-    if (
-      !result ||
-      ![result.admitted, result.reused, result.failed].every(
-        (value) => Number.isSafeInteger(value) && value >= 0,
-      )
-    ) {
+    let admitted: number;
+    let reused: number;
+    let failed: number;
+    try {
+      if (!result) throw new TypeError('Invalid sweep result');
+      admitted = result.admitted;
+      reused = result.reused;
+      failed = result.failed;
+      if (![admitted, reused, failed].every((value) => Number.isSafeInteger(value) && value >= 0)) {
+        throw new TypeError('Invalid sweep result');
+      }
+    } catch (error) {
       previousMissedPullRequests = null;
-      throw new TypeError('Invalid sweep result');
+      throw error;
     }
-    const missedPullRequests = result.admitted;
-    const complete = result.failed === 0;
+    const missedPullRequests = admitted;
+    const complete = failed === 0;
     const twoPositiveEligible =
       complete &&
       previousMissedPullRequests !== null &&
