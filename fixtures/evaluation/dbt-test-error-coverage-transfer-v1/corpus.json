@@ -1,0 +1,571 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-last-error-moved-away-warning-remains",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.not_null_orders_status.err1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "status",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.not_null_orders_status.warn1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "status",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "warn"
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.not_null_orders_status.err1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "state",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.not_null_orders_status.warn1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "status",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "warn"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "modelId": "model.analytics.orders",
+          "columnName": "status",
+          "testKind": "not_null"
+        }
+      ]
+    },
+    {
+      "id": "seeded-custom-with-digest-moved-away",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.custom_payments_amount.err1",
+            "attachedResourceId": "model.analytics.payments",
+            "columnName": "amount",
+            "testKind": "custom",
+            "configState": "resolved",
+            "severity": "error",
+            "failureConditionDigest": "sha256:amount_positive_v1"
+          },
+          {
+            "uniqueId": "test.analytics.custom_payments_amount.warn1",
+            "attachedResourceId": "model.analytics.payments",
+            "columnName": "amount",
+            "testKind": "custom",
+            "configState": "resolved",
+            "severity": "warn",
+            "failureConditionDigest": "sha256:amount_positive_v1"
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.custom_payments_amount.err1",
+            "attachedResourceId": "model.analytics.payments",
+            "columnName": "total_amount",
+            "testKind": "custom",
+            "configState": "resolved",
+            "severity": "error",
+            "failureConditionDigest": "sha256:amount_positive_v1"
+          },
+          {
+            "uniqueId": "test.analytics.custom_payments_amount.warn1",
+            "attachedResourceId": "model.analytics.payments",
+            "columnName": "amount",
+            "testKind": "custom",
+            "configState": "resolved",
+            "severity": "warn",
+            "failureConditionDigest": "sha256:amount_positive_v1"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "modelId": "model.analytics.payments",
+          "columnName": "amount",
+          "testKind": "custom"
+        }
+      ]
+    },
+    {
+      "id": "clean-two-tests-swapping-columns",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.not_null_orders_a.err1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "col_a",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.not_null_orders_a.warn1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "col_a",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "warn"
+          },
+          {
+            "uniqueId": "test.analytics.not_null_orders_b.err1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "col_b",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.not_null_orders_b.warn1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "col_b",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "warn"
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.not_null_orders_a.err1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "col_b",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.not_null_orders_a.warn1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "col_a",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "warn"
+          },
+          {
+            "uniqueId": "test.analytics.not_null_orders_b.err1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "col_a",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.not_null_orders_b.warn1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "col_b",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "warn"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "clean-one-of-two-error-tests-moving",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.unique_users_email.err1",
+            "attachedResourceId": "model.analytics.users",
+            "columnName": "email",
+            "testKind": "unique",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.unique_users_email.err2",
+            "attachedResourceId": "model.analytics.users",
+            "columnName": "email",
+            "testKind": "unique",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.unique_users_email.warn1",
+            "attachedResourceId": "model.analytics.users",
+            "columnName": "email",
+            "testKind": "unique",
+            "configState": "resolved",
+            "severity": "warn"
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.unique_users_email.err1",
+            "attachedResourceId": "model.analytics.users",
+            "columnName": "contact_email",
+            "testKind": "unique",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.unique_users_email.err2",
+            "attachedResourceId": "model.analytics.users",
+            "columnName": "email",
+            "testKind": "unique",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.unique_users_email.warn1",
+            "attachedResourceId": "model.analytics.users",
+            "columnName": "email",
+            "testKind": "unique",
+            "configState": "resolved",
+            "severity": "warn"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "clean-renamed-equivalent-replacement",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.not_null_orders_id.old_err",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "order_id",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.not_null_orders_id.warn1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "order_id",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "warn"
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.not_null_orders_id.new_err",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "order_id",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.not_null_orders_id.warn1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "order_id",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "warn"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "clean-unrelated-warning-kind",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.not_null_orders_status.err1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "status",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.accepted_values_orders_status.warn1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "status",
+            "testKind": "accepted_values",
+            "configState": "resolved",
+            "severity": "warn"
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.not_null_orders_status.err1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "state",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.accepted_values_orders_status.warn1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "status",
+            "testKind": "accepted_values",
+            "configState": "resolved",
+            "severity": "warn"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "clean-identical-column-names-different-models",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.not_null_orders_status.err1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "status",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.not_null_invoices_status.err1",
+            "attachedResourceId": "model.analytics.invoices",
+            "columnName": "status",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.not_null_invoices_status.warn1",
+            "attachedResourceId": "model.analytics.invoices",
+            "columnName": "status",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "warn"
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.not_null_orders_status.err1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "state",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.not_null_invoices_status.err1",
+            "attachedResourceId": "model.analytics.invoices",
+            "columnName": "status",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          },
+          {
+            "uniqueId": "test.analytics.not_null_invoices_status.warn1",
+            "attachedResourceId": "model.analytics.invoices",
+            "columnName": "status",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "warn"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "uncertain-custom-without-identity",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.custom_orders_total.err1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "total",
+            "testKind": "custom",
+            "configState": "resolved",
+            "severity": "error"
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.custom_orders_total.warn1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "total",
+            "testKind": "custom",
+            "configState": "resolved",
+            "severity": "warn"
+          }
+        ]
+      },
+      "expected": [],
+      "uncertain": [
+        {
+          "reason": "missing-failure-condition-identity",
+          "testId": "test.analytics.custom_orders_total.err1",
+          "modelId": "model.analytics.orders",
+          "columnName": "total",
+          "testKind": "custom",
+          "side": "base"
+        },
+        {
+          "reason": "missing-failure-condition-identity",
+          "testId": "test.analytics.custom_orders_total.warn1",
+          "modelId": "model.analytics.orders",
+          "columnName": "total",
+          "testKind": "custom",
+          "side": "head"
+        }
+      ]
+    },
+    {
+      "id": "uncertain-unresolved-configuration",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.not_null_orders_region.err1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "region",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.not_null_orders_region.err1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "region",
+            "testKind": "not_null",
+            "configState": "unresolved"
+          }
+        ]
+      },
+      "expected": [],
+      "uncertain": [
+        {
+          "reason": "unresolved-configuration",
+          "testId": "test.analytics.not_null_orders_region.err1",
+          "modelId": "model.analytics.orders",
+          "columnName": "region",
+          "testKind": "not_null",
+          "side": "head"
+        }
+      ]
+    },
+    {
+      "id": "uncertain-incomplete-head-inventory",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.not_null_orders_status.err1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "status",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "error"
+          }
+        ]
+      },
+      "head": {
+        "complete": false,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.not_null_orders_status.warn1",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "status",
+            "testKind": "not_null",
+            "configState": "resolved",
+            "severity": "warn"
+          }
+        ]
+      },
+      "expected": [],
+      "uncertain": [
+        {
+          "reason": "incomplete-head-inventory"
+        }
+      ]
+    },
+    {
+      "id": "uncertain-failure-condition-mismatch",
+      "base": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.custom_orders_tax.old_err",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "tax",
+            "testKind": "custom",
+            "configState": "resolved",
+            "severity": "error",
+            "failureConditionDigest": "sha256:tax_v1"
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "tests": [
+          {
+            "uniqueId": "test.analytics.custom_orders_tax.new_err",
+            "attachedResourceId": "model.analytics.orders",
+            "columnName": "tax",
+            "testKind": "custom",
+            "configState": "resolved",
+            "severity": "error",
+            "failureConditionDigest": "sha256:tax_v2"
+          }
+        ]
+      },
+      "expected": [],
+      "uncertain": [
+        {
+          "reason": "failure-condition-mismatch",
+          "modelId": "model.analytics.orders",
+          "columnName": "tax",
+          "testKind": "custom",
+          "baseTestIds": ["test.analytics.custom_orders_tax.old_err"],
+          "headTestIds": ["test.analytics.custom_orders_tax.new_err"]
+        }
+      ]
+    }
+  ]
+}
