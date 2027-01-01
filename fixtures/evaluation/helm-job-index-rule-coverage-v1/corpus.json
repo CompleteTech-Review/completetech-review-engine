@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-index-omission",
+      "description": "An Indexed Job's alternative count rule can succeed while required index 2 is omitted.",
+      "job": {
+        "completionMode": "Indexed",
+        "completions": 6,
+        "requiredCompletionIndexes": "2",
+        "successPolicy": {
+          "rules": [
+            { "succeededIndexes": "0-2", "succeededCount": 3 },
+            { "succeededIndexes": "0-5", "succeededCount": 2 }
+          ]
+        }
+      },
+      "expected": {
+        "findings": [
+          {
+            "templatePath": "templates/job-0.yaml",
+            "documentIndex": 0,
+            "namespace": "blue",
+            "requiredIndex": 2,
+            "ruleIndex": 1,
+            "selectedIndexes": "0-1"
+          }
+        ]
+      },
+      "unscored": false
+    },
+    {
+      "id": "independent-clean",
+      "description": "A single all-index rule includes the required index and cannot succeed while omitting it.",
+      "job": {
+        "completionMode": "Indexed",
+        "completions": 4,
+        "requiredCompletionIndexes": "3",
+        "successPolicy": { "rules": [{ "succeededIndexes": "0-3" }] }
+      },
+      "expected": { "findings": [] },
+      "unscored": false
+    },
+    {
+      "id": "partial-render",
+      "description": "The rendered document is visible but its partial render cannot be scored.",
+      "job": {
+        "completionMode": "Indexed",
+        "completions": 4,
+        "requiredCompletionIndexes": "3",
+        "successPolicy": { "rules": [{ "succeededCount": 2 }] }
+      },
+      "expected": { "findings": [] },
+      "unscored": true
+    }
+  ]
+}
