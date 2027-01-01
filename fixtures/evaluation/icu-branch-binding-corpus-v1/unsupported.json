@@ -1,0 +1,28 @@
+{
+  "id": "unsupported-revision-2406",
+  "source": {
+    "id": "review.unsupported",
+    "location": { "file": "messages/en.json", "line": 50 },
+    "status": "parsed",
+    "arguments": [
+      {
+        "name": "mode",
+        "kind": "select",
+        "branches": [{ "selector": "one", "arguments": [{ "name": "x", "kind": "custom" }] }]
+      }
+    ]
+  },
+  "target": {
+    "id": "review.unsupported",
+    "location": { "file": "messages/fr.json", "line": 51 },
+    "status": "parsed",
+    "arguments": [
+      {
+        "name": "mode",
+        "kind": "select",
+        "branches": [{ "selector": "one", "arguments": [{ "name": "x", "kind": "custom" }] }]
+      }
+    ]
+  },
+  "expected": []
+}

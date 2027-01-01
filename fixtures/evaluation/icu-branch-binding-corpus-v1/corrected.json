@@ -1,0 +1,36 @@
+{
+  "id": "corrected-revision-2402",
+  "source": {
+    "id": "review.notice",
+    "location": { "file": "messages/en.json", "line": 4 },
+    "status": "parsed",
+    "arguments": [
+      {
+        "name": "mode",
+        "kind": "select",
+        "branches": [
+          { "selector": "email", "arguments": [{ "name": "email", "kind": "argument" }] },
+          { "selector": "sms", "arguments": [{ "name": "phone", "kind": "argument" }] },
+          { "selector": "other", "arguments": [{ "name": "fallback", "kind": "argument" }] }
+        ]
+      }
+    ]
+  },
+  "target": {
+    "id": "review.notice",
+    "location": { "file": "messages/fr.json", "line": 10 },
+    "status": "parsed",
+    "arguments": [
+      {
+        "name": "mode",
+        "kind": "select",
+        "branches": [
+          { "selector": "email", "arguments": [{ "name": "email", "kind": "argument" }] },
+          { "selector": "sms", "arguments": [{ "name": "phone", "kind": "argument" }] },
+          { "selector": "other", "arguments": [{ "name": "fallback", "kind": "argument" }] }
+        ]
+      }
+    ]
+  },
+  "expected": []
+}

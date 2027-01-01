@@ -1,0 +1,15 @@
+{
+  "id": "syntax-unavailable-revision-2405",
+  "source": {
+    "id": "review.unavailable",
+    "location": { "file": "messages/en.json", "line": 40 },
+    "status": "unavailable"
+  },
+  "target": {
+    "id": "review.unavailable",
+    "location": { "file": "messages/fr.json", "line": 41 },
+    "status": "parsed",
+    "arguments": []
+  },
+  "expected": []
+}

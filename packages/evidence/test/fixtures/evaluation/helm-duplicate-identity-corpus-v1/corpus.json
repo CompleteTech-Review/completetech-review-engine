@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "helm-dup-seeded-r1",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/bundle.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "app-settings",
+              "namespace": "prod"
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "shared-name",
+              "namespace": "staging"
+            },
+            {
+              "documentIndex": 2,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "app-settings",
+              "namespace": "prod"
+            },
+            { "documentIndex": 3, "apiVersion": "v1", "kind": "ConfigMap", "name": "omitted-ns" },
+            {
+              "documentIndex": 4,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "shared-name",
+              "namespace": "prod"
+            }
+          ]
+        },
+        {
+          "path": "templates/override.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "app-settings",
+              "namespace": "prod"
+            },
+            { "documentIndex": 1, "apiVersion": "v1", "kind": "ConfigMap", "name": "omitted-ns" },
+            {
+              "documentIndex": 2,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "shared-name",
+              "namespace": "prod"
+            }
+          ]
+        }
+      ],
+      "labels": [
+        {
+          "apiVersion": "v1",
+          "kind": "ConfigMap",
+          "namespace": "prod",
+          "name": "app-settings",
+          "locations": [
+            { "templatePath": "templates/bundle.yaml", "documentIndex": 0 },
+            { "templatePath": "templates/bundle.yaml", "documentIndex": 2 },
+            { "templatePath": "templates/override.yaml", "documentIndex": 0 }
+          ]
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "ConfigMap",
+          "name": "omitted-ns",
+          "locations": [
+            { "templatePath": "templates/bundle.yaml", "documentIndex": 3 },
+            { "templatePath": "templates/override.yaml", "documentIndex": 1 }
+          ]
+        },
+        {
+          "apiVersion": "v1",
+          "kind": "ConfigMap",
+          "namespace": "prod",
+          "name": "shared-name",
+          "locations": [
+            { "templatePath": "templates/bundle.yaml", "documentIndex": 4 },
+            { "templatePath": "templates/override.yaml", "documentIndex": 2 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "helm-dup-corrected-r2",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/bundle.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "app-settings",
+              "namespace": "prod"
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "shared-name",
+              "namespace": "staging"
+            },
+            {
+              "documentIndex": 2,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "app-settings-copy",
+              "namespace": "prod"
+            },
+            { "documentIndex": 3, "apiVersion": "v1", "kind": "ConfigMap", "name": "omitted-ns" },
+            {
+              "documentIndex": 4,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "shared-name",
+              "namespace": "prod"
+            }
+          ]
+        },
+        {
+          "path": "templates/override.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "app-settings-override",
+              "namespace": "prod"
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "omitted-ns",
+              "namespace": "default"
+            },
+            {
+              "documentIndex": 2,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "shared-name-override",
+              "namespace": "prod"
+            }
+          ]
+        }
+      ],
+      "labels": []
+    },
+    {
+      "id": "helm-dup-independent-clean-r1",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/bundle.yaml",
+          "documents": [
+            {
+              "documentIndex": 2,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "cache",
+              "namespace": "prod"
+            },
+            {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "cache",
+              "namespace": "staging"
+            },
+            { "documentIndex": 1, "apiVersion": "v1", "kind": "ConfigMap", "name": "cache" }
+          ]
+        },
+        {
+          "path": "templates/extra.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "cache",
+              "namespace": "default"
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "v1",
+              "kind": "Secret",
+              "name": "cache",
+              "namespace": "prod"
+            }
+          ]
+        }
+      ],
+      "labels": []
+    },
+    {
+      "id": "helm-dup-incomplete-r1",
+      "completeness": "incomplete",
+      "templates": [
+        {
+          "path": "templates/partial.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "ConfigMap",
+              "name": "possibly-duplicate",
+              "namespace": "prod"
+            }
+          ]
+        }
+      ],
+      "labels": []
+    }
+  ]
+}
