@@ -4,6 +4,7 @@ import {
   registerProviderConnectionTest,
   type ProviderConnectionTestPorts,
 } from './provider-connection-test.js';
+import { registerReviewQuote, type ReviewQuotePorts } from './review-quote-route.js';
 import { registerApiTelemetry } from './telemetry.js';
 import type { RuntimeConfig } from '@ctr/config';
 import { registerWebhookIngress } from './webhook-ingress.js';
@@ -35,6 +36,7 @@ export interface BuildAppOptions {
   readonly telemetry?: RuntimeMeasurements;
   readonly authorization?: AuthorizationOptions;
   readonly providerConnectionTest?: ProviderConnectionTestPorts;
+  readonly reviewQuote?: ReviewQuotePorts;
   /** Server-constructed durable runtime; absent means webhook acceptance stays unavailable. */
   readonly durableIngress?: Pick<DurableIngressRuntime, 'acceptance' | 'close'>;
   /**
@@ -70,6 +72,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
       options.telemetry ||
       options.authorization ||
       options.providerConnectionTest ||
+      options.reviewQuote ||
       options.durableIngress ||
       options.paymentEvents ||
       options.evidenceUploads ||
@@ -169,6 +172,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     if (audit) app.addHook('onClose', () => audit.close());
     if (options.evidenceUploads) registerEvidenceUploads(app, options.evidenceUploads);
     registerWorkflowValidation(app, options.workflowPolicyReader);
+    if (options.reviewQuote) registerReviewQuote(app, options.reviewQuote);
     if (options.providerConnectionTest)
       registerProviderConnectionTest(app, options.providerConnectionTest, authorization?.audit);
   }
