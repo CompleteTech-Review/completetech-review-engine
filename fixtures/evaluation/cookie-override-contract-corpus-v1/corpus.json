@@ -1,0 +1,725 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "opposite-sibling-overrides",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": false
+              }
+            ],
+            "get": {},
+            "post": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "cookie",
+                  "required": true
+                }
+              ]
+            },
+            "patch": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "cookie",
+                  "required": false
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": true
+              }
+            ],
+            "get": {},
+            "post": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "cookie",
+                  "required": false
+                }
+              ]
+            },
+            "patch": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "cookie",
+                  "required": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "status": "complete",
+      "expected": [
+        {
+          "code": "new-required-cookie",
+          "path": "/orders",
+          "method": "get",
+          "parameter": {
+            "name": "sid",
+            "in": "cookie"
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "new-required-cookie",
+          "path": "/orders",
+          "method": "patch",
+          "parameter": {
+            "name": "sid",
+            "in": "cookie"
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "corrected-sibling-overrides",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": false
+              }
+            ],
+            "get": {},
+            "post": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "cookie",
+                  "required": true
+                }
+              ]
+            },
+            "patch": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "cookie",
+                  "required": false
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": true
+              }
+            ],
+            "get": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "cookie"
+                }
+              ]
+            },
+            "post": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "cookie",
+                  "required": false
+                }
+              ]
+            },
+            "patch": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "cookie"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "status": "complete",
+      "expected": []
+    },
+    {
+      "id": "local-strengthening-with-renamed-operation",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/baskets": {
+            "parameters": [
+              {
+                "name": "cart",
+                "in": "cookie"
+              },
+              {
+                "name": "region",
+                "in": "cookie",
+                "required": false
+              }
+            ],
+            "get": {},
+            "put": {
+              "operationId": "saveBasket"
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/baskets": {
+            "parameters": [
+              {
+                "name": "cart",
+                "in": "cookie"
+              },
+              {
+                "name": "region",
+                "in": "cookie",
+                "required": false
+              }
+            ],
+            "get": {},
+            "put": {
+              "operationId": "replaceBasket",
+              "parameters": [
+                {
+                  "name": "region",
+                  "in": "cookie",
+                  "required": true
+                },
+                {
+                  "name": "cart",
+                  "in": "cookie",
+                  "required": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "status": "complete",
+      "expected": [
+        {
+          "code": "new-required-cookie",
+          "path": "/baskets",
+          "method": "put",
+          "parameter": {
+            "name": "cart",
+            "in": "cookie"
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "new-required-cookie",
+          "path": "/baskets",
+          "method": "put",
+          "parameter": {
+            "name": "region",
+            "in": "cookie"
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "removed-optional-override",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/profile": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": true
+              }
+            ],
+            "get": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "cookie"
+                }
+              ]
+            },
+            "post": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/profile": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": true
+              }
+            ],
+            "get": {},
+            "post": {}
+          }
+        }
+      },
+      "status": "complete",
+      "expected": [
+        {
+          "code": "new-required-cookie",
+          "path": "/profile",
+          "method": "get",
+          "parameter": {
+            "name": "sid",
+            "in": "cookie"
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "case-sensitive-override",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/settings": {
+            "parameters": [
+              {
+                "name": "Session",
+                "in": "cookie",
+                "required": true
+              },
+              {
+                "name": "session",
+                "in": "cookie",
+                "required": false
+              }
+            ],
+            "patch": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/settings": {
+            "parameters": [
+              {
+                "name": "Session",
+                "in": "cookie",
+                "required": true
+              },
+              {
+                "name": "session",
+                "in": "cookie",
+                "required": true
+              }
+            ],
+            "patch": {
+              "parameters": [
+                {
+                  "name": "Session",
+                  "in": "cookie",
+                  "required": false
+                }
+              ]
+            }
+          }
+        }
+      },
+      "status": "complete",
+      "expected": [
+        {
+          "code": "new-required-cookie",
+          "path": "/settings",
+          "method": "patch",
+          "parameter": {
+            "name": "session",
+            "in": "cookie"
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "same-name-query-does-not-mask-cookie",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/search": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/search": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": true
+              }
+            ],
+            "get": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "status": "complete",
+      "expected": [
+        {
+          "code": "new-required-cookie",
+          "path": "/search",
+          "method": "get",
+          "parameter": {
+            "name": "sid",
+            "in": "cookie"
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "query-only-strengthening",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/search": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": false
+              }
+            ],
+            "get": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "query",
+                  "required": false
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/search": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": false
+              }
+            ],
+            "get": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "query",
+                  "required": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "status": "complete",
+      "expected": []
+    },
+    {
+      "id": "operation-id-only-change",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/profile": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": true
+              }
+            ],
+            "get": {
+              "operationId": "getProfile"
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/profile": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": true
+              }
+            ],
+            "get": {
+              "operationId": "readProfile"
+            }
+          }
+        }
+      },
+      "status": "complete",
+      "expected": []
+    },
+    {
+      "id": "new-path-and-method",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": true
+              }
+            ],
+            "get": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "cookie",
+                  "required": false
+                }
+              ]
+            }
+          },
+          "/archive": {
+            "get": {
+              "operationId": "listArchive"
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": true
+              }
+            ],
+            "get": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "cookie",
+                  "required": false
+                }
+              ]
+            },
+            "post": {}
+          },
+          "/history": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": true
+              }
+            ],
+            "get": {
+              "operationId": "listArchive"
+            }
+          }
+        }
+      },
+      "status": "complete",
+      "expected": []
+    },
+    {
+      "id": "duplicate-path-cookies-before",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": false
+              },
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": true
+              }
+            ],
+            "get": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": true
+              }
+            ],
+            "get": {}
+          }
+        }
+      },
+      "status": "inconclusive",
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    },
+    {
+      "id": "duplicate-operation-cookies-after",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": false
+              }
+            ],
+            "get": {},
+            "post": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": true
+              }
+            ],
+            "get": {},
+            "post": {
+              "parameters": [
+                {
+                  "name": "sid",
+                  "in": "cookie",
+                  "required": false
+                },
+                {
+                  "name": "sid",
+                  "in": "cookie",
+                  "required": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "status": "inconclusive",
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    },
+    {
+      "id": "unsupported-reference",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/orders": {
+            "get": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/orders": {
+            "parameters": [
+              {
+                "name": "sid",
+                "in": "cookie",
+                "required": true
+              }
+            ],
+            "get": {
+              "parameters": [
+                {
+                  "$ref": "#/components/parameters/OrderCookie"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "status": "inconclusive",
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    }
+  ]
+}
