@@ -1,0 +1,9 @@
+# Loop query transaction amplification
+
+`compareLoopQueryTransactionAmplification` compares caller-normalized access observations for one explicit iteration count shared by two revisions. It binds observations with stable function and site identities, so source line movement does not break a match. Each repeated access declares its query operations per iteration and points to a stable transaction boundary identity. Access sites that share a boundary contribute query operations independently while the transaction boundary is counted once.
+
+Each transaction boundary declares a fixed maximum group size and begin and commit round trips per transaction. The transaction count is ceiling division of iterations by group size, so a partial final group adds one transaction. An outer transaction uses a group size equal to the workload; one transaction per iteration uses a group size of one. Query count, transaction count, begin trips, and commit trips are reported separately. The checker reports increased transaction overhead when any transaction count or declared begin/commit round trip total increases, including when query count is unchanged.
+
+An empty workload produces zero counts. Incomplete inventories, unknown iteration counts, unresolved group sizes or round trips, unknown nesting, and ambient transactions make the comparison inconclusive. Invalid values and duplicate or contradictory identities are rejected. Arithmetic is restricted to safe integer results; overflow makes the observation inconclusive.
+
+All results are `model_inferred`. This is an offline arithmetic comparison, not source inspection, runtime instrumentation, database access, a measurement, or a latency forecast. Callers are responsible for identity stability, observation correctness, and workload relevance.
