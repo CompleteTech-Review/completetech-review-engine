@@ -1,0 +1,1165 @@
+{
+  "version": 1,
+  "scope": "Synthetic offline corpus for retained alert routing tuple exchanges. Routing key is route; labels and locations are authored independently per rule. No Alertmanager behavior is asserted.",
+  "routingKeys": ["route"],
+  "cases": [
+    {
+      "id": "seeded-two-alert-swap",
+      "before": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/alpha.yml",
+            "group": "production",
+            "alert": "Alpha",
+            "location": {
+              "line": 10,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 11,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-a",
+                "dynamic": false,
+                "location": {
+                  "line": 12,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 13,
+                  "column": 3
+                }
+              }
+            ]
+          },
+          {
+            "file": "rules/beta.yml",
+            "group": "production",
+            "alert": "Beta",
+            "location": {
+              "line": 20,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 21,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-b",
+                "dynamic": false,
+                "location": {
+                  "line": 22,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 23,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/alpha.yml",
+            "group": "production",
+            "alert": "Alpha",
+            "location": {
+              "line": 30,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 31,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-b",
+                "dynamic": false,
+                "location": {
+                  "line": 32,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 33,
+                  "column": 3
+                }
+              }
+            ]
+          },
+          {
+            "file": "rules/beta.yml",
+            "group": "production",
+            "alert": "Beta",
+            "location": {
+              "line": 40,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 41,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-a",
+                "dynamic": false,
+                "location": {
+                  "line": 42,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 43,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "cycles": [["Alpha", "Beta"]],
+        "uncertainty": false
+      }
+    },
+    {
+      "id": "seeded-three-way-rotation",
+      "before": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/gamma.yml",
+            "group": "production",
+            "alert": "Gamma",
+            "location": {
+              "line": 50,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 51,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-c",
+                "dynamic": false,
+                "location": {
+                  "line": 52,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 53,
+                  "column": 3
+                }
+              }
+            ]
+          },
+          {
+            "file": "rules/delta.yml",
+            "group": "production",
+            "alert": "Delta",
+            "location": {
+              "line": 60,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 61,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-d",
+                "dynamic": false,
+                "location": {
+                  "line": 62,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 63,
+                  "column": 3
+                }
+              }
+            ]
+          },
+          {
+            "file": "rules/epsilon.yml",
+            "group": "production",
+            "alert": "Epsilon",
+            "location": {
+              "line": 70,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 71,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-e",
+                "dynamic": false,
+                "location": {
+                  "line": 72,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 73,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/gamma.yml",
+            "group": "production",
+            "alert": "Gamma",
+            "location": {
+              "line": 80,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 81,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-d",
+                "dynamic": false,
+                "location": {
+                  "line": 82,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 83,
+                  "column": 3
+                }
+              }
+            ]
+          },
+          {
+            "file": "rules/delta.yml",
+            "group": "production",
+            "alert": "Delta",
+            "location": {
+              "line": 90,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 91,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-e",
+                "dynamic": false,
+                "location": {
+                  "line": 92,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 93,
+                  "column": 3
+                }
+              }
+            ]
+          },
+          {
+            "file": "rules/epsilon.yml",
+            "group": "production",
+            "alert": "Epsilon",
+            "location": {
+              "line": 100,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 101,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-c",
+                "dynamic": false,
+                "location": {
+                  "line": 102,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 103,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "cycles": [["Delta", "Epsilon", "Gamma"]],
+        "uncertainty": false
+      }
+    },
+    {
+      "id": "clean-one-way-edit",
+      "before": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/solo.yml",
+            "group": "production",
+            "alert": "Solo",
+            "location": {
+              "line": 110,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 111,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-old",
+                "dynamic": false,
+                "location": {
+                  "line": 112,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 113,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/solo.yml",
+            "group": "production",
+            "alert": "Solo",
+            "location": {
+              "line": 120,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 121,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-new",
+                "dynamic": false,
+                "location": {
+                  "line": 122,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 123,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "cycles": [],
+        "uncertainty": false
+      }
+    },
+    {
+      "id": "clean-change-outside-routing-key",
+      "before": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/otherkey.yml",
+            "group": "production",
+            "alert": "OtherKey",
+            "location": {
+              "line": 130,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "old-team",
+                "dynamic": false,
+                "location": {
+                  "line": 131,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-stable",
+                "dynamic": false,
+                "location": {
+                  "line": 132,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 133,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/otherkey.yml",
+            "group": "production",
+            "alert": "OtherKey",
+            "location": {
+              "line": 140,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "new-team",
+                "dynamic": false,
+                "location": {
+                  "line": 141,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-stable",
+                "dynamic": false,
+                "location": {
+                  "line": 142,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 143,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "cycles": [],
+        "uncertainty": false
+      }
+    },
+    {
+      "id": "clean-order-invariance",
+      "before": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/zeta.yml",
+            "group": "production",
+            "alert": "Zeta",
+            "location": {
+              "line": 150,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 151,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-z",
+                "dynamic": false,
+                "location": {
+                  "line": 152,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 153,
+                  "column": 3
+                }
+              }
+            ]
+          },
+          {
+            "file": "rules/eta.yml",
+            "group": "production",
+            "alert": "Eta",
+            "location": {
+              "line": 160,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 161,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-y",
+                "dynamic": false,
+                "location": {
+                  "line": 162,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 163,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/zeta.yml",
+            "group": "production",
+            "alert": "Zeta",
+            "location": {
+              "line": 170,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 171,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-z",
+                "dynamic": false,
+                "location": {
+                  "line": 172,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 173,
+                  "column": 3
+                }
+              }
+            ]
+          },
+          {
+            "file": "rules/eta.yml",
+            "group": "production",
+            "alert": "Eta",
+            "location": {
+              "line": 180,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 181,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-y",
+                "dynamic": false,
+                "location": {
+                  "line": 182,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 183,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "complete",
+        "cycles": [],
+        "uncertainty": false
+      }
+    },
+    {
+      "id": "ambiguous-repeated-tuple",
+      "before": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/repeata.yml",
+            "group": "production",
+            "alert": "RepeatA",
+            "location": {
+              "line": 190,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 191,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "same-route",
+                "dynamic": false,
+                "location": {
+                  "line": 192,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 193,
+                  "column": 3
+                }
+              }
+            ]
+          },
+          {
+            "file": "rules/repeatb.yml",
+            "group": "production",
+            "alert": "RepeatB",
+            "location": {
+              "line": 200,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 201,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "same-route",
+                "dynamic": false,
+                "location": {
+                  "line": 202,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 203,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/repeata.yml",
+            "group": "production",
+            "alert": "RepeatA",
+            "location": {
+              "line": 210,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 211,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "other-route",
+                "dynamic": false,
+                "location": {
+                  "line": 212,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 213,
+                  "column": 3
+                }
+              }
+            ]
+          },
+          {
+            "file": "rules/repeatb.yml",
+            "group": "production",
+            "alert": "RepeatB",
+            "location": {
+              "line": 220,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 221,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "same-route",
+                "dynamic": false,
+                "location": {
+                  "line": 222,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 223,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "cycles": [],
+        "uncertainty": true
+      }
+    },
+    {
+      "id": "dynamic-routing-label",
+      "before": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/dynamic.yml",
+            "group": "production",
+            "alert": "Dynamic",
+            "location": {
+              "line": 230,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 231,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "{{ $labels.route }}",
+                "dynamic": true,
+                "location": {
+                  "line": 232,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 233,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/dynamic.yml",
+            "group": "production",
+            "alert": "Dynamic",
+            "location": {
+              "line": 240,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 241,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "pager-dynamic",
+                "dynamic": false,
+                "location": {
+                  "line": 242,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 243,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "cycles": [],
+        "uncertainty": true
+      }
+    },
+    {
+      "id": "incomplete-rule-group",
+      "before": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/partial.yml",
+            "group": "production",
+            "alert": "Partial",
+            "location": {
+              "line": 250,
+              "column": 1
+            },
+            "complete": false,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 251,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "old",
+                "dynamic": false,
+                "location": {
+                  "line": 252,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 253,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "rules": [
+          {
+            "file": "rules/partial.yml",
+            "group": "production",
+            "alert": "Partial",
+            "location": {
+              "line": 260,
+              "column": 1
+            },
+            "complete": true,
+            "labels": [
+              {
+                "name": "team",
+                "value": "ops",
+                "dynamic": false,
+                "location": {
+                  "line": 261,
+                  "column": 3
+                }
+              },
+              {
+                "name": "route",
+                "value": "new",
+                "dynamic": false,
+                "location": {
+                  "line": 262,
+                  "column": 3
+                }
+              },
+              {
+                "name": "severity",
+                "value": "warning",
+                "dynamic": false,
+                "location": {
+                  "line": 263,
+                  "column": 3
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "cycles": [],
+        "uncertainty": true
+      }
+    }
+  ]
+}
