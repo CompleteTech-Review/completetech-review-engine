@@ -23,13 +23,29 @@ export interface SteeredRoundSelection {
   readonly triggers: readonly SelectedQuestionTrigger[];
 }
 
-/** Resolve caller-selected questions against exact answer triggers, without side effects. */
-export function composeSteeredInterviewRound(
+export interface CandidateSteeringTrigger {
+  readonly roundNumber: number;
+  readonly questionNumber: number;
+  readonly answerRef: string;
+  readonly specialistId: string;
+}
+
+export interface SelectedQuestionTrace {
+  readonly candidateId: string;
+  readonly triggers: readonly CandidateSteeringTrigger[];
+}
+
+export interface SteeredRoundSelectionTrace {
+  readonly round: ComposedInterviewRound;
+  readonly traces: readonly SelectedQuestionTrace[];
+}
+
+function resolveSteeredRoundSelection(
   session: PlanningSession,
   rules: readonly SteeringRule[],
   candidates: readonly SteeredQuestionCandidate[],
   selectedCandidateIds: readonly string[],
-): SteeredRoundSelection {
+): SteeredRoundSelectionTrace {
   if (
     !Array.isArray(selectedCandidateIds) ||
     selectedCandidateIds.length < 1 ||
@@ -52,7 +68,7 @@ export function composeSteeredInterviewRound(
   );
   const selected = new Set<string>();
   const questions: RoundQuestion[] = [];
-  const triggers: SelectedQuestionTrigger[] = [];
+  const traces: SelectedQuestionTrace[] = [];
   const engaged = new Set(projection.engagements.map(({ specialistId }) => specialistId));
   for (const id of selectedCandidateIds) {
     if (typeof id !== 'string' || id.trim().length === 0 || selected.has(id))
@@ -65,19 +81,73 @@ export function composeSteeredInterviewRound(
     if (priorNumbers.has(question.number))
       throw new Error('Question number already exists in the session');
     if (!engaged.has(question.specialistId)) throw new Error('Question specialist is not engaged');
-    const trigger = projection.records.find((record) => record.nextQuestionCandidates.includes(id));
-    if (!trigger) throw new Error('Question candidate has no matching answer trigger');
+    const seen = new Set<string>();
+    const triggers: CandidateSteeringTrigger[] = [];
+    for (const record of projection.records) {
+      if (!record.nextQuestionCandidates.includes(id)) continue;
+      const key = JSON.stringify([
+        record.roundNumber,
+        record.questionNumber,
+        record.answerRef,
+        record.specialistId,
+      ]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      triggers.push(
+        Object.freeze({
+          roundNumber: record.roundNumber,
+          questionNumber: record.questionNumber,
+          answerRef: record.answerRef,
+          specialistId: record.specialistId,
+        }),
+      );
+    }
+    if (triggers.length === 0) throw new Error('Question candidate has no matching answer trigger');
     questions.push(question);
-    triggers.push({
-      candidateId: id,
-      roundNumber: trigger.roundNumber,
-      questionNumber: trigger.questionNumber,
-      answerRef: trigger.answerRef,
-    });
+    traces.push(Object.freeze({ candidateId: id, triggers: Object.freeze(triggers) }));
   }
 
   return Object.freeze({
     round: composeInterviewRound([...engaged], questions),
+    traces: Object.freeze(traces),
+  });
+}
+
+/** Resolve caller-selected questions against exact answer triggers, without side effects. */
+export function composeSteeredInterviewRound(
+  session: PlanningSession,
+  rules: readonly SteeringRule[],
+  candidates: readonly SteeredQuestionCandidate[],
+  selectedCandidateIds: readonly string[],
+): SteeredRoundSelection {
+  const { round, traces } = resolveSteeredRoundSelection(
+    session,
+    rules,
+    candidates,
+    selectedCandidateIds,
+  );
+  const triggers: SelectedQuestionTrigger[] = traces.map((trace) => {
+    const first = trace.triggers[0]!;
+    return Object.freeze({
+      candidateId: trace.candidateId,
+      roundNumber: first.roundNumber,
+      questionNumber: first.questionNumber,
+      answerRef: first.answerRef,
+    });
+  });
+
+  return Object.freeze({
+    round,
     triggers: Object.freeze(triggers),
   });
+}
+
+/** Resolve caller-selected questions with complete deduplicated trigger provenance per candidate. */
+export function composeSteeredInterviewRoundTrace(
+  session: PlanningSession,
+  rules: readonly SteeringRule[],
+  candidates: readonly SteeredQuestionCandidate[],
+  selectedCandidateIds: readonly string[],
+): SteeredRoundSelectionTrace {
+  return resolveSteeredRoundSelection(session, rules, candidates, selectedCandidateIds);
 }
