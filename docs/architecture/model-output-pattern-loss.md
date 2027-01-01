@@ -1,0 +1,9 @@
+# ModelGuard output pattern loss comparison
+
+`compareModelOutputPatternLoss` is a bounded, offline comparison of caller-decoded ModelGuard object schemas. It follows the supported object and primitive-property shapes, validation limits, `model_inferred` evidence attribution, and stable property ordering of the [string output bounds comparison](model-string-output-bounds.md). It compares only `pattern` on retained string properties. New patterns and unmatched properties are ignored; missing properties and type changes remain the responsibility of existing comparisons.
+
+A nonempty pattern that disappears, or changes to the empty pattern, produces `pattern-removed`: the prior schema constraint is gone, so the field can now admit arbitrary strings under this pattern check. An unchanged pattern produces no diagnostic. A changed nonempty pattern produces `pattern-changed-strength-unknown`, because comparing pattern text does not establish which pattern permits more strings. An empty pattern itself imposes no restriction, so its disappearance is not a loss. The helper never parses, compiles, or executes supplied regular expressions; even malformed regex syntax is treated as opaque text.
+
+Malformed non-string pattern constraints, unsupported schema keywords or references, invalid shapes, cycles, non-JSON values, and graphs exceeding the shared input limits make the complete comparison inconclusive with no partial diagnostics. Oversized or non-JSON decoded graphs throw `invalid or oversized input`. Every result and diagnostic carries `model_inferred` evidence and validator version `1.0.0`.
+
+This is a schema-delta signal only. It does not observe model responses, validate runtime output, prove a generated value violates a schema, resolve references, or call a provider. Focused offline verification uses `packages/evidence/test/model-output-pattern-loss.test.ts` only.
