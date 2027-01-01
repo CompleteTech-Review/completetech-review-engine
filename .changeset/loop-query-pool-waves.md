@@ -2,4 +2,4 @@
 '@ctr/evidence': patch
 ---
 
-Add an internal offline PerfLens analysis of minimum query execution waves for caller-confirmed simultaneous sites sharing bounded connection pools, exposing contention hidden by per-site estimates with model-inferred evidence.
+Add an internal offline PerfLens analysis of per-shard query execution wave lower bounds for caller-normalized requests routed by simultaneous sites, identifying limiting shards with model-inferred evidence.

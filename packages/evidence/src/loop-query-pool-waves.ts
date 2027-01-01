@@ -30,6 +30,64 @@ export interface LoopQueryPoolWavesInput {
   readonly after: LoopQueryPoolWaveSnapshot;
 }
 
+/** A caller-normalized request count routed to one explicitly assigned shard. */
+export interface LoopQueryPartitionedSite extends Omit<
+  LoopQueryPoolWaveSite,
+  'callCount' | 'pool'
+> {
+  readonly pool: { readonly poolIdentity: string } | null;
+  /** Null means shard routing or its request counts are unknown. */
+  readonly requestsByShard:
+    | readonly {
+        readonly shardIdentity: string;
+        readonly requestCount: number;
+      }[]
+    | null;
+}
+
+export interface LoopQueryPartitionedSnapshot {
+  readonly complete: boolean;
+  readonly shards: readonly {
+    readonly poolIdentity: string;
+    readonly shardIdentity: string;
+    readonly capacity: number;
+  }[];
+  readonly sites: readonly LoopQueryPartitionedSite[];
+  readonly groups: readonly LoopQueryPoolWaveGroup[];
+}
+
+export interface LoopQueryPartitionedWavesInput {
+  readonly before: LoopQueryPartitionedSnapshot;
+  readonly after: LoopQueryPartitionedSnapshot;
+}
+
+export interface LoopQueryPartitionedWaveEstimate {
+  readonly minimumWaves: number;
+  readonly limitingShards: readonly {
+    readonly poolIdentity: string;
+    readonly shardIdentity: string;
+  }[];
+}
+
+export type LoopQueryPartitionedWavesResult =
+  | {
+      readonly validatorVersion: typeof LOOP_QUERY_POOL_WAVES_VERSION;
+      readonly status: 'complete';
+      readonly evidenceLevel: 'model_inferred';
+      readonly groups: readonly {
+        readonly groupIdentity: string;
+        readonly before: LoopQueryPartitionedWaveEstimate;
+        readonly after: LoopQueryPartitionedWaveEstimate;
+        readonly minimumWavesIncreased: boolean;
+      }[];
+    }
+  | {
+      readonly validatorVersion: typeof LOOP_QUERY_POOL_WAVES_VERSION;
+      readonly status: 'inconclusive';
+      readonly evidenceLevel: 'model_inferred';
+      readonly groups: readonly [];
+    };
+
 interface WaveEstimate {
   readonly minimumWaves: number;
   /** Largest lower bound if each site used its pool without competing sites. */
@@ -200,6 +258,178 @@ function estimate(
     minimumWaves = Math.max(minimumWaves, waves);
   }
   return { minimumWaves, largestPerSiteWaves, contentionWaves: minimumWaves - largestPerSiteWaves };
+}
+
+function normalizePartitionedSnapshot(value: LoopQueryPartitionedSnapshot) {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    typeof value.complete !== 'boolean' ||
+    !Array.isArray(value.shards) ||
+    !Array.isArray(value.sites) ||
+    !Array.isArray(value.groups) ||
+    value.shards.length > ENTRY_LIMIT ||
+    value.sites.length > ENTRY_LIMIT ||
+    value.groups.length > ENTRY_LIMIT
+  )
+    throw new Error('invalid partitioned loop query pool wave snapshot');
+  const shards = new Map<string, number>();
+  for (const shard of value.shards) {
+    if (
+      !shard ||
+      typeof shard !== 'object' ||
+      Array.isArray(shard) ||
+      !validText(shard.poolIdentity) ||
+      !validText(shard.shardIdentity) ||
+      !Number.isSafeInteger(shard.capacity) ||
+      shard.capacity < 1
+    )
+      throw new Error('invalid loop query shard');
+    const key = siteKey(shard.poolIdentity, shard.shardIdentity);
+    if (shards.has(key)) throw new Error('duplicate loop query shard assignment');
+    shards.set(key, shard.capacity);
+  }
+  const sites = new Map<string, LoopQueryPartitionedSite>();
+  for (const site of value.sites) {
+    if (
+      !site ||
+      typeof site !== 'object' ||
+      Array.isArray(site) ||
+      !validText(site.functionIdentity) ||
+      !validText(site.siteIdentity) ||
+      (site.pool !== null &&
+        (!site.pool ||
+          typeof site.pool !== 'object' ||
+          Array.isArray(site.pool) ||
+          !validText(site.pool.poolIdentity))) ||
+      (site.requestsByShard !== null && !Array.isArray(site.requestsByShard))
+    )
+      throw new Error('invalid partitioned loop query site');
+    const key = siteKey(site.functionIdentity, site.siteIdentity);
+    if (sites.has(key)) throw new Error('duplicate loop query pool wave site');
+    if (site.requestsByShard !== null) {
+      const assigned = new Set<string>();
+      for (const route of site.requestsByShard) {
+        if (
+          !route ||
+          typeof route !== 'object' ||
+          Array.isArray(route) ||
+          !validText(route.shardIdentity) ||
+          !Number.isSafeInteger(route.requestCount) ||
+          route.requestCount < 0
+        )
+          throw new Error('invalid loop query shard request count');
+        const shardKey = siteKey(site.pool?.poolIdentity ?? '', route.shardIdentity);
+        if (assigned.has(shardKey)) throw new Error('duplicate loop query site shard assignment');
+        assigned.add(shardKey);
+        if (!site.pool || !shards.has(shardKey))
+          throw new Error('unknown loop query shard routing');
+      }
+    }
+    sites.set(key, site);
+  }
+  const groups = normalizeSnapshot({
+    complete: value.complete,
+    sites: value.sites.map((site) => ({
+      functionIdentity: site.functionIdentity,
+      siteIdentity: site.siteIdentity,
+      callCount: 0,
+      pool: site.pool === null ? null : { poolIdentity: site.pool.poolIdentity, capacity: 1 },
+    })),
+    groups: value.groups,
+  }).groups;
+  return { complete: value.complete, shards, sites, groups };
+}
+
+function estimatePartitioned(
+  group: LoopQueryPoolWaveGroup,
+  sites: Map<string, LoopQueryPartitionedSite>,
+  shards: Map<string, number>,
+): LoopQueryPartitionedWaveEstimate | null {
+  const counts = new Map<string, number>();
+  for (const member of group.sites) {
+    const site = sites.get(siteKey(member.functionIdentity, member.siteIdentity))!;
+    if (!site.pool || site.requestsByShard === null) return null;
+    for (const route of site.requestsByShard) {
+      const key = siteKey(site.pool.poolIdentity, route.shardIdentity);
+      const previous = counts.get(key) ?? 0;
+      if (route.requestCount > Number.MAX_SAFE_INTEGER - previous) return null;
+      counts.set(key, previous + route.requestCount);
+    }
+  }
+  let minimumWaves = 0;
+  const limitingShards: { poolIdentity: string; shardIdentity: string }[] = [];
+  for (const [key, count] of counts) {
+    const capacity = shards.get(key)!;
+    const waves = Math.floor(count / capacity) + (count % capacity === 0 ? 0 : 1);
+    if (waves > minimumWaves) {
+      minimumWaves = waves;
+      limitingShards.length = 0;
+    }
+    if (waves === minimumWaves) {
+      const separator = key.indexOf(':');
+      const length = Number(key.slice(0, separator));
+      limitingShards.push({
+        poolIdentity: key.slice(separator + 1, separator + 1 + length),
+        shardIdentity: key.slice(separator + 1 + length),
+      });
+    }
+  }
+  if (minimumWaves === 0) limitingShards.length = 0;
+  limitingShards.sort((a, b) =>
+    siteKey(a.poolIdentity, a.shardIdentity).localeCompare(
+      siteKey(b.poolIdentity, b.shardIdentity),
+    ),
+  );
+  return { minimumWaves, limitingShards };
+}
+
+/** Compares per-shard analytical wave lower bounds for caller-normalized dispatch groups. */
+export function assessLoopQueryPartitionedPoolWaves(
+  input: LoopQueryPartitionedWavesInput,
+): LoopQueryPartitionedWavesResult {
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw new Error('invalid partitioned loop query pool waves input');
+  const before = normalizePartitionedSnapshot(input.before);
+  const after = normalizePartitionedSnapshot(input.after);
+  if (!before.complete || !after.complete || before.groups.size !== after.groups.size)
+    return inconclusivePartitioned();
+  const results: Extract<
+    LoopQueryPartitionedWavesResult,
+    { status: 'complete' }
+  >['groups'][number][] = [];
+  for (const [groupIdentity, beforeGroup] of [...before.groups].sort(([a], [b]) =>
+    a.localeCompare(b),
+  )) {
+    const afterGroup = after.groups.get(groupIdentity);
+    if (!afterGroup || JSON.stringify(beforeGroup.sites) !== JSON.stringify(afterGroup.sites))
+      return inconclusivePartitioned();
+    const prior = estimatePartitioned(beforeGroup, before.sites, before.shards);
+    const current = estimatePartitioned(afterGroup, after.sites, after.shards);
+    if (!prior || !current) return inconclusivePartitioned();
+    results.push({
+      groupIdentity,
+      before: prior,
+      after: current,
+      minimumWavesIncreased: current.minimumWaves > prior.minimumWaves,
+    });
+  }
+  return {
+    validatorVersion: LOOP_QUERY_POOL_WAVES_VERSION,
+    status: 'complete',
+    evidenceLevel: 'model_inferred',
+    groups: results,
+  };
+}
+
+function inconclusivePartitioned(): LoopQueryPartitionedWavesResult {
+  return {
+    validatorVersion: LOOP_QUERY_POOL_WAVES_VERSION,
+    status: 'inconclusive',
+    evidenceLevel: 'model_inferred',
+    groups: [],
+  };
 }
 
 /** Caller supplies normalized call counts, pool membership, and simultaneous dispatch groups. */
