@@ -29,6 +29,17 @@ keys have overhead outside the output-byte budget, and counters grow with distin
 trusted tool IDs; callers must bound the tool catalog and cache lifetime. Counts
 are process-local and reset with the instance.
 
+Trusted offboarding code can call `removeTenant(tenantId)` on
+`MemoryToolResultStore`. It synchronously removes every retained key for that tenant,
+returns only aggregate entry and byte counts, and permanently refuses subsequent
+lookups and writes for that tenant in that store instance. Removal does not count as
+capacity eviction and leaves other tenants' LRU order intact. This protection is
+process-local: each worker/cache instance must receive the removal, and a restart
+creates a fresh store without its removed-tenant marker. The caller must prevent the
+tenant from reaching a new cache instance or restore offboarding state before serving
+requests. This operation does not delete external caches or protected database
+history.
+
 Operations on the in-memory store are synchronous within one JavaScript isolate.
 Concurrent misses may run the tool more than once; each successful completion may
 replace the entry. No in-flight work, executor allocations, caller copies or total

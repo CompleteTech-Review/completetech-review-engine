@@ -11,9 +11,14 @@ export interface ToolResultMetrics {
   readonly misses: number;
   readonly evictions: number;
 }
+export interface TenantToolResultRemoval {
+  readonly entriesRemoved: number;
+  readonly bytesRemoved: number;
+}
 export interface ToolResultStore {
   get(key: ToolResultKey): Uint8Array | undefined;
   put(key: ToolResultKey, output: Uint8Array): boolean;
+  removeTenant(tenantId: string): TenantToolResultRemoval;
 }
 export type ToolExecutionResult =
   { readonly status: 'succeeded'; readonly output: Uint8Array } | { readonly status: 'failed' };
@@ -42,8 +47,12 @@ function encode(key: ToolResultKey): string {
 
 /** Synchronous operations are atomic within one JavaScript isolate. */
 export class MemoryToolResultStore implements ToolResultStore {
-  private readonly entries = new Map<string, { output: Uint8Array; toolId: string }>();
+  private readonly entries = new Map<
+    string,
+    { output: Uint8Array; toolId: string; tenantId: string }
+  >();
   private readonly counts = new Map<string, { hits: number; misses: number; evictions: number }>();
+  private readonly removedTenants = new Set<string>();
   private used = 0;
   constructor(private readonly budget: number) {
     if (!Number.isSafeInteger(budget) || budget < 0) throw new RangeError('Invalid byte budget');
@@ -68,6 +77,10 @@ export class MemoryToolResultStore implements ToolResultStore {
   get(input: ToolResultKey): Uint8Array | undefined {
     const key = snapshotKey(input);
     const id = encode(key);
+    if (this.removedTenants.has(key.tenantId)) {
+      this.counter(key.toolId).misses++;
+      return undefined;
+    }
     const entry = this.entries.get(id);
     if (!entry) {
       this.counter(key.toolId).misses++;
@@ -80,6 +93,7 @@ export class MemoryToolResultStore implements ToolResultStore {
   }
   put(input: ToolResultKey, output: Uint8Array): boolean {
     const key = snapshotKey(input);
+    if (this.removedTenants.has(key.tenantId)) return false;
     if (
       !(output instanceof Uint8Array) ||
       output.byteLength === 0 ||
@@ -103,9 +117,25 @@ export class MemoryToolResultStore implements ToolResultStore {
       this.used -= entry.output.byteLength;
       this.counter(entry.toolId).evictions++;
     }
-    this.entries.set(id, { output: copy, toolId: key.toolId });
+    this.entries.set(id, { output: copy, toolId: key.toolId, tenantId: key.tenantId });
     this.used += copy.byteLength;
     return true;
+  }
+  /** Permanently disables this tenant in this store instance and erases its retained bytes. */
+  removeTenant(tenantId: string): TenantToolResultRemoval {
+    if (typeof tenantId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u.test(tenantId))
+      throw new TypeError('Invalid tenant ID');
+    this.removedTenants.add(tenantId);
+    let entriesRemoved = 0;
+    let bytesRemoved = 0;
+    for (const [id, entry] of this.entries) {
+      if (entry.tenantId !== tenantId) continue;
+      this.entries.delete(id);
+      entriesRemoved++;
+      bytesRemoved += entry.output.byteLength;
+    }
+    this.used -= bytesRemoved;
+    return { entriesRemoved, bytesRemoved };
   }
 }
 

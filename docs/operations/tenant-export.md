@@ -1,0 +1,9 @@
+# Tenant export archive assembly
+
+`assembleTenantExport` builds a private archive from a trusted inventory supplied by its caller. The caller is responsible for establishing tenant authority and inventory completeness before calling it. It must enumerate the full review, finding, snapshot, and object scope, follow every database page until the source reports no next page, and set each `completeSources` flag only after that proof. This function does not discover rows, authorize an export, inspect live storage, or delete data.
+
+The caller supplies local readers for explicitly scoped projections and object bytes. Projection readers must return the requested tenant, source, and identity. Keep database reads to the reviewed projection fields; credential fields such as tokens, passwords, keys, and authorization material are rejected recursively. The assembler rejects incomplete source flags, duplicate identities, cross tenant references, absent projections, and object SHA-256 mismatches.
+
+The sink receives sorted NDJSON files and object byte streams. Object sink paths use a SHA-256 of the identity so inventory values cannot become archive paths. The versioned `manifest.json` is written last, after all records and object streams have been verified. Its per source counts and SHA-256 values cover the exact NDJSON bytes; its object entries list each object's digest, and the aggregate object digest binds sorted object identities to their bytes.
+
+If a reader or sink fails, or any digest check fails, treat the archive as partial and discard the entire sink output. A missing manifest means the export did not complete. The sink must be private, isolated to this export, and capable of discarding all partial entries. Read back a completed archive and verify its manifest and every listed digest before making it available to a tenant. These steps do not establish legal retention, encryption, export authorization, or deletion behavior.
