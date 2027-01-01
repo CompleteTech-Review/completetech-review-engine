@@ -1,0 +1,570 @@
+{
+  "version": 1,
+  "description": "Versioned synthetic Prometheus alert identity collision corpus for offline replay via comparePrometheusAlertCollisions.",
+  "cases": [
+    {
+      "id": "identical-names-different-groups",
+      "category": "determinate",
+      "expectedOutcome": "positive",
+      "description": "Two alert declarations with the same source, name, and static labels in different groups collide in head.",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "api-alerts",
+            "kind": "alert",
+            "name": "HighErrorRate",
+            "file": "rules/api.yml",
+            "line": 12,
+            "labels": { "severity": "critical", "service": "orders" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "worker-alerts",
+            "kind": "alert",
+            "name": "HighErrorRate",
+            "file": "rules/worker.yml",
+            "line": 28,
+            "labels": { "severity": "critical", "service": "orders" }
+          },
+          {
+            "source": "production",
+            "group": "api-alerts",
+            "kind": "alert",
+            "name": "HighErrorRate",
+            "file": "rules/api.yml",
+            "line": 12,
+            "labels": { "severity": "critical", "service": "orders" }
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "compared",
+        "newCollisions": [
+          {
+            "source": "production",
+            "alert": "HighErrorRate",
+            "labels": { "service": "orders", "severity": "critical" },
+            "declarationCount": 2,
+            "locations": [
+              { "group": "api-alerts", "file": "rules/api.yml", "line": 12 },
+              { "group": "worker-alerts", "file": "rules/worker.yml", "line": 28 }
+            ],
+            "locationsTruncated": false
+          }
+        ],
+        "totalNewCollisionGroups": 1,
+        "truncated": false
+      }
+    },
+    {
+      "id": "reordered-labels-permutation",
+      "category": "determinate",
+      "expectedOutcome": "positive",
+      "description": "Equivalent static label sets with keys in different orders collapse to one collision group without double counting.",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "checkout-a",
+            "kind": "alert",
+            "name": "HighLatency",
+            "file": "rules/checkout-a.yml",
+            "line": 10,
+            "labels": { "team": "core", "severity": "warning", "tier": "primary" }
+          },
+          {
+            "source": "production",
+            "group": "checkout-b",
+            "kind": "alert",
+            "name": "HighLatency",
+            "file": "rules/checkout-b.yml",
+            "line": 24,
+            "labels": { "severity": "warning", "tier": "canary", "team": "core" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "checkout-a",
+            "kind": "alert",
+            "name": "HighLatency",
+            "file": "rules/checkout-a.yml",
+            "line": 10,
+            "labels": { "team": "core", "severity": "warning" }
+          },
+          {
+            "source": "production",
+            "group": "checkout-b",
+            "kind": "alert",
+            "name": "HighLatency",
+            "file": "rules/checkout-b.yml",
+            "line": 24,
+            "labels": { "severity": "warning", "team": "core" }
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "compared",
+        "newCollisions": [
+          {
+            "source": "production",
+            "alert": "HighLatency",
+            "labels": { "severity": "warning", "team": "core" },
+            "declarationCount": 2,
+            "locations": [
+              { "group": "checkout-a", "file": "rules/checkout-a.yml", "line": 10 },
+              { "group": "checkout-b", "file": "rules/checkout-b.yml", "line": 24 }
+            ],
+            "locationsTruncated": false
+          }
+        ],
+        "totalNewCollisionGroups": 1,
+        "truncated": false
+      }
+    },
+    {
+      "id": "unchanged-collision",
+      "category": "determinate",
+      "expectedOutcome": "negative",
+      "description": "A collision already present identically in both base and head is not reported as newly colliding.",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "legacy-a",
+            "kind": "alert",
+            "name": "DiskSpaceLow",
+            "file": "rules/legacy-a.yml",
+            "line": 8,
+            "labels": { "severity": "warning" }
+          },
+          {
+            "source": "production",
+            "group": "legacy-b",
+            "kind": "alert",
+            "name": "DiskSpaceLow",
+            "file": "rules/legacy-b.yml",
+            "line": 16,
+            "labels": { "severity": "warning" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "legacy-a",
+            "kind": "alert",
+            "name": "DiskSpaceLow",
+            "file": "rules/legacy-a.yml",
+            "line": 8,
+            "labels": { "severity": "warning" }
+          },
+          {
+            "source": "production",
+            "group": "legacy-b",
+            "kind": "alert",
+            "name": "DiskSpaceLow",
+            "file": "rules/legacy-b.yml",
+            "line": 16,
+            "labels": { "severity": "warning" }
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "compared",
+        "newCollisions": [],
+        "totalNewCollisionGroups": 0,
+        "truncated": false
+      }
+    },
+    {
+      "id": "additional-colliding-source",
+      "category": "determinate",
+      "expectedOutcome": "positive",
+      "description": "A third declaration drops its distinguishing label and joins an existing two-way collision, reporting all three locations.",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "api-v1",
+            "kind": "alert",
+            "name": "QueueBacklog",
+            "file": "rules/api-v1.yml",
+            "line": 5,
+            "labels": { "severity": "critical" }
+          },
+          {
+            "source": "production",
+            "group": "api-v2",
+            "kind": "alert",
+            "name": "QueueBacklog",
+            "file": "rules/api-v2.yml",
+            "line": 14,
+            "labels": { "severity": "critical" }
+          },
+          {
+            "source": "production",
+            "group": "api-v3",
+            "kind": "alert",
+            "name": "QueueBacklog",
+            "file": "rules/api-v3.yml",
+            "line": 30,
+            "labels": { "severity": "critical", "team": "ops" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "api-v3",
+            "kind": "alert",
+            "name": "QueueBacklog",
+            "file": "rules/api-v3.yml",
+            "line": 30,
+            "labels": { "severity": "critical" }
+          },
+          {
+            "source": "production",
+            "group": "api-v1",
+            "kind": "alert",
+            "name": "QueueBacklog",
+            "file": "rules/api-v1.yml",
+            "line": 5,
+            "labels": { "severity": "critical" }
+          },
+          {
+            "source": "production",
+            "group": "api-v2",
+            "kind": "alert",
+            "name": "QueueBacklog",
+            "file": "rules/api-v2.yml",
+            "line": 14,
+            "labels": { "severity": "critical" }
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "compared",
+        "newCollisions": [
+          {
+            "source": "production",
+            "alert": "QueueBacklog",
+            "labels": { "severity": "critical" },
+            "declarationCount": 3,
+            "locations": [
+              { "group": "api-v1", "file": "rules/api-v1.yml", "line": 5 },
+              { "group": "api-v2", "file": "rules/api-v2.yml", "line": 14 },
+              { "group": "api-v3", "file": "rules/api-v3.yml", "line": 30 }
+            ],
+            "locationsTruncated": false
+          }
+        ],
+        "totalNewCollisionGroups": 1,
+        "truncated": false
+      }
+    },
+    {
+      "id": "disambiguating-labels",
+      "category": "determinate",
+      "expectedOutcome": "negative",
+      "description": "Alerts sharing a name and source remain distinct when their static label sets differ.",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "payments-core",
+            "kind": "alert",
+            "name": "P99Latency",
+            "file": "rules/payments-core.yml",
+            "line": 9,
+            "labels": { "severity": "warning", "team": "core" }
+          },
+          {
+            "source": "production",
+            "group": "payments-edge",
+            "kind": "alert",
+            "name": "P99Latency",
+            "file": "rules/payments-edge.yml",
+            "line": 18,
+            "labels": { "severity": "warning", "team": "edge" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "payments-core",
+            "kind": "alert",
+            "name": "P99Latency",
+            "file": "rules/payments-core.yml",
+            "line": 9,
+            "labels": { "severity": "warning", "team": "core" }
+          },
+          {
+            "source": "production",
+            "group": "payments-edge",
+            "kind": "alert",
+            "name": "P99Latency",
+            "file": "rules/payments-edge.yml",
+            "line": 18,
+            "labels": { "severity": "warning", "team": "edge" }
+          },
+          {
+            "source": "production",
+            "group": "payments-billing",
+            "kind": "alert",
+            "name": "P99Latency",
+            "file": "rules/payments-billing.yml",
+            "line": 22,
+            "labels": { "severity": "warning", "team": "billing" }
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "compared",
+        "newCollisions": [],
+        "totalNewCollisionGroups": 0,
+        "truncated": false
+      }
+    },
+    {
+      "id": "recording-rule-same-name",
+      "category": "determinate",
+      "expectedOutcome": "negative",
+      "description": "A recording rule sharing name, source, and static labels with an alert rule is excluded from alert collisions.",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "recording-group",
+            "kind": "recording",
+            "name": "HighCpuUsage",
+            "file": "rules/recording.yml",
+            "line": 4,
+            "labels": { "severity": "warning", "team": "infra" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "recording-group",
+            "kind": "recording",
+            "name": "HighCpuUsage",
+            "file": "rules/recording.yml",
+            "line": 4,
+            "labels": { "severity": "warning", "team": "infra" }
+          },
+          {
+            "source": "production",
+            "group": "alert-group",
+            "kind": "alert",
+            "name": "HighCpuUsage",
+            "file": "rules/alerts.yml",
+            "line": 15,
+            "labels": { "severity": "warning", "team": "infra" }
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "compared",
+        "newCollisions": [],
+        "totalNewCollisionGroups": 0,
+        "truncated": false
+      }
+    },
+    {
+      "id": "dynamic-labels-uncertain",
+      "category": "unknown",
+      "expectedOutcome": "uncertain",
+      "description": "Go template delimiters in a static label value yield uncertain dynamic_labels with no collision groups.",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "InstanceDown",
+            "file": "rules/api.yml",
+            "line": 10,
+            "labels": { "severity": "critical" }
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "InstanceDown",
+            "file": "rules/api.yml",
+            "line": 10,
+            "labels": { "severity": "critical", "instance": "{{ $labels.instance }}" }
+          },
+          {
+            "source": "production",
+            "group": "edge",
+            "kind": "alert",
+            "name": "InstanceDown",
+            "file": "rules/edge.yml",
+            "line": 20,
+            "labels": { "severity": "critical" }
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "uncertain",
+        "reason": "dynamic_labels",
+        "unavailable": [],
+        "dynamicDeclarations": [
+          {
+            "side": "head",
+            "source": "production",
+            "group": "api",
+            "alert": "InstanceDown",
+            "file": "rules/api.yml",
+            "line": 10
+          }
+        ],
+        "dynamicTruncated": false,
+        "newCollisions": [],
+        "totalNewCollisionGroups": 0,
+        "truncated": false
+      }
+    },
+    {
+      "id": "incomplete-inventory-uncertain",
+      "category": "unknown",
+      "expectedOutcome": "uncertain",
+      "description": "An incomplete base inventory yields uncertain incomplete_inventory with base marked unavailable.",
+      "base": {
+        "status": "incomplete"
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "HighErrorRate",
+            "file": "rules/api.yml",
+            "line": 12,
+            "labels": { "severity": "critical" }
+          }
+        ]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "uncertain",
+        "reason": "incomplete_inventory",
+        "unavailable": ["base"],
+        "dynamicDeclarations": [],
+        "dynamicTruncated": false,
+        "newCollisions": [],
+        "totalNewCollisionGroups": 0,
+        "truncated": false
+      }
+    },
+    {
+      "id": "omitted-inventory-uncertain",
+      "category": "unknown",
+      "expectedOutcome": "uncertain",
+      "description": "An omitted head inventory yields uncertain incomplete_inventory with head marked unavailable.",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "source": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "HighErrorRate",
+            "file": "rules/api.yml",
+            "line": 12,
+            "labels": { "severity": "critical" }
+          }
+        ]
+      },
+      "head": {
+        "status": "omitted"
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "uncertain",
+        "reason": "incomplete_inventory",
+        "unavailable": ["head"],
+        "dynamicDeclarations": [],
+        "dynamicTruncated": false,
+        "newCollisions": [],
+        "totalNewCollisionGroups": 0,
+        "truncated": false
+      }
+    },
+    {
+      "id": "parse-failed-inventory-uncertain",
+      "category": "unknown",
+      "expectedOutcome": "uncertain",
+      "description": "When both inventories fail to parse, both sides are reported as unavailable under incomplete_inventory.",
+      "base": {
+        "status": "parse_failed"
+      },
+      "head": {
+        "status": "parse_failed"
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceCeiling": "static_tool",
+        "status": "uncertain",
+        "reason": "incomplete_inventory",
+        "unavailable": ["base", "head"],
+        "dynamicDeclarations": [],
+        "dynamicTruncated": false,
+        "newCollisions": [],
+        "totalNewCollisionGroups": 0,
+        "truncated": false
+      }
+    }
+  ]
+}

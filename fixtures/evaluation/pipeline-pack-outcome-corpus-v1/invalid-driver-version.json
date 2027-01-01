@@ -1,0 +1,36 @@
+{
+  "id": "invalid-driver-version",
+  "changedFiles": [
+    {
+      "path": "Dockerfile",
+      "lines": [
+        {
+          "start": 4,
+          "end": 4
+        }
+      ]
+    }
+  ],
+  "reports": {
+    "actionlint": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"9.9.9\"}},\"results\":[]}]}",
+    "zizmor": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"zizmor\",\"version\":\"1.12.1\"}},\"results\":[]}]}",
+    "hadolint": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"hadolint\",\"version\":\"2.12.0\"}},\"results\":[{\"ruleId\":\"DL3007\",\"level\":\"warning\",\"message\":{\"text\":\"Synthetic corpus finding\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\"Dockerfile\"},\"region\":{\"startLine\":4}}}]}]}]}"
+  },
+  "rejectedTools": [],
+  "expectedStatuses": {
+    "actionlint": "failed",
+    "zizmor": "succeeded",
+    "hadolint": "succeeded"
+  },
+  "expected": [
+    {
+      "tool": "hadolint",
+      "version": "2.12.0",
+      "artifactId": "66666666-6666-6666-6666-666666666666",
+      "rule": "DL3007",
+      "path": "Dockerfile",
+      "line": 4,
+      "severity": "medium"
+    }
+  ]
+}

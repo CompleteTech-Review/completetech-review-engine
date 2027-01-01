@@ -1,0 +1,35 @@
+{
+  "id": "missing-sibling",
+  "changedFiles": [
+    {
+      "path": ".github/workflows/build.yml",
+      "lines": [
+        {
+          "start": 8,
+          "end": 8
+        }
+      ]
+    }
+  ],
+  "reports": {
+    "actionlint": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.7\"}},\"results\":[{\"ruleId\":\"job-needs\",\"level\":\"error\",\"message\":{\"text\":\"Synthetic corpus finding\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/build.yml\"},\"region\":{\"startLine\":8}}}]}]}]}",
+    "hadolint": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"hadolint\",\"version\":\"2.12.0\"}},\"results\":[]}]}"
+  },
+  "rejectedTools": [],
+  "expectedStatuses": {
+    "actionlint": "succeeded",
+    "zizmor": "failed",
+    "hadolint": "succeeded"
+  },
+  "expected": [
+    {
+      "tool": "actionlint",
+      "version": "1.7.7",
+      "artifactId": "33333333-3333-3333-3333-333333333333",
+      "rule": "job-needs",
+      "path": ".github/workflows/build.yml",
+      "line": 8,
+      "severity": "high"
+    }
+  ]
+}

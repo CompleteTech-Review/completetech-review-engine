@@ -1,0 +1,36 @@
+{
+  "id": "clean-and-defective",
+  "changedFiles": [
+    {
+      "path": ".github/workflows/release.yml",
+      "lines": [
+        {
+          "start": 12,
+          "end": 12
+        }
+      ]
+    }
+  ],
+  "reports": {
+    "actionlint": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"actionlint\",\"version\":\"1.7.7\"}},\"results\":[]}]}",
+    "zizmor": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"zizmor\",\"version\":\"1.12.1\"}},\"results\":[{\"ruleId\":\"artipacked\",\"level\":\"warning\",\"message\":{\"text\":\"Synthetic corpus finding\"},\"locations\":[{\"physicalLocation\":{\"artifactLocation\":{\"uri\":\".github/workflows/release.yml\"},\"region\":{\"startLine\":12}}}]}]}]}",
+    "hadolint": "{\"version\":\"2.1.0\",\"runs\":[{\"tool\":{\"driver\":{\"name\":\"hadolint\",\"version\":\"2.12.0\"}},\"results\":[]}]}"
+  },
+  "rejectedTools": [],
+  "expectedStatuses": {
+    "actionlint": "succeeded",
+    "zizmor": "succeeded",
+    "hadolint": "succeeded"
+  },
+  "expected": [
+    {
+      "tool": "zizmor",
+      "version": "1.12.1",
+      "artifactId": "55555555-5555-5555-5555-555555555555",
+      "rule": "artipacked",
+      "path": ".github/workflows/release.yml",
+      "line": 12,
+      "severity": "medium"
+    }
+  ]
+}
