@@ -1,0 +1,896 @@
+{
+  "version": 1,
+  "corpusId": "wrapped-terminal-causes-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "description": "Synthetic normalized ResilienceGuard inputs and hand-labeled wrapper propagation witnesses.",
+  "cases": [
+    {
+      "id": "three-wrappers",
+      "category": "seeded",
+      "description": "Three wrappers turn a declined card into an error retried by two checkout policies.",
+      "input": {
+        "policies": [
+          {
+            "operation": "charge",
+            "layer": "checkout",
+            "id": "sync-retry",
+            "retryOn": ["Unavailable"],
+            "source": { "repository": "shop", "revision": "w1", "path": "sync.ts", "line": 12 }
+          },
+          {
+            "operation": "charge",
+            "layer": "checkout",
+            "id": "queue-retry",
+            "retryOn": ["Unavailable"],
+            "source": { "repository": "shop", "revision": "w1", "path": "queue.ts", "line": 22 }
+          }
+        ],
+        "classifications": [
+          {
+            "operation": "charge",
+            "layer": "issuer",
+            "error": "Declined",
+            "kind": "terminal",
+            "source": { "repository": "shop", "revision": "w1", "path": "issuer.ts", "line": 15 }
+          },
+          {
+            "operation": "charge",
+            "layer": "gateway",
+            "error": "ProviderError",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w1", "path": "gateway.ts", "line": 8 }
+          },
+          {
+            "operation": "charge",
+            "layer": "billing",
+            "error": "PaymentFailed",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w1", "path": "billing.ts", "line": 9 }
+          },
+          {
+            "operation": "charge",
+            "layer": "checkout",
+            "error": "Unavailable",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w1", "path": "checkout.ts", "line": 11 }
+          }
+        ],
+        "translations": [
+          {
+            "operation": "charge",
+            "fromLayer": "issuer",
+            "fromError": "Declined",
+            "toLayer": "gateway",
+            "toError": "ProviderError",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w1", "path": "gateway.ts", "line": 31 }
+          },
+          {
+            "operation": "charge",
+            "fromLayer": "gateway",
+            "fromError": "ProviderError",
+            "toLayer": "billing",
+            "toError": "PaymentFailed",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w1", "path": "billing.ts", "line": 42 }
+          },
+          {
+            "operation": "charge",
+            "fromLayer": "billing",
+            "fromError": "PaymentFailed",
+            "toLayer": "checkout",
+            "toError": "Unavailable",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w1", "path": "checkout.ts", "line": 53 }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "terminal-retried-after-wrapping",
+          "operation": "charge",
+          "layerChain": ["issuer", "gateway", "billing", "checkout"],
+          "errorChain": ["Declined", "ProviderError", "PaymentFailed", "Unavailable"],
+          "policyIds": ["queue-retry", "sync-retry"],
+          "sources": [
+            { "repository": "shop", "revision": "w1", "path": "issuer.ts", "line": 15 },
+            { "repository": "shop", "revision": "w1", "path": "gateway.ts", "line": 31 },
+            { "repository": "shop", "revision": "w1", "path": "gateway.ts", "line": 8 },
+            { "repository": "shop", "revision": "w1", "path": "billing.ts", "line": 42 },
+            { "repository": "shop", "revision": "w1", "path": "billing.ts", "line": 9 },
+            { "repository": "shop", "revision": "w1", "path": "checkout.ts", "line": 53 },
+            { "repository": "shop", "revision": "w1", "path": "checkout.ts", "line": 11 },
+            { "repository": "shop", "revision": "w1", "path": "queue.ts", "line": 22 },
+            { "repository": "shop", "revision": "w1", "path": "sync.ts", "line": 12 }
+          ],
+          "evidenceLevel": "static_tool",
+          "checkerVersion": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "converging-causes",
+      "category": "seeded",
+      "description": "A bank rejection, a wallet rejection and a bank timeout share the same downstream wrapper. Only the two rejections are terminal.",
+      "input": {
+        "policies": [
+          {
+            "operation": "debit",
+            "layer": "checkout",
+            "id": "debit-retry",
+            "retryOn": ["Unavailable"],
+            "source": { "repository": "shop", "revision": "w2", "path": "checkout.ts", "line": 57 }
+          }
+        ],
+        "classifications": [
+          {
+            "operation": "debit",
+            "layer": "wallet",
+            "error": "Rejected",
+            "kind": "terminal",
+            "source": { "repository": "shop", "revision": "w2", "path": "wallet.ts", "line": 12 }
+          },
+          {
+            "operation": "debit",
+            "layer": "bank",
+            "error": "Timeout",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w2", "path": "bank.ts", "line": 12 }
+          },
+          {
+            "operation": "debit",
+            "layer": "bank",
+            "error": "Rejected",
+            "kind": "terminal",
+            "source": { "repository": "shop", "revision": "w2", "path": "bank.ts", "line": 11 }
+          },
+          {
+            "operation": "debit",
+            "layer": "acquirer",
+            "error": "DebitFailed",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w2", "path": "acquirer.ts", "line": 8 }
+          },
+          {
+            "operation": "debit",
+            "layer": "checkout",
+            "error": "Unavailable",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w2", "path": "checkout.ts", "line": 10 }
+          }
+        ],
+        "translations": [
+          {
+            "operation": "debit",
+            "fromLayer": "wallet",
+            "fromError": "Rejected",
+            "toLayer": "acquirer",
+            "toError": "DebitFailed",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w2", "path": "acquirer.ts", "line": 35 }
+          },
+          {
+            "operation": "debit",
+            "fromLayer": "bank",
+            "fromError": "Timeout",
+            "toLayer": "acquirer",
+            "toError": "DebitFailed",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w2", "path": "acquirer.ts", "line": 28 }
+          },
+          {
+            "operation": "debit",
+            "fromLayer": "bank",
+            "fromError": "Rejected",
+            "toLayer": "acquirer",
+            "toError": "DebitFailed",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w2", "path": "acquirer.ts", "line": 26 }
+          },
+          {
+            "operation": "debit",
+            "fromLayer": "acquirer",
+            "fromError": "DebitFailed",
+            "toLayer": "checkout",
+            "toError": "Unavailable",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w2", "path": "checkout.ts", "line": 41 }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "terminal-retried-after-wrapping",
+          "operation": "debit",
+          "layerChain": ["bank", "acquirer", "checkout"],
+          "errorChain": ["Rejected", "DebitFailed", "Unavailable"],
+          "policyIds": ["debit-retry"],
+          "sources": [
+            { "repository": "shop", "revision": "w2", "path": "bank.ts", "line": 11 },
+            { "repository": "shop", "revision": "w2", "path": "acquirer.ts", "line": 26 },
+            { "repository": "shop", "revision": "w2", "path": "acquirer.ts", "line": 8 },
+            { "repository": "shop", "revision": "w2", "path": "checkout.ts", "line": 41 },
+            { "repository": "shop", "revision": "w2", "path": "checkout.ts", "line": 10 },
+            { "repository": "shop", "revision": "w2", "path": "checkout.ts", "line": 57 }
+          ],
+          "evidenceLevel": "static_tool",
+          "checkerVersion": "1.0.0"
+        },
+        {
+          "code": "terminal-retried-after-wrapping",
+          "operation": "debit",
+          "layerChain": ["wallet", "acquirer", "checkout"],
+          "errorChain": ["Rejected", "DebitFailed", "Unavailable"],
+          "policyIds": ["debit-retry"],
+          "sources": [
+            { "repository": "shop", "revision": "w2", "path": "wallet.ts", "line": 12 },
+            { "repository": "shop", "revision": "w2", "path": "acquirer.ts", "line": 35 },
+            { "repository": "shop", "revision": "w2", "path": "acquirer.ts", "line": 8 },
+            { "repository": "shop", "revision": "w2", "path": "checkout.ts", "line": 41 },
+            { "repository": "shop", "revision": "w2", "path": "checkout.ts", "line": 10 },
+            { "repository": "shop", "revision": "w2", "path": "checkout.ts", "line": 57 }
+          ],
+          "evidenceLevel": "static_tool",
+          "checkerVersion": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "shared-error-names",
+      "category": "seeded",
+      "description": "Reserve and release use identical layers and error names. Only reserve retries Unavailable.",
+      "input": {
+        "policies": [
+          {
+            "operation": "reserve",
+            "layer": "web",
+            "id": "reserve-retry",
+            "retryOn": ["Unavailable"],
+            "source": { "repository": "shop", "revision": "w3", "path": "reserve.ts", "line": 63 }
+          },
+          {
+            "operation": "release",
+            "layer": "web",
+            "id": "release-retry",
+            "retryOn": ["Timeout"],
+            "source": { "repository": "shop", "revision": "w3", "path": "release.ts", "line": 63 }
+          }
+        ],
+        "classifications": [
+          {
+            "operation": "reserve",
+            "layer": "stock",
+            "error": "MissingSku",
+            "kind": "terminal",
+            "source": { "repository": "shop", "revision": "w3", "path": "reserve.ts", "line": 7 }
+          },
+          {
+            "operation": "release",
+            "layer": "stock",
+            "error": "MissingSku",
+            "kind": "terminal",
+            "source": { "repository": "shop", "revision": "w3", "path": "release.ts", "line": 7 }
+          },
+          {
+            "operation": "release",
+            "layer": "cart",
+            "error": "StockError",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w3", "path": "release.ts", "line": 16 }
+          },
+          {
+            "operation": "reserve",
+            "layer": "cart",
+            "error": "StockError",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w3", "path": "reserve.ts", "line": 16 }
+          },
+          {
+            "operation": "reserve",
+            "layer": "web",
+            "error": "Unavailable",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w3", "path": "reserve.ts", "line": 35 }
+          },
+          {
+            "operation": "release",
+            "layer": "web",
+            "error": "Unavailable",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w3", "path": "release.ts", "line": 35 }
+          }
+        ],
+        "translations": [
+          {
+            "operation": "reserve",
+            "fromLayer": "stock",
+            "fromError": "MissingSku",
+            "toLayer": "cart",
+            "toError": "StockError",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w3", "path": "reserve.ts", "line": 22 }
+          },
+          {
+            "operation": "release",
+            "fromLayer": "stock",
+            "fromError": "MissingSku",
+            "toLayer": "cart",
+            "toError": "StockError",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w3", "path": "release.ts", "line": 22 }
+          },
+          {
+            "operation": "release",
+            "fromLayer": "cart",
+            "fromError": "StockError",
+            "toLayer": "web",
+            "toError": "Unavailable",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w3", "path": "release.ts", "line": 42 }
+          },
+          {
+            "operation": "reserve",
+            "fromLayer": "cart",
+            "fromError": "StockError",
+            "toLayer": "web",
+            "toError": "Unavailable",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w3", "path": "reserve.ts", "line": 42 }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "terminal-retried-after-wrapping",
+          "operation": "reserve",
+          "layerChain": ["stock", "cart", "web"],
+          "errorChain": ["MissingSku", "StockError", "Unavailable"],
+          "policyIds": ["reserve-retry"],
+          "sources": [
+            { "repository": "shop", "revision": "w3", "path": "reserve.ts", "line": 7 },
+            { "repository": "shop", "revision": "w3", "path": "reserve.ts", "line": 22 },
+            { "repository": "shop", "revision": "w3", "path": "reserve.ts", "line": 16 },
+            { "repository": "shop", "revision": "w3", "path": "reserve.ts", "line": 42 },
+            { "repository": "shop", "revision": "w3", "path": "reserve.ts", "line": 35 },
+            { "repository": "shop", "revision": "w3", "path": "reserve.ts", "line": 63 }
+          ],
+          "evidenceLevel": "static_tool",
+          "checkerVersion": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "outer-terminal-handler",
+      "category": "clean",
+      "description": "The checkout handler treats the final error as terminal even though the policy lists it.",
+      "input": {
+        "policies": [
+          {
+            "operation": "charge",
+            "layer": "checkout",
+            "id": "sync-retry",
+            "retryOn": ["Unavailable"],
+            "source": { "repository": "shop", "revision": "w4", "path": "sync.ts", "line": 12 }
+          }
+        ],
+        "classifications": [
+          {
+            "operation": "charge",
+            "layer": "issuer",
+            "error": "Declined",
+            "kind": "terminal",
+            "source": { "repository": "shop", "revision": "w4", "path": "issuer.ts", "line": 15 }
+          },
+          {
+            "operation": "charge",
+            "layer": "gateway",
+            "error": "ProviderError",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w4", "path": "gateway.ts", "line": 8 }
+          },
+          {
+            "operation": "charge",
+            "layer": "checkout",
+            "error": "Unavailable",
+            "kind": "terminal",
+            "source": { "repository": "shop", "revision": "w4", "path": "checkout.ts", "line": 11 }
+          }
+        ],
+        "translations": [
+          {
+            "operation": "charge",
+            "fromLayer": "issuer",
+            "fromError": "Declined",
+            "toLayer": "gateway",
+            "toError": "ProviderError",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w4", "path": "gateway.ts", "line": 31 }
+          },
+          {
+            "operation": "charge",
+            "fromLayer": "gateway",
+            "fromError": "ProviderError",
+            "toLayer": "checkout",
+            "toError": "Unavailable",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w4", "path": "checkout.ts", "line": 53 }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "retryable-origin",
+      "category": "clean",
+      "description": "The same retryable outer error wraps a transient timeout.",
+      "input": {
+        "policies": [
+          {
+            "operation": "charge",
+            "layer": "checkout",
+            "id": "sync-retry",
+            "retryOn": ["Unavailable"],
+            "source": { "repository": "shop", "revision": "w5", "path": "sync.ts", "line": 12 }
+          }
+        ],
+        "classifications": [
+          {
+            "operation": "charge",
+            "layer": "issuer",
+            "error": "Timeout",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w5", "path": "issuer.ts", "line": 16 }
+          },
+          {
+            "operation": "charge",
+            "layer": "gateway",
+            "error": "ProviderError",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w5", "path": "gateway.ts", "line": 8 }
+          },
+          {
+            "operation": "charge",
+            "layer": "checkout",
+            "error": "Unavailable",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w5", "path": "checkout.ts", "line": 11 }
+          }
+        ],
+        "translations": [
+          {
+            "operation": "charge",
+            "fromLayer": "issuer",
+            "fromError": "Timeout",
+            "toLayer": "gateway",
+            "toError": "ProviderError",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w5", "path": "gateway.ts", "line": 32 }
+          },
+          {
+            "operation": "charge",
+            "fromLayer": "gateway",
+            "fromError": "ProviderError",
+            "toLayer": "checkout",
+            "toError": "Unavailable",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w5", "path": "checkout.ts", "line": 53 }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "missing-operation-translation",
+      "category": "clean",
+      "description": "Charge has both ends of the chain. Only refund translates ProviderError into PaymentFailed, starting from a transient timeout.",
+      "input": {
+        "policies": [
+          {
+            "operation": "charge",
+            "layer": "checkout",
+            "id": "sync-retry",
+            "retryOn": ["Unavailable"],
+            "source": { "repository": "shop", "revision": "w6", "path": "sync.ts", "line": 12 }
+          },
+          {
+            "operation": "refund",
+            "layer": "checkout",
+            "id": "refund-retry",
+            "retryOn": ["Unavailable"],
+            "source": { "repository": "shop", "revision": "w6", "path": "refund.ts", "line": 60 }
+          }
+        ],
+        "classifications": [
+          {
+            "operation": "charge",
+            "layer": "issuer",
+            "error": "Declined",
+            "kind": "terminal",
+            "source": { "repository": "shop", "revision": "w6", "path": "issuer.ts", "line": 15 }
+          },
+          {
+            "operation": "charge",
+            "layer": "gateway",
+            "error": "ProviderError",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w6", "path": "gateway.ts", "line": 8 }
+          },
+          {
+            "operation": "charge",
+            "layer": "billing",
+            "error": "PaymentFailed",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w6", "path": "billing.ts", "line": 9 }
+          },
+          {
+            "operation": "charge",
+            "layer": "checkout",
+            "error": "Unavailable",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w6", "path": "checkout.ts", "line": 11 }
+          },
+          {
+            "operation": "refund",
+            "layer": "issuer",
+            "error": "Timeout",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w6", "path": "refund.ts", "line": 7 }
+          },
+          {
+            "operation": "refund",
+            "layer": "gateway",
+            "error": "ProviderError",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w6", "path": "refund.ts", "line": 8 }
+          },
+          {
+            "operation": "refund",
+            "layer": "billing",
+            "error": "PaymentFailed",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w6", "path": "refund.ts", "line": 9 }
+          },
+          {
+            "operation": "refund",
+            "layer": "checkout",
+            "error": "Unavailable",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w6", "path": "refund.ts", "line": 11 }
+          }
+        ],
+        "translations": [
+          {
+            "operation": "charge",
+            "fromLayer": "issuer",
+            "fromError": "Declined",
+            "toLayer": "gateway",
+            "toError": "ProviderError",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w6", "path": "gateway.ts", "line": 31 }
+          },
+          {
+            "operation": "charge",
+            "fromLayer": "billing",
+            "fromError": "PaymentFailed",
+            "toLayer": "checkout",
+            "toError": "Unavailable",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w6", "path": "checkout.ts", "line": 53 }
+          },
+          {
+            "operation": "refund",
+            "fromLayer": "issuer",
+            "fromError": "Timeout",
+            "toLayer": "gateway",
+            "toError": "ProviderError",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w6", "path": "refund.ts", "line": 31 }
+          },
+          {
+            "operation": "refund",
+            "fromLayer": "gateway",
+            "fromError": "ProviderError",
+            "toLayer": "billing",
+            "toError": "PaymentFailed",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w6", "path": "refund.ts", "line": 42 }
+          },
+          {
+            "operation": "refund",
+            "fromLayer": "billing",
+            "fromError": "PaymentFailed",
+            "toLayer": "checkout",
+            "toError": "Unavailable",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w6", "path": "refund.ts", "line": 53 }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "missing-layer-translation",
+      "category": "clean",
+      "description": "No translation leaves shipping.Failed. The two routes to the retry policy start at tracking.Failed and shipping.Timeout.",
+      "input": {
+        "policies": [
+          {
+            "operation": "ship",
+            "layer": "api",
+            "id": "ship-retry",
+            "retryOn": ["Unavailable"],
+            "source": { "repository": "shop", "revision": "w7", "path": "api.ts", "line": 70 }
+          }
+        ],
+        "classifications": [
+          {
+            "operation": "ship",
+            "layer": "cart",
+            "error": "InvalidAddress",
+            "kind": "terminal",
+            "source": { "repository": "shop", "revision": "w7", "path": "cart.ts", "line": 8 }
+          },
+          {
+            "operation": "ship",
+            "layer": "shipping",
+            "error": "Failed",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w7", "path": "shipping.ts", "line": 12 }
+          },
+          {
+            "operation": "ship",
+            "layer": "tracking",
+            "error": "Failed",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w7", "path": "tracking.ts", "line": 13 }
+          },
+          {
+            "operation": "ship",
+            "layer": "shipping",
+            "error": "Timeout",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w7", "path": "shipping.ts", "line": 14 }
+          },
+          {
+            "operation": "ship",
+            "layer": "api",
+            "error": "Unavailable",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w7", "path": "api.ts", "line": 9 }
+          }
+        ],
+        "translations": [
+          {
+            "operation": "ship",
+            "fromLayer": "cart",
+            "fromError": "InvalidAddress",
+            "toLayer": "shipping",
+            "toError": "Failed",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w7", "path": "shipping.ts", "line": 26 }
+          },
+          {
+            "operation": "ship",
+            "fromLayer": "tracking",
+            "fromError": "Failed",
+            "toLayer": "api",
+            "toError": "Unavailable",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w7", "path": "api.ts", "line": 31 }
+          },
+          {
+            "operation": "ship",
+            "fromLayer": "shipping",
+            "fromError": "Timeout",
+            "toLayer": "api",
+            "toError": "Unavailable",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w7", "path": "api.ts", "line": 42 }
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "conditional-middle",
+      "category": "incomplete",
+      "description": "The middle translation depends on an unresolved condition. Its witness ends before the billing classification.",
+      "input": {
+        "policies": [
+          {
+            "operation": "charge",
+            "layer": "checkout",
+            "id": "sync-retry",
+            "retryOn": ["Unavailable"],
+            "source": { "repository": "shop", "revision": "w8", "path": "sync.ts", "line": 12 }
+          }
+        ],
+        "classifications": [
+          {
+            "operation": "charge",
+            "layer": "issuer",
+            "error": "Declined",
+            "kind": "terminal",
+            "source": { "repository": "shop", "revision": "w8", "path": "issuer.ts", "line": 15 }
+          },
+          {
+            "operation": "charge",
+            "layer": "gateway",
+            "error": "ProviderError",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w8", "path": "gateway.ts", "line": 8 }
+          },
+          {
+            "operation": "charge",
+            "layer": "billing",
+            "error": "PaymentFailed",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w8", "path": "billing.ts", "line": 9 }
+          },
+          {
+            "operation": "charge",
+            "layer": "checkout",
+            "error": "Unavailable",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w8", "path": "checkout.ts", "line": 11 }
+          }
+        ],
+        "translations": [
+          {
+            "operation": "charge",
+            "fromLayer": "issuer",
+            "fromError": "Declined",
+            "toLayer": "gateway",
+            "toError": "ProviderError",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w8", "path": "gateway.ts", "line": 31 }
+          },
+          {
+            "operation": "charge",
+            "fromLayer": "gateway",
+            "fromError": "ProviderError",
+            "toLayer": "billing",
+            "toError": "PaymentFailed",
+            "unconditional": false,
+            "source": { "repository": "shop", "revision": "w8", "path": "billing.ts", "line": 42 }
+          },
+          {
+            "operation": "charge",
+            "fromLayer": "billing",
+            "fromError": "PaymentFailed",
+            "toLayer": "checkout",
+            "toError": "Unavailable",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w8", "path": "checkout.ts", "line": 53 }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "incomplete",
+          "operation": "charge",
+          "layerChain": ["issuer", "gateway", "billing"],
+          "errorChain": ["Declined", "ProviderError", "PaymentFailed"],
+          "policyIds": [],
+          "sources": [
+            { "repository": "shop", "revision": "w8", "path": "issuer.ts", "line": 15 },
+            { "repository": "shop", "revision": "w8", "path": "gateway.ts", "line": 31 },
+            { "repository": "shop", "revision": "w8", "path": "gateway.ts", "line": 8 },
+            { "repository": "shop", "revision": "w8", "path": "billing.ts", "line": 42 }
+          ],
+          "evidenceLevel": "static_tool",
+          "checkerVersion": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "conditional-sibling",
+      "category": "mixed",
+      "description": "The same terminal cause reaches a conditional Busy branch and a confirmed Unavailable branch under one retry policy.",
+      "input": {
+        "policies": [
+          {
+            "operation": "book",
+            "layer": "app",
+            "id": "book-retry",
+            "retryOn": ["Busy", "Unavailable"],
+            "source": { "repository": "shop", "revision": "w9", "path": "app.ts", "line": 60 }
+          }
+        ],
+        "classifications": [
+          {
+            "operation": "book",
+            "layer": "room",
+            "error": "Taken",
+            "kind": "terminal",
+            "source": { "repository": "shop", "revision": "w9", "path": "room.ts", "line": 9 }
+          },
+          {
+            "operation": "book",
+            "layer": "hotel",
+            "error": "ReservationError",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w9", "path": "hotel.ts", "line": 10 }
+          },
+          {
+            "operation": "book",
+            "layer": "app",
+            "error": "Busy",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w9", "path": "app.ts", "line": 11 }
+          },
+          {
+            "operation": "book",
+            "layer": "app",
+            "error": "Unavailable",
+            "kind": "retryable",
+            "source": { "repository": "shop", "revision": "w9", "path": "app.ts", "line": 12 }
+          }
+        ],
+        "translations": [
+          {
+            "operation": "book",
+            "fromLayer": "room",
+            "fromError": "Taken",
+            "toLayer": "hotel",
+            "toError": "ReservationError",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w9", "path": "hotel.ts", "line": 33 }
+          },
+          {
+            "operation": "book",
+            "fromLayer": "hotel",
+            "fromError": "ReservationError",
+            "toLayer": "app",
+            "toError": "Unavailable",
+            "unconditional": true,
+            "source": { "repository": "shop", "revision": "w9", "path": "app.ts", "line": 47 }
+          },
+          {
+            "operation": "book",
+            "fromLayer": "hotel",
+            "fromError": "ReservationError",
+            "toLayer": "app",
+            "toError": "Busy",
+            "unconditional": false,
+            "source": { "repository": "shop", "revision": "w9", "path": "app.ts", "line": 46 }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "incomplete",
+          "operation": "book",
+          "layerChain": ["room", "hotel", "app"],
+          "errorChain": ["Taken", "ReservationError", "Busy"],
+          "policyIds": [],
+          "sources": [
+            { "repository": "shop", "revision": "w9", "path": "room.ts", "line": 9 },
+            { "repository": "shop", "revision": "w9", "path": "hotel.ts", "line": 33 },
+            { "repository": "shop", "revision": "w9", "path": "hotel.ts", "line": 10 },
+            { "repository": "shop", "revision": "w9", "path": "app.ts", "line": 46 }
+          ],
+          "evidenceLevel": "static_tool",
+          "checkerVersion": "1.0.0"
+        },
+        {
+          "code": "terminal-retried-after-wrapping",
+          "operation": "book",
+          "layerChain": ["room", "hotel", "app"],
+          "errorChain": ["Taken", "ReservationError", "Unavailable"],
+          "policyIds": ["book-retry"],
+          "sources": [
+            { "repository": "shop", "revision": "w9", "path": "room.ts", "line": 9 },
+            { "repository": "shop", "revision": "w9", "path": "hotel.ts", "line": 33 },
+            { "repository": "shop", "revision": "w9", "path": "hotel.ts", "line": 10 },
+            { "repository": "shop", "revision": "w9", "path": "app.ts", "line": 47 },
+            { "repository": "shop", "revision": "w9", "path": "app.ts", "line": 12 },
+            { "repository": "shop", "revision": "w9", "path": "app.ts", "line": 60 }
+          ],
+          "evidenceLevel": "static_tool",
+          "checkerVersion": "1.0.0"
+        }
+      ]
+    }
+  ]
+}
