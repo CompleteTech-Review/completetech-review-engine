@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "description": "Synthetic labeled SARIF runs for atomic ThreatSentinel multi-run admission.",
+  "packVersions": {
+    "semgrep": "1.2.3",
+    "gitleaks": "2.3.4"
+  },
+  "cases": [
+    {
+      "id": "valid-multirun",
+      "configuration": "repository",
+      "semgrep": "valid",
+      "gitleaks": "valid",
+      "labels": [
+        {
+          "tool": "semgrep",
+          "ruleId": "shared.rule",
+          "path": "src/alpha.ts",
+          "line": 4,
+          "severity": "high"
+        },
+        {
+          "tool": "semgrep",
+          "ruleId": "shared.rule",
+          "path": "src/beta.ts",
+          "line": 8,
+          "severity": "medium"
+        },
+        {
+          "tool": "gitleaks",
+          "ruleId": "secret.detected",
+          "path": "config/app.yml",
+          "line": 12,
+          "severity": "low"
+        },
+        {
+          "tool": "gitleaks",
+          "ruleId": "secret.detected",
+          "path": "src/credentials.ts",
+          "line": 19,
+          "severity": "info"
+        }
+      ]
+    },
+    {
+      "id": "late-driver-version-mismatch",
+      "configuration": "platform",
+      "semgrep": "late-version-mismatch",
+      "gitleaks": "valid",
+      "labels": [
+        {
+          "tool": "gitleaks",
+          "ruleId": "secret.detected",
+          "path": "config/app.yml",
+          "line": 12,
+          "severity": "low"
+        },
+        {
+          "tool": "gitleaks",
+          "ruleId": "secret.detected",
+          "path": "src/credentials.ts",
+          "line": 19,
+          "severity": "info"
+        }
+      ]
+    },
+    {
+      "id": "unsupported-location",
+      "configuration": "repository",
+      "semgrep": "valid",
+      "gitleaks": "unsupported-location",
+      "labels": [
+        {
+          "tool": "semgrep",
+          "ruleId": "shared.rule",
+          "path": "src/alpha.ts",
+          "line": 4,
+          "severity": "high"
+        },
+        {
+          "tool": "semgrep",
+          "ruleId": "shared.rule",
+          "path": "src/beta.ts",
+          "line": 8,
+          "severity": "medium"
+        }
+      ]
+    },
+    {
+      "id": "cumulative-result-limit",
+      "configuration": "platform",
+      "semgrep": "over-cumulative-limit",
+      "gitleaks": "valid",
+      "labels": [
+        {
+          "tool": "gitleaks",
+          "ruleId": "secret.detected",
+          "path": "config/app.yml",
+          "line": 12,
+          "severity": "low"
+        },
+        {
+          "tool": "gitleaks",
+          "ruleId": "secret.detected",
+          "path": "src/credentials.ts",
+          "line": 19,
+          "severity": "info"
+        }
+      ]
+    }
+  ],
+  "resultLimitCase": {
+    "firstRunResults": 1001,
+    "lastRunResults": 1000
+  }
+}
