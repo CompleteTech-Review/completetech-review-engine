@@ -82,23 +82,31 @@ export function projectPostedFingerprintHistory(
 
   const snapshots: ReceiptSnapshot[] = [];
   try {
-    for (let index = 0; index < observations.length; index += 1) {
+    const length = observations.length;
+    if (!Number.isSafeInteger(length) || length < 0) {
+      return { status: 'blocked', reason: 'invalid' };
+    }
+    const members: unknown[] = [];
+    for (let index = 0; index < length; index += 1) {
       if (!Object.hasOwn(observations, index)) return { status: 'blocked', reason: 'invalid' };
-      const observation = observations[index] as PostedFingerprintReceiptObservation | null;
+      const observation = observations[index];
       if (!observation || typeof observation !== 'object') {
         return { status: 'blocked', reason: 'invalid' };
       }
-      const receiptId = observation.receiptId;
+      members.push(observation);
+    }
+    for (const observation of members) {
+      const record = observation as PostedFingerprintReceiptObservation;
       snapshots.push({
-        receiptId,
-        tenantId: observation.tenantId,
-        repository: observation.repository,
-        pullRequestNumber: observation.pullRequestNumber,
-        algorithm: observation.algorithm,
-        anchorCodec: observation.anchorCodec,
-        fingerprint: observation.fingerprint,
-        placement: observation.placement,
-        outcome: observation.outcome,
+        receiptId: record.receiptId,
+        tenantId: record.tenantId,
+        repository: record.repository,
+        pullRequestNumber: record.pullRequestNumber,
+        algorithm: record.algorithm,
+        anchorCodec: record.anchorCodec,
+        fingerprint: record.fingerprint,
+        placement: record.placement,
+        outcome: record.outcome,
       });
     }
   } catch {
