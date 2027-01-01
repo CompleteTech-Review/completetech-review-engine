@@ -1,0 +1,7 @@
+# Worker receipt to telemetry evidence
+
+`apps/worker/test/worker-receipt-export.test.ts` runs an owned disposable PostgreSQL fixture and a real opt-in `@ctr/observability` SDK in a child process. The test executes a committed review, reads its receipt again through a fresh executor, then injects a transactional evidence-write failure. It compares the returned receipt/replay states and durable row counts with the exported `ctr.runtime.execution.total` and `ctr.runtime.execution.duration` points. Since OTLP metric temporality is cumulative, it checks the latest exported point for each outcome after flush and shutdown.
+
+The child process sends OTLP to an ephemeral loopback HTTP collector and decodes the received span and metric payloads. Synthetic tenant, repository, source, error and credential canaries are checked against the serialized requests. The subprocess gives each run a clean OpenTelemetry SDK registration state, and its `finally` block shuts down telemetry and closes the collector and database fixture on success or failure.
+
+Run this owned fixture path with `CTR_FIXTURE_TESTS=1 pnpm --filter @ctr/worker exec vitest run test/worker-receipt-export.test.ts`. Without that flag (or `DB_TESTS_REQUIRED=1`) the test is skipped. This evidence covers local persistence and serialization through a loopback collector; it does not establish production collector connectivity, authentication, delivery durability, live worker startup, or SLO compliance.
