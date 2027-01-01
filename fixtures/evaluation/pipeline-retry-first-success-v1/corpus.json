@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "scope": { "repositoryId": 42, "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+  "workflowIds": [".github/workflows/build.yml", ".github/workflows/test.yml"],
+  "cases": [
+    {
+      "id": "seeded-gaps-and-reruns",
+      "truncated": false,
+      "records": [
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 3001,
+          "attempt": 3,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 3001,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 3001,
+          "attempt": 3,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 3002,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 3002,
+          "attempt": 3,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "workflowId": ".github/workflows/test.yml",
+          "runId": 3101,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "workflowId": ".github/workflows/test.yml",
+          "runId": 3101,
+          "attempt": 2,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "workflowId": ".github/workflows/test.yml",
+          "runId": 3102,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "workflowId": ".github/workflows/test.yml",
+          "runId": 3102,
+          "attempt": 2,
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "expected": [
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 3001,
+          "firstSuccessAttempt": 3,
+          "firstSuccessStatus": "uncertain"
+        },
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 3002,
+          "firstSuccessAttempt": 1,
+          "firstSuccessStatus": "proven"
+        },
+        {
+          "workflowId": ".github/workflows/test.yml",
+          "runId": 3101,
+          "firstSuccessAttempt": null,
+          "firstSuccessStatus": "no_success"
+        },
+        {
+          "workflowId": ".github/workflows/test.yml",
+          "runId": 3102,
+          "firstSuccessAttempt": 1,
+          "firstSuccessStatus": "proven"
+        }
+      ],
+      "uncertainRunCount": 1
+    },
+    {
+      "id": "clean-contiguous-no-success",
+      "truncated": false,
+      "records": [
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 3201,
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 3201,
+          "attempt": 2,
+          "status": "completed",
+          "conclusion": "failure"
+        }
+      ],
+      "expected": [
+        {
+          "workflowId": ".github/workflows/build.yml",
+          "runId": 3201,
+          "firstSuccessAttempt": null,
+          "firstSuccessStatus": "no_success"
+        }
+      ],
+      "uncertainRunCount": 0
+    },
+    {
+      "id": "truncated-history-with-missing-prefix",
+      "truncated": true,
+      "records": [
+        {
+          "workflowId": ".github/workflows/test.yml",
+          "runId": 3202,
+          "attempt": 4,
+          "status": "completed",
+          "conclusion": "failure"
+        }
+      ],
+      "expected": [
+        {
+          "workflowId": ".github/workflows/test.yml",
+          "runId": 3202,
+          "firstSuccessAttempt": null,
+          "firstSuccessStatus": "uncertain"
+        }
+      ],
+      "uncertainRunCount": 1
+    }
+  ]
+}
