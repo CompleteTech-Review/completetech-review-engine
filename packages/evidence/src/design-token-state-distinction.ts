@@ -56,10 +56,18 @@ export interface DesignTokenStateDistinctionDiagnostic {
   readonly evidenceCeiling: 'static_tool';
 }
 
-interface Theme {
+/** @internal */
+export interface ResolvedDesignTokenTheme {
   readonly file: string;
   readonly complete: boolean;
   readonly tokens: Map<string, { alias?: string; color?: string }>;
+}
+
+/** @internal */
+export interface ParsedDesignTokenStateComparisonInput {
+  readonly before: Map<string, ResolvedDesignTokenTheme>;
+  readonly after: Map<string, ResolvedDesignTokenTheme>;
+  readonly pairs: readonly DesignTokenStatePair[];
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -77,14 +85,14 @@ function normalizeColor(value: string): string | undefined {
 function buildInventory(
   inventory: DesignTokenStateInventory,
   label: (value: unknown) => asserts value is string,
-): Map<string, Theme> {
+): Map<string, ResolvedDesignTokenTheme> {
   if (
     !isObject(inventory) ||
     !Array.isArray(inventory.themes) ||
     inventory.themes.length > MAX_THEMES
   )
     throw new Error('invalid input');
-  const themes = new Map<string, Theme>();
+  const themes = new Map<string, ResolvedDesignTokenTheme>();
   let count = 0;
   for (const theme of inventory.themes) {
     if (!isObject(theme) || typeof theme.complete !== 'boolean' || !Array.isArray(theme.tokens))
@@ -116,8 +124,9 @@ function buildInventory(
   return themes;
 }
 
-function resolve(
-  themes: Map<string, Theme>,
+/** @internal */
+export function resolveDesignTokenColor(
+  themes: Map<string, ResolvedDesignTokenTheme>,
   themeName: string,
   key: string,
   budget: { steps: number },
@@ -138,10 +147,10 @@ function resolve(
   }
 }
 
-export function compareDesignTokenStateDistinction(input: DesignTokenStateDistinctionInput): {
-  readonly comparatorVersion: string;
-  readonly diagnostics: readonly DesignTokenStateDistinctionDiagnostic[];
-} {
+/** @internal */
+export function parseDesignTokenStateComparisonInput(
+  input: DesignTokenStateDistinctionInput,
+): ParsedDesignTokenStateComparisonInput {
   if (
     !isObject(input) ||
     !isObject(input.before) ||
@@ -193,19 +202,27 @@ export function compareDesignTokenStateDistinction(input: DesignTokenStateDistin
     if (pairs.has(id)) continue;
     pairs.set(id, normalized);
   }
-  const diagnostics: DesignTokenStateDistinctionDiagnostic[] = [];
-  const budget = { steps: 0 };
   const orderedPairs = [...pairs.values()].sort((a, b) =>
     JSON.stringify(a).localeCompare(JSON.stringify(b), 'en'),
   );
+  return { before, after, pairs: orderedPairs };
+}
+
+export function compareDesignTokenStateDistinction(input: DesignTokenStateDistinctionInput): {
+  readonly comparatorVersion: string;
+  readonly diagnostics: readonly DesignTokenStateDistinctionDiagnostic[];
+} {
+  const { before, after, pairs: orderedPairs } = parseDesignTokenStateComparisonInput(input);
+  const diagnostics: DesignTokenStateDistinctionDiagnostic[] = [];
+  const budget = { steps: 0 };
   for (const [themeName, beforeTheme] of [...before].sort(([a], [b]) => a.localeCompare(b, 'en'))) {
     const afterTheme = after.get(themeName);
     if (!beforeTheme.complete || !afterTheme?.complete) continue;
     for (const pair of orderedPairs) {
-      const beforeFirst = resolve(before, themeName, pair.first.key, budget);
-      const beforeSecond = resolve(before, themeName, pair.second.key, budget);
-      const afterFirst = resolve(after, themeName, pair.first.key, budget);
-      const afterSecond = resolve(after, themeName, pair.second.key, budget);
+      const beforeFirst = resolveDesignTokenColor(before, themeName, pair.first.key, budget);
+      const beforeSecond = resolveDesignTokenColor(before, themeName, pair.second.key, budget);
+      const afterFirst = resolveDesignTokenColor(after, themeName, pair.first.key, budget);
+      const afterSecond = resolveDesignTokenColor(after, themeName, pair.second.key, budget);
       if (
         !beforeFirst ||
         !beforeSecond ||
