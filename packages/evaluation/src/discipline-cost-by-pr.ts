@@ -5,6 +5,13 @@ import {
   type EvaluationCaseCostObservation,
   type EvaluationCasePullRequestMapping,
 } from './baseline-cost-evidence.js';
+import {
+  assertDisciplineInputObject,
+  readOwnEnumerableDataProperty,
+  snapshotDisciplineCommonInputs,
+  snapshotDisciplineMeasurementArray,
+  snapshotDisciplineMeasurementValue,
+} from './discipline-measurement-input.js';
 import { disciplineReceipts, type DisciplineReceiptsInput } from './discipline-receipts.js';
 
 type RecordedConfiguration = Extract<EvaluationConfiguration, { mode: 'recorded-reference-v1' }>;
@@ -60,21 +67,71 @@ function groupKey(corpus: DisciplineReceiptsInput['corpus'], configuration: Reco
 
 /** Offline cost per PR by discipline for one trusted corpus and tenant input. */
 export function disciplineCostByPr(input: DisciplineCostByPrInput): DisciplineCostByPrReport {
-  const disciplineReport = disciplineReceipts(input);
+  const raw = assertDisciplineInputObject(input, 'Invalid discipline receipt input');
+  const rawCorpus = readOwnEnumerableDataProperty(
+    raw,
+    'corpus',
+    'Invalid discipline receipt input',
+  );
+  const rawAssignments = readOwnEnumerableDataProperty(
+    raw,
+    'assignments',
+    'Invalid discipline receipt input',
+  );
+  const rawRuns = readOwnEnumerableDataProperty(raw, 'runs', 'Invalid discipline receipt input');
+  const rawMappings = readOwnEnumerableDataProperty(
+    raw,
+    'mappings',
+    'Invalid baseline cost evidence input',
+  );
+  const rawObservations = readOwnEnumerableDataProperty(
+    raw,
+    'observations',
+    'Invalid baseline cost evidence input',
+  );
+
+  const corpus = snapshotDisciplineMeasurementValue<DisciplineCostByPrInput['corpus']>(rawCorpus);
+  const { assignments, mappings: mappingSnapshot } = snapshotDisciplineCommonInputs(
+    rawAssignments,
+    rawMappings,
+    {
+      assignmentsError: 'Invalid discipline receipt input',
+      assignmentsBounds: { minLength: 1, maxLength: 32 },
+      mappingsError: 'Invalid baseline cost evidence rows',
+    },
+  );
+  const runs = snapshotDisciplineMeasurementArray<DisciplineCostByPrInput['runs'][number]>(
+    rawRuns,
+    'Invalid discipline receipt input',
+    { maxLength: 10000 },
+  );
+  const observationSnapshot = snapshotDisciplineMeasurementArray<
+    DisciplineCostByPrInput['observations'][number]
+  >(rawObservations, 'Invalid baseline cost evidence rows');
+
+  const snapshot: DisciplineCostByPrInput = {
+    corpus,
+    assignments,
+    runs,
+    mappings: mappingSnapshot,
+    observations: observationSnapshot,
+  };
+
+  const disciplineReport = disciplineReceipts(snapshot);
   baselineCostEvidenceReport({
-    evaluations: input.runs.map(({ receipt, configuration }) => ({ receipt, configuration })),
-    mappings: input.mappings,
-    observations: input.observations,
+    evaluations: snapshot.runs.map(({ receipt, configuration }) => ({ receipt, configuration })),
+    mappings: snapshot.mappings,
+    observations: snapshot.observations,
   });
 
   const assignmentsByCase = new Map(
-    input.assignments.map(({ caseId, discipline }) => [caseId, discipline]),
+    snapshot.assignments.map(({ caseId, discipline }) => [caseId, discipline]),
   );
   const mappings = new Map(
-    input.mappings.map((mapping) => [caseKey(mapping.evaluationRunId, mapping.caseId), mapping]),
+    snapshot.mappings.map((mapping) => [caseKey(mapping.evaluationRunId, mapping.caseId), mapping]),
   );
   const observations = new Map(
-    input.observations.map((observation) => [
+    snapshot.observations.map((observation) => [
       caseKey(observation.evaluationRunId, observation.caseId),
       observation,
     ]),
@@ -97,11 +154,11 @@ export function disciplineCostByPr(input: DisciplineCostByPrInput): DisciplineCo
   const seenRuns = new Set<string>();
 
   const get = (configuration: RecordedConfiguration, discipline: string) => {
-    const key = JSON.stringify([groupKey(input.corpus, configuration), discipline]);
+    const key = JSON.stringify([groupKey(snapshot.corpus, configuration), discipline]);
     let group = groups.get(key);
     if (!group) {
       group = {
-        corpus: Object.freeze({ ...input.corpus }),
+        corpus: Object.freeze({ ...snapshot.corpus }),
         configuration,
         discipline,
         completedRuns: new Set(),
@@ -118,7 +175,7 @@ export function disciplineCostByPr(input: DisciplineCostByPrInput): DisciplineCo
     return group;
   };
 
-  for (const run of input.runs) {
+  for (const run of snapshot.runs) {
     const { receipt, configuration } = run;
     if (seenRuns.has(receipt.runId)) continue;
     seenRuns.add(receipt.runId);
@@ -128,7 +185,7 @@ export function disciplineCostByPr(input: DisciplineCostByPrInput): DisciplineCo
       );
       if (incomplete) {
         for (const discipline of new Set(
-          input.assignments.map((assignment) => assignment.discipline),
+          snapshot.assignments.map((assignment) => assignment.discipline),
         )) {
           get(configuration, discipline).incompleteRuns.set(receipt.runId, {
             runId: receipt.runId,
