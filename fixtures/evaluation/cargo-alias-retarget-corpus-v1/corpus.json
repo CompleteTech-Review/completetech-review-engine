@@ -1,0 +1,669 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "cargo-alias-retarget-corpus-v1",
+  "adapterVersion": "1.0.0",
+  "scope": "Synthetic decoded Cargo workspace metadata for compareCargoRenamedEdgeTargets. Models two workspace members sharing an alias across normal and dev dependencies without executing Cargo or contacting external services.",
+  "cases": [
+    {
+      "id": "swap-shared-alias-targets-preserving-counts",
+      "category": "defect",
+      "description": "Member alpha and member beta both share the codec alias across normal and dev dependencies. The head revision swaps the normal dependency targets between svc-a and svc-b while leaving dev dependencies and all alias and target counts unchanged.",
+      "base": {
+        "packages": [
+          { "id": "alpha#0.1.0", "name": "alpha", "version": "0.1.0" },
+          { "id": "beta#0.1.0", "name": "beta", "version": "0.1.0" },
+          { "id": "svc-a#0.1.0", "name": "svc-a", "version": "0.1.0" },
+          { "id": "svc-b#0.1.0", "name": "svc-b", "version": "0.1.0" }
+        ],
+        "workspace_members": ["alpha#0.1.0", "beta#0.1.0", "svc-a#0.1.0", "svc-b#0.1.0"],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "alpha#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            {
+              "id": "beta#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            { "id": "svc-a#0.1.0", "deps": [] },
+            { "id": "svc-b#0.1.0", "deps": [] }
+          ]
+        }
+      },
+      "head": {
+        "packages": [
+          { "id": "alpha#0.1.0", "name": "alpha", "version": "0.1.0" },
+          { "id": "beta#0.1.0", "name": "beta", "version": "0.1.0" },
+          { "id": "svc-a#0.1.0", "name": "svc-a", "version": "0.1.0" },
+          { "id": "svc-b#0.1.0", "name": "svc-b", "version": "0.1.0" }
+        ],
+        "workspace_members": ["alpha#0.1.0", "beta#0.1.0", "svc-a#0.1.0", "svc-b#0.1.0"],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "alpha#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            {
+              "id": "beta#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            { "id": "svc-a#0.1.0", "deps": [] },
+            { "id": "svc-b#0.1.0", "deps": [] }
+          ]
+        }
+      },
+      "memberIdentities": [
+        {
+          "memberId": "member:alpha",
+          "basePackageId": "alpha#0.1.0",
+          "headPackageId": "alpha#0.1.0"
+        },
+        { "memberId": "member:beta", "basePackageId": "beta#0.1.0", "headPackageId": "beta#0.1.0" },
+        {
+          "memberId": "member:svc-a",
+          "basePackageId": "svc-a#0.1.0",
+          "headPackageId": "svc-a#0.1.0"
+        },
+        {
+          "memberId": "member:svc-b",
+          "basePackageId": "svc-b#0.1.0",
+          "headPackageId": "svc-b#0.1.0"
+        }
+      ],
+      "labels": [
+        {
+          "fromMemberId": "member:alpha",
+          "alias": "codec",
+          "kind": "normal",
+          "oldTargetMemberId": "member:svc-a",
+          "newTargetMemberId": "member:svc-b"
+        },
+        {
+          "fromMemberId": "member:beta",
+          "alias": "codec",
+          "kind": "normal",
+          "oldTargetMemberId": "member:svc-b",
+          "newTargetMemberId": "member:svc-a"
+        }
+      ],
+      "expectedSummary": {
+        "renamedCount": 2,
+        "unchangedWorkspaceCount": 2,
+        "versionBumpedWorkspaceCount": 0,
+        "externalCount": 0,
+        "unmatchedBaseCount": 0,
+        "unmatchedHeadCount": 0,
+        "ambiguousCount": 0
+      },
+      "swappedOwnerPrediction": [
+        {
+          "fromMemberId": "member:alpha",
+          "alias": "codec",
+          "kind": "normal",
+          "oldTargetMemberId": "member:svc-b",
+          "newTargetMemberId": "member:svc-a"
+        },
+        {
+          "fromMemberId": "member:beta",
+          "alias": "codec",
+          "kind": "normal",
+          "oldTargetMemberId": "member:svc-a",
+          "newTargetMemberId": "member:svc-b"
+        }
+      ]
+    },
+    {
+      "id": "version-only-bump-shared-alias",
+      "category": "clean",
+      "description": "All workspace package IDs and versions bump while stable member identities and alias targets stay the same.",
+      "base": {
+        "packages": [
+          { "id": "alpha#0.1.0", "name": "alpha", "version": "0.1.0" },
+          { "id": "beta#0.1.0", "name": "beta", "version": "0.1.0" },
+          { "id": "svc-a#0.1.0", "name": "svc-a", "version": "0.1.0" },
+          { "id": "svc-b#0.1.0", "name": "svc-b", "version": "0.1.0" }
+        ],
+        "workspace_members": ["alpha#0.1.0", "beta#0.1.0", "svc-a#0.1.0", "svc-b#0.1.0"],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "alpha#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            {
+              "id": "beta#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            { "id": "svc-a#0.1.0", "deps": [] },
+            { "id": "svc-b#0.1.0", "deps": [] }
+          ]
+        }
+      },
+      "head": {
+        "packages": [
+          { "id": "alpha#0.2.0", "name": "alpha", "version": "0.2.0" },
+          { "id": "beta#0.2.0", "name": "beta", "version": "0.2.0" },
+          { "id": "svc-a#2.0.0", "name": "svc-a", "version": "2.0.0" },
+          { "id": "svc-b#2.0.0", "name": "svc-b", "version": "2.0.0" }
+        ],
+        "workspace_members": ["alpha#0.2.0", "beta#0.2.0", "svc-a#2.0.0", "svc-b#2.0.0"],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "alpha#0.2.0",
+              "deps": [
+                {
+                  "pkg": "svc-a#2.0.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-b#2.0.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            {
+              "id": "beta#0.2.0",
+              "deps": [
+                {
+                  "pkg": "svc-b#2.0.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-a#2.0.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            { "id": "svc-a#2.0.0", "deps": [] },
+            { "id": "svc-b#2.0.0", "deps": [] }
+          ]
+        }
+      },
+      "memberIdentities": [
+        {
+          "memberId": "member:alpha",
+          "basePackageId": "alpha#0.1.0",
+          "headPackageId": "alpha#0.2.0"
+        },
+        { "memberId": "member:beta", "basePackageId": "beta#0.1.0", "headPackageId": "beta#0.2.0" },
+        {
+          "memberId": "member:svc-a",
+          "basePackageId": "svc-a#0.1.0",
+          "headPackageId": "svc-a#2.0.0"
+        },
+        {
+          "memberId": "member:svc-b",
+          "basePackageId": "svc-b#0.1.0",
+          "headPackageId": "svc-b#2.0.0"
+        }
+      ],
+      "labels": [],
+      "expectedSummary": {
+        "renamedCount": 0,
+        "unchangedWorkspaceCount": 4,
+        "versionBumpedWorkspaceCount": 4,
+        "externalCount": 0,
+        "unmatchedBaseCount": 0,
+        "unmatchedHeadCount": 0,
+        "ambiguousCount": 0
+      }
+    },
+    {
+      "id": "target-filter-change-shared-alias",
+      "category": "clean",
+      "description": "Member alpha changes the cfg target filter on its normal codec dependency from unconditional to cfg(unix) while keeping the same target package.",
+      "base": {
+        "packages": [
+          { "id": "alpha#0.1.0", "name": "alpha", "version": "0.1.0" },
+          { "id": "beta#0.1.0", "name": "beta", "version": "0.1.0" },
+          { "id": "svc-a#0.1.0", "name": "svc-a", "version": "0.1.0" },
+          { "id": "svc-b#0.1.0", "name": "svc-b", "version": "0.1.0" }
+        ],
+        "workspace_members": ["alpha#0.1.0", "beta#0.1.0", "svc-a#0.1.0", "svc-b#0.1.0"],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "alpha#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            {
+              "id": "beta#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            { "id": "svc-a#0.1.0", "deps": [] },
+            { "id": "svc-b#0.1.0", "deps": [] }
+          ]
+        }
+      },
+      "head": {
+        "packages": [
+          { "id": "alpha#0.1.0", "name": "alpha", "version": "0.1.0" },
+          { "id": "beta#0.1.0", "name": "beta", "version": "0.1.0" },
+          { "id": "svc-a#0.1.0", "name": "svc-a", "version": "0.1.0" },
+          { "id": "svc-b#0.1.0", "name": "svc-b", "version": "0.1.0" }
+        ],
+        "workspace_members": ["alpha#0.1.0", "beta#0.1.0", "svc-a#0.1.0", "svc-b#0.1.0"],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "alpha#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": "cfg(unix)" }]
+                },
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            {
+              "id": "beta#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            { "id": "svc-a#0.1.0", "deps": [] },
+            { "id": "svc-b#0.1.0", "deps": [] }
+          ]
+        }
+      },
+      "memberIdentities": [
+        {
+          "memberId": "member:alpha",
+          "basePackageId": "alpha#0.1.0",
+          "headPackageId": "alpha#0.1.0"
+        },
+        { "memberId": "member:beta", "basePackageId": "beta#0.1.0", "headPackageId": "beta#0.1.0" },
+        {
+          "memberId": "member:svc-a",
+          "basePackageId": "svc-a#0.1.0",
+          "headPackageId": "svc-a#0.1.0"
+        },
+        {
+          "memberId": "member:svc-b",
+          "basePackageId": "svc-b#0.1.0",
+          "headPackageId": "svc-b#0.1.0"
+        }
+      ],
+      "labels": [],
+      "expectedSummary": {
+        "renamedCount": 0,
+        "unchangedWorkspaceCount": 3,
+        "versionBumpedWorkspaceCount": 0,
+        "externalCount": 0,
+        "unmatchedBaseCount": 1,
+        "unmatchedHeadCount": 1,
+        "ambiguousCount": 0
+      }
+    },
+    {
+      "id": "ambiguous-shared-alias-resolution",
+      "category": "ambiguous",
+      "description": "In head, member alpha resolves its normal codec alias to both svc-a and svc-b under the same target filter, so the edge is reported as ambiguous rather than renamed.",
+      "base": {
+        "packages": [
+          { "id": "alpha#0.1.0", "name": "alpha", "version": "0.1.0" },
+          { "id": "beta#0.1.0", "name": "beta", "version": "0.1.0" },
+          { "id": "svc-a#0.1.0", "name": "svc-a", "version": "0.1.0" },
+          { "id": "svc-b#0.1.0", "name": "svc-b", "version": "0.1.0" }
+        ],
+        "workspace_members": ["alpha#0.1.0", "beta#0.1.0", "svc-a#0.1.0", "svc-b#0.1.0"],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "alpha#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            {
+              "id": "beta#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            { "id": "svc-a#0.1.0", "deps": [] },
+            { "id": "svc-b#0.1.0", "deps": [] }
+          ]
+        }
+      },
+      "head": {
+        "packages": [
+          { "id": "alpha#0.1.0", "name": "alpha", "version": "0.1.0" },
+          { "id": "beta#0.1.0", "name": "beta", "version": "0.1.0" },
+          { "id": "svc-a#0.1.0", "name": "svc-a", "version": "0.1.0" },
+          { "id": "svc-b#0.1.0", "name": "svc-b", "version": "0.1.0" }
+        ],
+        "workspace_members": ["alpha#0.1.0", "beta#0.1.0", "svc-a#0.1.0", "svc-b#0.1.0"],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "alpha#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            {
+              "id": "beta#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            { "id": "svc-a#0.1.0", "deps": [] },
+            { "id": "svc-b#0.1.0", "deps": [] }
+          ]
+        }
+      },
+      "memberIdentities": [
+        {
+          "memberId": "member:alpha",
+          "basePackageId": "alpha#0.1.0",
+          "headPackageId": "alpha#0.1.0"
+        },
+        { "memberId": "member:beta", "basePackageId": "beta#0.1.0", "headPackageId": "beta#0.1.0" },
+        {
+          "memberId": "member:svc-a",
+          "basePackageId": "svc-a#0.1.0",
+          "headPackageId": "svc-a#0.1.0"
+        },
+        {
+          "memberId": "member:svc-b",
+          "basePackageId": "svc-b#0.1.0",
+          "headPackageId": "svc-b#0.1.0"
+        }
+      ],
+      "labels": [],
+      "expectedSummary": {
+        "renamedCount": 0,
+        "unchangedWorkspaceCount": 3,
+        "versionBumpedWorkspaceCount": 0,
+        "externalCount": 0,
+        "unmatchedBaseCount": 0,
+        "unmatchedHeadCount": 0,
+        "ambiguousCount": 1
+      },
+      "expectedAmbiguous": [
+        {
+          "fromMemberId": "member:alpha",
+          "alias": "codec",
+          "kind": "normal",
+          "target": null,
+          "baseTargets": ["workspace:member:svc-a"],
+          "headTargets": ["workspace:member:svc-a", "workspace:member:svc-b"]
+        }
+      ]
+    },
+    {
+      "id": "repaired-shared-alias-swap",
+      "category": "repaired",
+      "description": "The repaired revision restores both alpha and beta normal codec dependencies to their original workspace targets, clearing both retarget findings.",
+      "base": {
+        "packages": [
+          { "id": "alpha#0.1.0", "name": "alpha", "version": "0.1.0" },
+          { "id": "beta#0.1.0", "name": "beta", "version": "0.1.0" },
+          { "id": "svc-a#0.1.0", "name": "svc-a", "version": "0.1.0" },
+          { "id": "svc-b#0.1.0", "name": "svc-b", "version": "0.1.0" }
+        ],
+        "workspace_members": ["alpha#0.1.0", "beta#0.1.0", "svc-a#0.1.0", "svc-b#0.1.0"],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "alpha#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            {
+              "id": "beta#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            { "id": "svc-a#0.1.0", "deps": [] },
+            { "id": "svc-b#0.1.0", "deps": [] }
+          ]
+        }
+      },
+      "head": {
+        "packages": [
+          { "id": "alpha#0.1.0", "name": "alpha", "version": "0.1.0" },
+          { "id": "beta#0.1.0", "name": "beta", "version": "0.1.0" },
+          { "id": "svc-a#0.1.0", "name": "svc-a", "version": "0.1.0" },
+          { "id": "svc-b#0.1.0", "name": "svc-b", "version": "0.1.0" }
+        ],
+        "workspace_members": ["alpha#0.1.0", "beta#0.1.0", "svc-a#0.1.0", "svc-b#0.1.0"],
+        "resolve": {
+          "nodes": [
+            {
+              "id": "alpha#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            {
+              "id": "beta#0.1.0",
+              "deps": [
+                {
+                  "pkg": "svc-b#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "normal", "target": null }]
+                },
+                {
+                  "pkg": "svc-a#0.1.0",
+                  "name": "codec",
+                  "dep_kinds": [{ "kind": "dev", "target": null }]
+                }
+              ]
+            },
+            { "id": "svc-a#0.1.0", "deps": [] },
+            { "id": "svc-b#0.1.0", "deps": [] }
+          ]
+        }
+      },
+      "memberIdentities": [
+        {
+          "memberId": "member:alpha",
+          "basePackageId": "alpha#0.1.0",
+          "headPackageId": "alpha#0.1.0"
+        },
+        { "memberId": "member:beta", "basePackageId": "beta#0.1.0", "headPackageId": "beta#0.1.0" },
+        {
+          "memberId": "member:svc-a",
+          "basePackageId": "svc-a#0.1.0",
+          "headPackageId": "svc-a#0.1.0"
+        },
+        {
+          "memberId": "member:svc-b",
+          "basePackageId": "svc-b#0.1.0",
+          "headPackageId": "svc-b#0.1.0"
+        }
+      ],
+      "labels": [],
+      "expectedSummary": {
+        "renamedCount": 0,
+        "unchangedWorkspaceCount": 4,
+        "versionBumpedWorkspaceCount": 0,
+        "externalCount": 0,
+        "unmatchedBaseCount": 0,
+        "unmatchedHeadCount": 0,
+        "ambiguousCount": 0
+      }
+    }
+  ]
+}
