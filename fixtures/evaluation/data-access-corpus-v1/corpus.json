@@ -1,0 +1,277 @@
+{
+  "version": 1,
+  "dataAccessCases": [
+    {
+      "id": "new-repeated-query",
+      "before": { "complete": true, "sites": [] },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-catalog",
+            "siteIdentity": "query-catalog",
+            "functionName": "loadCatalog",
+            "file": "src/catalog.ts",
+            "line": 18,
+            "multiplicity": "repeated"
+          }
+        ]
+      },
+      "label": "new-repeated-access"
+    },
+    {
+      "id": "site-becomes-repeated",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-orders",
+            "siteIdentity": "query-customer",
+            "functionName": "loadOrders",
+            "file": "src/orders.ts",
+            "line": 24,
+            "multiplicity": "single"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-orders",
+            "siteIdentity": "query-customer",
+            "functionName": "loadOrders",
+            "file": "src/orders.ts",
+            "line": 31,
+            "multiplicity": "repeated"
+          }
+        ]
+      },
+      "label": "access-became-repeated"
+    },
+    {
+      "id": "moved-stable-site",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-profile",
+            "siteIdentity": "query-profile",
+            "functionName": "loadProfile",
+            "file": "src/profile.ts",
+            "line": 12,
+            "multiplicity": "single"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-profile",
+            "siteIdentity": "query-profile",
+            "functionName": "loadProfile",
+            "file": "src/profile.ts",
+            "line": 20,
+            "multiplicity": "single"
+          }
+        ]
+      },
+      "label": "clean"
+    },
+    {
+      "id": "corrected-head",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-summary",
+            "siteIdentity": "query-summary",
+            "functionName": "loadSummary",
+            "file": "src/summary.ts",
+            "line": 9,
+            "multiplicity": "repeated"
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-summary",
+            "siteIdentity": "query-summary",
+            "functionName": "loadSummary",
+            "file": "src/summary.ts",
+            "line": 9,
+            "multiplicity": "single"
+          }
+        ]
+      },
+      "label": "repetition-removed"
+    },
+    {
+      "id": "partial-inventory",
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-search",
+            "siteIdentity": "query-search",
+            "functionName": "search",
+            "file": "src/search.ts",
+            "line": 15,
+            "multiplicity": "single"
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "sites": [
+          {
+            "functionIdentity": "fn-search",
+            "siteIdentity": "query-search",
+            "functionName": "search",
+            "file": "src/search.ts",
+            "line": 16,
+            "multiplicity": "repeated"
+          }
+        ]
+      },
+      "label": "unavailable"
+    }
+  ],
+  "queryBatchingCases": [
+    {
+      "id": "batch-reduction-crosses-request-boundary",
+      "itemCount": 11,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-bulk",
+            "siteIdentity": "query-bulk",
+            "functionName": "loadBulk",
+            "file": "src/bulk.ts",
+            "line": 14,
+            "multiplicity": "repeated",
+            "batchSize": 6
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-bulk",
+            "siteIdentity": "query-bulk",
+            "functionName": "loadBulk",
+            "file": "src/bulk.ts",
+            "line": 22,
+            "multiplicity": "repeated",
+            "batchSize": 5
+          }
+        ]
+      },
+      "label": "batch-calls-increased"
+    },
+    {
+      "id": "batch-reduction-same-request-count",
+      "itemCount": 10,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-window",
+            "siteIdentity": "query-window",
+            "functionName": "loadWindow",
+            "file": "src/window.ts",
+            "line": 7,
+            "multiplicity": "repeated",
+            "batchSize": 6
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-window",
+            "siteIdentity": "query-window",
+            "functionName": "loadWindow",
+            "file": "src/window.ts",
+            "line": 12,
+            "multiplicity": "repeated",
+            "batchSize": 5
+          }
+        ]
+      },
+      "label": "clean"
+    },
+    {
+      "id": "missing-item-count",
+      "itemCount": null,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-count",
+            "siteIdentity": "query-count",
+            "functionName": "loadCounted",
+            "file": "src/count.ts",
+            "line": 3,
+            "multiplicity": "repeated",
+            "batchSize": 8
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-count",
+            "siteIdentity": "query-count",
+            "functionName": "loadCounted",
+            "file": "src/count.ts",
+            "line": 4,
+            "multiplicity": "repeated",
+            "batchSize": 2
+          }
+        ]
+      },
+      "label": "unavailable"
+    },
+    {
+      "id": "incomplete-batching-inventory",
+      "itemCount": 12,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn-page",
+            "siteIdentity": "query-page",
+            "functionName": "loadPage",
+            "file": "src/page.ts",
+            "line": 5,
+            "multiplicity": "repeated",
+            "batchSize": 6
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "sites": [
+          {
+            "functionIdentity": "fn-page",
+            "siteIdentity": "query-page",
+            "functionName": "loadPage",
+            "file": "src/page.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "batchSize": 3
+          }
+        ]
+      },
+      "label": "unavailable"
+    }
+  ]
+}
