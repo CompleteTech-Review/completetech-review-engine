@@ -1,0 +1,494 @@
+{
+  "version": 1,
+  "corpus": "retry-rounding-budget-v1",
+  "cases": [
+    {
+      "id": "repeated-sub-tick-overrun",
+      "description": "Four 1ms sub-tick delays round independently to 10ms each under a 10ms tick, pushing attempt 4 over the 65ms deadline while the full nominal sequence fits in 54ms.",
+      "category": "defect",
+      "input": {
+        "policyId": "sub-tick-overrun",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/payment.ts",
+          "line": 14
+        },
+        "totalAttempts": 5,
+        "attemptDurationsMs": [10, 10, 10, 10, 10],
+        "requestedDelaysMs": [1, 1, 1, 1],
+        "deadlineMs": 65,
+        "timer": {
+          "resolutionMs": 10,
+          "roundingBehavior": "round-up"
+        }
+      },
+      "expected": {
+        "status": "exceeds-after-rounding",
+        "nominalTotalMs": 54,
+        "scheduledTotalMs": 90,
+        "roundingOverheadMs": 36,
+        "nominalExcessMs": 0,
+        "scheduledExcessMs": 25,
+        "remainingBudgetMs": 0,
+        "firstExceedingAttempt": {
+          "attemptNumber": 4,
+          "requestedDelayMs": 1,
+          "scheduledDelayMs": 10,
+          "nominalCompletionMs": 43,
+          "scheduledCompletionMs": 70,
+          "cumulativeRoundingOverheadMs": 27,
+          "excessMs": 5
+        }
+      },
+      "witness": {
+        "policyId": "sub-tick-overrun",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/payment.ts",
+          "line": 14
+        },
+        "firstExceedingAttemptNumber": 4,
+        "firstExceedingNominalCompletionMs": 43,
+        "firstExceedingScheduledCompletionMs": 70,
+        "firstExceedingExcessMs": 5,
+        "nominalTotalMs": 54,
+        "scheduledTotalMs": 90,
+        "roundingOverheadMs": 36,
+        "scheduledExcessMs": 25,
+        "evidenceLevel": "static_tool"
+      }
+    },
+    {
+      "id": "nominal-deadline-tie-broken-by-rounding",
+      "description": "Nominal completion equals the 100ms deadline exactly, but rounding two 5ms delays up to 10ms causes attempt 3 to finish at 110ms.",
+      "category": "defect",
+      "input": {
+        "policyId": "nominal-tie-broken",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/inventory.ts",
+          "line": 28
+        },
+        "totalAttempts": 3,
+        "attemptDurationsMs": [30, 30, 30],
+        "requestedDelaysMs": [5, 5],
+        "deadlineMs": 100,
+        "timer": {
+          "resolutionMs": 10,
+          "roundingBehavior": "round-up"
+        }
+      },
+      "expected": {
+        "status": "exceeds-after-rounding",
+        "nominalTotalMs": 100,
+        "scheduledTotalMs": 110,
+        "roundingOverheadMs": 10,
+        "nominalExcessMs": 0,
+        "scheduledExcessMs": 10,
+        "remainingBudgetMs": 0,
+        "firstExceedingAttempt": {
+          "attemptNumber": 3,
+          "requestedDelayMs": 5,
+          "scheduledDelayMs": 10,
+          "nominalCompletionMs": 100,
+          "scheduledCompletionMs": 110,
+          "cumulativeRoundingOverheadMs": 10,
+          "excessMs": 10
+        }
+      },
+      "witness": {
+        "policyId": "nominal-tie-broken",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/inventory.ts",
+          "line": 28
+        },
+        "firstExceedingAttemptNumber": 3,
+        "firstExceedingNominalCompletionMs": 100,
+        "firstExceedingScheduledCompletionMs": 110,
+        "firstExceedingExcessMs": 10,
+        "nominalTotalMs": 100,
+        "scheduledTotalMs": 110,
+        "roundingOverheadMs": 10,
+        "scheduledExcessMs": 10,
+        "evidenceLevel": "static_tool"
+      }
+    },
+    {
+      "id": "mixed-zero-and-sub-tick-overrun",
+      "description": "A zero delay remains 0ms while subsequent 3ms and 2ms delays round up to 10ms each, pushing attempt 4 to 100ms past the 95ms deadline.",
+      "category": "defect",
+      "input": {
+        "policyId": "mixed-zero-overrun",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/shipping.ts",
+          "line": 42
+        },
+        "totalAttempts": 4,
+        "attemptDurationsMs": [20, 20, 20, 20],
+        "requestedDelaysMs": [0, 3, 2],
+        "deadlineMs": 95,
+        "timer": {
+          "resolutionMs": 10,
+          "roundingBehavior": "round-up"
+        }
+      },
+      "expected": {
+        "status": "exceeds-after-rounding",
+        "nominalTotalMs": 85,
+        "scheduledTotalMs": 100,
+        "roundingOverheadMs": 15,
+        "nominalExcessMs": 0,
+        "scheduledExcessMs": 5,
+        "remainingBudgetMs": 0,
+        "firstExceedingAttempt": {
+          "attemptNumber": 4,
+          "requestedDelayMs": 2,
+          "scheduledDelayMs": 10,
+          "nominalCompletionMs": 85,
+          "scheduledCompletionMs": 100,
+          "cumulativeRoundingOverheadMs": 15,
+          "excessMs": 5
+        }
+      },
+      "witness": {
+        "policyId": "mixed-zero-overrun",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/shipping.ts",
+          "line": 42
+        },
+        "firstExceedingAttemptNumber": 4,
+        "firstExceedingNominalCompletionMs": 85,
+        "firstExceedingScheduledCompletionMs": 100,
+        "firstExceedingExcessMs": 5,
+        "nominalTotalMs": 85,
+        "scheduledTotalMs": 100,
+        "roundingOverheadMs": 15,
+        "scheduledExcessMs": 5,
+        "evidenceLevel": "static_tool"
+      }
+    },
+    {
+      "id": "large-safe-totals-rounding-overrun",
+      "description": "Large safe-integer durations and delays remain exact; two 9ms rounding deltas push attempt 3 past the 5,000,000,000,010ms deadline.",
+      "category": "defect",
+      "input": {
+        "policyId": "large-safe-overrun",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/settlement.ts",
+          "line": 57
+        },
+        "totalAttempts": 3,
+        "attemptDurationsMs": [1000000000000, 1000000000000, 1000000000000],
+        "requestedDelaysMs": [1000000000001, 1000000000001],
+        "deadlineMs": 5000000000010,
+        "timer": {
+          "resolutionMs": 10,
+          "roundingBehavior": "round-up"
+        }
+      },
+      "expected": {
+        "status": "exceeds-after-rounding",
+        "nominalTotalMs": 5000000000002,
+        "scheduledTotalMs": 5000000000020,
+        "roundingOverheadMs": 18,
+        "nominalExcessMs": 0,
+        "scheduledExcessMs": 10,
+        "remainingBudgetMs": 0,
+        "firstExceedingAttempt": {
+          "attemptNumber": 3,
+          "requestedDelayMs": 1000000000001,
+          "scheduledDelayMs": 1000000000010,
+          "nominalCompletionMs": 5000000000002,
+          "scheduledCompletionMs": 5000000000020,
+          "cumulativeRoundingOverheadMs": 18,
+          "excessMs": 10
+        }
+      },
+      "witness": {
+        "policyId": "large-safe-overrun",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/settlement.ts",
+          "line": 57
+        },
+        "firstExceedingAttemptNumber": 3,
+        "firstExceedingNominalCompletionMs": 5000000000002,
+        "firstExceedingScheduledCompletionMs": 5000000000020,
+        "firstExceedingExcessMs": 10,
+        "nominalTotalMs": 5000000000002,
+        "scheduledTotalMs": 5000000000020,
+        "roundingOverheadMs": 18,
+        "scheduledExcessMs": 10,
+        "evidenceLevel": "static_tool"
+      }
+    },
+    {
+      "id": "exact-multiples-fit",
+      "description": "Requested delays are exact multiples of the 10ms tick resolution, introducing zero rounding overhead.",
+      "category": "clean",
+      "input": {
+        "policyId": "exact-multiples",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/billing.ts",
+          "line": 19
+        },
+        "totalAttempts": 3,
+        "attemptDurationsMs": [25, 25, 25],
+        "requestedDelaysMs": [10, 20],
+        "deadlineMs": 110,
+        "timer": {
+          "resolutionMs": 10,
+          "roundingBehavior": "round-up"
+        }
+      },
+      "expected": {
+        "status": "fits",
+        "nominalTotalMs": 105,
+        "scheduledTotalMs": 105,
+        "roundingOverheadMs": 0,
+        "nominalExcessMs": 0,
+        "scheduledExcessMs": 0,
+        "remainingBudgetMs": 5
+      }
+    },
+    {
+      "id": "zero-delays-fit",
+      "description": "Zero delays do not round up to a full timer tick, so the sequence completes exactly on the 45ms deadline.",
+      "category": "clean",
+      "input": {
+        "policyId": "zero-delays",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/cache.ts",
+          "line": 33
+        },
+        "totalAttempts": 3,
+        "attemptDurationsMs": [15, 15, 15],
+        "requestedDelaysMs": [0, 0],
+        "deadlineMs": 45,
+        "timer": {
+          "resolutionMs": 10,
+          "roundingBehavior": "round-up"
+        }
+      },
+      "expected": {
+        "status": "fits",
+        "nominalTotalMs": 45,
+        "scheduledTotalMs": 45,
+        "roundingOverheadMs": 0,
+        "nominalExcessMs": 0,
+        "scheduledExcessMs": 0,
+        "remainingBudgetMs": 0
+      }
+    },
+    {
+      "id": "exact-deadline-equality-after-rounding",
+      "description": "Rounding adds 13ms of overhead, but scheduled completion equals the 80ms deadline exactly and therefore fits.",
+      "category": "clean",
+      "input": {
+        "policyId": "exact-deadline-after-rounding",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/webhook.ts",
+          "line": 61
+        },
+        "totalAttempts": 3,
+        "attemptDurationsMs": [20, 20, 20],
+        "requestedDelaysMs": [3, 4],
+        "deadlineMs": 80,
+        "timer": {
+          "resolutionMs": 10,
+          "roundingBehavior": "round-up"
+        }
+      },
+      "expected": {
+        "status": "fits",
+        "nominalTotalMs": 67,
+        "scheduledTotalMs": 80,
+        "roundingOverheadMs": 13,
+        "nominalExcessMs": 0,
+        "scheduledExcessMs": 0,
+        "remainingBudgetMs": 0
+      }
+    },
+    {
+      "id": "already-exceeds-before-rounding",
+      "description": "Nominal completion is already 130ms against a 125ms deadline, so rounding did not cause an otherwise fitting sequence to exceed.",
+      "category": "clean",
+      "input": {
+        "policyId": "already-exceeds",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/export.ts",
+          "line": 74
+        },
+        "totalAttempts": 3,
+        "attemptDurationsMs": [40, 40, 40],
+        "requestedDelaysMs": [5, 5],
+        "deadlineMs": 125,
+        "timer": {
+          "resolutionMs": 10,
+          "roundingBehavior": "round-up"
+        }
+      },
+      "expected": {
+        "status": "already-exceeds",
+        "nominalTotalMs": 130,
+        "scheduledTotalMs": 140,
+        "roundingOverheadMs": 10,
+        "nominalExcessMs": 5,
+        "scheduledExcessMs": 15,
+        "remainingBudgetMs": 0,
+        "firstNominalExceedingAttempt": 3
+      }
+    },
+    {
+      "id": "single-attempt-no-delays",
+      "description": "A single-attempt policy has zero retries and fits exactly at the 50ms deadline.",
+      "category": "clean",
+      "input": {
+        "policyId": "single-attempt",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/health.ts",
+          "line": 12
+        },
+        "totalAttempts": 1,
+        "attemptDurationsMs": [50],
+        "requestedDelaysMs": [],
+        "deadlineMs": 50,
+        "timer": {
+          "resolutionMs": 16,
+          "roundingBehavior": "round-up"
+        }
+      },
+      "expected": {
+        "status": "fits",
+        "nominalTotalMs": 50,
+        "scheduledTotalMs": 50,
+        "roundingOverheadMs": 0,
+        "nominalExcessMs": 0,
+        "scheduledExcessMs": 0,
+        "remainingBudgetMs": 0
+      }
+    },
+    {
+      "id": "missing-timer-semantics",
+      "description": "Omitted timer configuration cannot be assumed from platform defaults and stays unknown.",
+      "category": "unknown",
+      "input": {
+        "policyId": "missing-timer",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/notify.ts",
+          "line": 88
+        },
+        "totalAttempts": 3,
+        "attemptDurationsMs": [10, 10, 10],
+        "requestedDelaysMs": [3, 3],
+        "deadlineMs": 45
+      },
+      "expected": {
+        "status": "unknown",
+        "reason": "missing-timer-semantics"
+      }
+    },
+    {
+      "id": "undeclared-rounding-behavior",
+      "description": "Explicitly unknown timer rounding behavior keeps the result unknown without assuming round-up.",
+      "category": "unknown",
+      "input": {
+        "policyId": "unknown-rounding",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/ledger.ts",
+          "line": 95
+        },
+        "totalAttempts": 3,
+        "attemptDurationsMs": [10, 10, 10],
+        "requestedDelaysMs": [3, 3],
+        "deadlineMs": 45,
+        "timer": {
+          "resolutionMs": 10,
+          "roundingBehavior": "unknown"
+        }
+      },
+      "expected": {
+        "status": "unknown",
+        "reason": "missing-timer-semantics"
+      }
+    },
+    {
+      "id": "inconsistent-attempt-count",
+      "description": "A three-attempt policy with only one requested delay fails attempt-count consistency and stays unknown.",
+      "category": "unknown",
+      "input": {
+        "policyId": "mismatched-counts",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/audit.ts",
+          "line": 104
+        },
+        "totalAttempts": 3,
+        "attemptDurationsMs": [10, 10, 10],
+        "requestedDelaysMs": [5],
+        "deadlineMs": 60,
+        "timer": {
+          "resolutionMs": 10,
+          "roundingBehavior": "round-up"
+        }
+      },
+      "expected": {
+        "status": "unknown",
+        "reason": "inconsistent-attempt-count"
+      }
+    },
+    {
+      "id": "unsafe-arithmetic-overflow",
+      "description": "Cumulative completion exceeding Number.MAX_SAFE_INTEGER is reported as unknown rather than losing integer precision.",
+      "category": "unknown",
+      "input": {
+        "policyId": "unsafe-overflow",
+        "source": {
+          "repository": "checkout-service",
+          "revision": "rev1",
+          "path": "src/retries/archive.ts",
+          "line": 112
+        },
+        "totalAttempts": 2,
+        "attemptDurationsMs": [9007199254740990, 10],
+        "requestedDelaysMs": [1],
+        "deadlineMs": 9007199254740991,
+        "timer": {
+          "resolutionMs": 10,
+          "roundingBehavior": "round-up"
+        }
+      },
+      "expected": {
+        "status": "unknown",
+        "reason": "unsafe-arithmetic"
+      }
+    }
+  ]
+}
