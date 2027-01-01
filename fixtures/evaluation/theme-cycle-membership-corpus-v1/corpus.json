@@ -1,0 +1,331 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "shared-loop",
+      "input": {
+        "base": {
+          "file": "tokens/base.json",
+          "complete": true,
+          "tokens": [
+            { "key": "canvas", "alias": "panel" },
+            { "key": "panel", "alias": "surface" },
+            { "key": "surface", "alias": "canvas" },
+            { "key": "accent", "alias": "canvas" },
+            { "key": "border", "alias": "panel" },
+            { "key": "card", "alias": "surface" },
+            { "key": "badge", "alias": "accent" },
+            { "key": "icon", "alias": "badge" }
+          ]
+        },
+        "themes": [
+          {
+            "name": "night",
+            "file": "themes/night.json",
+            "complete": true,
+            "overrides": [{ "key": "surface", "alias": "border" }]
+          },
+          {
+            "name": "day",
+            "file": "themes/day.json",
+            "complete": true,
+            "overrides": []
+          },
+          {
+            "name": "dusk",
+            "file": "themes/dusk.json",
+            "complete": true,
+            "overrides": [{ "key": "panel", "alias": "accent" }]
+          },
+          {
+            "name": "paper",
+            "file": "themes/paper.json",
+            "complete": true,
+            "overrides": [{ "key": "panel" }]
+          },
+          {
+            "name": "dawn",
+            "file": "themes/dawn.json",
+            "complete": true,
+            "overrides": [{ "key": "canvas", "alias": "card" }]
+          }
+        ]
+      },
+      "expected": {
+        "comparatorVersion": "1.0.0",
+        "conclusive": true,
+        "evidenceLevel": null,
+        "incompleteBase": false,
+        "incompleteThemes": [],
+        "introducedCycles": [
+          {
+            "code": "theme-override-alias-cycle",
+            "theme": "dawn",
+            "themeFile": "themes/dawn.json",
+            "identity": "[\"dawn\",[\"canvas\",\"card\",\"surface\"]]",
+            "memberKeys": ["canvas", "card", "surface"],
+            "downstreamAliases": ["accent", "badge", "border", "icon", "panel"],
+            "contributingOverrideEdges": [
+              { "key": "canvas", "alias": "card", "previousAlias": "panel" }
+            ]
+          },
+          {
+            "code": "theme-override-alias-cycle",
+            "theme": "dusk",
+            "themeFile": "themes/dusk.json",
+            "identity": "[\"dusk\",[\"accent\",\"canvas\",\"panel\"]]",
+            "memberKeys": ["accent", "canvas", "panel"],
+            "downstreamAliases": ["badge", "border", "card", "icon", "surface"],
+            "contributingOverrideEdges": [
+              { "key": "panel", "alias": "accent", "previousAlias": "surface" }
+            ]
+          },
+          {
+            "code": "theme-override-alias-cycle",
+            "theme": "night",
+            "themeFile": "themes/night.json",
+            "identity": "[\"night\",[\"border\",\"panel\",\"surface\"]]",
+            "memberKeys": ["border", "panel", "surface"],
+            "downstreamAliases": ["accent", "badge", "canvas", "card", "icon"],
+            "contributingOverrideEdges": [
+              { "key": "surface", "alias": "border", "previousAlias": "canvas" }
+            ]
+          }
+        ],
+        "inheritedCycles": [
+          {
+            "code": "inherited-alias-cycle",
+            "theme": "day",
+            "themeFile": "themes/day.json",
+            "identity": "[\"day\",[\"canvas\",\"panel\",\"surface\"]]",
+            "memberKeys": ["canvas", "panel", "surface"],
+            "downstreamAliases": ["accent", "badge", "border", "card", "icon"]
+          }
+        ],
+        "repairedCycles": [
+          {
+            "code": "repaired-base-alias-cycle",
+            "theme": "dawn",
+            "themeFile": "themes/dawn.json",
+            "identity": "[\"dawn\",[\"canvas\",\"panel\",\"surface\"]]",
+            "memberKeys": ["canvas", "panel", "surface"],
+            "downstreamAliases": ["accent", "badge", "border", "card", "icon"]
+          },
+          {
+            "code": "repaired-base-alias-cycle",
+            "theme": "dusk",
+            "themeFile": "themes/dusk.json",
+            "identity": "[\"dusk\",[\"canvas\",\"panel\",\"surface\"]]",
+            "memberKeys": ["canvas", "panel", "surface"],
+            "downstreamAliases": ["accent", "badge", "border", "card", "icon"]
+          },
+          {
+            "code": "repaired-base-alias-cycle",
+            "theme": "night",
+            "themeFile": "themes/night.json",
+            "identity": "[\"night\",[\"canvas\",\"panel\",\"surface\"]]",
+            "memberKeys": ["canvas", "panel", "surface"],
+            "downstreamAliases": ["accent", "badge", "border", "card", "icon"]
+          },
+          {
+            "code": "repaired-base-alias-cycle",
+            "theme": "paper",
+            "themeFile": "themes/paper.json",
+            "identity": "[\"paper\",[\"canvas\",\"panel\",\"surface\"]]",
+            "memberKeys": ["canvas", "panel", "surface"],
+            "downstreamAliases": ["accent", "badge", "border", "card", "icon"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rotated-repairs",
+      "input": {
+        "base": {
+          "file": "tokens/base.json",
+          "complete": true,
+          "tokens": [
+            { "key": "canvas", "alias": "panel" },
+            { "key": "panel", "alias": "surface" },
+            { "key": "surface", "alias": "canvas" },
+            { "key": "accent", "alias": "canvas" },
+            { "key": "border", "alias": "panel" },
+            { "key": "card", "alias": "surface" },
+            { "key": "badge", "alias": "accent" },
+            { "key": "icon", "alias": "badge" }
+          ]
+        },
+        "themes": [
+          {
+            "name": "dawn",
+            "file": "themes/dawn.json",
+            "complete": true,
+            "overrides": [{ "key": "canvas" }]
+          },
+          {
+            "name": "dusk",
+            "file": "themes/dusk.json",
+            "complete": true,
+            "overrides": [{ "key": "panel" }]
+          },
+          {
+            "name": "night",
+            "file": "themes/night.json",
+            "complete": true,
+            "overrides": [{ "key": "surface" }]
+          }
+        ]
+      },
+      "expected": {
+        "comparatorVersion": "1.0.0",
+        "conclusive": true,
+        "evidenceLevel": null,
+        "incompleteBase": false,
+        "incompleteThemes": [],
+        "introducedCycles": [],
+        "inheritedCycles": [],
+        "repairedCycles": [
+          {
+            "code": "repaired-base-alias-cycle",
+            "theme": "dawn",
+            "themeFile": "themes/dawn.json",
+            "identity": "[\"dawn\",[\"canvas\",\"panel\",\"surface\"]]",
+            "memberKeys": ["canvas", "panel", "surface"],
+            "downstreamAliases": ["accent", "badge", "border", "card", "icon"]
+          },
+          {
+            "code": "repaired-base-alias-cycle",
+            "theme": "dusk",
+            "themeFile": "themes/dusk.json",
+            "identity": "[\"dusk\",[\"canvas\",\"panel\",\"surface\"]]",
+            "memberKeys": ["canvas", "panel", "surface"],
+            "downstreamAliases": ["accent", "badge", "border", "card", "icon"]
+          },
+          {
+            "code": "repaired-base-alias-cycle",
+            "theme": "night",
+            "themeFile": "themes/night.json",
+            "identity": "[\"night\",[\"canvas\",\"panel\",\"surface\"]]",
+            "memberKeys": ["canvas", "panel", "surface"],
+            "downstreamAliases": ["accent", "badge", "border", "card", "icon"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "literal-chain",
+      "input": {
+        "base": {
+          "file": "tokens/base.json",
+          "complete": true,
+          "tokens": [
+            { "key": "icon", "alias": "badge" },
+            { "key": "badge", "alias": "accent" },
+            { "key": "accent", "alias": "canvas" },
+            { "key": "canvas", "alias": "panel" },
+            { "key": "panel", "alias": "surface" },
+            { "key": "surface" },
+            { "key": "paper", "alias": "white" },
+            { "key": "white" }
+          ]
+        },
+        "themes": [
+          {
+            "name": "day",
+            "file": "themes/day.json",
+            "complete": true,
+            "overrides": []
+          },
+          {
+            "name": "dusk",
+            "file": "themes/dusk.json",
+            "complete": true,
+            "overrides": [{ "key": "surface", "alias": "paper" }]
+          }
+        ]
+      },
+      "expected": {
+        "comparatorVersion": "1.0.0",
+        "conclusive": true,
+        "evidenceLevel": null,
+        "incompleteBase": false,
+        "incompleteThemes": [],
+        "introducedCycles": [],
+        "inheritedCycles": [],
+        "repairedCycles": []
+      }
+    },
+    {
+      "id": "incomplete-base",
+      "input": {
+        "base": {
+          "file": "tokens/base.json",
+          "complete": false,
+          "tokens": [{ "key": "canvas", "alias": "panel" }, { "key": "panel" }]
+        },
+        "themes": [
+          {
+            "name": "dusk",
+            "file": "themes/dusk.json",
+            "complete": true,
+            "overrides": [{ "key": "panel", "alias": "canvas" }]
+          }
+        ]
+      },
+      "expected": {
+        "comparatorVersion": "1.0.0",
+        "conclusive": false,
+        "evidenceLevel": null,
+        "incompleteBase": true,
+        "incompleteThemes": [],
+        "introducedCycles": [],
+        "inheritedCycles": [],
+        "repairedCycles": []
+      }
+    },
+    {
+      "id": "incomplete-theme",
+      "input": {
+        "base": {
+          "file": "tokens/base.json",
+          "complete": true,
+          "tokens": [{ "key": "canvas", "alias": "panel" }, { "key": "panel" }]
+        },
+        "themes": [
+          {
+            "name": "dusk",
+            "file": "themes/dusk.json",
+            "complete": false,
+            "overrides": [{ "key": "panel", "alias": "canvas" }]
+          },
+          {
+            "name": "dawn",
+            "file": "themes/dawn.json",
+            "complete": true,
+            "overrides": [{ "key": "panel", "alias": "canvas" }]
+          }
+        ]
+      },
+      "expected": {
+        "comparatorVersion": "1.0.0",
+        "conclusive": false,
+        "evidenceLevel": null,
+        "incompleteBase": false,
+        "incompleteThemes": ["dusk"],
+        "introducedCycles": [
+          {
+            "code": "theme-override-alias-cycle",
+            "theme": "dawn",
+            "themeFile": "themes/dawn.json",
+            "identity": "[\"dawn\",[\"canvas\",\"panel\"]]",
+            "memberKeys": ["canvas", "panel"],
+            "downstreamAliases": [],
+            "contributingOverrideEdges": [{ "key": "panel", "alias": "canvas" }]
+          }
+        ],
+        "inheritedCycles": [],
+        "repairedCycles": []
+      }
+    }
+  ]
+}
