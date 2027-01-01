@@ -8,6 +8,7 @@ export interface IdentitySessionStoreOptions {
   readonly appNamespace: 'review' | 'planner';
   readonly githubAppId: string;
   readonly includeRouting?: boolean;
+  readonly includePullRequestNumber?: boolean;
 }
 export interface IdentityOAuthState {
   readonly encryptedVerifier: string;
@@ -230,6 +231,7 @@ async function assertSessionRole(
   queries: TenantQueries,
   schema: string,
   includeRouting: boolean,
+  includePullRequestNumber: boolean,
 ): Promise<void> {
   const result = await queries.query<{ safe: boolean }>(
     `SELECT
@@ -246,13 +248,23 @@ async function assertSessionRole(
           AND (SELECT count(*)=6 FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid
             AND a.attnum>0 AND NOT a.attisdropped AND a.attname=ANY($6::text[])
             AND pg_catalog.has_column_privilege(current_user,c.oid,a.attnum,'SELECT'))))
+      AND (NOT $7::boolean OR EXISTS (SELECT 1 FROM pg_catalog.pg_class c
+        JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+        WHERE n.nspname=$1 AND c.relname='pull_requests' AND c.relkind='r'
+          AND NOT pg_catalog.has_table_privilege(current_user,c.oid,'SELECT')
+          AND (SELECT count(*)=4 FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid
+            AND a.attnum>0 AND NOT a.attisdropped AND a.attname=ANY($8::text[])
+            AND pg_catalog.has_column_privilege(current_user,c.oid,a.attnum,'SELECT'))
+          AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a WHERE a.attrelid=c.oid
+            AND a.attnum>0 AND NOT a.attisdropped AND NOT a.attname=ANY($8::text[])
+            AND pg_catalog.has_column_privilege(current_user,c.oid,a.attnum,'SELECT'))))
       AND NOT EXISTS (
         SELECT 1 FROM pg_catalog.pg_class c
         JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
         WHERE n.nspname NOT IN ('pg_catalog','information_schema')
           AND n.nspname !~ '^pg_(toast|temp)' AND c.relkind IN ('r','p','v','m','f')
           AND (
-            ((n.nspname<>$1 OR NOT (c.relname=ANY($2::text[] || $3::text[]) OR ($5::boolean AND c.relname='review_run_routing'))) AND
+            ((n.nspname<>$1 OR NOT (c.relname=ANY($2::text[] || $3::text[]) OR ($5::boolean AND c.relname='review_run_routing') OR ($7::boolean AND c.relname='pull_requests'))) AND
               (pg_catalog.has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
                 OR pg_catalog.has_any_column_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')))
             OR (n.nspname=$1 AND $5::boolean AND c.relname='review_run_routing' AND
@@ -281,6 +293,8 @@ async function assertSessionRole(
       MUTABLE_COLUMNS,
       includeRouting,
       ['tenant_id', 'review_run_id', 'head_sha', 'snapshot_id', 'decision', 'floor_depth'],
+      includePullRequestNumber,
+      ['id', 'tenant_id', 'repository_id', 'github_pr_number'],
     ],
   );
   if (!result.rows[0]?.safe) throw unavailable();
@@ -305,7 +319,9 @@ export function openIdentitySessionStore(
     !options.connectionString ||
     !['review', 'planner'].includes(options.appNamespace) ||
     !validNumberId(options.githubAppId) ||
-    (options.includeRouting !== undefined && typeof options.includeRouting !== 'boolean')
+    (options.includeRouting !== undefined && typeof options.includeRouting !== 'boolean') ||
+    (options.includePullRequestNumber !== undefined &&
+      typeof options.includePullRequestNumber !== 'boolean')
   )
     throw invalid();
   const schema = options.schema ?? 'public';
@@ -345,6 +361,7 @@ export function openIdentitySessionStore(
     throw invalid();
   }
   const includeRouting = options.includeRouting === true;
+  const includePullRequestNumber = options.includePullRequestNumber === true;
   const appNamespace = options.appNamespace;
   const githubAppId = options.githubAppId;
   const database = openTenantDatabase({
@@ -363,7 +380,7 @@ export function openIdentitySessionStore(
       return await database.transaction(
         tenantId,
         async (queries) => {
-          await assertSessionRole(queries, schema, includeRouting);
+          await assertSessionRole(queries, schema, includeRouting, includePullRequestNumber);
           await queries.query("SET LOCAL lock_timeout = '1000ms'");
           return operation(queries);
         },
@@ -953,6 +970,7 @@ export function openIdentitySessionStore(
               status: string;
               decision: string | null;
               routingData?: { decision: unknown; floor: unknown } | null;
+              pullRequestNumber?: number;
             }[];
           }>(
             `WITH authorized AS (
@@ -971,8 +989,9 @@ export function openIdentitySessionStore(
             AND s.privilege_fingerprint=$9 AND m.id=$10 AND m.organization_id=$11
             AND ${MEMBER_GRANTS}=$12::jsonb AND s.permission_refresh_id=$13
         ) SELECT EXISTS(SELECT 1 FROM authorized) AS allowed,
-          COALESCE((SELECT jsonb_agg(jsonb_build_object('id',rr.id,'headSha',rr.head_sha,'status',rr.status,'decision',rr.decision${includeRouting ? ", 'routingData', CASE WHEN routing.review_run_id IS NULL THEN NULL ELSE jsonb_build_object('decision',routing.decision,'floor',routing.floor_depth) END" : ''}) ORDER BY rr.created_at DESC,rr.id)
-            FROM (SELECT id,head_sha,status,decision,created_at${includeRouting ? ',tenant_id,commit_snapshot_id' : ''} FROM review_runs WHERE tenant_id=$1 AND repository_id=$6 AND EXISTS(SELECT 1 FROM authorized) ORDER BY created_at DESC,id LIMIT 50) rr
+          COALESCE((SELECT jsonb_agg(jsonb_build_object('id',rr.id,'headSha',rr.head_sha,'status',rr.status,'decision',rr.decision${includePullRequestNumber ? ", 'pullRequestNumber', pr.github_pr_number" : ''}${includeRouting ? ", 'routingData', CASE WHEN routing.review_run_id IS NULL THEN NULL ELSE jsonb_build_object('decision',routing.decision,'floor',routing.floor_depth) END" : ''}) ORDER BY rr.created_at DESC,rr.id)
+            FROM (SELECT id,head_sha,status,decision,created_at${includeRouting ? ',tenant_id,commit_snapshot_id' : ''}${includePullRequestNumber ? ',pull_request_id' : ''} FROM review_runs WHERE tenant_id=$1 AND repository_id=$6 AND EXISTS(SELECT 1 FROM authorized) ORDER BY created_at DESC,id LIMIT 50) rr
+            ${includePullRequestNumber ? 'JOIN pull_requests pr ON pr.id=rr.pull_request_id AND pr.tenant_id=$1 AND pr.repository_id=$6' : ''}
             ${includeRouting ? 'LEFT JOIN review_run_routing routing ON routing.tenant_id=rr.tenant_id AND routing.review_run_id=rr.id AND routing.snapshot_id=rr.commit_snapshot_id AND routing.head_sha=rr.head_sha' : ''}),'[]'::jsonb) AS reviews`,
             [
               tenantId,

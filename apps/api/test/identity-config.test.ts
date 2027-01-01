@@ -109,6 +109,30 @@ describe('private identity configuration', () => {
     }
   });
 
+  it('requires an explicit boolean to enable pull request number reads', async () => {
+    const base = configuration();
+    expect(
+      (await loadIdentityConfiguration(await file(base))).database.includePullRequestNumber,
+    ).toBeUndefined();
+    for (const enabled of [true, false]) {
+      const value = {
+        ...base,
+        database: { ...base.database, includePullRequestNumber: enabled },
+      };
+      expect(
+        (await loadIdentityConfiguration(await file(value))).database.includePullRequestNumber,
+      ).toBe(enabled);
+    }
+    for (const invalid of [null, 'true', 1, {}, []]) {
+      await reject(
+        await file({
+          ...base,
+          database: { ...base.database, includePullRequestNumber: invalid },
+        }),
+      );
+    }
+  });
+
   it('accepts read-only private files and normalizes an HTTPS origin/default database port', async () => {
     const input = configuration();
     input.publicOrigin = 'https://APP.EXAMPLE.TEST:443/';

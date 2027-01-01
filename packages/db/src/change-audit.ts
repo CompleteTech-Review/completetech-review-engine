@@ -1,4 +1,4 @@
-import type { TenantDatabase } from './tenant-database.js';
+import type { TenantDatabase, TenantQueries } from './tenant-database.js';
 
 /**
  * Sensitive change categories recorded in the append-only `audit_events` table.
@@ -162,6 +162,30 @@ export async function writeChangeAudit(
   if (!validEvent(event)) throw new ChangeAuditError('invalid_event');
   // Snapshot every value before waiting for a pooled connection.
   const tenantId = event.tenantId;
+  const snapshot: ChangeAuditEvent = {
+    ...event,
+    actor: { ...event.actor },
+    ...(event.resource ? { resource: { ...event.resource } } : {}),
+    details: { ...(event.details ?? {}) },
+  };
+  try {
+    await database.transaction(
+      tenantId,
+      (queries) => writeChangeAuditInTransaction(queries, snapshot),
+      signal,
+    );
+  } catch {
+    throw new ChangeAuditError('unavailable');
+  }
+}
+
+/** Insert and validate an audit event inside a caller-owned tenant transaction. */
+export async function writeChangeAuditInTransaction(
+  queries: TenantQueries,
+  event: ChangeAuditEvent,
+): Promise<void> {
+  if (!validEvent(event)) throw new ChangeAuditError('invalid_event');
+  const tenantId = event.tenantId;
   const details: Record<string, string | number | boolean | null> = {};
   for (const [key, value] of Object.entries(event.details ?? {})) details[key] = value;
   const values = [
@@ -178,34 +202,24 @@ export async function writeChangeAudit(
     JSON.stringify(details),
     event.requestId ?? null,
   ];
-  try {
-    await database.transaction(
-      tenantId,
-      async (queries) => {
-        await queries.query("SET LOCAL lock_timeout = '1500ms'");
-        await queries.query(
-          `INSERT INTO audit_events (id, tenant_id, actor_type, actor_id, actor_login, action, scope,
+  await queries.query("SET LOCAL lock_timeout = '1500ms'");
+  await queries.query(
+    `INSERT INTO audit_events (id, tenant_id, actor_type, actor_id, actor_login, action, scope,
              resource_type, resource_id, head_sha, details, request_id)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12) ON CONFLICT DO NOTHING`,
-          values,
-        );
-        // A retry with the same id must carry the identical payload; anything else fails closed.
-        const result = await queries.query<{ matches: boolean }>(
-          `SELECT tenant_id = $2 AND actor_type = $3 AND actor_id = $4
+    values,
+  );
+  // A retry with the same id must carry the identical payload; anything else fails closed.
+  const result = await queries.query<{ matches: boolean }>(
+    `SELECT tenant_id = $2 AND actor_type = $3 AND actor_id = $4
              AND actor_login IS NOT DISTINCT FROM $5 AND action = $6 AND scope = $7
              AND resource_type IS NOT DISTINCT FROM $8 AND resource_id IS NOT DISTINCT FROM $9
              AND head_sha IS NOT DISTINCT FROM $10 AND details = $11::jsonb
              AND request_id IS NOT DISTINCT FROM $12 AS matches
              FROM audit_events WHERE id = $1`,
-          values,
-        );
-        if (!result.rows[0]?.matches) throw new ChangeAuditError('unavailable');
-      },
-      signal,
-    );
-  } catch {
-    throw new ChangeAuditError('unavailable');
-  }
+    values,
+  );
+  if (!result.rows[0]?.matches) throw new ChangeAuditError('unavailable');
 }
 
 interface AuditRow {

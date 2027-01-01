@@ -1,5 +1,6 @@
 import type { TenantDatabase, TenantQueries } from './tenant-database.js';
 import { RegistryStoreError } from './model-registry.js';
+import { writeChangeAuditInTransaction, type ChangeAuditEvent } from './change-audit.js';
 
 export interface PoolMember {
   readonly modelId: string;
@@ -19,6 +20,11 @@ export interface TierMapping {
 }
 export interface TierMappingWithMembers extends TierMapping {
   readonly members: readonly PoolMember[];
+}
+export interface AuditedTierRegistration {
+  readonly eventId: string;
+  readonly actor: ChangeAuditEvent['actor'];
+  readonly requestId?: string;
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const validVersion = (v: unknown): v is number =>
@@ -221,6 +227,92 @@ export function createModelPoolStore(db: TenantDatabase) {
         },
         signal,
       );
+    },
+    async registerTierMappingAudited(
+      tenant: string,
+      value: TierMapping,
+      audit: AuditedTierRegistration,
+      signal?: AbortSignal,
+    ): Promise<TierMapping> {
+      const validAuditShape =
+        shape(audit, ['eventId', 'actor']) || shape(audit, ['eventId', 'actor', 'requestId']);
+      if (
+        !shape(value, ['id', 'version', 'tierKey', 'poolId', 'poolVersion']) ||
+        !validId(value.id) ||
+        !validVersion(value.version) ||
+        typeof value.tierKey !== 'string' ||
+        !/^[a-z0-9][a-z0-9._/-]{0,63}$/.test(value.tierKey) ||
+        !validId(value.poolId) ||
+        !validVersion(value.poolVersion) ||
+        !validAuditShape ||
+        !validId(audit.eventId)
+      )
+        invalid();
+      const input = { ...value };
+      const event: ChangeAuditEvent = {
+        id: audit.eventId,
+        tenantId: tenant,
+        actor: audit.actor,
+        category: 'model',
+        operation: 'registered',
+        scope: 'tenant',
+        resource: { type: 'tier_mapping', id: input.id },
+        details: {
+          tier_key: input.tierKey,
+          tier_mapping_version: input.version,
+          pool_id: input.poolId,
+          pool_version: input.poolVersion,
+        },
+        ...(audit.requestId === undefined ? {} : { requestId: audit.requestId }),
+      };
+      if (!validId(tenant)) invalid();
+      let disposition: RegistryStoreError | undefined;
+      try {
+        return await db.transaction(
+          tenant,
+          async (q) => {
+            try {
+              const pool = await q.query(
+                'SELECT 1 FROM allowed_model_pool_versions WHERE tenant_id=$1 AND id=$2 AND version=$3',
+                [tenant, input.poolId, input.poolVersion],
+              );
+              if (!pool.rowCount) throw new RegistryStoreError('not_found');
+              await q.query(
+                'INSERT INTO tier_mapping_versions (tenant_id,id,version,tier_key,pool_id,pool_version) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING',
+                [tenant, input.id, input.version, input.tierKey, input.poolId, input.poolVersion],
+              );
+              const result = await q.query<{
+                tier_key: string;
+                pool_id: string;
+                pool_version: number;
+              }>(
+                'SELECT tier_key,pool_id,pool_version FROM tier_mapping_versions WHERE tenant_id=$1 AND id=$2 AND version=$3',
+                [tenant, input.id, input.version],
+              );
+              const row = result.rows[0];
+              if (
+                !row ||
+                row.tier_key !== input.tierKey ||
+                row.pool_id !== input.poolId ||
+                row.pool_version !== input.poolVersion
+              )
+                throw new RegistryStoreError('conflict');
+              await writeChangeAuditInTransaction(q, event);
+              return input;
+            } catch (error) {
+              if (
+                error instanceof RegistryStoreError &&
+                ['conflict', 'not_found'].includes(error.reason)
+              )
+                disposition = new RegistryStoreError(error.reason);
+              throw error;
+            }
+          },
+          signal,
+        );
+      } catch {
+        throw disposition ?? new RegistryStoreError('unavailable');
+      }
     },
   });
 }

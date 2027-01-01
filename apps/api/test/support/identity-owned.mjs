@@ -141,8 +141,28 @@ async function login(code, previous) {
 try {
   fixture = await startIdentitySessionFixture();
   const seeded = await fixture.seedReview();
+  const sameHeadSecondPr = await fixture.seedReview(
+    fixture.tenantA,
+    fixture.repositoryA,
+    seeded.headSha,
+    2,
+  );
+  await fixture.admin.query(
+    `UPDATE "${fixture.schema}".review_runs SET created_at=statement_timestamp() WHERE id=$1`,
+    [sameHeadSecondPr.runId],
+  );
+  await fixture.admin.query(
+    `UPDATE "${fixture.schema}".review_runs SET created_at=statement_timestamp()-interval '1 minute' WHERE id=$1`,
+    [seeded.runId],
+  );
   const foreign = await fixture.seedReview(fixture.tenantB, fixture.repositoryB);
-  const actualStore = fixture.store();
+  await fixture.admin.query(
+    `GRANT SELECT (id,tenant_id,repository_id,github_pr_number) ON "${fixture.schema}".pull_requests TO identity_service`,
+  );
+  await fixture.admin.query(
+    `GRANT SELECT (tenant_id,review_run_id,head_sha,snapshot_id,decision,floor_depth) ON "${fixture.schema}".review_run_routing TO identity_service`,
+  );
+  const actualStore = fixture.store({ includePullRequestNumber: true, includeRouting: true });
   const audit = fixture.audit();
   // Observe the committed allow record immediately before the real data-store call.
   // Every store operation remains the actual checked PostgreSQL implementation.
@@ -299,7 +319,17 @@ try {
   assert.equal(view.headers['cache-control'], 'no-store');
   assert.deepEqual(
     JSON.parse(view.body).reviews.map((item) => item.id),
-    [seeded.runId],
+    [sameHeadSecondPr.runId, seeded.runId],
+  );
+  assert.deepEqual(
+    JSON.parse(view.body).reviews.map(({ pullRequestNumber, routing }) => ({
+      pullRequestNumber,
+      routing,
+    })),
+    [
+      { pullRequestNumber: 2, routing: null },
+      { pullRequestNumber: 1, routing: null },
+    ],
   );
   assert.equal(view.body.includes(foreign.runId), false);
   assert.equal(readCount, 1);

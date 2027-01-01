@@ -28,6 +28,7 @@ async function run(): Promise<void> {
     connectionString: configuration.database.identityUrl,
     schema: configuration.database.schema,
     includeRouting: configuration.database.includeRouting === true,
+    includePullRequestNumber: configuration.database.includePullRequestNumber === true,
     appNamespace: configuration.github.namespace,
     githubAppId: configuration.github.appId,
   });
