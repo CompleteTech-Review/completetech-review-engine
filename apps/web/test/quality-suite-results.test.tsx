@@ -1,6 +1,6 @@
 import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import QualityPage from '../app/dashboard-preview/quality/page';
 import {
   SuiteResults,
@@ -483,5 +483,269 @@ describe('quality suite results rendering', () => {
     expect(html).not.toContain('rawReceipt');
     expect(html).not.toContain('providerOutput');
     expect(html).toContain('Outcome: Invalid summary input');
+  });
+
+  it('keeps distinct configurations sharing a corpus separate with colliding short prefixes', () => {
+    const sharedCorpus = 'a'.repeat(64);
+    const configPrefix = 'bbbbbbbbbbbb';
+    const configOne = `${configPrefix}${'1'.repeat(52)}`;
+    const configTwo = `${configPrefix}${'2'.repeat(52)}`;
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      const report = {
+        version: 1,
+        runKind: 'nightly' as const,
+        runIdentity: '9'.repeat(64),
+        status: 'partial' as const,
+        expectedRuns: 3,
+        completedRuns: 2,
+        missing: [{ corpusDigest: sharedCorpus, configurationDigest: 'd'.repeat(64) }],
+        duplicate: [],
+        unexpected: [],
+        unfinished: [],
+        groups: [
+          {
+            corpusDigest: sharedCorpus,
+            configurationDigests: [configOne],
+            completedRuns: 1,
+            completedCases: 12,
+            metrics: {
+              precision: 0.9,
+              recall: null,
+              blockingPrecision: 1,
+              falseBlockRate: 0,
+              inlineCommentsPerPr: 0.5,
+            },
+            timeToFirstReviewStatus: 'not_measured' as const,
+            costPerPrStatus: 'not_measured' as const,
+          },
+          {
+            corpusDigest: sharedCorpus,
+            configurationDigests: [configTwo],
+            completedRuns: 1,
+            completedCases: 28,
+            metrics: {
+              precision: 0.5,
+              recall: 0.75,
+              blockingPrecision: null,
+              falseBlockRate: 0.25,
+              inlineCommentsPerPr: 2.0,
+            },
+            timeToFirstReviewStatus: 'not_measured' as const,
+            costPerPrStatus: 'not_measured' as const,
+          },
+        ],
+      };
+
+      const parsed = parseSuiteSummary({ notification: 'failed', report });
+      expect(parsed.ok).toBe(true);
+      if (parsed.ok) {
+        expect(parsed.value.groups[0]?.configurationDigests).toEqual([configOne]);
+        expect(parsed.value.groups[1]?.configurationDigests).toEqual([configTwo]);
+      }
+
+      const html = renderToStaticMarkup(
+        <SuiteResults entries={[{ notification: 'failed', report }]} />,
+      );
+      expect(errorSpy).not.toHaveBeenCalled();
+
+      const document = new JSDOM(html).window.document;
+      const groups = [...document.querySelectorAll('[role="group"]')];
+      expect(groups).toHaveLength(2);
+
+      const labelOne = groups[0]!.getAttribute('aria-label') ?? '';
+      const labelTwo = groups[1]!.getAttribute('aria-label') ?? '';
+      expect(labelOne).not.toBe(labelTwo);
+      expect(labelOne).toContain(configOne);
+      expect(labelTwo).toContain(configTwo);
+
+      const textOne = groups[0]!.textContent ?? '';
+      const textTwo = groups[1]!.textContent ?? '';
+      expect(textOne).toContain(configOne);
+      expect(textOne).toContain('12 completed cases');
+      expect(textOne).toContain('Precision: 90.0%');
+      expect(textOne).toContain('Recall: Unavailable');
+      expect(textOne).toContain('Blocking precision: 100.0%');
+      expect(textOne).not.toContain(configTwo);
+
+      expect(textTwo).toContain(configTwo);
+      expect(textTwo).toContain('28 completed cases');
+      expect(textTwo).toContain('Precision: 50.0%');
+      expect(textTwo).toContain('Recall: 75.0%');
+      expect(textTwo).toContain('Blocking precision: Unavailable');
+      expect(textTwo).not.toContain(configOne);
+
+      const articleText = document.querySelector('article')?.textContent ?? '';
+      expect(articleText).toContain('Outcome: Partial');
+      expect(articleText).toContain('Notification: Failed (evaluation outcome unaffected)');
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('keeps multiple timeout variants canonical across digest and group reordering', () => {
+    const sharedCorpus = 'e'.repeat(64);
+    const variantFast = '1'.repeat(64);
+    const variantSlow = '2'.repeat(64);
+    const otherConfig = '3'.repeat(64);
+
+    const groupWithVariants = {
+      corpusDigest: sharedCorpus,
+      configurationDigests: [variantSlow, variantFast],
+      completedRuns: 2,
+      completedCases: 40,
+      metrics: {
+        precision: 0.8,
+        recall: 0.7,
+        blockingPrecision: 0.9,
+        falseBlockRate: 0.1,
+        inlineCommentsPerPr: 1.5,
+      },
+    };
+    const otherGroup = {
+      corpusDigest: sharedCorpus,
+      configurationDigests: [otherConfig],
+      completedRuns: 1,
+      completedCases: 10,
+      metrics: null,
+    };
+
+    const first = parseSuiteSummary({
+      notification: 'sent',
+      report: {
+        ...validBaseReport,
+        expectedRuns: 4,
+        completedRuns: 3,
+        groups: [groupWithVariants, otherGroup],
+      },
+    });
+    const reordered = parseSuiteSummary({
+      notification: 'sent',
+      report: {
+        ...validBaseReport,
+        expectedRuns: 4,
+        completedRuns: 3,
+        groups: [
+          otherGroup,
+          { ...groupWithVariants, configurationDigests: [variantFast, variantSlow] },
+        ],
+      },
+    });
+
+    expect(first.ok).toBe(true);
+    expect(reordered.ok).toBe(true);
+    if (first.ok && reordered.ok) {
+      expect(first.value.groups[0]?.configurationDigests).toEqual([variantFast, variantSlow]);
+      expect(reordered.value.groups[1]?.configurationDigests).toEqual([variantFast, variantSlow]);
+    }
+
+    const html = renderToStaticMarkup(
+      <SuiteResults
+        entries={[
+          {
+            notification: 'sent',
+            report: {
+              ...validBaseReport,
+              expectedRuns: 4,
+              completedRuns: 3,
+              groups: [otherGroup, groupWithVariants],
+            },
+          },
+        ]}
+      />,
+    );
+    const groups = [...new JSDOM(html).window.document.querySelectorAll('[role="group"]')];
+    expect(groups).toHaveLength(2);
+    expect(groups[0]!.textContent).toContain(otherConfig);
+    expect(groups[0]!.textContent).toContain('10 completed cases');
+    expect(groups[0]!.textContent).toContain('No metrics available for this corpus group.');
+    expect(groups[1]!.textContent).toContain(
+      `Configuration digests (2): ${variantFast}, ${variantSlow}`,
+    );
+    expect(groups[1]!.textContent).toContain('40 completed cases');
+    expect(groups[1]!.textContent).toContain('Precision: 80.0%');
+  });
+
+  it('rejects malformed configurationDigests lists and duplicate group identities without leaking input', () => {
+    const secret = 'CONFIG_SECRET_DO_NOT_ECHO';
+    const corpus = 'f'.repeat(64);
+    const cfg = 'a'.repeat(64);
+    const invalidGroups: unknown[] = [
+      [{ ...validBaseReport.groups[0], configurationDigests: null }],
+      [{ ...validBaseReport.groups[0], configurationDigests: 'not-an-array' }],
+      [{ ...validBaseReport.groups[0], configurationDigests: {} }],
+      [{ ...validBaseReport.groups[0], configurationDigests: [] }],
+      [{ ...validBaseReport.groups[0], configurationDigests: [123] }],
+      [{ ...validBaseReport.groups[0], configurationDigests: [''] }],
+      [{ ...validBaseReport.groups[0], configurationDigests: [`bad token ${secret}`] }],
+      [{ ...validBaseReport.groups[0], configurationDigests: [cfg, cfg] }],
+      [
+        {
+          ...validBaseReport.groups[0],
+          configurationDigests: Array.from({ length: 1001 }, (_, i) => `cfg-${i}`),
+        },
+      ],
+      [
+        { ...validBaseReport.groups[0], corpusDigest: corpus, configurationDigests: [cfg] },
+        { ...validBaseReport.groups[0], corpusDigest: corpus, configurationDigests: [cfg] },
+      ],
+      [
+        { ...validBaseReport.groups[0], corpusDigest: corpus },
+        { ...validBaseReport.groups[0], corpusDigest: corpus },
+      ],
+    ];
+
+    for (const groups of invalidGroups) {
+      const parsed = parseSuiteSummary({
+        notification: 'sent',
+        report: { ...validBaseReport, groups },
+      });
+      expect(parsed.ok).toBe(false);
+      if (!parsed.ok) {
+        expect(parsed.reason).not.toContain(secret);
+      }
+    }
+  });
+
+  it('keeps legacy synthetic single-group summaries readable when configurationDigests is absent', () => {
+    const parsed = parseSuiteSummary({
+      notification: 'sent',
+      report: {
+        ...validBaseReport,
+        groups: [
+          {
+            ...validBaseReport.groups[0],
+            configuration: { preset: 'should-not-leak', model: 'secret-model' },
+          },
+        ],
+      },
+    });
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.value.groups[0]?.configurationDigests).toEqual([]);
+    }
+
+    const html = renderToStaticMarkup(
+      <SuiteResults
+        entries={[
+          {
+            notification: 'sent',
+            report: {
+              ...validBaseReport,
+              groups: [
+                {
+                  ...validBaseReport.groups[0],
+                  configuration: { preset: 'should-not-leak', model: 'secret-model' },
+                },
+              ],
+            },
+          },
+        ]}
+      />,
+    );
+    expect(html).toContain('Configuration digests: Not provided');
+    expect(html).not.toContain('should-not-leak');
+    expect(html).not.toContain('secret-model');
   });
 });
