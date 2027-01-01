@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "two-path-constant-swap",
+      "class": "seeded",
+      "before": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "object",
+            "properties": {
+              "first": { "type": "array", "items": { "type": "string", "const": "left-value" } },
+              "second": { "type": "array", "items": { "type": "string", "const": "right-value" } }
+            }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "object",
+            "properties": {
+              "first": { "type": "array", "items": { "type": "string", "const": "right-value" } },
+              "second": { "type": "array", "items": { "type": "string", "const": "left-value" } }
+            }
+          }
+        }
+      },
+      "expected": [
+        { "path": "/group/first/$item", "kind": "constant-replaced" },
+        { "path": "/group/second/$item", "kind": "constant-replaced" }
+      ]
+    },
+    {
+      "id": "false-zero-null-additions-and-removals",
+      "class": "seeded",
+      "before": {
+        "type": "object",
+        "properties": {
+          "addedFalse": { "type": "array", "items": { "type": "boolean" } },
+          "removedFalse": { "type": "array", "items": { "type": "boolean", "const": false } },
+          "addedZero": { "type": "array", "items": { "type": "number" } },
+          "removedZero": { "type": "array", "items": { "type": "number", "const": 0 } },
+          "addedNull": { "type": "array", "items": { "type": "null" } },
+          "removedNull": { "type": "array", "items": { "type": "null", "const": null } }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "addedFalse": { "type": "array", "items": { "type": "boolean", "const": false } },
+          "removedFalse": { "type": "array", "items": { "type": "boolean" } },
+          "addedZero": { "type": "array", "items": { "type": "number", "const": 0 } },
+          "removedZero": { "type": "array", "items": { "type": "number" } },
+          "addedNull": { "type": "array", "items": { "type": "null", "const": null } },
+          "removedNull": { "type": "array", "items": { "type": "null" } }
+        }
+      },
+      "expected": [
+        { "path": "/addedFalse/$item", "kind": "constant-added" },
+        { "path": "/addedNull/$item", "kind": "constant-added" },
+        { "path": "/addedZero/$item", "kind": "constant-added" },
+        { "path": "/removedFalse/$item", "kind": "constant-removed" },
+        { "path": "/removedNull/$item", "kind": "constant-removed" },
+        { "path": "/removedZero/$item", "kind": "constant-removed" }
+      ]
+    },
+    {
+      "id": "escaped-nested-property-names",
+      "class": "seeded",
+      "before": {
+        "type": "object",
+        "properties": {
+          "team/blue": {
+            "type": "object",
+            "properties": {
+              "tilde~key": { "type": "array", "items": { "type": "integer" } }
+            }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "team/blue": {
+            "type": "object",
+            "properties": {
+              "tilde~key": { "type": "array", "items": { "type": "integer", "const": 0 } }
+            }
+          }
+        }
+      },
+      "expected": [{ "path": "/team~1blue/tilde~0key/$item", "kind": "constant-added" }]
+    },
+    {
+      "id": "unchanged-clean-schema",
+      "class": "clean",
+      "before": {
+        "type": "object",
+        "properties": {
+          "flags": { "type": "array", "items": { "type": "boolean", "const": true } },
+          "labels": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "flags": { "type": "array", "items": { "type": "boolean", "const": true } },
+          "labels": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "retained-array-item-type-change",
+      "class": "inconclusive",
+      "before": {
+        "type": "object",
+        "properties": {
+          "values": { "type": "array", "items": { "type": "string", "const": "before-value" } }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "values": { "type": "array", "items": { "type": "number", "const": 0 } }
+        }
+      },
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    }
+  ]
+}
