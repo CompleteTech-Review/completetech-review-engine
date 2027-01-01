@@ -1,0 +1,371 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "stylelint-range-corpus-v1",
+  "synthetic": true,
+  "execution": {
+    "status": "executed",
+    "tier": 0,
+    "tool": "stylelint",
+    "toolVersion": "16.14.1"
+  },
+  "cases": [
+    {
+      "id": "overlapping-changed-ranges",
+      "description": "Warnings overlapping changed CSS line ranges, outside changed ranges in a changed file, and in an inventoried unchanged file.",
+      "startLineCheck": {
+        "path": "src/styles/card.css",
+        "line": 6,
+        "expectedStartLineMatch": "changed_file"
+      },
+      "inventory": {
+        "complete": true,
+        "files": ["src/styles/card.css", "src/styles/reset.css"]
+      },
+      "changedFiles": [
+        {
+          "path": "src/styles/card.css",
+          "lines": [
+            { "start": 8, "end": 10 },
+            { "start": 20, "end": 22 }
+          ]
+        }
+      ],
+      "report": {
+        "status": "complete",
+        "warnings": [
+          {
+            "rule": "color-no-hex",
+            "location": {
+              "path": "src/styles/card.css",
+              "line": 6,
+              "column": 3,
+              "endLine": 8,
+              "endColumn": 10
+            }
+          },
+          {
+            "rule": "declaration-no-important",
+            "location": {
+              "path": "src/styles/card.css",
+              "line": 12,
+              "column": 5,
+              "endLine": 13,
+              "endColumn": 1
+            }
+          },
+          {
+            "rule": "length-zero-no-unit",
+            "location": {
+              "path": "src/styles/card.css",
+              "line": 22,
+              "endLine": 24
+            }
+          },
+          {
+            "rule": "selector-class-pattern",
+            "location": {
+              "path": "src/styles/reset.css",
+              "line": 3
+            }
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "rule": "color-no-hex",
+          "location": {
+            "path": "src/styles/card.css",
+            "line": 6,
+            "column": 3,
+            "endLine": 8,
+            "endColumn": 10
+          },
+          "change": "changed_line"
+        },
+        {
+          "rule": "declaration-no-important",
+          "location": {
+            "path": "src/styles/card.css",
+            "line": 12,
+            "column": 5,
+            "endLine": 13,
+            "endColumn": 1
+          },
+          "change": "changed_file"
+        },
+        {
+          "rule": "length-zero-no-unit",
+          "location": {
+            "path": "src/styles/card.css",
+            "line": 22,
+            "endLine": 24
+          },
+          "change": "changed_line"
+        },
+        {
+          "rule": "selector-class-pattern",
+          "location": {
+            "path": "src/styles/reset.css",
+            "line": 3
+          },
+          "change": "unchanged_file"
+        }
+      ]
+    },
+    {
+      "id": "exact-duplicate-observations",
+      "description": "Two identical Stylelint warnings at the same position collapse to one diagnostic.",
+      "inventory": {
+        "complete": true,
+        "files": ["src/styles/button.css"]
+      },
+      "changedFiles": [
+        {
+          "path": "src/styles/button.css",
+          "lines": [{ "start": 10, "end": 14 }]
+        }
+      ],
+      "report": {
+        "status": "complete",
+        "warnings": [
+          {
+            "rule": "color-no-hex",
+            "location": {
+              "path": "src/styles/button.css",
+              "line": 12,
+              "column": 3,
+              "endLine": 12,
+              "endColumn": 10
+            }
+          },
+          {
+            "rule": "color-no-hex",
+            "location": {
+              "path": "src/styles/button.css",
+              "line": 12,
+              "column": 3,
+              "endLine": 12,
+              "endColumn": 10
+            }
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "rule": "color-no-hex",
+          "location": {
+            "path": "src/styles/button.css",
+            "line": 12,
+            "column": 3,
+            "endLine": 12,
+            "endColumn": 10
+          },
+          "change": "changed_line"
+        }
+      ]
+    },
+    {
+      "id": "distinct-rules-same-position",
+      "description": "Two distinct Stylelint rules sharing the exact same location remain separate diagnostics.",
+      "inventory": {
+        "complete": true,
+        "files": ["src/styles/theme.css"]
+      },
+      "changedFiles": [
+        {
+          "path": "src/styles/theme.css",
+          "lines": [{ "start": 4, "end": 7 }]
+        }
+      ],
+      "report": {
+        "status": "complete",
+        "warnings": [
+          {
+            "rule": "declaration-no-important",
+            "location": {
+              "path": "src/styles/theme.css",
+              "line": 5,
+              "column": 3,
+              "endLine": 5,
+              "endColumn": 18
+            }
+          },
+          {
+            "rule": "color-no-hex",
+            "location": {
+              "path": "src/styles/theme.css",
+              "line": 5,
+              "column": 3,
+              "endLine": 5,
+              "endColumn": 18
+            }
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "rule": "color-no-hex",
+          "location": {
+            "path": "src/styles/theme.css",
+            "line": 5,
+            "column": 3,
+            "endLine": 5,
+            "endColumn": 18
+          },
+          "change": "changed_line"
+        },
+        {
+          "rule": "declaration-no-important",
+          "location": {
+            "path": "src/styles/theme.css",
+            "line": 5,
+            "column": 3,
+            "endLine": 5,
+            "endColumn": 18
+          },
+          "change": "changed_line"
+        }
+      ]
+    },
+    {
+      "id": "corrected-clean-stylesheet",
+      "description": "A complete Stylelint report with zero warnings for a corrected changed stylesheet.",
+      "inventory": {
+        "complete": true,
+        "files": ["src/styles/modal.css"]
+      },
+      "changedFiles": [
+        {
+          "path": "src/styles/modal.css",
+          "lines": [{ "start": 1, "end": 8 }]
+        }
+      ],
+      "report": {
+        "status": "complete",
+        "warnings": []
+      },
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "unreviewed-inventory-file",
+      "description": "A warning reported on a file outside the reviewed inventory is classified as unreviewed_file.",
+      "inventory": {
+        "complete": true,
+        "files": ["src/styles/card.css"]
+      },
+      "changedFiles": [
+        {
+          "path": "src/styles/card.css",
+          "lines": [{ "start": 8, "end": 10 }]
+        }
+      ],
+      "report": {
+        "status": "complete",
+        "warnings": [
+          {
+            "rule": "color-no-hex",
+            "location": {
+              "path": "vendor/legacy.css",
+              "line": 4
+            }
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "state": "unreviewed",
+      "expected": [
+        {
+          "rule": "color-no-hex",
+          "location": {
+            "path": "vendor/legacy.css",
+            "line": 4
+          },
+          "change": "unreviewed_file"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-report",
+      "description": "An incomplete Stylelint report is preserved as incomplete with empty diagnostics.",
+      "inventory": {
+        "complete": true,
+        "files": ["src/styles/card.css"]
+      },
+      "changedFiles": [
+        {
+          "path": "src/styles/card.css",
+          "lines": [{ "start": 8, "end": 10 }]
+        }
+      ],
+      "report": {
+        "status": "incomplete",
+        "warnings": [
+          {
+            "rule": "color-no-hex",
+            "location": {
+              "path": "src/styles/card.css",
+              "line": 9
+            }
+          }
+        ]
+      },
+      "expectedStatus": "incomplete",
+      "state": "incomplete",
+      "expected": []
+    },
+    {
+      "id": "incomplete-inventory",
+      "description": "A complete report paired with an incomplete file inventory degrades to incomplete.",
+      "inventory": {
+        "complete": false,
+        "files": ["src/styles/card.css"]
+      },
+      "changedFiles": [
+        {
+          "path": "src/styles/card.css",
+          "lines": [{ "start": 8, "end": 10 }]
+        }
+      ],
+      "report": {
+        "status": "complete",
+        "warnings": [
+          {
+            "rule": "color-no-hex",
+            "location": {
+              "path": "src/styles/card.css",
+              "line": 9
+            }
+          }
+        ]
+      },
+      "expectedStatus": "incomplete",
+      "state": "incomplete",
+      "expected": []
+    },
+    {
+      "id": "parse-failure-report",
+      "description": "A CSS parse failure is preserved as parse_failure and is distinct from a clean report.",
+      "inventory": {
+        "complete": true,
+        "files": ["src/styles/broken.css"]
+      },
+      "changedFiles": [
+        {
+          "path": "src/styles/broken.css",
+          "lines": [{ "start": 1, "end": 5 }]
+        }
+      ],
+      "report": {
+        "status": "parse_failure",
+        "warnings": []
+      },
+      "expectedStatus": "parse_failure",
+      "state": "parse_failure",
+      "expected": []
+    }
+  ]
+}
