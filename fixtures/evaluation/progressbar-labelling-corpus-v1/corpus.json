@@ -1,0 +1,635 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-upload-and-scan",
+      "baseline": {
+        "snapshotId": "upload-and-scan-base",
+        "complete": true,
+        "elements": [
+          {
+            "documentId": "upload-form",
+            "elementId": "file-transfer",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "resolved",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [
+              { "source": "aria-labelledby", "status": "present", "targetId": "transfer-label" }
+            ],
+            "indeterminate": false,
+            "value": 64,
+            "valueText": "64% uploaded",
+            "location": { "path": "src/upload/TransferStep.tsx", "line": 32, "column": 7 }
+          },
+          {
+            "documentId": "upload-form",
+            "elementId": "safety-scan",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "resolved",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [{ "source": "aria-label", "status": "present" }],
+            "indeterminate": true,
+            "location": { "path": "src/upload/ScanStep.tsx", "line": 18, "column": 5 }
+          }
+        ]
+      },
+      "current": {
+        "snapshotId": "upload-and-scan-head",
+        "complete": true,
+        "elements": [
+          {
+            "documentId": "upload-form",
+            "elementId": "safety-scan",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "missing",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [],
+            "indeterminate": true,
+            "location": { "path": "src/upload/ScanStep.tsx", "line": 21, "column": 9 }
+          },
+          {
+            "documentId": "upload-form",
+            "elementId": "file-transfer",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "missing",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [
+              { "source": "aria-labelledby", "status": "missing", "targetId": "transfer-label" }
+            ],
+            "indeterminate": false,
+            "value": 64,
+            "valueText": "64% uploaded",
+            "location": { "path": "src/upload/TransferStep.tsx", "line": 30, "column": 7 }
+          }
+        ]
+      },
+      "expected": {
+        "verified": [
+          {
+            "rule": "accessfirst/progressbar-name-loss",
+            "documentId": "upload-form",
+            "elementId": "file-transfer",
+            "elementKind": "aria",
+            "baselineNameStatus": "resolved",
+            "currentNameStatus": "missing",
+            "lossReason": "missing_target",
+            "missingTargetIds": ["transfer-label"],
+            "labelCount": 1,
+            "indeterminate": false,
+            "baselineLocation": { "path": "src/upload/TransferStep.tsx", "line": 32, "column": 7 },
+            "currentLocation": { "path": "src/upload/TransferStep.tsx", "line": 30, "column": 7 },
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          },
+          {
+            "rule": "accessfirst/progressbar-name-loss",
+            "documentId": "upload-form",
+            "elementId": "safety-scan",
+            "elementKind": "aria",
+            "baselineNameStatus": "resolved",
+            "currentNameStatus": "missing",
+            "lossReason": "missing_name",
+            "missingTargetIds": [],
+            "labelCount": 0,
+            "indeterminate": true,
+            "baselineLocation": { "path": "src/upload/ScanStep.tsx", "line": 18, "column": 5 },
+            "currentLocation": { "path": "src/upload/ScanStep.tsx", "line": 21, "column": 9 },
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          }
+        ],
+        "unresolved": [],
+        "retained": [],
+        "hidden": [],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "clean-upload-with-fallback",
+      "baseline": {
+        "snapshotId": "fallback-base",
+        "complete": true,
+        "elements": [
+          {
+            "documentId": "upload-form",
+            "elementId": "file-transfer",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "resolved",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [
+              { "source": "aria-labelledby", "status": "present", "targetId": "transfer-label" },
+              { "source": "aria-label", "status": "present" }
+            ],
+            "indeterminate": false,
+            "value": 64,
+            "valueText": "64% uploaded",
+            "location": { "path": "src/upload/TransferStep.tsx", "line": 32, "column": 7 }
+          }
+        ]
+      },
+      "current": {
+        "snapshotId": "fallback-head",
+        "complete": true,
+        "elements": [
+          {
+            "documentId": "upload-form",
+            "elementId": "file-transfer",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "resolved",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [
+              { "source": "aria-labelledby", "status": "missing", "targetId": "transfer-label" },
+              { "source": "aria-label", "status": "present" }
+            ],
+            "indeterminate": false,
+            "value": 64,
+            "valueText": "64% uploaded",
+            "location": { "path": "src/upload/TransferStep.tsx", "line": 30, "column": 7 }
+          }
+        ]
+      },
+      "expected": {
+        "verified": [],
+        "unresolved": [],
+        "retained": [
+          {
+            "documentId": "upload-form",
+            "elementId": "file-transfer",
+            "elementKind": "aria",
+            "baselineLocation": { "path": "src/upload/TransferStep.tsx", "line": 32, "column": 7 },
+            "currentLocation": { "path": "src/upload/TransferStep.tsx", "line": 30, "column": 7 }
+          }
+        ],
+        "hidden": [],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "clean-hidden-scan",
+      "baseline": {
+        "snapshotId": "hidden-scan-base",
+        "complete": true,
+        "elements": [
+          {
+            "documentId": "upload-form",
+            "elementId": "safety-scan",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "resolved",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [{ "source": "aria-label", "status": "present" }],
+            "indeterminate": true,
+            "location": { "path": "src/upload/ScanStep.tsx", "line": 18, "column": 5 }
+          }
+        ]
+      },
+      "current": {
+        "snapshotId": "hidden-scan-head",
+        "complete": true,
+        "elements": [
+          {
+            "documentId": "upload-form",
+            "elementId": "safety-scan",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "hidden",
+            "nameStatus": "missing",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [],
+            "indeterminate": true,
+            "location": { "path": "src/upload/ScanStep.tsx", "line": 21, "column": 9 }
+          }
+        ]
+      },
+      "expected": {
+        "verified": [],
+        "unresolved": [],
+        "retained": [],
+        "hidden": [
+          {
+            "documentId": "upload-form",
+            "elementId": "safety-scan",
+            "elementKind": "aria",
+            "baselineLocation": { "path": "src/upload/ScanStep.tsx", "line": 18, "column": 5 },
+            "currentLocation": { "path": "src/upload/ScanStep.tsx", "line": 21, "column": 9 }
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "seeded-native-finalization",
+      "baseline": {
+        "snapshotId": "finalization-base",
+        "complete": true,
+        "elements": [
+          {
+            "documentId": "upload-form",
+            "elementId": "save-file",
+            "elementKind": "native-progress",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "resolved",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [
+              { "source": "native-label", "status": "present", "targetId": "save-label" }
+            ],
+            "value": 0.8,
+            "location": { "path": "src/upload/SaveStep.tsx", "line": 19, "column": 5 }
+          },
+          {
+            "documentId": "upload-form",
+            "elementId": "save-preview",
+            "elementKind": "native-progress",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "resolved",
+            "namingEvidenceSupplied": true,
+            "value": 0.2,
+            "location": { "path": "src/upload/SaveStep.tsx", "line": 26, "column": 5 }
+          },
+          {
+            "documentId": "upload-form",
+            "elementId": "save-details",
+            "elementKind": "native-progress",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "resolved",
+            "namingEvidenceSupplied": true,
+            "value": 0.4,
+            "location": { "path": "src/upload/SaveStep.tsx", "line": 33, "column": 5 }
+          }
+        ]
+      },
+      "current": {
+        "snapshotId": "finalization-head",
+        "complete": true,
+        "elements": [
+          {
+            "documentId": "upload-form",
+            "elementId": "save-file",
+            "elementKind": "native-progress",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "missing",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [
+              { "source": "native-label", "status": "missing", "targetId": "save-label" }
+            ],
+            "value": 0.8,
+            "location": { "path": "src/upload/SaveStep.tsx", "line": 17, "column": 5 }
+          },
+          {
+            "documentId": "upload-form",
+            "elementId": "save-preview",
+            "elementKind": "native-progress",
+            "role": null,
+            "visibility": "exposed",
+            "nameStatus": "missing",
+            "namingEvidenceSupplied": true,
+            "value": 0.2,
+            "location": { "path": "src/upload/SaveStep.tsx", "line": 24, "column": 5 }
+          },
+          {
+            "documentId": "upload-form",
+            "elementId": "save-details",
+            "elementKind": "native-progress",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "missing",
+            "namingEvidenceSupplied": false,
+            "value": 0.4,
+            "location": { "path": "src/upload/SaveStep.tsx", "line": 31, "column": 5 }
+          }
+        ]
+      },
+      "expected": {
+        "verified": [
+          {
+            "rule": "accessfirst/progressbar-name-loss",
+            "documentId": "upload-form",
+            "elementId": "save-file",
+            "elementKind": "native-progress",
+            "baselineNameStatus": "resolved",
+            "currentNameStatus": "missing",
+            "lossReason": "missing_target",
+            "missingTargetIds": ["save-label"],
+            "labelCount": 1,
+            "indeterminate": false,
+            "baselineLocation": { "path": "src/upload/SaveStep.tsx", "line": 19, "column": 5 },
+            "currentLocation": { "path": "src/upload/SaveStep.tsx", "line": 17, "column": 5 },
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          }
+        ],
+        "unresolved": [],
+        "retained": [],
+        "hidden": [],
+        "inconclusive": [
+          {
+            "documentId": "upload-form",
+            "elementId": "save-preview",
+            "elementKind": "native-progress",
+            "baselineLocation": { "path": "src/upload/SaveStep.tsx", "line": 26, "column": 5 },
+            "currentLocation": { "path": "src/upload/SaveStep.tsx", "line": 24, "column": 5 }
+          },
+          {
+            "documentId": "upload-form",
+            "elementId": "save-details",
+            "elementKind": "native-progress",
+            "baselineLocation": { "path": "src/upload/SaveStep.tsx", "line": 33, "column": 5 },
+            "currentLocation": { "path": "src/upload/SaveStep.tsx", "line": 31, "column": 5 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "seeded-reused-transfer-id",
+      "baseline": {
+        "snapshotId": "attachments-base",
+        "complete": true,
+        "elements": [
+          {
+            "documentId": "upload-form",
+            "elementId": "file-transfer",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "resolved",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [
+              { "source": "aria-labelledby", "status": "present", "targetId": "transfer-label" }
+            ],
+            "value": 64,
+            "valueText": "64% uploaded",
+            "location": { "path": "src/upload/TransferStep.tsx", "line": 32, "column": 7 }
+          },
+          {
+            "documentId": "attachment-frame",
+            "elementId": "file-transfer",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "resolved",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [
+              { "source": "aria-labelledby", "status": "present", "targetId": "transfer-label" }
+            ],
+            "value": 64,
+            "valueText": "64% uploaded",
+            "location": { "path": "src/upload/TransferStep.tsx", "line": 32, "column": 7 }
+          }
+        ]
+      },
+      "current": {
+        "snapshotId": "attachments-head",
+        "complete": true,
+        "elements": [
+          {
+            "documentId": "attachment-frame",
+            "elementId": "file-transfer",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "missing",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [
+              { "source": "aria-labelledby", "status": "missing", "targetId": "transfer-label" }
+            ],
+            "value": 64,
+            "valueText": "64% uploaded",
+            "location": { "path": "src/upload/TransferStep.tsx", "line": 30, "column": 7 }
+          },
+          {
+            "documentId": "upload-form",
+            "elementId": "file-transfer",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "resolved",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [
+              { "source": "aria-labelledby", "status": "present", "targetId": "transfer-label" }
+            ],
+            "value": 64,
+            "valueText": "64% uploaded",
+            "location": { "path": "src/upload/TransferStep.tsx", "line": 30, "column": 7 }
+          }
+        ]
+      },
+      "expected": {
+        "verified": [
+          {
+            "rule": "accessfirst/progressbar-name-loss",
+            "documentId": "attachment-frame",
+            "elementId": "file-transfer",
+            "elementKind": "aria",
+            "baselineNameStatus": "resolved",
+            "currentNameStatus": "missing",
+            "lossReason": "missing_target",
+            "missingTargetIds": ["transfer-label"],
+            "labelCount": 1,
+            "indeterminate": false,
+            "baselineLocation": { "path": "src/upload/TransferStep.tsx", "line": 32, "column": 7 },
+            "currentLocation": { "path": "src/upload/TransferStep.tsx", "line": 30, "column": 7 },
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          }
+        ],
+        "unresolved": [],
+        "retained": [
+          {
+            "documentId": "upload-form",
+            "elementId": "file-transfer",
+            "elementKind": "aria",
+            "baselineLocation": { "path": "src/upload/TransferStep.tsx", "line": 32, "column": 7 },
+            "currentLocation": { "path": "src/upload/TransferStep.tsx", "line": 30, "column": 7 }
+          }
+        ],
+        "hidden": [],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "uncertain-scan-target",
+      "baseline": {
+        "snapshotId": "scan-labels-base",
+        "complete": true,
+        "elements": [
+          {
+            "documentId": "upload-form",
+            "elementId": "safety-scan",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "resolved",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [
+              { "source": "aria-labelledby", "status": "present", "targetId": "scan-heading" },
+              { "source": "aria-labelledby", "status": "present", "targetId": "file-name" }
+            ],
+            "indeterminate": true,
+            "location": { "path": "src/upload/ScanStep.tsx", "line": 18, "column": 5 }
+          },
+          {
+            "documentId": "upload-form",
+            "elementId": "batch-scan",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "resolved",
+            "namingEvidenceSupplied": true,
+            "value": 40,
+            "location": { "path": "src/upload/ScanStep.tsx", "line": 30, "column": 5 }
+          }
+        ]
+      },
+      "current": {
+        "snapshotId": "scan-labels-head",
+        "complete": true,
+        "elements": [
+          {
+            "documentId": "upload-form",
+            "elementId": "safety-scan",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "missing",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [
+              { "source": "aria-labelledby", "status": "missing", "targetId": "scan-heading" },
+              { "source": "aria-labelledby", "status": "unresolved", "targetId": "file-name" }
+            ],
+            "indeterminate": true,
+            "location": { "path": "src/upload/ScanStep.tsx", "line": 21, "column": 9 }
+          },
+          {
+            "documentId": "upload-form",
+            "elementId": "batch-scan",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "indeterminate",
+            "namingEvidenceSupplied": true,
+            "value": 40,
+            "location": { "path": "src/upload/ScanStep.tsx", "line": 33, "column": 9 }
+          }
+        ]
+      },
+      "expected": {
+        "verified": [],
+        "unresolved": [
+          {
+            "rule": "accessfirst/progressbar-name-loss",
+            "documentId": "upload-form",
+            "elementId": "safety-scan",
+            "elementKind": "aria",
+            "baselineNameStatus": "resolved",
+            "currentNameStatus": "missing",
+            "lossReason": "unresolved_input",
+            "missingTargetIds": ["scan-heading"],
+            "labelCount": 2,
+            "indeterminate": true,
+            "baselineLocation": { "path": "src/upload/ScanStep.tsx", "line": 18, "column": 5 },
+            "currentLocation": { "path": "src/upload/ScanStep.tsx", "line": 21, "column": 9 },
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          }
+        ],
+        "retained": [],
+        "hidden": [],
+        "inconclusive": [
+          {
+            "documentId": "upload-form",
+            "elementId": "batch-scan",
+            "elementKind": "aria",
+            "baselineLocation": { "path": "src/upload/ScanStep.tsx", "line": 30, "column": 5 },
+            "currentLocation": { "path": "src/upload/ScanStep.tsx", "line": 33, "column": 9 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "uncertain-partial-upload",
+      "baseline": {
+        "snapshotId": "partial-upload-base",
+        "complete": true,
+        "elements": [
+          {
+            "documentId": "upload-form",
+            "elementId": "file-transfer",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "resolved",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [
+              { "source": "aria-labelledby", "status": "present", "targetId": "transfer-label" }
+            ],
+            "value": 64,
+            "valueText": "64% uploaded",
+            "location": { "path": "src/upload/TransferStep.tsx", "line": 32, "column": 7 }
+          }
+        ]
+      },
+      "current": {
+        "snapshotId": "partial-upload-head",
+        "complete": false,
+        "elements": [
+          {
+            "documentId": "upload-form",
+            "elementId": "file-transfer",
+            "elementKind": "aria",
+            "role": "progressbar",
+            "visibility": "exposed",
+            "nameStatus": "missing",
+            "namingEvidenceSupplied": true,
+            "nameTargets": [
+              { "source": "aria-labelledby", "status": "missing", "targetId": "transfer-label" }
+            ],
+            "value": 64,
+            "valueText": "64% uploaded",
+            "location": { "path": "src/upload/TransferStep.tsx", "line": 30, "column": 7 }
+          }
+        ]
+      },
+      "expected": {
+        "verified": [],
+        "unresolved": [
+          {
+            "rule": "accessfirst/progressbar-name-loss",
+            "documentId": "upload-form",
+            "elementId": "file-transfer",
+            "elementKind": "aria",
+            "baselineNameStatus": "resolved",
+            "currentNameStatus": "missing",
+            "lossReason": "unresolved_input",
+            "missingTargetIds": ["transfer-label"],
+            "labelCount": 1,
+            "indeterminate": false,
+            "baselineLocation": { "path": "src/upload/TransferStep.tsx", "line": 32, "column": 7 },
+            "currentLocation": { "path": "src/upload/TransferStep.tsx", "line": 30, "column": 7 },
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          }
+        ],
+        "retained": [],
+        "hidden": [],
+        "inconclusive": []
+      }
+    }
+  ]
+}
