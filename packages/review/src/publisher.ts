@@ -208,6 +208,7 @@ function renderSuggestion(
   if (lines.slice(first, position.line).join('\n') !== expected) return '';
 
   // Parse a prospective file in memory. The snapshot and worktree are read-only inputs.
+  const isDeclaration = /\.d\.[cm]?ts$/u.test(position.path);
   const isScript = /\.(?:[cm]?[jt]s|[jt]sx)$/u.test(position.path);
   const isJson = position.path.endsWith('.json');
   if (isScript || isJson) {
@@ -219,7 +220,26 @@ function renderSuggestion(
     if (hasFinalNewline && proposedLines.length > 0) proposedLines.push('');
     const proposed = proposedLines.join('\n');
     try {
-      if (isScript) {
+      if (isDeclaration) {
+        // transpileModule throws during emit on declaration files (.d.ts, .d.mts, .d.cts).
+        // Use a syntax-only parse with no project compiler or repository configuration.
+        const sourceFile = ts.createSourceFile(
+          position.path,
+          proposed,
+          ts.ScriptTarget.ESNext,
+          false,
+          ts.ScriptKind.TS,
+        );
+        const parseDiagnostics = (
+          sourceFile as ts.SourceFile & { parseDiagnostics?: readonly ts.Diagnostic[] }
+        ).parseDiagnostics;
+        if (
+          !Array.isArray(parseDiagnostics) ||
+          parseDiagnostics.some((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error)
+        ) {
+          return '';
+        }
+      } else if (isScript) {
         const diagnostics = ts.transpileModule(proposed, {
           fileName: position.path,
           compilerOptions: { jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ESNext },
