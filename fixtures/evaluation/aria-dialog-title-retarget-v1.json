@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "mappingVersion": "none",
+  "scope": "Synthetic paired static dialog and title ownership observations; no title text or WCAG mapping is included.",
+  "cases": [
+    { "id": "swapped-title-reference", "expected": "finding" },
+    {
+      "id": "equal-visible-text-still-retargeted",
+      "expected": "finding",
+      "note": "The titles have equal visible text; stable ownership identities still distinguish them."
+    },
+    { "id": "repeated-id-in-distinct-scope", "expected": "finding" },
+    { "id": "shared-name-source", "expected": "mixed_or_shared_name" },
+    { "id": "coordinated-title-rename", "expected": "clean" }
+  ]
+}

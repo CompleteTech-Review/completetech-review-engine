@@ -1,0 +1,7 @@
+# ARIA dialog title retarget
+
+`detectAriaDialogTitleRetarget` compares paired, caller-normalized static inventories. Stable dialog and title identities pair ownership across revisions. Each dialog must have one explicit `aria-labelledby` token and an explicit title-only name source; ID references are resolved by `inspectAriaRelationshipTargets` within the same document and tree scope.
+
+A finding requires a uniquely resolved, nonempty title owned by the dialog before the change, a retained nonempty title still owned by that dialog afterward, and an after-reference that uniquely resolves to a nonempty title explicitly owned by another dialog. This identifies a retarget while the original dialog and title remain present. Finding and uncertainty records contain mapping version, stable IDs and source locations, never title text.
+
+Mixed or shared name sources, unresolved or duplicate IDs, unproven ownership, empty or unknown titles, dynamic content, incomplete inventories, and missing dialog identities remain uncertain. Equal visible title text does not merge ownership identities. A coordinated ID rename that preserves the dialog's title ownership remains clean. The helper uses static observations only: it does not execute a browser, calculate accessible names, or apply built-in WCAG mappings. The evaluation corpus is synthetic and measures three labeled positives and two clean/uncertain controls.
