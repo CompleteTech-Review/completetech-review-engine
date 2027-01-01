@@ -64,10 +64,20 @@ export type MergeGroupReuseResult =
   | { readonly kind: 'rejected'; readonly reason: string }
   | { readonly kind: 'write_uncertain'; readonly headSha: string };
 
+export interface MergeGroupReuseCoordinator {
+  (
+    comparison: MergeGroupComparison,
+    delivery: MergeGroupDelivery,
+    source: CompletedMergeGroupSource,
+    signal?: AbortSignal,
+  ): Promise<MergeGroupReuseResult>;
+  isFull(): boolean;
+}
+
 /** Coordinate offline planning and safe reuse publication. The reporter is retained for this coordinator's lifetime. */
 export function createMergeGroupReuseCoordinator(writer: CheckRunWriter, dashboardOrigin: string) {
   const report = createMergeGroupCheckReporter(writer, dashboardOrigin);
-  return async function coordinate(
+  const coordinate: MergeGroupReuseCoordinator = async function coordinate(
     comparison: MergeGroupComparison,
     delivery: MergeGroupDelivery,
     source: CompletedMergeGroupSource,
@@ -133,4 +143,6 @@ export function createMergeGroupReuseCoordinator(writer: CheckRunWriter, dashboa
       return { kind: 'rejected', reason: 'reporter rejected the publication preflight' };
     }
   };
+  coordinate.isFull = report.isFull;
+  return coordinate;
 }
