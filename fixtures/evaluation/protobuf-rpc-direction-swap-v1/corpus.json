@@ -1,0 +1,607 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "protobuf-rpc-direction-swap-v1",
+  "externalFloors": {
+    "status": "open",
+    "note": "Owner-recorded precision/recall floors and live replay harness (#409, #413, #587) are outside this offline unit corpus."
+  },
+  "replays": [
+    {
+      "id": "seeded-swap-with-conflicts",
+      "beforeRpcs": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "acme.v1.OrderService",
+            "methods": [
+              {
+                "name": "Submit",
+                "requestType": "acme.v1.SubmitRequest",
+                "responseType": "acme.v1.SubmitResponse",
+                "source": { "file": "proto/acme/order.proto", "line": 10 }
+              }
+            ]
+          },
+          {
+            "fullName": "beta.v1.OrderService",
+            "methods": [
+              {
+                "name": "Submit",
+                "requestType": "beta.v1.SubmitRequest",
+                "responseType": "beta.v1.SubmitResponse",
+                "source": { "file": "proto/beta/order.proto", "line": 8 }
+              }
+            ]
+          }
+        ]
+      },
+      "afterRpcs": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "acme.v1.OrderService",
+            "methods": [
+              {
+                "name": "Submit",
+                "requestType": "acme.v1.SubmitResponse",
+                "responseType": "acme.v1.SubmitRequest",
+                "source": { "file": "proto/acme/order.proto", "line": 12 }
+              }
+            ]
+          },
+          {
+            "fullName": "beta.v1.OrderService",
+            "methods": [
+              {
+                "name": "Submit",
+                "requestType": "beta.v1.SubmitRequest",
+                "responseType": "beta.v1.SubmitResponse",
+                "source": { "file": "proto/beta/order.proto", "line": 8 }
+              }
+            ]
+          }
+        ]
+      },
+      "beforeMessages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "acme.v1.SubmitRequest",
+            "fields": [
+              {
+                "number": 1,
+                "name": "order_id",
+                "type": "string",
+                "source": { "file": "proto/acme/order.proto", "line": 20 }
+              },
+              {
+                "number": 2,
+                "name": "amount",
+                "type": "int64",
+                "source": { "file": "proto/acme/order.proto", "line": 21 }
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.SubmitResponse",
+            "fields": [
+              {
+                "number": 1,
+                "name": "accepted",
+                "type": "bool",
+                "source": { "file": "proto/acme/order.proto", "line": 26 }
+              },
+              {
+                "number": 2,
+                "name": "total",
+                "type": "int64",
+                "source": { "file": "proto/acme/order.proto", "line": 27 }
+              }
+            ]
+          },
+          {
+            "fullName": "beta.v1.SubmitRequest",
+            "fields": [{ "number": 1, "name": "id", "type": "string" }]
+          },
+          {
+            "fullName": "beta.v1.SubmitResponse",
+            "fields": [{ "number": 1, "name": "ok", "type": "bool" }]
+          }
+        ]
+      },
+      "afterMessages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "acme.v1.SubmitRequest",
+            "fields": [
+              {
+                "number": 1,
+                "name": "order_id",
+                "type": "string",
+                "source": { "file": "proto/acme/order.proto", "line": 20 }
+              },
+              {
+                "number": 2,
+                "name": "amount",
+                "type": "int64",
+                "source": { "file": "proto/acme/order.proto", "line": 21 }
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.SubmitResponse",
+            "fields": [
+              {
+                "number": 1,
+                "name": "accepted",
+                "type": "bool",
+                "source": { "file": "proto/acme/order.proto", "line": 26 }
+              },
+              {
+                "number": 2,
+                "name": "total",
+                "type": "int64",
+                "source": { "file": "proto/acme/order.proto", "line": 27 }
+              }
+            ]
+          },
+          {
+            "fullName": "beta.v1.SubmitRequest",
+            "fields": [{ "number": 1, "name": "id", "type": "string" }]
+          },
+          {
+            "fullName": "beta.v1.SubmitResponse",
+            "fields": [{ "number": 1, "name": "ok", "type": "bool" }]
+          }
+        ]
+      },
+      "expectedSwaps": [
+        {
+          "fullName": "acme.v1.OrderService",
+          "methodName": "Submit",
+          "beforeRequestType": "acme.v1.SubmitRequest",
+          "afterRequestType": "acme.v1.SubmitResponse",
+          "beforeResponseType": "acme.v1.SubmitResponse",
+          "afterResponseType": "acme.v1.SubmitRequest",
+          "beforeSource": { "file": "proto/acme/order.proto", "line": 10 },
+          "afterSource": { "file": "proto/acme/order.proto", "line": 12 },
+          "wireIncompatible": false,
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "expectedConflicts": [
+        {
+          "fullName": "acme.v1.OrderService",
+          "methodName": "Submit",
+          "direction": "request",
+          "beforeMessageType": "acme.v1.SubmitRequest",
+          "afterMessageType": "acme.v1.SubmitResponse",
+          "fieldNumber": 1,
+          "beforeName": "order_id",
+          "afterName": "accepted",
+          "beforeType": "string",
+          "afterType": "bool",
+          "beforeMethodSource": { "file": "proto/acme/order.proto", "line": 10 },
+          "afterMethodSource": { "file": "proto/acme/order.proto", "line": 12 },
+          "beforeFieldSource": { "file": "proto/acme/order.proto", "line": 20 },
+          "afterFieldSource": { "file": "proto/acme/order.proto", "line": 26 },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "fullName": "acme.v1.OrderService",
+          "methodName": "Submit",
+          "direction": "response",
+          "beforeMessageType": "acme.v1.SubmitResponse",
+          "afterMessageType": "acme.v1.SubmitRequest",
+          "fieldNumber": 1,
+          "beforeName": "accepted",
+          "afterName": "order_id",
+          "beforeType": "bool",
+          "afterType": "string",
+          "beforeMethodSource": { "file": "proto/acme/order.proto", "line": 10 },
+          "afterMethodSource": { "file": "proto/acme/order.proto", "line": 12 },
+          "beforeFieldSource": { "file": "proto/acme/order.proto", "line": 26 },
+          "afterFieldSource": { "file": "proto/acme/order.proto", "line": 20 },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "seeded-swap-no-conflicts",
+      "beforeRpcs": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "acme.v1.PingService",
+            "methods": [
+              {
+                "name": "Exchange",
+                "requestType": "acme.v1.PingInput",
+                "responseType": "acme.v1.PingOutput",
+                "source": { "file": "proto/acme/ping.proto", "line": 5 }
+              }
+            ]
+          }
+        ]
+      },
+      "afterRpcs": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "acme.v1.PingService",
+            "methods": [
+              {
+                "name": "Exchange",
+                "requestType": "acme.v1.PingOutput",
+                "responseType": "acme.v1.PingInput",
+                "source": { "file": "proto/acme/ping.proto", "line": 6 }
+              }
+            ]
+          }
+        ]
+      },
+      "beforeMessages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "acme.v1.PingInput",
+            "fields": [{ "number": 1, "name": "token", "type": "string" }]
+          },
+          {
+            "fullName": "acme.v1.PingOutput",
+            "fields": [{ "number": 1, "name": "echo", "type": "string" }]
+          }
+        ]
+      },
+      "afterMessages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "acme.v1.PingInput",
+            "fields": [{ "number": 1, "name": "token", "type": "string" }]
+          },
+          {
+            "fullName": "acme.v1.PingOutput",
+            "fields": [{ "number": 1, "name": "echo", "type": "string" }]
+          }
+        ]
+      },
+      "expectedSwaps": [
+        {
+          "fullName": "acme.v1.PingService",
+          "methodName": "Exchange",
+          "beforeRequestType": "acme.v1.PingInput",
+          "afterRequestType": "acme.v1.PingOutput",
+          "beforeResponseType": "acme.v1.PingOutput",
+          "afterResponseType": "acme.v1.PingInput",
+          "beforeSource": { "file": "proto/acme/ping.proto", "line": 5 },
+          "afterSource": { "file": "proto/acme/ping.proto", "line": 6 },
+          "wireIncompatible": false,
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "expectedConflicts": []
+    },
+    {
+      "id": "seeded-swap-and-field-edit",
+      "beforeRpcs": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "acme.v1.SyncService",
+            "methods": [
+              {
+                "name": "Push",
+                "requestType": "acme.v1.SyncPayload",
+                "responseType": "acme.v1.SyncAck",
+                "source": { "file": "proto/acme/sync.proto", "line": 4 }
+              }
+            ]
+          }
+        ]
+      },
+      "afterRpcs": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "acme.v1.SyncService",
+            "methods": [
+              {
+                "name": "Push",
+                "requestType": "acme.v1.SyncAck",
+                "responseType": "acme.v1.SyncPayload",
+                "source": { "file": "proto/acme/sync.proto", "line": 4 }
+              }
+            ]
+          }
+        ]
+      },
+      "beforeMessages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "acme.v1.SyncPayload",
+            "fields": [
+              {
+                "number": 1,
+                "name": "cursor",
+                "type": "string",
+                "source": { "file": "proto/acme/sync.proto", "line": 12 }
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.SyncAck",
+            "fields": [
+              {
+                "number": 1,
+                "name": "cursor",
+                "type": "string",
+                "source": { "file": "proto/acme/sync.proto", "line": 18 }
+              }
+            ]
+          }
+        ]
+      },
+      "afterMessages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "acme.v1.SyncPayload",
+            "fields": [
+              {
+                "number": 1,
+                "name": "cursor",
+                "type": "string",
+                "source": { "file": "proto/acme/sync.proto", "line": 12 }
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.SyncAck",
+            "fields": [
+              {
+                "number": 1,
+                "name": "cursor",
+                "type": "int64",
+                "source": { "file": "proto/acme/sync.proto", "line": 19 }
+              }
+            ]
+          }
+        ]
+      },
+      "expectedSwaps": [
+        {
+          "fullName": "acme.v1.SyncService",
+          "methodName": "Push",
+          "beforeRequestType": "acme.v1.SyncPayload",
+          "afterRequestType": "acme.v1.SyncAck",
+          "beforeResponseType": "acme.v1.SyncAck",
+          "afterResponseType": "acme.v1.SyncPayload",
+          "beforeSource": { "file": "proto/acme/sync.proto", "line": 4 },
+          "afterSource": { "file": "proto/acme/sync.proto", "line": 4 },
+          "wireIncompatible": false,
+          "evidenceLevel": "static_tool"
+        }
+      ],
+      "expectedConflicts": [
+        {
+          "fullName": "acme.v1.SyncService",
+          "methodName": "Push",
+          "direction": "request",
+          "beforeMessageType": "acme.v1.SyncPayload",
+          "afterMessageType": "acme.v1.SyncAck",
+          "fieldNumber": 1,
+          "beforeName": "cursor",
+          "afterName": "cursor",
+          "beforeType": "string",
+          "afterType": "int64",
+          "beforeMethodSource": { "file": "proto/acme/sync.proto", "line": 4 },
+          "afterMethodSource": { "file": "proto/acme/sync.proto", "line": 4 },
+          "beforeFieldSource": { "file": "proto/acme/sync.proto", "line": 12 },
+          "afterFieldSource": { "file": "proto/acme/sync.proto", "line": 19 },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "clean-streaming-change",
+      "beforeRpcs": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "acme.v1.StreamService",
+            "methods": [
+              {
+                "name": "Watch",
+                "requestType": "acme.v1.WatchRequest",
+                "responseType": "acme.v1.WatchResponse",
+                "clientStreaming": false,
+                "serverStreaming": false
+              }
+            ]
+          }
+        ]
+      },
+      "afterRpcs": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "acme.v1.StreamService",
+            "methods": [
+              {
+                "name": "Watch",
+                "requestType": "acme.v1.WatchRequest",
+                "responseType": "acme.v1.WatchResponse",
+                "clientStreaming": false,
+                "serverStreaming": true
+              }
+            ]
+          }
+        ]
+      },
+      "beforeMessages": { "status": "complete", "messages": [] },
+      "afterMessages": { "status": "complete", "messages": [] },
+      "expectedSwaps": [],
+      "expectedConflicts": []
+    },
+    {
+      "id": "clean-identical-types",
+      "beforeRpcs": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "acme.v1.EchoService",
+            "methods": [
+              {
+                "name": "Echo",
+                "requestType": "acme.v1.EchoPayload",
+                "responseType": "acme.v1.EchoPayload"
+              }
+            ]
+          }
+        ]
+      },
+      "afterRpcs": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "acme.v1.EchoService",
+            "methods": [
+              {
+                "name": "Echo",
+                "requestType": "acme.v1.EchoPayload",
+                "responseType": "acme.v1.EchoPayload"
+              }
+            ]
+          }
+        ]
+      },
+      "beforeMessages": { "status": "complete", "messages": [] },
+      "afterMessages": { "status": "complete", "messages": [] },
+      "expectedSwaps": [],
+      "expectedConflicts": []
+    },
+    {
+      "id": "uncertain-missing-message",
+      "beforeRpcs": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "acme.v1.MissingService",
+            "methods": [
+              {
+                "name": "Call",
+                "requestType": "acme.v1.CallRequest",
+                "responseType": "acme.v1.CallResponse"
+              }
+            ]
+          }
+        ]
+      },
+      "afterRpcs": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "acme.v1.MissingService",
+            "methods": [
+              {
+                "name": "Call",
+                "requestType": "acme.v1.CallResponse",
+                "responseType": "acme.v1.CallRequest"
+              }
+            ]
+          }
+        ]
+      },
+      "beforeMessages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "acme.v1.CallRequest",
+            "fields": [{ "number": 1, "name": "id", "type": "string" }]
+          },
+          {
+            "fullName": "acme.v1.CallResponse",
+            "fields": [{ "number": 1, "name": "id", "type": "int64" }]
+          }
+        ]
+      },
+      "afterMessages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "acme.v1.CallRequest",
+            "fields": [{ "number": 1, "name": "id", "type": "string" }]
+          }
+        ]
+      },
+      "expectedSwaps": [],
+      "expectedConflicts": [],
+      "uncertain": "after message acme.v1.CallResponse is absent; conflict absence cannot be verified and is excluded from local precision/recall scoring"
+    },
+    {
+      "id": "uncertain-incomplete-messages",
+      "beforeRpcs": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "acme.v1.PartialService",
+            "methods": [
+              {
+                "name": "Run",
+                "requestType": "acme.v1.RunRequest",
+                "responseType": "acme.v1.RunResponse"
+              }
+            ]
+          }
+        ]
+      },
+      "afterRpcs": {
+        "status": "complete",
+        "services": [
+          {
+            "fullName": "acme.v1.PartialService",
+            "methods": [
+              {
+                "name": "Run",
+                "requestType": "acme.v1.RunResponse",
+                "responseType": "acme.v1.RunRequest"
+              }
+            ]
+          }
+        ]
+      },
+      "beforeMessages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "acme.v1.RunRequest",
+            "fields": [{ "number": 1, "name": "id", "type": "string" }]
+          },
+          {
+            "fullName": "acme.v1.RunResponse",
+            "fields": [{ "number": 1, "name": "ok", "type": "bool" }]
+          }
+        ]
+      },
+      "afterMessages": {
+        "status": "incomplete",
+        "messages": [
+          {
+            "fullName": "acme.v1.RunRequest",
+            "fields": [{ "number": 1, "name": "id", "type": "string" }]
+          },
+          {
+            "fullName": "acme.v1.RunResponse",
+            "fields": [{ "number": 1, "name": "ok", "type": "bool" }]
+          }
+        ]
+      },
+      "expectedSwaps": [],
+      "expectedConflicts": [],
+      "uncertain": "after message inventory is incomplete; observed conflicts are excluded from local precision/recall scoring"
+    }
+  ]
+}
