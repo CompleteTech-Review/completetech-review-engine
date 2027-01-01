@@ -10,13 +10,22 @@ binds `runId` to the same run as the supplied ledger and immutable document; the
 helper checks the run identity in restored state and signals but does not authenticate the caller
 or establish that binding itself.
 
-The first serialized observation supplies the start time for a new gate. A
-restored state must match the run, node, required role and timeout in the pinned
-configuration. Its original `startedAt` and `deadline` are retained on resume;
-the deadline is not restarted. Observations are applied in supplied order using
-integer millisecond timestamps. The caller supplies a trusted clock and must
-serialize concurrent observations and gate transitions. No wall clock, timer,
-authorization lookup or I/O is used by the helper.
+The first serialized observation supplies the start time for a new gate. Before
+starting or advancing the gate, `replayHumanWorkflowGate` snapshots the supplied
+observation batch once via the internal `snapshotObservations` helper (shared
+with `replayHumanWorkflowGateWithCheckpoint`). Each observation's timestamp,
+optional `signal`, and `roleCheck` fields are read once from a dense array,
+validated as safe non-negative integers in non-decreasing order, and reused for
+gate start, ordering checks, and deadline transitions. Later getter mutations
+or elements appended during traversal are ignored, and sparse batches are
+rejected without mutating caller inputs. A restored state must match the run,
+node, required role and timeout in the pinned configuration. Its original
+`startedAt` and `deadline` are retained on resume; the deadline is not
+restarted. Observations are applied in supplied order using integer millisecond
+timestamps. The caller supplies a trusted clock and must serialize concurrent
+observations and gate transitions. Cross-batch clock ordering remains owned by
+`replayHumanWorkflowGateWithCheckpoint`. No wall clock, timer, authorization
+lookup or I/O is used by the helper.
 
 Each signal carries a caller supplied `roleCheck`. This value must represent an
 authoritative authorization check for that signal at intake time. A revoked,
