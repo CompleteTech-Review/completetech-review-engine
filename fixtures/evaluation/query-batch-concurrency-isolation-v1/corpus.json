@@ -1,0 +1,433 @@
+{
+  "version": 1,
+  "description": "Synthetic paired caller-normalized inventories for independent request batching and dispatch concurrency evaluation. Counts and expected labels are separately specified per comparator; all evidence is model-inferred and no runtime measurements are present.",
+  "cases": [
+    {
+      "id": "batch-size-only",
+      "itemCount": 12,
+      "workItemCount": 9,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn:orders",
+            "siteIdentity": "read",
+            "functionName": "loadOrders",
+            "file": "src/orders.ts",
+            "line": 10,
+            "multiplicity": "repeated",
+            "batchSize": 6,
+            "concurrencyLimit": 4
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn:orders",
+            "siteIdentity": "read",
+            "functionName": "loadOrders",
+            "file": "src/orders.ts",
+            "line": 14,
+            "multiplicity": "repeated",
+            "batchSize": 3,
+            "concurrencyLimit": 4
+          }
+        ]
+      },
+      "expectedBatch": [
+        {
+          "code": "batch-calls-increased",
+          "functionIdentity": "fn:orders",
+          "siteIdentity": "read",
+          "functionName": "loadOrders",
+          "before": {
+            "file": "src/orders.ts",
+            "line": 10,
+            "batchSize": 6,
+            "calls": 2
+          },
+          "after": {
+            "file": "src/orders.ts",
+            "line": 14,
+            "batchSize": 3,
+            "calls": 4
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedSerialization": []
+    },
+    {
+      "id": "concurrency-only",
+      "itemCount": 8,
+      "workItemCount": 12,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn:users",
+            "siteIdentity": "read",
+            "functionName": "loadUsers",
+            "file": "src/users.ts",
+            "line": 20,
+            "multiplicity": "repeated",
+            "batchSize": 3,
+            "concurrencyLimit": 6
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn:users",
+            "siteIdentity": "read",
+            "functionName": "loadUsers",
+            "file": "src/users.ts",
+            "line": 25,
+            "multiplicity": "repeated",
+            "batchSize": 3,
+            "concurrencyLimit": 3
+          }
+        ]
+      },
+      "expectedBatch": [],
+      "expectedSerialization": [
+        {
+          "code": "dispatch-waves-increased",
+          "functionIdentity": "fn:users",
+          "siteIdentity": "read",
+          "functionName": "loadUsers",
+          "before": {
+            "file": "src/users.ts",
+            "line": 20,
+            "concurrencyLimit": 6,
+            "dispatchWaves": 2
+          },
+          "after": {
+            "file": "src/users.ts",
+            "line": 25,
+            "concurrencyLimit": 3,
+            "dispatchWaves": 4
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "both-regressions",
+      "itemCount": 11,
+      "workItemCount": 12,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn:catalog",
+            "siteIdentity": "read",
+            "functionName": "loadCatalog",
+            "file": "src/catalog.ts",
+            "line": 30,
+            "multiplicity": "repeated",
+            "batchSize": 6,
+            "concurrencyLimit": 6
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn:catalog",
+            "siteIdentity": "read",
+            "functionName": "loadCatalog",
+            "file": "src/catalog.ts",
+            "line": 38,
+            "multiplicity": "repeated",
+            "batchSize": 3,
+            "concurrencyLimit": 3
+          }
+        ]
+      },
+      "expectedBatch": [
+        {
+          "code": "batch-calls-increased",
+          "functionIdentity": "fn:catalog",
+          "siteIdentity": "read",
+          "functionName": "loadCatalog",
+          "before": {
+            "file": "src/catalog.ts",
+            "line": 30,
+            "batchSize": 6,
+            "calls": 2
+          },
+          "after": {
+            "file": "src/catalog.ts",
+            "line": 38,
+            "batchSize": 3,
+            "calls": 4
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedSerialization": [
+        {
+          "code": "dispatch-waves-increased",
+          "functionIdentity": "fn:catalog",
+          "siteIdentity": "read",
+          "functionName": "loadCatalog",
+          "before": {
+            "file": "src/catalog.ts",
+            "line": 30,
+            "concurrencyLimit": 6,
+            "dispatchWaves": 2
+          },
+          "after": {
+            "file": "src/catalog.ts",
+            "line": 38,
+            "concurrencyLimit": 3,
+            "dispatchWaves": 4
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "opposite-directions",
+      "itemCount": 12,
+      "workItemCount": 7,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn:reports",
+            "siteIdentity": "read",
+            "functionName": "loadReports",
+            "file": "src/reports.ts",
+            "line": 40,
+            "multiplicity": "repeated",
+            "batchSize": 3,
+            "concurrencyLimit": 3
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn:reports",
+            "siteIdentity": "read",
+            "functionName": "loadReports",
+            "file": "src/reports.ts",
+            "line": 48,
+            "multiplicity": "repeated",
+            "batchSize": 6,
+            "concurrencyLimit": 1
+          }
+        ]
+      },
+      "expectedBatch": [],
+      "expectedSerialization": [
+        {
+          "code": "dispatch-waves-increased",
+          "functionIdentity": "fn:reports",
+          "siteIdentity": "read",
+          "functionName": "loadReports",
+          "before": {
+            "file": "src/reports.ts",
+            "line": 40,
+            "concurrencyLimit": 3,
+            "dispatchWaves": 3
+          },
+          "after": {
+            "file": "src/reports.ts",
+            "line": 48,
+            "concurrencyLimit": 1,
+            "dispatchWaves": 7
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "clean-rounding-boundaries",
+      "itemCount": 10,
+      "workItemCount": 10,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn:rounding",
+            "siteIdentity": "read",
+            "functionName": "loadRounded",
+            "file": "src/round.ts",
+            "line": 5,
+            "multiplicity": "repeated",
+            "batchSize": 6,
+            "concurrencyLimit": 6
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn:rounding",
+            "siteIdentity": "read",
+            "functionName": "loadRounded",
+            "file": "src/round.ts",
+            "line": 9,
+            "multiplicity": "repeated",
+            "batchSize": 5,
+            "concurrencyLimit": 5
+          }
+        ]
+      },
+      "expectedBatch": [],
+      "expectedSerialization": []
+    },
+    {
+      "id": "moved-site-and-function-scoped-identifiers",
+      "itemCount": 10,
+      "workItemCount": 11,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn:primary",
+            "siteIdentity": "read",
+            "functionName": "loadPrimary",
+            "file": "src/primary.ts",
+            "line": 11,
+            "multiplicity": "repeated",
+            "batchSize": 5,
+            "concurrencyLimit": 5
+          },
+          {
+            "functionIdentity": "fn:secondary",
+            "siteIdentity": "read",
+            "functionName": "loadSecondary",
+            "file": "src/secondary.ts",
+            "line": 19,
+            "multiplicity": "repeated",
+            "batchSize": 5,
+            "concurrencyLimit": 5
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn:primary",
+            "siteIdentity": "read",
+            "functionName": "loadPrimary",
+            "file": "src/data/primary.ts",
+            "line": 27,
+            "multiplicity": "repeated",
+            "batchSize": 2,
+            "concurrencyLimit": 5
+          },
+          {
+            "functionIdentity": "fn:secondary",
+            "siteIdentity": "read",
+            "functionName": "loadSecondary",
+            "file": "src/secondary.ts",
+            "line": 23,
+            "multiplicity": "repeated",
+            "batchSize": 5,
+            "concurrencyLimit": 2
+          }
+        ]
+      },
+      "expectedBatch": [
+        {
+          "code": "batch-calls-increased",
+          "functionIdentity": "fn:primary",
+          "siteIdentity": "read",
+          "functionName": "loadPrimary",
+          "before": {
+            "file": "src/primary.ts",
+            "line": 11,
+            "batchSize": 5,
+            "calls": 2
+          },
+          "after": {
+            "file": "src/data/primary.ts",
+            "line": 27,
+            "batchSize": 2,
+            "calls": 5
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "expectedSerialization": [
+        {
+          "code": "dispatch-waves-increased",
+          "functionIdentity": "fn:secondary",
+          "siteIdentity": "read",
+          "functionName": "loadSecondary",
+          "before": {
+            "file": "src/secondary.ts",
+            "line": 19,
+            "concurrencyLimit": 5,
+            "dispatchWaves": 3
+          },
+          "after": {
+            "file": "src/secondary.ts",
+            "line": 23,
+            "concurrencyLimit": 2,
+            "dispatchWaves": 6
+          },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "unresolved-independent-limits",
+      "itemCount": 12,
+      "workItemCount": 12,
+      "before": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn:unknown",
+            "siteIdentity": "read",
+            "functionName": "loadUnknown",
+            "file": "src/unknown.ts",
+            "line": 7,
+            "multiplicity": "repeated",
+            "batchSize": null,
+            "concurrencyLimit": 4
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "sites": [
+          {
+            "functionIdentity": "fn:unknown",
+            "siteIdentity": "read",
+            "functionName": "loadUnknown",
+            "file": "src/unknown.ts",
+            "line": 12,
+            "multiplicity": "repeated",
+            "batchSize": 1,
+            "concurrencyLimit": null
+          }
+        ]
+      },
+      "expectedBatch": [
+        {
+          "code": "inconclusive"
+        }
+      ],
+      "expectedSerialization": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    }
+  ]
+}
