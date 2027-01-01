@@ -1,0 +1,252 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "split-and-slug-change",
+      "prId": "synthetic-pr-101",
+      "baseVersion": "docs-v1",
+      "headVersion": "docs-v2",
+      "input": {
+        "previous": {
+          "files": [
+            { "path": "docs/guide.md", "anchors": ["setup", "setup-compat"] },
+            { "path": "docs/reference.md", "anchors": ["setup"] },
+            { "path": "docs/links.md", "anchors": [] }
+          ],
+          "sections": [
+            { "sectionId": "install-steps", "path": "docs/guide.md", "anchor": "setup", "line": 40 }
+          ]
+        },
+        "current": {
+          "files": [
+            { "path": "docs/guide.md", "anchors": ["setup", "setup-compat"] },
+            { "path": "docs/install.md", "anchors": ["installation-steps"] },
+            { "path": "docs/reference.md", "anchors": ["setup"] },
+            { "path": "docs/links.md", "anchors": [] }
+          ],
+          "sections": [
+            {
+              "sectionId": "install-steps",
+              "path": "docs/install.md",
+              "anchor": "installation-steps",
+              "line": 12
+            }
+          ]
+        },
+        "links": [
+          {
+            "occurrenceId": "stale-guide-link",
+            "sourcePath": "docs/links.md",
+            "line": 8,
+            "destination": "guide.md#setup"
+          },
+          {
+            "occurrenceId": "stale-compat-link",
+            "sourcePath": "docs/links.md",
+            "line": 14,
+            "destination": "guide.md#setup"
+          },
+          {
+            "occurrenceId": "already-updated-link",
+            "sourcePath": "docs/links.md",
+            "line": 20,
+            "destination": "install.md#installation-steps"
+          },
+          {
+            "occurrenceId": "same-slug-other-document",
+            "sourcePath": "docs/links.md",
+            "line": 26,
+            "destination": "reference.md#setup"
+          }
+        ]
+      },
+      "labels": [
+        {
+          "occurrenceId": "stale-guide-link",
+          "kind": "stale-link",
+          "diagnostic": {
+            "status": "suggested",
+            "occurrenceId": "stale-guide-link",
+            "oldSectionPath": "docs/guide.md",
+            "oldSectionLine": 40,
+            "referringSourcePath": "docs/links.md",
+            "referringLine": 8,
+            "suggestedDestination": "install.md#installation-steps"
+          }
+        },
+        {
+          "occurrenceId": "stale-compat-link",
+          "kind": "stale-link",
+          "diagnostic": {
+            "status": "suggested",
+            "occurrenceId": "stale-compat-link",
+            "oldSectionPath": "docs/guide.md",
+            "oldSectionLine": 40,
+            "referringSourcePath": "docs/links.md",
+            "referringLine": 14,
+            "suggestedDestination": "install.md#installation-steps"
+          }
+        },
+        {
+          "occurrenceId": "already-updated-link",
+          "kind": "correct-replacement",
+          "diagnostic": null
+        },
+        {
+          "occurrenceId": "same-slug-other-document",
+          "kind": "correct-replacement",
+          "diagnostic": null
+        }
+      ]
+    },
+    {
+      "id": "old-renderer-inventory-missing",
+      "prId": "synthetic-pr-102",
+      "baseVersion": "docs-v3",
+      "headVersion": "docs-v4",
+      "input": {
+        "previous": {
+          "files": [
+            { "path": "docs/old.md" },
+            { "path": "docs/new.md", "anchors": ["new-section"] },
+            { "path": "docs/links.md", "anchors": [] }
+          ],
+          "sections": [
+            { "sectionId": "section-a", "path": "docs/old.md", "anchor": "old-section", "line": 31 }
+          ]
+        },
+        "current": {
+          "files": [
+            { "path": "docs/old.md", "anchors": [] },
+            { "path": "docs/new.md", "anchors": ["new-section"] },
+            { "path": "docs/links.md", "anchors": [] }
+          ],
+          "sections": [
+            { "sectionId": "section-a", "path": "docs/new.md", "anchor": "new-section", "line": 7 }
+          ]
+        },
+        "links": [
+          {
+            "occurrenceId": "unknown-old-renderer",
+            "sourcePath": "docs/links.md",
+            "line": 9,
+            "destination": "old.md#old-section"
+          }
+        ]
+      },
+      "labels": [
+        {
+          "occurrenceId": "unknown-old-renderer",
+          "kind": "unresolved-suggestion",
+          "diagnostic": {
+            "status": "unresolved",
+            "occurrenceId": "unknown-old-renderer",
+            "oldSectionPath": "docs/old.md",
+            "oldSectionLine": 31,
+            "referringSourcePath": "docs/links.md",
+            "referringLine": 9,
+            "reason": "unavailable-old-anchors"
+          }
+        }
+      ]
+    },
+    {
+      "id": "current-renderer-inventory-missing",
+      "prId": "synthetic-pr-103",
+      "baseVersion": "docs-v5",
+      "headVersion": "docs-v6",
+      "input": {
+        "previous": {
+          "files": [
+            { "path": "docs/old.md", "anchors": ["old-section"] },
+            { "path": "docs/links.md", "anchors": [] }
+          ],
+          "sections": [
+            { "sectionId": "section-b", "path": "docs/old.md", "anchor": "old-section", "line": 18 }
+          ]
+        },
+        "current": {
+          "files": [
+            { "path": "docs/old.md", "anchors": [] },
+            { "path": "docs/new.md" },
+            { "path": "docs/links.md", "anchors": [] }
+          ],
+          "sections": [
+            { "sectionId": "section-b", "path": "docs/new.md", "anchor": "new-section", "line": 6 }
+          ]
+        },
+        "links": [
+          {
+            "occurrenceId": "unknown-new-renderer",
+            "sourcePath": "docs/links.md",
+            "line": 11,
+            "destination": "old.md#old-section"
+          }
+        ]
+      },
+      "labels": [
+        {
+          "occurrenceId": "unknown-new-renderer",
+          "kind": "unresolved-suggestion",
+          "diagnostic": {
+            "status": "unresolved",
+            "occurrenceId": "unknown-new-renderer",
+            "oldSectionPath": "docs/old.md",
+            "oldSectionLine": 18,
+            "referringSourcePath": "docs/links.md",
+            "referringLine": 11,
+            "reason": "unavailable-current-anchors"
+          }
+        }
+      ]
+    },
+    {
+      "id": "section-identity-not-carried-forward",
+      "prId": "synthetic-pr-104",
+      "baseVersion": "docs-v7",
+      "headVersion": "docs-v8",
+      "input": {
+        "previous": {
+          "files": [
+            { "path": "docs/old.md", "anchors": ["old-section"] },
+            { "path": "docs/links.md", "anchors": [] }
+          ],
+          "sections": [
+            { "sectionId": "section-c", "path": "docs/old.md", "anchor": "old-section", "line": 22 }
+          ]
+        },
+        "current": {
+          "files": [
+            { "path": "docs/old.md", "anchors": [] },
+            { "path": "docs/new.md", "anchors": ["new-section"] },
+            { "path": "docs/links.md", "anchors": [] }
+          ],
+          "sections": []
+        },
+        "links": [
+          {
+            "occurrenceId": "missing-current-section",
+            "sourcePath": "docs/links.md",
+            "line": 13,
+            "destination": "old.md#old-section"
+          }
+        ]
+      },
+      "labels": [
+        {
+          "occurrenceId": "missing-current-section",
+          "kind": "unresolved-suggestion",
+          "diagnostic": {
+            "status": "unresolved",
+            "occurrenceId": "missing-current-section",
+            "oldSectionPath": "docs/old.md",
+            "oldSectionLine": 22,
+            "referringSourcePath": "docs/links.md",
+            "referringLine": 13,
+            "reason": "missing-current-section"
+          }
+        }
+      ]
+    }
+  ]
+}
