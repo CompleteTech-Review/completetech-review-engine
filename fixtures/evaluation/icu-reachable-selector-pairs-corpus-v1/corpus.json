@@ -1,0 +1,1139 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "cardinal-swap",
+      "description": "Two categories trade audiences while both fallback branches stay put.",
+      "input": {
+        "targetLocale": "pl",
+        "source": [
+          {
+            "id": "inbox.total",
+            "location": { "file": "source.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "staff",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "few", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "inbox.total",
+            "location": { "file": "target.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "staff",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "few", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "messageId": "inbox.total",
+            "selectorPath": [],
+            "selectArgument": "audience",
+            "pluralArgument": "count",
+            "categoryMap": { "one": ["one"], "other": ["other"], "few": ["few"] }
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "diagnostics": [
+          {
+            "code": "missing-combination",
+            "messageId": "inbox.total",
+            "selectorPath": [],
+            "selectSelector": "staff",
+            "pluralSelector": "one"
+          },
+          {
+            "code": "missing-combination",
+            "messageId": "inbox.total",
+            "selectorPath": [],
+            "selectSelector": "other",
+            "pluralSelector": "few"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sparse-reordered",
+      "description": "Only staff has one and only other has few. Reversing both levels preserves all four observed pairs.",
+      "input": {
+        "targetLocale": "pl",
+        "source": [
+          {
+            "id": "inbox.total",
+            "location": { "file": "source.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "staff",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "few", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "inbox.total",
+            "location": { "file": "target.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "other", "arguments": [] },
+                          { "selector": "few", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "staff",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "other", "arguments": [] },
+                          { "selector": "one", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "messageId": "inbox.total",
+            "selectorPath": [],
+            "selectArgument": "audience",
+            "pluralArgument": "count",
+            "categoryMap": { "one": ["one"], "other": ["other"], "few": ["few"] }
+          }
+        ]
+      },
+      "expected": { "status": "checked", "diagnostics": [] }
+    },
+    {
+      "id": "mapped-few-misplaced",
+      "description": "The extra category required by staff/one appears under other instead. Guest/few maps to the fallback.",
+      "input": {
+        "targetLocale": "pl",
+        "source": [
+          {
+            "id": "team.invites",
+            "location": { "file": "source.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "staff",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "guest",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "few", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [{ "selector": "other", "arguments": [] }]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "team.invites",
+            "location": { "file": "target.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "staff",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "guest",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [{ "selector": "other", "arguments": [] }]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "few", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "messageId": "team.invites",
+            "selectorPath": [],
+            "selectArgument": "audience",
+            "pluralArgument": "count",
+            "categoryMap": { "one": ["one", "few"], "few": ["other"], "other": ["other"] }
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "diagnostics": [
+          {
+            "code": "missing-combination",
+            "messageId": "team.invites",
+            "selectorPath": [],
+            "selectSelector": "staff",
+            "pluralSelector": "few"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mapped-few-restored",
+      "description": "Staff gets both mapped categories and the guest fallback covers the source few.",
+      "input": {
+        "targetLocale": "pl",
+        "source": [
+          {
+            "id": "team.invites",
+            "location": { "file": "source.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "staff",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "guest",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "few", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [{ "selector": "other", "arguments": [] }]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "team.invites",
+            "location": { "file": "target.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "guest",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [{ "selector": "other", "arguments": [] }]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [{ "selector": "other", "arguments": [] }]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "staff",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "other", "arguments": [] },
+                          { "selector": "few", "arguments": [] },
+                          { "selector": "one", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "messageId": "team.invites",
+            "selectorPath": [],
+            "selectArgument": "audience",
+            "pluralArgument": "count",
+            "categoryMap": { "one": ["one", "few"], "few": ["other"], "other": ["other"] }
+          }
+        ]
+      },
+      "expected": { "status": "checked", "diagnostics": [] }
+    },
+    {
+      "id": "exact-swap",
+      "description": "Swapping literal counts leaves the named categories in place. Neither literal has a category mapping.",
+      "input": {
+        "targetLocale": "pl",
+        "source": [
+          {
+            "id": "cart.items",
+            "location": { "file": "source.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "member",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "=0", "arguments": [] },
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "=1", "arguments": [] },
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "cart.items",
+            "location": { "file": "target.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "member",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "=1", "arguments": [] },
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "=0", "arguments": [] },
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "messageId": "cart.items",
+            "selectorPath": [],
+            "selectArgument": "audience",
+            "pluralArgument": "count",
+            "categoryMap": { "one": ["one"], "other": ["other"] }
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "diagnostics": [
+          {
+            "code": "missing-combination",
+            "messageId": "cart.items",
+            "selectorPath": [],
+            "selectSelector": "member",
+            "pluralSelector": "=0"
+          },
+          {
+            "code": "missing-combination",
+            "messageId": "cart.items",
+            "selectorPath": [],
+            "selectSelector": "other",
+            "pluralSelector": "=1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ordinal-move",
+      "description": "The second-place branch moves from the coach view to the fallback view.",
+      "input": {
+        "targetLocale": "en",
+        "source": [
+          {
+            "id": "race.place",
+            "location": { "file": "source.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "coach",
+                    "arguments": [
+                      {
+                        "name": "rank",
+                        "kind": "selectordinal",
+                        "branches": [
+                          { "selector": "two", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "rank",
+                        "kind": "selectordinal",
+                        "branches": [
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "race.place",
+            "location": { "file": "target.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "rank",
+                        "kind": "selectordinal",
+                        "branches": [
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "two", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "coach",
+                    "arguments": [
+                      {
+                        "name": "rank",
+                        "kind": "selectordinal",
+                        "branches": [{ "selector": "other", "arguments": [] }]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "messageId": "race.place",
+            "selectorPath": [],
+            "selectArgument": "audience",
+            "pluralArgument": "rank",
+            "categoryMap": { "one": ["one"], "other": ["other"], "two": ["two"] }
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "diagnostics": [
+          {
+            "code": "missing-combination",
+            "messageId": "race.place",
+            "selectorPath": [],
+            "selectSelector": "coach",
+            "pluralSelector": "two"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ordinal-exact-reordered",
+      "description": "Reordering ordinal selectors preserves the literal and category under their original audiences.",
+      "input": {
+        "targetLocale": "en",
+        "source": [
+          {
+            "id": "race.place",
+            "location": { "file": "source.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "coach",
+                    "arguments": [
+                      {
+                        "name": "rank",
+                        "kind": "selectordinal",
+                        "branches": [
+                          { "selector": "=1", "arguments": [] },
+                          { "selector": "two", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "rank",
+                        "kind": "selectordinal",
+                        "branches": [
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "race.place",
+            "location": { "file": "target.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "rank",
+                        "kind": "selectordinal",
+                        "branches": [
+                          { "selector": "other", "arguments": [] },
+                          { "selector": "one", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "coach",
+                    "arguments": [
+                      {
+                        "name": "rank",
+                        "kind": "selectordinal",
+                        "branches": [
+                          { "selector": "other", "arguments": [] },
+                          { "selector": "two", "arguments": [] },
+                          { "selector": "=1", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "messageId": "race.place",
+            "selectorPath": [],
+            "selectArgument": "audience",
+            "pluralArgument": "rank",
+            "categoryMap": { "one": ["one"], "other": ["other"], "two": ["two"] }
+          }
+        ]
+      },
+      "expected": { "status": "checked", "diagnostics": [] }
+    },
+    {
+      "id": "sibling-transfer",
+      "description": "The staff/one pair changes format. Both paths reuse audience and count.",
+      "input": {
+        "targetLocale": "pl",
+        "source": [
+          {
+            "id": "digest.summary",
+            "location": { "file": "source.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "format",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "compact",
+                    "arguments": [
+                      {
+                        "name": "audience",
+                        "kind": "select",
+                        "branches": [
+                          {
+                            "selector": "staff",
+                            "arguments": [
+                              {
+                                "name": "count",
+                                "kind": "plural",
+                                "branches": [
+                                  { "selector": "one", "arguments": [] },
+                                  { "selector": "other", "arguments": [] }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "selector": "other",
+                            "arguments": [
+                              {
+                                "name": "count",
+                                "kind": "plural",
+                                "branches": [{ "selector": "other", "arguments": [] }]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "audience",
+                        "kind": "select",
+                        "branches": [
+                          {
+                            "selector": "staff",
+                            "arguments": [
+                              {
+                                "name": "count",
+                                "kind": "plural",
+                                "branches": [{ "selector": "other", "arguments": [] }]
+                              }
+                            ]
+                          },
+                          {
+                            "selector": "other",
+                            "arguments": [
+                              {
+                                "name": "count",
+                                "kind": "plural",
+                                "branches": [{ "selector": "other", "arguments": [] }]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "digest.summary",
+            "location": { "file": "target.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "format",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "audience",
+                        "kind": "select",
+                        "branches": [
+                          {
+                            "selector": "other",
+                            "arguments": [
+                              {
+                                "name": "count",
+                                "kind": "plural",
+                                "branches": [{ "selector": "other", "arguments": [] }]
+                              }
+                            ]
+                          },
+                          {
+                            "selector": "staff",
+                            "arguments": [
+                              {
+                                "name": "count",
+                                "kind": "plural",
+                                "branches": [
+                                  { "selector": "one", "arguments": [] },
+                                  { "selector": "other", "arguments": [] }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "compact",
+                    "arguments": [
+                      {
+                        "name": "audience",
+                        "kind": "select",
+                        "branches": [
+                          {
+                            "selector": "other",
+                            "arguments": [
+                              {
+                                "name": "count",
+                                "kind": "plural",
+                                "branches": [{ "selector": "other", "arguments": [] }]
+                              }
+                            ]
+                          },
+                          {
+                            "selector": "staff",
+                            "arguments": [
+                              {
+                                "name": "count",
+                                "kind": "plural",
+                                "branches": [{ "selector": "other", "arguments": [] }]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "messageId": "digest.summary",
+            "selectorPath": ["select:format=compact"],
+            "selectArgument": "audience",
+            "pluralArgument": "count",
+            "categoryMap": { "one": ["one"], "other": ["other"] }
+          },
+          {
+            "messageId": "digest.summary",
+            "selectorPath": ["select:format=other"],
+            "selectArgument": "audience",
+            "pluralArgument": "count",
+            "categoryMap": { "one": ["one"], "other": ["other"] }
+          }
+        ]
+      },
+      "expected": {
+        "status": "checked",
+        "diagnostics": [
+          {
+            "code": "missing-combination",
+            "messageId": "digest.summary",
+            "selectorPath": ["select:format=compact"],
+            "selectSelector": "staff",
+            "pluralSelector": "one"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unsupported-target",
+      "description": "The target parser cannot represent the message.",
+      "input": {
+        "targetLocale": "pl",
+        "source": [
+          {
+            "id": "inbox.preview",
+            "location": { "file": "source.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "staff",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [{ "selector": "other", "arguments": [] }]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "target": [
+          {
+            "id": "inbox.preview",
+            "location": { "file": "target.json", "line": 1 },
+            "status": "unsupported",
+            "reason": "unsupported-extension"
+          }
+        ],
+        "requirements": [
+          {
+            "messageId": "inbox.preview",
+            "selectorPath": [],
+            "selectArgument": "audience",
+            "pluralArgument": "count",
+            "categoryMap": { "one": ["one"], "other": ["other"] }
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          {
+            "code": "unsupported-syntax",
+            "messageId": "inbox.preview",
+            "selectorPath": [],
+            "reason": "parse-unavailable-or-unsupported"
+          }
+        ]
+      }
+    },
+    {
+      "id": "unavailable-source",
+      "description": "The source observation is unavailable.",
+      "input": {
+        "targetLocale": "pl",
+        "source": [
+          {
+            "id": "inbox.preview",
+            "location": { "file": "source.json", "line": 1 },
+            "status": "unavailable",
+            "reason": "parser-timeout"
+          }
+        ],
+        "target": [
+          {
+            "id": "inbox.preview",
+            "location": { "file": "target.json", "line": 1 },
+            "status": "parsed",
+            "arguments": [
+              {
+                "name": "audience",
+                "kind": "select",
+                "branches": [
+                  {
+                    "selector": "staff",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [
+                          { "selector": "one", "arguments": [] },
+                          { "selector": "other", "arguments": [] }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "selector": "other",
+                    "arguments": [
+                      {
+                        "name": "count",
+                        "kind": "plural",
+                        "branches": [{ "selector": "other", "arguments": [] }]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "requirements": [
+          {
+            "messageId": "inbox.preview",
+            "selectorPath": [],
+            "selectArgument": "audience",
+            "pluralArgument": "count",
+            "categoryMap": { "one": ["one"], "other": ["other"] }
+          }
+        ]
+      },
+      "expected": {
+        "status": "inconclusive",
+        "diagnostics": [
+          {
+            "code": "syntax-unavailable",
+            "messageId": "inbox.preview",
+            "selectorPath": [],
+            "reason": "parse-unavailable-or-unsupported"
+          }
+        ]
+      }
+    }
+  ]
+}
