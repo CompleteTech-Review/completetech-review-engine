@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "profile": "spdx-license-pair-obligations-v1",
+  "provenance": "independently-authored-synthetic",
+  "cases": [
+    {
+      "id": "non-mandatory-pair-coupling",
+      "description": "Neither MIT nor ISC is globally mandatory after the change, yet selecting MIT now forces ISC.",
+      "before": "MIT OR ISC",
+      "after": "(MIT AND ISC) OR Apache-2.0",
+      "pair": { "first": "MIT", "second": "ISC" },
+      "expectedCoupled": true
+    },
+    {
+      "id": "non-mandatory-reverse-direction-unchanged",
+      "description": "Coupling is ordered: MIT remains possible standalone in after, so MIT->ISC is unchanged while ISC->MIT becomes coupled.",
+      "before": "(MIT AND ISC) OR ISC OR Apache-2.0",
+      "after": "(MIT AND ISC) OR MIT OR Apache-2.0",
+      "pair": { "first": "MIT", "second": "ISC" },
+      "expectedCoupled": false
+    },
+    {
+      "id": "reverse-direction-newly-coupled",
+      "description": "When ISC loses its standalone branch while remaining paired with MIT, ISC->MIT becomes coupled while MIT->ISC stays uncoupled.",
+      "before": "(MIT AND ISC) OR ISC OR Apache-2.0",
+      "after": "(MIT AND ISC) OR MIT OR Apache-2.0",
+      "pair": { "first": "ISC", "second": "MIT" },
+      "expectedCoupled": true
+    },
+    {
+      "id": "regrouping-precedence-change",
+      "description": "Moving parentheses changes (MIT AND ISC) OR Apache-2.0 into MIT AND (ISC OR Apache-2.0), which opens MIT without ISC.",
+      "before": "(MIT AND ISC) OR Apache-2.0",
+      "after": "MIT AND (ISC OR Apache-2.0)",
+      "pair": { "first": "MIT", "second": "ISC" },
+      "expectedCoupled": false
+    },
+    {
+      "id": "regrouping-tightening-change",
+      "description": "Moving parentheses from MIT AND (ISC OR Apache-2.0) to (MIT AND ISC) OR Apache-2.0 removes the MIT-without-ISC alternative.",
+      "before": "MIT AND (ISC OR Apache-2.0)",
+      "after": "(MIT AND ISC) OR Apache-2.0",
+      "pair": { "first": "MIT", "second": "ISC" },
+      "expectedCoupled": true
+    },
+    {
+      "id": "equivalent-reordering",
+      "description": "Reordering commutative operands produces no coupling change.",
+      "before": "(MIT OR Apache-2.0) AND (ISC OR BSD-3-Clause)",
+      "after": "(BSD-3-Clause OR ISC) AND (Apache-2.0 OR MIT)",
+      "pair": { "first": "MIT", "second": "ISC" },
+      "expectedCoupled": false
+    },
+    {
+      "id": "distributive-equivalence",
+      "description": "Distributing AND over OR preserves the exact presence combinations for MIT and ISC.",
+      "before": "MIT AND (ISC OR Apache-2.0)",
+      "after": "(MIT AND ISC) OR (MIT AND Apache-2.0)",
+      "pair": { "first": "MIT", "second": "ISC" },
+      "expectedCoupled": false
+    },
+    {
+      "id": "repeated-atoms-unchanged",
+      "description": "Repeating an atom in AND or OR does not introduce coupling.",
+      "before": "MIT OR ISC",
+      "after": "(MIT AND MIT) OR (ISC OR ISC)",
+      "pair": { "first": "MIT", "second": "ISC" },
+      "expectedCoupled": false
+    },
+    {
+      "id": "already-coupled-before",
+      "description": "If first already forced second in before, keeping them coupled is not a new change.",
+      "before": "MIT AND ISC",
+      "after": "(MIT AND ISC) OR Apache-2.0",
+      "pair": { "first": "MIT", "second": "ISC" },
+      "expectedCoupled": false
+    },
+    {
+      "id": "with-exception-newly-coupled",
+      "description": "A WITH atom is indivisible; pairing MIT with a specific exception couples that exact pair.",
+      "before": "MIT OR GPL-2.0-only WITH Classpath-exception-2.0",
+      "after": "(MIT AND GPL-2.0-only WITH Classpath-exception-2.0) OR Apache-2.0",
+      "pair": { "first": "MIT", "second": "GPL-2.0-only WITH Classpath-exception-2.0" },
+      "expectedCoupled": true
+    },
+    {
+      "id": "with-exception-changed-different-atom",
+      "description": "Changing the exception means the original WITH atom is not coupled in after.",
+      "before": "MIT OR GPL-2.0-only WITH Classpath-exception-2.0",
+      "after": "(MIT AND GPL-2.0-only WITH LLVM-exception) OR Apache-2.0",
+      "pair": { "first": "MIT", "second": "GPL-2.0-only WITH Classpath-exception-2.0" },
+      "expectedCoupled": false
+    },
+    {
+      "id": "with-exception-not-bare-license",
+      "description": "Pairing MIT with bare GPL-2.0-only does not match GPL-2.0-only WITH LLVM-exception.",
+      "before": "MIT OR GPL-2.0-only",
+      "after": "(MIT AND GPL-2.0-only WITH LLVM-exception) OR Apache-2.0",
+      "pair": { "first": "MIT", "second": "GPL-2.0-only" },
+      "expectedCoupled": false
+    },
+    {
+      "id": "removed-first-license",
+      "description": "Removing the first atom completely does not count as coupling it with the second.",
+      "before": "MIT OR ISC",
+      "after": "Apache-2.0 AND ISC",
+      "pair": { "first": "MIT", "second": "ISC" },
+      "expectedCoupled": false
+    },
+    {
+      "id": "removed-second-license",
+      "description": "Removing the second atom leaves the first possible without it.",
+      "before": "MIT OR ISC",
+      "after": "MIT AND Apache-2.0",
+      "pair": { "first": "MIT", "second": "ISC" },
+      "expectedCoupled": false
+    },
+    {
+      "id": "nested-branch-coupling",
+      "description": "Removing the only non-ISC branch nested under MIT makes MIT force ISC even inside a larger OR.",
+      "before": "((MIT AND (ISC OR Apache-2.0)) OR BSD-3-Clause)",
+      "after": "((MIT AND ISC) OR BSD-3-Clause)",
+      "pair": { "first": "MIT", "second": "ISC" },
+      "expectedCoupled": true
+    },
+    {
+      "id": "both-mandatory-after",
+      "description": "When both atoms become globally mandatory, first also forces second whenever selected.",
+      "before": "MIT OR Apache-2.0",
+      "after": "MIT AND ISC",
+      "pair": { "first": "MIT", "second": "ISC" },
+      "expectedCoupled": true
+    }
+  ]
+}
