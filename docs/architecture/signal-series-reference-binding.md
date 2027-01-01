@@ -1,0 +1,9 @@
+# SignalWatch comparison series reference binding
+
+The comparison series adapter accepts normalized Grafana and Prometheus comparison records and trusted finding associations. A series identity is its metric name plus the complete label map. Label insertion order is ignored; label names and values use exact string equality, without locale collation or Unicode normalization. Missing, additional, or differently spelled labels identify a different series.
+
+Before it filters associations, the adapter binds every evidence reference to its comparison ID, series identity, finding ID, origin, source, and outcome. Repeated deliveries with the same binding collapse to one observation. Reuse with any conflicting binding is rejected, including claims attached to inconclusive comparisons or unrelated findings. Verified comparisons index their series identities once, and only exact associations to those comparisons reach the base evidence assessor.
+
+Tenant, installation, repository, and head checks still apply to all parsed records. The base assessor still requires a reproduced outcome to raise a finding's evidence level and prefers runtime evidence over test evidence. Empty and incomplete snapshots retain their existing availability wording. Returned results contain evidence references and messages, not samples or labels.
+
+The caller must authenticate and normalize inputs, establish associations and verification status, attest source and outcome, authorize the review scope and current head, and determine collection completeness. These normalized fields do not prove those facts. This adapter does not connect to customer CI or telemetry services, evaluate thresholds, or establish a live integration result. Customer integration and owner approval of fields permitted to leave CI remain open.

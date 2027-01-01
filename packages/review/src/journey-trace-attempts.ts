@@ -110,10 +110,25 @@ export function assessJourneyTraceAttempts(input: unknown) {
     );
     if (matchingArtifacts.length === 0) continue;
 
-    for (const item of matchingArtifacts) consumed.add(item);
-    const uniqueArtifacts = [
-      ...new Map(matchingArtifacts.map((item) => [item.evidenceRef, item])).values(),
-    ];
+    const artifactsByRef = new Map<string, Artifact[]>();
+    for (const item of matchingArtifacts) {
+      const group = artifactsByRef.get(item.evidenceRef) ?? [];
+      group.push(item);
+      artifactsByRef.set(item.evidenceRef, group);
+    }
+    const uniqueArtifacts: Artifact[] = [];
+    for (const group of artifactsByRef.values()) {
+      const first = group[0];
+      if (!first) continue;
+      const conflict = group.some(
+        (item) =>
+          item.kind !== first.kind || item.tier !== first.tier || item.outcome !== first.outcome,
+      );
+      if (conflict) continue;
+      uniqueArtifacts.push(first);
+      for (const item of group) consumed.add(item);
+    }
+    if (uniqueArtifacts.length === 0) continue;
     const result = assessJourneyWiseCi({
       scope,
       finding,

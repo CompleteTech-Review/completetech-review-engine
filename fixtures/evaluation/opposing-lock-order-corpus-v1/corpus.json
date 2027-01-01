@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "multiple-forward-witnesses-and-repeats",
+      "description": "Several actors acquire alpha before beta, with repeated observations and two reverse witnesses.",
+      "complete": true,
+      "observations": [
+        {
+          "actor": "forward-z",
+          "heldLock": "lock:alpha",
+          "nextLock": "lock:beta",
+          "location": { "path": "src/zeta.ts", "line": 40 }
+        },
+        {
+          "actor": "reverse-z",
+          "heldLock": "lock:beta",
+          "nextLock": "lock:alpha",
+          "location": { "path": "src/reverse-z.ts", "line": 9 }
+        },
+        {
+          "actor": "forward-a",
+          "heldLock": "lock:alpha",
+          "nextLock": "lock:beta",
+          "location": { "path": "src/alpha.ts", "line": 12 }
+        },
+        {
+          "actor": "forward-a",
+          "heldLock": "lock:alpha",
+          "nextLock": "lock:beta",
+          "location": { "path": "src/alpha.ts", "line": 12 }
+        },
+        {
+          "actor": "reverse-a",
+          "heldLock": "lock:beta",
+          "nextLock": "lock:alpha",
+          "location": { "path": "src/reverse-a.ts", "line": 18 }
+        }
+      ],
+      "expected": [
+        {
+          "firstLock": "lock:alpha",
+          "secondLock": "lock:beta",
+          "forward": { "actor": "forward-a", "path": "src/alpha.ts", "line": 12 },
+          "reverse": { "actor": "reverse-a", "path": "src/reverse-a.ts", "line": 18 },
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "unavailable": false
+    },
+    {
+      "id": "corrected-acquisition-order",
+      "description": "The corrected inventory has all actors acquire alpha before beta.",
+      "complete": true,
+      "observations": [
+        {
+          "actor": "worker-a",
+          "heldLock": "lock:alpha",
+          "nextLock": "lock:beta",
+          "location": { "path": "src/worker-a.ts", "line": 6 }
+        },
+        {
+          "actor": "worker-b",
+          "heldLock": "lock:alpha",
+          "nextLock": "lock:beta",
+          "location": { "path": "src/worker-b.ts", "line": 14 }
+        }
+      ],
+      "expected": [],
+      "unavailable": false
+    },
+    {
+      "id": "single-actor-takes-both-orders",
+      "description": "One actor has observations of both orders, which is not a distinct-actor pair.",
+      "complete": true,
+      "observations": [
+        {
+          "actor": "worker-a",
+          "heldLock": "lock:alpha",
+          "nextLock": "lock:beta",
+          "location": { "path": "src/worker-a.ts", "line": 21 }
+        },
+        {
+          "actor": "worker-a",
+          "heldLock": "lock:beta",
+          "nextLock": "lock:alpha",
+          "location": { "path": "src/worker-a.ts", "line": 38 }
+        }
+      ],
+      "expected": [],
+      "unavailable": false
+    },
+    {
+      "id": "incomplete-inventory-with-opposing-orders",
+      "description": "Partial inventory contains opposite orders, but its case is unavailable for complete-inventory scoring.",
+      "complete": false,
+      "observations": [
+        {
+          "actor": "worker-a",
+          "heldLock": "lock:cache",
+          "nextLock": "lock:database",
+          "location": { "path": "src/cache.ts", "line": 11 }
+        },
+        {
+          "actor": "worker-b",
+          "heldLock": "lock:database",
+          "nextLock": "lock:cache",
+          "location": { "path": "src/database.ts", "line": 27 }
+        }
+      ],
+      "expected": [
+        {
+          "firstLock": "lock:cache",
+          "secondLock": "lock:database",
+          "forward": { "actor": "worker-a", "path": "src/cache.ts", "line": 11 },
+          "reverse": { "actor": "worker-b", "path": "src/database.ts", "line": 27 },
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "unavailable": true
+    }
+  ]
+}

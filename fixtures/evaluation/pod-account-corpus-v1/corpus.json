@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "pod-account-corpus-v1",
+  "scope": "Fictional normalized Helm renders and trusted external service account inventories.",
+  "cases": [
+    {
+      "id": "complete-namespace-and-default-resolution",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/workloads.yaml",
+          "documents": [
+            {
+              "documentIndex": 0,
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "checkout",
+              "namespace": "blue"
+            },
+            {
+              "documentIndex": 1,
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "reports",
+              "namespace": "green"
+            },
+            { "documentIndex": 2, "apiVersion": "batch/v1", "kind": "CronJob", "name": "nightly" },
+            {
+              "documentIndex": 3,
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "defaulted"
+            },
+            {
+              "documentIndex": 4,
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "implicit-default"
+            },
+            {
+              "documentIndex": 5,
+              "apiVersion": "v1",
+              "kind": "ServiceAccount",
+              "name": "runner",
+              "namespace": "green"
+            }
+          ]
+        }
+      ],
+      "workloads": [
+        {
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 0,
+          "serviceAccountName": "runner"
+        },
+        {
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 1,
+          "serviceAccountName": "runner"
+        },
+        {
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 2,
+          "serviceAccountName": "remote"
+        },
+        {
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 3,
+          "serviceAccountName": "missing"
+        },
+        { "templatePath": "templates/workloads.yaml", "documentIndex": 4 }
+      ],
+      "externalAccounts": [{ "name": "remote", "namespace": "demo" }],
+      "expected": [
+        {
+          "code": "service-account-absent",
+          "workloadKind": "Deployment",
+          "workloadName": "checkout",
+          "namespace": "blue",
+          "serviceAccountName": "runner",
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 0
+        },
+        {
+          "code": "service-account-rendered",
+          "workloadKind": "Deployment",
+          "workloadName": "reports",
+          "namespace": "green",
+          "serviceAccountName": "runner",
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 1
+        },
+        {
+          "code": "service-account-external",
+          "workloadKind": "CronJob",
+          "workloadName": "nightly",
+          "namespace": "demo",
+          "serviceAccountName": "remote",
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 2
+        },
+        {
+          "code": "service-account-absent",
+          "workloadKind": "Deployment",
+          "workloadName": "defaulted",
+          "namespace": "demo",
+          "serviceAccountName": "missing",
+          "templatePath": "templates/workloads.yaml",
+          "documentIndex": 3
+        }
+      ]
+    },
+    {
+      "id": "external-inventory-not-supplied",
+      "completeness": "complete",
+      "templates": [
+        {
+          "path": "templates/app.yaml",
+          "documents": [
+            { "documentIndex": 0, "apiVersion": "apps/v1", "kind": "Deployment", "name": "worker" }
+          ]
+        }
+      ],
+      "workloads": [
+        { "templatePath": "templates/app.yaml", "documentIndex": 0, "serviceAccountName": "remote" }
+      ],
+      "expected": [
+        {
+          "code": "service-account-unresolved",
+          "workloadKind": "Deployment",
+          "workloadName": "worker",
+          "namespace": "demo",
+          "serviceAccountName": "remote",
+          "templatePath": "templates/app.yaml",
+          "documentIndex": 0
+        }
+      ]
+    },
+    {
+      "id": "incomplete-render-keeps-link-unresolved",
+      "completeness": "incomplete",
+      "templates": [
+        {
+          "path": "templates/app.yaml",
+          "documents": [
+            { "documentIndex": 0, "apiVersion": "apps/v1", "kind": "Deployment", "name": "worker" }
+          ]
+        }
+      ],
+      "workloads": [
+        { "templatePath": "templates/app.yaml", "documentIndex": 0, "serviceAccountName": "remote" }
+      ],
+      "externalAccounts": [{ "name": "remote", "namespace": "demo" }],
+      "expected": [
+        {
+          "code": "service-account-unresolved",
+          "workloadKind": "Deployment",
+          "workloadName": "worker",
+          "namespace": "demo",
+          "serviceAccountName": "remote",
+          "templatePath": "templates/app.yaml",
+          "documentIndex": 0
+        }
+      ]
+    },
+    {
+      "id": "failed-render-keeps-link-unresolved",
+      "completeness": "failed",
+      "templates": [
+        {
+          "path": "templates/app.yaml",
+          "documents": [
+            { "documentIndex": 0, "apiVersion": "apps/v1", "kind": "Deployment", "name": "worker" }
+          ]
+        }
+      ],
+      "workloads": [
+        { "templatePath": "templates/app.yaml", "documentIndex": 0, "serviceAccountName": "remote" }
+      ],
+      "externalAccounts": [{ "name": "remote", "namespace": "demo" }],
+      "expected": [
+        {
+          "code": "service-account-unresolved",
+          "workloadKind": "Deployment",
+          "workloadName": "worker",
+          "namespace": "demo",
+          "serviceAccountName": "remote",
+          "templatePath": "templates/app.yaml",
+          "documentIndex": 0
+        }
+      ]
+    }
+  ]
+}
