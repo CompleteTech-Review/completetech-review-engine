@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-timeout-one-ms-before-fill",
+      "kind": "seeded",
+      "queues": [
+        {
+          "scope": "payments",
+          "name": "flush-race",
+          "revision": "queues@seeded01",
+          "location": { "file": "queues.yaml", "line": 12 },
+          "minimumBatchSize": 4,
+          "arrivalIntervalMilliseconds": 10,
+          "flushTimeoutMilliseconds": 29
+        }
+      ],
+      "expected": [
+        {
+          "scope": "payments",
+          "name": "flush-race",
+          "revision": "queues@seeded01",
+          "code": "timeout-before-batch",
+          "earliestFullBatchMilliseconds": "30",
+          "accumulatedStrictlyBeforeTimeout": "3"
+        }
+      ]
+    },
+    {
+      "id": "seeded-exact-fill-timeout-tie",
+      "kind": "seeded",
+      "queues": [
+        {
+          "scope": "payments",
+          "name": "flush-race",
+          "revision": "queues@seeded02",
+          "location": { "file": "queues.yaml", "line": 18 },
+          "minimumBatchSize": 4,
+          "arrivalIntervalMilliseconds": 10,
+          "flushTimeoutMilliseconds": 30
+        }
+      ],
+      "expected": [
+        {
+          "scope": "payments",
+          "name": "flush-race",
+          "revision": "queues@seeded02",
+          "code": "tie",
+          "earliestFullBatchMilliseconds": "30",
+          "accumulatedStrictlyBeforeTimeout": "3"
+        }
+      ]
+    },
+    {
+      "id": "clean-fill-one-ms-before-timeout",
+      "kind": "clean",
+      "queues": [
+        {
+          "scope": "payments",
+          "name": "flush-race",
+          "revision": "queues@clean01",
+          "location": { "file": "queues.yaml", "line": 24 },
+          "minimumBatchSize": 4,
+          "arrivalIntervalMilliseconds": 10,
+          "flushTimeoutMilliseconds": 31
+        }
+      ],
+      "expected": [
+        {
+          "scope": "payments",
+          "name": "flush-race",
+          "revision": "queues@clean01",
+          "code": "batch-before-timeout",
+          "earliestFullBatchMilliseconds": "30",
+          "accumulatedStrictlyBeforeTimeout": "4"
+        }
+      ]
+    },
+    {
+      "id": "minimum-size-one-including-zero-timeout",
+      "kind": "seeded",
+      "queues": [
+        {
+          "scope": "ingress",
+          "name": "single",
+          "revision": "queues@seeded03",
+          "location": { "file": "ingress.yaml", "line": 5 },
+          "minimumBatchSize": 1,
+          "arrivalIntervalMilliseconds": 7,
+          "flushTimeoutMilliseconds": 0
+        },
+        {
+          "scope": "ingress",
+          "name": "single-positive-timeout",
+          "revision": "queues@seeded03",
+          "location": { "file": "ingress.yaml", "line": 9 },
+          "minimumBatchSize": 1,
+          "arrivalIntervalMilliseconds": 7,
+          "flushTimeoutMilliseconds": 1
+        }
+      ],
+      "expected": [
+        {
+          "scope": "ingress",
+          "name": "single",
+          "revision": "queues@seeded03",
+          "code": "tie",
+          "earliestFullBatchMilliseconds": "0",
+          "accumulatedStrictlyBeforeTimeout": "0"
+        },
+        {
+          "scope": "ingress",
+          "name": "single-positive-timeout",
+          "revision": "queues@seeded03",
+          "code": "batch-before-timeout",
+          "earliestFullBatchMilliseconds": "0",
+          "accumulatedStrictlyBeforeTimeout": "1"
+        }
+      ]
+    },
+    {
+      "id": "same-queue-name-distinct-scopes",
+      "kind": "clean",
+      "queues": [
+        {
+          "scope": "tenant-a",
+          "name": "events",
+          "revision": "queues@clean02",
+          "location": { "file": "tenant-a.yaml", "line": 3 },
+          "minimumBatchSize": 3,
+          "arrivalIntervalMilliseconds": 8,
+          "flushTimeoutMilliseconds": 17
+        },
+        {
+          "scope": "tenant-b",
+          "name": "events",
+          "revision": "queues@clean02",
+          "location": { "file": "tenant-b.yaml", "line": 3 },
+          "minimumBatchSize": 3,
+          "arrivalIntervalMilliseconds": 8,
+          "flushTimeoutMilliseconds": 16
+        }
+      ],
+      "expected": [
+        {
+          "scope": "tenant-a",
+          "name": "events",
+          "revision": "queues@clean02",
+          "code": "batch-before-timeout",
+          "earliestFullBatchMilliseconds": "16",
+          "accumulatedStrictlyBeforeTimeout": "3"
+        },
+        {
+          "scope": "tenant-b",
+          "name": "events",
+          "revision": "queues@clean02",
+          "code": "tie",
+          "earliestFullBatchMilliseconds": "16",
+          "accumulatedStrictlyBeforeTimeout": "2"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-settings",
+      "kind": "seeded",
+      "queues": [
+        {
+          "scope": "workers",
+          "name": "partial",
+          "revision": "queues@seeded04",
+          "location": { "file": "workers.yaml" },
+          "minimumBatchSize": 5,
+          "arrivalIntervalMilliseconds": 10
+        }
+      ],
+      "expected": [
+        {
+          "scope": "workers",
+          "name": "partial",
+          "revision": "queues@seeded04",
+          "code": "incomplete-settings"
+        }
+      ]
+    },
+    {
+      "id": "large-product-exact-decimal",
+      "kind": "seeded",
+      "queues": [
+        {
+          "scope": "archive",
+          "name": "wide-batch",
+          "revision": "queues@seeded05",
+          "location": { "file": "archive.yaml", "line": 44 },
+          "minimumBatchSize": 9007199254740991,
+          "arrivalIntervalMilliseconds": 9007199254740991,
+          "flushTimeoutMilliseconds": 1
+        }
+      ],
+      "expected": [
+        {
+          "scope": "archive",
+          "name": "wide-batch",
+          "revision": "queues@seeded05",
+          "code": "timeout-before-batch",
+          "earliestFullBatchMilliseconds": "81129638414606654674191240921090",
+          "accumulatedStrictlyBeforeTimeout": "1"
+        }
+      ]
+    }
+  ]
+}
