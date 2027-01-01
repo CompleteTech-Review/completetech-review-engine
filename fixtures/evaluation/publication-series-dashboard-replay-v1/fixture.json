@@ -1,0 +1,247 @@
+{
+  "findings": [
+    {
+      "findingId": "finding-r1-early",
+      "reviewRunId": "run-dep-rev1",
+      "agentId": "dependency-reviewer",
+      "modelProvenance": {
+        "reviewRunId": "run-dep-rev1",
+        "provider": "ExampleAI",
+        "model": "ReviewModel",
+        "modelRevision": "rev-1"
+      }
+    },
+    {
+      "findingId": "finding-r1-noverdict",
+      "reviewRunId": "run-dep-rev1",
+      "agentId": "dependency-reviewer",
+      "modelProvenance": {
+        "reviewRunId": "run-dep-rev1",
+        "provider": "ExampleAI",
+        "model": "ReviewModel",
+        "modelRevision": "rev-1"
+      }
+    },
+    {
+      "findingId": "finding-r1-future",
+      "reviewRunId": "run-dep-rev1",
+      "agentId": "dependency-reviewer",
+      "modelProvenance": {
+        "reviewRunId": "run-dep-rev1",
+        "provider": "ExampleAI",
+        "model": "ReviewModel",
+        "modelRevision": "rev-1"
+      }
+    },
+    {
+      "findingId": "finding-r2-later-reject",
+      "reviewRunId": "run-dep-rev2",
+      "agentId": "dependency-reviewer",
+      "modelProvenance": {
+        "reviewRunId": "run-dep-rev2",
+        "provider": "ExampleAI",
+        "model": "ReviewModel",
+        "modelRevision": "rev-2"
+      }
+    },
+    {
+      "findingId": "finding-r2-after-all",
+      "reviewRunId": "run-dep-rev2",
+      "agentId": "dependency-reviewer",
+      "modelProvenance": {
+        "reviewRunId": "run-dep-rev2",
+        "provider": "ExampleAI",
+        "model": "ReviewModel",
+        "modelRevision": "rev-2"
+      }
+    },
+    {
+      "findingId": "finding-style-late",
+      "reviewRunId": "run-style-late",
+      "agentId": "style-reviewer",
+      "modelProvenance": {
+        "reviewRunId": "run-style-late",
+        "provider": "ExampleAI",
+        "model": "StyleModel",
+        "modelRevision": "rev-1"
+      }
+    }
+  ],
+  "trustedInputSignals": [
+    {
+      "findingId": "finding-r1-early",
+      "reviewRunId": "run-dep-rev1",
+      "kind": "resolve",
+      "source": "api",
+      "actorType": "user",
+      "actorId": "fixture-user",
+      "occurredAt": "2026-11-01T09:40:00Z",
+      "idempotencyKey": "signal-r1-early-resolve"
+    },
+    {
+      "findingId": "finding-r1-future",
+      "reviewRunId": "run-dep-rev1",
+      "kind": "thumbs_down",
+      "source": "api",
+      "actorType": "user",
+      "actorId": "fixture-user",
+      "occurredAt": "2026-11-01T11:45:00Z",
+      "idempotencyKey": "signal-r1-future-down"
+    },
+    {
+      "findingId": "finding-r2-later-reject",
+      "reviewRunId": "run-dep-rev2",
+      "kind": "thumbs_up",
+      "source": "api",
+      "actorType": "user",
+      "actorId": "fixture-user",
+      "occurredAt": "2026-11-01T09:50:00Z",
+      "idempotencyKey": "signal-r2-up"
+    },
+    {
+      "findingId": "finding-r2-later-reject",
+      "reviewRunId": "run-dep-rev2",
+      "kind": "dismiss",
+      "source": "api",
+      "actorType": "user",
+      "actorId": "fixture-user",
+      "occurredAt": "2026-11-01T12:00:00Z",
+      "idempotencyKey": "signal-r2-dismiss"
+    },
+    {
+      "findingId": "finding-r2-after-all",
+      "reviewRunId": "run-dep-rev2",
+      "kind": "dismiss",
+      "source": "api",
+      "actorType": "user",
+      "actorId": "fixture-user",
+      "occurredAt": "2026-11-01T15:05:00Z",
+      "idempotencyKey": "signal-r2-after-all-dismiss"
+    }
+  ],
+  "runs": [
+    { "reviewRunId": "run-dep-rev1", "preset": "Standard" },
+    { "reviewRunId": "run-dep-rev2", "preset": "Standard" },
+    { "reviewRunId": "run-style-late", "preset": "Thorough" }
+  ],
+  "runPublications": [
+    { "reviewRunId": "run-dep-rev1", "publishedAt": "2026-11-01T09:00:00Z" },
+    { "reviewRunId": "run-dep-rev2", "publishedAt": "2026-11-01T09:30:00Z" },
+    { "reviewRunId": "run-style-late", "publishedAt": "2026-11-01T11:00:00Z" }
+  ],
+  "findingPublications": [
+    { "findingId": "finding-r1-early", "publishedAt": "2026-11-01T09:10:00Z" },
+    { "findingId": "finding-r1-noverdict", "publishedAt": "2026-11-01T10:00:00Z" },
+    { "findingId": "finding-r1-future", "publishedAt": "2026-11-01T11:30:00Z" },
+    { "findingId": "finding-r2-later-reject", "publishedAt": "2026-11-01T09:45:00Z" },
+    { "findingId": "finding-r2-after-all", "publishedAt": "2026-11-01T15:00:00Z" },
+    { "findingId": "finding-style-late", "publishedAt": "2026-11-01T11:15:00Z" }
+  ],
+  "boundaries": ["2026-11-01T10:00:00Z", "2026-11-01T12:00:00Z", "2026-11-01T14:00:00Z"],
+  "expectedPoints": [
+    {
+      "asOf": "2026-11-01T10:00:00Z",
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-1",
+      "findings": 2,
+      "accepted": 1,
+      "rejected": 0,
+      "undetermined": 1,
+      "precision": 1
+    },
+    {
+      "asOf": "2026-11-01T12:00:00Z",
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-1",
+      "findings": 3,
+      "accepted": 1,
+      "rejected": 1,
+      "undetermined": 1,
+      "precision": 0.5
+    },
+    {
+      "asOf": "2026-11-01T14:00:00Z",
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-1",
+      "findings": 3,
+      "accepted": 1,
+      "rejected": 1,
+      "undetermined": 1,
+      "precision": 0.5
+    },
+    {
+      "asOf": "2026-11-01T10:00:00Z",
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-2",
+      "findings": 1,
+      "accepted": 1,
+      "rejected": 0,
+      "undetermined": 0,
+      "precision": 1
+    },
+    {
+      "asOf": "2026-11-01T12:00:00Z",
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-2",
+      "findings": 1,
+      "accepted": 0,
+      "rejected": 1,
+      "undetermined": 0,
+      "precision": 0
+    },
+    {
+      "asOf": "2026-11-01T14:00:00Z",
+      "agentId": "dependency-reviewer",
+      "preset": "Standard",
+      "provider": "ExampleAI",
+      "model": "ReviewModel",
+      "modelRevision": "rev-2",
+      "findings": 1,
+      "accepted": 0,
+      "rejected": 1,
+      "undetermined": 0,
+      "precision": 0
+    },
+    {
+      "asOf": "2026-11-01T12:00:00Z",
+      "agentId": "style-reviewer",
+      "preset": "Thorough",
+      "provider": "ExampleAI",
+      "model": "StyleModel",
+      "modelRevision": "rev-1",
+      "findings": 1,
+      "accepted": 0,
+      "rejected": 0,
+      "undetermined": 1,
+      "precision": null
+    },
+    {
+      "asOf": "2026-11-01T14:00:00Z",
+      "agentId": "style-reviewer",
+      "preset": "Thorough",
+      "provider": "ExampleAI",
+      "model": "StyleModel",
+      "modelRevision": "rev-1",
+      "findings": 1,
+      "accepted": 0,
+      "rejected": 0,
+      "undetermined": 1,
+      "precision": null
+    }
+  ]
+}
