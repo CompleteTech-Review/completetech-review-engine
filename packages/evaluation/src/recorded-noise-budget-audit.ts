@@ -29,17 +29,55 @@ export interface RecordedNoiseBudgetAudit {
   };
 }
 
+function invalid(): never {
+  throw new Error('Recorded evaluation invalid input');
+}
+
+// Cloning first would invoke getters and discard non-enumerable fields.
+function snapshotDocument<T>(value: T): { readonly value: T; readonly digest: string } {
+  const digest = evaluationDocumentDigest(value);
+  return { value: structuredClone(value), digest };
+}
+
 /** Replay one trusted recording completely before reporting its published noise budget. */
 export function auditRecordedInlineNoiseBudget(
   corpus: LoadedEvaluationCorpus,
   configuration: RecordedEvaluationConfiguration,
   records: readonly RecordedEvaluationOutput[],
 ): RecordedNoiseBudgetAudit {
-  const replay = replayRecordedEvaluation(corpus, configuration, records);
-  const byId = new Map(records.map((record) => [record.caseId, record]));
+  const capturedConfiguration = snapshotDocument(configuration);
+  const { provenance, ...content } = corpus;
+  const capturedProvenance = snapshotDocument(provenance);
+  const capturedCorpus: LoadedEvaluationCorpus = {
+    ...structuredClone(content),
+    provenance: capturedProvenance.value,
+  };
+  if (
+    !Array.isArray(records) ||
+    !Array.isArray(capturedCorpus.cases) ||
+    capturedCorpus.cases.length < 1 ||
+    capturedCorpus.cases.length > 32 ||
+    records.length !== capturedCorpus.cases.length
+  )
+    invalid();
+  const capturedRecords: RecordedEvaluationOutput[] = [];
+  for (let index = 0; index < records.length; index++) {
+    const record: RecordedEvaluationOutput = { ...records[index]! };
+    const { result, publication } = record;
+    capturedRecords.push({
+      ...record,
+      ...snapshotDocument({ result, publication }).value,
+    });
+  }
+  const replay = replayRecordedEvaluation(
+    capturedCorpus,
+    capturedConfiguration.value,
+    capturedRecords,
+  );
+  const byId = new Map(capturedRecords.map((record) => [record.caseId, record]));
   const cases = replay.results.map((result): RecordedNoiseBudgetCase => {
     const record = byId.get(result.caseId);
-    if (!record) throw new Error('Recorded evaluation invalid input');
+    if (!record) invalid();
     const { findings } = record.publication.summary;
     const evaluatedOccurrences = record.publication.noiseBudget.evaluated;
     const inlineComments = record.publication.review.comments.length;
@@ -53,7 +91,7 @@ export function auditRecordedInlineNoiseBudget(
       inlineComments !== result.inlineComments ||
       evaluatedOccurrences !== inlineComments + summaryOnlyOccurrences
     )
-      throw new Error('Recorded evaluation invalid input');
+      invalid();
     return {
       caseId: result.caseId,
       evaluatedOccurrences,
@@ -83,10 +121,10 @@ export function auditRecordedInlineNoiseBudget(
     cases.reduce((sum, item) => sum + item.evaluatedOccurrences, 0) !==
       replay.results.reduce((sum, item) => sum + item.actualFindings, 0)
   )
-    throw new Error('Recorded evaluation invalid input');
+    invalid();
   return {
-    corpusDigest: evaluationDocumentDigest(corpus.provenance),
-    configurationDigest: evaluationDocumentDigest(configuration),
+    corpusDigest: capturedProvenance.digest,
+    configurationDigest: capturedConfiguration.digest,
     cases,
     totals,
   };
