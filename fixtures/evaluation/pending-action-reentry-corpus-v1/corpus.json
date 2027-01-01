@@ -1,0 +1,290 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "submit-only",
+      "category": "seeded",
+      "description": "Checkout lets the user submit again during payment. Retry and both matching renewal controls stay disabled.",
+      "before": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "checkout",
+            "stepId": "payment",
+            "loadingIndicators": ["spinner"],
+            "progressFeedback": ["payment-progress"],
+            "disabledRepeatActions": ["submit", "retry"]
+          },
+          {
+            "flowId": "renewal",
+            "stepId": "payment",
+            "loadingIndicators": [],
+            "progressFeedback": ["renewal-progress"],
+            "disabledRepeatActions": ["submit", "retry"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "renewal",
+            "stepId": "payment",
+            "loadingIndicators": [],
+            "progressFeedback": ["renewal-progress"],
+            "disabledRepeatActions": ["submit", "retry"]
+          },
+          {
+            "flowId": "checkout",
+            "stepId": "payment",
+            "loadingIndicators": ["spinner"],
+            "progressFeedback": ["payment-progress"],
+            "disabledRepeatActions": ["retry"],
+            "source": { "path": "src/checkout/Payment.tsx", "line": 30 }
+          }
+        ]
+      },
+      "retainedActions": {
+        "complete": true,
+        "actions": [
+          {
+            "flowId": "checkout",
+            "stepId": "payment",
+            "actionId": "submit",
+            "disabled": false,
+            "source": { "path": "src/checkout/Payment.tsx", "line": 37 }
+          },
+          { "flowId": "checkout", "stepId": "payment", "actionId": "retry", "disabled": true },
+          { "flowId": "renewal", "stepId": "payment", "actionId": "submit", "disabled": true },
+          { "flowId": "renewal", "stepId": "payment", "actionId": "retry", "disabled": true }
+        ]
+      },
+      "expected": [
+        {
+          "code": "repeat-action-reenabled-while-pending",
+          "flowId": "checkout",
+          "stepId": "payment",
+          "actionId": "submit",
+          "source": { "path": "src/checkout/Payment.tsx", "line": 37 },
+          "afterLoadingIndicators": ["spinner"],
+          "afterProgressFeedback": ["payment-progress"],
+          "duplicateSubmissionConfirmed": false,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "retry-only",
+      "category": "seeded",
+      "description": "Only the reservation step allows retry during booking. The payment step still protects the same actions.",
+      "before": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "booking",
+            "stepId": "reservation",
+            "loadingIndicators": [],
+            "progressFeedback": ["reservation-progress"],
+            "disabledRepeatActions": ["submit", "retry"],
+            "source": { "path": "src/booking/Reserve.tsx", "line": 15 }
+          },
+          {
+            "flowId": "booking",
+            "stepId": "payment",
+            "loadingIndicators": ["spinner"],
+            "progressFeedback": ["payment-progress"],
+            "disabledRepeatActions": ["submit", "retry"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "booking",
+            "stepId": "reservation",
+            "loadingIndicators": [],
+            "progressFeedback": ["reservation-progress"],
+            "disabledRepeatActions": ["submit"],
+            "source": { "path": "src/booking/Reserve.tsx", "line": 23 }
+          },
+          {
+            "flowId": "booking",
+            "stepId": "payment",
+            "loadingIndicators": ["spinner"],
+            "progressFeedback": ["payment-progress"],
+            "disabledRepeatActions": ["submit", "retry"]
+          }
+        ]
+      },
+      "retainedActions": {
+        "complete": true,
+        "actions": [
+          { "flowId": "booking", "stepId": "reservation", "actionId": "submit", "disabled": true },
+          { "flowId": "booking", "stepId": "reservation", "actionId": "retry", "disabled": false },
+          { "flowId": "booking", "stepId": "payment", "actionId": "submit", "disabled": true },
+          { "flowId": "booking", "stepId": "payment", "actionId": "retry", "disabled": true }
+        ]
+      },
+      "expected": [
+        {
+          "code": "repeat-action-reenabled-while-pending",
+          "flowId": "booking",
+          "stepId": "reservation",
+          "actionId": "retry",
+          "source": { "path": "src/booking/Reserve.tsx", "line": 23 },
+          "afterLoadingIndicators": [],
+          "afterProgressFeedback": ["reservation-progress"],
+          "duplicateSubmissionConfirmed": false,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "both-actions",
+      "category": "seeded",
+      "description": "Both payment controls become usable while the same progress bar remains visible.",
+      "before": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "checkout",
+            "stepId": "payment",
+            "loadingIndicators": [],
+            "progressFeedback": ["payment-progress"],
+            "disabledRepeatActions": ["submit", "retry"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "checkout",
+            "stepId": "payment",
+            "loadingIndicators": [],
+            "progressFeedback": ["payment-progress"],
+            "disabledRepeatActions": []
+          }
+        ]
+      },
+      "retainedActions": {
+        "complete": true,
+        "actions": [
+          {
+            "flowId": "checkout",
+            "stepId": "payment",
+            "actionId": "submit",
+            "disabled": false,
+            "source": { "path": "src/checkout/Payment.tsx", "line": 44 }
+          },
+          {
+            "flowId": "checkout",
+            "stepId": "payment",
+            "actionId": "retry",
+            "disabled": false,
+            "source": { "path": "src/checkout/Payment.tsx", "line": 51 }
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "repeat-action-reenabled-while-pending",
+          "flowId": "checkout",
+          "stepId": "payment",
+          "actionId": "submit",
+          "source": { "path": "src/checkout/Payment.tsx", "line": 44 },
+          "afterLoadingIndicators": [],
+          "afterProgressFeedback": ["payment-progress"],
+          "duplicateSubmissionConfirmed": false,
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "repeat-action-reenabled-while-pending",
+          "flowId": "checkout",
+          "stepId": "payment",
+          "actionId": "retry",
+          "source": { "path": "src/checkout/Payment.tsx", "line": 51 },
+          "afterLoadingIndicators": [],
+          "afterProgressFeedback": ["payment-progress"],
+          "duplicateSubmissionConfirmed": false,
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "protection-restored",
+      "category": "clean",
+      "description": "The payment follow-up disables both previously reusable controls until progress completes.",
+      "before": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "checkout",
+            "stepId": "payment",
+            "loadingIndicators": [],
+            "progressFeedback": ["payment-progress"],
+            "disabledRepeatActions": []
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "checkout",
+            "stepId": "payment",
+            "loadingIndicators": [],
+            "progressFeedback": ["payment-progress"],
+            "disabledRepeatActions": ["submit", "retry"]
+          }
+        ]
+      },
+      "retainedActions": {
+        "complete": true,
+        "actions": [
+          { "flowId": "checkout", "stepId": "payment", "actionId": "submit", "disabled": true },
+          { "flowId": "checkout", "stepId": "payment", "actionId": "retry", "disabled": true }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "retry-already-enabled",
+      "category": "clean",
+      "description": "Reservation already allowed retry while pending. Submit stays disabled throughout.",
+      "before": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "booking",
+            "stepId": "reservation",
+            "loadingIndicators": [],
+            "progressFeedback": ["reservation-progress"],
+            "disabledRepeatActions": ["submit"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "states": [
+          {
+            "flowId": "booking",
+            "stepId": "reservation",
+            "loadingIndicators": [],
+            "progressFeedback": ["reservation-progress"],
+            "disabledRepeatActions": ["submit"]
+          }
+        ]
+      },
+      "retainedActions": {
+        "complete": true,
+        "actions": [
+          { "flowId": "booking", "stepId": "reservation", "actionId": "submit", "disabled": true },
+          { "flowId": "booking", "stepId": "reservation", "actionId": "retry", "disabled": false }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
