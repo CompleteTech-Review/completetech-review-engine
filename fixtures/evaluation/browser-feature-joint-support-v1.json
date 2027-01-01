@@ -1,0 +1,395 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "browser-feature-joint-support-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic offline fixtures for scoring declared browser feature pair joint-support transitions. No network data, inferred usage, or runtime execution.",
+  "cases": [
+    {
+      "id": "disjoint-support",
+      "input": {
+        "pairs": [
+          {
+            "id": "pair-ab",
+            "first": {
+              "feature": "api.a",
+              "source": {
+                "repository": "sample-app",
+                "revision": "r1",
+                "path": "src/a.ts",
+                "line": 4
+              }
+            },
+            "second": {
+              "feature": "api.b",
+              "source": {
+                "repository": "sample-app",
+                "revision": "r1",
+                "path": "src/b.ts",
+                "line": 8
+              }
+            }
+          }
+        ],
+        "targets": [
+          { "browser": "alpha", "version": "1" },
+          { "browser": "beta", "version": "2" }
+        ],
+        "beforeTable": {
+          "revision": "rev-before-1",
+          "entries": [
+            { "feature": "api.a", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.b", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.a", "browser": "beta", "version": "2", "support": "supported" },
+            { "feature": "api.b", "browser": "beta", "version": "2", "support": "supported" }
+          ]
+        },
+        "afterTable": {
+          "revision": "rev-after-1",
+          "entries": [
+            { "feature": "api.a", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.b", "browser": "alpha", "version": "1", "support": "unsupported" },
+            { "feature": "api.a", "browser": "beta", "version": "2", "support": "unsupported" },
+            { "feature": "api.b", "browser": "beta", "version": "2", "support": "supported" }
+          ]
+        },
+        "expectedBeforeTableRevision": "rev-before-1",
+        "expectedAfterTableRevision": "rev-after-1"
+      },
+      "expected": {
+        "pairId": "pair-ab",
+        "status": "disjoint-support-regression",
+        "reason": "disjoint-after-witness",
+        "beforeJointWitnessCount": 2,
+        "afterSharedTargetCount": 0,
+        "preventingByTarget": [
+          { "browser": "alpha", "version": "1", "features": ["api.b"] },
+          { "browser": "beta", "version": "2", "features": ["api.a"] }
+        ]
+      }
+    },
+    {
+      "id": "one-remaining-shared-target",
+      "input": {
+        "pairs": [
+          {
+            "id": "pair-ab",
+            "first": {
+              "feature": "api.a",
+              "source": {
+                "repository": "sample-app",
+                "revision": "r1",
+                "path": "src/a.ts",
+                "line": 4
+              }
+            },
+            "second": {
+              "feature": "api.b",
+              "source": {
+                "repository": "sample-app",
+                "revision": "r1",
+                "path": "src/b.ts",
+                "line": 8
+              }
+            }
+          }
+        ],
+        "targets": [
+          { "browser": "alpha", "version": "1" },
+          { "browser": "beta", "version": "2" },
+          { "browser": "gamma", "version": "3" }
+        ],
+        "beforeTable": {
+          "revision": "rev-before-2",
+          "entries": [
+            { "feature": "api.a", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.b", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.a", "browser": "beta", "version": "2", "support": "supported" },
+            { "feature": "api.b", "browser": "beta", "version": "2", "support": "supported" },
+            { "feature": "api.a", "browser": "gamma", "version": "3", "support": "supported" },
+            { "feature": "api.b", "browser": "gamma", "version": "3", "support": "supported" }
+          ]
+        },
+        "afterTable": {
+          "revision": "rev-after-2",
+          "entries": [
+            { "feature": "api.a", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.b", "browser": "alpha", "version": "1", "support": "unsupported" },
+            { "feature": "api.a", "browser": "beta", "version": "2", "support": "unsupported" },
+            { "feature": "api.b", "browser": "beta", "version": "2", "support": "supported" },
+            { "feature": "api.a", "browser": "gamma", "version": "3", "support": "supported" },
+            { "feature": "api.b", "browser": "gamma", "version": "3", "support": "supported" }
+          ]
+        },
+        "expectedBeforeTableRevision": "rev-before-2",
+        "expectedAfterTableRevision": "rev-after-2"
+      },
+      "expected": {
+        "pairId": "pair-ab",
+        "status": "shared-target-retained",
+        "reason": "shared-target-after",
+        "beforeJointWitnessCount": 3,
+        "afterSharedTargetCount": 1,
+        "preventingByTarget": [
+          { "browser": "alpha", "version": "1", "features": ["api.b"] },
+          { "browser": "beta", "version": "2", "features": ["api.a"] },
+          { "browser": "gamma", "version": "3", "features": [] }
+        ]
+      }
+    },
+    {
+      "id": "support-moving-together",
+      "input": {
+        "pairs": [
+          {
+            "id": "pair-ab",
+            "first": {
+              "feature": "api.a",
+              "source": {
+                "repository": "sample-app",
+                "revision": "r1",
+                "path": "src/a.ts",
+                "line": 4
+              }
+            },
+            "second": {
+              "feature": "api.b",
+              "source": {
+                "repository": "sample-app",
+                "revision": "r1",
+                "path": "src/b.ts",
+                "line": 8
+              }
+            }
+          }
+        ],
+        "targets": [
+          { "browser": "alpha", "version": "1" },
+          { "browser": "beta", "version": "2" }
+        ],
+        "beforeTable": {
+          "revision": "rev-before-3",
+          "entries": [
+            { "feature": "api.a", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.b", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.a", "browser": "beta", "version": "2", "support": "unsupported" },
+            { "feature": "api.b", "browser": "beta", "version": "2", "support": "unsupported" }
+          ]
+        },
+        "afterTable": {
+          "revision": "rev-after-3",
+          "entries": [
+            { "feature": "api.a", "browser": "alpha", "version": "1", "support": "unsupported" },
+            { "feature": "api.b", "browser": "alpha", "version": "1", "support": "unsupported" },
+            { "feature": "api.a", "browser": "beta", "version": "2", "support": "supported" },
+            { "feature": "api.b", "browser": "beta", "version": "2", "support": "supported" }
+          ]
+        },
+        "expectedBeforeTableRevision": "rev-before-3",
+        "expectedAfterTableRevision": "rev-after-3"
+      },
+      "expected": {
+        "pairId": "pair-ab",
+        "status": "shared-target-retained",
+        "reason": "shared-target-after",
+        "beforeJointWitnessCount": 1,
+        "afterSharedTargetCount": 1,
+        "preventingByTarget": [
+          { "browser": "alpha", "version": "1", "features": ["api.a", "api.b"] },
+          { "browser": "beta", "version": "2", "features": [] }
+        ]
+      }
+    },
+    {
+      "id": "partial-data",
+      "input": {
+        "pairs": [
+          {
+            "id": "pair-ab",
+            "first": {
+              "feature": "api.a",
+              "source": {
+                "repository": "sample-app",
+                "revision": "r1",
+                "path": "src/a.ts",
+                "line": 4
+              }
+            },
+            "second": {
+              "feature": "api.b",
+              "source": {
+                "repository": "sample-app",
+                "revision": "r1",
+                "path": "src/b.ts",
+                "line": 8
+              }
+            }
+          }
+        ],
+        "targets": [
+          { "browser": "alpha", "version": "1" },
+          { "browser": "beta", "version": "2" }
+        ],
+        "beforeTable": {
+          "revision": "rev-before-4",
+          "entries": [
+            { "feature": "api.a", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.b", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.a", "browser": "beta", "version": "2", "support": "unsupported" },
+            { "feature": "api.b", "browser": "beta", "version": "2", "support": "supported" }
+          ]
+        },
+        "afterTable": {
+          "revision": "rev-after-4",
+          "entries": [
+            { "feature": "api.a", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.b", "browser": "alpha", "version": "1", "support": "unsupported" },
+            { "feature": "api.a", "browser": "beta", "version": "2", "support": "partial" },
+            { "feature": "api.b", "browser": "beta", "version": "2", "support": "supported" }
+          ]
+        },
+        "expectedBeforeTableRevision": "rev-before-4",
+        "expectedAfterTableRevision": "rev-after-4"
+      },
+      "expected": {
+        "pairId": "pair-ab",
+        "status": "indeterminate",
+        "reason": "ambiguous-after-exclusion",
+        "beforeJointWitnessCount": 1,
+        "afterSharedTargetCount": 0,
+        "preventingByTarget": [
+          { "browser": "alpha", "version": "1", "features": ["api.b"] },
+          { "browser": "beta", "version": "2", "features": ["api.a"] }
+        ]
+      }
+    },
+    {
+      "id": "duplicates",
+      "input": {
+        "pairs": [
+          {
+            "id": "pair-ab",
+            "first": {
+              "feature": "api.a",
+              "source": {
+                "repository": "sample-app",
+                "revision": "r1",
+                "path": "src/a.ts",
+                "line": 4
+              }
+            },
+            "second": {
+              "feature": "api.b",
+              "source": {
+                "repository": "sample-app",
+                "revision": "r1",
+                "path": "src/b.ts",
+                "line": 8
+              }
+            }
+          }
+        ],
+        "targets": [
+          { "browser": "alpha", "version": "1" },
+          { "browser": "alpha", "version": "1" },
+          { "browser": "beta", "version": "2" }
+        ],
+        "beforeTable": {
+          "revision": "rev-before-5",
+          "entries": [
+            { "feature": "api.a", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.a", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.b", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.a", "browser": "beta", "version": "2", "support": "supported" },
+            { "feature": "api.b", "browser": "beta", "version": "2", "support": "supported" }
+          ]
+        },
+        "afterTable": {
+          "revision": "rev-after-5",
+          "entries": [
+            { "feature": "api.a", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.a", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.b", "browser": "alpha", "version": "1", "support": "unsupported" },
+            { "feature": "api.a", "browser": "beta", "version": "2", "support": "unsupported" },
+            { "feature": "api.b", "browser": "beta", "version": "2", "support": "supported" }
+          ]
+        },
+        "expectedBeforeTableRevision": "rev-before-5",
+        "expectedAfterTableRevision": "rev-after-5"
+      },
+      "expected": {
+        "pairId": "pair-ab",
+        "status": "disjoint-support-regression",
+        "reason": "disjoint-after-witness",
+        "beforeJointWitnessCount": 2,
+        "afterSharedTargetCount": 0,
+        "preventingByTarget": [
+          { "browser": "alpha", "version": "1", "features": ["api.b"] },
+          { "browser": "beta", "version": "2", "features": ["api.a"] }
+        ]
+      }
+    },
+    {
+      "id": "reversed-pair-order",
+      "input": {
+        "pairs": [
+          {
+            "id": "pair-ba",
+            "first": {
+              "feature": "api.b",
+              "source": {
+                "repository": "sample-app",
+                "revision": "r1",
+                "path": "src/b.ts",
+                "line": 8
+              }
+            },
+            "second": {
+              "feature": "api.a",
+              "source": {
+                "repository": "sample-app",
+                "revision": "r1",
+                "path": "src/a.ts",
+                "line": 4
+              }
+            }
+          }
+        ],
+        "targets": [
+          { "browser": "alpha", "version": "1" },
+          { "browser": "beta", "version": "2" }
+        ],
+        "beforeTable": {
+          "revision": "rev-before-6",
+          "entries": [
+            { "feature": "api.a", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.b", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.a", "browser": "beta", "version": "2", "support": "supported" },
+            { "feature": "api.b", "browser": "beta", "version": "2", "support": "supported" }
+          ]
+        },
+        "afterTable": {
+          "revision": "rev-after-6",
+          "entries": [
+            { "feature": "api.a", "browser": "alpha", "version": "1", "support": "supported" },
+            { "feature": "api.b", "browser": "alpha", "version": "1", "support": "unsupported" },
+            { "feature": "api.a", "browser": "beta", "version": "2", "support": "unsupported" },
+            { "feature": "api.b", "browser": "beta", "version": "2", "support": "supported" }
+          ]
+        },
+        "expectedBeforeTableRevision": "rev-before-6",
+        "expectedAfterTableRevision": "rev-after-6"
+      },
+      "expected": {
+        "pairId": "pair-ba",
+        "status": "disjoint-support-regression",
+        "reason": "disjoint-after-witness",
+        "beforeJointWitnessCount": 2,
+        "afterSharedTargetCount": 0,
+        "preventingByTarget": [
+          { "browser": "alpha", "version": "1", "features": ["api.b"] },
+          { "browser": "beta", "version": "2", "features": ["api.a"] }
+        ]
+      }
+    }
+  ]
+}
