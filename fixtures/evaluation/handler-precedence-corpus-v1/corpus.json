@@ -1,0 +1,1019 @@
+{
+  "version": 1,
+  "corpusId": "handler-precedence-corpus-v1",
+  "cases": [
+    {
+      "id": "broad-ahead-of-narrow",
+      "kind": "defect",
+      "description": "A broad terminal rule is moved ahead of a narrow retry rule, fully shadowing the narrow rule and flipping E_TIMEOUT from retry to terminal.",
+      "input": {
+        "before": {
+          "repository": "acme-billing",
+          "revision": "base-101",
+          "complete": true,
+          "operations": [
+            {
+              "id": "billing.charge",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_RATE_LIMIT", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "narrow-timeout",
+                  "outcome": "retry",
+                  "codes": ["E_TIMEOUT"],
+                  "source": {
+                    "repository": "acme-billing",
+                    "revision": "base-101",
+                    "path": "src/retry/charge.ts",
+                    "line": 10
+                  }
+                },
+                {
+                  "id": "broad-transient",
+                  "outcome": "terminal",
+                  "codes": ["E_TIMEOUT", "E_RATE_LIMIT"],
+                  "source": {
+                    "repository": "acme-billing",
+                    "revision": "base-101",
+                    "path": "src/retry/charge.ts",
+                    "line": 20
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "repository": "acme-billing",
+          "revision": "head-101",
+          "complete": true,
+          "operations": [
+            {
+              "id": "billing.charge",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_RATE_LIMIT", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "broad-transient",
+                  "outcome": "terminal",
+                  "codes": ["E_TIMEOUT", "E_RATE_LIMIT"],
+                  "source": {
+                    "repository": "acme-billing",
+                    "revision": "head-101",
+                    "path": "src/retry/charge.ts",
+                    "line": 20
+                  }
+                },
+                {
+                  "id": "narrow-timeout",
+                  "outcome": "retry",
+                  "codes": ["E_TIMEOUT"],
+                  "source": {
+                    "repository": "acme-billing",
+                    "revision": "head-101",
+                    "path": "src/retry/charge.ts",
+                    "line": 10
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "effective-outcome-changed",
+          "operationId": "billing.charge",
+          "errorCode": "E_TIMEOUT",
+          "sources": [
+            {
+              "repository": "acme-billing",
+              "revision": "base-101",
+              "path": "src/retry/charge.ts",
+              "line": 10
+            },
+            {
+              "repository": "acme-billing",
+              "revision": "head-101",
+              "path": "src/retry/charge.ts",
+              "line": 20
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "handler-fully-shadowed",
+          "operationId": "billing.charge",
+          "handlerId": "narrow-timeout",
+          "consumedBy": ["broad-transient"],
+          "sources": [
+            {
+              "repository": "acme-billing",
+              "revision": "base-101",
+              "path": "src/retry/charge.ts",
+              "line": 10
+            },
+            {
+              "repository": "acme-billing",
+              "revision": "head-101",
+              "path": "src/retry/charge.ts",
+              "line": 20
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "joint-consumers-full-shadow",
+      "kind": "defect",
+      "description": "Two earlier retry rules jointly consume the full match set of a later wide retry rule while keeping the retry outcome unchanged.",
+      "input": {
+        "before": {
+          "repository": "acme-billing",
+          "revision": "base-102",
+          "complete": true,
+          "operations": [
+            {
+              "id": "billing.settle",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_503", "E_CONN", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "wide-retry",
+                  "outcome": "retry",
+                  "codes": ["E_CONN", "E_TIMEOUT", "E_503"],
+                  "source": {
+                    "repository": "acme-billing",
+                    "revision": "base-102",
+                    "path": "src/retry/settle.ts",
+                    "line": 12
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "repository": "acme-billing",
+          "revision": "head-102",
+          "complete": true,
+          "operations": [
+            {
+              "id": "billing.settle",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_503", "E_CONN", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "conn-rule",
+                  "outcome": "retry",
+                  "codes": ["E_CONN"],
+                  "source": {
+                    "repository": "acme-billing",
+                    "revision": "head-102",
+                    "path": "src/retry/settle.ts",
+                    "line": 22
+                  }
+                },
+                {
+                  "id": "timeout-503-rule",
+                  "outcome": "retry",
+                  "codes": ["E_TIMEOUT", "E_503"],
+                  "source": {
+                    "repository": "acme-billing",
+                    "revision": "head-102",
+                    "path": "src/retry/settle.ts",
+                    "line": 32
+                  }
+                },
+                {
+                  "id": "wide-retry",
+                  "outcome": "retry",
+                  "codes": ["E_CONN", "E_TIMEOUT", "E_503"],
+                  "source": {
+                    "repository": "acme-billing",
+                    "revision": "head-102",
+                    "path": "src/retry/settle.ts",
+                    "line": 12
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "effective-handler-changed",
+          "operationId": "billing.settle",
+          "errorCode": "E_503",
+          "sources": [
+            {
+              "repository": "acme-billing",
+              "revision": "base-102",
+              "path": "src/retry/settle.ts",
+              "line": 12
+            },
+            {
+              "repository": "acme-billing",
+              "revision": "head-102",
+              "path": "src/retry/settle.ts",
+              "line": 32
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "effective-handler-changed",
+          "operationId": "billing.settle",
+          "errorCode": "E_CONN",
+          "sources": [
+            {
+              "repository": "acme-billing",
+              "revision": "base-102",
+              "path": "src/retry/settle.ts",
+              "line": 12
+            },
+            {
+              "repository": "acme-billing",
+              "revision": "head-102",
+              "path": "src/retry/settle.ts",
+              "line": 22
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "effective-handler-changed",
+          "operationId": "billing.settle",
+          "errorCode": "E_TIMEOUT",
+          "sources": [
+            {
+              "repository": "acme-billing",
+              "revision": "base-102",
+              "path": "src/retry/settle.ts",
+              "line": 12
+            },
+            {
+              "repository": "acme-billing",
+              "revision": "head-102",
+              "path": "src/retry/settle.ts",
+              "line": 32
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "handler-fully-shadowed",
+          "operationId": "billing.settle",
+          "handlerId": "wide-retry",
+          "consumedBy": ["conn-rule", "timeout-503-rule"],
+          "sources": [
+            {
+              "repository": "acme-billing",
+              "revision": "base-102",
+              "path": "src/retry/settle.ts",
+              "line": 12
+            },
+            {
+              "repository": "acme-billing",
+              "revision": "head-102",
+              "path": "src/retry/settle.ts",
+              "line": 22
+            },
+            {
+              "repository": "acme-billing",
+              "revision": "head-102",
+              "path": "src/retry/settle.ts",
+              "line": 32
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "partially-shadowed-handler",
+      "kind": "defect",
+      "description": "An earlier rule captures E_CONFLICT from a later rule while leaving E_TIMEOUT reachable on the later rule.",
+      "input": {
+        "before": {
+          "repository": "acme-ledger",
+          "revision": "base-103",
+          "complete": true,
+          "operations": [
+            {
+              "id": "ledger.post",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_CONFLICT", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "later-retry",
+                  "outcome": "retry",
+                  "codes": ["E_CONFLICT", "E_TIMEOUT"],
+                  "source": {
+                    "repository": "acme-ledger",
+                    "revision": "base-103",
+                    "path": "src/retry/post.ts",
+                    "line": 20
+                  }
+                },
+                {
+                  "id": "early-conflict",
+                  "outcome": "retry",
+                  "codes": ["E_CONFLICT"],
+                  "source": {
+                    "repository": "acme-ledger",
+                    "revision": "base-103",
+                    "path": "src/retry/post.ts",
+                    "line": 10
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "repository": "acme-ledger",
+          "revision": "head-103",
+          "complete": true,
+          "operations": [
+            {
+              "id": "ledger.post",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_CONFLICT", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "early-conflict",
+                  "outcome": "retry",
+                  "codes": ["E_CONFLICT"],
+                  "source": {
+                    "repository": "acme-ledger",
+                    "revision": "head-103",
+                    "path": "src/retry/post.ts",
+                    "line": 10
+                  }
+                },
+                {
+                  "id": "later-retry",
+                  "outcome": "retry",
+                  "codes": ["E_CONFLICT", "E_TIMEOUT"],
+                  "source": {
+                    "repository": "acme-ledger",
+                    "revision": "head-103",
+                    "path": "src/retry/post.ts",
+                    "line": 20
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "effective-handler-changed",
+          "operationId": "ledger.post",
+          "errorCode": "E_CONFLICT",
+          "sources": [
+            {
+              "repository": "acme-ledger",
+              "revision": "base-103",
+              "path": "src/retry/post.ts",
+              "line": 20
+            },
+            {
+              "repository": "acme-ledger",
+              "revision": "head-103",
+              "path": "src/retry/post.ts",
+              "line": 10
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "handler-partially-shadowed",
+          "operationId": "ledger.post",
+          "handlerId": "later-retry",
+          "consumedBy": ["early-conflict"],
+          "sources": [
+            {
+              "repository": "acme-ledger",
+              "revision": "base-103",
+              "path": "src/retry/post.ts",
+              "line": 20
+            },
+            {
+              "repository": "acme-ledger",
+              "revision": "head-103",
+              "path": "src/retry/post.ts",
+              "line": 10
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "unchanged-overlap",
+      "kind": "clean",
+      "description": "Two overlapping handlers remain in the same order across revisions and produce no diagnostics.",
+      "input": {
+        "before": {
+          "repository": "acme-ledger",
+          "revision": "base-104",
+          "complete": true,
+          "operations": [
+            {
+              "id": "ledger.fetch",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_503", "E_RATE_LIMIT", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "first-overlap",
+                  "outcome": "retry",
+                  "codes": ["E_TIMEOUT", "E_RATE_LIMIT"],
+                  "source": {
+                    "repository": "acme-ledger",
+                    "revision": "base-104",
+                    "path": "src/retry/fetch.ts",
+                    "line": 10
+                  }
+                },
+                {
+                  "id": "second-overlap",
+                  "outcome": "terminal",
+                  "codes": ["E_RATE_LIMIT", "E_503"],
+                  "source": {
+                    "repository": "acme-ledger",
+                    "revision": "base-104",
+                    "path": "src/retry/fetch.ts",
+                    "line": 20
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "repository": "acme-ledger",
+          "revision": "head-104",
+          "complete": true,
+          "operations": [
+            {
+              "id": "ledger.fetch",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_503", "E_RATE_LIMIT", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "first-overlap",
+                  "outcome": "retry",
+                  "codes": ["E_TIMEOUT", "E_RATE_LIMIT"],
+                  "source": {
+                    "repository": "acme-ledger",
+                    "revision": "head-104",
+                    "path": "src/retry/fetch.ts",
+                    "line": 10
+                  }
+                },
+                {
+                  "id": "second-overlap",
+                  "outcome": "terminal",
+                  "codes": ["E_RATE_LIMIT", "E_503"],
+                  "source": {
+                    "repository": "acme-ledger",
+                    "revision": "head-104",
+                    "path": "src/retry/fetch.ts",
+                    "line": 20
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "default-moved-earlier",
+      "kind": "defect",
+      "description": "Moving the default terminal branch ahead of a specific retry handler fully shadows the retry handler and changes E_TIMEOUT to terminal.",
+      "input": {
+        "before": {
+          "repository": "acme-notify",
+          "revision": "base-105",
+          "complete": true,
+          "operations": [
+            {
+              "id": "notify.send",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_RATE_LIMIT", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "timeout-retry",
+                  "outcome": "retry",
+                  "codes": ["E_TIMEOUT"],
+                  "source": {
+                    "repository": "acme-notify",
+                    "revision": "base-105",
+                    "path": "src/retry/send.ts",
+                    "line": 10
+                  }
+                },
+                {
+                  "id": "fallback-default",
+                  "outcome": "terminal",
+                  "default": true,
+                  "source": {
+                    "repository": "acme-notify",
+                    "revision": "base-105",
+                    "path": "src/retry/send.ts",
+                    "line": 25
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "repository": "acme-notify",
+          "revision": "head-105",
+          "complete": true,
+          "operations": [
+            {
+              "id": "notify.send",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_RATE_LIMIT", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "fallback-default",
+                  "outcome": "terminal",
+                  "default": true,
+                  "source": {
+                    "repository": "acme-notify",
+                    "revision": "head-105",
+                    "path": "src/retry/send.ts",
+                    "line": 25
+                  }
+                },
+                {
+                  "id": "timeout-retry",
+                  "outcome": "retry",
+                  "codes": ["E_TIMEOUT"],
+                  "source": {
+                    "repository": "acme-notify",
+                    "revision": "head-105",
+                    "path": "src/retry/send.ts",
+                    "line": 10
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "effective-outcome-changed",
+          "operationId": "notify.send",
+          "errorCode": "E_TIMEOUT",
+          "sources": [
+            {
+              "repository": "acme-notify",
+              "revision": "base-105",
+              "path": "src/retry/send.ts",
+              "line": 10
+            },
+            {
+              "repository": "acme-notify",
+              "revision": "head-105",
+              "path": "src/retry/send.ts",
+              "line": 25
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "handler-fully-shadowed",
+          "operationId": "notify.send",
+          "handlerId": "timeout-retry",
+          "consumedBy": ["fallback-default"],
+          "sources": [
+            {
+              "repository": "acme-notify",
+              "revision": "base-105",
+              "path": "src/retry/send.ts",
+              "line": 10
+            },
+            {
+              "repository": "acme-notify",
+              "revision": "head-105",
+              "path": "src/retry/send.ts",
+              "line": 25
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "repaired-ordering",
+      "kind": "repair",
+      "description": "Restoring narrow-timeout ahead of broad-transient restores retry handling for E_TIMEOUT; the comparator still reports the order-driven partial shadowing of broad-transient.",
+      "input": {
+        "before": {
+          "repository": "acme-billing",
+          "revision": "base-106",
+          "complete": true,
+          "operations": [
+            {
+              "id": "billing.charge",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_RATE_LIMIT", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "broad-transient",
+                  "outcome": "terminal",
+                  "codes": ["E_TIMEOUT", "E_RATE_LIMIT"],
+                  "source": {
+                    "repository": "acme-billing",
+                    "revision": "base-106",
+                    "path": "src/retry/charge.ts",
+                    "line": 20
+                  }
+                },
+                {
+                  "id": "narrow-timeout",
+                  "outcome": "retry",
+                  "codes": ["E_TIMEOUT"],
+                  "source": {
+                    "repository": "acme-billing",
+                    "revision": "base-106",
+                    "path": "src/retry/charge.ts",
+                    "line": 10
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "repository": "acme-billing",
+          "revision": "head-106",
+          "complete": true,
+          "operations": [
+            {
+              "id": "billing.charge",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_RATE_LIMIT", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "narrow-timeout",
+                  "outcome": "retry",
+                  "codes": ["E_TIMEOUT"],
+                  "source": {
+                    "repository": "acme-billing",
+                    "revision": "head-106",
+                    "path": "src/retry/charge.ts",
+                    "line": 10
+                  }
+                },
+                {
+                  "id": "broad-transient",
+                  "outcome": "terminal",
+                  "codes": ["E_TIMEOUT", "E_RATE_LIMIT"],
+                  "source": {
+                    "repository": "acme-billing",
+                    "revision": "head-106",
+                    "path": "src/retry/charge.ts",
+                    "line": 20
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "effective-outcome-changed",
+          "operationId": "billing.charge",
+          "errorCode": "E_TIMEOUT",
+          "sources": [
+            {
+              "repository": "acme-billing",
+              "revision": "base-106",
+              "path": "src/retry/charge.ts",
+              "line": 20
+            },
+            {
+              "repository": "acme-billing",
+              "revision": "head-106",
+              "path": "src/retry/charge.ts",
+              "line": 10
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "handler-partially-shadowed",
+          "operationId": "billing.charge",
+          "handlerId": "broad-transient",
+          "consumedBy": ["narrow-timeout"],
+          "sources": [
+            {
+              "repository": "acme-billing",
+              "revision": "base-106",
+              "path": "src/retry/charge.ts",
+              "line": 20
+            },
+            {
+              "repository": "acme-billing",
+              "revision": "head-106",
+              "path": "src/retry/charge.ts",
+              "line": 10
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "replacement-retaining-retry-outcome",
+      "kind": "clean",
+      "description": "Replacing a retry handler with another retry handler for the same error code reports only effective-handler-changed and never effective-outcome-changed.",
+      "input": {
+        "before": {
+          "repository": "acme-webhook",
+          "revision": "base-107",
+          "complete": true,
+          "operations": [
+            {
+              "id": "webhook.deliver",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "legacy-retry",
+                  "outcome": "retry",
+                  "codes": ["E_TIMEOUT"],
+                  "source": {
+                    "repository": "acme-webhook",
+                    "revision": "base-107",
+                    "path": "src/retry/deliver.ts",
+                    "line": 14
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "repository": "acme-webhook",
+          "revision": "head-107",
+          "complete": true,
+          "operations": [
+            {
+              "id": "webhook.deliver",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "modern-retry",
+                  "outcome": "retry",
+                  "codes": ["E_TIMEOUT"],
+                  "source": {
+                    "repository": "acme-webhook",
+                    "revision": "head-107",
+                    "path": "src/retry/deliver.ts",
+                    "line": 18
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "effective-handler-changed",
+          "operationId": "webhook.deliver",
+          "errorCode": "E_TIMEOUT",
+          "sources": [
+            {
+              "repository": "acme-webhook",
+              "revision": "base-107",
+              "path": "src/retry/deliver.ts",
+              "line": 14
+            },
+            {
+              "repository": "acme-webhook",
+              "revision": "head-107",
+              "path": "src/retry/deliver.ts",
+              "line": 18
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "multi-operation-isolation",
+      "kind": "defect",
+      "description": "Independent first-match tables per operation isolate shadowing in orders.read from unchanged overlapping handlers in orders.write sharing the same error codes.",
+      "input": {
+        "before": {
+          "repository": "acme-orders",
+          "revision": "base-108",
+          "complete": true,
+          "operations": [
+            {
+              "id": "orders.read",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_RATE_LIMIT", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "narrow-read",
+                  "outcome": "retry",
+                  "codes": ["E_TIMEOUT"],
+                  "source": {
+                    "repository": "acme-orders",
+                    "revision": "base-108",
+                    "path": "src/retry/orders.ts",
+                    "line": 10
+                  }
+                },
+                {
+                  "id": "broad-read",
+                  "outcome": "terminal",
+                  "codes": ["E_TIMEOUT", "E_RATE_LIMIT"],
+                  "source": {
+                    "repository": "acme-orders",
+                    "revision": "base-108",
+                    "path": "src/retry/orders.ts",
+                    "line": 20
+                  }
+                }
+              ]
+            },
+            {
+              "id": "orders.write",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_RATE_LIMIT", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "narrow-write",
+                  "outcome": "retry",
+                  "codes": ["E_TIMEOUT"],
+                  "source": {
+                    "repository": "acme-orders",
+                    "revision": "base-108",
+                    "path": "src/retry/orders.ts",
+                    "line": 40
+                  }
+                },
+                {
+                  "id": "broad-write",
+                  "outcome": "terminal",
+                  "codes": ["E_TIMEOUT", "E_RATE_LIMIT"],
+                  "source": {
+                    "repository": "acme-orders",
+                    "revision": "base-108",
+                    "path": "src/retry/orders.ts",
+                    "line": 50
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "repository": "acme-orders",
+          "revision": "head-108",
+          "complete": true,
+          "operations": [
+            {
+              "id": "orders.read",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_RATE_LIMIT", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "broad-read",
+                  "outcome": "terminal",
+                  "codes": ["E_TIMEOUT", "E_RATE_LIMIT"],
+                  "source": {
+                    "repository": "acme-orders",
+                    "revision": "head-108",
+                    "path": "src/retry/orders.ts",
+                    "line": 20
+                  }
+                },
+                {
+                  "id": "narrow-read",
+                  "outcome": "retry",
+                  "codes": ["E_TIMEOUT"],
+                  "source": {
+                    "repository": "acme-orders",
+                    "revision": "head-108",
+                    "path": "src/retry/orders.ts",
+                    "line": 10
+                  }
+                }
+              ]
+            },
+            {
+              "id": "orders.write",
+              "matchingMode": "finite-code-set-first-match",
+              "complete": true,
+              "domain": ["E_RATE_LIMIT", "E_TIMEOUT"],
+              "handlers": [
+                {
+                  "id": "narrow-write",
+                  "outcome": "retry",
+                  "codes": ["E_TIMEOUT"],
+                  "source": {
+                    "repository": "acme-orders",
+                    "revision": "head-108",
+                    "path": "src/retry/orders.ts",
+                    "line": 40
+                  }
+                },
+                {
+                  "id": "broad-write",
+                  "outcome": "terminal",
+                  "codes": ["E_TIMEOUT", "E_RATE_LIMIT"],
+                  "source": {
+                    "repository": "acme-orders",
+                    "revision": "head-108",
+                    "path": "src/retry/orders.ts",
+                    "line": 50
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "effective-outcome-changed",
+          "operationId": "orders.read",
+          "errorCode": "E_TIMEOUT",
+          "sources": [
+            {
+              "repository": "acme-orders",
+              "revision": "base-108",
+              "path": "src/retry/orders.ts",
+              "line": 10
+            },
+            {
+              "repository": "acme-orders",
+              "revision": "head-108",
+              "path": "src/retry/orders.ts",
+              "line": 20
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "handler-fully-shadowed",
+          "operationId": "orders.read",
+          "handlerId": "narrow-read",
+          "consumedBy": ["broad-read"],
+          "sources": [
+            {
+              "repository": "acme-orders",
+              "revision": "base-108",
+              "path": "src/retry/orders.ts",
+              "line": 10
+            },
+            {
+              "repository": "acme-orders",
+              "revision": "head-108",
+              "path": "src/retry/orders.ts",
+              "line": 20
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    }
+  ]
+}
