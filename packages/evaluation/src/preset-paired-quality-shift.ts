@@ -1,4 +1,4 @@
-import type { EvaluationReceipt } from '@ctr/db';
+import { evaluationDocumentDigest, type EvaluationReceipt } from '@ctr/db';
 import type { EvaluationCasePullRequestMapping } from './baseline-cost-evidence.js';
 import type { GroupedReceiptInput } from './grouped-receipt-report.js';
 import {
@@ -60,7 +60,13 @@ const groupKey = (corpus: string, c: Configuration) =>
   ]);
 const prKey = (repository: string, number: number) =>
   JSON.stringify([repository.trim().toLowerCase(), number]);
+const runPrKey = (runId: string, repository: string, number: number) =>
+  JSON.stringify([runId, repository.trim().toLowerCase(), number]);
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const snapshotValue = <T>(value: T): T => {
+  evaluationDocumentDigest(value);
+  return JSON.parse(JSON.stringify(value)) as T;
+};
 const emptyCounts = (): Counts => ({
   completedCases: 0,
   truePositives: 0,
@@ -79,13 +85,20 @@ const withRates = (counts: Counts): Rates => ({
       : null,
 });
 
+type CaseEntry = {
+  headDigest: string;
+  truePositives: number;
+  falsePositives: number;
+  falseNegatives: number;
+};
 type PrRow = PresetPrFindingRatesReport['groups'][number]['pullRequests'][number];
 type SelectedPr = {
   row: PrRow;
-  cases: Map<
-    string,
-    { headDigest: string; truePositives: number; falsePositives: number; falseNegatives: number }
-  >;
+  cases: Map<string, CaseEntry>;
+};
+type MembershipIndex = {
+  byRun: Map<string, EvaluationReceipt>;
+  casesByRunPr: Map<string, Map<string, CaseEntry>>;
 };
 
 function selectedGroup(
@@ -101,11 +114,10 @@ function selectedGroup(
   return matches[0]!;
 }
 
-function selectedPullRequests(
+function buildMembershipIndex(
   evaluations: readonly GroupedReceiptInput[],
   mappings: readonly EvaluationCasePullRequestMapping[],
-  group: PresetPrFindingRatesReport['groups'][number],
-): Map<string, SelectedPr[]> {
+): MembershipIndex {
   const byRun = new Map<string, EvaluationReceipt>();
   for (const { receipt } of evaluations)
     if (!byRun.has(receipt.runId)) byRun.set(receipt.runId, receipt);
@@ -114,27 +126,37 @@ function selectedPullRequests(
     if (receipt.outcome.status === 'completed')
       for (const result of receipt.results)
         resultByRunCase.set(JSON.stringify([runId, result.caseId]), result);
+  const casesByRunPr = new Map<string, Map<string, CaseEntry>>();
+  for (const mapping of mappings) {
+    const result = resultByRunCase.get(JSON.stringify([mapping.evaluationRunId, mapping.caseId]));
+    if (!result) continue;
+    const key = runPrKey(mapping.evaluationRunId, mapping.repository, mapping.pullRequestNumber);
+    let cases = casesByRunPr.get(key);
+    if (!cases) {
+      cases = new Map<string, CaseEntry>();
+      casesByRunPr.set(key, cases);
+    }
+    cases.set(mapping.caseId, {
+      headDigest: result.headDigest,
+      truePositives: result.truePositives,
+      falsePositives: result.falsePositives,
+      falseNegatives: result.falseNegatives,
+    });
+  }
+  return { byRun, casesByRunPr };
+}
+
+function selectedPullRequests(
+  index: MembershipIndex,
+  group: PresetPrFindingRatesReport['groups'][number],
+): Map<string, SelectedPr[]> {
   const rows = new Map<string, SelectedPr[]>();
   for (const row of group.pullRequests) {
+    if (!index.byRun.has(row.runId)) throw new Error('Inconsistent preset PR finding rates report');
     const key = prKey(row.repository, row.pullRequestNumber);
-    const receipt = byRun.get(row.runId);
-    if (!receipt) throw new Error('Inconsistent preset PR finding rates report');
-    const cases = new Map<string, SelectedPr['cases'] extends Map<string, infer V> ? V : never>();
-    for (const mapping of mappings) {
-      if (
-        mapping.evaluationRunId !== row.runId ||
-        prKey(mapping.repository, mapping.pullRequestNumber) !== key
-      )
-        continue;
-      const result = resultByRunCase.get(JSON.stringify([row.runId, mapping.caseId]));
-      if (!result) continue;
-      cases.set(mapping.caseId, {
-        headDigest: result.headDigest,
-        truePositives: result.truePositives,
-        falsePositives: result.falsePositives,
-        falseNegatives: result.falseNegatives,
-      });
-    }
+    const cases =
+      index.casesByRunPr.get(runPrKey(row.runId, row.repository, row.pullRequestNumber)) ??
+      new Map<string, CaseEntry>();
     const bucket = rows.get(key) ?? [];
     bucket.push({ row, cases });
     rows.set(key, bucket);
@@ -148,25 +170,31 @@ export function presetPairedQualityShift(
 ): PresetPairedQualityShiftReport {
   if (!input || !input.left || !input.right)
     throw new Error('Invalid preset paired quality shift input');
+  const left = snapshotValue(input.left);
+  const right = snapshotValue(input.right);
   if (
-    input.left.corpusDigest !== input.right.corpusDigest ||
-    input.left.configuration.agent !== input.right.configuration.agent ||
-    input.left.configuration.agentVersion !== input.right.configuration.agentVersion ||
-    input.left.configuration.preset !== input.right.configuration.preset ||
-    input.left.configuration.presetVersion !== input.right.configuration.presetVersion ||
-    groupKey(input.left.corpusDigest, input.left.configuration) ===
-      groupKey(input.right.corpusDigest, input.right.configuration)
+    left.corpusDigest !== right.corpusDigest ||
+    left.configuration.agent !== right.configuration.agent ||
+    left.configuration.agentVersion !== right.configuration.agentVersion ||
+    left.configuration.preset !== right.configuration.preset ||
+    left.configuration.presetVersion !== right.configuration.presetVersion ||
+    groupKey(left.corpusDigest, left.configuration) ===
+      groupKey(right.corpusDigest, right.configuration)
   )
     throw new Error('Paired groups must share corpus, agent and preset pins');
-  const report = presetPrFindingRatesReport({
-    evaluations: input.evaluations,
-    mappings: input.mappings,
-  });
-  const leftGroup = selectedGroup(report, input.left);
-  const rightGroup = selectedGroup(report, input.right);
+  if (!Array.isArray(input.evaluations) || !Array.isArray(input.mappings))
+    throw new Error('Invalid preset PR finding rates input');
+  if (input.evaluations.length > 10000) throw new Error('Invalid report input');
+  // Snapshot once so validation and membership indexing share identical stable inputs.
+  const evaluations = input.evaluations.map(snapshotValue);
+  const mappings = input.mappings.map(snapshotValue);
+  const report = presetPrFindingRatesReport({ evaluations, mappings });
+  const leftGroup = selectedGroup(report, left);
+  const rightGroup = selectedGroup(report, right);
 
-  const leftRows = selectedPullRequests(input.evaluations, input.mappings, leftGroup);
-  const rightRows = selectedPullRequests(input.evaluations, input.mappings, rightGroup);
+  const index = buildMembershipIndex(evaluations, mappings);
+  const leftRows = selectedPullRequests(index, leftGroup);
+  const rightRows = selectedPullRequests(index, rightGroup);
   const keys = [...new Set([...leftRows.keys(), ...rightRows.keys()])].sort(compare);
   const pairedPullRequests: PresetPairedQualityShiftReport['pairedPullRequests'][number][] = [];
   const excluded: {
@@ -205,8 +233,8 @@ export function presetPairedQualityShift(
   }
   return {
     version: 1,
-    left: input.left,
-    right: input.right,
+    left,
+    right,
     pairedPullRequests,
     excludedPullRequests: excluded,
     unmapped: { left: { ...leftGroup.unmapped }, right: { ...rightGroup.unmapped } },
