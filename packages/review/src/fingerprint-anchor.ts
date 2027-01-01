@@ -22,27 +22,108 @@ export class FingerprintAnchorError extends Error {
   }
 }
 
-export function validateAnchorFiles(files: readonly ReviewFile[]): void {
-  if (!Array.isArray(files) || files.length > 100)
-    throw new FingerprintAnchorError('RESOURCE_LIMIT');
+function readBoundedLength(value: unknown, max: number): number {
+  let isArray: boolean;
+  try {
+    isArray = Array.isArray(value);
+  } catch {
+    throw new FingerprintAnchorError('INVALID_INPUT');
+  }
+  if (!isArray) throw new FingerprintAnchorError('RESOURCE_LIMIT');
+  let length: unknown;
+  try {
+    length = (value as { length: unknown }).length;
+  } catch {
+    throw new FingerprintAnchorError('INVALID_INPUT');
+  }
+  if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 0)
+    throw new FingerprintAnchorError('INVALID_INPUT');
+  if (length > max) throw new FingerprintAnchorError('RESOURCE_LIMIT');
+  return length;
+}
+
+function captureAnchorFiles(files: readonly ReviewFile[]): { path: string; content: string }[] {
+  const length = readBoundedLength(files, 100);
   const paths = new Set<string>();
+  const captured: { path: string; content: string }[] = [];
   let total = 0;
-  for (const file of files) {
+  for (let i = 0; i < length; i++) {
+    let path: unknown;
+    let content: unknown;
+    try {
+      if (!Object.hasOwn(files, i)) throw new FingerprintAnchorError('INVALID_INPUT');
+      const file = files[i];
+      if (!file || typeof file !== 'object') throw new FingerprintAnchorError('INVALID_INPUT');
+      path = file.path;
+      content = file.content;
+    } catch (error) {
+      if (error instanceof FingerprintAnchorError) throw error;
+      throw new FingerprintAnchorError('INVALID_INPUT');
+    }
     if (
-      typeof file?.path !== 'string' ||
-      !file.path ||
-      file.path.length > 65536 ||
-      typeof file.content !== 'string' ||
-      paths.has(file.path)
+      typeof path !== 'string' ||
+      !path ||
+      path.length > 65536 ||
+      typeof content !== 'string' ||
+      paths.has(path)
     ) {
       throw new FingerprintAnchorError('INVALID_INPUT');
     }
-    paths.add(file.path);
-    const bytes = Buffer.byteLength(file.content, 'utf8') + Buffer.byteLength(file.path, 'utf8');
+    paths.add(path);
+    const bytes = Buffer.byteLength(content, 'utf8') + Buffer.byteLength(path, 'utf8');
     total += bytes;
     if (bytes > 1024 * 1024 || total > 8 * 1024 * 1024)
       throw new FingerprintAnchorError('RESOURCE_LIMIT');
+    captured.push({ path, content });
   }
+  return captured;
+}
+
+function captureAnchorSpecs(specs: readonly AnchorSpec[]): AnchorSpec[] {
+  const length = readBoundedLength(specs, 10000);
+  const captured: AnchorSpec[] = [];
+  for (let i = 0; i < length; i++) {
+    let file: unknown;
+    let rule: unknown;
+    let line: unknown;
+    let column: unknown;
+    let discriminator: unknown;
+    try {
+      if (!Object.hasOwn(specs, i)) throw new FingerprintAnchorError('INVALID_INPUT');
+      const spec = specs[i];
+      if (!spec || typeof spec !== 'object') throw new FingerprintAnchorError('INVALID_INPUT');
+      file = spec.file;
+      rule = spec.rule;
+      line = spec.line;
+      column = spec.column;
+      discriminator = spec.discriminator;
+    } catch (error) {
+      if (error instanceof FingerprintAnchorError) throw error;
+      throw new FingerprintAnchorError('INVALID_INPUT');
+    }
+    if (
+      typeof file !== 'string' ||
+      !file ||
+      file.length > 65536 ||
+      typeof rule !== 'string' ||
+      !rule ||
+      rule.length > 1024 ||
+      (line !== undefined &&
+        (typeof line !== 'number' || !Number.isSafeInteger(line) || line < 1)) ||
+      (column !== undefined &&
+        (typeof column !== 'number' || !Number.isSafeInteger(column) || column < 1)) ||
+      (discriminator !== undefined &&
+        (typeof discriminator !== 'string' || discriminator.length > 1024))
+    ) {
+      throw new FingerprintAnchorError('INVALID_INPUT');
+    }
+    captured.push({ file, rule, line, column, discriminator });
+  }
+  return captured;
+}
+
+export function validateAnchorFiles(files: readonly ReviewFile[]): void {
+  captureAnchorFiles(files);
 }
 
 let admitted = 0;
@@ -53,28 +134,10 @@ export async function extractAnchors(
   specs: readonly AnchorSpec[],
   mock = false,
 ): Promise<readonly (SourceAnchor | null)[]> {
-  validateAnchorFiles(files);
-  if (!Array.isArray(specs) || specs.length > 10000)
-    throw new FingerprintAnchorError('RESOURCE_LIMIT');
-  if (
-    specs.some(
-      (spec) =>
-        !spec ||
-        typeof spec.file !== 'string' ||
-        !spec.file ||
-        spec.file.length > 65536 ||
-        typeof spec.rule !== 'string' ||
-        !spec.rule ||
-        spec.rule.length > 1024 ||
-        (spec.line !== undefined && (!Number.isSafeInteger(spec.line) || spec.line < 1)) ||
-        (spec.column !== undefined && (!Number.isSafeInteger(spec.column) || spec.column < 1)) ||
-        (spec.discriminator !== undefined &&
-          (typeof spec.discriminator !== 'string' || spec.discriminator.length > 1024)),
-    )
-  )
-    throw new FingerprintAnchorError('INVALID_INPUT');
+  const capturedFiles = captureAnchorFiles(files);
+  const capturedSpecs = captureAnchorSpecs(specs);
   const lineCounts = new Map(
-    files.map((file) => [file.path, 1 + (file.content.match(/\n/g)?.length ?? 0)]),
+    capturedFiles.map((file) => [file.path, 1 + (file.content.match(/\n/g)?.length ?? 0)]),
   );
   if (admitted >= MAX_ADMITTED) throw new FingerprintAnchorError('RESOURCE_LIMIT');
   admitted++;
@@ -87,14 +150,8 @@ export async function extractAnchors(
       try {
         worker = new Worker(new URL(entry, import.meta.url), {
           workerData: {
-            files: files.map(({ path, content }) => ({ path, content })),
-            specs: specs.map(({ file, rule, line, column, discriminator }) => ({
-              file,
-              rule,
-              line,
-              column,
-              discriminator,
-            })),
+            files: capturedFiles,
+            specs: capturedSpecs,
             mock,
           },
           execArgv: [],
@@ -128,7 +185,7 @@ export async function extractAnchors(
           finish(new FingerprintAnchorError('RESOURCE_LIMIT'));
         else if (
           !Array.isArray(message?.result) ||
-          message.result.length !== specs.length ||
+          message.result.length !== capturedSpecs.length ||
           Array.from(message.result).some((item, index) =>
             item === null
               ? !mock
@@ -136,7 +193,7 @@ export async function extractAnchors(
                 typeof item !== 'object' ||
                 !Number.isSafeInteger(item.line) ||
                 item.line < 1 ||
-                item.line > (lineCounts.get(specs[index]?.file ?? '') ?? 0) ||
+                item.line > (lineCounts.get(capturedSpecs[index]?.file ?? '') ?? 0) ||
                 typeof item.anchor !== 'string' ||
                 !item.anchor ||
                 item.anchor.length > 65536 ||
