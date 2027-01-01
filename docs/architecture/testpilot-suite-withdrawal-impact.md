@@ -1,0 +1,7 @@
+# TestPilot suite withdrawal impact
+
+`assessTestpilotSuiteWithdrawalImpact` is a pure offline analysis over the joint per-test shard map. The caller supplies explicit suite membership keyed by `{ testId, executionId }` and selects one suite. Every expected test execution must appear exactly once in membership; duplicate, missing, or unknown entries are rejected. Internal identities keep reused test names from different executions distinct.
+
+The analysis withdraws all selected suite members in one operation. A changed line is a loss when it had complete coverage from the selected suite and no complete witness remains outside it. Loss intervals say whether any partial outside hit remains (`partial`) or no hit remains (`none`). Endpoints are swept as intervals, so large ranges are not expanded line by line and adjacent intervals with the same result are coalesced.
+
+Pre-existing explicit uncovered and uninstrumented ranges remain separate. Partial shard evidence stays incomplete; absent shards are not treated as failures. The result is `model_inferred` analysis only: it does not execute tests, authenticate membership, or prove the suite inventory matches a live runner. The fixture records seeded and clean examples with independent labels for each file and affected line. Its test calculates local precision and recall; these synthetic scores are not external evaluation floors, which remain open for the evaluation owner.

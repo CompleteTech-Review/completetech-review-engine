@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "evidenceLevel": "model_inferred",
+  "description": "Synthetic suite withdrawal cases with local per-file line labels; not an external evaluation floor.",
+  "cases": [
+    {
+      "id": "seeded-suite-loss",
+      "kind": "seeded",
+      "changed": [{ "path": "src/cart.ts", "start": 10, "end": 14 }],
+      "members": [
+        { "test": "cart-a", "execution": "run-1", "suite": "cart" },
+        { "test": "cart-b", "execution": "run-1", "suite": "cart" },
+        { "test": "health", "execution": "run-1", "suite": "smoke" }
+      ],
+      "coverage": [
+        { "test": "cart-a", "execution": "run-1", "path": "src/cart.ts", "start": 10, "end": 12 },
+        { "test": "cart-b", "execution": "run-1", "path": "src/cart.ts", "start": 12, "end": 13 },
+        { "test": "health", "execution": "run-1", "path": "src/cart.ts", "start": 13, "end": 13 }
+      ],
+      "predicted": [
+        { "path": "src/cart.ts", "line": 10, "loss": "none" },
+        { "path": "src/cart.ts", "line": 11, "loss": "none" },
+        { "path": "src/cart.ts", "line": 12, "loss": "none" }
+      ],
+      "labels": [
+        { "path": "src/cart.ts", "line": 10, "loss": "none" },
+        { "path": "src/cart.ts", "line": 11, "loss": "none" },
+        { "path": "src/cart.ts", "line": 12, "loss": "none" }
+      ],
+      "uncertainty": ["Partial shards may hide additional coverage witnesses."]
+    },
+    {
+      "id": "clean-overlap-control",
+      "kind": "clean",
+      "changed": [{ "path": "src/shared.ts", "start": 20, "end": 22 }],
+      "members": [
+        { "test": "unit", "execution": "exec-a", "suite": "unit" },
+        { "test": "unit", "execution": "exec-b", "suite": "regression" }
+      ],
+      "coverage": [
+        { "test": "unit", "execution": "exec-a", "path": "src/shared.ts", "start": 20, "end": 22 },
+        { "test": "unit", "execution": "exec-b", "path": "src/shared.ts", "start": 20, "end": 22 }
+      ],
+      "predicted": [],
+      "labels": [],
+      "uncertainty": []
+    }
+  ],
+  "scoring": {
+    "unit": "affected file and line",
+    "precision": "locally computed by focused test",
+    "recall": "locally computed by focused test",
+    "externalFloors": "open"
+  }
+}
