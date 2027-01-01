@@ -1,0 +1,575 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "coordinated-rename",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/data.yaml",
+            "documents": [
+              {
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "metadata": {
+                  "name": "store",
+                  "namespace": "blue"
+                },
+                "spec": {
+                  "replicas": 4,
+                  "volumeClaimTemplates": [
+                    {
+                      "metadata": {
+                        "name": "data"
+                      },
+                      "spec": {}
+                    }
+                  ],
+                  "template": {
+                    "spec": {
+                      "containers": [
+                        {
+                          "name": "db",
+                          "volumeMounts": [
+                            {
+                              "name": "data",
+                              "mountPath": "/var/lib/db"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "metadata": {
+                  "name": "store",
+                  "namespace": "green"
+                },
+                "spec": {
+                  "replicas": 4,
+                  "volumeClaimTemplates": [
+                    {
+                      "metadata": {
+                        "name": "data"
+                      },
+                      "spec": {}
+                    }
+                  ],
+                  "template": {
+                    "spec": {
+                      "containers": [
+                        {
+                          "name": "db",
+                          "volumeMounts": [
+                            {
+                              "name": "data",
+                              "mountPath": "/var/lib/db"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/data-v2.yaml",
+            "documents": [
+              {
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "metadata": {
+                  "name": "store",
+                  "namespace": "blue"
+                },
+                "spec": {
+                  "replicas": 5,
+                  "volumeClaimTemplates": [
+                    {
+                      "metadata": {
+                        "name": "data-v2"
+                      },
+                      "spec": {}
+                    }
+                  ],
+                  "template": {
+                    "spec": {
+                      "containers": [
+                        {
+                          "name": "db",
+                          "volumeMounts": [
+                            {
+                              "name": "data-v2",
+                              "mountPath": "/var/lib/db"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "metadata": {
+                  "name": "store",
+                  "namespace": "green"
+                },
+                "spec": {
+                  "replicas": 4,
+                  "volumeClaimTemplates": [
+                    {
+                      "metadata": {
+                        "name": "data"
+                      },
+                      "spec": {}
+                    }
+                  ],
+                  "template": {
+                    "spec": {
+                      "containers": [
+                        {
+                          "name": "db",
+                          "volumeMounts": [
+                            {
+                              "name": "data",
+                              "mountPath": "/var/lib/db"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "findings": [
+          {
+            "namespace": "blue",
+            "workload": "store",
+            "container": "db",
+            "mountPath": "/var/lib/db",
+            "beforeClaimTemplate": "data",
+            "afterClaimTemplate": "data-v2",
+            "firstOrdinal": 0,
+            "lastOrdinal": 3,
+            "beforeTemplatePath": "templates/data.yaml",
+            "beforeDocumentIndex": 0,
+            "afterTemplatePath": "templates/data-v2.yaml",
+            "afterDocumentIndex": 0
+          }
+        ],
+        "unscored": false
+      }
+    },
+    {
+      "id": "clean-scale-and-container-reorder",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/data.yaml",
+            "documents": [
+              {
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "metadata": {
+                  "name": "store",
+                  "namespace": "blue"
+                },
+                "spec": {
+                  "replicas": 4,
+                  "volumeClaimTemplates": [
+                    {
+                      "metadata": {
+                        "name": "data"
+                      },
+                      "spec": {}
+                    }
+                  ],
+                  "template": {
+                    "spec": {
+                      "containers": [
+                        {
+                          "name": "db",
+                          "volumeMounts": [
+                            {
+                              "name": "data",
+                              "mountPath": "/var/lib/db"
+                            }
+                          ]
+                        },
+                        {
+                          "name": "metrics",
+                          "volumeMounts": []
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/data.yaml",
+            "documents": [
+              {
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "metadata": {
+                  "name": "store",
+                  "namespace": "blue"
+                },
+                "spec": {
+                  "replicas": 6,
+                  "volumeClaimTemplates": [
+                    {
+                      "metadata": {
+                        "name": "data"
+                      },
+                      "spec": {}
+                    }
+                  ],
+                  "template": {
+                    "spec": {
+                      "containers": [
+                        {
+                          "name": "metrics",
+                          "volumeMounts": []
+                        },
+                        {
+                          "name": "db",
+                          "volumeMounts": [
+                            {
+                              "name": "data",
+                              "mountPath": "/var/lib/db"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "findings": [],
+        "unscored": false
+      }
+    },
+    {
+      "id": "nonoverlapping-ordinals",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/data.yaml",
+            "documents": [
+              {
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "metadata": {
+                  "name": "store",
+                  "namespace": "blue"
+                },
+                "spec": {
+                  "replicas": 0,
+                  "volumeClaimTemplates": [
+                    {
+                      "metadata": {
+                        "name": "data"
+                      },
+                      "spec": {}
+                    }
+                  ],
+                  "template": {
+                    "spec": {
+                      "containers": [
+                        {
+                          "name": "db",
+                          "volumeMounts": [
+                            {
+                              "name": "data",
+                              "mountPath": "/var/lib/db"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/data-v2.yaml",
+            "documents": [
+              {
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "metadata": {
+                  "name": "store",
+                  "namespace": "blue"
+                },
+                "spec": {
+                  "replicas": 4,
+                  "volumeClaimTemplates": [
+                    {
+                      "metadata": {
+                        "name": "data-v2"
+                      },
+                      "spec": {}
+                    }
+                  ],
+                  "template": {
+                    "spec": {
+                      "containers": [
+                        {
+                          "name": "db",
+                          "volumeMounts": [
+                            {
+                              "name": "data-v2",
+                              "mountPath": "/var/lib/db"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "findings": [],
+        "unscored": false
+      }
+    },
+    {
+      "id": "ambiguous-mounts",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/data.yaml",
+            "documents": [
+              {
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "metadata": {
+                  "name": "store",
+                  "namespace": "blue"
+                },
+                "spec": {
+                  "replicas": 4,
+                  "volumeClaimTemplates": [
+                    {
+                      "metadata": {
+                        "name": "data"
+                      },
+                      "spec": {}
+                    }
+                  ],
+                  "template": {
+                    "spec": {
+                      "containers": [
+                        {
+                          "name": "db",
+                          "volumeMounts": [
+                            {
+                              "name": "data",
+                              "mountPath": "/var/lib/db"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/data.yaml",
+            "documents": [
+              {
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "metadata": {
+                  "name": "store",
+                  "namespace": "blue"
+                },
+                "spec": {
+                  "replicas": 4,
+                  "volumeClaimTemplates": [
+                    {
+                      "metadata": {
+                        "name": "data"
+                      },
+                      "spec": {}
+                    }
+                  ],
+                  "template": {
+                    "spec": {
+                      "containers": [
+                        {
+                          "name": "db",
+                          "volumeMounts": [
+                            {
+                              "name": "data-v2",
+                              "mountPath": "/var/lib/db"
+                            },
+                            {
+                              "name": "data-v2",
+                              "mountPath": "/var/lib/db"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "findings": [],
+        "unscored": true
+      }
+    },
+    {
+      "id": "incomplete-render",
+      "before": {
+        "completeness": "complete",
+        "templates": [
+          {
+            "path": "templates/data.yaml",
+            "documents": [
+              {
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "metadata": {
+                  "name": "store",
+                  "namespace": "blue"
+                },
+                "spec": {
+                  "replicas": 4,
+                  "volumeClaimTemplates": [
+                    {
+                      "metadata": {
+                        "name": "data"
+                      },
+                      "spec": {}
+                    }
+                  ],
+                  "template": {
+                    "spec": {
+                      "containers": [
+                        {
+                          "name": "db",
+                          "volumeMounts": [
+                            {
+                              "name": "data",
+                              "mountPath": "/var/lib/db"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "completeness": "incomplete",
+        "templates": [
+          {
+            "path": "templates/data-v2.yaml",
+            "documents": [
+              {
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "metadata": {
+                  "name": "store",
+                  "namespace": "blue"
+                },
+                "spec": {
+                  "replicas": 4,
+                  "volumeClaimTemplates": [
+                    {
+                      "metadata": {
+                        "name": "data-v2"
+                      },
+                      "spec": {}
+                    }
+                  ],
+                  "template": {
+                    "spec": {
+                      "containers": [
+                        {
+                          "name": "db",
+                          "volumeMounts": [
+                            {
+                              "name": "data-v2",
+                              "mountPath": "/var/lib/db"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "findings": [],
+        "unscored": true
+      }
+    }
+  ]
+}
