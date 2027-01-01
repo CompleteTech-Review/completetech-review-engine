@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "renamed-path-shifted-line-shared-test",
+      "labels": { "coverageLosses": 1, "compared": 4, "precision": 1, "recall": 1 }
+    },
+    {
+      "id": "renamed-test-and-new-line",
+      "labels": {
+        "coverageLosses": 0,
+        "compared": 0,
+        "testRenamed": 1,
+        "newLines": 1,
+        "precision": 1,
+        "recall": 1
+      }
+    },
+    {
+      "id": "missing-head-report",
+      "labels": {
+        "coverageLosses": 0,
+        "compared": 1,
+        "headReportMissing": 1,
+        "precision": 1,
+        "recall": 1
+      }
+    },
+    { "id": "stale-report-binding", "labels": { "rejected": true } }
+  ],
+  "scoring": "Fixture replay only. Precision/recall compare fixture judgments to hand labels; these values are not production floors."
+}
