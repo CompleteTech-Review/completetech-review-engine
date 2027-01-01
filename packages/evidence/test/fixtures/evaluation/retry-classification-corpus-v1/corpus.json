@@ -1,0 +1,302 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "retry-classification-corpus-v1",
+  "validatorVersion": "1.0.0",
+  "scope": "Synthetic normalized inputs for local retry-policy helper behavior. Labels are authored independently of validator output and include complete ordered source coordinates.",
+  "cases": [
+    {
+      "id": "conflicting-terminal-retry",
+      "description": "The same error is classified as both retryable and terminal and is included in a retry policy.",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "service",
+              "revision": "r1",
+              "path": "src/policy.ts",
+              "line": 12
+            },
+            "maxAttempts": 3,
+            "backoff": { "initialMs": 100, "maxMs": 1000 },
+            "retryOn": ["TIMEOUT"]
+          }
+        ],
+        "classifications": [
+          {
+            "source": {
+              "repository": "service",
+              "revision": "r1",
+              "path": "src/errors.ts",
+              "line": 8
+            },
+            "error": "TIMEOUT",
+            "kind": "retryable"
+          },
+          {
+            "source": {
+              "repository": "service",
+              "revision": "r1",
+              "path": "src/errors.ts",
+              "line": 19
+            },
+            "error": "TIMEOUT",
+            "kind": "terminal"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "conflicting-classification",
+          "sources": [
+            { "repository": "service", "revision": "r1", "path": "src/errors.ts", "line": 8 },
+            { "repository": "service", "revision": "r1", "path": "src/errors.ts", "line": 19 }
+          ]
+        },
+        {
+          "code": "terminal-retry",
+          "sources": [
+            { "repository": "service", "revision": "r1", "path": "src/policy.ts", "line": 12 },
+            { "repository": "service", "revision": "r1", "path": "src/errors.ts", "line": 19 }
+          ]
+        },
+        {
+          "code": "unknown",
+          "sources": [
+            { "repository": "service", "revision": "r1", "path": "src/policy.ts", "line": 12 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "repaired-terminal-retry",
+      "description": "Repair removes the terminal classification and retry entry; complete policy and classification are clean.",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "service",
+              "revision": "r1",
+              "path": "src/policy.ts",
+              "line": 12
+            },
+            "maxAttempts": 3,
+            "backoff": { "initialMs": 100, "maxMs": 1000 },
+            "retryOn": []
+          }
+        ],
+        "classifications": [
+          {
+            "source": {
+              "repository": "service",
+              "revision": "r1",
+              "path": "src/errors.ts",
+              "line": 8
+            },
+            "error": "TIMEOUT",
+            "kind": "retryable"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "unbounded-policy",
+      "description": "An explicit unbounded attempt count is a confirmed invalid attempt limit.",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "service",
+              "revision": "r2",
+              "path": "src/retry.ts",
+              "line": 31
+            },
+            "maxAttempts": null,
+            "backoff": { "initialMs": 0, "maxMs": 100 },
+            "retryOn": []
+          }
+        ],
+        "classifications": []
+      },
+      "expected": [
+        {
+          "code": "invalid-attempt-limit",
+          "sources": [
+            { "repository": "service", "revision": "r2", "path": "src/retry.ts", "line": 31 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "absent-source-information",
+      "description": "Missing policy and classification source coordinates produce unknowns, not confirmed violations.",
+      "input": {
+        "policies": [
+          { "maxAttempts": 3, "backoff": { "initialMs": 10, "maxMs": 20 }, "retryOn": ["TIMEOUT"] }
+        ],
+        "classifications": [{ "error": "TIMEOUT", "kind": "retryable" }]
+      },
+      "expected": [
+        { "code": "unknown", "sources": [] },
+        { "code": "unknown", "sources": [] },
+        { "code": "unknown", "sources": [] }
+      ]
+    },
+    {
+      "id": "same-error-name-independent-valid-policies",
+      "description": "The same error name is valid in distinct repository revisions and must not cross-match.",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "alpha",
+              "revision": "a1",
+              "path": "src/retry.ts",
+              "line": 5
+            },
+            "maxAttempts": 2,
+            "backoff": { "initialMs": 1, "maxMs": 5 },
+            "retryOn": ["TIMEOUT"]
+          },
+          {
+            "source": {
+              "repository": "beta",
+              "revision": "b1",
+              "path": "src/retry.ts",
+              "line": 44
+            },
+            "maxAttempts": 4,
+            "backoff": { "initialMs": 5, "maxMs": 50 },
+            "retryOn": ["TIMEOUT"]
+          }
+        ],
+        "classifications": [
+          {
+            "source": {
+              "repository": "alpha",
+              "revision": "a1",
+              "path": "src/errors.ts",
+              "line": 9
+            },
+            "error": "TIMEOUT",
+            "kind": "retryable"
+          },
+          {
+            "source": {
+              "repository": "beta",
+              "revision": "b1",
+              "path": "src/errors.ts",
+              "line": 14
+            },
+            "error": "TIMEOUT",
+            "kind": "retryable"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "moved-policy-line-terminal-retry",
+      "description": "The defective policy moved to line 47; the expected diagnostic records that current location.",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "worker",
+              "revision": "r3",
+              "path": "src/worker.ts",
+              "line": 47
+            },
+            "maxAttempts": 2,
+            "backoff": { "initialMs": 5, "maxMs": 25 },
+            "retryOn": ["CANCELLED"]
+          }
+        ],
+        "classifications": [
+          {
+            "source": {
+              "repository": "worker",
+              "revision": "r3",
+              "path": "src/errors.ts",
+              "line": 22
+            },
+            "error": "CANCELLED",
+            "kind": "terminal"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "terminal-retry",
+          "sources": [
+            { "repository": "worker", "revision": "r3", "path": "src/worker.ts", "line": 47 },
+            { "repository": "worker", "revision": "r3", "path": "src/errors.ts", "line": 22 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "repaired-moved-policy-line",
+      "description": "At the moved location, removing the terminal retry repairs the violation.",
+      "input": {
+        "policies": [
+          {
+            "source": {
+              "repository": "worker",
+              "revision": "r3",
+              "path": "src/worker.ts",
+              "line": 47
+            },
+            "maxAttempts": 2,
+            "backoff": { "initialMs": 5, "maxMs": 25 },
+            "retryOn": []
+          }
+        ],
+        "classifications": [
+          {
+            "source": {
+              "repository": "worker",
+              "revision": "r3",
+              "path": "src/errors.ts",
+              "line": 22
+            },
+            "error": "CANCELLED",
+            "kind": "terminal"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "unknown-classification-separate-from-clean",
+      "description": "An explicit unknown classification remains uncertainty while the unrelated complete policy is clean.",
+      "input": {
+        "policies": [
+          {
+            "source": { "repository": "api", "revision": "r4", "path": "src/retry.ts", "line": 18 },
+            "maxAttempts": 3,
+            "backoff": { "initialMs": 10, "maxMs": 30 },
+            "retryOn": ["RESET"]
+          }
+        ],
+        "classifications": [
+          {
+            "source": { "repository": "api", "revision": "r4", "path": "src/errors.ts", "line": 6 },
+            "error": "RESET",
+            "kind": "unknown"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "unknown",
+          "sources": [{ "repository": "api", "revision": "r4", "path": "src/errors.ts", "line": 6 }]
+        },
+        {
+          "code": "unknown",
+          "sources": [{ "repository": "api", "revision": "r4", "path": "src/retry.ts", "line": 18 }]
+        }
+      ]
+    }
+  ]
+}
