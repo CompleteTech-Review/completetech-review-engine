@@ -64,12 +64,16 @@ export function selectRestoreDrillAttemptEvidence(
 ): RestoreDrillAttemptSelectionResult {
   const parsed = selectionInputSchema.parse(input);
   const authorized = new Set(parsed.authorizedDrillIds);
-  const attemptMap = new Map<string, RestoreDrillAttemptInput[]>();
+  const attemptMap = new Map<string, Map<string, RestoreDrillAttemptInput[]>>();
   for (const attempt of parsed.attempts) {
-    const key = `${attempt.drillId}\0${attempt.attemptId}`;
-    const entries = attemptMap.get(key) ?? [];
+    let byAttempt = attemptMap.get(attempt.drillId);
+    if (!byAttempt) {
+      byAttempt = new Map<string, RestoreDrillAttemptInput[]>();
+      attemptMap.set(attempt.drillId, byAttempt);
+    }
+    const entries = byAttempt.get(attempt.attemptId) ?? [];
     entries.push(attempt);
-    attemptMap.set(key, entries);
+    byAttempt.set(attempt.attemptId, entries);
   }
 
   const unresolved = new Set<'rto' | 'rpo'>();
@@ -81,7 +85,7 @@ export function selectRestoreDrillAttemptEvidence(
       unresolved.add(objective);
       continue;
     }
-    const matches = attemptMap.get(`${selected.drillId}\0${selected.attemptId}`) ?? [];
+    const matches = attemptMap.get(selected.drillId)?.get(selected.attemptId) ?? [];
     if (matches.length === 0 || matches.some((item) => stable(item) !== stable(matches[0]))) {
       unresolved.add(objective);
       continue;
