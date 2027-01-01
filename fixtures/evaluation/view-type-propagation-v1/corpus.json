@@ -1,0 +1,379 @@
+{
+  "version": 1,
+  "description": "Synthetic offline evaluation of DataGuard view output type lineage. Expected outputs and uncertainty boundaries are independently authored; no SQL or database is used.",
+  "cases": [
+    {
+      "id": "renamed-diamond-and-boundaries",
+      "category": "determinate-with-uncertainty",
+      "changedColumn": {
+        "column": {
+          "schema": "sales",
+          "table": "orders",
+          "column": "amount"
+        },
+        "previousType": "integer",
+        "nextType": "bigint"
+      },
+      "sources": [
+        {
+          "path": "synthetic/migrations/010_amount.sql",
+          "line": 3
+        }
+      ],
+      "projections": {
+        "complete": true,
+        "edges": [
+          {
+            "from": {
+              "kind": "table",
+              "schema": "sales",
+              "table": "orders",
+              "column": "amount"
+            },
+            "to": {
+              "schema": "sales",
+              "view": "v_orders",
+              "column": "order_value"
+            },
+            "kind": "passthrough"
+          },
+          {
+            "from": {
+              "kind": "view",
+              "schema": "sales",
+              "view": "v_orders",
+              "column": "order_value"
+            },
+            "to": {
+              "schema": "reporting",
+              "view": "v_left",
+              "column": "gross"
+            },
+            "kind": "passthrough"
+          },
+          {
+            "from": {
+              "kind": "view",
+              "schema": "sales",
+              "view": "v_orders",
+              "column": "order_value"
+            },
+            "to": {
+              "schema": "reporting",
+              "view": "v_right",
+              "column": "gross"
+            },
+            "kind": "passthrough"
+          },
+          {
+            "from": {
+              "kind": "view",
+              "schema": "reporting",
+              "view": "v_left",
+              "column": "gross"
+            },
+            "to": {
+              "schema": "reporting",
+              "view": "v_total",
+              "column": "revenue"
+            },
+            "kind": "passthrough"
+          },
+          {
+            "from": {
+              "kind": "view",
+              "schema": "reporting",
+              "view": "v_right",
+              "column": "gross"
+            },
+            "to": {
+              "schema": "reporting",
+              "view": "v_total",
+              "column": "revenue"
+            },
+            "kind": "passthrough"
+          },
+          {
+            "from": {
+              "kind": "table",
+              "schema": "sales",
+              "table": "orders",
+              "column": "amount"
+            },
+            "to": {
+              "schema": "reporting",
+              "view": "v_cast",
+              "column": "amount_text"
+            },
+            "kind": "cast"
+          },
+          {
+            "from": {
+              "kind": "view",
+              "schema": "reporting",
+              "view": "v_cast",
+              "column": "amount_text"
+            },
+            "to": {
+              "schema": "reporting",
+              "view": "v_after_cast",
+              "column": "amount_text"
+            },
+            "kind": "passthrough"
+          },
+          {
+            "from": {
+              "kind": "table",
+              "schema": "sales",
+              "table": "orders",
+              "column": "amount"
+            },
+            "to": {
+              "schema": "reporting",
+              "view": "v_calc",
+              "column": "taxed_amount"
+            },
+            "kind": "computed"
+          },
+          {
+            "from": {
+              "kind": "table",
+              "schema": "sales",
+              "table": "orders",
+              "column": "amount"
+            },
+            "to": {
+              "schema": "reporting",
+              "view": "v_unknown",
+              "column": "legacy_amount"
+            },
+            "kind": "missing-metadata"
+          },
+          {
+            "from": {
+              "kind": "table",
+              "schema": "sales",
+              "table": "orders",
+              "column": "status"
+            },
+            "to": {
+              "schema": "reporting",
+              "view": "v_status",
+              "column": "status"
+            },
+            "kind": "passthrough"
+          },
+          {
+            "from": {
+              "kind": "table",
+              "schema": "archive",
+              "table": "orders",
+              "column": "amount"
+            },
+            "to": {
+              "schema": "archive",
+              "view": "v_orders",
+              "column": "amount"
+            },
+            "kind": "passthrough"
+          }
+        ]
+      },
+      "expectedOutputs": [
+        {
+          "schema": "reporting",
+          "view": "v_left",
+          "column": "gross"
+        },
+        {
+          "schema": "reporting",
+          "view": "v_right",
+          "column": "gross"
+        },
+        {
+          "schema": "reporting",
+          "view": "v_total",
+          "column": "revenue"
+        },
+        {
+          "schema": "sales",
+          "view": "v_orders",
+          "column": "order_value"
+        }
+      ],
+      "expectedUncertainties": [
+        {
+          "code": "missing-metadata",
+          "from": {
+            "kind": "table",
+            "schema": "sales",
+            "table": "orders",
+            "column": "amount"
+          },
+          "to": {
+            "schema": "reporting",
+            "view": "v_unknown",
+            "column": "legacy_amount"
+          }
+        }
+      ],
+      "permutation": "reverse"
+    },
+    {
+      "id": "clean-sibling-column",
+      "category": "clean",
+      "changedColumn": {
+        "column": {
+          "schema": "sales",
+          "table": "orders",
+          "column": "amount"
+        },
+        "previousType": "integer",
+        "nextType": "bigint"
+      },
+      "sources": [
+        {
+          "path": "synthetic/migrations/011_amount.sql",
+          "line": 2
+        }
+      ],
+      "projections": {
+        "complete": true,
+        "edges": [
+          {
+            "from": {
+              "kind": "table",
+              "schema": "sales",
+              "table": "orders",
+              "column": "status"
+            },
+            "to": {
+              "schema": "reporting",
+              "view": "v_status",
+              "column": "status"
+            },
+            "kind": "passthrough"
+          },
+          {
+            "from": {
+              "kind": "table",
+              "schema": "archive",
+              "table": "orders",
+              "column": "amount"
+            },
+            "to": {
+              "schema": "archive",
+              "view": "v_orders",
+              "column": "amount"
+            },
+            "kind": "passthrough"
+          },
+          {
+            "from": {
+              "kind": "table",
+              "schema": "sales",
+              "table": "orders",
+              "column": "amount"
+            },
+            "to": {
+              "schema": "reporting",
+              "view": "v_cast_only",
+              "column": "amount_text"
+            },
+            "kind": "cast"
+          }
+        ]
+      },
+      "expectedOutputs": [],
+      "expectedUncertainties": []
+    },
+    {
+      "id": "depth-exhaustion-is-unknown",
+      "category": "uncertain",
+      "changedColumn": {
+        "column": {
+          "schema": "sales",
+          "table": "orders",
+          "column": "amount"
+        },
+        "previousType": "integer",
+        "nextType": "bigint"
+      },
+      "sources": [
+        {
+          "path": "synthetic/migrations/012_amount.sql",
+          "line": 5
+        }
+      ],
+      "projections": {
+        "complete": true,
+        "edges": [
+          {
+            "from": {
+              "kind": "table",
+              "schema": "sales",
+              "table": "orders",
+              "column": "amount"
+            },
+            "to": {
+              "schema": "sales",
+              "view": "v_one",
+              "column": "amount"
+            },
+            "kind": "passthrough"
+          },
+          {
+            "from": {
+              "kind": "view",
+              "schema": "sales",
+              "view": "v_one",
+              "column": "amount"
+            },
+            "to": {
+              "schema": "sales",
+              "view": "v_two",
+              "column": "amount"
+            },
+            "kind": "passthrough"
+          },
+          {
+            "from": {
+              "kind": "view",
+              "schema": "sales",
+              "view": "v_two",
+              "column": "amount"
+            },
+            "to": {
+              "schema": "reporting",
+              "view": "v_three",
+              "column": "renamed_amount"
+            },
+            "kind": "passthrough"
+          }
+        ]
+      },
+      "limits": {
+        "maxDepth": 1
+      },
+      "expectedOutputs": [
+        {
+          "schema": "sales",
+          "view": "v_one",
+          "column": "amount"
+        }
+      ],
+      "expectedUncertainties": [
+        {
+          "code": "depth-limit-exceeded",
+          "at": {
+            "kind": "view",
+            "schema": "sales",
+            "view": "v_one",
+            "column": "amount"
+          },
+          "maxDepth": 1
+        }
+      ]
+    }
+  ]
+}

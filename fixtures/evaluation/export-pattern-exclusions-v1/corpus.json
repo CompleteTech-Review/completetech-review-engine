@@ -1,0 +1,846 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "export-pattern-exclusions-v1",
+  "agentId": "releaseguard",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic normalized package export mappings and packed-file inventories; no package resolution or execution.",
+  "cases": [
+    {
+      "id": "specific-null-exclusion-with-live-sibling",
+      "description": "A specific null mapping hides one public subpath while the wildcard sibling remains covered.",
+      "base": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./features/blocked",
+          "./features/open"
+        ],
+        "mappings": [
+          {
+            "subpath": "./features/*",
+            "condition": "import",
+            "targetPath": "./dist/features/*.js"
+          }
+        ],
+        "packedFiles": [
+          "dist/features/blocked.js",
+          "dist/features/open.js"
+        ]
+      },
+      "head": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./features/blocked",
+          "./features/open"
+        ],
+        "mappings": [
+          {
+            "subpath": "./features/*",
+            "condition": "import",
+            "targetPath": "./dist/features/*.js"
+          },
+          {
+            "subpath": "./features/blocked",
+            "condition": "import",
+            "targetPath": null
+          }
+        ],
+        "packedFiles": [
+          "dist/features/blocked.js",
+          "dist/features/open.js"
+        ]
+      },
+      "expected": [
+        {
+          "code": "lost-exposure",
+          "packageName": "example",
+          "subpath": "./features/blocked",
+          "condition": "import",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "exact-target-override-missing-from-inventory",
+      "description": "An exact mapping outranks a wildcard but its selected file is missing; a sibling still resolves.",
+      "base": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./widgets/card",
+          "./widgets/button"
+        ],
+        "mappings": [
+          {
+            "subpath": "./widgets/*",
+            "condition": "import",
+            "targetPath": "./old/*.js"
+          }
+        ],
+        "packedFiles": [
+          "old/card.js",
+          "old/button.js"
+        ]
+      },
+      "head": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./widgets/card",
+          "./widgets/button"
+        ],
+        "mappings": [
+          {
+            "subpath": "./widgets/*",
+            "condition": "import",
+            "targetPath": "./dist/*.js"
+          },
+          {
+            "subpath": "./widgets/card",
+            "condition": "import",
+            "targetPath": "./dist/special-card.js"
+          }
+        ],
+        "packedFiles": [
+          "dist/button.js"
+        ]
+      },
+      "expected": [
+        {
+          "code": "missing-target",
+          "packageName": "example",
+          "subpath": "./widgets/card",
+          "condition": "import",
+          "targetPath": "dist/special-card.js",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "missing-target",
+          "packageName": "example",
+          "subpath": "./widgets/button",
+          "condition": "import",
+          "targetPath": "dist/button.js",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "nested-capture-loses-one-target",
+      "description": "A nested wildcard capture is preserved literally in the selected target, which is absent from the head inventory.",
+      "base": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./features/a/deep/tool",
+          "./features/a/deep/sibling"
+        ],
+        "mappings": [
+          {
+            "subpath": "./features/*",
+            "condition": "import",
+            "targetPath": "./dist/features/*.js"
+          }
+        ],
+        "packedFiles": [
+          "dist/features/a/deep/tool.js",
+          "dist/features/a/deep/sibling.js"
+        ]
+      },
+      "head": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./features/a/deep/tool",
+          "./features/a/deep/sibling"
+        ],
+        "mappings": [
+          {
+            "subpath": "./features/*",
+            "condition": "import",
+            "targetPath": "./dist/features/*.js"
+          }
+        ],
+        "packedFiles": [
+          "dist/features/a/deep/sibling.js"
+        ]
+      },
+      "expected": [
+        {
+          "code": "missing-target",
+          "packageName": "example",
+          "subpath": "./features/a/deep/tool",
+          "condition": "import",
+          "targetPath": "dist/features/a/deep/tool.js",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "replacement-punctuation-is-literal",
+      "description": "The capture $& is substituted as literal text into the target path.",
+      "base": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./features/$&"
+        ],
+        "mappings": [
+          {
+            "subpath": "./features/*",
+            "condition": "import",
+            "targetPath": "./dist/*.js"
+          }
+        ],
+        "packedFiles": [
+          "dist/$&.js"
+        ]
+      },
+      "head": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./features/$&"
+        ],
+        "mappings": [
+          {
+            "subpath": "./features/*",
+            "condition": "import",
+            "targetPath": "./dist/*.js"
+          }
+        ],
+        "packedFiles": []
+      },
+      "expected": [
+        {
+          "code": "missing-target",
+          "packageName": "example",
+          "subpath": "./features/$&",
+          "condition": "import",
+          "targetPath": "dist/$&.js",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "equivalent-coverage-after-target-move",
+      "description": "All known public subpaths remain covered after equivalent wildcard targets move.",
+      "base": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./api/a/deep",
+          "./api/b"
+        ],
+        "mappings": [
+          {
+            "subpath": "./api/*",
+            "condition": "import",
+            "targetPath": "./lib/*.mjs"
+          }
+        ],
+        "packedFiles": [
+          "lib/a/deep.mjs",
+          "lib/b.mjs"
+        ]
+      },
+      "head": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./api/a/deep",
+          "./api/b"
+        ],
+        "mappings": [
+          {
+            "subpath": "./api/*",
+            "condition": "import",
+            "targetPath": "./dist/api/*.js"
+          }
+        ],
+        "packedFiles": [
+          "dist/api/a/deep.js",
+          "dist/api/b.js"
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "exact-override-retains-public-subpath",
+      "description": "A valid exact target takes precedence over a surviving wildcard and remains present.",
+      "base": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./api/special"
+        ],
+        "mappings": [
+          {
+            "subpath": "./api/*",
+            "condition": "import",
+            "targetPath": "./lib/*.js"
+          }
+        ],
+        "packedFiles": [
+          "lib/special.js"
+        ]
+      },
+      "head": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./api/special"
+        ],
+        "mappings": [
+          {
+            "subpath": "./api/*",
+            "condition": "import",
+            "targetPath": "./dist/*.js"
+          },
+          {
+            "subpath": "./api/special",
+            "condition": "import",
+            "targetPath": "./dist/custom.js"
+          }
+        ],
+        "packedFiles": [
+          "dist/custom.js"
+        ]
+      },
+      "expected": []
+    }
+  ],
+  "unresolvedCases": [
+    {
+      "id": "ambiguous-equal-specificity-patterns",
+      "base": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./a/a"
+        ],
+        "mappings": [
+          {
+            "subpath": "./*/a",
+            "condition": "import",
+            "targetPath": "./one/*.js"
+          },
+          {
+            "subpath": "./a/*",
+            "condition": "import",
+            "targetPath": "./two/*.js"
+          }
+        ],
+        "packedFiles": [
+          "one/a.js",
+          "two/a.js"
+        ]
+      },
+      "head": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./a/a"
+        ],
+        "mappings": [
+          {
+            "subpath": "./*/a",
+            "condition": "import",
+            "targetPath": "./one/*.js"
+          },
+          {
+            "subpath": "./a/*",
+            "condition": "import",
+            "targetPath": "./two/*.js"
+          }
+        ],
+        "packedFiles": [
+          "one/a.js",
+          "two/a.js"
+        ]
+      },
+      "expectedCodes": [
+        "unsupported-pattern",
+        "unsupported-pattern"
+      ]
+    },
+    {
+      "id": "candidate-work-limit-exhausted",
+      "base": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./p0",
+          "./p1",
+          "./p2",
+          "./p3",
+          "./p4",
+          "./p5",
+          "./p6",
+          "./p7",
+          "./p8",
+          "./p9",
+          "./p10",
+          "./p11",
+          "./p12",
+          "./p13",
+          "./p14",
+          "./p15",
+          "./p16",
+          "./p17",
+          "./p18",
+          "./p19",
+          "./p20",
+          "./p21",
+          "./p22",
+          "./p23",
+          "./p24",
+          "./p25",
+          "./p26",
+          "./p27",
+          "./p28",
+          "./p29",
+          "./p30",
+          "./p31",
+          "./p32",
+          "./p33",
+          "./p34",
+          "./p35",
+          "./p36",
+          "./p37",
+          "./p38",
+          "./p39",
+          "./p40",
+          "./p41",
+          "./p42",
+          "./p43",
+          "./p44",
+          "./p45",
+          "./p46",
+          "./p47",
+          "./p48",
+          "./p49",
+          "./p50",
+          "./p51",
+          "./p52",
+          "./p53",
+          "./p54",
+          "./p55",
+          "./p56",
+          "./p57",
+          "./p58",
+          "./p59",
+          "./p60",
+          "./p61",
+          "./p62",
+          "./p63",
+          "./p64",
+          "./p65",
+          "./p66",
+          "./p67",
+          "./p68",
+          "./p69",
+          "./p70",
+          "./p71",
+          "./p72",
+          "./p73",
+          "./p74",
+          "./p75",
+          "./p76",
+          "./p77",
+          "./p78",
+          "./p79",
+          "./p80",
+          "./p81",
+          "./p82",
+          "./p83",
+          "./p84",
+          "./p85",
+          "./p86",
+          "./p87",
+          "./p88",
+          "./p89",
+          "./p90",
+          "./p91",
+          "./p92",
+          "./p93",
+          "./p94",
+          "./p95",
+          "./p96",
+          "./p97",
+          "./p98",
+          "./p99"
+        ],
+        "mappings": [],
+        "packedFiles": []
+      },
+      "head": {
+        "packageName": "example",
+        "inventoryComplete": true,
+        "subpathExamples": [
+          "./p0",
+          "./p1",
+          "./p2",
+          "./p3",
+          "./p4",
+          "./p5",
+          "./p6",
+          "./p7",
+          "./p8",
+          "./p9",
+          "./p10",
+          "./p11",
+          "./p12",
+          "./p13",
+          "./p14",
+          "./p15",
+          "./p16",
+          "./p17",
+          "./p18",
+          "./p19",
+          "./p20",
+          "./p21",
+          "./p22",
+          "./p23",
+          "./p24",
+          "./p25",
+          "./p26",
+          "./p27",
+          "./p28",
+          "./p29",
+          "./p30",
+          "./p31",
+          "./p32",
+          "./p33",
+          "./p34",
+          "./p35",
+          "./p36",
+          "./p37",
+          "./p38",
+          "./p39",
+          "./p40",
+          "./p41",
+          "./p42",
+          "./p43",
+          "./p44",
+          "./p45",
+          "./p46",
+          "./p47",
+          "./p48",
+          "./p49",
+          "./p50",
+          "./p51",
+          "./p52",
+          "./p53",
+          "./p54",
+          "./p55",
+          "./p56",
+          "./p57",
+          "./p58",
+          "./p59",
+          "./p60",
+          "./p61",
+          "./p62",
+          "./p63",
+          "./p64",
+          "./p65",
+          "./p66",
+          "./p67",
+          "./p68",
+          "./p69",
+          "./p70",
+          "./p71",
+          "./p72",
+          "./p73",
+          "./p74",
+          "./p75",
+          "./p76",
+          "./p77",
+          "./p78",
+          "./p79",
+          "./p80",
+          "./p81",
+          "./p82",
+          "./p83",
+          "./p84",
+          "./p85",
+          "./p86",
+          "./p87",
+          "./p88",
+          "./p89",
+          "./p90",
+          "./p91",
+          "./p92",
+          "./p93",
+          "./p94",
+          "./p95",
+          "./p96",
+          "./p97",
+          "./p98",
+          "./p99"
+        ],
+        "mappings": [
+          {
+            "subpath": "./p0",
+            "condition": "c0",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p1",
+            "condition": "c1",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p2",
+            "condition": "c2",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p3",
+            "condition": "c3",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p4",
+            "condition": "c4",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p5",
+            "condition": "c5",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p6",
+            "condition": "c6",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p7",
+            "condition": "c7",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p8",
+            "condition": "c8",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p9",
+            "condition": "c9",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p10",
+            "condition": "c10",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p11",
+            "condition": "c11",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p12",
+            "condition": "c12",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p13",
+            "condition": "c13",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p14",
+            "condition": "c14",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p15",
+            "condition": "c15",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p16",
+            "condition": "c16",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p17",
+            "condition": "c17",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p18",
+            "condition": "c18",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p19",
+            "condition": "c19",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p20",
+            "condition": "c20",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p21",
+            "condition": "c21",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p22",
+            "condition": "c22",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p23",
+            "condition": "c23",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p24",
+            "condition": "c24",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p25",
+            "condition": "c25",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p26",
+            "condition": "c26",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p27",
+            "condition": "c27",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p28",
+            "condition": "c28",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p29",
+            "condition": "c29",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p30",
+            "condition": "c30",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p31",
+            "condition": "c31",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p32",
+            "condition": "c32",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p33",
+            "condition": "c33",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p34",
+            "condition": "c34",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p35",
+            "condition": "c35",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p36",
+            "condition": "c36",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p37",
+            "condition": "c37",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p38",
+            "condition": "c38",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p39",
+            "condition": "c39",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p40",
+            "condition": "c40",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p41",
+            "condition": "c41",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p42",
+            "condition": "c42",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p43",
+            "condition": "c43",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p44",
+            "condition": "c44",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p45",
+            "condition": "c45",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p46",
+            "condition": "c46",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p47",
+            "condition": "c47",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p48",
+            "condition": "c48",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p49",
+            "condition": "c49",
+            "targetPath": "./x.js"
+          },
+          {
+            "subpath": "./p50",
+            "condition": "c50",
+            "targetPath": "./x.js"
+          }
+        ],
+        "packedFiles": []
+      },
+      "expectedCodes": [
+        "resource-limit"
+      ]
+    }
+  ]
+}
