@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "translated-accessible-label-replaced",
+      "priorComplete": true,
+      "currentComplete": true,
+      "changedFiles": [
+        { "path": "apps/web/src/controls.tsx", "lines": [{ "start": 8, "end": 8 }] }
+      ],
+      "priorReferences": [
+        { "elementId": "save-control", "attribute": "aria-label", "translationId": "actions.save" }
+      ],
+      "currentObservations": [
+        {
+          "elementId": "save-control",
+          "attribute": "aria-label",
+          "file": "apps/web/src/controls.tsx",
+          "range": { "start": { "line": 8, "column": 4 }, "end": { "line": 8, "column": 30 } },
+          "kind": "literal",
+          "text": "Save changes"
+        }
+      ],
+      "expected": [
+        {
+          "code": "hardcoded-label-replacement",
+          "elementId": "save-control",
+          "translationId": "actions.save",
+          "attribute": "aria-label",
+          "file": "apps/web/src/controls.tsx",
+          "range": { "start": { "line": 8, "column": 4 }, "end": { "line": 8, "column": 30 } },
+          "context": "accessible_label",
+          "matchedLines": [{ "start": 8, "end": 8 }]
+        }
+      ]
+    },
+    {
+      "id": "complete-clean-translated-label",
+      "priorComplete": true,
+      "currentComplete": true,
+      "changedFiles": [
+        { "path": "apps/web/src/controls.tsx", "lines": [{ "start": 8, "end": 8 }] }
+      ],
+      "priorReferences": [
+        { "elementId": "save-control", "attribute": "aria-label", "translationId": "actions.save" }
+      ],
+      "currentObservations": [
+        {
+          "elementId": "save-control",
+          "attribute": "aria-label",
+          "file": "apps/web/src/controls.tsx",
+          "range": { "start": { "line": 8, "column": 4 }, "end": { "line": 8, "column": 30 } },
+          "kind": "localized",
+          "translationId": "actions.save"
+        }
+      ],
+      "expected": []
+    }
+  ]
+}
