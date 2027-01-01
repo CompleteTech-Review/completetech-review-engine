@@ -1,0 +1,1060 @@
+{
+  "version": 1,
+  "corpusId": "vector-match-operands-v1",
+  "agentId": "signalwatch",
+  "checkerVersion": "1.0.0",
+  "scope": "Synthetic offline caller-normalized Prometheus vector-match operand observations. Diagnostics are static evidence only; PromQL parsing and evaluation, runtime behavior, inventory completeness, provenance and production accuracy are outside this corpus.",
+  "cases": [
+    {
+      "id": "left-only-loss",
+      "description": "A retained match label disappears from the left operand only.",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestRatio",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "ratio",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/base.prom",
+                  "line": 19
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestRatio",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "ratio",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/head.prom",
+                  "line": 19
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "ruleset": "production",
+          "group": "api",
+          "kind": "alert",
+          "name": "RequestRatio",
+          "matchId": "ratio",
+          "side": "left",
+          "label": "region"
+        }
+      ]
+    },
+    {
+      "id": "right-only-loss",
+      "description": "A retained match label disappears from the right operand only.",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestRatio",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "ratio",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/base.prom",
+                  "line": 19
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestRatio",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "ratio",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/head.prom",
+                  "line": 19
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "ruleset": "production",
+          "group": "api",
+          "kind": "alert",
+          "name": "RequestRatio",
+          "matchId": "ratio",
+          "side": "right",
+          "label": "region"
+        }
+      ]
+    },
+    {
+      "id": "simultaneous-losses",
+      "description": "The same required label disappears from both operands.",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestRatio",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "ratio",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/base.prom",
+                  "line": 19
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestRatio",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "ratio",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/head.prom",
+                  "line": 19
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "ruleset": "production",
+          "group": "api",
+          "kind": "alert",
+          "name": "RequestRatio",
+          "matchId": "ratio",
+          "side": "left",
+          "label": "region"
+        },
+        {
+          "ruleset": "production",
+          "group": "api",
+          "kind": "alert",
+          "name": "RequestRatio",
+          "matchId": "ratio",
+          "side": "right",
+          "label": "region"
+        }
+      ]
+    },
+    {
+      "id": "newly-introduced-match",
+      "description": "A newly added match on a retained rule is assessed against both current operands.",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestRatio",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": []
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestRatio",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "new-ratio",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["zone"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "zone"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/head.prom",
+                  "line": 19
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "ruleset": "production",
+          "group": "api",
+          "kind": "alert",
+          "name": "RequestRatio",
+          "matchId": "new-ratio",
+          "side": "left",
+          "label": "zone"
+        }
+      ]
+    },
+    {
+      "id": "unrelated-output-label-removal",
+      "description": "An output label removed from an operand is clean when it is not named by on(...).",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestRatio",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "ratio",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "service"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/base.prom",
+                  "line": 19
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestRatio",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "ratio",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/head.prom",
+                  "line": 19
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "already-absent-in-base",
+      "description": "A label already absent from the same side and match in base is not reported again.",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestRatio",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "ratio",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/base.prom",
+                  "line": 19
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestRatio",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "ratio",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/head.prom",
+                  "line": 19
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "same-name-distinct-rule-kinds",
+      "description": "Alert and recording rules with the same name remain distinct identities.",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "QueueLag",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "alert-match",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/base.prom",
+                  "line": 19
+                }
+              }
+            ]
+          },
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "recording",
+            "name": "QueueLag",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "record-match",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/base.prom",
+                  "line": 19
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "QueueLag",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "alert-match",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/head.prom",
+                  "line": 19
+                }
+              }
+            ]
+          },
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "recording",
+            "name": "QueueLag",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "record-match",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/head.prom",
+                  "line": 19
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "ruleset": "production",
+          "group": "api",
+          "kind": "alert",
+          "name": "QueueLag",
+          "matchId": "alert-match",
+          "side": "left",
+          "label": "region"
+        },
+        {
+          "ruleset": "production",
+          "group": "api",
+          "kind": "recording",
+          "name": "QueueLag",
+          "matchId": "record-match",
+          "side": "right",
+          "label": "region"
+        }
+      ]
+    },
+    {
+      "id": "dynamic-and-independent-definite-loss",
+      "description": "A dynamic match stays unassessed while another match on the same rule reports a definite loss.",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestRatio",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "dynamic-match",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/base.prom",
+                  "line": 19
+                }
+              },
+              {
+                "id": "definite-match",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/base.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/base.prom",
+                  "line": 19
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "production",
+            "group": "api",
+            "kind": "alert",
+            "name": "RequestRatio",
+            "source": {
+              "file": "rules/api.yml",
+              "line": 10
+            },
+            "matches": [
+              {
+                "id": "dynamic-match",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "dynamic"
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/head.prom",
+                  "line": 19
+                }
+              },
+              {
+                "id": "definite-match",
+                "modifier": {
+                  "kind": "on",
+                  "labels": ["env", "region"]
+                },
+                "left": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 20
+                  }
+                },
+                "right": {
+                  "comparable": true,
+                  "labelSet": {
+                    "status": "complete",
+                    "labels": ["env", "region"]
+                  },
+                  "source": {
+                    "file": "expr/head.prom",
+                    "line": 21
+                  }
+                },
+                "source": {
+                  "file": "expr/head.prom",
+                  "line": 19
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "ruleset": "production",
+          "group": "api",
+          "kind": "alert",
+          "name": "RequestRatio",
+          "matchId": "definite-match",
+          "side": "left",
+          "label": "region"
+        }
+      ],
+      "expectedUnassessed": [
+        {
+          "ruleset": "production",
+          "group": "api",
+          "kind": "alert",
+          "name": "RequestRatio",
+          "matchId": "dynamic-match",
+          "reason": "dynamic_labels",
+          "snapshot": "head",
+          "side": "left"
+        }
+      ]
+    }
+  ]
+}
