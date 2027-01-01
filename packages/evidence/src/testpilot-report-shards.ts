@@ -76,6 +76,36 @@ export interface TestpilotShardLineMap {
   readonly files: readonly ShardedMappedFile[];
 }
 
+export type TestShardExclusivityStatus = 'complete' | 'uncertain_missing_shards';
+
+export interface TestShardExclusiveFileRanges {
+  readonly path: string;
+  readonly exclusiveCovered: readonly LineRange[];
+}
+
+export interface TestShardExclusiveRanges {
+  readonly shardId: string;
+  readonly files: readonly TestShardExclusiveFileRanges[];
+}
+
+export interface TestExclusiveShardReport {
+  readonly testId: string;
+  readonly executionId: string;
+  readonly complete: boolean;
+  readonly exclusivityStatus: TestShardExclusivityStatus;
+  readonly expectedShardIds: readonly string[];
+  readonly receivedShardIds: readonly string[];
+  readonly missingShardIds: readonly string[];
+  readonly shards: readonly TestShardExclusiveRanges[];
+}
+
+export interface TestpilotShardExclusiveRangeMap {
+  readonly binding: LineMapBinding;
+  readonly complete: boolean;
+  readonly lineMap: TestpilotShardLineMap;
+  readonly tests: readonly TestExclusiveShardReport[];
+}
+
 /** Two entries for the same shard identity disagree on provenance, metadata, or content. */
 export class TestpilotShardConflictError extends NormalizationError {
   constructor() {
@@ -200,12 +230,21 @@ function boundedCount(input: readonly unknown[]): number {
  * Composes independently attributed per-test coverage shards against a caller-supplied
  * expected shard inventory, normalizing each report through `normalizeCoverage`.
  */
-export function composeTestpilotReportShards(
+type NormalizedShardEntry = {
+  shardId: string;
+  files: ReturnType<typeof normalizeCoverage>['files'];
+};
+
+function composeTestpilotReportShardsCore(
   binding: LineMapBinding,
   changedFiles: readonly ChangedFile[],
   expected: readonly ExpectedTestShard[],
   shards: readonly TestCoverageShard[],
-): TestpilotShardLineMap {
+): {
+  lineMap: TestpilotShardLineMap;
+  sortedPaths: readonly string[];
+  normalizedByTest: Map<string, NormalizedShardEntry[]>;
+} {
   const bindingSnapshot = { repository: binding?.repository, head: binding?.head };
   if (!validBinding(bindingSnapshot)) throw new NormalizationError('invalid_input');
   const expectedCount = boundedCount(expected);
@@ -316,10 +355,7 @@ export function composeTestpilotReportShards(
     receivedByKey.set(key, captured);
   }
 
-  const normalizedByTest = new Map<
-    string,
-    { shardId: string; files: ReturnType<typeof normalizeCoverage>['files'] }[]
-  >();
+  const normalizedByTest = new Map<string, NormalizedShardEntry[]>();
   for (const shard of [...receivedByKey.values()].sort(
     (a, b) => compare(a.testId, b.testId) || compare(a.shardId, b.shardId),
   )) {
@@ -369,7 +405,8 @@ export function composeTestpilotReportShards(
     if (associations > MAX_ASSOCIATIONS) throw new NormalizationError('size_limit');
   }
 
-  const files: ShardedMappedFile[] = [...changes.keys()].sort(compare).map((path, fileIndex) => {
+  const sortedPaths = [...changes.keys()].sort(compare);
+  const files: ShardedMappedFile[] = sortedPaths.map((path, fileIndex) => {
     const changedRanges = changes.get(path)!;
     const events: { at: number; testId: string; add: boolean }[] = [];
     const testStatuses: TestShardFileStatus[] = [];
@@ -450,17 +487,169 @@ export function composeTestpilotReportShards(
   });
 
   return {
-    binding: bindingSnapshot,
-    complete: missing.length === 0,
-    summary: {
-      changedLines,
-      coveredLines,
-      expectedShards: expectedByKey.size,
-      receivedShards: receivedByKey.size,
-      missingShards: missing.length,
+    lineMap: {
+      binding: bindingSnapshot,
+      complete: missing.length === 0,
+      summary: {
+        changedLines,
+        coveredLines,
+        expectedShards: expectedByKey.size,
+        receivedShards: receivedByKey.size,
+        missingShards: missing.length,
+      },
+      tests,
+      missing,
+      files,
     },
+    sortedPaths,
+    normalizedByTest,
+  };
+}
+
+/**
+ * Composes independently attributed per-test coverage shards against a caller-supplied
+ * expected shard inventory, normalizing each report through `normalizeCoverage`.
+ */
+export function composeTestpilotReportShards(
+  binding: LineMapBinding,
+  changedFiles: readonly ChangedFile[],
+  expected: readonly ExpectedTestShard[],
+  shards: readonly TestCoverageShard[],
+): TestpilotShardLineMap {
+  return composeTestpilotReportShardsCore(binding, changedFiles, expected, shards).lineMap;
+}
+
+/**
+ * Composes per-test coverage shards and reports changed line ranges covered exclusively
+ * by a single received shard within each complete test execution.
+ *
+ * Missing expected shards are reported as `uncertain_missing_shards` and suppress
+ * definitive exclusivity for that test until its inventory is complete.
+ * This never infers a passing test or recommends dropping shards.
+ */
+export function analyzeTestpilotShardExclusiveRanges(
+  binding: LineMapBinding,
+  changedFiles: readonly ChangedFile[],
+  expected: readonly ExpectedTestShard[],
+  shards: readonly TestCoverageShard[],
+): TestpilotShardExclusiveRangeMap {
+  const { lineMap, sortedPaths, normalizedByTest } = composeTestpilotReportShardsCore(
+    binding,
+    changedFiles,
+    expected,
+    shards,
+  );
+
+  let intervalBudget = 0;
+  let exclusiveAssociations = 0;
+  function countIntervals(count: number): void {
+    intervalBudget += count;
+    if (intervalBudget > MAX_ASSOCIATIONS) throw new NormalizationError('size_limit');
+  }
+  function countExclusiveAssociations(count: number): void {
+    exclusiveAssociations += count;
+    if (exclusiveAssociations > MAX_ASSOCIATIONS) throw new NormalizationError('size_limit');
+  }
+
+  const tests: TestExclusiveShardReport[] = lineMap.tests.map((testStatus) => {
+    const shardsForTest = normalizedByTest.get(testStatus.testId) ?? [];
+
+    if (!testStatus.complete) {
+      return {
+        testId: testStatus.testId,
+        executionId: testStatus.executionId,
+        complete: false,
+        exclusivityStatus: 'uncertain_missing_shards',
+        expectedShardIds: testStatus.expectedShardIds,
+        receivedShardIds: testStatus.receivedShardIds,
+        missingShardIds: testStatus.missingShardIds,
+        shards: shardsForTest.map((entry) => ({ shardId: entry.shardId, files: [] })),
+      };
+    }
+
+    const filesByShard = new Map<string, TestShardExclusiveFileRanges[]>();
+    for (const entry of shardsForTest) filesByShard.set(entry.shardId, []);
+
+    for (let fileIndex = 0; fileIndex < sortedPaths.length; fileIndex++) {
+      const path = sortedPaths[fileIndex]!;
+      const events: { at: number; shardId: string; add: boolean }[] = [];
+
+      for (const entry of shardsForTest) {
+        const file = entry.files[fileIndex]!;
+        if (!file.reported || file.covered.length === 0) continue;
+        const merged = unionRanges(file.covered);
+        countIntervals(merged.length);
+        for (const range of merged) {
+          if (range.end >= Number.MAX_SAFE_INTEGER)
+            throw new NormalizationError('invalid_changed_lines');
+          events.push(
+            { at: range.start, shardId: entry.shardId, add: true },
+            { at: range.end + 1, shardId: entry.shardId, add: false },
+          );
+        }
+      }
+
+      if (events.length === 0) continue;
+      events.sort((a, b) => a.at - b.at || compare(a.shardId, b.shardId));
+
+      const exclusiveByShard = new Map<string, LineRange[]>();
+      const active = new Set<string>();
+      let previous = 0;
+      let i = 0;
+      while (i < events.length) {
+        const at = events[i]!.at;
+        if (active.size === 1 && at > previous) {
+          const [onlyShardId] = active;
+          if (onlyShardId !== undefined) {
+            let list = exclusiveByShard.get(onlyShardId);
+            if (!list) {
+              list = [];
+              exclusiveByShard.set(onlyShardId, list);
+            }
+            const last = list[list.length - 1];
+            if (last && previous <= last.end + 1) {
+              list[list.length - 1] = { start: last.start, end: at - 1 };
+            } else {
+              countExclusiveAssociations(1);
+              list.push({ start: previous, end: at - 1 });
+            }
+          }
+        }
+        while (i < events.length && events[i]!.at === at) {
+          const event = events[i++]!;
+          if (event.add) active.add(event.shardId);
+          else active.delete(event.shardId);
+        }
+        previous = at;
+      }
+
+      for (const entry of shardsForTest) {
+        const exclusiveCovered = exclusiveByShard.get(entry.shardId);
+        if (exclusiveCovered && exclusiveCovered.length > 0) {
+          filesByShard.get(entry.shardId)!.push({ path, exclusiveCovered });
+        }
+      }
+    }
+
+    return {
+      testId: testStatus.testId,
+      executionId: testStatus.executionId,
+      complete: true,
+      exclusivityStatus: 'complete',
+      expectedShardIds: testStatus.expectedShardIds,
+      receivedShardIds: testStatus.receivedShardIds,
+      missingShardIds: testStatus.missingShardIds,
+      shards: shardsForTest.map((entry) => ({
+        shardId: entry.shardId,
+        files: filesByShard.get(entry.shardId) ?? [],
+      })),
+    };
+  });
+
+  return {
+    binding: lineMap.binding,
+    complete: lineMap.complete,
+    lineMap,
     tests,
-    missing,
-    files,
   };
 }
