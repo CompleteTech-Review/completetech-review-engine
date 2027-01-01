@@ -5,6 +5,12 @@ export interface BillingUsageContext {
   readonly tenantId: string;
 }
 
+/** Explicit half-open settlement period `[from, to)` in canonical UTC milliseconds. */
+export interface BillingUsageRange {
+  readonly from: string;
+  readonly to: string;
+}
+
 /** One uniquely identified settled contribution, with non-negative integer review units. */
 export interface BillingUsageEvent {
   readonly id: string;
@@ -56,25 +62,39 @@ export function requireBillingUsageContext(context: BillingUsageContext): Billin
   return { verified: true, billingAdmin: true, tenantId };
 }
 
+const parseBillingUsageRange = (
+  range: BillingUsageRange,
+): {
+  readonly from: string;
+  readonly to: string;
+  readonly fromTime: number;
+  readonly toTime: number;
+} => {
+  const from = range?.from;
+  const to = range?.to;
+  const fromTime = timestamp(from);
+  const toTime = timestamp(to);
+  if (!Number.isFinite(fromTime) || !Number.isFinite(toTime) || fromTime >= toTime)
+    throw new Error('Invalid billing usage export');
+  return { from, to, fromTime, toTime };
+};
+
+export function requireBillingUsageRange(range: BillingUsageRange): BillingUsageRange {
+  const { from, to } = parseBillingUsageRange(range);
+  return { from, to };
+}
+
 /** The injected reader must supply a complete, stable snapshot of settled contributions. */
 export async function exportBillingUsageCsv(
   context: BillingUsageContext,
-  range: { readonly from: string; readonly to: string },
+  range: BillingUsageRange,
   read: BillingUsageReader,
   limits: { readonly scanLimit?: number } = {},
 ): Promise<BillingUsageCsvResult> {
   const { tenantId } = requireBillingUsageContext(context);
-  const from = timestamp(range?.from);
-  const to = timestamp(range?.to);
+  const { fromTime: from, toTime: to } = parseBillingUsageRange(range);
   const scanLimit = limits.scanLimit ?? MAX_SCAN;
-  if (
-    !Number.isFinite(from) ||
-    !Number.isFinite(to) ||
-    from >= to ||
-    !Number.isSafeInteger(scanLimit) ||
-    scanLimit < 1 ||
-    scanLimit > MAX_SCAN
-  )
+  if (!Number.isSafeInteger(scanLimit) || scanLimit < 1 || scanLimit > MAX_SCAN)
     throw new Error('Invalid billing usage export');
 
   const groups = new Map<string, Map<string, bigint>>();
