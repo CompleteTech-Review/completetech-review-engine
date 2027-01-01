@@ -164,10 +164,10 @@ describe('aggregate annotation delivery', () => {
     expect(record.status).toBe('completed');
     expect(record.conclusion).toBe('failure');
     expect(lifecycle.status).toBe('completed');
-    expect(calls.map((call) => call.kind)).toEqual(['get', 'appendAnnotations', 'update']);
+    expect(calls.map((call) => call.kind)).toEqual(['get', 'appendAnnotations', 'get', 'update']);
 
     const appendCall = calls[1];
-    const updateCall = calls[2];
+    const updateCall = calls[3];
     if (appendCall?.kind !== 'appendAnnotations' || updateCall?.kind !== 'update') {
       throw new Error('expected appendAnnotations followed by update');
     }
@@ -327,7 +327,7 @@ describe('aggregate annotation delivery', () => {
     ).rejects.toMatchObject({ reason: 'transition' });
     continueAppend();
     await expect(first).resolves.toMatchObject({ status: 'completed' });
-    expect(calls.map((call) => call.kind)).toEqual(['get', 'appendAnnotations', 'update']);
+    expect(calls.map((call) => call.kind)).toEqual(['get', 'appendAnnotations', 'get', 'update']);
   });
 
   it('does not send annotations or update when cancelled before append begins', async () => {
@@ -427,7 +427,7 @@ describe('aggregate annotation delivery', () => {
     await expect(
       lifecycle.complete({ ...composed, annotations: makeAnnotations(5) }),
     ).rejects.toMatchObject({ reason: 'transition' });
-    expect(calls.map((call) => call.kind)).toEqual(['get', 'appendAnnotations', 'update']);
+    expect(calls.map((call) => call.kind)).toEqual(['get', 'appendAnnotations', 'get', 'update']);
   });
 
   it('keeps transition errors ahead of missing append capability checks', async () => {
