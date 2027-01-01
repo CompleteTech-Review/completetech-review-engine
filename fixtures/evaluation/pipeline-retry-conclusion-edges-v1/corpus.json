@@ -1,0 +1,646 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "pipeline-retry-conclusion-edges-v1",
+  "moduleVersion": "1.0.0",
+  "evidenceLevel": "static_tool",
+  "isProductionFloor": false,
+  "scope": "Synthetic offline replay of supplied Actions run history records with no network calls or workflow execution.",
+  "replayCommand": "pnpm --filter @ctr/evidence exec vitest run test/pipeline-retry-conclusion-edges.test.ts --maxWorkers=1",
+  "repositoryId": 42,
+  "baselineHeadSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "currentHeadSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "otherHeadSha": "cccccccccccccccccccccccccccccccccccccccc",
+  "cases": [
+    {
+      "id": "identical-totals-different-transitions",
+      "labelKind": "defect",
+      "description": "Workflow final conclusion totals match (1 success, 1 failure) while retry paths differ completely; sibling lint workflow stays clean.",
+      "workflowIds": [".github/workflows/ci.yml", ".github/workflows/lint.yml"],
+      "baseline": {
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 101,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 101,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 102,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "cancelled"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 102,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/lint.yml",
+            "runId": 103,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "current": {
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 201,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "timed_out"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 201,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 202,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 202,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/lint.yml",
+            "runId": 203,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expectedFinalTotalsEqualByWorkflow": {
+        ".github/workflows/ci.yml": true,
+        ".github/workflows/lint.yml": true
+      },
+      "expectedChangedWitnesses": [
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "side": "baseline",
+          "change": "removed",
+          "fromConclusion": "cancelled",
+          "toConclusion": "failure",
+          "runId": 102,
+          "fromAttempt": 1,
+          "toAttempt": 2
+        },
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "side": "baseline",
+          "change": "removed",
+          "fromConclusion": "failure",
+          "toConclusion": "success",
+          "runId": 101,
+          "fromAttempt": 1,
+          "toAttempt": 2
+        },
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "side": "current",
+          "change": "added",
+          "fromConclusion": "success",
+          "toConclusion": "failure",
+          "runId": 202,
+          "fromAttempt": 1,
+          "toAttempt": 2
+        },
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "side": "current",
+          "change": "added",
+          "fromConclusion": "timed_out",
+          "toConclusion": "success",
+          "runId": 201,
+          "fromAttempt": 1,
+          "toAttempt": 2
+        }
+      ],
+      "expectedUnknownWorkflows": []
+    },
+    {
+      "id": "repeated-identical-outcomes",
+      "labelKind": "defect",
+      "description": "Same final workflow total (1 failure) while current repeats failure across three consecutive attempts, yielding two failure->failure witnesses.",
+      "workflowIds": [".github/workflows/deploy.yml"],
+      "baseline": {
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/deploy.yml",
+            "runId": 301,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          }
+        ]
+      },
+      "current": {
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/deploy.yml",
+            "runId": 401,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/deploy.yml",
+            "runId": 401,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/deploy.yml",
+            "runId": 401,
+            "attempt": 3,
+            "status": "completed",
+            "conclusion": "failure"
+          }
+        ]
+      },
+      "expectedFinalTotalsEqualByWorkflow": {
+        ".github/workflows/deploy.yml": true
+      },
+      "expectedChangedWitnesses": [
+        {
+          "workflowId": ".github/workflows/deploy.yml",
+          "side": "current",
+          "change": "added",
+          "fromConclusion": "failure",
+          "toConclusion": "failure",
+          "runId": 401,
+          "fromAttempt": 1,
+          "toAttempt": 2
+        },
+        {
+          "workflowId": ".github/workflows/deploy.yml",
+          "side": "current",
+          "change": "added",
+          "fromConclusion": "failure",
+          "toConclusion": "failure",
+          "runId": 401,
+          "fromAttempt": 2,
+          "toAttempt": 3
+        }
+      ],
+      "expectedUnknownWorkflows": []
+    },
+    {
+      "id": "increased-retry-count-same-pair",
+      "labelKind": "defect",
+      "description": "Same final workflow total (2 success) while failure->success transition count rises from 1 to 2 across independent runs.",
+      "workflowIds": [".github/workflows/ci.yml"],
+      "baseline": {
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 501,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 501,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 502,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "current": {
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 601,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 601,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 602,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 602,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expectedFinalTotalsEqualByWorkflow": {
+        ".github/workflows/ci.yml": true
+      },
+      "expectedChangedWitnesses": [
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "side": "baseline",
+          "change": "increased",
+          "fromConclusion": "failure",
+          "toConclusion": "success",
+          "runId": 501,
+          "fromAttempt": 1,
+          "toAttempt": 2
+        },
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "side": "current",
+          "change": "increased",
+          "fromConclusion": "failure",
+          "toConclusion": "success",
+          "runId": 601,
+          "fromAttempt": 1,
+          "toAttempt": 2
+        },
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "side": "current",
+          "change": "increased",
+          "fromConclusion": "failure",
+          "toConclusion": "success",
+          "runId": 602,
+          "fromAttempt": 1,
+          "toAttempt": 2
+        }
+      ],
+      "expectedUnknownWorkflows": []
+    },
+    {
+      "id": "clean-matching-retry-paths-with-scope-and-duplicate-noise",
+      "labelKind": "clean",
+      "description": "Identical retry edge profile on both sides after ignoring an unrelated head, ignoring an unrelated workflow, and deduplicating an exact repeated row.",
+      "workflowIds": [".github/workflows/ci.yml"],
+      "baseline": {
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 701,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 701,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "current": {
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 801,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 801,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 801,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 899,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "timed_out",
+            "headSha": "cccccccccccccccccccccccccccccccccccccccc"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 899,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "failure",
+            "headSha": "cccccccccccccccccccccccccccccccccccccccc"
+          },
+          {
+            "workflowId": ".github/workflows/release.yml",
+            "runId": 898,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/release.yml",
+            "runId": 898,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expectedCounts": {
+        "currentDeduplicated": 1,
+        "currentIgnoredOtherHead": 2,
+        "currentIgnoredUnrelatedWorkflow": 2
+      },
+      "expectedFinalTotalsEqualByWorkflow": {
+        ".github/workflows/ci.yml": true
+      },
+      "expectedChangedWitnesses": [],
+      "expectedUnknownWorkflows": []
+    },
+    {
+      "id": "clean-separate-runs-never-combined",
+      "labelKind": "clean",
+      "description": "Two distinct single-attempt runs in the same workflow never combine into a cross-run transition edge.",
+      "workflowIds": [".github/workflows/ci.yml"],
+      "baseline": {
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 901,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 902,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "current": {
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 951,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 952,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          }
+        ]
+      },
+      "expectedFinalTotalsEqualByWorkflow": {
+        ".github/workflows/ci.yml": true
+      },
+      "expectedChangedWitnesses": [],
+      "expectedUnknownWorkflows": []
+    },
+    {
+      "id": "unknown-missing-and-sparse-high-ordinals",
+      "labelKind": "unknown",
+      "description": "Interior gap and sparse high ordinals near MAX_SAFE_INTEGER are reported as missing-ordinal adjacency losses without bridging gaps.",
+      "workflowIds": [".github/workflows/ci.yml"],
+      "baseline": {
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1001,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "current": {
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1002,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1002,
+            "attempt": 3,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1003,
+            "attempt": 9007199254740988,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1003,
+            "attempt": 9007199254740990,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1003,
+            "attempt": 9007199254740991,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expectedChangedWitnesses": [],
+      "expectedUnknownWorkflows": [
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "reasons": ["current_missing_ordinals"],
+          "currentPendingLossCount": 0,
+          "currentMissingOrdinalLossCount": 3,
+          "currentObservedEdgeWitnesses": [
+            {
+              "workflowId": ".github/workflows/ci.yml",
+              "runId": 1003,
+              "fromAttempt": 9007199254740990,
+              "toAttempt": 9007199254740991,
+              "fromConclusion": "failure",
+              "toConclusion": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unknown-pending-latest-attempt",
+      "labelKind": "unknown",
+      "description": "A pending latest attempt records a pending adjacency loss for 2->3 while preserving the completed 1->2 transition separately.",
+      "workflowIds": [".github/workflows/ci.yml"],
+      "baseline": {
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1101,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1101,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "current": {
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1102,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1102,
+            "attempt": 2,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1102,
+            "attempt": 3,
+            "status": "in_progress",
+            "conclusion": null
+          }
+        ]
+      },
+      "expectedChangedWitnesses": [],
+      "expectedUnknownWorkflows": [
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "reasons": ["current_pending_adjacency", "current_pending_latest_attempt"],
+          "currentPendingLossCount": 1,
+          "currentMissingOrdinalLossCount": 0,
+          "currentObservedEdgeWitnesses": [
+            {
+              "workflowId": ".github/workflows/ci.yml",
+              "runId": 1102,
+              "fromAttempt": 1,
+              "toAttempt": 2,
+              "fromConclusion": "failure",
+              "toConclusion": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unknown-truncated-history",
+      "labelKind": "unknown",
+      "description": "Truncated current history keeps whole-history comparison unknown even when observed rows match baseline.",
+      "workflowIds": [".github/workflows/ci.yml"],
+      "baseline": {
+        "truncated": false,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1201,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "current": {
+        "truncated": true,
+        "records": [
+          {
+            "workflowId": ".github/workflows/ci.yml",
+            "runId": 1202,
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "expectedChangedWitnesses": [],
+      "expectedUnknownWorkflows": [
+        {
+          "workflowId": ".github/workflows/ci.yml",
+          "reasons": ["current_truncated"],
+          "currentPendingLossCount": 0,
+          "currentMissingOrdinalLossCount": 0,
+          "currentObservedEdgeWitnesses": []
+        }
+      ]
+    }
+  ]
+}
