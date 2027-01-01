@@ -1,0 +1,489 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "protobuf-source-identity-v1",
+  "scope": "Synthetic normalized protobuf inventories scored independently by fully qualified message removal and parent-plus-field-number rename identity.",
+  "revisions": [
+    {
+      "id": "source-identity-seeded-base-v1",
+      "fieldInventory": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "acme.v1.Gone",
+            "fields": [],
+            "source": {
+              "file": "proto/acme/gone.proto",
+              "line": 2
+            }
+          },
+          {
+            "fullName": "acme.v1.Record",
+            "fields": [
+              {
+                "number": 7,
+                "name": "old_label",
+                "type": "string"
+              },
+              {
+                "number": 9,
+                "name": "stable",
+                "type": "bool"
+              }
+            ]
+          },
+          {
+            "fullName": "beta.v1.Record",
+            "fields": [
+              {
+                "number": 7,
+                "name": "old_label",
+                "type": "string"
+              },
+              {
+                "number": 9,
+                "name": "stable",
+                "type": "bool"
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.Sibling",
+            "fields": [
+              {
+                "number": 1,
+                "name": "id",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "nameInventory": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "acme.v1.Gone",
+            "fields": []
+          },
+          {
+            "fullName": "acme.v1.Record",
+            "fields": [
+              {
+                "number": 7,
+                "name": "old_label",
+                "jsonName": "label",
+                "wireType": "string"
+              },
+              {
+                "number": 9,
+                "name": "stable",
+                "jsonName": "stable",
+                "wireType": "bool"
+              }
+            ]
+          },
+          {
+            "fullName": "beta.v1.Record",
+            "fields": [
+              {
+                "number": 7,
+                "name": "old_label",
+                "jsonName": "label",
+                "wireType": "string"
+              },
+              {
+                "number": 9,
+                "name": "stable",
+                "jsonName": "stable",
+                "wireType": "bool"
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.Sibling",
+            "fields": [
+              {
+                "number": 1,
+                "name": "id",
+                "jsonName": "id",
+                "wireType": "string"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "source-identity-seeded-head-v1",
+      "fieldInventory": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "beta.v1.Record",
+            "fields": [
+              {
+                "number": 9,
+                "name": "stable",
+                "type": "bool"
+              },
+              {
+                "number": 7,
+                "name": "new_label",
+                "type": "string"
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.Sibling",
+            "fields": [
+              {
+                "number": 1,
+                "name": "id",
+                "type": "string"
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.Record",
+            "fields": [
+              {
+                "number": 9,
+                "name": "stable",
+                "type": "bool"
+              },
+              {
+                "number": 7,
+                "name": "new_label",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "nameInventory": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "beta.v1.Record",
+            "fields": [
+              {
+                "number": 9,
+                "name": "stable",
+                "jsonName": "stable",
+                "wireType": "bool"
+              },
+              {
+                "number": 7,
+                "name": "new_label",
+                "jsonName": "label",
+                "wireType": "string"
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.Sibling",
+            "fields": [
+              {
+                "number": 1,
+                "name": "id",
+                "jsonName": "id",
+                "wireType": "string"
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.Record",
+            "fields": [
+              {
+                "number": 9,
+                "name": "stable",
+                "jsonName": "stable",
+                "wireType": "bool"
+              },
+              {
+                "number": 7,
+                "name": "new_label",
+                "jsonName": "label",
+                "wireType": "string"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "source-identity-clean-base-v1",
+      "fieldInventory": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "clean.v1.Record",
+            "fields": [
+              {
+                "number": 1,
+                "name": "id",
+                "type": "string"
+              },
+              {
+                "number": 2,
+                "name": "active",
+                "type": "bool"
+              }
+            ]
+          },
+          {
+            "fullName": "clean.v1.Empty",
+            "fields": []
+          }
+        ]
+      },
+      "nameInventory": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "clean.v1.Record",
+            "fields": [
+              {
+                "number": 1,
+                "name": "id",
+                "jsonName": "id",
+                "wireType": "string"
+              },
+              {
+                "number": 2,
+                "name": "active",
+                "jsonName": "active",
+                "wireType": "bool"
+              }
+            ]
+          },
+          {
+            "fullName": "clean.v1.Empty",
+            "fields": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "source-identity-clean-head-v1",
+      "fieldInventory": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "clean.v1.Empty",
+            "fields": []
+          },
+          {
+            "fullName": "clean.v1.Record",
+            "fields": [
+              {
+                "number": 2,
+                "name": "active",
+                "type": "bool"
+              },
+              {
+                "number": 1,
+                "name": "id",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "nameInventory": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "clean.v1.Empty",
+            "fields": []
+          },
+          {
+            "fullName": "clean.v1.Record",
+            "fields": [
+              {
+                "number": 2,
+                "name": "active",
+                "jsonName": "active",
+                "wireType": "bool"
+              },
+              {
+                "number": 1,
+                "name": "id",
+                "jsonName": "id",
+                "wireType": "string"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "source-identity-incomplete-head-v1",
+      "fieldInventory": {
+        "status": "incomplete",
+        "messages": []
+      },
+      "nameInventory": {
+        "status": "incomplete",
+        "messages": []
+      }
+    },
+    {
+      "id": "source-identity-duplicate-number-head-v1",
+      "fieldInventory": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "acme.v1.Gone",
+            "fields": [],
+            "source": {
+              "file": "proto/acme/gone.proto",
+              "line": 2
+            }
+          },
+          {
+            "fullName": "acme.v1.Record",
+            "fields": [
+              {
+                "number": 7,
+                "name": "new_label",
+                "type": "string"
+              },
+              {
+                "number": 7,
+                "name": "other_label",
+                "type": "string"
+              }
+            ]
+          },
+          {
+            "fullName": "beta.v1.Record",
+            "fields": [
+              {
+                "number": 7,
+                "name": "old_label",
+                "type": "string"
+              },
+              {
+                "number": 9,
+                "name": "stable",
+                "type": "bool"
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.Sibling",
+            "fields": [
+              {
+                "number": 1,
+                "name": "id",
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      },
+      "nameInventory": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "acme.v1.Gone",
+            "fields": []
+          },
+          {
+            "fullName": "acme.v1.Record",
+            "fields": [
+              {
+                "number": 7,
+                "name": "new_label",
+                "jsonName": "label",
+                "wireType": "string"
+              },
+              {
+                "number": 7,
+                "name": "other_label",
+                "jsonName": "label",
+                "wireType": "string"
+              }
+            ]
+          },
+          {
+            "fullName": "beta.v1.Record",
+            "fields": [
+              {
+                "number": 7,
+                "name": "old_label",
+                "jsonName": "label",
+                "wireType": "string"
+              },
+              {
+                "number": 9,
+                "name": "stable",
+                "jsonName": "stable",
+                "wireType": "bool"
+              }
+            ]
+          },
+          {
+            "fullName": "acme.v1.Sibling",
+            "fields": [
+              {
+                "number": 1,
+                "name": "id",
+                "jsonName": "id",
+                "wireType": "string"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "replays": [
+    {
+      "id": "seeded-message-removal-and-field-renames",
+      "beforeRevisionId": "source-identity-seeded-base-v1",
+      "afterRevisionId": "source-identity-seeded-head-v1",
+      "labels": [
+        {
+          "kind": "removed-message",
+          "fullName": "acme.v1.Gone"
+        },
+        {
+          "kind": "source-field-rename",
+          "fullName": "acme.v1.Record",
+          "fieldNumber": 7,
+          "beforeName": "old_label",
+          "afterName": "new_label"
+        },
+        {
+          "kind": "source-field-rename",
+          "fullName": "beta.v1.Record",
+          "fieldNumber": 7,
+          "beforeName": "old_label",
+          "afterName": "new_label"
+        }
+      ]
+    },
+    {
+      "id": "independent-clean-declaration-reorder",
+      "beforeRevisionId": "source-identity-clean-base-v1",
+      "afterRevisionId": "source-identity-clean-head-v1",
+      "labels": []
+    },
+    {
+      "id": "incomplete-inventories",
+      "beforeRevisionId": "source-identity-seeded-base-v1",
+      "afterRevisionId": "source-identity-incomplete-head-v1",
+      "labels": [],
+      "uncertain": "The head inventory is incomplete; no removal or rename candidates are scored."
+    },
+    {
+      "id": "duplicate-field-number",
+      "beforeRevisionId": "source-identity-seeded-base-v1",
+      "afterRevisionId": "source-identity-duplicate-number-head-v1",
+      "labels": [],
+      "uncertain": "The retained message has duplicate field numbers; the field-name comparator must mark it ambiguous and withhold renames."
+    }
+  ]
+}
