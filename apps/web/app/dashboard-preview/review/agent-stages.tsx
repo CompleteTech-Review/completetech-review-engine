@@ -50,6 +50,33 @@ export type AgentStagesData = {
   steps: readonly ModelStep[];
 };
 
+type AggregateSnapshot = {
+  findingCount: number | null | undefined;
+  unresolvedCount: number | null | undefined;
+  severityCounts: AgentStagesData['severityCounts'];
+};
+
+function aggregateChanges(before: AggregateSnapshot, current: AggregateSnapshot) {
+  const changes: string[] = [];
+  if (before.findingCount !== current.findingCount) {
+    changes.push(`Findings ${valueOrUnavailable(current.findingCount)}`);
+  }
+  if (before.unresolvedCount !== current.unresolvedCount) {
+    changes.push(`Unresolved ${valueOrUnavailable(current.unresolvedCount)}`);
+  }
+  for (const severity of severities) {
+    const prior = before.severityCounts?.[severity];
+    const next = current.severityCounts?.[severity];
+    const wasUnavailable = before.severityCounts === null || before.severityCounts === undefined;
+    const isUnavailable = current.severityCounts === null || current.severityCounts === undefined;
+    if (prior !== next || wasUnavailable !== isUnavailable) {
+      const label = severity.charAt(0).toUpperCase() + severity.slice(1);
+      changes.push(`${label} ${valueOrUnavailable(current.severityCounts?.[severity])}`);
+    }
+  }
+  return changes;
+}
+
 function valueOrUnavailable(value: string | number | null | undefined) {
   return value === null || value === undefined || value === '' ? 'Not available' : value;
 }
@@ -119,12 +146,36 @@ function stepResults(step: ModelStep) {
 /** Present supplied data only. The caller owns data access and updates. */
 export function AgentStages({ agent }: { agent: AgentStagesData }) {
   const identifier = agent.id ? ` (${agent.id})` : '';
+  const priorAggregates = useRef<AggregateSnapshot | null>(null);
+  const [aggregateMessage, setAggregateMessage] = useState('');
+  useEffect(() => {
+    const current: AggregateSnapshot = {
+      findingCount: agent.findingCount,
+      unresolvedCount: agent.unresolvedCount,
+      severityCounts: agent.severityCounts,
+    };
+    const before = priorAggregates.current;
+    priorAggregates.current = current;
+    if (!before) return;
+    const changes = aggregateChanges(before, current);
+    if (changes.length) {
+      setAggregateMessage(`${agent.name}${identifier} totals updated: ${changes.join(', ')}.`);
+    }
+  }, [
+    agent.findingCount,
+    agent.id,
+    agent.name,
+    agent.severityCounts,
+    agent.unresolvedCount,
+    identifier,
+  ]);
   return (
     <article className={styles.card}>
       <h2>{agent.name}</h2>
       <p role="status" aria-live="polite" aria-atomic="true" className={styles.status}>
         {agent.name}
         {identifier && <span className="sr-only">{identifier}</span>}: {statusLabels[agent.status]}
+        {aggregateMessage && <span className="sr-only"> {aggregateMessage}</span>}
       </p>
       <dl className={styles.metrics}>
         <div>
