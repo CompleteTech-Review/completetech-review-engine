@@ -69,28 +69,61 @@ export function assessScaleArchitectStressAssertions(input: unknown) {
     item.repositoryId === scope.repositoryId &&
     key === expectedKey;
   const outcomesByKey = new Map<string, Set<string>>();
+  const claimsByRef = new Map<
+    string,
+    {
+      claims: Set<string>;
+      sample: { item: (typeof observations)[number]; key: string };
+    }
+  >();
   observations.forEach((item, index) => {
+    const assertionKey = keys[index]!;
     if (
-      exactAssociation(item, keys[index]!) &&
+      exactAssociation(item, assertionKey) &&
       item.executionVerified &&
       item.outcomeVerified &&
       item.runStatus === 'completed'
     ) {
-      const outcomes = outcomesByKey.get(keys[index]!) ?? new Set<string>();
+      const outcomes = outcomesByKey.get(assertionKey) ?? new Set<string>();
       outcomes.add(item.thresholdOutcome);
-      outcomesByKey.set(keys[index]!, outcomes);
+      outcomesByKey.set(assertionKey, outcomes);
+    }
+
+    const claimKey = JSON.stringify([
+      item.installationId,
+      item.repositoryId,
+      item.headSha,
+      item.findingId,
+      assertionKey,
+      item.executionVerified,
+      item.outcomeVerified,
+      item.runStatus,
+      item.thresholdOutcome,
+    ]);
+    const entry = claimsByRef.get(item.evidenceRef);
+    if (entry) {
+      entry.claims.add(claimKey);
+    } else {
+      claimsByRef.set(item.evidenceRef, {
+        claims: new Set([claimKey]),
+        sample: { item, key: assertionKey },
+      });
     }
   });
 
-  const evidence = observations.map((item, index) => {
-    const isExactAssociation = exactAssociation(item, keys[index]!);
+  const sortedRefs = [...claimsByRef.keys()].sort();
+  const evidence = sortedRefs.map((evidenceRef) => {
+    const { claims, sample } = claimsByRef.get(evidenceRef)!;
+    const hasUniqueClaim = claims.size === 1;
+    const isExactAssociation = exactAssociation(sample.item, sample.key);
     const verifiedFailure =
+      hasUniqueClaim &&
       isExactAssociation &&
-      item.executionVerified &&
-      item.outcomeVerified &&
-      item.runStatus === 'completed' &&
-      item.thresholdOutcome === 'failed' &&
-      outcomesByKey.get(keys[index]!)?.size === 1;
+      sample.item.executionVerified &&
+      sample.item.outcomeVerified &&
+      sample.item.runStatus === 'completed' &&
+      sample.item.thresholdOutcome === 'failed' &&
+      outcomesByKey.get(sample.key)?.size === 1;
     return {
       ...scope,
       findingId: verifiedFailure ? finding.id : `${finding.id}\u0000unmatched`,
@@ -99,7 +132,7 @@ export function assessScaleArchitectStressAssertions(input: unknown) {
       outcome: verifiedFailure ? ('reproduced' as const) : ('inconclusive' as const),
       source: 'test' as const,
       evidenceLevel: 'test_reproduced' as const,
-      evidenceRef: item.evidenceRef,
+      evidenceRef,
     };
   });
 
