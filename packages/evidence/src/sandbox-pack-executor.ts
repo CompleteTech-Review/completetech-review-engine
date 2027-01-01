@@ -190,6 +190,20 @@ function acquireUntilAbort(
   });
 }
 
+function captureReportSnapshot(report: Uint8Array, maxReportBytes: number): Uint8Array {
+  const buffer = typedArrayBuffer.call(report) as ArrayBufferLike;
+  const byteOffset = typedArrayByteOffset.call(report) as number;
+  const byteLength = typedArrayByteLength.call(report) as number;
+  if (
+    !Number.isSafeInteger(maxReportBytes) ||
+    maxReportBytes <= 0 ||
+    byteLength === 0 ||
+    byteLength > maxReportBytes
+  )
+    return new Uint8Array(0);
+  return new Uint8Array(buffer, byteOffset, byteLength).slice();
+}
+
 /** Create a ToolPackPorts.execute adapter. The backend remains an offline injected dependency. */
 export function createOfflineToolPackExecutor({
   backend,
@@ -208,10 +222,7 @@ export function createOfflineToolPackExecutor({
       if (result.status !== 'succeeded') return result;
       const report = result.report;
       if (!(report instanceof Uint8Array)) return result;
-      const buffer = typedArrayBuffer.call(report) as ArrayBufferLike;
-      const byteOffset = typedArrayByteOffset.call(report) as number;
-      const byteLength = typedArrayByteLength.call(report) as number;
-      const reportSnapshot = new Uint8Array(buffer, byteOffset, byteLength).slice();
+      const reportSnapshot = captureReportSnapshot(report, request.maxReportBytes);
       const repositoryRoot = result.repositoryRoot;
       return {
         ...result,
