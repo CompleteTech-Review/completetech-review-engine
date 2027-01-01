@@ -1,0 +1,375 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "boundary-shift-left",
+      "label": "defect",
+      "input": {
+        "before": {
+          "complete": true,
+          "schema": "app",
+          "table": "events",
+          "partitionKey": "tenant_id",
+          "partitions": [
+            {
+              "child": { "schema": "app", "table": "events_p1" },
+              "lowerInclusive": 0,
+              "upperExclusive": 10
+            },
+            {
+              "child": { "schema": "app", "table": "events_p2" },
+              "lowerInclusive": 10,
+              "upperExclusive": 20
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "schema": "app",
+          "table": "events",
+          "partitionKey": "tenant_id",
+          "partitions": [
+            {
+              "child": { "schema": "app", "table": "events_p1" },
+              "lowerInclusive": 0,
+              "upperExclusive": 7
+            },
+            {
+              "child": { "schema": "app", "table": "events_p2" },
+              "lowerInclusive": 7,
+              "upperExclusive": 20
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/041_shift_left.sql", "line": 4 }]
+      },
+      "expected": {
+        "provenance": { "validatorVersion": "1.0.0", "maxEvidenceLevel": "static_tool" },
+        "diagnostics": [
+          {
+            "code": "partition-reassigned",
+            "schema": "app",
+            "table": "events",
+            "partitionKey": "tenant_id",
+            "interval": { "lowerInclusive": "7", "upperExclusive": "10" },
+            "previousChild": { "schema": "app", "table": "events_p1" },
+            "nextChild": { "schema": "app", "table": "events_p2" },
+            "sources": [{ "path": "migrations/041_shift_left.sql", "line": 4 }]
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "boundary-shift-right",
+      "label": "defect",
+      "input": {
+        "before": {
+          "complete": true,
+          "schema": "app",
+          "table": "events",
+          "partitionKey": "tenant_id",
+          "partitions": [
+            {
+              "child": { "schema": "app", "table": "events_p1" },
+              "lowerInclusive": 0,
+              "upperExclusive": 10
+            },
+            {
+              "child": { "schema": "app", "table": "events_p2" },
+              "lowerInclusive": 10,
+              "upperExclusive": 20
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "schema": "app",
+          "table": "events",
+          "partitionKey": "tenant_id",
+          "partitions": [
+            {
+              "child": { "schema": "app", "table": "events_p1" },
+              "lowerInclusive": 0,
+              "upperExclusive": 14
+            },
+            {
+              "child": { "schema": "app", "table": "events_p2" },
+              "lowerInclusive": 14,
+              "upperExclusive": 20
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/042_shift_right.sql", "line": 8 }]
+      },
+      "expected": {
+        "provenance": { "validatorVersion": "1.0.0", "maxEvidenceLevel": "static_tool" },
+        "diagnostics": [
+          {
+            "code": "partition-reassigned",
+            "schema": "app",
+            "table": "events",
+            "partitionKey": "tenant_id",
+            "interval": { "lowerInclusive": "10", "upperExclusive": "14" },
+            "previousChild": { "schema": "app", "table": "events_p2" },
+            "nextChild": { "schema": "app", "table": "events_p1" },
+            "sources": [{ "path": "migrations/042_shift_right.sql", "line": 8 }]
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "two-shifted-boundaries-same-table",
+      "label": "defect",
+      "input": {
+        "before": {
+          "complete": true,
+          "schema": "app",
+          "table": "events",
+          "partitionKey": "tenant_id",
+          "partitions": [
+            {
+              "child": { "schema": "app", "table": "events_p1" },
+              "lowerInclusive": 0,
+              "upperExclusive": 100
+            },
+            {
+              "child": { "schema": "app", "table": "events_p2" },
+              "lowerInclusive": 100,
+              "upperExclusive": 200
+            },
+            {
+              "child": { "schema": "app", "table": "events_p3" },
+              "lowerInclusive": 200,
+              "upperExclusive": 300
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "schema": "app",
+          "table": "events",
+          "partitionKey": "tenant_id",
+          "partitions": [
+            {
+              "child": { "schema": "app", "table": "events_p1" },
+              "lowerInclusive": 0,
+              "upperExclusive": 85
+            },
+            {
+              "child": { "schema": "app", "table": "events_p2" },
+              "lowerInclusive": 85,
+              "upperExclusive": 225
+            },
+            {
+              "child": { "schema": "app", "table": "events_p3" },
+              "lowerInclusive": 225,
+              "upperExclusive": 300
+            }
+          ]
+        },
+        "sources": [
+          { "path": "migrations/043_rebalance.sql", "line": 22 },
+          { "path": "migrations/043_rebalance.sql", "line": 10 }
+        ]
+      },
+      "expected": {
+        "provenance": { "validatorVersion": "1.0.0", "maxEvidenceLevel": "static_tool" },
+        "diagnostics": [
+          {
+            "code": "partition-reassigned",
+            "schema": "app",
+            "table": "events",
+            "partitionKey": "tenant_id",
+            "interval": { "lowerInclusive": "85", "upperExclusive": "100" },
+            "previousChild": { "schema": "app", "table": "events_p1" },
+            "nextChild": { "schema": "app", "table": "events_p2" },
+            "sources": [
+              { "path": "migrations/043_rebalance.sql", "line": 10 },
+              { "path": "migrations/043_rebalance.sql", "line": 22 }
+            ]
+          },
+          {
+            "code": "partition-reassigned",
+            "schema": "app",
+            "table": "events",
+            "partitionKey": "tenant_id",
+            "interval": { "lowerInclusive": "200", "upperExclusive": "225" },
+            "previousChild": { "schema": "app", "table": "events_p3" },
+            "nextChild": { "schema": "app", "table": "events_p2" },
+            "sources": [
+              { "path": "migrations/043_rebalance.sql", "line": 10 },
+              { "path": "migrations/043_rebalance.sql", "line": 22 }
+            ]
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "same-named-children-other-schema-control",
+      "label": "clean",
+      "input": {
+        "before": {
+          "complete": true,
+          "schema": "archive",
+          "table": "events",
+          "partitionKey": "tenant_id",
+          "partitions": [
+            {
+              "child": { "schema": "archive", "table": "events_p1" },
+              "lowerInclusive": 0,
+              "upperExclusive": 100
+            },
+            {
+              "child": { "schema": "archive", "table": "events_p2" },
+              "lowerInclusive": 100,
+              "upperExclusive": 200
+            },
+            {
+              "child": { "schema": "archive", "table": "events_p3" },
+              "lowerInclusive": 200,
+              "upperExclusive": 300
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "schema": "archive",
+          "table": "events",
+          "partitionKey": "tenant_id",
+          "partitions": [
+            {
+              "child": { "schema": "archive", "table": "events_p3" },
+              "lowerInclusive": 200,
+              "upperExclusive": 300
+            },
+            {
+              "child": { "schema": "archive", "table": "events_p1" },
+              "lowerInclusive": 0,
+              "upperExclusive": 100
+            },
+            {
+              "child": { "schema": "archive", "table": "events_p2" },
+              "lowerInclusive": 100,
+              "upperExclusive": 200
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/044_archive_noop.sql", "line": 3 }]
+      },
+      "expected": {
+        "provenance": { "validatorVersion": "1.0.0", "maxEvidenceLevel": "static_tool" },
+        "diagnostics": [],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "ordinary-partition-gap",
+      "label": "defect",
+      "input": {
+        "before": {
+          "complete": true,
+          "schema": "app",
+          "table": "orders",
+          "partitionKey": "bucket_id",
+          "partitions": [
+            {
+              "child": { "schema": "app", "table": "orders_p1" },
+              "lowerInclusive": 0,
+              "upperExclusive": 10
+            },
+            {
+              "child": { "schema": "app", "table": "orders_p2" },
+              "lowerInclusive": 10,
+              "upperExclusive": 20
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "schema": "app",
+          "table": "orders",
+          "partitionKey": "bucket_id",
+          "partitions": [
+            {
+              "child": { "schema": "app", "table": "orders_p1" },
+              "lowerInclusive": 0,
+              "upperExclusive": 8
+            },
+            {
+              "child": { "schema": "app", "table": "orders_p2" },
+              "lowerInclusive": 10,
+              "upperExclusive": 20
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/045_shrink_p1.sql", "line": 6 }]
+      },
+      "expected": {
+        "provenance": { "validatorVersion": "1.0.0", "maxEvidenceLevel": "static_tool" },
+        "diagnostics": [
+          {
+            "code": "partition-gap",
+            "schema": "app",
+            "table": "orders",
+            "partitionKey": "bucket_id",
+            "interval": { "lowerInclusive": "8", "upperExclusive": "10" },
+            "previousChild": { "schema": "app", "table": "orders_p1" },
+            "sources": [{ "path": "migrations/045_shrink_p1.sql", "line": 6 }]
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "clean-reordered-partitions",
+      "label": "clean",
+      "input": {
+        "before": {
+          "complete": true,
+          "schema": "app",
+          "table": "events",
+          "partitionKey": "tenant_id",
+          "partitions": [
+            {
+              "child": { "schema": "app", "table": "events_p2" },
+              "lowerInclusive": 10,
+              "upperExclusive": 20
+            },
+            {
+              "child": { "schema": "app", "table": "events_p1" },
+              "lowerInclusive": 0,
+              "upperExclusive": 10
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "schema": "app",
+          "table": "events",
+          "partitionKey": "tenant_id",
+          "partitions": [
+            {
+              "child": { "schema": "app", "table": "events_p1" },
+              "lowerInclusive": 0,
+              "upperExclusive": 10
+            },
+            {
+              "child": { "schema": "app", "table": "events_p2" },
+              "lowerInclusive": 10,
+              "upperExclusive": 20
+            }
+          ]
+        },
+        "sources": [{ "path": "migrations/046_reorder.sql", "line": 2 }]
+      },
+      "expected": {
+        "provenance": { "validatorVersion": "1.0.0", "maxEvidenceLevel": "static_tool" },
+        "diagnostics": [],
+        "inconclusive": []
+      }
+    }
+  ]
+}
