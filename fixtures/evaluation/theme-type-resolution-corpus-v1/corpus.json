@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "single-theme-mismatch-and-unresolved-chain",
+      "referenceTheme": "base",
+      "themes": [
+        {
+          "name": "base",
+          "file": "themes/base.json",
+          "complete": true,
+          "tokens": [
+            { "key": "control", "alias": "controlRamp" },
+            { "key": "controlRamp", "alias": "controlColor" },
+            { "key": "controlColor", "type": "color" },
+            { "key": "missing", "alias": "missingRamp" },
+            { "key": "missingRamp", "alias": "missingColor" },
+            { "key": "missingColor", "type": "color" }
+          ]
+        },
+        {
+          "name": "dark",
+          "file": "themes/dark.json",
+          "complete": true,
+          "tokens": [
+            { "key": "control", "alias": "controlRampDark" },
+            { "key": "controlRampDark", "alias": "controlLength" },
+            { "key": "controlLength", "type": "dimension" },
+            { "key": "missing", "alias": "missingRamp" },
+            { "key": "missingRamp", "alias": "unpublishedColor" }
+          ]
+        },
+        {
+          "name": "high-contrast",
+          "file": "themes/high-contrast.json",
+          "complete": true,
+          "tokens": [
+            { "key": "control", "alias": "accessibleControl" },
+            { "key": "accessibleControl", "type": "color" },
+            { "key": "missing", "alias": "missingRamp" },
+            { "key": "missingRamp", "alias": "missingColor" },
+            { "key": "missingColor", "type": "color" }
+          ]
+        }
+      ],
+      "usages": [
+        { "file": "src/button.css", "line": 12, "key": "control" },
+        { "file": "src/button.css", "line": 18, "key": "control" },
+        { "file": "src/button.css", "line": 22, "key": "missing" }
+      ],
+      "expected": [
+        {
+          "code": "type-mismatch",
+          "referenceTheme": "base",
+          "referenceThemeFile": "themes/base.json",
+          "theme": "dark",
+          "themeFile": "themes/dark.json",
+          "file": "src/button.css",
+          "line": 12,
+          "key": "control",
+          "referenceTerminalKey": "controlColor",
+          "terminalKey": "controlLength",
+          "referenceType": "color",
+          "actualType": "dimension"
+        },
+        {
+          "code": "type-mismatch",
+          "referenceTheme": "base",
+          "referenceThemeFile": "themes/base.json",
+          "theme": "dark",
+          "themeFile": "themes/dark.json",
+          "file": "src/button.css",
+          "line": 18,
+          "key": "control",
+          "referenceTerminalKey": "controlColor",
+          "terminalKey": "controlLength",
+          "referenceType": "color",
+          "actualType": "dimension"
+        }
+      ],
+      "unavailable": [
+        {
+          "theme": "dark",
+          "file": "src/button.css",
+          "line": 22,
+          "key": "missing",
+          "reason": "missing-reference"
+        }
+      ]
+    },
+    {
+      "id": "corrected-revision",
+      "referenceTheme": "base",
+      "themes": [
+        {
+          "name": "base",
+          "file": "themes/base.json",
+          "complete": true,
+          "tokens": [
+            { "key": "control", "alias": "controlRamp" },
+            { "key": "controlRamp", "alias": "controlColor" },
+            { "key": "controlColor", "type": "color" }
+          ]
+        },
+        {
+          "name": "dark",
+          "file": "themes/dark.json",
+          "complete": true,
+          "tokens": [
+            { "key": "control", "alias": "controlRampDark" },
+            { "key": "controlRampDark", "alias": "controlColorDark" },
+            { "key": "controlColorDark", "type": "color" }
+          ]
+        },
+        {
+          "name": "high-contrast",
+          "file": "themes/high-contrast.json",
+          "complete": true,
+          "tokens": [
+            { "key": "control", "alias": "accessibleControl" },
+            { "key": "accessibleControl", "type": "color" }
+          ]
+        }
+      ],
+      "usages": [{ "file": "src/button.css", "line": 12, "key": "control" }],
+      "expected": [],
+      "unavailable": []
+    }
+  ]
+}
