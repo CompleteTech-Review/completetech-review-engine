@@ -1,0 +1,50 @@
+{
+  "id": "conflicting-duplicate-last-page",
+  "version": 1,
+  "mode": "error",
+  "description": "Same seemingly green prefix followed by a contradictory duplicate of run 1001 attempt 1 on the last page; every partition must fail with conflicting_duplicate.",
+  "scope": {
+    "repositoryId": 42,
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "workflowIds": [".github/workflows/ci.yml", ".github/workflows/deploy.yml"],
+  "records": [
+    {
+      "repositoryId": 42,
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "workflowId": ".github/workflows/ci.yml",
+      "runId": 1001,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "repositoryId": 42,
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "workflowId": ".github/workflows/deploy.yml",
+      "runId": 2001,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "repositoryId": 42,
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "workflowId": ".github/workflows/ci.yml",
+      "runId": 1002,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "neutral"
+    },
+    {
+      "repositoryId": 42,
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "workflowId": ".github/workflows/ci.yml",
+      "runId": 1001,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "failure"
+    }
+  ],
+  "expectedError": "conflicting_duplicate"
+}

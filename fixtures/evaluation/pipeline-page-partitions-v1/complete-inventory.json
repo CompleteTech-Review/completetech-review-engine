@@ -1,0 +1,150 @@
+{
+  "id": "complete-inventory",
+  "version": 1,
+  "mode": "complete",
+  "description": "Complete history with multiple workflows and runs, a seemingly green prefix, identical duplicate records across pages, separated retry attempts, and an older completed run alongside a newer pending run.",
+  "scope": {
+    "repositoryId": 42,
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "workflowIds": [".github/workflows/ci.yml", ".github/workflows/deploy.yml"],
+  "records": [
+    {
+      "repositoryId": 42,
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "workflowId": ".github/workflows/ci.yml",
+      "runId": 1001,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "repositoryId": 42,
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "workflowId": ".github/workflows/deploy.yml",
+      "runId": 2001,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "repositoryId": 42,
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "workflowId": ".github/workflows/ci.yml",
+      "runId": 1001,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "repositoryId": 42,
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "workflowId": ".github/workflows/ci.yml",
+      "runId": 1001,
+      "attempt": 2,
+      "status": "completed",
+      "conclusion": "failure"
+    },
+    {
+      "repositoryId": 42,
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "workflowId": ".github/workflows/deploy.yml",
+      "runId": 2002,
+      "attempt": 1,
+      "status": "in_progress",
+      "conclusion": null
+    },
+    {
+      "repositoryId": 42,
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "workflowId": ".github/workflows/ci.yml",
+      "runId": 1002,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "neutral"
+    },
+    {
+      "repositoryId": 42,
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "workflowId": ".github/workflows/deploy.yml",
+      "runId": 2001,
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "expected": {
+    "status": "pending",
+    "truncated": false,
+    "deduplicatedCount": 2,
+    "ignoredOtherHeadCount": 0,
+    "ignoredUnrelatedWorkflowCount": 0,
+    "workflows": [
+      {
+        "workflowId": ".github/workflows/ci.yml",
+        "status": "completed",
+        "runs": [
+          {
+            "runId": 1001,
+            "state": "completed",
+            "conclusion": "failure",
+            "attempts": [
+              {
+                "attempt": 1,
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "attempt": 2,
+                "status": "completed",
+                "conclusion": "failure"
+              }
+            ]
+          },
+          {
+            "runId": 1002,
+            "state": "completed",
+            "conclusion": "neutral",
+            "attempts": [
+              {
+                "attempt": 1,
+                "status": "completed",
+                "conclusion": "neutral"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "workflowId": ".github/workflows/deploy.yml",
+        "status": "pending",
+        "runs": [
+          {
+            "runId": 2001,
+            "state": "completed",
+            "conclusion": "success",
+            "attempts": [
+              {
+                "attempt": 1,
+                "status": "completed",
+                "conclusion": "success"
+              }
+            ]
+          },
+          {
+            "runId": 2002,
+            "state": "pending",
+            "conclusion": null,
+            "attempts": [
+              {
+                "attempt": 1,
+                "status": "in_progress",
+                "conclusion": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
