@@ -1,9 +1,36 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { deserialize, serialize } from 'node:v8';
-import { describe, expect, it, vi } from 'vitest';
-import { WorkflowDocumentSchema, type WorkflowCompletionLedger } from '@ctr/core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  replayWorkflowGraph,
+  WorkflowDocumentSchema,
+  type WorkflowCompletionLedger,
+} from '@ctr/core';
+import {
+  composeConsolidatedReview,
+  MockReviewPublisher,
+  runMockReview,
+  type DryRunPayload,
+  type MockPublishedReview,
+} from '@ctr/review';
 import { dispatchWorkflowNodeWithObservation } from '../src/workflow-stage-observations.js';
 import type { WorkflowNodeDispatchInput } from '../src/workflow-node-dispatch.js';
+import { createWorkflowDryPublisherHandler } from '../src/workflow-dry-publisher.js';
+
+const tempDirs: string[] = [];
+const tempDir = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ctr-stage-publisher-'));
+  tempDirs.push(dir);
+  return dir;
+};
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 const baseDocument = WorkflowDocumentSchema.parse(
   JSON.parse(
@@ -42,7 +69,199 @@ const tickClock = (...times: number[]) => {
   };
 };
 
+const publisherDocument = WorkflowDocumentSchema.parse({
+  schemaVersion: 1,
+  key: 'observed-publisher-fixture',
+  version: 1,
+  nodes: [
+    { id: 'start', type: 'trigger', dependsOn: [], config: { event: 'pull_request' } },
+    {
+      id: 'artifact',
+      type: 'context_transform',
+      dependsOn: ['start'],
+      config: { transform: 'truncate', maxCharacters: 1000 },
+    },
+    {
+      id: 'publish',
+      type: 'publisher',
+      dependsOn: ['artifact'],
+      config: { channel: 'github', mode: 'dry_run', timeoutMs: 5_000 },
+    },
+    { id: 'finish', type: 'finish', dependsOn: ['publish'], config: {} },
+  ],
+});
+const publisherDigest = 'd'.repeat(64);
+const publisherLedger = (
+  records: WorkflowCompletionLedger['records'] = [],
+): WorkflowCompletionLedger => ({
+  key: publisherDocument.key,
+  version: publisherDocument.version,
+  contentDigest: publisherDigest,
+  records,
+});
+const makeCommentPayload = async (): Promise<DryRunPayload> =>
+  composeConsolidatedReview(
+    await runMockReview({
+      tenantId: 'fixture-tenant',
+      repository: 'fictional/widgets',
+      pullRequestNumber: 42,
+      headSha: 'a'.repeat(40),
+      files: [],
+    }),
+  );
+const publisherInput = (
+  runId: string,
+  payload: unknown,
+  publisher: { publish: (value: DryRunPayload) => MockPublishedReview },
+): WorkflowNodeDispatchInput => ({
+  document: publisherDocument,
+  contentDigest: publisherDigest,
+  ledger: publisherLedger([
+    { nodeId: 'start', status: 'succeeded' },
+    { nodeId: 'artifact', status: 'succeeded' },
+  ]),
+  nodeId: 'publish',
+  event,
+  outputs: { artifact: payload },
+  copyOutput,
+  handlers: {
+    publisher: createWorkflowDryPublisherHandler({
+      sourceNodeId: 'artifact',
+      repository: 'fictional/widgets',
+      pullRequestNumber: 42,
+      reviewedSha: 'a'.repeat(40),
+      publisher,
+    }),
+  },
+});
+
 describe('offline workflow stage observations', () => {
+  it('observes publisher writes, refusals, receipt mismatches, and terminal replay on one pinned graph', async () => {
+    const payload = await makeCommentPayload();
+    const dir = tempDir();
+    const writer = new MockReviewPublisher(dir);
+    const commentRun = await dispatchWorkflowNodeWithObservation(
+      publisherInput('comment-run', payload, writer),
+      { tenantId: 'tenant-test', runId: 'comment-run' },
+      tickClock(100, 107),
+    );
+    expect(commentRun.result).toMatchObject({
+      kind: 'executed',
+      outcome: 'succeeded',
+      record: { nodeId: 'publish', status: 'succeeded' },
+      output: { reviewEvent: 'COMMENT', reviewEventPolicy: 'comment_only', dryRun: true },
+    });
+    expect(commentRun.observation).toMatchObject({
+      run: { runId: 'comment-run' },
+      workflow: { key: publisherDocument.key, version: 1, contentDigest: publisherDigest },
+      node: { id: 'publish', type: 'publisher' },
+      startedAt: 100,
+      finishedAt: 107,
+      status: 'succeeded',
+    });
+    expect(JSON.stringify(commentRun)).not.toContain(payload.review.body);
+    expect(JSON.stringify(commentRun)).not.toContain(dir);
+    expect(readdirSync(dir)).toHaveLength(1);
+
+    const rejectedPayload = {
+      ...payload,
+      review: { ...payload.review, event: 'APPROVE' },
+      summary: { ...payload.summary, reviewEvent: 'APPROVE' },
+    } as DryRunPayload;
+    const rejectedWriter = vi.fn(writer.publish.bind(writer));
+    const rejected = await dispatchWorkflowNodeWithObservation(
+      publisherInput('rejected-run', rejectedPayload, { publish: rejectedWriter }),
+      { tenantId: 'tenant-test', runId: 'rejected-run' },
+      tickClock(200, 204),
+    );
+    expect(rejected.result).toMatchObject({
+      kind: 'executed',
+      outcome: 'handler_failed',
+      record: { nodeId: 'publish', status: 'failed' },
+    });
+    expect(rejected.observation).toMatchObject({
+      startedAt: 200,
+      finishedAt: 204,
+      status: 'failed',
+    });
+    expect(rejectedWriter).not.toHaveBeenCalled();
+
+    const thrownPath = join(dir, 'private-local-path');
+    const refusing = await dispatchWorkflowNodeWithObservation(
+      publisherInput('refusing-run', payload, {
+        publish: () => {
+          throw new Error(`refused at ${thrownPath}`);
+        },
+      }),
+      { tenantId: 'tenant-test', runId: 'refusing-run' },
+      tickClock(300, 309),
+    );
+    expect(refusing.result).toMatchObject({
+      kind: 'executed',
+      outcome: 'handler_failed',
+      record: { nodeId: 'publish', status: 'failed' },
+    });
+    expect(refusing.observation).toMatchObject({
+      startedAt: 300,
+      finishedAt: 309,
+      status: 'failed',
+    });
+    expect(JSON.stringify(refusing)).not.toContain(thrownPath);
+
+    const mismatchedReceipt: MockPublishedReview = {
+      reviewKey: 'different-review-key',
+      repository: payload.repository,
+      pullRequestNumber: payload.pullRequestNumber,
+      review: payload.review,
+    };
+    const mismatch = await dispatchWorkflowNodeWithObservation(
+      publisherInput('mismatch-run', payload, { publish: () => mismatchedReceipt }),
+      { tenantId: 'tenant-test', runId: 'mismatch-run' },
+      tickClock(400, 406),
+    );
+    expect(mismatch.result).toMatchObject({
+      kind: 'executed',
+      outcome: 'handler_failed',
+      record: { nodeId: 'publish', status: 'failed' },
+    });
+    expect(mismatch.observation).toMatchObject({
+      startedAt: 400,
+      finishedAt: 406,
+      status: 'failed',
+    });
+    expect(JSON.stringify(mismatch)).not.toContain(payload.review.body);
+
+    const restoredLedger = publisherLedger([
+      { nodeId: 'start', status: 'succeeded' },
+      { nodeId: 'artifact', status: 'succeeded' },
+      commentRun.result.kind === 'executed'
+        ? commentRun.result.record
+        : { nodeId: 'publish', status: 'failed' },
+    ]);
+    const replayWriter = vi.fn(writer.publish.bind(writer));
+    const replay = await dispatchWorkflowNodeWithObservation(
+      {
+        ...publisherInput('comment-run', payload, { publish: replayWriter }),
+        ledger: restoredLedger,
+      },
+      { tenantId: 'tenant-test', runId: 'comment-run' },
+      tickClock(500),
+    );
+    expect(replay).toEqual({ result: { kind: 'already_completed', nodeId: 'publish' } });
+    expect(replayWriter).not.toHaveBeenCalled();
+    expect(readdirSync(dir)).toHaveLength(1);
+
+    const failedLedger = publisherLedger([
+      { nodeId: 'start', status: 'succeeded' },
+      { nodeId: 'artifact', status: 'succeeded' },
+      { nodeId: 'publish', status: 'failed' },
+    ]);
+    expect(replayWorkflowGraph(publisherDocument, publisherDigest, failedLedger)).toMatchObject({
+      completed: ['artifact', 'publish', 'start'],
+      prevented: ['finish'],
+    });
+  });
+
   it('observes trigger and routing execution with deterministic bounded fields', async () => {
     const trigger = await dispatchWorkflowNodeWithObservation(
       input('start'),
