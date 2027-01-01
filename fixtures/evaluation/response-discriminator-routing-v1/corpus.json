@@ -1,0 +1,240 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "multi-status-media-routing-changes",
+      "schemas": ["Card", "Bank", "Wallet", "Invoice"],
+      "before": [
+        {
+          "path": "/payments",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "propertyName": "kind",
+          "alternatives": ["Card", "Bank", "Wallet"],
+          "mapping": { "card": "Card", "bank": "Bank", "wallet": "Wallet", "legacy": "Card" }
+        },
+        {
+          "path": "/payments",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/problem+json",
+          "propertyName": "kind",
+          "alternatives": ["Card", "Bank", "Wallet"],
+          "mapping": { "card": "Card", "bank": "Bank", "wallet": "Wallet" }
+        },
+        {
+          "path": "/payments",
+          "method": "get",
+          "status": "201",
+          "mediaType": "application/json",
+          "propertyName": "kind",
+          "alternatives": ["Invoice", "Card"],
+          "mapping": { "invoice": "Invoice", "card": "Card" }
+        }
+      ],
+      "after": [
+        {
+          "path": "/payments",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "propertyName": "kind",
+          "alternatives": ["Wallet", "Bank", "Card"],
+          "mapping": { "card": "Card", "bank": "Bank", "wallet": "Wallet", "new-card": "Card" }
+        },
+        {
+          "path": "/payments",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/problem+json",
+          "propertyName": "kind",
+          "alternatives": ["Card", "Bank", "Wallet"],
+          "mapping": { "card": "Wallet", "bank": "Bank", "wallet": "Wallet" }
+        },
+        {
+          "path": "/payments",
+          "method": "get",
+          "status": "201",
+          "mediaType": "application/json",
+          "propertyName": "type",
+          "alternatives": ["Invoice", "Card"],
+          "mapping": { "invoice": "Invoice", "card": "Card" }
+        }
+      ],
+      "expected": [
+        {
+          "code": "removed-discriminator-value",
+          "path": "/payments",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "discriminatorValue": "legacy",
+          "previousRef": "#/components/schemas/Card",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "changed-discriminator-property",
+          "path": "/payments",
+          "method": "get",
+          "status": "201",
+          "mediaType": "application/json",
+          "previousPropertyName": "kind",
+          "currentPropertyName": "type",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "remapped-discriminator-value",
+          "path": "/payments",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/problem+json",
+          "discriminatorValue": "card",
+          "previousRef": "#/components/schemas/Card",
+          "currentRef": "#/components/schemas/Wallet",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "reorder-and-add-value-clean",
+      "schemas": ["Card", "Bank", "Wallet"],
+      "before": [
+        {
+          "path": "/instruments",
+          "method": "post",
+          "status": "200",
+          "mediaType": "application/json",
+          "propertyName": "kind",
+          "alternatives": ["Card", "Bank"],
+          "mapping": { "card": "Card", "bank": "Bank" }
+        }
+      ],
+      "after": [
+        {
+          "path": "/instruments",
+          "method": "post",
+          "status": "200",
+          "mediaType": "application/json",
+          "propertyName": "kind",
+          "alternatives": ["Bank", "Card", "Wallet"],
+          "mapping": { "bank": "Bank", "card": "Card", "wallet": "Wallet" }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "same-discriminator-other-operation-scope",
+      "schemas": ["Card", "Bank", "Wallet"],
+      "before": [
+        {
+          "path": "/payments",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "propertyName": "kind",
+          "alternatives": ["Card", "Bank", "Wallet"],
+          "mapping": { "card": "Card", "bank": "Bank" }
+        },
+        {
+          "path": "/refunds",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "propertyName": "kind",
+          "alternatives": ["Card", "Bank", "Wallet"],
+          "mapping": { "card": "Card", "bank": "Bank" }
+        }
+      ],
+      "after": [
+        {
+          "path": "/payments",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "propertyName": "kind",
+          "alternatives": ["Card", "Bank", "Wallet"],
+          "mapping": { "card": "Wallet", "bank": "Bank" }
+        },
+        {
+          "path": "/refunds",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "propertyName": "kind",
+          "alternatives": ["Card", "Bank", "Wallet"],
+          "mapping": { "card": "Card", "bank": "Bank" }
+        }
+      ],
+      "expected": [
+        {
+          "code": "remapped-discriminator-value",
+          "path": "/payments",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "discriminatorValue": "card",
+          "previousRef": "#/components/schemas/Card",
+          "currentRef": "#/components/schemas/Wallet",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "implicit-mapping-inconclusive",
+      "schemas": ["Card", "Bank"],
+      "before": [
+        {
+          "path": "/payments",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "propertyName": "kind",
+          "alternatives": ["Card", "Bank"],
+          "mapping": { "card": "Card" }
+        }
+      ],
+      "after": [
+        {
+          "path": "/payments",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "propertyName": "kind",
+          "alternatives": ["Card", "Bank"],
+          "mapping": {}
+        }
+      ],
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    },
+    {
+      "id": "unresolved-target-inconclusive",
+      "schemas": ["Card"],
+      "before": [
+        {
+          "path": "/payments",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "propertyName": "kind",
+          "alternatives": ["Card"],
+          "mapping": { "card": "Card" }
+        }
+      ],
+      "after": [
+        {
+          "path": "/payments",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "propertyName": "kind",
+          "alternatives": ["Card", "Missing"],
+          "mapping": { "card": "Card", "missing": "Missing" }
+        }
+      ],
+      "expected": [],
+      "expectedStatus": "inconclusive"
+    }
+  ]
+}
