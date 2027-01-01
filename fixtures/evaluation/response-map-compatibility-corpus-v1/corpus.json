@@ -1,0 +1,485 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "mixed-response-changes",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Metrics",
+          "version": "1.0"
+        },
+        "paths": {
+          "/metrics": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Full results",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "Application/Vnd.Detail+Json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "application/vnd.summary+json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                },
+                "206": {
+                  "description": "Partial results",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "application/vnd.detail+json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Metrics",
+          "version": "1.0"
+        },
+        "paths": {
+          "/metrics": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Full results",
+                  "content": {
+                    "application/vnd.summary+json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "application/vnd.detail+json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "APPLICATION/JSON": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                },
+                "206": {
+                  "description": "Partial results",
+                  "content": {
+                    "application/vnd.detail+json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "incompatible-response-map-value-type",
+          "path": "/metrics",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/json",
+          "location": "additionalProperties",
+          "beforeType": "integer",
+          "afterType": "number",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "incompatible-response-map-value-type",
+          "path": "/metrics",
+          "method": "get",
+          "status": "200",
+          "mediaType": "application/vnd.detail+json",
+          "location": "additionalProperties",
+          "beforeType": "string",
+          "afterType": "boolean",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "incompatible-response-map-value-type",
+          "path": "/metrics",
+          "method": "get",
+          "status": "206",
+          "mediaType": "application/json",
+          "location": "additionalProperties",
+          "beforeType": "boolean",
+          "afterType": "string",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "widen-only-partial-detail",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Metrics",
+          "version": "1.0"
+        },
+        "paths": {
+          "/metrics": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Full results",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "application/vnd.detail+json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                },
+                "206": {
+                  "description": "Partial results",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "application/vnd.detail+json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Metrics",
+          "version": "1.0"
+        },
+        "paths": {
+          "/metrics": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Full results",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "application/vnd.detail+json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                },
+                "206": {
+                  "description": "Partial results",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "application/vnd.detail+json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "incompatible-response-map-value-type",
+          "path": "/metrics",
+          "method": "get",
+          "status": "206",
+          "mediaType": "application/vnd.detail+json",
+          "location": "additionalProperties",
+          "beforeType": "integer",
+          "afterType": "number",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "narrow-only-partial-detail",
+      "head": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Metrics",
+          "version": "1.0"
+        },
+        "paths": {
+          "/metrics": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Full results",
+                  "content": {
+                    "application/vnd.detail+json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                },
+                "206": {
+                  "description": "Partial results",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "application/vnd.detail+json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Metrics",
+          "version": "1.0"
+        },
+        "paths": {
+          "/metrics": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Full results",
+                  "content": {
+                    "application/vnd.detail+json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                },
+                "206": {
+                  "description": "Partial results",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "application/vnd.detail+json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unchanged-reordered-media",
+      "head": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Metrics",
+          "version": "1.0"
+        },
+        "paths": {
+          "/metrics": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Full results",
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "application/vnd.detail+json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": {
+          "title": "Metrics",
+          "version": "1.0"
+        },
+        "paths": {
+          "/metrics": {
+            "get": {
+              "responses": {
+                "200": {
+                  "description": "Full results",
+                  "content": {
+                    "APPLICATION/VND.DETAIL+JSON": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    }
+  ]
+}
