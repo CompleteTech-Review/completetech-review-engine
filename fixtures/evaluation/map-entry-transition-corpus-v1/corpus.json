@@ -1,0 +1,589 @@
+{
+  "version": 1,
+  "revisions": {
+    "harvest-v1": {
+      "messages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "orchard.south.Stock",
+            "fields": [
+              {
+                "number": 7,
+                "name": "counts",
+                "type": "orchard.south.Stock.Tally",
+                "syntax": "proto3",
+                "cardinality": "repeated",
+                "source": { "file": "south.proto", "line": 12 }
+              }
+            ]
+          },
+          {
+            "fullName": "orchard.south.Stock.Tally",
+            "fields": [
+              {
+                "number": 1,
+                "name": "key",
+                "type": "string",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              },
+              {
+                "number": 2,
+                "name": "value",
+                "type": "int32",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              }
+            ]
+          },
+          {
+            "fullName": "orchard.north.Stock",
+            "fields": [
+              {
+                "number": 7,
+                "name": "counts",
+                "type": "orchard.north.Stock.CountsEntry",
+                "syntax": "proto3",
+                "cardinality": "repeated",
+                "mapEntry": true,
+                "source": { "file": "north.proto", "line": 6 }
+              }
+            ]
+          },
+          {
+            "fullName": "orchard.north.Stock.CountsEntry",
+            "fields": [
+              {
+                "number": 1,
+                "name": "key",
+                "type": "string",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              },
+              {
+                "number": 2,
+                "name": "value",
+                "type": "int32",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              }
+            ]
+          },
+          {
+            "fullName": "orchard.west.Stock",
+            "fields": [
+              {
+                "number": 7,
+                "name": "counts",
+                "type": "orchard.west.Stock.CountsEntry",
+                "syntax": "proto3",
+                "cardinality": "repeated"
+              },
+              {
+                "number": 9,
+                "name": "region",
+                "type": "string",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              }
+            ]
+          },
+          {
+            "fullName": "orchard.west.Stock.CountsEntry",
+            "fields": [
+              {
+                "number": 1,
+                "name": "key",
+                "type": "string",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              },
+              {
+                "number": 2,
+                "name": "value",
+                "type": "int32",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              }
+            ]
+          }
+        ]
+      },
+      "maps": {
+        "status": "complete",
+        "maps": [
+          {
+            "fullName": "orchard.north.Stock",
+            "fieldNumber": 7,
+            "entryName": "orchard.north.Stock.CountsEntry",
+            "keyType": "string",
+            "valueType": { "kind": "scalar", "identity": "int32" },
+            "source": { "file": "north.proto", "line": 6 }
+          }
+        ]
+      }
+    },
+    "harvest-v2": {
+      "messages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "orchard.north.Stock",
+            "fields": [
+              {
+                "number": 7,
+                "name": "counts",
+                "type": "orchard.north.Stock.CountPair",
+                "syntax": "proto3",
+                "cardinality": "repeated",
+                "source": { "file": "north.proto", "line": 11 }
+              }
+            ]
+          },
+          {
+            "fullName": "orchard.north.Stock.CountPair",
+            "fields": [
+              {
+                "number": 1,
+                "name": "key",
+                "type": "string",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              },
+              {
+                "number": 2,
+                "name": "value",
+                "type": "int32",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              }
+            ]
+          },
+          {
+            "fullName": "orchard.south.Stock",
+            "fields": [
+              {
+                "number": 7,
+                "name": "counts",
+                "type": "orchard.south.Stock.CountsEntry",
+                "syntax": "proto3",
+                "cardinality": "repeated",
+                "mapEntry": true,
+                "source": { "file": "south.proto", "line": 8 }
+              }
+            ]
+          },
+          {
+            "fullName": "orchard.south.Stock.CountsEntry",
+            "fields": [
+              {
+                "number": 1,
+                "name": "key",
+                "type": "string",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              },
+              {
+                "number": 2,
+                "name": "value",
+                "type": "int32",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              }
+            ]
+          },
+          {
+            "fullName": "orchard.west.Stock",
+            "fields": [
+              {
+                "number": 7,
+                "name": "counts",
+                "type": "orchard.west.Stock.CountsEntry",
+                "syntax": "proto3",
+                "cardinality": "repeated"
+              },
+              {
+                "number": 9,
+                "name": "region",
+                "type": "string",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              }
+            ]
+          },
+          {
+            "fullName": "orchard.west.Stock.CountsEntry",
+            "fields": [
+              {
+                "number": 1,
+                "name": "key",
+                "type": "string",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              },
+              {
+                "number": 2,
+                "name": "value",
+                "type": "int32",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              }
+            ]
+          }
+        ]
+      },
+      "maps": {
+        "status": "complete",
+        "maps": [
+          {
+            "fullName": "orchard.south.Stock",
+            "fieldNumber": 7,
+            "entryName": "orchard.south.Stock.CountsEntry",
+            "keyType": "string",
+            "valueType": { "kind": "scalar", "identity": "int32" },
+            "source": { "file": "south.proto", "line": 8 }
+          }
+        ]
+      }
+    },
+    "ordinary-v1": {
+      "messages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "orchard.west.Stock",
+            "fields": [
+              {
+                "number": 7,
+                "name": "counts",
+                "type": "orchard.west.Stock.CountsEntry",
+                "syntax": "proto3",
+                "cardinality": "repeated"
+              },
+              {
+                "number": 9,
+                "name": "region",
+                "type": "string",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              }
+            ]
+          },
+          {
+            "fullName": "orchard.west.Stock.CountsEntry",
+            "fields": [
+              {
+                "number": 1,
+                "name": "key",
+                "type": "string",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              },
+              {
+                "number": 2,
+                "name": "value",
+                "type": "int32",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              }
+            ]
+          }
+        ]
+      },
+      "maps": { "status": "complete", "maps": [] }
+    },
+    "ordinary-v2": {
+      "messages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "orchard.west.Stock",
+            "fields": [
+              {
+                "number": 7,
+                "name": "counts",
+                "type": "orchard.west.Stock.CountsEntry",
+                "syntax": "proto3",
+                "cardinality": "repeated"
+              },
+              {
+                "number": 9,
+                "name": "district",
+                "type": "string",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              }
+            ]
+          },
+          {
+            "fullName": "orchard.west.Stock.CountsEntry",
+            "fields": [
+              {
+                "number": 1,
+                "name": "key",
+                "type": "string",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              },
+              {
+                "number": 2,
+                "name": "value",
+                "type": "int32",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              }
+            ]
+          }
+        ]
+      },
+      "maps": { "status": "complete", "maps": [] }
+    },
+    "north-map-v1": {
+      "messages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "orchard.north.Stock",
+            "fields": [
+              {
+                "number": 7,
+                "name": "counts",
+                "type": "orchard.north.Stock.CountsEntry",
+                "syntax": "proto3",
+                "cardinality": "repeated",
+                "mapEntry": true,
+                "source": { "file": "north.proto", "line": 6 }
+              }
+            ]
+          },
+          {
+            "fullName": "orchard.north.Stock.CountsEntry",
+            "fields": [
+              {
+                "number": 1,
+                "name": "key",
+                "type": "string",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              },
+              {
+                "number": 2,
+                "name": "value",
+                "type": "int32",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              }
+            ]
+          }
+        ]
+      },
+      "maps": {
+        "status": "complete",
+        "maps": [
+          {
+            "fullName": "orchard.north.Stock",
+            "fieldNumber": 7,
+            "entryName": "orchard.north.Stock.CountsEntry",
+            "keyType": "string",
+            "valueType": { "kind": "scalar", "identity": "int32" },
+            "source": { "file": "north.proto", "line": 6 }
+          }
+        ]
+      }
+    },
+    "ambiguous-v2": {
+      "messages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "orchard.north.Stock",
+            "fields": [
+              {
+                "number": 7,
+                "name": "counts",
+                "type": "orchard.north.Stock.CountPair",
+                "syntax": "proto3",
+                "cardinality": "repeated"
+              }
+            ]
+          },
+          {
+            "fullName": "orchard.north.Stock.CountPair",
+            "fields": [
+              {
+                "number": 1,
+                "name": "key",
+                "type": "string",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              },
+              {
+                "number": 2,
+                "name": "value",
+                "type": "int32",
+                "syntax": "proto3",
+                "cardinality": "singular",
+                "ambiguous": true
+              }
+            ]
+          }
+        ]
+      },
+      "maps": { "status": "complete", "maps": [] }
+    },
+    "repeated-key-v2": {
+      "messages": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "orchard.north.Stock",
+            "fields": [
+              {
+                "number": 7,
+                "name": "counts",
+                "type": "orchard.north.Stock.CountPair",
+                "syntax": "proto3",
+                "cardinality": "repeated"
+              }
+            ]
+          },
+          {
+            "fullName": "orchard.north.Stock.CountPair",
+            "fields": [
+              {
+                "number": 1,
+                "name": "key",
+                "type": "string",
+                "syntax": "proto3",
+                "cardinality": "repeated"
+              },
+              {
+                "number": 2,
+                "name": "value",
+                "type": "int32",
+                "syntax": "proto3",
+                "cardinality": "singular"
+              }
+            ]
+          }
+        ]
+      },
+      "maps": { "status": "complete", "maps": [] }
+    },
+    "unresolved-v2": {
+      "messages": {
+        "status": "incomplete",
+        "messages": [
+          {
+            "fullName": "orchard.north.Stock",
+            "fields": [
+              {
+                "number": 7,
+                "name": "counts",
+                "type": "orchard.shared.CountPair",
+                "syntax": "proto3",
+                "cardinality": "repeated"
+              }
+            ]
+          }
+        ]
+      },
+      "maps": { "status": "complete", "maps": [] }
+    }
+  },
+  "cases": [
+    {
+      "id": "opposite-transitions",
+      "before": "harvest-v1",
+      "after": "harvest-v2",
+      "expected": [
+        {
+          "code": "map-entry-representation-changed",
+          "direction": "map-to-repeated-entry",
+          "fullName": "orchard.north.Stock",
+          "fieldNumber": 7,
+          "beforeEntryName": "orchard.north.Stock.CountsEntry",
+          "afterEntryName": "orchard.north.Stock.CountPair",
+          "beforeSources": [{ "file": "north.proto", "line": 6 }],
+          "afterSources": [{ "file": "north.proto", "line": 11 }],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "map-entry-representation-changed",
+          "direction": "repeated-entry-to-map",
+          "fullName": "orchard.south.Stock",
+          "fieldNumber": 7,
+          "beforeEntryName": "orchard.south.Stock.Tally",
+          "afterEntryName": "orchard.south.Stock.CountsEntry",
+          "beforeSources": [{ "file": "south.proto", "line": 12 }],
+          "afterSources": [{ "file": "south.proto", "line": 8 }],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "reverse-transitions",
+      "before": "harvest-v2",
+      "after": "harvest-v1",
+      "expected": [
+        {
+          "code": "map-entry-representation-changed",
+          "direction": "map-to-repeated-entry",
+          "fullName": "orchard.south.Stock",
+          "fieldNumber": 7,
+          "beforeEntryName": "orchard.south.Stock.CountsEntry",
+          "afterEntryName": "orchard.south.Stock.Tally",
+          "beforeSources": [{ "file": "south.proto", "line": 8 }],
+          "afterSources": [{ "file": "south.proto", "line": 12 }],
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "map-entry-representation-changed",
+          "direction": "repeated-entry-to-map",
+          "fullName": "orchard.north.Stock",
+          "fieldNumber": 7,
+          "beforeEntryName": "orchard.north.Stock.CountPair",
+          "afterEntryName": "orchard.north.Stock.CountsEntry",
+          "beforeSources": [{ "file": "north.proto", "line": 11 }],
+          "afterSources": [{ "file": "north.proto", "line": 6 }],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "ordinary-entry-preserved",
+      "before": "ordinary-v1",
+      "after": "ordinary-v2",
+      "expected": []
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "ambiguous-value",
+      "before": "north-map-v1",
+      "after": "ambiguous-v2",
+      "reason": "The entry value descriptor is ambiguous.",
+      "status": "compared",
+      "notices": []
+    },
+    {
+      "id": "repeated-key",
+      "before": "north-map-v1",
+      "after": "repeated-key-v2",
+      "reason": "Field 1 of the entry must be singular.",
+      "status": "compared",
+      "notices": []
+    },
+    {
+      "id": "missing-import",
+      "before": "north-map-v1",
+      "after": "unresolved-v2",
+      "reason": "The imported orchard.shared.CountPair descriptor is unavailable.",
+      "status": "inconclusive",
+      "notices": [
+        { "code": "message-inventory-incomplete", "side": "after", "evidenceLevel": "static_tool" }
+      ]
+    }
+  ]
+}
