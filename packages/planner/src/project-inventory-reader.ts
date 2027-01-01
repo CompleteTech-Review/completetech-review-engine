@@ -37,6 +37,10 @@ export type ProjectInventoryReadOptions = Readonly<{
 
 const DEFAULT_MAX_PAGES = 100;
 const MAX_NODES = 500;
+const MAX_SETTINGS_DEPTH = 12;
+const MAX_SETTINGS_NODES = 1_000;
+const MAX_SETTINGS_BYTES = 16_384;
+const MAX_SETTINGS_STRING = 4_096;
 
 function validString(value: unknown): value is string {
   return (
@@ -46,6 +50,40 @@ function validString(value: unknown): value is string {
 
 function checkActive(signal?: AbortSignal): void {
   if (signal?.aborted) throw signal.reason ?? new Error('Project inventory read cancelled');
+}
+
+/** Copy only bounded JSON settings; unsupported values remain unverified. */
+function snapshotSettings(value: unknown): unknown {
+  let nodes = 0;
+  const visit = (item: unknown, depth: number): unknown => {
+    nodes += 1;
+    if (nodes > MAX_SETTINGS_NODES || depth > MAX_SETTINGS_DEPTH) throw new Error('unbounded');
+    if (item === null || typeof item === 'boolean') return item;
+    if (typeof item === 'string') {
+      if (item.length > MAX_SETTINGS_STRING) throw new Error('unbounded');
+      return item;
+    }
+    if (typeof item === 'number') {
+      if (!Number.isFinite(item)) throw new Error('unsupported');
+      return item;
+    }
+    if (Array.isArray(item)) return item.map((child) => visit(child, depth + 1));
+    if (typeof item === 'object' && Object.getPrototypeOf(item) === Object.prototype) {
+      const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+      for (const key of Object.keys(item).sort()) {
+        if (key.length > MAX_SETTINGS_STRING) throw new Error('unbounded');
+        result[key] = visit((item as Record<string, unknown>)[key], depth + 1);
+      }
+      return result;
+    }
+    throw new Error('unsupported');
+  };
+  try {
+    const serialized = JSON.stringify(visit(value, 0));
+    return serialized.length <= MAX_SETTINGS_BYTES ? JSON.parse(serialized) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 async function collectPages<T>(
@@ -151,7 +189,7 @@ export async function readProjectInventory(
     (view) => {
       if (!view || !validString(view.id) || !validString(view.name))
         throw new Error('invalid Project view identity');
-      return { id: view.id, name: view.name, settings: view.settings };
+      return { id: view.id, name: view.name, settings: snapshotSettings(view.settings) };
     },
   );
   return {
