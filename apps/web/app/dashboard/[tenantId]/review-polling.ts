@@ -99,6 +99,7 @@ export function createReviewRefresher(options: ReviewRefresherOptions): ReviewRe
   let controller: AbortController | undefined;
   let running = false;
   let stopped = false;
+  let arrivalsSinceCycle = 0;
 
   const read = (): Gate => {
     try {
@@ -214,10 +215,21 @@ export function createReviewRefresher(options: ReviewRefresherOptions): ReviewRe
       await options.checkSession(current.signal);
       if (current.signal.aborted || !options.valid()) return;
       // Chosen after the first check, so panels opened meanwhile join this cycle.
-      // Stable sorting keeps map rotation order within first loads and repeats.
-      const batch = [...panels.entries()]
-        .sort(([, a], [, b]) => Number(a.attempted) - Number(b.attempted))
-        .slice(0, MAX_PANELS_PER_CYCLE);
+      // Reserve one turn for a first read, then rotate loaded panels; fill unused
+      // turns from either group so small queues still use the full request budget.
+      const entries = [...panels.entries()];
+      const fresh = entries.filter(([, entry]) => !entry.attempted);
+      const repeated = entries.filter(([, entry]) => entry.attempted);
+      const sustainedArrivals = arrivalsSinceCycle >= MAX_PANELS_PER_CYCLE && repeated.length > 0;
+      arrivalsSinceCycle = 0;
+      const freshTurns = Math.min(fresh.length, sustainedArrivals ? 1 : MAX_PANELS_PER_CYCLE);
+      const repeatedTurns = Math.min(repeated.length, MAX_PANELS_PER_CYCLE - freshTurns);
+      const remainingTurns = MAX_PANELS_PER_CYCLE - freshTurns - repeatedTurns;
+      const batch = [
+        ...fresh.slice(0, freshTurns),
+        ...repeated.slice(0, repeatedTurns),
+        ...fresh.slice(freshTurns, freshTurns + remainingTurns),
+      ];
       if (batch.length === 0) return;
       const shown: Array<() => void> = [];
       let failed = false;
@@ -279,6 +291,7 @@ export function createReviewRefresher(options: ReviewRefresherOptions): ReviewRe
 
   return {
     add(panelId, panel) {
+      arrivalsSinceCycle++;
       panels.get(panelId)?.cancel.abort();
       const entry = { panel, cancel: new AbortController(), attempted: false, isolate: false };
       panels.set(panelId, entry);
