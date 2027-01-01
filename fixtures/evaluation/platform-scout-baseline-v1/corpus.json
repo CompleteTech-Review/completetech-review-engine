@@ -1,0 +1,488 @@
+{
+  "version": 1,
+  "tableRevision": "fictional-support-v1",
+  "description": "Synthetic, independently labeled baseline cases for checkBrowserSupport using fictional browsers, versions and features.",
+  "cases": [
+    {
+      "id": "mixed-change",
+      "kind": "seeded",
+      "description": "Mixed change introducing an unsupported feature alongside a supported layout feature.",
+      "input": {
+        "usages": [
+          {
+            "feature": "api.beacon-lite",
+            "source": {
+              "repository": "synthetic-web",
+              "revision": "rev-1",
+              "path": "src/ui/share.ts",
+              "line": 14
+            }
+          },
+          {
+            "feature": "layout.subpane",
+            "source": {
+              "repository": "synthetic-web",
+              "revision": "rev-1",
+              "path": "src/ui/panel.css",
+              "line": 8
+            }
+          }
+        ],
+        "targets": [
+          { "browser": "northwind", "version": "10.0" },
+          { "browser": "solstice", "version": "5.0" }
+        ],
+        "table": {
+          "revision": "fictional-support-v1",
+          "entries": [
+            {
+              "feature": "api.beacon-lite",
+              "browser": "northwind",
+              "version": "10.0",
+              "support": "unsupported"
+            },
+            {
+              "feature": "api.beacon-lite",
+              "browser": "solstice",
+              "version": "5.0",
+              "support": "supported"
+            },
+            {
+              "feature": "layout.subpane",
+              "browser": "northwind",
+              "version": "10.0",
+              "support": "supported"
+            },
+            {
+              "feature": "layout.subpane",
+              "browser": "solstice",
+              "version": "5.0",
+              "support": "supported"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "feature": "api.beacon-lite",
+          "source": {
+            "repository": "synthetic-web",
+            "revision": "rev-1",
+            "path": "src/ui/share.ts",
+            "line": 14
+          },
+          "target": { "browser": "northwind", "version": "10.0" },
+          "status": "unsupported",
+          "reason": "table-unsupported",
+          "flags": []
+        },
+        {
+          "feature": "api.beacon-lite",
+          "source": {
+            "repository": "synthetic-web",
+            "revision": "rev-1",
+            "path": "src/ui/share.ts",
+            "line": 14
+          },
+          "target": { "browser": "solstice", "version": "5.0" },
+          "status": "supported",
+          "reason": "table-supported",
+          "flags": []
+        },
+        {
+          "feature": "layout.subpane",
+          "source": {
+            "repository": "synthetic-web",
+            "revision": "rev-1",
+            "path": "src/ui/panel.css",
+            "line": 8
+          },
+          "target": { "browser": "northwind", "version": "10.0" },
+          "status": "supported",
+          "reason": "table-supported",
+          "flags": []
+        },
+        {
+          "feature": "layout.subpane",
+          "source": {
+            "repository": "synthetic-web",
+            "revision": "rev-1",
+            "path": "src/ui/panel.css",
+            "line": 8
+          },
+          "target": { "browser": "solstice", "version": "5.0" },
+          "status": "supported",
+          "reason": "table-supported",
+          "flags": []
+        }
+      ]
+    },
+    {
+      "id": "mixed-repair",
+      "kind": "clean",
+      "description": "Repair of mixed-change replacing the unsupported call with a supported feature.",
+      "input": {
+        "usages": [
+          {
+            "feature": "dom.popover-lite",
+            "source": {
+              "repository": "synthetic-web",
+              "revision": "rev-2",
+              "path": "src/ui/share.ts",
+              "line": 14
+            }
+          },
+          {
+            "feature": "layout.subpane",
+            "source": {
+              "repository": "synthetic-web",
+              "revision": "rev-2",
+              "path": "src/ui/panel.css",
+              "line": 8
+            }
+          }
+        ],
+        "targets": [
+          { "browser": "northwind", "version": "10.0" },
+          { "browser": "solstice", "version": "5.0" }
+        ],
+        "table": {
+          "revision": "fictional-support-v1",
+          "entries": [
+            {
+              "feature": "dom.popover-lite",
+              "browser": "northwind",
+              "version": "10.0",
+              "support": "supported"
+            },
+            {
+              "feature": "dom.popover-lite",
+              "browser": "solstice",
+              "version": "5.0",
+              "support": "supported"
+            },
+            {
+              "feature": "layout.subpane",
+              "browser": "northwind",
+              "version": "10.0",
+              "support": "supported"
+            },
+            {
+              "feature": "layout.subpane",
+              "browser": "solstice",
+              "version": "5.0",
+              "support": "supported"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "feature": "dom.popover-lite",
+          "source": {
+            "repository": "synthetic-web",
+            "revision": "rev-2",
+            "path": "src/ui/share.ts",
+            "line": 14
+          },
+          "target": { "browser": "northwind", "version": "10.0" },
+          "status": "supported",
+          "reason": "table-supported",
+          "flags": []
+        },
+        {
+          "feature": "dom.popover-lite",
+          "source": {
+            "repository": "synthetic-web",
+            "revision": "rev-2",
+            "path": "src/ui/share.ts",
+            "line": 14
+          },
+          "target": { "browser": "solstice", "version": "5.0" },
+          "status": "supported",
+          "reason": "table-supported",
+          "flags": []
+        },
+        {
+          "feature": "layout.subpane",
+          "source": {
+            "repository": "synthetic-web",
+            "revision": "rev-2",
+            "path": "src/ui/panel.css",
+            "line": 8
+          },
+          "target": { "browser": "northwind", "version": "10.0" },
+          "status": "supported",
+          "reason": "table-supported",
+          "flags": []
+        },
+        {
+          "feature": "layout.subpane",
+          "source": {
+            "repository": "synthetic-web",
+            "revision": "rev-2",
+            "path": "src/ui/panel.css",
+            "line": 8
+          },
+          "target": { "browser": "solstice", "version": "5.0" },
+          "status": "supported",
+          "reason": "table-supported",
+          "flags": []
+        }
+      ]
+    },
+    {
+      "id": "partial-support",
+      "kind": "seeded",
+      "description": "Feature with explicit partial support and flagged supported entry requiring separate partial tracking.",
+      "input": {
+        "usages": [
+          {
+            "feature": "css.color-ramp",
+            "source": {
+              "repository": "synthetic-web",
+              "revision": "rev-3",
+              "path": "src/ui/theme.css",
+              "line": 22
+            }
+          }
+        ],
+        "targets": [
+          { "browser": "northwind", "version": "10.0" },
+          { "browser": "solstice", "version": "5.0" }
+        ],
+        "table": {
+          "revision": "fictional-support-v1",
+          "entries": [
+            {
+              "feature": "css.color-ramp",
+              "browser": "northwind",
+              "version": "10.0",
+              "support": "partial"
+            },
+            {
+              "feature": "css.color-ramp",
+              "browser": "solstice",
+              "version": "5.0",
+              "support": "supported",
+              "flags": ["prefix-required"]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "feature": "css.color-ramp",
+          "source": {
+            "repository": "synthetic-web",
+            "revision": "rev-3",
+            "path": "src/ui/theme.css",
+            "line": 22
+          },
+          "target": { "browser": "northwind", "version": "10.0" },
+          "status": "partial",
+          "reason": "table-partial",
+          "flags": []
+        },
+        {
+          "feature": "css.color-ramp",
+          "source": {
+            "repository": "synthetic-web",
+            "revision": "rev-3",
+            "path": "src/ui/theme.css",
+            "line": 22
+          },
+          "target": { "browser": "solstice", "version": "5.0" },
+          "status": "partial",
+          "reason": "support-flags",
+          "flags": ["prefix-required"]
+        }
+      ]
+    },
+    {
+      "id": "absent-version",
+      "kind": "seeded",
+      "description": "Exact target version string absent from the pinned table must report unknown without coercion.",
+      "input": {
+        "usages": [
+          {
+            "feature": "api.beacon-lite",
+            "source": {
+              "repository": "synthetic-web",
+              "revision": "rev-4",
+              "path": "src/ui/share.ts",
+              "line": 14
+            }
+          }
+        ],
+        "targets": [{ "browser": "northwind", "version": "10" }],
+        "table": {
+          "revision": "fictional-support-v1",
+          "entries": [
+            {
+              "feature": "api.beacon-lite",
+              "browser": "northwind",
+              "version": "10.0",
+              "support": "unsupported"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "feature": "api.beacon-lite",
+          "source": {
+            "repository": "synthetic-web",
+            "revision": "rev-4",
+            "path": "src/ui/share.ts",
+            "line": 14
+          },
+          "target": { "browser": "northwind", "version": "10" },
+          "status": "unknown",
+          "reason": "missing-entry",
+          "flags": []
+        }
+      ]
+    },
+    {
+      "id": "conflicting-row",
+      "kind": "seeded",
+      "description": "Conflicting duplicate support entries for the same feature and target must report unknown.",
+      "input": {
+        "usages": [
+          {
+            "feature": "media.frame-hint",
+            "source": {
+              "repository": "synthetic-web",
+              "revision": "rev-5",
+              "path": "src/ui/preview.ts",
+              "line": 31
+            }
+          }
+        ],
+        "targets": [{ "browser": "solstice", "version": "4.0" }],
+        "table": {
+          "revision": "fictional-support-v1",
+          "entries": [
+            {
+              "feature": "media.frame-hint",
+              "browser": "solstice",
+              "version": "4.0",
+              "support": "supported"
+            },
+            {
+              "feature": "media.frame-hint",
+              "browser": "solstice",
+              "version": "4.0",
+              "support": "unsupported"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "feature": "media.frame-hint",
+          "source": {
+            "repository": "synthetic-web",
+            "revision": "rev-5",
+            "path": "src/ui/preview.ts",
+            "line": 31
+          },
+          "target": { "browser": "solstice", "version": "4.0" },
+          "status": "unknown",
+          "reason": "conflicting-entries",
+          "flags": []
+        }
+      ]
+    },
+    {
+      "id": "repeated-uses",
+      "kind": "seeded",
+      "description": "Repeated uses at the same and different lines are each scored individually.",
+      "input": {
+        "usages": [
+          {
+            "feature": "api.beacon-lite",
+            "source": {
+              "repository": "synthetic-web",
+              "revision": "rev-6",
+              "path": "src/ui/export.ts",
+              "line": 19
+            }
+          },
+          {
+            "feature": "api.beacon-lite",
+            "source": {
+              "repository": "synthetic-web",
+              "revision": "rev-6",
+              "path": "src/ui/export.ts",
+              "line": 19
+            }
+          },
+          {
+            "feature": "api.beacon-lite",
+            "source": {
+              "repository": "synthetic-web",
+              "revision": "rev-6",
+              "path": "src/ui/export.ts",
+              "line": 47
+            }
+          }
+        ],
+        "targets": [{ "browser": "northwind", "version": "10.0" }],
+        "table": {
+          "revision": "fictional-support-v1",
+          "entries": [
+            {
+              "feature": "api.beacon-lite",
+              "browser": "northwind",
+              "version": "10.0",
+              "support": "unsupported"
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "feature": "api.beacon-lite",
+          "source": {
+            "repository": "synthetic-web",
+            "revision": "rev-6",
+            "path": "src/ui/export.ts",
+            "line": 19
+          },
+          "target": { "browser": "northwind", "version": "10.0" },
+          "status": "unsupported",
+          "reason": "table-unsupported",
+          "flags": []
+        },
+        {
+          "feature": "api.beacon-lite",
+          "source": {
+            "repository": "synthetic-web",
+            "revision": "rev-6",
+            "path": "src/ui/export.ts",
+            "line": 19
+          },
+          "target": { "browser": "northwind", "version": "10.0" },
+          "status": "unsupported",
+          "reason": "table-unsupported",
+          "flags": []
+        },
+        {
+          "feature": "api.beacon-lite",
+          "source": {
+            "repository": "synthetic-web",
+            "revision": "rev-6",
+            "path": "src/ui/export.ts",
+            "line": 47
+          },
+          "target": { "browser": "northwind", "version": "10.0" },
+          "status": "unsupported",
+          "reason": "table-unsupported",
+          "flags": []
+        }
+      ]
+    }
+  ]
+}
