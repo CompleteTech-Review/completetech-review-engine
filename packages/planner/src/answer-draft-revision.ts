@@ -53,8 +53,40 @@ export interface AnswerDraftRevision extends AnswerDraftHistory {
   readonly current: ParsedPlannerPreview;
 }
 
+const keyPattern = /^REQ-(?:0[1-9]|[1-9][0-9]|[1-9][0-9]{2})$/u;
+
 function nonblank(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
+}
+
+function validatePriorIdentities(
+  rawIdentities: readonly DraftIdentity[],
+  historicalKeys: ReadonlySet<string>,
+): DraftIdentity[] {
+  if (!Array.isArray(rawIdentities)) throw new Error('invalid or ambiguous prior identity');
+  const identities: DraftIdentity[] = [];
+  const seenIds = new Set<string>();
+  const seenKeys = new Set<string>();
+  for (const raw of rawIdentities) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+      throw new Error('invalid or ambiguous prior identity');
+    const { id, key } = raw;
+    if (
+      !nonblank(id) ||
+      typeof key !== 'string' ||
+      !keyPattern.test(key) ||
+      seenIds.has(id) ||
+      seenKeys.has(key)
+    )
+      throw new Error('invalid or ambiguous prior identity');
+    seenIds.add(id);
+    seenKeys.add(key);
+    identities.push({ id, key });
+  }
+  for (const key of historicalKeys) {
+    if (!seenKeys.has(key)) throw new Error('incomplete prior identity history');
+  }
+  return identities;
 }
 
 function fingerprint(input: AnswerDraftRevisionInput): string {
@@ -105,22 +137,29 @@ export function reviseDraftFromAnswer(input: AnswerDraftRevisionInput): AnswerDr
   )
     throw new Error('invalid accepted answer binding');
 
-  if (previous.versions.length !== previous.version) throw new Error('invalid draft history');
+  if (!Array.isArray(previous.versions) || previous.versions.length !== previous.version)
+    throw new Error('invalid draft history');
   const versions: OwnedDraftVersion[] = [];
   const seenAnswerRefs = new Set<string>();
+  const historicalKeys = new Set<string>();
+  let latestParsed: ParsedPlannerPreview | undefined;
   for (let index = 0; index < previous.versions.length; index += 1) {
     const raw = previous.versions[index];
     if (!raw) throw new Error('invalid draft history');
     const existing = cloneDraftVersion(raw);
     if (existing.version !== index + 1 || existing.sessionKey !== previous.sessionKey)
       throw new Error('invalid draft history');
-    parsedVersion(existing);
+    const parsed = parsedVersion(existing);
+    latestParsed = parsed;
+    for (const requirement of parsed.document.requirements) historicalKeys.add(requirement.key);
     if (existing.answerRef !== null) {
       if (seenAnswerRefs.has(existing.answerRef)) throw new Error('ambiguous answer reference');
       seenAnswerRefs.add(existing.answerRef);
     }
     versions.push(existing);
   }
+  if (!latestParsed) throw new Error('invalid draft history');
+  const identities = validatePriorIdentities(previous.identities, historicalKeys);
   const answerFingerprint = fingerprint(input);
   const priorUse = versions.find((version) => version.answerRef === answer.ref);
   if (priorUse) {
@@ -129,9 +168,9 @@ export function reviseDraftFromAnswer(input: AnswerDraftRevisionInput): AnswerDr
     return {
       sessionKey: previous.sessionKey,
       version: previous.version,
-      identities: previous.identities.map(({ id, key }) => ({ id, key })),
+      identities,
       versions,
-      current: parsedVersion(versions[versions.length - 1]!),
+      current: latestParsed,
     };
   }
   if (input.expectedPreviousVersion !== previous.version)
@@ -143,7 +182,7 @@ export function reviseDraftFromAnswer(input: AnswerDraftRevisionInput): AnswerDr
     statements: input.revision.statements,
     assumptions: input.revision.assumptions,
     openQuestions: input.revision.openQuestions,
-    priorIdentities: previous.identities,
+    priorIdentities: identities,
   });
   const document = parsePreviewText(
     JSON.stringify({
