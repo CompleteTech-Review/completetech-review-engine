@@ -2,7 +2,7 @@
 
 import { UnavailableOverviewPanels } from '../../dashboard-preview/overview-panels';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   parseReviews,
   parseSession,
@@ -125,6 +125,11 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
   const blocked = useRef(new Set<string>());
   const [recovering, setRecovering] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  const recoveryActions = useRef<HTMLDivElement>(null);
+  const recoveryButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusReturn = useRef<HTMLElement | null>(null);
+  const recoveryOwnsFocus = useRef(false);
   const changes = useRef<BroadcastChannel | null>(null);
   // A peer can invalidate the display without cancelling a requested refresh.
   const pendingRefresh = useRef<number | null>(null);
@@ -199,6 +204,11 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
       generation.current++;
       blocked.current.clear();
       setRecovering(false);
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && panel.current?.contains(active)) {
+        focusReturn.current = active;
+        recoveryOwnsFocus.current = true;
+      }
       if (state === 'signed-out') {
         invalidateAccess();
         required.current.clear();
@@ -216,6 +226,56 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
     else blocked.current.delete(repositoryId);
     if (panel.current) panel.current.style.visibility = blocked.current.size ? 'hidden' : 'visible';
     setRecovering(blocked.current.size > 0);
+  }, []);
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    const actions = recoveryActions.current;
+    if (recovering) {
+      if (active instanceof HTMLElement && panel.current?.contains(active)) {
+        focusReturn.current = active;
+        recoveryOwnsFocus.current = true;
+        recoveryButton.current?.focus();
+      }
+      return;
+    }
+    if (view.state === 'loading') return;
+    if (!recoveryOwnsFocus.current) return;
+    if (
+      active !== document.body &&
+      active !== document.documentElement &&
+      !(active instanceof HTMLElement && actions?.contains(active))
+    )
+      return;
+    const target = focusReturn.current?.isConnected
+      ? focusReturn.current
+      : panel.current?.querySelector<HTMLElement>('button:not(:disabled)');
+    if (
+      target?.isConnected &&
+      panel.current?.contains(target) &&
+      panel.current.getAttribute('aria-hidden') === 'false' &&
+      panel.current.style.visibility !== 'hidden'
+    ) {
+      target.focus();
+    } else {
+      heading.current?.focus();
+    }
+    recoveryOwnsFocus.current = false;
+    focusReturn.current = null;
+  }, [recovering, view.state]);
+  useEffect(() => {
+    const trackFocus = (event: FocusEvent) => {
+      if (
+        recoveryOwnsFocus.current &&
+        event.target instanceof HTMLElement &&
+        event.target !== document.body &&
+        event.target !== document.documentElement &&
+        !recoveryActions.current?.contains(event.target)
+      ) {
+        recoveryOwnsFocus.current = false;
+      }
+    };
+    document.addEventListener('focusin', trackFocus);
+    return () => document.removeEventListener('focusin', trackFocus);
   }, []);
   const load = useCallback(
     async function loadAccess(refresh = false, csrf?: string): Promise<void> {
@@ -502,7 +562,9 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
         <span className={styles.label}>Workspace</span>
       </header>
       <section className={styles.intro}>
-        <h1>Repository access</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          Repository access
+        </h1>
         <p>Access is checked with GitHub at sign-in and when you refresh.</p>
       </section>
       <section className={styles.card} aria-label="Repository access" aria-live="polite">
@@ -528,8 +590,8 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
           <>
             <h2>Access is unavailable</h2>
             <p>We couldn’t verify your current access. Please try again.</p>
-            <div className={styles.actions}>
-              <button type="button" onClick={() => void load(true)}>
+            <div className={styles.actions} ref={recoveryActions}>
+              <button ref={recoveryButton} type="button" onClick={() => void load(true)}>
                 Refresh access
               </button>
               <button className={styles.secondary} type="button" onClick={() => void logout()}>
@@ -541,8 +603,8 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
         {view.state === 'ready' && recovering && (
           <>
             <p>Access is unavailable. Retrying automatically.</p>
-            <div className={styles.actions}>
-              <button type="button" onClick={() => void load(true, view.csrf)}>
+            <div className={styles.actions} ref={recoveryActions}>
+              <button ref={recoveryButton} type="button" onClick={() => void load(true, view.csrf)}>
                 Refresh access
               </button>
               <button className={styles.secondary} type="button" onClick={() => void logout()}>
@@ -552,7 +614,11 @@ export default function TenantDashboard({ tenantId }: { tenantId: string }) {
           </>
         )}
         {view.state === 'ready' && (
-          <div aria-hidden={recovering} ref={panel} style={{ visibility: 'hidden' }}>
+          <div
+            aria-hidden={recovering}
+            ref={panel}
+            style={{ visibility: recovering ? 'hidden' : 'visible' }}
+          >
             <div className={styles.cardHeader}>
               <div>
                 <p className={styles.eyebrow}>SIGNED IN AS {view.login}</p>
