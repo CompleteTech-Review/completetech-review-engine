@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "provenance": { "status": "executed", "tool": "grid-lint", "toolVersion": "1.0.0" },
+  "mappings": {
+    "version": "virtual-grid-boundaries-v1",
+    "rules": [
+      {
+        "tool": "grid-lint",
+        "toolVersion": "1.0.0",
+        "rule": "grid-cell-range",
+        "findingType": "aria",
+        "wcag": ["1.3.1"]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "virtual-grid-span-boundaries",
+      "grids": [
+        { "id": "orders", "rowCount": 4, "columnCount": 3 },
+        { "id": "history", "rowCount": 8, "columnCount": 6 },
+        { "id": "stream", "rowCount": -1, "columnCount": 3 }
+      ],
+      "changedFiles": [
+        { "path": "src/orders-grid.tsx", "lines": [{ "start": 10, "end": 30 }] },
+        { "path": "src/history-grid.tsx", "lines": [{ "start": 10, "end": 30 }] },
+        { "path": "src/stream-grid.tsx", "lines": [{ "start": 10, "end": 30 }] },
+        { "path": "src/legacy-grid.tsx", "lines": [{ "start": 1, "end": 20 }] }
+      ],
+      "observations": [
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/orders-grid.tsx", "line": 10 },
+          "gridId": "orders",
+          "rowIndex": 4,
+          "columnIndex": 1,
+          "rowSpan": 2,
+          "columnSpan": 1
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/orders-grid.tsx", "line": 11 },
+          "gridId": "orders",
+          "rowIndex": 1,
+          "columnIndex": 3,
+          "rowSpan": 1,
+          "columnSpan": 2
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/orders-grid.tsx", "line": 12 },
+          "gridId": "orders",
+          "rowIndex": 4,
+          "columnIndex": 3,
+          "rowSpan": 2,
+          "columnSpan": 2
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/orders-grid.tsx", "line": 13 },
+          "gridId": "orders",
+          "rowIndex": 4,
+          "columnIndex": 3,
+          "rowSpan": 1,
+          "columnSpan": 1
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/history-grid.tsx", "line": 10 },
+          "gridId": "history",
+          "rowIndex": 4,
+          "columnIndex": 3,
+          "rowSpan": 2,
+          "columnSpan": 2
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/stream-grid.tsx", "line": 10 },
+          "gridId": "stream",
+          "rowIndex": 20,
+          "columnIndex": 3,
+          "rowSpan": 1,
+          "columnSpan": 2
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/orders-grid.tsx", "line": 14 },
+          "gridId": null,
+          "rowIndex": 20,
+          "columnIndex": 9,
+          "rowSpan": 1,
+          "columnSpan": 1
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/legacy-grid.tsx", "line": 21 },
+          "gridId": "orders",
+          "rowIndex": 9,
+          "columnIndex": 9,
+          "rowSpan": 1,
+          "columnSpan": 1
+        }
+      ],
+      "expected": [
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/orders-grid.tsx", "line": 10 },
+          "dimension": "row",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/orders-grid.tsx", "line": 11 },
+          "dimension": "column",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/orders-grid.tsx", "line": 12 },
+          "dimension": "both",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        },
+        {
+          "rule": "grid-cell-range",
+          "location": { "path": "src/stream-grid.tsx", "line": 10 },
+          "dimension": "column",
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ],
+      "expectedInconclusive": 2,
+      "expectedUnchanged": 1
+    }
+  ]
+}
