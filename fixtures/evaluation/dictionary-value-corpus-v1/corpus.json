@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "response-dictionaries-and-dotted-segments",
+      "before": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "a.b": { "type": "object", "additionalProperties": { "type": "string" } },
+              "a": {
+                "type": "object",
+                "properties": {
+                  "b": { "type": "object", "additionalProperties": { "type": "integer" } }
+                }
+              },
+              "stable": { "type": "object", "additionalProperties": { "type": "boolean" } }
+            }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "a.b": { "type": "object", "additionalProperties": { "type": "number" } },
+              "a": {
+                "type": "object",
+                "properties": {
+                  "b": { "type": "object", "additionalProperties": { "type": "string" } }
+                }
+              },
+              "stable": { "type": "object", "additionalProperties": { "type": "boolean" } }
+            }
+          }
+        }
+      },
+      "status": "complete",
+      "expected": [
+        {
+          "code": "changed-map-value-type",
+          "path": ["response", "a", "b"],
+          "beforeType": "integer",
+          "afterType": "string"
+        },
+        {
+          "code": "changed-map-value-type",
+          "path": ["response", "a.b"],
+          "beforeType": "string",
+          "afterType": "number"
+        }
+      ]
+    },
+    {
+      "id": "removed-additional-properties-value-schema",
+      "before": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "values": { "type": "object", "additionalProperties": { "type": "string" } }
+            }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "response": { "type": "object", "properties": { "values": { "type": "object" } } }
+        }
+      },
+      "status": "complete",
+      "expected": [
+        {
+          "code": "map-became-unconstrained",
+          "path": ["response", "values"],
+          "beforeType": "string"
+        }
+      ]
+    },
+    {
+      "id": "newly-closed-dictionary",
+      "before": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "values": { "type": "object", "additionalProperties": { "type": "string" } }
+            }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": { "values": { "type": "object", "additionalProperties": false } }
+          }
+        }
+      },
+      "status": "complete",
+      "expected": []
+    },
+    {
+      "id": "declared-field-changes-alongside-unchanged-map",
+      "before": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "object",
+                "properties": { "declared": { "type": "boolean" } },
+                "additionalProperties": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "values": {
+                "type": "object",
+                "properties": { "declared": { "type": "string" } },
+                "additionalProperties": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "status": "complete",
+      "expected": []
+    },
+    {
+      "id": "reference-makes-whole-pair-inconclusive",
+      "before": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "changed": { "type": "object", "additionalProperties": { "type": "string" } },
+              "unsupported": {
+                "type": "object",
+                "additionalProperties": { "$ref": "#/$defs/Value" }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "changed": { "type": "object", "additionalProperties": { "type": "number" } },
+              "unsupported": {
+                "type": "object",
+                "additionalProperties": { "$ref": "#/$defs/Value" }
+              }
+            }
+          }
+        }
+      },
+      "status": "inconclusive",
+      "expected": []
+    },
+    {
+      "id": "pattern-properties-make-whole-pair-inconclusive",
+      "before": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "changed": { "type": "object", "additionalProperties": { "type": "string" } },
+              "patterned": { "type": "object", "patternProperties": { "^x": { "type": "string" } } }
+            }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "properties": {
+              "changed": { "type": "object", "additionalProperties": { "type": "number" } },
+              "patterned": { "type": "object", "patternProperties": { "^x": { "type": "string" } } }
+            }
+          }
+        }
+      },
+      "status": "inconclusive",
+      "expected": []
+    }
+  ]
+}

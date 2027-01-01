@@ -124,7 +124,9 @@ export function evaluateCostWiseProfilerComparison(input: unknown) {
       comparison.baselineWorkloadSize === null ||
       comparison.currentRevision !== snapshot.scope.headSha ||
       comparison.baselineRevision === comparison.currentRevision ||
-      comparison.baselineWorkloadSize !== comparison.currentWorkloadSize
+      comparison.baselineWorkloadSize !== comparison.currentWorkloadSize ||
+      !association.verified ||
+      association.outcome === 'inconclusive'
     )
       return [];
 
@@ -138,20 +140,63 @@ export function evaluateCostWiseProfilerComparison(input: unknown) {
         tier: comparison.tier,
         origin: 'check-run' as const,
         source: comparison.source,
-        outcome:
-          association.verified && association.outcome === 'confirmed'
-            ? ('confirmed' as const)
-            : association.outcome === 'not-confirmed'
-              ? ('not-confirmed' as const)
-              : ('inconclusive' as const),
+        outcome: association.outcome,
         matchedFindingId: association.findingId,
       },
     ];
   });
-  return evaluateCostWiseCi({
+  const result = evaluateCostWiseCi({
     scope: snapshot.scope,
     complete: true,
     findings: snapshot.findings,
     evidence,
   });
+  if (snapshot.comparisons.length === 0) return result;
+
+  const comparisonsById = new Map(
+    snapshot.comparisons.map((comparison) => [comparison.id, comparison]),
+  );
+  const coverage = new Map<string, string>();
+  for (const finding of snapshot.findings) {
+    const relevant = snapshot.associations
+      .filter((association) => association.findingId === finding.id)
+      .map((association) => comparisonsById.get(association.comparisonId))
+      .filter((comparison) => comparison !== undefined);
+    const hasVerifiedMatch = evidence.some((record) => record.matchedFindingId === finding.id);
+    if (hasVerifiedMatch) continue;
+    if (
+      relevant.some(
+        (comparison) => comparison.baselineRevision === null || comparison.baselineValue === null,
+      )
+    ) {
+      coverage.set(
+        finding.id,
+        'A supplied profiler comparison cannot support this finding because its baseline is absent.',
+      );
+    } else if (
+      relevant.some(
+        (comparison) =>
+          comparison.baselineWorkloadSize !== null &&
+          comparison.baselineWorkloadSize !== comparison.currentWorkloadSize,
+      )
+    ) {
+      coverage.set(
+        finding.id,
+        'A supplied profiler comparison cannot support this finding because workload sizes differ.',
+      );
+    } else {
+      coverage.set(
+        finding.id,
+        'Profiler comparison input was supplied, but no verified comparison supports this finding.',
+      );
+    }
+  }
+  if (coverage.size === 0) return result;
+
+  const findings = result.findings.map((finding) => {
+    const status = coverage.get(finding.id);
+    return status ? { ...finding, card: status } : finding;
+  });
+  const statuses = [...new Set(coverage.values())];
+  return { findings, summary: `${result.summary} ${statuses.join(' ')}` };
 }

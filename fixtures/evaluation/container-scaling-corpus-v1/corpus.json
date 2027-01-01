@@ -1,0 +1,262 @@
+[
+  {
+    "id": "several-containers-renamed-sidecar",
+    "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "inventory": {
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "complete": true,
+      "workload": {
+        "namespace": "payments",
+        "apiVersion": "apps/v1",
+        "kind": "Deployment",
+        "name": "checkout"
+      },
+      "containers": [
+        { "name": "checkout", "requests": { "memory": "256Mi" } },
+        { "name": "telemetry-v2", "requests": { "cpu": "50m" } },
+        { "name": "proxy", "requests": { "cpu": "25m", "memory": "32Mi" } }
+      ]
+    },
+    "changes": [
+      {
+        "file": "deploy/checkout-hpa.yaml",
+        "line": 18,
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "namespace": "payments", "name": "checkout" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "checkout" },
+            "metrics": [
+              {
+                "type": "ContainerResource",
+                "containerResource": {
+                  "name": "cpu",
+                  "container": "checkout",
+                  "target": { "type": "Utilization", "averageUtilization": 70 }
+                }
+              },
+              {
+                "type": "ContainerResource",
+                "containerResource": {
+                  "name": "memory",
+                  "container": "telemetry-v2",
+                  "target": { "type": "Utilization", "averageUtilization": 75 }
+                }
+              },
+              {
+                "type": "ContainerResource",
+                "containerResource": {
+                  "name": "cpu",
+                  "container": "telemetry",
+                  "target": { "type": "Utilization", "averageUtilization": 60 }
+                }
+              },
+              {
+                "type": "Resource",
+                "resource": {
+                  "name": "cpu",
+                  "target": { "type": "Utilization", "averageUtilization": 65 }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "expected": [
+      {
+        "file": "deploy/checkout-hpa.yaml",
+        "code": "request-missing",
+        "container": "checkout",
+        "resource": "cpu"
+      },
+      {
+        "file": "deploy/checkout-hpa.yaml",
+        "code": "request-missing",
+        "container": "telemetry-v2",
+        "resource": "memory"
+      },
+      {
+        "file": "deploy/checkout-hpa.yaml",
+        "code": "container-absent",
+        "container": "telemetry",
+        "resource": "cpu"
+      }
+    ]
+  },
+  {
+    "id": "same-workload-name-other-namespace",
+    "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "inventory": {
+      "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "complete": true,
+      "workload": {
+        "namespace": "billing",
+        "apiVersion": "apps/v1",
+        "kind": "Deployment",
+        "name": "web"
+      },
+      "containers": [{ "name": "web", "requests": { "cpu": "100m", "memory": "128Mi" } }]
+    },
+    "changes": [
+      {
+        "file": "deploy/payments-web-hpa.yaml",
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "namespace": "payments", "name": "web" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "web" },
+            "metrics": [
+              {
+                "type": "ContainerResource",
+                "containerResource": {
+                  "name": "cpu",
+                  "container": "web",
+                  "target": { "type": "Utilization", "averageUtilization": 55 }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "expected": [{ "file": "deploy/payments-web-hpa.yaml", "code": "inventory-mismatch" }]
+  },
+  {
+    "id": "incomplete-roster-unavailable",
+    "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+    "inventory": {
+      "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+      "complete": false,
+      "workload": {
+        "namespace": "payments",
+        "apiVersion": "apps/v1",
+        "kind": "Deployment",
+        "name": "api"
+      },
+      "containers": [{ "name": "api", "requests": { "cpu": "100m" } }]
+    },
+    "changes": [
+      {
+        "file": "deploy/api-hpa.yaml",
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "namespace": "payments" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "api" },
+            "metrics": [
+              {
+                "type": "ContainerResource",
+                "containerResource": {
+                  "name": "memory",
+                  "container": "api",
+                  "target": { "type": "Utilization", "averageUtilization": 70 }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "expected": [
+      {
+        "file": "deploy/api-hpa.yaml",
+        "code": "inventory-unavailable",
+        "container": "api",
+        "resource": "memory"
+      }
+    ]
+  },
+  {
+    "id": "duplicate-name-ambiguous",
+    "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+    "inventory": {
+      "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+      "complete": true,
+      "workload": {
+        "namespace": "payments",
+        "apiVersion": "apps/v1",
+        "kind": "Deployment",
+        "name": "worker"
+      },
+      "containers": [
+        { "name": "worker", "requests": { "cpu": "100m" } },
+        { "name": "worker", "requests": { "cpu": "200m" } }
+      ]
+    },
+    "changes": [
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "namespace": "payments" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "worker" },
+            "metrics": [
+              {
+                "type": "ContainerResource",
+                "containerResource": {
+                  "name": "cpu",
+                  "container": "worker",
+                  "target": { "type": "Utilization", "averageUtilization": 80 }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "expected": [
+      {
+        "file": "deploy/worker-hpa.yaml",
+        "code": "inventory-ambiguous",
+        "container": "worker",
+        "resource": "cpu"
+      }
+    ]
+  },
+  {
+    "id": "wrong-head-inventory-rejected",
+    "headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "inventory": {
+      "headSha": "ffffffffffffffffffffffffffffffffffffffff",
+      "complete": true,
+      "workload": {
+        "namespace": "payments",
+        "apiVersion": "apps/v1",
+        "kind": "Deployment",
+        "name": "api"
+      },
+      "containers": [{ "name": "api", "requests": { "cpu": "100m" } }]
+    },
+    "changes": [
+      {
+        "file": "deploy/api-hpa.yaml",
+        "manifest": {
+          "apiVersion": "autoscaling/v2",
+          "kind": "HorizontalPodAutoscaler",
+          "metadata": { "namespace": "payments" },
+          "spec": {
+            "scaleTargetRef": { "apiVersion": "apps/v1", "kind": "Deployment", "name": "api" },
+            "metrics": [
+              {
+                "type": "ContainerResource",
+                "containerResource": {
+                  "name": "cpu",
+                  "container": "api",
+                  "target": { "type": "Utilization", "averageUtilization": 70 }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "expected": [],
+    "reject": "head-mismatch"
+  }
+]

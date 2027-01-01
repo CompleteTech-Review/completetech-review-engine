@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "runs": [
+    { "reviewRunId": "run-early", "preset": "fast", "publishedAt": "2026-11-03T10:00:00Z" },
+    { "reviewRunId": "run-late", "preset": "deep", "publishedAt": "2026-11-03T10:03:00Z" }
+  ],
+  "findings": [
+    {
+      "findingId": "f1",
+      "reviewRunId": "run-early",
+      "agentId": "agent-a",
+      "publishedAt": "2026-11-03T10:01:00Z"
+    },
+    {
+      "findingId": "f2",
+      "reviewRunId": "run-early",
+      "agentId": "agent-b",
+      "publishedAt": "2026-11-03T10:01:00Z"
+    },
+    {
+      "findingId": "f3",
+      "reviewRunId": "run-late",
+      "agentId": "agent-a",
+      "publishedAt": "2026-11-03T10:04:00Z"
+    },
+    {
+      "findingId": "f4",
+      "reviewRunId": "run-late",
+      "agentId": "agent-b",
+      "publishedAt": "2026-11-03T10:04:00Z"
+    }
+  ],
+  "boundaries": [
+    "2026-11-03T09:59:00Z",
+    "2026-11-03T10:01:00Z",
+    "2026-11-03T10:02:00Z",
+    "2026-11-03T10:03:00Z",
+    "2026-11-03T10:04:00Z",
+    "2026-11-03T10:06:00Z"
+  ],
+  "expected": [
+    [],
+    [
+      { "agentId": "agent-a", "findings": 1, "accepted": 0, "rejected": 0, "undetermined": 1 },
+      { "agentId": "agent-b", "findings": 1, "accepted": 0, "rejected": 0, "undetermined": 1 }
+    ],
+    [
+      { "agentId": "agent-a", "findings": 1, "accepted": 1, "rejected": 0, "undetermined": 0 },
+      { "agentId": "agent-b", "findings": 1, "accepted": 0, "rejected": 1, "undetermined": 0 }
+    ],
+    [
+      { "agentId": "agent-a", "findings": 1, "accepted": 1, "rejected": 0, "undetermined": 0 },
+      { "agentId": "agent-b", "findings": 1, "accepted": 0, "rejected": 1, "undetermined": 0 }
+    ],
+    [
+      { "agentId": "agent-a", "findings": 2, "accepted": 1, "rejected": 0, "undetermined": 1 },
+      { "agentId": "agent-b", "findings": 2, "accepted": 0, "rejected": 1, "undetermined": 1 }
+    ],
+    [
+      { "agentId": "agent-a", "findings": 2, "accepted": 1, "rejected": 0, "undetermined": 1 },
+      { "agentId": "agent-b", "findings": 2, "accepted": 0, "rejected": 2, "undetermined": 0 }
+    ]
+  ]
+}
