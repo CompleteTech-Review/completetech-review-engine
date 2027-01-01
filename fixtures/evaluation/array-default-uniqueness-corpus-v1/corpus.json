@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "boolean-collision-reordered-properties",
+      "path": "/preferences",
+      "method": "patch",
+      "before": {
+        "flags": {
+          "type": "array",
+          "items": { "type": "boolean" },
+          "default": [false, true, false]
+        },
+        "fallbackFlags": {
+          "type": "array",
+          "items": { "type": "boolean" },
+          "default": [false, true]
+        }
+      },
+      "after": {
+        "fallbackFlags": {
+          "type": "array",
+          "items": { "type": "boolean" },
+          "default": [false, true],
+          "uniqueItems": true
+        },
+        "flags": {
+          "type": "array",
+          "items": { "type": "boolean" },
+          "default": [false, true, false],
+          "uniqueItems": true
+        }
+      },
+      "status": "complete",
+      "expected": [
+        {
+          "code": "duplicate-array-default-with-unique-items",
+          "path": "/preferences",
+          "method": "patch",
+          "property": "flags",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "numeric-collisions",
+      "path": "/routes",
+      "method": "post",
+      "before": {
+        "weights": {
+          "type": "array",
+          "items": { "type": "number" },
+          "default": [1.5, 2, 1.5, 1.5],
+          "uniqueItems": false
+        },
+        "priorities": { "type": "array", "items": { "type": "integer" }, "default": [0, 0] }
+      },
+      "after": {
+        "priorities": {
+          "type": "array",
+          "items": { "type": "integer" },
+          "default": [0, 0],
+          "uniqueItems": true
+        },
+        "weights": {
+          "type": "array",
+          "items": { "type": "number" },
+          "default": [1.5, 2, 1.5, 1.5],
+          "uniqueItems": true
+        }
+      },
+      "status": "complete",
+      "expected": [
+        {
+          "code": "duplicate-array-default-with-unique-items",
+          "path": "/routes",
+          "method": "post",
+          "property": "priorities",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "duplicate-array-default-with-unique-items",
+          "path": "/routes",
+          "method": "post",
+          "property": "weights",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "corrected-default",
+      "path": "/preferences",
+      "method": "patch",
+      "before": {
+        "flags": {
+          "type": "array",
+          "items": { "type": "boolean" },
+          "default": [false, true, false]
+        }
+      },
+      "after": {
+        "flags": {
+          "type": "array",
+          "items": { "type": "boolean" },
+          "default": [false, true],
+          "uniqueItems": true
+        }
+      },
+      "status": "complete",
+      "expected": []
+    },
+    {
+      "id": "already-active-constraint",
+      "path": "/routes",
+      "method": "post",
+      "before": {
+        "priorities": {
+          "type": "array",
+          "items": { "type": "integer" },
+          "default": [0, 0],
+          "uniqueItems": true
+        }
+      },
+      "after": {
+        "priorities": {
+          "type": "array",
+          "items": { "type": "integer" },
+          "default": [0, 0],
+          "uniqueItems": true
+        }
+      },
+      "status": "complete",
+      "expected": []
+    },
+    {
+      "id": "distinct-primitive-types",
+      "path": "/filters",
+      "method": "post",
+      "before": {
+        "values": { "type": "array", "default": [1, "1", true, "true", 0, false] }
+      },
+      "after": {
+        "values": {
+          "type": "array",
+          "default": [1, "1", true, "true", 0, false],
+          "uniqueItems": true
+        }
+      },
+      "status": "complete",
+      "expected": []
+    },
+    {
+      "id": "reordered-default",
+      "path": "/routes",
+      "method": "patch",
+      "before": {
+        "priorities": { "type": "array", "default": [1, 2, 1] }
+      },
+      "after": {
+        "priorities": { "type": "array", "default": [1, 1, 2], "uniqueItems": true }
+      },
+      "status": "complete",
+      "expected": []
+    },
+    {
+      "id": "unsupported-item-reference",
+      "path": "/preferences",
+      "method": "patch",
+      "before": {
+        "flags": {
+          "type": "array",
+          "items": { "$ref": "#/components/schemas/Flag" },
+          "default": [false, false]
+        }
+      },
+      "after": {
+        "flags": {
+          "type": "array",
+          "items": { "$ref": "#/components/schemas/Flag" },
+          "default": [false, false],
+          "uniqueItems": true
+        }
+      },
+      "status": "inconclusive",
+      "expected": [{ "code": "inconclusive" }]
+    }
+  ]
+}
