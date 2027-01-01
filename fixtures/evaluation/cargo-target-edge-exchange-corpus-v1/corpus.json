@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "cargo-target-edge-exchange-corpus-v1",
+  "targets": ["aarch64-apple-darwin", "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"],
+  "correspondence": [
+    { "canonicalId": "app", "basePackageId": "a1", "headPackageId": "a2" },
+    { "canonicalId": "codec", "basePackageId": "c1", "headPackageId": "c2" },
+    { "canonicalId": "wire", "basePackageId": "w1", "headPackageId": "w2" },
+    { "canonicalId": "helper", "basePackageId": "h1", "headPackageId": "h2" }
+  ],
+  "cases": [
+    {
+      "id": "package-exchange",
+      "label": "seeded",
+      "base": {
+        "aarch64-apple-darwin": [
+          { "pkg": "c1", "name": "codec", "dep_kinds": [{ "kind": null }] },
+          { "pkg": "w1", "name": "wire", "dep_kinds": [{ "kind": null }] }
+        ],
+        "x86_64-pc-windows-msvc": [
+          { "pkg": "w1", "name": "wire", "dep_kinds": [{ "kind": null }] }
+        ],
+        "x86_64-unknown-linux-gnu": [
+          { "pkg": "c1", "name": "codec", "dep_kinds": [{ "kind": null }] }
+        ]
+      },
+      "head": {
+        "x86_64-unknown-linux-gnu": [
+          { "pkg": "w2", "name": "wire", "dep_kinds": [{ "kind": null }] }
+        ],
+        "x86_64-pc-windows-msvc": [
+          { "pkg": "c2", "name": "codec", "dep_kinds": [{ "kind": null }] }
+        ],
+        "aarch64-apple-darwin": [
+          { "pkg": "w2", "name": "wire", "dep_kinds": [{ "kind": null }] },
+          { "pkg": "c2", "name": "codec", "dep_kinds": [{ "kind": null }] }
+        ]
+      },
+      "matrix": [
+        {
+          "from": "app",
+          "to": "codec",
+          "kind": "normal",
+          "classification": "shrunk",
+          "cells": ["retained", "gained", "lost"]
+        },
+        {
+          "from": "app",
+          "to": "wire",
+          "kind": "normal",
+          "classification": "shrunk",
+          "cells": ["retained", "lost", "gained"]
+        }
+      ]
+    },
+    {
+      "id": "loss-removal-and-rename",
+      "label": "seeded",
+      "base": {
+        "aarch64-apple-darwin": [
+          { "pkg": "c1", "name": "codec", "dep_kinds": [{ "kind": null }] },
+          { "pkg": "w1", "name": "wire", "dep_kinds": [{ "kind": null }] },
+          { "pkg": "h1", "name": "old_helper", "dep_kinds": [{ "kind": null }] }
+        ],
+        "x86_64-pc-windows-msvc": [
+          { "pkg": "w1", "name": "wire", "dep_kinds": [{ "kind": null }] },
+          { "pkg": "h1", "name": "old_helper", "dep_kinds": [{ "kind": null }] }
+        ],
+        "x86_64-unknown-linux-gnu": [
+          { "pkg": "c1", "name": "codec", "dep_kinds": [{ "kind": null }] },
+          { "pkg": "w1", "name": "wire", "dep_kinds": [{ "kind": null }] },
+          { "pkg": "h1", "name": "old_helper", "dep_kinds": [{ "kind": null }] }
+        ]
+      },
+      "head": {
+        "aarch64-apple-darwin": [
+          { "pkg": "c2", "name": "codec", "dep_kinds": [{ "kind": null }] },
+          { "pkg": "h2", "name": "new_helper", "dep_kinds": [{ "kind": null }] }
+        ],
+        "x86_64-pc-windows-msvc": [
+          { "pkg": "h2", "name": "new_helper", "dep_kinds": [{ "kind": null }] }
+        ],
+        "x86_64-unknown-linux-gnu": [
+          { "pkg": "h2", "name": "new_helper", "dep_kinds": [{ "kind": null }] }
+        ]
+      },
+      "matrix": [
+        {
+          "from": "app",
+          "to": "codec",
+          "kind": "normal",
+          "classification": "shrunk",
+          "cells": ["retained", "absent", "lost"]
+        },
+        {
+          "from": "app",
+          "to": "wire",
+          "kind": "normal",
+          "classification": "removed",
+          "cells": ["lost", "lost", "lost"]
+        },
+        {
+          "from": "app",
+          "to": "helper",
+          "kind": "normal",
+          "classification": "unchanged",
+          "cells": ["retained", "retained", "retained"]
+        }
+      ]
+    },
+    {
+      "id": "same-package-kind-exchange",
+      "label": "seeded",
+      "base": {
+        "aarch64-apple-darwin": [
+          { "pkg": "h1", "name": "helper", "dep_kinds": [{ "kind": "build" }, { "kind": "dev" }] }
+        ],
+        "x86_64-pc-windows-msvc": [
+          { "pkg": "h1", "name": "helper", "dep_kinds": [{ "kind": "build" }] }
+        ],
+        "x86_64-unknown-linux-gnu": [
+          { "pkg": "h1", "name": "helper", "dep_kinds": [{ "kind": "dev" }] }
+        ]
+      },
+      "head": {
+        "aarch64-apple-darwin": [
+          { "pkg": "h2", "name": "helper", "dep_kinds": [{ "kind": "dev" }, { "kind": "build" }] }
+        ],
+        "x86_64-pc-windows-msvc": [
+          { "pkg": "h2", "name": "helper", "dep_kinds": [{ "kind": "dev" }] }
+        ],
+        "x86_64-unknown-linux-gnu": [
+          { "pkg": "h2", "name": "helper", "dep_kinds": [{ "kind": "build" }] }
+        ]
+      },
+      "matrix": [
+        {
+          "from": "app",
+          "to": "helper",
+          "kind": "build",
+          "classification": "shrunk",
+          "cells": ["retained", "lost", "gained"]
+        },
+        {
+          "from": "app",
+          "to": "helper",
+          "kind": "dev",
+          "classification": "shrunk",
+          "cells": ["retained", "gained", "lost"]
+        }
+      ]
+    },
+    {
+      "id": "alias-only",
+      "label": "clean",
+      "base": {
+        "aarch64-apple-darwin": [
+          { "pkg": "c1", "name": "old_codec", "dep_kinds": [{ "kind": null }] }
+        ],
+        "x86_64-pc-windows-msvc": [],
+        "x86_64-unknown-linux-gnu": [
+          { "pkg": "c1", "name": "old_codec", "dep_kinds": [{ "kind": null }] }
+        ]
+      },
+      "head": {
+        "aarch64-apple-darwin": [
+          { "pkg": "c2", "name": "new_codec", "dep_kinds": [{ "kind": null }] }
+        ],
+        "x86_64-pc-windows-msvc": [],
+        "x86_64-unknown-linux-gnu": [
+          { "pkg": "c2", "name": "new_codec", "dep_kinds": [{ "kind": null }] }
+        ]
+      },
+      "matrix": [
+        {
+          "from": "app",
+          "to": "codec",
+          "kind": "normal",
+          "classification": "unchanged",
+          "cells": ["retained", "absent", "retained"]
+        }
+      ]
+    },
+    {
+      "id": "gain-only",
+      "label": "clean",
+      "base": {
+        "aarch64-apple-darwin": [{ "pkg": "w1", "name": "wire", "dep_kinds": [{ "kind": null }] }],
+        "x86_64-pc-windows-msvc": [],
+        "x86_64-unknown-linux-gnu": []
+      },
+      "head": {
+        "aarch64-apple-darwin": [{ "pkg": "w2", "name": "wire", "dep_kinds": [{ "kind": null }] }],
+        "x86_64-pc-windows-msvc": [],
+        "x86_64-unknown-linux-gnu": [
+          { "pkg": "w2", "name": "wire", "dep_kinds": [{ "kind": null }] }
+        ]
+      },
+      "matrix": [
+        {
+          "from": "app",
+          "to": "wire",
+          "kind": "normal",
+          "classification": "expanded",
+          "cells": ["retained", "absent", "gained"]
+        }
+      ]
+    }
+  ]
+}
