@@ -1,0 +1,7 @@
+# Release declaration condition order
+
+`compareReleaseTypesConditionOrder` compares caller supplied ordered export trees for one retained package subpath. The caller provides the type aware condition set and runtime condition set, and explicitly classifies each terminal target as a declaration or runtime target. Nested branches use their listed order; the first active condition wins and `default` is always eligible at its position.
+
+A finding requires a declaration target selected before, a runtime target selected under the type aware set after, and the same runtime target under the runtime set in both snapshots. This identifies a declaration branch displaced by a preceding active runtime branch while the observed runtime target remains stable. Incomplete trees suppress findings. Inputs have limits on total branches, depth, condition counts, target paths and source labels. Findings carry caller supplied source attribution and the `static_tool` evidence ceiling.
+
+The helper does not read package files, extract or authenticate trees, confirm that a subpath is public or retained, or emulate a particular Node, TypeScript or bundler version. It analyzes only the supplied condition sets and ordered trees. A caller must establish that the snapshots and their completeness claims correspond to the intended revisions. Rollback consists of removing this internal helper, its focused test, this note and its changeset; there is no public export or runtime wiring to revert.
