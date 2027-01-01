@@ -1,0 +1,445 @@
+{
+  "version": 1,
+  "provenance": { "status": "executed", "tool": "aria-lint", "toolVersion": "1.0.0" },
+  "mappings": {
+    "version": "aggregate-checkbox-state-v1",
+    "rules": [
+      {
+        "tool": "aria-lint",
+        "toolVersion": "1.0.0",
+        "rule": "aria/checkbox-group-state-mismatch",
+        "findingType": "aria",
+        "wcag": ["4.1.2"]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "pr-stale-mixed-shared-ids",
+      "nodes": [
+        {
+          "documentId": "search",
+          "id": "all",
+          "role": "checkbox",
+          "ariaChecked": "mixed",
+          "location": { "path": "src/Search.tsx", "line": 27, "column": 7 }
+        },
+        {
+          "documentId": "search",
+          "id": "open",
+          "role": "checkbox",
+          "ariaChecked": "false",
+          "location": { "path": "src/Search.tsx", "line": 28, "column": 9 }
+        },
+        {
+          "documentId": "search",
+          "id": "archived",
+          "role": "checkbox",
+          "ariaChecked": "false",
+          "location": { "path": "src/Search.tsx", "line": 29, "column": 9 }
+        },
+        {
+          "documentId": "inbox",
+          "id": "all",
+          "role": "checkbox",
+          "ariaChecked": "mixed",
+          "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 }
+        },
+        {
+          "documentId": "inbox",
+          "id": "open",
+          "role": "checkbox",
+          "ariaChecked": "true",
+          "location": { "path": "src/Inbox.tsx", "line": 15, "column": 7 }
+        },
+        {
+          "documentId": "inbox",
+          "id": "archived",
+          "role": "checkbox",
+          "ariaChecked": "true",
+          "location": { "path": "src/Inbox.tsx", "line": 16, "column": 7 }
+        }
+      ],
+      "groups": [
+        {
+          "documentId": "search",
+          "parentId": "all",
+          "aggregateRelationship": true,
+          "ariaControlsIds": ["open", "archived"],
+          "membershipComplete": true,
+          "rule": "aria/checkbox-group-state-mismatch",
+          "location": { "path": "src/Search.tsx", "line": 27, "column": 7 }
+        },
+        {
+          "documentId": "inbox",
+          "parentId": "all",
+          "aggregateRelationship": true,
+          "ariaControlsIds": ["open", "archived"],
+          "membershipComplete": true,
+          "rule": "aria/checkbox-group-state-mismatch",
+          "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 }
+        }
+      ],
+      "changedFiles": [
+        { "path": "src/Search.tsx", "lines": [{ "start": 27, "end": 27 }] },
+        { "path": "src/Inbox.tsx", "lines": [{ "start": 14, "end": 14 }] }
+      ],
+      "expected": {
+        "evaluations": [
+          {
+            "documentId": "inbox",
+            "parentId": "all",
+            "rule": "aria/checkbox-group-state-mismatch",
+            "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 },
+            "status": "mismatch",
+            "declaredParentState": "mixed",
+            "expectedParentState": "true",
+            "changeMatch": "changed_line"
+          },
+          {
+            "documentId": "search",
+            "parentId": "all",
+            "rule": "aria/checkbox-group-state-mismatch",
+            "location": { "path": "src/Search.tsx", "line": 27, "column": 7 },
+            "status": "mismatch",
+            "declaredParentState": "mixed",
+            "expectedParentState": "false",
+            "changeMatch": "changed_line"
+          }
+        ],
+        "diagnostics": [
+          {
+            "rule": "aria/checkbox-group-state-mismatch",
+            "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 },
+            "mapping": "mapped",
+            "findingType": "aria",
+            "wcag": ["4.1.2"],
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          },
+          {
+            "rule": "aria/checkbox-group-state-mismatch",
+            "location": { "path": "src/Search.tsx", "line": 27, "column": 7 },
+            "mapping": "mapped",
+            "findingType": "aria",
+            "wcag": ["4.1.2"],
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "pr-stale-checked",
+      "nodes": [
+        {
+          "documentId": "inbox",
+          "id": "all",
+          "role": "checkbox",
+          "ariaChecked": "true",
+          "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 }
+        },
+        {
+          "documentId": "inbox",
+          "id": "open",
+          "role": "checkbox",
+          "ariaChecked": "true",
+          "location": { "path": "src/Inbox.tsx", "line": 15, "column": 7 }
+        },
+        {
+          "documentId": "inbox",
+          "id": "archived",
+          "role": "checkbox",
+          "ariaChecked": "false",
+          "location": { "path": "src/Inbox.tsx", "line": 16, "column": 7 }
+        }
+      ],
+      "groups": [
+        {
+          "documentId": "inbox",
+          "parentId": "all",
+          "aggregateRelationship": true,
+          "ariaControlsIds": ["open", "archived"],
+          "membershipComplete": true,
+          "rule": "aria/checkbox-group-state-mismatch",
+          "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 }
+        }
+      ],
+      "changedFiles": [{ "path": "src/Inbox.tsx", "lines": [{ "start": 14, "end": 14 }] }],
+      "expected": {
+        "evaluations": [
+          {
+            "documentId": "inbox",
+            "parentId": "all",
+            "rule": "aria/checkbox-group-state-mismatch",
+            "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 },
+            "status": "mismatch",
+            "declaredParentState": "true",
+            "expectedParentState": "mixed",
+            "changeMatch": "changed_line"
+          }
+        ],
+        "diagnostics": [
+          {
+            "rule": "aria/checkbox-group-state-mismatch",
+            "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 },
+            "mapping": "mapped",
+            "findingType": "aria",
+            "wcag": ["4.1.2"],
+            "evidenceLevel": "static_tool",
+            "evidence": { "source": "static_tool", "tier": 0 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "pr-updated-parent",
+      "nodes": [
+        {
+          "documentId": "inbox",
+          "id": "all",
+          "role": "checkbox",
+          "ariaChecked": "mixed",
+          "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 }
+        },
+        {
+          "documentId": "inbox",
+          "id": "open",
+          "role": "checkbox",
+          "ariaChecked": "true",
+          "location": { "path": "src/Inbox.tsx", "line": 15, "column": 7 }
+        },
+        {
+          "documentId": "inbox",
+          "id": "archived",
+          "role": "checkbox",
+          "ariaChecked": "false",
+          "location": { "path": "src/Inbox.tsx", "line": 16, "column": 7 }
+        }
+      ],
+      "groups": [
+        {
+          "documentId": "inbox",
+          "parentId": "all",
+          "aggregateRelationship": true,
+          "ariaControlsIds": ["open", "archived"],
+          "membershipComplete": true,
+          "rule": "aria/checkbox-group-state-mismatch",
+          "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 }
+        }
+      ],
+      "changedFiles": [{ "path": "src/Inbox.tsx", "lines": [{ "start": 14, "end": 14 }] }],
+      "expected": {
+        "evaluations": [
+          {
+            "documentId": "inbox",
+            "parentId": "all",
+            "rule": "aria/checkbox-group-state-mismatch",
+            "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 },
+            "status": "consistent",
+            "declaredParentState": "mixed",
+            "expectedParentState": "mixed"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "pr-incomplete-membership",
+      "nodes": [
+        {
+          "documentId": "inbox",
+          "id": "all",
+          "role": "checkbox",
+          "ariaChecked": "mixed",
+          "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 }
+        },
+        {
+          "documentId": "inbox",
+          "id": "open",
+          "role": "checkbox",
+          "ariaChecked": "true",
+          "location": { "path": "src/Inbox.tsx", "line": 15, "column": 7 }
+        }
+      ],
+      "groups": [
+        {
+          "documentId": "inbox",
+          "parentId": "all",
+          "aggregateRelationship": true,
+          "ariaControlsIds": ["open"],
+          "membershipComplete": false,
+          "rule": "aria/checkbox-group-state-mismatch",
+          "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 }
+        }
+      ],
+      "changedFiles": [{ "path": "src/Inbox.tsx", "lines": [{ "start": 14, "end": 14 }] }],
+      "expected": {
+        "evaluations": [
+          {
+            "documentId": "inbox",
+            "parentId": "all",
+            "rule": "aria/checkbox-group-state-mismatch",
+            "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 },
+            "status": "inconclusive",
+            "reason": "incomplete_membership"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "pr-missing-child",
+      "nodes": [
+        {
+          "documentId": "inbox",
+          "id": "all",
+          "role": "checkbox",
+          "ariaChecked": "true",
+          "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 }
+        },
+        {
+          "documentId": "inbox",
+          "id": "open",
+          "role": "checkbox",
+          "ariaChecked": "true",
+          "location": { "path": "src/Inbox.tsx", "line": 15, "column": 7 }
+        },
+        {
+          "documentId": "search",
+          "id": "archived",
+          "role": "checkbox",
+          "ariaChecked": "false",
+          "location": { "path": "src/Search.tsx", "line": 29, "column": 9 }
+        }
+      ],
+      "groups": [
+        {
+          "documentId": "inbox",
+          "parentId": "all",
+          "aggregateRelationship": true,
+          "ariaControlsIds": ["open", "archived"],
+          "membershipComplete": true,
+          "rule": "aria/checkbox-group-state-mismatch",
+          "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 }
+        }
+      ],
+      "changedFiles": [{ "path": "src/Inbox.tsx", "lines": [{ "start": 14, "end": 14 }] }],
+      "expected": {
+        "evaluations": [
+          {
+            "documentId": "inbox",
+            "parentId": "all",
+            "rule": "aria/checkbox-group-state-mismatch",
+            "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 },
+            "status": "inconclusive",
+            "reason": "missing_child"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "pr-unknown-child",
+      "nodes": [
+        {
+          "documentId": "inbox",
+          "id": "all",
+          "role": "checkbox",
+          "ariaChecked": "true",
+          "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 }
+        },
+        {
+          "documentId": "inbox",
+          "id": "open",
+          "role": "checkbox",
+          "ariaChecked": "true",
+          "location": { "path": "src/Inbox.tsx", "line": 15, "column": 7 }
+        },
+        {
+          "documentId": "inbox",
+          "id": "archived",
+          "role": "checkbox",
+          "ariaChecked": "unknown",
+          "location": { "path": "src/Inbox.tsx", "line": 16, "column": 7 }
+        }
+      ],
+      "groups": [
+        {
+          "documentId": "inbox",
+          "parentId": "all",
+          "aggregateRelationship": true,
+          "ariaControlsIds": ["open", "archived"],
+          "membershipComplete": true,
+          "rule": "aria/checkbox-group-state-mismatch",
+          "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 }
+        }
+      ],
+      "changedFiles": [{ "path": "src/Inbox.tsx", "lines": [{ "start": 14, "end": 14 }] }],
+      "expected": {
+        "evaluations": [
+          {
+            "documentId": "inbox",
+            "parentId": "all",
+            "rule": "aria/checkbox-group-state-mismatch",
+            "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 },
+            "status": "inconclusive",
+            "reason": "unknown_child_state"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "pr-controls-only",
+      "nodes": [
+        {
+          "documentId": "inbox",
+          "id": "all",
+          "role": "checkbox",
+          "ariaChecked": "true",
+          "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 }
+        },
+        {
+          "documentId": "inbox",
+          "id": "open",
+          "role": "checkbox",
+          "ariaChecked": "true",
+          "location": { "path": "src/Inbox.tsx", "line": 15, "column": 7 }
+        },
+        {
+          "documentId": "inbox",
+          "id": "archived",
+          "role": "checkbox",
+          "ariaChecked": "false",
+          "location": { "path": "src/Inbox.tsx", "line": 16, "column": 7 }
+        }
+      ],
+      "groups": [
+        {
+          "documentId": "inbox",
+          "parentId": "all",
+          "aggregateRelationship": false,
+          "ariaControlsIds": ["open", "archived"],
+          "membershipComplete": true,
+          "rule": "aria/checkbox-group-state-mismatch",
+          "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 }
+        }
+      ],
+      "changedFiles": [{ "path": "src/Inbox.tsx", "lines": [{ "start": 14, "end": 14 }] }],
+      "expected": {
+        "evaluations": [
+          {
+            "documentId": "inbox",
+            "parentId": "all",
+            "rule": "aria/checkbox-group-state-mismatch",
+            "location": { "path": "src/Inbox.tsx", "line": 14, "column": 5 },
+            "status": "skipped",
+            "reason": "not_aggregate"
+          }
+        ],
+        "diagnostics": []
+      }
+    }
+  ]
+}
