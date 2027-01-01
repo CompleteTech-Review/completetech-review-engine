@@ -143,7 +143,14 @@ parallel stages or provider selection.
 
 The [bounded stage tests](../../packages/review/test/bounded-mock-stage.test.ts)
 cover worker completion, timeout, cancellation, cleanup and independent concurrent
-runs. The [worker tests](../../apps/worker/test/mock-execution.test.ts) exercise the
+runs. The native worker observer also rejects a termination acknowledgement after
+the worker exits, for both fixed and observed worker data, and verifies the
+incomplete failure and abort-listener removal. The
+[sequence cleanup tests](../../apps/worker/test/mock-sequence-cleanup.test.ts)
+drive the real `executeMockStageSequence` through first and second stage cleanup
+rejection, verify publication withholding and no later worker start, race delayed
+cleanup rejection with cancellation, and complete a successful subsequent sequence
+with every worker drained. The [worker tests](../../apps/worker/test/mock-execution.test.ts) exercise the
 controlled sequence through `createMockReviewExecutor`, alongside explicit
 configuration, tenant binding and persistence failures. The
 [stage failure persistence tests](../../apps/worker/test/stage-failure-persistence.test.ts)
