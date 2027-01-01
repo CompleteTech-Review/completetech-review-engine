@@ -1,0 +1,379 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "mandatory-subset-conflict",
+      "before": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "enum": ["a", "b"] },
+              { "type": "string", "enum": ["a", "b"] },
+              { "type": "string", "enum": ["b", "c"] }
+            ],
+            "minItems": 3,
+            "uniqueItems": false
+          }
+        },
+        "required": ["codes"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "enum": ["a"] },
+              { "type": "string", "enum": ["a"] },
+              { "type": "string", "enum": ["b", "c"] }
+            ],
+            "minItems": 3,
+            "uniqueItems": true
+          }
+        },
+        "required": ["codes"]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [
+          {
+            "code": "newly-impossible-required-tuple-prefix",
+            "property": "codes",
+            "positions": [0, 1],
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "nonadjacent-subset-conflict",
+      "before": {
+        "type": "object",
+        "properties": {
+          "slots": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "enum": ["a"] },
+              { "type": "string", "enum": ["b", "c"] },
+              { "type": "string", "enum": ["a"] }
+            ],
+            "minItems": 3,
+            "uniqueItems": false
+          }
+        },
+        "required": ["slots"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "slots": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "enum": ["a"] },
+              { "type": "string", "enum": ["b", "c"] },
+              { "type": "string", "enum": ["a"] }
+            ],
+            "minItems": 3,
+            "uniqueItems": true
+          }
+        },
+        "required": ["slots"]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [
+          {
+            "code": "newly-impossible-required-tuple-prefix",
+            "property": "slots",
+            "positions": [0, 2],
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "reassignment-succeeds",
+      "before": {
+        "type": "object",
+        "properties": {
+          "roles": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "enum": ["a", "b"] },
+              { "type": "string", "enum": ["a"] },
+              { "type": "string", "enum": ["c"] }
+            ],
+            "minItems": 3,
+            "uniqueItems": false
+          }
+        },
+        "required": ["roles"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "roles": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "enum": ["a", "b"] },
+              { "type": "string", "enum": ["a"] },
+              { "type": "string", "enum": ["c"] }
+            ],
+            "minItems": 3,
+            "uniqueItems": true
+          }
+        },
+        "required": ["roles"]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "optional-suffix-ignored",
+      "before": {
+        "type": "object",
+        "properties": {
+          "tags": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "enum": ["a"] },
+              { "type": "string", "enum": ["b"] },
+              { "type": "string", "enum": ["a"] }
+            ],
+            "minItems": 2,
+            "uniqueItems": false
+          }
+        },
+        "required": ["tags"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "tags": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "enum": ["a"] },
+              { "type": "string", "enum": ["b"] },
+              { "type": "string", "enum": ["a"] }
+            ],
+            "minItems": 2,
+            "uniqueItems": true
+          }
+        },
+        "required": ["tags"]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "typed-primitives-distinct",
+      "before": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "enum": ["1"] },
+              { "type": "integer", "enum": [1] },
+              { "type": "boolean", "enum": [true] },
+              { "type": "null", "enum": [null] }
+            ],
+            "minItems": 4,
+            "uniqueItems": false
+          }
+        },
+        "required": ["values"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "enum": ["1"] },
+              { "type": "integer", "enum": [1] },
+              { "type": "boolean", "enum": [true] },
+              { "type": "null", "enum": [null] }
+            ],
+            "minItems": 4,
+            "uniqueItems": true
+          }
+        },
+        "required": ["values"]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "typed-integer-number-conflict",
+      "before": {
+        "type": "object",
+        "properties": {
+          "tokens": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "integer", "enum": [1] },
+              { "type": "number", "enum": [1] },
+              { "type": "string", "enum": ["1", "other"] }
+            ],
+            "minItems": 3,
+            "uniqueItems": false
+          }
+        },
+        "required": ["tokens"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "tokens": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "integer", "enum": [1] },
+              { "type": "number", "enum": [1] },
+              { "type": "string", "enum": ["1", "other"] }
+            ],
+            "minItems": 3,
+            "uniqueItems": true
+          }
+        },
+        "required": ["tokens"]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [
+          {
+            "code": "newly-impossible-required-tuple-prefix",
+            "property": "tokens",
+            "positions": [0, 1],
+            "evidenceLevel": "model_inferred"
+          }
+        ]
+      }
+    },
+    {
+      "id": "removed-uniqueness-constraint",
+      "before": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "enum": ["x"] },
+              { "type": "string", "enum": ["x"] }
+            ],
+            "minItems": 2,
+            "uniqueItems": true
+          }
+        },
+        "required": ["codes"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "enum": ["x"] },
+              { "type": "string", "enum": ["x"] }
+            ],
+            "minItems": 2,
+            "uniqueItems": false
+          }
+        },
+        "required": ["codes"]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "complete",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unsupported-items-keyword",
+      "before": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "array",
+            "prefixItems": [{ "type": "string", "enum": ["a"] }],
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": ["codes"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "array",
+            "items": { "type": "string", "enum": ["a"] },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": ["codes"]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [{ "code": "inconclusive", "evidenceLevel": "model_inferred" }]
+      }
+    },
+    {
+      "id": "duplicate-enum-entry",
+      "before": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "array",
+            "prefixItems": [{ "type": "string", "enum": ["a"] }],
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": ["codes"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "type": "array",
+            "prefixItems": [{ "type": "string", "enum": ["a", "a"] }],
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": ["codes"]
+      },
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "status": "inconclusive",
+        "evidenceLevel": "model_inferred",
+        "diagnostics": [{ "code": "inconclusive", "evidenceLevel": "model_inferred" }]
+      }
+    }
+  ]
+}
