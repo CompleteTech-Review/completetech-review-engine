@@ -1,0 +1,519 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "one-sided-rotation",
+      "description": "Only the referenced columns rotate; child columns and both complete sets remain identical.",
+      "status": "seeded",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["tenant_id", "region_id", "id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["region_id", "id", "tenant_id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/201_fk_pairing.sql",
+          "line": 9
+        }
+      ],
+      "labels": {
+        "conclusive": true,
+        "remappings": [
+          {
+            "foreignKey": {
+              "schema": "app",
+              "table": "children",
+              "constraint": "fk_parent"
+            },
+            "before": [
+              {
+                "column": "tenant_id",
+                "referencedColumn": "tenant_id"
+              },
+              {
+                "column": "region_id",
+                "referencedColumn": "region_id"
+              },
+              {
+                "column": "item_id",
+                "referencedColumn": "id"
+              }
+            ],
+            "after": [
+              {
+                "column": "tenant_id",
+                "referencedColumn": "region_id"
+              },
+              {
+                "column": "region_id",
+                "referencedColumn": "id"
+              },
+              {
+                "column": "item_id",
+                "referencedColumn": "tenant_id"
+              }
+            ],
+            "sources": [
+              {
+                "path": "migrations/201_fk_pairing.sql",
+                "line": 9
+              }
+            ]
+          }
+        ],
+        "sourceAttribution": [
+          {
+            "path": "migrations/201_fk_pairing.sql",
+            "line": 9
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      }
+    },
+    {
+      "id": "joint-permutation",
+      "description": "Both ordered lists move together, preserving all three child to parent associations.",
+      "status": "clean",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["tenant_id", "region_id", "id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["item_id", "tenant_id", "region_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["id", "tenant_id", "region_id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/201_fk_pairing.sql",
+          "line": 18
+        }
+      ],
+      "labels": {
+        "conclusive": true,
+        "remappings": [],
+        "sourceAttribution": [],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      }
+    },
+    {
+      "id": "partial-swap",
+      "description": "Two referenced columns swap while the tenant association stays unchanged.",
+      "status": "seeded",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["tenant_id", "region_id", "id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["tenant_id", "id", "region_id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/201_fk_pairing.sql",
+          "line": 27
+        }
+      ],
+      "labels": {
+        "conclusive": true,
+        "remappings": [
+          {
+            "foreignKey": {
+              "schema": "app",
+              "table": "children",
+              "constraint": "fk_parent"
+            },
+            "before": [
+              {
+                "column": "tenant_id",
+                "referencedColumn": "tenant_id"
+              },
+              {
+                "column": "region_id",
+                "referencedColumn": "region_id"
+              },
+              {
+                "column": "item_id",
+                "referencedColumn": "id"
+              }
+            ],
+            "after": [
+              {
+                "column": "tenant_id",
+                "referencedColumn": "tenant_id"
+              },
+              {
+                "column": "region_id",
+                "referencedColumn": "id"
+              },
+              {
+                "column": "item_id",
+                "referencedColumn": "region_id"
+              }
+            ],
+            "sources": [
+              {
+                "path": "migrations/201_fk_pairing.sql",
+                "line": 27
+              }
+            ]
+          }
+        ],
+        "sourceAttribution": [
+          {
+            "path": "migrations/201_fk_pairing.sql",
+            "line": 27
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      }
+    },
+    {
+      "id": "same-name-distinct-schemas",
+      "description": "The same constraint name occurs in app and archive; only app.children changes its pairing.",
+      "status": "seeded",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["tenant_id", "region_id", "id"]
+          },
+          {
+            "schema": "archive",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["tenant_id", "region_id", "id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["region_id", "id", "tenant_id"]
+          },
+          {
+            "schema": "archive",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["tenant_id", "region_id", "id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/201_fk_pairing.sql",
+          "line": 36
+        }
+      ],
+      "labels": {
+        "conclusive": true,
+        "remappings": [
+          {
+            "foreignKey": {
+              "schema": "app",
+              "table": "children",
+              "constraint": "fk_parent"
+            },
+            "before": [
+              {
+                "column": "tenant_id",
+                "referencedColumn": "tenant_id"
+              },
+              {
+                "column": "region_id",
+                "referencedColumn": "region_id"
+              },
+              {
+                "column": "item_id",
+                "referencedColumn": "id"
+              }
+            ],
+            "after": [
+              {
+                "column": "tenant_id",
+                "referencedColumn": "region_id"
+              },
+              {
+                "column": "region_id",
+                "referencedColumn": "id"
+              },
+              {
+                "column": "item_id",
+                "referencedColumn": "tenant_id"
+              }
+            ],
+            "sources": [
+              {
+                "path": "migrations/201_fk_pairing.sql",
+                "line": 36
+              }
+            ]
+          }
+        ],
+        "sourceAttribution": [
+          {
+            "path": "migrations/201_fk_pairing.sql",
+            "line": 36
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      }
+    },
+    {
+      "id": "changed-target-table",
+      "description": "A retained identity points to a different target table; this is not scored as a column remapping.",
+      "status": "clean",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["tenant_id", "region_id", "id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents_v2",
+            "referencedColumns": ["tenant_id", "region_id", "id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/201_fk_pairing.sql",
+          "line": 45
+        }
+      ],
+      "labels": {
+        "conclusive": true,
+        "remappings": [],
+        "sourceAttribution": [],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      }
+    },
+    {
+      "id": "ambiguous-identity",
+      "description": "Duplicate identities in a complete before snapshot make the pairing inconclusive.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["tenant_id", "region_id", "id"]
+          },
+          {
+            "schema": "app",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["tenant_id", "region_id", "id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["region_id", "id", "tenant_id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/201_fk_pairing.sql",
+          "line": 54
+        }
+      ],
+      "labels": {
+        "conclusive": false,
+        "remappings": [],
+        "sourceAttribution": [
+          {
+            "path": "migrations/201_fk_pairing.sql",
+            "line": 54
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      },
+      "status": "unavailable"
+    },
+    {
+      "id": "incomplete-after-snapshot",
+      "description": "A partial after inventory cannot confirm a missing or changed pairing.",
+      "before": {
+        "complete": true,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["tenant_id", "region_id", "id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "foreignKeys": [
+          {
+            "schema": "app",
+            "table": "children",
+            "constraint": "fk_parent",
+            "columns": ["tenant_id", "region_id", "item_id"],
+            "referencedSchema": "app",
+            "referencedTable": "parents",
+            "referencedColumns": ["region_id", "id", "tenant_id"]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "path": "migrations/201_fk_pairing.sql",
+          "line": 54
+        }
+      ],
+      "labels": {
+        "conclusive": false,
+        "remappings": [],
+        "sourceAttribution": [
+          {
+            "path": "migrations/201_fk_pairing.sql",
+            "line": 54
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      },
+      "status": "unavailable"
+    }
+  ]
+}
