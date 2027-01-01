@@ -163,25 +163,33 @@ export interface InterviewRound {
   readonly body: string;
 }
 
-/** Render one planner-compatible round. No registration or I/O is performed. */
-export function renderInterviewRound(
-  manifest: unknown,
+export interface InterviewQuestionSelection {
+  readonly manifest: unknown;
+  /** Zero-based index in the registered rubric named by `manifest`. */
+  readonly questionIndex: number;
+}
+
+interface RenderableQuestion {
+  readonly specialistId: string;
+  readonly question: InterviewRubric['questions'][number];
+}
+
+function renderQuestions(
+  selected: readonly RenderableQuestion[],
   firstQuestionNumber: number,
 ): InterviewRound | null {
-  const rubric = resolveInterviewRubric(manifest);
   if (
-    !rubric ||
     !Number.isInteger(firstQuestionNumber) ||
     firstQuestionNumber < 1 ||
-    firstQuestionNumber + rubric.questions.length - 1 > 999
+    firstQuestionNumber + selected.length - 1 > 999
   )
     return null;
-  const questions = rubric.questions.map((item, index) => ({
+  const questions = selected.map(({ specialistId, question }, index) => ({
     question: firstQuestionNumber + index,
     position: index + 1,
-    specialistId: rubric.agentKey,
-    prompt: item.prompt,
-    options: item.options.map((option, optionIndex) => ({
+    specialistId,
+    prompt: question.prompt,
+    options: question.options.map((option, optionIndex) => ({
       key: String.fromCharCode(65 + optionIndex),
       text: `${option.text} (${option.label}) ${option.reason}`,
     })),
@@ -192,9 +200,52 @@ export function renderInterviewRound(
         `Question ${item.question}: ${item.prompt}`,
         ...item.options.map((option) => `- [ ] ${item.question}${option.key} ${option.text}`),
         '',
-        `Why it matters ${rubric.questions[index]!.whyItMatters}`,
+        `Why it matters ${selected[index]!.question.whyItMatters}`,
       ].join('\n'),
     )
     .join('\n\n');
   return freeze({ questions, body });
+}
+
+/** Render one to three explicitly selected registered questions as checkboxes. */
+export function renderInterviewQuestionSelection(
+  selection: readonly InterviewQuestionSelection[],
+  firstQuestionNumber: number,
+): InterviewRound | null {
+  if (!Array.isArray(selection) || selection.length < 1 || selection.length > 3) return null;
+  const selected: RenderableQuestion[] = [];
+  const seen = new Set<string>();
+  for (const item of selection) {
+    if (!item || typeof item !== 'object' || !('manifest' in item)) return null;
+    const rubric = resolveInterviewRubric(item.manifest);
+    if (
+      !rubric ||
+      !Number.isInteger(item.questionIndex) ||
+      item.questionIndex < 0 ||
+      item.questionIndex >= rubric.questions.length
+    )
+      return null;
+    const identity = `${rubric.agentKey}:${item.questionIndex}`;
+    if (seen.has(identity)) return null;
+    seen.add(identity);
+    selected.push({
+      specialistId: rubric.agentKey,
+      question: rubric.questions[item.questionIndex]!,
+    });
+  }
+  return renderQuestions(selected, firstQuestionNumber);
+}
+
+/** Render one planner-compatible round. No registration or I/O is performed. */
+export function renderInterviewRound(
+  manifest: unknown,
+  firstQuestionNumber: number,
+): InterviewRound | null {
+  const rubric = resolveInterviewRubric(manifest);
+  return rubric
+    ? renderQuestions(
+        rubric.questions.map((item) => ({ specialistId: rubric.agentKey, question: item })),
+        firstQuestionNumber,
+      )
+    : null;
 }
