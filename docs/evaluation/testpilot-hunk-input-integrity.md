@@ -1,0 +1,5 @@
+# TestPilot hunk input integrity
+
+`buildTestpilotHunkAttribution` copies each file path and each hunk ID and endpoint into owned rows before sorting, validating overlap, or calling the line mapper. A changing accessor therefore cannot substitute a second identity or range between duplicate checking and output. Missing own slots in the file or hunk arrays, malformed IDs, invalid ranges, duplicate IDs within a file, and overlapping hunks fail with `NormalizationError('invalid_changed_lines')`. A hunk ID may still be reused in a different file.
+
+The focused integrity suite also checks adjacent hunks where `buildTestpilotLineMap` merges covered intervals. Per-hunk coverage is intersected with the captured endpoints, while the summary changed and covered totals reconcile with the line map. This remains contextual per-test coverage: it does not prove report completeness or provenance, establish outcomes, run tests, or access GitHub. Caller supplied bindings and identities retain the existing evidence limits.

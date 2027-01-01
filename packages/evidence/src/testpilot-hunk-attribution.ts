@@ -43,31 +43,46 @@ export function buildTestpilotHunkAttribution(
   reports: readonly TestCoverageReport[],
 ): TestpilotHunkAttribution {
   if (!Array.isArray(changedFiles)) throw new NormalizationError('invalid_changed_lines');
-  const mapperInput = changedFiles.map((file: TestpilotHunkFile) => {
-    if (!file || !Array.isArray(file.hunks)) throw new NormalizationError('invalid_changed_lines');
+  const fileCount = changedFiles.length;
+  const mapperInput: { path: string; hunks: TestpilotChangedHunk[] }[] = [];
+  for (let fileIndex = 0; fileIndex < fileCount; fileIndex++) {
+    if (!Object.hasOwn(changedFiles, fileIndex))
+      throw new NormalizationError('invalid_changed_lines');
+    const file = changedFiles[fileIndex];
+    if (!file) throw new NormalizationError('invalid_changed_lines');
+    const path = file.path;
+    const sourceHunks = file.hunks;
+    if (!Array.isArray(sourceHunks)) throw new NormalizationError('invalid_changed_lines');
+    const hunkCount = sourceHunks.length;
     const identities = new Set<string>();
-    const hunks = file.hunks
-      .map((hunk: TestpilotChangedHunk) => {
-        if (
-          !hunk ||
-          typeof hunk.id !== 'string' ||
-          !/^[A-Za-z0-9][A-Za-z0-9._:/#@+-]{0,255}$/u.test(hunk.id) ||
-          identities.has(hunk.id) ||
-          !Number.isSafeInteger(hunk.start) ||
-          !Number.isSafeInteger(hunk.end) ||
-          hunk.start < 1 ||
-          hunk.end < hunk.start
-        )
-          throw new NormalizationError('invalid_changed_lines');
-        identities.add(hunk.id);
-        return { id: hunk.id, start: hunk.start, end: hunk.end };
-      })
-      .sort((a, b) => a.start - b.start || a.end - b.end || compare(a.id, b.id));
+    const hunks: TestpilotChangedHunk[] = [];
+    for (let hunkIndex = 0; hunkIndex < hunkCount; hunkIndex++) {
+      if (!Object.hasOwn(sourceHunks, hunkIndex))
+        throw new NormalizationError('invalid_changed_lines');
+      const sourceHunk = sourceHunks[hunkIndex];
+      if (!sourceHunk) throw new NormalizationError('invalid_changed_lines');
+      const id = sourceHunk.id;
+      const start = sourceHunk.start;
+      const end = sourceHunk.end;
+      if (
+        typeof id !== 'string' ||
+        !/^[A-Za-z0-9][A-Za-z0-9._:/#@+-]{0,255}$/u.test(id) ||
+        identities.has(id) ||
+        !Number.isSafeInteger(start) ||
+        !Number.isSafeInteger(end) ||
+        start < 1 ||
+        end < start
+      )
+        throw new NormalizationError('invalid_changed_lines');
+      identities.add(id);
+      hunks.push({ id, start, end });
+    }
+    hunks.sort((a, b) => a.start - b.start || a.end - b.end || compare(a.id, b.id));
     for (let i = 1; i < hunks.length; i++)
       if (hunks[i]!.start <= hunks[i - 1]!.end)
         throw new NormalizationError('invalid_changed_lines');
-    return { path: file.path, hunks };
-  });
+    mapperInput.push({ path, hunks });
+  }
 
   // The mapper validates paths, file uniqueness, report bindings and coverage input once.
   const lineMap = buildTestpilotLineMap(
