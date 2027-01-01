@@ -1,0 +1,255 @@
+{
+  "version": 1,
+  "corpus": "doc-smith-baseline-v1",
+  "cases": [
+    {
+      "id": "moved-page",
+      "description": "A relative link points to a page that moved from docs/guides/setup.md to docs/guides/getting-started.md while unrelated links remain valid.",
+      "input": {
+        "files": [
+          { "path": "README.md" },
+          { "path": "docs/index.md", "anchors": ["welcome"] },
+          { "path": "docs/overview.md", "anchors": ["summary"] },
+          {
+            "path": "docs/guides/getting-started.md",
+            "anchors": ["overview", "quickstart", "verify"]
+          }
+        ],
+        "links": [
+          {
+            "sourcePath": "docs/index.md",
+            "line": 8,
+            "destination": "./overview.md#summary"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 12,
+            "destination": "guides/setup.md#install"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 15,
+            "destination": "https://example.test/reference"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 18,
+            "destination": "../README.md"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "missing-file",
+          "sourcePath": "docs/index.md",
+          "line": 12,
+          "destination": "guides/setup.md#install"
+        }
+      ]
+    },
+    {
+      "id": "stale-fragment",
+      "description": "A relative link resolves to docs/guides/getting-started.md but uses a stale fragment #install instead of #quickstart.",
+      "input": {
+        "files": [
+          { "path": "README.md" },
+          { "path": "docs/index.md", "anchors": ["welcome"] },
+          {
+            "path": "docs/guides/getting-started.md",
+            "anchors": ["overview", "quickstart", "verify"]
+          }
+        ],
+        "links": [
+          {
+            "sourcePath": "docs/index.md",
+            "line": 10,
+            "destination": "guides/getting-started.md#quickstart"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 14,
+            "destination": "guides/getting-started.md#install"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 19,
+            "destination": "../README.md"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "missing-anchor",
+          "sourcePath": "docs/index.md",
+          "line": 14,
+          "destination": "guides/getting-started.md#install"
+        }
+      ]
+    },
+    {
+      "id": "fixed-revision",
+      "description": "The moved page path and stale fragment are updated to match the current tree and renderer-supplied anchors.",
+      "input": {
+        "files": [
+          { "path": "README.md" },
+          { "path": "docs/index.md", "anchors": ["welcome"] },
+          { "path": "docs/overview.md", "anchors": ["summary"] },
+          {
+            "path": "docs/guides/getting-started.md",
+            "anchors": ["overview", "quickstart", "verify"]
+          }
+        ],
+        "links": [
+          {
+            "sourcePath": "docs/index.md",
+            "line": 8,
+            "destination": "./overview.md#summary"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 12,
+            "destination": "guides/getting-started.md#quickstart"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 14,
+            "destination": "guides/getting-started.md#verify"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 15,
+            "destination": "https://example.test/reference"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 18,
+            "destination": "../README.md"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "duplicate-heading-suffix",
+      "description": "Exact renderer-supplied duplicate heading suffixes match #errors and #errors-1 while #errors-2 is missing.",
+      "input": {
+        "files": [
+          {
+            "path": "docs/reference/api.md",
+            "anchors": ["errors", "errors-1", "limits"]
+          },
+          {
+            "path": "docs/guides/getting-started.md",
+            "anchors": ["overview", "quickstart"]
+          }
+        ],
+        "links": [
+          {
+            "sourcePath": "docs/reference/api.md",
+            "line": 22,
+            "destination": "#errors"
+          },
+          {
+            "sourcePath": "docs/reference/api.md",
+            "line": 25,
+            "destination": "#errors-1"
+          },
+          {
+            "sourcePath": "docs/reference/api.md",
+            "line": 28,
+            "destination": "#errors-2"
+          },
+          {
+            "sourcePath": "docs/reference/api.md",
+            "line": 31,
+            "destination": "../guides/getting-started.md#overview"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "missing-anchor",
+          "sourcePath": "docs/reference/api.md",
+          "line": 28,
+          "destination": "#errors-2"
+        }
+      ]
+    },
+    {
+      "id": "unavailable-anchor-inventory",
+      "description": "A link with a fragment to a file whose anchors inventory is omitted reports unknown-anchors independently from missing files and anchors.",
+      "input": {
+        "files": [{ "path": "CHANGELOG.md" }, { "path": "docs/index.md", "anchors": ["welcome"] }],
+        "links": [
+          {
+            "sourcePath": "docs/index.md",
+            "line": 17,
+            "destination": "../CHANGELOG.md"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 20,
+            "destination": "../CHANGELOG.md#v2"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 23,
+            "destination": "#welcome"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "unknown-anchors",
+          "sourcePath": "docs/index.md",
+          "line": 20,
+          "destination": "../CHANGELOG.md#v2"
+        }
+      ]
+    },
+    {
+      "id": "clean-unrelated",
+      "description": "Clean synthetic head exercising relative parent traversal, query stripping, percent-encoded spaces, same-document anchors and external schemes without fetching.",
+      "input": {
+        "files": [
+          { "path": "docs/index.md", "anchors": ["welcome"] },
+          { "path": "docs/guides/local dev.md", "anchors": ["setup"] },
+          { "path": "docs/guides/getting-started.md", "anchors": ["overview"] }
+        ],
+        "links": [
+          {
+            "sourcePath": "docs/index.md",
+            "line": 6,
+            "destination": "guides/local%20dev.md?view=full#setup"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 9,
+            "destination": "./guides/../guides/getting-started.md#overview"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 11,
+            "destination": "?tab=docs#welcome"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 13,
+            "destination": "https://example.test/guide"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 14,
+            "destination": "//example.test/assets"
+          },
+          {
+            "sourcePath": "docs/index.md",
+            "line": 15,
+            "destination": "mailto:docs@example.test"
+          }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
