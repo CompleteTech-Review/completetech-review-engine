@@ -20,6 +20,8 @@ export type PacedWriteResult = Readonly<{
   stoppedBecause: 'readback_unavailable' | 'readback_mismatch' | null;
 }>;
 
+const MAX_DEADLINE_EXTENSIONS = 8;
+
 function cloneBinding(binding: ReceiptBinding): ReceiptBinding {
   if (!binding || typeof binding !== 'object') return binding;
   return {
@@ -69,6 +71,7 @@ export async function driveProjectPartialWriteReceipt(
     ports: PacedWritePorts;
     minimumWriteIntervalMs?: number;
     notBeforeMs?: number;
+    writeDeadlineMs?: () => number | null;
   }>,
 ): Promise<PacedWriteResult> {
   const interval = input.minimumWriteIntervalMs ?? 0;
@@ -102,14 +105,37 @@ export async function driveProjectPartialWriteReceipt(
       const previousStart = [...receipt.verified]
         .reverse()
         .find(({ startedAtMs }) => startedAtMs !== null)?.startedAtMs;
-      const deadline = Math.max(
-        notBefore,
-        previousStart === null || previousStart === undefined ? 0 : previousStart + interval,
-      );
-      await waitUntil(deadline);
-      const atMs = now();
-      if (!Number.isSafeInteger(atMs) || atMs < deadline)
-        throw new Error('clock did not reach write deadline');
+      const intervalDeadline =
+        previousStart === null || previousStart === undefined ? 0 : previousStart + interval;
+      if (!Number.isSafeInteger(intervalDeadline) || intervalDeadline < 0)
+        throw new Error('invalid pacing deadline');
+      const callerDeadline = (): number => {
+        if (!input.writeDeadlineMs) return 0;
+        let deadline: number | null;
+        try {
+          deadline = input.writeDeadlineMs();
+        } catch {
+          throw new Error('configured write deadline unavailable');
+        }
+        if (deadline === null) throw new Error('configured write deadline unavailable');
+        if (!Number.isSafeInteger(deadline) || deadline < 0)
+          throw new Error('invalid pacing deadline');
+        return deadline;
+      };
+      let deadline = Math.max(notBefore, intervalDeadline, callerDeadline());
+      let extensions = 0;
+      let atMs: number;
+      while (true) {
+        await waitUntil(deadline);
+        atMs = now();
+        if (!Number.isSafeInteger(atMs) || atMs < deadline)
+          throw new Error('clock did not reach write deadline');
+        const refreshedDeadline = Math.max(notBefore, intervalDeadline, callerDeadline());
+        if (refreshedDeadline <= atMs) break;
+        extensions += 1;
+        if (extensions > MAX_DEADLINE_EXTENSIONS) throw new Error('write deadline kept extending');
+        deadline = refreshedDeadline;
+      }
       const beginWrite: ReceiptEvidence = {
         binding: cloneBinding(binding),
         type: 'begin_write',

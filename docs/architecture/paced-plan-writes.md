@@ -23,20 +23,30 @@ persistence fails, the driver stops and propagates the error; callers must reloa
 the durable evidence before retrying.
 
 The caller supplies the minimum interval between writes and a `notBeforeMs`
-deadline for backoff. The injected clock waits until the later deadline before
-each fresh mutation. Reconciliations and no-op reads do not dispatch writes or
-consume the pacing interval. The driver stops at the first uncertain readback;
+deadline for backoff. An optional `writeDeadlineMs` source supplies another
+absolute deadline for each fresh mutation. The driver waits until the latest
+deadline, then rechecks the source before persisting `begin_write`; a deadline
+that moves during sleep causes another wait. At most eight extensions are
+accepted for one write. The source must return a non-negative safe integer; a
+null result or thrown error is unavailable, and the driver fails before
+persisting or dispatching that write. Deadline arithmetic and clock readings
+must also remain safe integers. Reconciliations and no-op reads do not consult
+the source, dispatch writes or consume the pacing interval. The driver stops at
+the first uncertain readback;
 its returned projection therefore reports verified, pending and remaining
 entries without claiming completion. The existing receipt formatter can report
 success only after all diff entries have verified and its approved per-kind
 counts match those entries.
 
-Focused synthetic coverage:
+Focused synthetic coverage uses fake clocks and offline ports:
 
 ```sh
 pnpm --filter @ctr/planner exec vitest run test/paced-plan-writes.test.ts --maxWorkers=1
 ```
 
-This is an offline orchestration helper. Durable evidence storage, serialization
-between concurrent callers, live secondary-rate-limit policy, authorization,
-and GitHub transport remain the caller's responsibility.
+The eight extension limit bounds retries when a caller deadline keeps moving.
+This is an offline orchestration helper. Its tests establish local deadline
+rechecks and evidence ordering only; they do not establish live GitHub secondary
+rate-limit behavior. Durable evidence storage, serialization between concurrent
+callers, live pacing policy, authorization, and GitHub transport remain the
+caller's responsibility.

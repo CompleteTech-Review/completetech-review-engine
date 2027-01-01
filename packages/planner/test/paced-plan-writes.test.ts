@@ -35,7 +35,18 @@ function fixture(options: { now?: number; objects?: ReturnType<typeof object>[] 
       );
     }
   });
-  return { clock, persistEvidence, readBack, write, waits, objects, storedEvidence };
+  return {
+    clock,
+    setNow: (value: number) => {
+      now = value;
+    },
+    persistEvidence,
+    readBack,
+    write,
+    waits,
+    objects,
+    storedEvidence,
+  };
 }
 
 describe('paced plan writes', () => {
@@ -203,6 +214,117 @@ describe('paced plan writes', () => {
     });
     expect(f.waits).toEqual([75]);
     expect(result.receipt.verified).toHaveLength(1);
+  });
+
+  it('rechecks a caller deadline extended while the clock is waiting', async () => {
+    const f = fixture();
+    const deadlines = [50, 100, 100];
+    const deadlineSource = vi.fn(() => deadlines.shift()!);
+    f.clock.waitUntil = async (deadline) => {
+      f.waits.push(deadline);
+      f.setNow(Math.max(f.clock.now(), deadline));
+    };
+    const result = await driveProjectPartialWriteReceipt({
+      binding,
+      plan: [plan[0]!],
+      evidence: [],
+      ports: f,
+      minimumWriteIntervalMs: 20,
+      notBeforeMs: 10,
+      writeDeadlineMs: deadlineSource,
+    });
+    expect(f.waits).toEqual([50, 100]);
+    expect(deadlineSource).toHaveBeenCalledTimes(3);
+    expect(f.storedEvidence[0]).toMatchObject({ type: 'begin_write', atMs: 100 });
+    expect(result.receipt.verified).toHaveLength(1);
+  });
+
+  it('does not consult configured pacing deadlines while reconciling a pending write', async () => {
+    const f = fixture({ objects: [object('label:a', '1', 'a')] });
+    const deadlineSource = vi.fn(() => {
+      throw new Error('deadline source should not run');
+    });
+    const result = await driveProjectPartialWriteReceipt({
+      binding,
+      plan: [plan[0]!],
+      evidence: [{ binding, type: 'begin_write', key: 'label:a', atMs: 3 }],
+      ports: f,
+      writeDeadlineMs: deadlineSource,
+    });
+    expect(result.receipt.firstUnresolved).toBeNull();
+    expect(deadlineSource).not.toHaveBeenCalled();
+    expect(f.write).not.toHaveBeenCalled();
+    expect(f.waits).toEqual([]);
+  });
+
+  it('rejects an unsafe sum of the previous write time and minimum interval', async () => {
+    const f = fixture();
+    const evidence: ReceiptEvidence[] = [
+      { binding, type: 'begin_write', key: 'label:a', atMs: Number.MAX_SAFE_INTEGER },
+      { binding, type: 'read_back', key: 'label:a', observation: object('label:a', '1', 'a') },
+    ];
+    await expect(
+      driveProjectPartialWriteReceipt({
+        binding,
+        plan: [plan[0]!, plan[1]!],
+        evidence,
+        ports: f,
+        minimumWriteIntervalMs: 1,
+      }),
+    ).rejects.toThrow('invalid pacing deadline');
+    expect(f.write).not.toHaveBeenCalled();
+    expect(f.storedEvidence).toHaveLength(0);
+  });
+
+  it('fails without persisting begin_write when configured deadline extensions are exhausted', async () => {
+    const f = fixture();
+    let deadline = 10;
+    f.clock.waitUntil = async (target) => {
+      f.waits.push(target);
+      deadline = target + 1;
+      f.setNow(target);
+    };
+    await expect(
+      driveProjectPartialWriteReceipt({
+        binding,
+        plan: [plan[0]!],
+        evidence: [],
+        ports: f,
+        writeDeadlineMs: () => deadline,
+      }),
+    ).rejects.toThrow('write deadline kept extending');
+    expect(f.write).not.toHaveBeenCalled();
+    expect(f.storedEvidence).toHaveLength(0);
+    expect(f.waits).toHaveLength(9);
+  });
+
+  it('fails safely when a configured deadline is unavailable or the clock is invalid', async () => {
+    const unavailable = fixture();
+    await expect(
+      driveProjectPartialWriteReceipt({
+        binding,
+        plan: [plan[0]!],
+        evidence: [],
+        ports: unavailable,
+        writeDeadlineMs: () => null,
+      }),
+    ).rejects.toThrow('configured write deadline unavailable');
+    expect(unavailable.waits).toEqual([]);
+    expect(unavailable.write).not.toHaveBeenCalled();
+    expect(unavailable.storedEvidence).toHaveLength(0);
+
+    const invalidClock = fixture();
+    vi.spyOn(invalidClock.clock, 'now').mockReturnValue(Number.NaN);
+    await expect(
+      driveProjectPartialWriteReceipt({
+        binding,
+        plan: [plan[0]!],
+        evidence: [],
+        ports: invalidClock,
+      }),
+    ).rejects.toThrow('clock did not reach write deadline');
+    expect(invalidClock.write).not.toHaveBeenCalled();
+    expect(invalidClock.storedEvidence).toHaveLength(0);
   });
 
   it('reconciles persisted pending evidence before any fresh dispatch', async () => {
