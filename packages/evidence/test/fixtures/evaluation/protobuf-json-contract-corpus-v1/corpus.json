@@ -1,0 +1,437 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "retained-number-json-and-cardinality-change",
+      "before": {
+        "json": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.Batch",
+              "fields": [
+                {
+                  "number": 7,
+                  "name": "items",
+                  "jsonName": "items",
+                  "source": { "file": "proto/batch.proto", "line": 8 }
+                }
+              ]
+            }
+          ]
+        },
+        "cardinality": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.Batch",
+              "fields": [
+                {
+                  "number": 7,
+                  "name": "items",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "repeated",
+                  "source": { "file": "proto/batch.proto", "line": 8 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "after": {
+        "json": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.Batch",
+              "fields": [
+                {
+                  "number": 7,
+                  "name": "items",
+                  "jsonName": "batchItems",
+                  "source": { "file": "proto/batch.proto", "line": 12 }
+                }
+              ]
+            }
+          ]
+        },
+        "cardinality": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.Batch",
+              "fields": [
+                {
+                  "number": 7,
+                  "name": "items",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "source": { "file": "proto/batch.proto", "line": 12 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "kind": "changed-json-name",
+          "fullName": "acme.v1.Batch",
+          "fieldNumber": 7,
+          "beforeSource": { "file": "proto/batch.proto", "line": 8 },
+          "afterSource": { "file": "proto/batch.proto", "line": 12 }
+        },
+        {
+          "kind": "changed-field-cardinality",
+          "fullName": "acme.v1.Batch",
+          "fieldNumber": 7,
+          "beforeSource": { "file": "proto/batch.proto", "line": 8 },
+          "afterSource": { "file": "proto/batch.proto", "line": 12 }
+        }
+      ]
+    },
+    {
+      "id": "explicit-json-name-override-preserves-spelling",
+      "before": {
+        "json": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.User",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "user_id",
+                  "jsonName": "userId",
+                  "source": { "file": "proto/user.proto", "line": 3 }
+                }
+              ]
+            }
+          ]
+        },
+        "cardinality": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.User",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "user_id",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "source": { "file": "proto/user.proto", "line": 3 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "after": {
+        "json": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.User",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "id",
+                  "jsonName": "userId",
+                  "source": { "file": "proto/user.proto", "line": 4 }
+                }
+              ]
+            }
+          ]
+        },
+        "cardinality": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.User",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "id",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "source": { "file": "proto/user.proto", "line": 4 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "same-number-in-distinct-messages",
+      "before": {
+        "json": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.Left",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "jsonName": "value",
+                  "source": { "file": "proto/left.proto", "line": 2 }
+                }
+              ]
+            },
+            {
+              "fullName": "acme.v1.Right",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "jsonName": "value",
+                  "source": { "file": "proto/right.proto", "line": 2 }
+                }
+              ]
+            }
+          ]
+        },
+        "cardinality": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.Left",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "repeated",
+                  "source": { "file": "proto/left.proto", "line": 2 }
+                }
+              ]
+            },
+            {
+              "fullName": "acme.v1.Right",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "source": { "file": "proto/right.proto", "line": 2 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "after": {
+        "json": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.Left",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "jsonName": "leftValue",
+                  "source": { "file": "proto/left.proto", "line": 5 }
+                }
+              ]
+            },
+            {
+              "fullName": "acme.v1.Right",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "jsonName": "value",
+                  "source": { "file": "proto/right.proto", "line": 5 }
+                }
+              ]
+            }
+          ]
+        },
+        "cardinality": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.Left",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "source": { "file": "proto/left.proto", "line": 5 }
+                }
+              ]
+            },
+            {
+              "fullName": "acme.v1.Right",
+              "fields": [
+                {
+                  "number": 1,
+                  "name": "value",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "source": { "file": "proto/right.proto", "line": 5 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "kind": "changed-json-name",
+          "fullName": "acme.v1.Left",
+          "fieldNumber": 1,
+          "beforeSource": { "file": "proto/left.proto", "line": 2 },
+          "afterSource": { "file": "proto/left.proto", "line": 5 }
+        },
+        {
+          "kind": "changed-field-cardinality",
+          "fullName": "acme.v1.Left",
+          "fieldNumber": 1,
+          "beforeSource": { "file": "proto/left.proto", "line": 2 },
+          "afterSource": { "file": "proto/left.proto", "line": 5 }
+        }
+      ]
+    },
+    {
+      "id": "removed-field",
+      "before": {
+        "json": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.Removed",
+              "fields": [
+                {
+                  "number": 4,
+                  "name": "legacy",
+                  "jsonName": "legacy",
+                  "source": { "file": "proto/removed.proto", "line": 2 }
+                }
+              ]
+            }
+          ]
+        },
+        "cardinality": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.Removed",
+              "fields": [
+                {
+                  "number": 4,
+                  "name": "legacy",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "source": { "file": "proto/removed.proto", "line": 2 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "after": {
+        "json": {
+          "status": "complete",
+          "messages": [{ "fullName": "acme.v1.Removed", "fields": [] }]
+        },
+        "cardinality": {
+          "status": "complete",
+          "messages": [{ "fullName": "acme.v1.Removed", "fields": [] }]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "restored-descriptors",
+      "before": {
+        "json": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.Restored",
+              "fields": [
+                {
+                  "number": 9,
+                  "name": "status",
+                  "jsonName": "status",
+                  "source": { "file": "proto/restored.proto", "line": 6 }
+                }
+              ]
+            }
+          ]
+        },
+        "cardinality": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.Restored",
+              "fields": [
+                {
+                  "number": 9,
+                  "name": "status",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "source": { "file": "proto/restored.proto", "line": 6 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "after": {
+        "json": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.Restored",
+              "fields": [
+                {
+                  "number": 9,
+                  "name": "status",
+                  "jsonName": "status",
+                  "source": { "file": "proto/restored.proto", "line": 6 }
+                }
+              ]
+            }
+          ]
+        },
+        "cardinality": {
+          "status": "complete",
+          "messages": [
+            {
+              "fullName": "acme.v1.Restored",
+              "fields": [
+                {
+                  "number": 9,
+                  "name": "status",
+                  "type": "string",
+                  "syntax": "proto3",
+                  "cardinality": "singular",
+                  "source": { "file": "proto/restored.proto", "line": 6 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    }
+  ]
+}
