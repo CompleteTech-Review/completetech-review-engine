@@ -1,0 +1,9 @@
+# Shared lock mode regressions
+
+`compareSharedLockModeRegressions` compares caller-normalized before and after snapshots for access sites that share caller-identified storage. Each site includes an explicit mutual potential-concurrency declaration and the lock instances it holds with `shared`, `exclusive` or `unknown` acquisition mode. Stable site IDs and lock IDs are supplied by the caller; this comparator does not parse source or infer aliases.
+
+A pair is reported when both accesses persist with the same state identity and mutually declared concurrent contexts, at least one current access writes, and a common lock protected both prior accesses exclusively but no longer excludes overlap in the current snapshot. A common lock held exclusively by both current sites continues to protect the pair, even when another common reader-writer lock changed to shared mode. Shared-reader pairs do not produce findings. Pair processing and location order use stable site IDs, independent of input order.
+
+Incomplete snapshots suppress findings. Unknown lock coverage, a common lock with an unknown acquisition mode, and unsupported atomic operations are inconclusive. Inputs are bounded using the shared-state lock coverage limits (1000 accesses, 100 locks per access, and 20000 eligible pairs); invalid inputs, including pair exhaustion, are rejected. Findings stay `model_inferred`: they describe a possible loss of exclusion based on caller-provided observations and do not claim source analysis, a reproduced race or detector execution.
+
+The supported subset models ordinary read/write accesses and caller-identified shared/exclusive reader-writer lock acquisitions. It does not infer lock aliases, mutex implementation semantics, lock ordering, reentrancy, memory ordering, or whether the declared contexts actually overlap at runtime. Callers must provide consistent site, state, context and lock identities across snapshots.
