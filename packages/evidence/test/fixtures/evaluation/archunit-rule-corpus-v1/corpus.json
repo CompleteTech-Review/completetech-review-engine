@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "archunit-rule-corpus-v1",
+  "scope": "Synthetic JUnit bytes normalized and projected through local ArchGuard helpers; no Java build or external CI.",
+  "cases": [
+    {
+      "id": "same-short-name-distinct-classes",
+      "complete": true,
+      "xml": "<testsuite><testcase classname=\"example.LayerRules\" name=\"noCycles\"><failure message=\"cycle\"/></testcase><testcase classname=\"example.DomainRules\" name=\"noCycles\"/></testsuite>",
+      "findings": [
+        { "id": "layer-cycle", "type": "dependency-violation", "evidenceLevel": "static_tool" },
+        { "id": "domain-cycle", "type": "dependency-violation", "evidenceLevel": "static_tool" }
+      ],
+      "associations": [
+        {
+          "findingId": "layer-cycle",
+          "rule": { "classname": "example.LayerRules", "name": "noCycles" }
+        },
+        {
+          "findingId": "domain-cycle",
+          "rule": { "classname": "example.DomainRules", "name": "noCycles" }
+        }
+      ],
+      "expected": [
+        {
+          "findingId": "layer-cycle",
+          "rule": { "classname": "example.LayerRules", "name": "noCycles" }
+        }
+      ]
+    },
+    {
+      "id": "missing-and-conflicting-links",
+      "complete": true,
+      "xml": "<testsuite><testcase classname=\"example.LayerRules\" name=\"noCycles\"><failure/></testcase></testsuite>",
+      "findings": [
+        { "id": "no-link", "type": "dependency-violation", "evidenceLevel": "static_tool" },
+        { "id": "two-links", "type": "dependency-violation", "evidenceLevel": "static_tool" }
+      ],
+      "associations": [
+        {
+          "findingId": "two-links",
+          "rule": { "classname": "example.LayerRules", "name": "noCycles" }
+        },
+        {
+          "findingId": "two-links",
+          "rule": { "classname": "example.OtherRules", "name": "noCycles" }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "skipped-case-is-clean",
+      "complete": true,
+      "xml": "<testsuite><testcase classname=\"example.LayerRules\" name=\"noCycles\"><skipped/></testcase></testsuite>",
+      "findings": [
+        { "id": "skipped", "type": "dependency-violation", "evidenceLevel": "static_tool" }
+      ],
+      "associations": [
+        {
+          "findingId": "skipped",
+          "rule": { "classname": "example.LayerRules", "name": "noCycles" }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "failed-rule-over-ceiling",
+      "complete": true,
+      "xml": "<testsuite><testcase classname=\"example.RefactorRules\" name=\"noCycles\"><failure/></testcase></testsuite>",
+      "findings": [
+        {
+          "id": "refactor",
+          "type": "refactoring-recommendation",
+          "evidenceLevel": "model_inferred"
+        }
+      ],
+      "associations": [
+        {
+          "findingId": "refactor",
+          "rule": { "classname": "example.RefactorRules", "name": "noCycles" }
+        }
+      ],
+      "expected": [
+        {
+          "findingId": "refactor",
+          "rule": { "classname": "example.RefactorRules", "name": "noCycles" }
+        }
+      ]
+    },
+    {
+      "id": "incomplete-collection-unknown",
+      "complete": false,
+      "xml": "<testsuite><testcase classname=\"example.LayerRules\" name=\"noCycles\"><failure/></testcase></testsuite>",
+      "findings": [
+        { "id": "incomplete", "type": "dependency-violation", "evidenceLevel": "static_tool" }
+      ],
+      "associations": [
+        {
+          "findingId": "incomplete",
+          "rule": { "classname": "example.LayerRules", "name": "noCycles" }
+        }
+      ],
+      "expected": []
+    }
+  ]
+}
