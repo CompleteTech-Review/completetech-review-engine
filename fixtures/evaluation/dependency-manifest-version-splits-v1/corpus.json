@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "description": "Local fixture labels for observed exact-version redistribution in unchanged SupplyShield splits.",
+  "cases": [
+    {
+      "id": "seeded-npm-rotation-a",
+      "kind": "seeded",
+      "ecosystem": "npm",
+      "package": "widget",
+      "manifest": "a/lock",
+      "versionSet": ["1", "2", "3"],
+      "expected": true,
+      "observed": true
+    },
+    {
+      "id": "seeded-npm-rotation-b",
+      "kind": "seeded",
+      "ecosystem": "npm",
+      "package": "widget",
+      "manifest": "b/lock",
+      "versionSet": ["1", "2", "3"],
+      "expected": true,
+      "observed": true
+    },
+    {
+      "id": "seeded-pypi-retained-change",
+      "kind": "seeded",
+      "ecosystem": "pypi",
+      "package": "widget",
+      "manifest": "py/lock",
+      "versionSet": ["1", "2"],
+      "expected": true,
+      "observed": true
+    },
+    {
+      "id": "clean-npm-unchanged-control",
+      "kind": "clean",
+      "ecosystem": "npm",
+      "package": "widget",
+      "manifest": "stable/lock",
+      "versionSet": ["1", "2"],
+      "expected": false,
+      "observed": false
+    },
+    {
+      "id": "clean-pypi-no-split",
+      "kind": "clean",
+      "ecosystem": "pypi",
+      "package": "requests",
+      "manifest": "requirements.txt",
+      "versionSet": ["2.31"],
+      "expected": false,
+      "observed": false
+    }
+  ],
+  "localMetrics": {
+    "precision": 1,
+    "recall": 1,
+    "uncertainty": "Small synthetic local corpus; scores are descriptive only."
+  },
+  "externalFloors": null
+}
