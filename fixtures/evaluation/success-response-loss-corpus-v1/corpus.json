@@ -1,0 +1,517 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-post-loses-202-openapi-30",
+      "kind": "complete",
+      "comparison": {
+        "before": {
+          "openapi": "3.0.3",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/parcels": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "description": "Response 200"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              },
+              "post": {
+                "responses": {
+                  "201": {
+                    "description": "Response 201"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "after": {
+          "openapi": "3.0.3",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/parcels": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "description": "Response 200"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              },
+              "post": {
+                "responses": {
+                  "201": {
+                    "description": "Response 201"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "removed-success-response",
+          "path": "/parcels",
+          "method": "post",
+          "status": "202",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "corrected-post-restores-202-openapi-30",
+      "kind": "complete",
+      "comparison": {
+        "before": {
+          "openapi": "3.0.3",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/parcels": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "description": "Response 200"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              },
+              "post": {
+                "responses": {
+                  "201": {
+                    "description": "Response 201"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "after": {
+          "openapi": "3.0.3",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/parcels": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "description": "Response 200"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              },
+              "post": {
+                "responses": {
+                  "201": {
+                    "description": "Response 201"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "seeded-post-loses-202-openapi-31",
+      "kind": "complete",
+      "comparison": {
+        "before": {
+          "openapi": "3.1.0",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/dispatches": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "description": "Response 200"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              },
+              "post": {
+                "responses": {
+                  "201": {
+                    "description": "Response 201"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "after": {
+          "openapi": "3.1.0",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/dispatches": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "description": "Response 200"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              },
+              "post": {
+                "responses": {
+                  "201": {
+                    "description": "Response 201"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "removed-success-response",
+          "path": "/dispatches",
+          "method": "post",
+          "status": "202",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "additive-openapi-31-head-is-clean",
+      "kind": "complete",
+      "comparison": {
+        "before": {
+          "openapi": "3.1.0",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/dispatches": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "description": "Response 200"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              },
+              "post": {
+                "responses": {
+                  "201": {
+                    "description": "Response 201"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "after": {
+          "openapi": "3.1.0",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/dispatches": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "description": "Response 200"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              },
+              "post": {
+                "responses": {
+                  "201": {
+                    "description": "Response 201"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  },
+                  "204": {
+                    "description": "Response 204"
+                  }
+                }
+              }
+            },
+            "/health": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "description": "Response 200"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "removed-operation-does-not-double-count-202",
+      "kind": "complete",
+      "comparison": {
+        "before": {
+          "openapi": "3.0.3",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/legacy": {
+              "delete": {
+                "responses": {
+                  "200": {
+                    "description": "Response 200"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              }
+            },
+            "/current": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "description": "Response 200"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "after": {
+          "openapi": "3.0.3",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/current": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "description": "Response 200"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "default-response-is-inconclusive",
+      "kind": "inconclusive",
+      "comparison": {
+        "before": {
+          "openapi": "3.1.0",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/labels": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "description": "Response 200"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "after": {
+          "openapi": "3.1.0",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/labels": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "description": "OK"
+                  },
+                  "default": {
+                    "description": "Fallback"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    },
+    {
+      "id": "range-response-is-inconclusive",
+      "kind": "inconclusive",
+      "comparison": {
+        "before": {
+          "openapi": "3.1.0",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/labels": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "description": "Response 200"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "after": {
+          "openapi": "3.1.0",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/labels": {
+              "get": {
+                "responses": {
+                  "2XX": {
+                    "description": "Success range"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    },
+    {
+      "id": "unresolved-response-reference-is-inconclusive",
+      "kind": "inconclusive",
+      "comparison": {
+        "before": {
+          "openapi": "3.1.0",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/labels": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "description": "Response 200"
+                  },
+                  "202": {
+                    "description": "Response 202"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "after": {
+          "openapi": "3.1.0",
+          "info": {
+            "title": "Parcel API",
+            "version": "1.0.0"
+          },
+          "paths": {
+            "/labels": {
+              "get": {
+                "responses": {
+                  "200": {
+                    "$ref": "#/components/responses/Ok"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    }
+  ]
+}
