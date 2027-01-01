@@ -1,0 +1,972 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "browser-weighted-impact-v1",
+  "scope": "Fixed synthetic audience for offline replay of normalized PlatformScout support observations. No browser resolution or external support data is used.",
+  "cases": [
+    {
+      "id": "single-heavy-target-loss",
+      "input": {
+        "requiredFeatures": ["css.grid", "css.subgrid", "css.container"],
+        "targets": [
+          {
+            "browser": "northstar",
+            "version": "1",
+            "weight": 50
+          },
+          {
+            "browser": "northstar",
+            "version": "1.0",
+            "weight": 15
+          },
+          {
+            "browser": "foxglove",
+            "version": "2",
+            "weight": 15
+          },
+          {
+            "browser": "river",
+            "version": "3",
+            "weight": 10
+          },
+          {
+            "browser": "river",
+            "version": "3.1",
+            "weight": 10
+          },
+          {
+            "browser": "small",
+            "version": "1",
+            "weight": 8
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "weight": 7
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "weight": 5
+          },
+          {
+            "browser": "partial",
+            "version": "1",
+            "weight": 12
+          },
+          {
+            "browser": "zero",
+            "version": "0",
+            "weight": 0
+          }
+        ],
+        "tableRevision": "synthetic-support-v1",
+        "before": [
+          {
+            "browser": "northstar",
+            "version": "1",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1.0",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1.0",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1.0",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "foxglove",
+            "version": "2",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "foxglove",
+            "version": "2",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "foxglove",
+            "version": "2",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3.1",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3.1",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3.1",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "1",
+            "feature": "css.grid",
+            "status": "unsupported"
+          },
+          {
+            "browser": "small",
+            "version": "1",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "1",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "feature": "css.subgrid",
+            "status": "unsupported"
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "feature": "css.container",
+            "status": "unsupported"
+          },
+          {
+            "browser": "partial",
+            "version": "1",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "partial",
+            "version": "1",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "partial",
+            "version": "1",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "zero",
+            "version": "0",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "zero",
+            "version": "0",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "zero",
+            "version": "0",
+            "feature": "css.container",
+            "status": "supported"
+          }
+        ],
+        "after": [
+          {
+            "browser": "northstar",
+            "version": "1",
+            "feature": "css.grid",
+            "status": "unsupported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1",
+            "feature": "css.subgrid",
+            "status": "unsupported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1.0",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1.0",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1.0",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "foxglove",
+            "version": "2",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "foxglove",
+            "version": "2",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "foxglove",
+            "version": "2",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3.1",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3.1",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3.1",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "1",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "1",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "1",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "partial",
+            "version": "1",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "partial",
+            "version": "1",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "partial",
+            "version": "1",
+            "feature": "css.container",
+            "status": "partial"
+          },
+          {
+            "browser": "zero",
+            "version": "0",
+            "feature": "css.grid",
+            "status": "unsupported"
+          },
+          {
+            "browser": "zero",
+            "version": "0",
+            "feature": "css.subgrid",
+            "status": "unsupported"
+          },
+          {
+            "browser": "zero",
+            "version": "0",
+            "feature": "css.container",
+            "status": "supported"
+          }
+        ]
+      },
+      "expected": {
+        "newlyAffected": [
+          {
+            "browser": "northstar",
+            "version": "1",
+            "weight": 50,
+            "unsupportedFeatures": ["css.grid", "css.subgrid"],
+            "uncertainFeatures": []
+          }
+        ],
+        "recovered": [
+          {
+            "browser": "small",
+            "version": "1",
+            "weight": 8,
+            "unsupportedFeatures": ["css.grid"],
+            "uncertainFeatures": []
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "weight": 7,
+            "unsupportedFeatures": ["css.subgrid"],
+            "uncertainFeatures": []
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "weight": 5,
+            "unsupportedFeatures": ["css.container"],
+            "uncertainFeatures": []
+          }
+        ],
+        "unresolved": [
+          {
+            "browser": "partial",
+            "version": "1",
+            "weight": 12,
+            "unsupportedFeatures": [],
+            "uncertainFeatures": ["css.container"]
+          }
+        ],
+        "weights": {
+          "denominator": 132,
+          "newlyAffectedWeight": 50,
+          "recoveredWeight": 20,
+          "unresolvedWeight": 12
+        }
+      }
+    },
+    {
+      "id": "several-light-targets-same-weight",
+      "input": {
+        "requiredFeatures": ["css.grid", "css.subgrid", "css.container"],
+        "targets": [
+          {
+            "browser": "northstar",
+            "version": "1",
+            "weight": 50
+          },
+          {
+            "browser": "northstar",
+            "version": "1.0",
+            "weight": 15
+          },
+          {
+            "browser": "foxglove",
+            "version": "2",
+            "weight": 15
+          },
+          {
+            "browser": "river",
+            "version": "3",
+            "weight": 10
+          },
+          {
+            "browser": "river",
+            "version": "3.1",
+            "weight": 10
+          },
+          {
+            "browser": "small",
+            "version": "1",
+            "weight": 8
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "weight": 7
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "weight": 5
+          },
+          {
+            "browser": "partial",
+            "version": "1",
+            "weight": 12
+          },
+          {
+            "browser": "zero",
+            "version": "0",
+            "weight": 0
+          }
+        ],
+        "tableRevision": "synthetic-support-v1",
+        "before": [
+          {
+            "browser": "northstar",
+            "version": "1",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1.0",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1.0",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1.0",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "foxglove",
+            "version": "2",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "foxglove",
+            "version": "2",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "foxglove",
+            "version": "2",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3.1",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3.1",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3.1",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "1",
+            "feature": "css.grid",
+            "status": "unsupported"
+          },
+          {
+            "browser": "small",
+            "version": "1",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "1",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "feature": "css.subgrid",
+            "status": "unsupported"
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "feature": "css.container",
+            "status": "unsupported"
+          },
+          {
+            "browser": "partial",
+            "version": "1",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "partial",
+            "version": "1",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "partial",
+            "version": "1",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "zero",
+            "version": "0",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "zero",
+            "version": "0",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "zero",
+            "version": "0",
+            "feature": "css.container",
+            "status": "supported"
+          }
+        ],
+        "after": [
+          {
+            "browser": "northstar",
+            "version": "1",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1.0",
+            "feature": "css.grid",
+            "status": "unsupported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1.0",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "northstar",
+            "version": "1.0",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "foxglove",
+            "version": "2",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "foxglove",
+            "version": "2",
+            "feature": "css.subgrid",
+            "status": "unsupported"
+          },
+          {
+            "browser": "foxglove",
+            "version": "2",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3",
+            "feature": "css.grid",
+            "status": "unsupported"
+          },
+          {
+            "browser": "river",
+            "version": "3",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3.1",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3.1",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "river",
+            "version": "3.1",
+            "feature": "css.container",
+            "status": "unsupported"
+          },
+          {
+            "browser": "small",
+            "version": "1",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "1",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "1",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "feature": "css.container",
+            "status": "supported"
+          },
+          {
+            "browser": "partial",
+            "version": "1",
+            "feature": "css.grid",
+            "status": "supported"
+          },
+          {
+            "browser": "partial",
+            "version": "1",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "partial",
+            "version": "1",
+            "feature": "css.container",
+            "status": "partial"
+          },
+          {
+            "browser": "zero",
+            "version": "0",
+            "feature": "css.grid",
+            "status": "unsupported"
+          },
+          {
+            "browser": "zero",
+            "version": "0",
+            "feature": "css.subgrid",
+            "status": "supported"
+          },
+          {
+            "browser": "zero",
+            "version": "0",
+            "feature": "css.container",
+            "status": "supported"
+          }
+        ]
+      },
+      "expected": {
+        "newlyAffected": [
+          {
+            "browser": "foxglove",
+            "version": "2",
+            "weight": 15,
+            "unsupportedFeatures": ["css.subgrid"],
+            "uncertainFeatures": []
+          },
+          {
+            "browser": "northstar",
+            "version": "1.0",
+            "weight": 15,
+            "unsupportedFeatures": ["css.grid"],
+            "uncertainFeatures": []
+          },
+          {
+            "browser": "river",
+            "version": "3",
+            "weight": 10,
+            "unsupportedFeatures": ["css.grid"],
+            "uncertainFeatures": []
+          },
+          {
+            "browser": "river",
+            "version": "3.1",
+            "weight": 10,
+            "unsupportedFeatures": ["css.container"],
+            "uncertainFeatures": []
+          }
+        ],
+        "recovered": [
+          {
+            "browser": "small",
+            "version": "1",
+            "weight": 8,
+            "unsupportedFeatures": ["css.grid"],
+            "uncertainFeatures": []
+          },
+          {
+            "browser": "small",
+            "version": "2",
+            "weight": 7,
+            "unsupportedFeatures": ["css.subgrid"],
+            "uncertainFeatures": []
+          },
+          {
+            "browser": "small",
+            "version": "3",
+            "weight": 5,
+            "unsupportedFeatures": ["css.container"],
+            "uncertainFeatures": []
+          }
+        ],
+        "unresolved": [
+          {
+            "browser": "partial",
+            "version": "1",
+            "weight": 12,
+            "unsupportedFeatures": [],
+            "uncertainFeatures": ["css.container"]
+          }
+        ],
+        "weights": {
+          "denominator": 132,
+          "newlyAffectedWeight": 50,
+          "recoveredWeight": 20,
+          "unresolvedWeight": 12
+        }
+      }
+    }
+  ]
+}
