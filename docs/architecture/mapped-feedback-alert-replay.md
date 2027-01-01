@@ -1,0 +1,7 @@
+# Mapped feedback through acceptance-drop observations
+
+`packages/evaluation/test/mapped-feedback-alert-replay.test.ts` exercises the offline route from GitHub feedback mappers to `detectFeedbackAcceptanceDrops`. Synthetic thread resolutions, a reopen, caller-eligible reactions and a dismissed-review override are mapped into one tenant's findings with explicit preset and model provenance. The test compares two observation boundaries and checks the declining group's decision counts, precision change and affected finding IDs.
+
+The same numeric comment ID is present in two separately supplied published-finding indexes; each mapper call resolves it against the index for that publication scope. The second model group receives eligible positive reactions and remains stable. A bot reaction is ignored. A thread delivery replayed with a later receipt time retains its delivery identity, and reversing the signal order and observation boundary order produces the same result. A tolerance equal to the measured precision drop produces no candidate because the drop must be strictly greater than tolerance.
+
+This verifies mapper, scoring and alert composition with synthetic payloads and caller-supplied tenant, run and publication attribution. It does not exercise live GitHub delivery, reaction polling, persistence, notification delivery or an owner-selected threshold. Production event wiring, trusted attribution and threshold selection remain with their respective owners.
