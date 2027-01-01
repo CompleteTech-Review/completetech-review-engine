@@ -57,6 +57,7 @@ export async function sweepDeliveries(input: DeliverySweepInput): Promise<Delive
     const result = observations[app];
     if (result.read === 'failed' || result.read === 'truncated') totals.unavailableWork++;
     totals.unavailableWork += result.sinkFailed;
+    totals.unavailableWork += result.ambiguous ?? 0;
     const ids = new Set(result.unsuccessful.map((observation) => observation.id));
     totals.observedFailures += ids.size;
     for (const deliveryId of ids) {

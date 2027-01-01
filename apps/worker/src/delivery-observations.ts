@@ -18,6 +18,8 @@ export interface AppObservationResult {
   observed: number;
   recorded: number;
   sinkFailed: number;
+  /** Distinct IDs with contradictory status, delivery time, or redelivery evidence. */
+  ambiguous?: number;
   unsuccessful: DeliveryObservation[];
 }
 
@@ -69,11 +71,25 @@ async function observeDeliveryListings(
       redelivery,
     }));
     result.observed = observations.length;
-    result.unsuccessful = observations.filter(
-      ({ statusCode }) => statusCode < 200 || statusCode >= 300,
-    );
-
+    const byId = new Map<number, (typeof observations)[number]>();
+    const ambiguousIds = new Set<number>();
     for (const observation of observations) {
+      const previous = byId.get(observation.id);
+      if (!previous) {
+        byId.set(observation.id, observation);
+      } else if (
+        previous.statusCode !== observation.statusCode ||
+        previous.deliveredAt !== observation.deliveredAt ||
+        previous.redelivery !== observation.redelivery
+      ) {
+        ambiguousIds.add(observation.id);
+      }
+    }
+    if (ambiguousIds.size > 0) result.ambiguous = ambiguousIds.size;
+    const usable = observations.filter(({ id }) => !ambiguousIds.has(id));
+    result.unsuccessful = usable.filter(({ statusCode }) => statusCode < 200 || statusCode >= 300);
+
+    for (const observation of usable) {
       try {
         await sink.record({ ...observation });
         result.recorded++;
