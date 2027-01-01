@@ -1,0 +1,7 @@
+# Committed suggestion application fixture
+
+`packages/review/test/committed-suggestion-application.test.ts` creates a disposable local Git repository with two synthetic commits. The reviewed commit renames a text file, changes two separated regions, retains repeated lines, and edits a JSON file. The test reads the reviewed tree, blob IDs and file bytes through Git plumbing, derives the parent-to-reviewed diff, then advances the disposable checkout to show that later worktree content is not used.
+
+The test renders the ordinary dry-run review, takes the emitted suggestion and line coordinates, and applies that replacement to bytes read from the reviewed blob. It writes the result into a temporary Git index initialized from the reviewed commit and compares its tree with an independently prepared expected file. Additional cases check deletion and multiline replacement markup, stale expected text, a range spanning diff hunks, and invalid prospective JSON. A stale candidate keeps its ordinary inline comment; an unprovable cross-hunk position remains summary-only. The dry-run reports no writes.
+
+This proves local coordinate and byte-splice applicability against the synthetic reviewed commit, including rename and worktree advancement. It does not prove that a production caller obtained an authoritative GitHub snapshot, that a live head remains unchanged, or that GitHub accepts the suggestion.
