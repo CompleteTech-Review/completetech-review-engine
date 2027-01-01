@@ -158,7 +158,15 @@ function message(text = 'ok', extra: Record<string, unknown> = {}) {
     ...extra,
   };
 }
-function stream(text = 'ok', model = ALIAS) {
+function stream(
+  text = 'ok',
+  model = ALIAS,
+  usage: Record<string, unknown> = {
+    input_tokens: 2,
+    output_tokens: 3,
+    total_tokens: 5,
+  },
+) {
   const initial = message('', { model, status: 'in_progress', output: [], usage: null });
   const index = { item_id: 'msg_owned', output_index: 0, content_index: 0 };
   const events = [
@@ -174,7 +182,7 @@ function stream(text = 'ok', model = ALIAS) {
     { type: 'response.output_text.done', ...index, text },
     { type: 'response.content_part.done', ...index, part: part(text) },
     { type: 'response.output_item.done', output_index: 0, item: item(text) },
-    { type: 'response.completed', response: message(text, { model }) },
+    { type: 'response.completed', response: message(text, { model, usage }) },
   ];
   return events
     .map(
@@ -220,9 +228,16 @@ describe('OpenAI registry conformance and capability record', () => {
   it('records only after structured invocation and complete streaming, then admits through stored health', async () => {
     const requests = vendor((phase) =>
       phase === 'structured'
-        ? Response.json(message('{"verdict":"ok"}'))
+        ? Response.json(
+            message('{"verdict":"ok"}', {
+              usage: { input_tokens: 7, output_tokens: 11, total_tokens: 18 },
+            }),
+          )
         : phase === 'stream'
-          ? new Response(stream(), { headers: { 'content-type': 'text/event-stream' } })
+          ? new Response(
+              stream('ok', ALIAS, { input_tokens: 13, output_tokens: 17, total_tokens: 30 }),
+              { headers: { 'content-type': 'text/event-stream' } },
+            )
           : Response.json(message('ok')),
     );
     const state = registry();
@@ -256,7 +271,7 @@ describe('OpenAI registry conformance and capability record', () => {
           id: receipt.receiptId,
           checkedAt: receipt.checkedAt,
           outcome: 'passed',
-          usage: { inputTokens: 4, outputTokens: 6 },
+          usage: { inputTokens: 20, outputTokens: 28 },
         },
       },
     ]);
@@ -267,6 +282,73 @@ describe('OpenAI registry conformance and capability record', () => {
       }),
     ).resolves.toMatchObject({ text: 'ok' });
     expect(requests).toEqual(['structured', 'stream', 'plain']);
+  });
+
+  it.each([
+    ['inconsistent total', { input_tokens: 13, output_tokens: 17, total_tokens: 31 }],
+    ['negative count', { input_tokens: -13, output_tokens: 17, total_tokens: 4 }],
+    ['missing required counter', { input_tokens: 13, total_tokens: 13 }],
+  ])(
+    'records one sanitized failed receipt for terminal stream usage with %s',
+    async (_label, usage) => {
+      const state = registry();
+      const requests = vendor((phase, model) =>
+        phase === 'stream'
+          ? new Response(stream('ok', model, usage), {
+              headers: { 'content-type': 'text/event-stream' },
+            })
+          : Response.json(message('{"verdict":"ok"}')),
+      );
+
+      const failure = await state.runtime.probe(TENANT, REFERENCE).catch((error: unknown) => error);
+      expect(failure).toMatchObject({ reason: 'invocation_failed' });
+      expect(JSON.stringify(failure)).not.toContain('total_tokens');
+      expect(JSON.stringify(failure)).not.toContain('synthetic-owned-openai-key');
+      expect(requests).toEqual(['structured', 'stream']);
+      expect(state.records).toHaveLength(1);
+      expect(state.records[0]).toMatchObject({
+        tenantId: TENANT,
+        input: { ...REFERENCE, outcome: 'failed', usage: null },
+      });
+      expect(state.readSelection().model.health.status).toBe('unhealthy');
+
+      await expect(
+        state.runtime.invoke(TENANT, REFERENCE, {
+          promptCompatibility: 'plain-text/v1',
+          messages: [{ role: 'user', content: 'synthetic' }],
+        }),
+      ).rejects.toMatchObject({ reason: 'unhealthy' });
+      expect(requests).toEqual(['structured', 'stream']);
+      expect(state.records).toHaveLength(1);
+    },
+  );
+
+  it('does not start streaming when the structured operation fails', async () => {
+    const state = registry();
+    const requests = vendor((phase) => {
+      if (phase === 'structured') throw new Error('private synthetic operation detail');
+      return new Response(stream(), { headers: { 'content-type': 'text/event-stream' } });
+    });
+
+    const failure = await state.runtime.probe(TENANT, REFERENCE).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ reason: 'invocation_failed' });
+    expect(JSON.stringify(failure)).not.toContain('private synthetic operation detail');
+    expect(requests).toEqual(['structured']);
+    expect(state.records).toHaveLength(1);
+    expect(state.records[0]).toMatchObject({
+      tenantId: TENANT,
+      input: { ...REFERENCE, outcome: 'failed', usage: null },
+    });
+    expect(state.readSelection().model.health.status).toBe('unhealthy');
+
+    await expect(
+      state.runtime.invoke(TENANT, REFERENCE, {
+        promptCompatibility: 'plain-text/v1',
+        messages: [{ role: 'user', content: 'synthetic' }],
+      }),
+    ).rejects.toMatchObject({ reason: 'unhealthy' });
+    expect(requests).toEqual(['structured']);
+    expect(state.records).toHaveLength(1);
   });
 
   it('sends no follow-up request after revocation between probe operations', async () => {
