@@ -1,0 +1,11 @@
+# Sharded paired fusion comparison
+
+`fusion-sharded-comparison.ts` is an internal offline collector for comparing dedicated and fused corpus runs when the two modes are partitioned differently across shards. It accepts a common expected case roster, caller-supplied complete shard inventories for each mode, and a caller-supplied nonnegative safe integer tolerance.
+
+Each mode's inventory declares its expected shard IDs and supplies one `PairedFusionFixture` per shard. Before comparison, the collector validates that every declared shard is present exactly once with no unexpected shards, every shard in a mode shares a single valid corpus revision, and the union of cases across shards matches the expected case roster with no missing, unexpected, or overlapping cases. Each shard must also contain exactly one nonempty input digest binding per run case. Both modes must share the same corpus revision; any violation throws an error rather than returning a partial verdict.
+
+After validation, the collector assembles one ordered `PairedFusionFixture` per mode by case ID, preserving each case record and per-case input digest unchanged, and calls `comparePairedFusionInputs` once across the whole corpus. Tolerance is never applied separately to individual shards. Digest mismatches under identical case IDs continue to return `unavailable` (`input-mismatch`), and ownership reassignment continues to fail even when global loss counts fit within tolerance.
+
+Synthetic tests in `packages/evaluation/test/fusion-sharded-comparison.test.ts` cover opposite partitions, reordered case and input records, two small losses in separate shards that together exceed tolerance, reassignment with zero losses, a missing shard on both sides, incomplete/duplicate/unexpected shard sets, missing/extra/overlapping cases, conflicting revisions, preserved per-case input digests, and equivalence with a single unpartitioned `comparePairedFusionInputs` run.
+
+This collector does not approve a corpus, choose release thresholds, authenticate shard completeness or digests, execute providers or models, or decide rollout readiness. Approved corpus rosters, tolerances, paired live execution, and release decisions remain with their respective owners.
