@@ -1,5 +1,6 @@
 import {
   exportBillingUsageCsv,
+  requireBillingUsageContext,
   type BillingUsageContext,
   type BillingUsageEvent,
   type BillingUsageCsvResult,
@@ -35,31 +36,17 @@ export async function exportBillingUsageSnapshotCsv(
   range: { readonly from: string; readonly to: string },
   source: BillingUsageSnapshotSource,
 ): Promise<BillingUsageCsvResult> {
-  const tenantId = context?.tenantId;
-  if (
-    context?.verified !== true ||
-    context.billingAdmin !== true ||
-    typeof tenantId !== 'string' ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(tenantId)
-  )
-    throw new Error('Billing usage export unauthorized');
-
-  let openedSnapshot: Awaited<ReturnType<BillingUsageSnapshotSource['open']>>;
+  const authorized = requireBillingUsageContext(context);
   try {
-    openedSnapshot = await source.open(tenantId);
-  } catch {
-    return { status: 'unavailable' };
-  }
-  const snapshot = openedSnapshot;
-
-  const result = await (async (): Promise<BillingUsageCsvResult> => {
+    const period = { from: range.from, to: range.to };
+    const snapshot = await source.open(authorized.tenantId);
     try {
+      const { snapshotId, count } = snapshot;
       if (
-        !snapshot ||
-        !validSnapshotId(snapshot.snapshotId) ||
-        !Number.isSafeInteger(snapshot.count) ||
-        snapshot.count < 0 ||
-        snapshot.count > MAX_SNAPSHOT_ROWS ||
+        !validSnapshotId(snapshotId) ||
+        !Number.isSafeInteger(count) ||
+        count < 0 ||
+        count > MAX_SNAPSHOT_ROWS ||
         typeof snapshot.readPage !== 'function' ||
         typeof snapshot.close !== 'function'
       )
@@ -68,55 +55,53 @@ export async function exportBillingUsageSnapshotCsv(
       const events: BillingUsageEvent[] = [];
       const cursors = new Set<string>();
       let cursor: string | undefined;
-      for (;;) {
-        const limit = Math.min(200, snapshot.count - events.length);
-        if (limit === 0) {
-          if (events.length !== snapshot.count) return { status: 'unavailable' };
-          break;
-        }
-        const page = await snapshot.readPage({
-          snapshotId: snapshot.snapshotId,
+      while (events.length < count) {
+        const limit = Math.min(200, count - events.length);
+        const {
+          snapshotId: pageId,
+          events: rows,
+          nextCursor,
+        } = await snapshot.readPage({
+          snapshotId,
           limit,
           ...(cursor === undefined ? {} : { cursor }),
         });
         if (
-          !page ||
-          page.snapshotId !== snapshot.snapshotId ||
-          !Array.isArray(page.events) ||
-          page.events.length === 0 ||
-          page.events.length > limit ||
-          (page.nextCursor !== null &&
-            (typeof page.nextCursor !== 'string' ||
-              page.nextCursor.length === 0 ||
-              page.nextCursor.length > 512 ||
-              cursors.has(page.nextCursor)))
+          pageId !== snapshotId ||
+          !Array.isArray(rows) ||
+          rows.length === 0 ||
+          rows.length > limit ||
+          (nextCursor !== null &&
+            (typeof nextCursor !== 'string' ||
+              nextCursor.length === 0 ||
+              nextCursor.length > 512 ||
+              cursors.has(nextCursor)))
         )
           return { status: 'unavailable' };
-        events.push(...page.events);
-        if (events.length > snapshot.count) return { status: 'unavailable' };
-        if (page.nextCursor === null) {
-          if (events.length !== snapshot.count) return { status: 'unavailable' };
+
+        // The reader may overwrite its row buffer on the next call.
+        for (const { id, tenantId, repository, preset, units, settledAt } of rows) {
+          events.push({ id, tenantId, repository, preset, units, settledAt });
+        }
+        if (nextCursor === null) {
+          if (events.length !== count) return { status: 'unavailable' };
           break;
         }
-        if (events.length === snapshot.count) return { status: 'unavailable' };
-        cursor = page.nextCursor;
+        if (events.length >= count) return { status: 'unavailable' };
+        cursor = nextCursor;
         cursors.add(cursor);
       }
 
       let offset = 0;
-      return await exportBillingUsageCsv(context, range, async (_tenantId, query) => {
+      return await exportBillingUsageCsv(authorized, period, async (_tenantId, query) => {
         const page = events.slice(offset, offset + query.limit);
         offset += page.length;
         return { events: page, nextCursor: offset < events.length ? `verified-${offset}` : null };
       });
-    } catch {
-      return { status: 'unavailable' };
+    } finally {
+      await snapshot.close();
     }
-  })();
-  try {
-    await snapshot.close();
   } catch {
     return { status: 'unavailable' };
   }
-  return result;
 }

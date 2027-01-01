@@ -44,13 +44,7 @@ const csvField = (value: string): string => {
 };
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-/** The injected reader must supply a complete, stable snapshot of settled contributions. */
-export async function exportBillingUsageCsv(
-  context: BillingUsageContext,
-  range: { readonly from: string; readonly to: string },
-  read: BillingUsageReader,
-  limits: { readonly scanLimit?: number } = {},
-): Promise<BillingUsageCsvResult> {
+export function requireBillingUsageContext(context: BillingUsageContext): BillingUsageContext {
   const tenantId = context?.tenantId;
   if (
     context?.verified !== true ||
@@ -59,6 +53,17 @@ export async function exportBillingUsageCsv(
     !UUID.test(tenantId)
   )
     throw new Error('Billing usage export unauthorized');
+  return { verified: true, billingAdmin: true, tenantId };
+}
+
+/** The injected reader must supply a complete, stable snapshot of settled contributions. */
+export async function exportBillingUsageCsv(
+  context: BillingUsageContext,
+  range: { readonly from: string; readonly to: string },
+  read: BillingUsageReader,
+  limits: { readonly scanLimit?: number } = {},
+): Promise<BillingUsageCsvResult> {
+  const { tenantId } = requireBillingUsageContext(context);
   const from = timestamp(range?.from);
   const to = timestamp(range?.to);
   const scanLimit = limits.scanLimit ?? MAX_SCAN;
@@ -80,47 +85,48 @@ export async function exportBillingUsageCsv(
   try {
     for (;;) {
       const limit = Math.min(200, scanLimit - scanned);
-      const page = await read(tenantId, { limit, ...(cursor === undefined ? {} : { cursor }) });
+      const { events, nextCursor } = await read(tenantId, {
+        limit,
+        ...(cursor === undefined ? {} : { cursor }),
+      });
       if (
-        !page ||
-        !Array.isArray(page.events) ||
-        page.events.length > limit ||
-        (page.nextCursor !== null &&
-          (typeof page.nextCursor !== 'string' ||
-            page.nextCursor.length === 0 ||
-            page.nextCursor.length > 512 ||
-            cursors.has(page.nextCursor) ||
-            page.events.length === 0))
+        !Array.isArray(events) ||
+        events.length > limit ||
+        (nextCursor !== null &&
+          (typeof nextCursor !== 'string' ||
+            nextCursor.length === 0 ||
+            nextCursor.length > 512 ||
+            cursors.has(nextCursor) ||
+            events.length === 0))
       )
         throw new Error();
-      for (const event of page.events) {
+      for (const { id, tenantId: rowTenant, repository, preset, units, settledAt } of events) {
         if (
-          !event ||
-          event.tenantId !== tenantId ||
-          !label(event.id) ||
-          ids.has(event.id) ||
-          !label(event.repository) ||
-          !label(event.preset) ||
-          typeof event.units !== 'string' ||
-          !/^(0|[1-9]\d{0,39})$/.test(event.units)
+          rowTenant !== tenantId ||
+          !label(id) ||
+          ids.has(id) ||
+          !label(repository) ||
+          !label(preset) ||
+          typeof units !== 'string' ||
+          !/^(0|[1-9]\d{0,39})$/.test(units)
         )
           throw new Error();
-        const at = timestamp(event.settledAt);
+        const at = timestamp(settledAt);
         if (!Number.isFinite(at)) throw new Error();
-        ids.add(event.id);
+        ids.add(id);
         scanned++;
         if (at >= from && at < to) {
-          let presets = groups.get(event.repository);
+          let presets = groups.get(repository);
           if (!presets) {
             presets = new Map();
-            groups.set(event.repository, presets);
+            groups.set(repository, presets);
           }
-          presets.set(event.preset, (presets.get(event.preset) ?? 0n) + BigInt(event.units));
+          presets.set(preset, (presets.get(preset) ?? 0n) + BigInt(units));
         }
       }
-      if (page.nextCursor === null) break;
+      if (nextCursor === null) break;
       if (scanned === scanLimit) throw new Error();
-      cursor = page.nextCursor;
+      cursor = nextCursor;
       cursors.add(cursor);
     }
     let csv = 'repository,preset,settled_units\r\n';
