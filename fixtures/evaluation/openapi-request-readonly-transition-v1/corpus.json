@@ -1,0 +1,569 @@
+{
+  "version": 1,
+  "externalPrecisionFloor": null,
+  "externalRecallFloor": null,
+  "cases": [
+    {
+      "id": "seeded-required-writable-property-transitions",
+      "label": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "account": { "type": "string" } },
+                      "required": ["account"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/orders": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "account": { "type": "string", "readOnly": true } },
+                      "required": ["account"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": {
+        "operation": ["/orders post"],
+        "property": ["/orders post account"],
+        "diagnosticCoordinates": [
+          {
+            "code": "request-property-became-readonly",
+            "path": "/orders",
+            "method": "post",
+            "property": "account",
+            "previouslyRequired": true,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "seeded-optional-writable-property-transitions",
+      "label": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/profiles": {
+            "patch": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "nickname": { "type": "string", "readOnly": false } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/profiles": {
+            "patch": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "nickname": { "type": "string", "readOnly": true } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": {
+        "operation": ["/profiles patch"],
+        "property": ["/profiles patch nickname"],
+        "diagnosticCoordinates": [
+          {
+            "code": "request-property-became-readonly",
+            "path": "/profiles",
+            "method": "patch",
+            "property": "nickname",
+            "previouslyRequired": false,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "seeded-new-readonly-property",
+      "label": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/sessions": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "object", "properties": { "name": { "type": "string" } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/sessions": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": {
+                        "name": { "type": "string" },
+                        "serverId": { "type": "string", "readOnly": true }
+                      },
+                      "required": ["serverId"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": {
+        "operation": ["/sessions post"],
+        "property": ["/sessions post serverId"],
+        "diagnosticCoordinates": [
+          {
+            "code": "new-readonly-request-property",
+            "path": "/sessions",
+            "method": "post",
+            "property": "serverId",
+            "previouslyRequired": false,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "explicit-false-to-readonly",
+      "label": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "object", "properties": { "x": { "readOnly": false } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "object", "properties": { "x": { "readOnly": true } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": {
+        "operation": ["/a post"],
+        "property": ["/a post x"],
+        "diagnosticCoordinates": [
+          {
+            "code": "request-property-became-readonly",
+            "path": "/a",
+            "method": "post",
+            "property": "x",
+            "previouslyRequired": false,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "absent-to-readonly",
+      "label": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "object", "properties": { "x": { "type": "string" } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "x": { "type": "string", "readOnly": true } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": {
+        "operation": ["/a post"],
+        "property": ["/a post x"],
+        "diagnosticCoordinates": [
+          {
+            "code": "request-property-became-readonly",
+            "path": "/a",
+            "method": "post",
+            "property": "x",
+            "previouslyRequired": false,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "stable-readonly-property",
+      "label": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "object", "properties": { "id": { "readOnly": true } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "object", "properties": { "id": { "readOnly": true } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": { "operation": [], "property": [], "diagnosticCoordinates": [] }
+    },
+    {
+      "id": "property-removal-and-reordered-operations",
+      "label": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "removed": { "readOnly": false } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/b": {
+            "get": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "object", "properties": { "kept": { "readOnly": false } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/b": {
+            "get": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "object", "properties": { "kept": { "readOnly": false } } }
+                  }
+                }
+              }
+            }
+          },
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": { "schema": { "type": "object", "properties": {} } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": { "operation": [], "property": [], "diagnosticCoordinates": [] }
+    },
+    {
+      "id": "response-only-edit",
+      "label": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "responses": { "200": { "description": "old" } },
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "object", "properties": { "x": { "readOnly": false } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "responses": { "200": { "description": "new" } },
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "object", "properties": { "x": { "readOnly": false } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": { "operation": [], "property": [], "diagnosticCoordinates": [] }
+    },
+    {
+      "id": "reference-is-uncertain",
+      "label": "uncertain",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "object", "properties": { "x": { "readOnly": false } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": { "schema": { "$ref": "#/components/schemas/Body" } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": { "operation": [], "property": [], "diagnosticCoordinates": [] }
+    },
+    {
+      "id": "composition-is-uncertain",
+      "label": "uncertain",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "object", "properties": { "x": { "readOnly": false } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "x": { "allOf": [{ "readOnly": true }] } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": { "operation": [], "property": [], "diagnosticCoordinates": [] }
+    },
+    {
+      "id": "malformed-readonly-flag-is-uncertain",
+      "label": "uncertain",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "object", "properties": { "x": { "readOnly": false } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "object", "properties": { "x": { "readOnly": "true" } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": { "operation": [], "property": [], "diagnosticCoordinates": [] }
+    },
+    {
+      "id": "read-write-conflict-is-uncertain",
+      "label": "uncertain",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "object", "properties": { "x": { "readOnly": false } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/a": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": {
+                      "type": "object",
+                      "properties": { "x": { "readOnly": true, "writeOnly": true } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": { "operation": [], "property": [], "diagnosticCoordinates": [] }
+    }
+  ]
+}
