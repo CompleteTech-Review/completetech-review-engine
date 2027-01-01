@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import type { AdmittedCaptureReader, AdmittedCaptureRead } from '@ctr/db';
 import {
   composeConsolidatedReview,
+  planReviewWithPostedFingerprints,
+  type PostedFingerprintHistory,
   type DiffPositionContext,
   type DryRunPayload,
 } from '@ctr/review';
@@ -27,6 +29,11 @@ export type SuggestionCandidate = Readonly<{
   replacement: string;
 }>;
 export type SuggestionRange = NonNullable<DiffPositionContext['ranges']>[number];
+
+type PreparedSuggestionPreview = Readonly<{
+  review: MockReviewResult;
+  context: DiffPositionContext;
+}>;
 
 function stable(value: unknown): string {
   if (value === null || typeof value === 'string' || typeof value === 'boolean')
@@ -100,14 +107,14 @@ function captureSnapshot(read: AdmittedCaptureRead, request: AdmittedSuggestionP
 }
 
 /** Offline-only adapter. Capture authority and all review identities come from admission. */
-export async function previewAdmittedSuggestions(
+async function prepareAdmittedSuggestions(
   reader: AdmittedCaptureReader,
   request: AdmittedSuggestionPreviewRequest,
   review: MockReviewResult,
   candidates: readonly SuggestionCandidate[],
   ranges: readonly SuggestionRange[],
   signal?: AbortSignal,
-): Promise<DryRunPayload> {
+): Promise<PreparedSuggestionPreview> {
   // Callers and readers may retain and mutate these objects while read() is pending.
   const admittedRequest = { ...request };
   // Capture every value used by composition before the first asynchronous read.
@@ -155,5 +162,50 @@ export async function previewAdmittedSuggestions(
   const second = await reader.read(key, signal);
   signal?.throwIfAborted();
   check(stable(second) === firstObservation);
-  return composeConsolidatedReview(reviewed, { snapshot, suggestions, ranges: rangeSnapshot });
+  return {
+    review: reviewed,
+    context: { snapshot, suggestions, ranges: rangeSnapshot },
+  };
+}
+
+/** Offline-only adapter. Capture authority and all review identities come from admission. */
+export async function previewAdmittedSuggestions(
+  reader: AdmittedCaptureReader,
+  request: AdmittedSuggestionPreviewRequest,
+  review: MockReviewResult,
+  candidates: readonly SuggestionCandidate[],
+  ranges: readonly SuggestionRange[],
+  signal?: AbortSignal,
+): Promise<DryRunPayload> {
+  const prepared = await prepareAdmittedSuggestions(
+    reader,
+    request,
+    review,
+    candidates,
+    ranges,
+    signal,
+  );
+  return composeConsolidatedReview(prepared.review, prepared.context);
+}
+
+/** Offline-only opt-in preview using trusted, already projected posted fingerprint history. */
+export async function previewAdmittedSuggestionsWithPostedFingerprints(
+  reader: AdmittedCaptureReader,
+  request: AdmittedSuggestionPreviewRequest,
+  review: MockReviewResult,
+  candidates: readonly SuggestionCandidate[],
+  ranges: readonly SuggestionRange[],
+  history: PostedFingerprintHistory,
+  signal?: AbortSignal,
+): Promise<ReturnType<typeof planReviewWithPostedFingerprints>> {
+  const historySnapshot = structuredClone(history);
+  const prepared = await prepareAdmittedSuggestions(
+    reader,
+    request,
+    review,
+    candidates,
+    ranges,
+    signal,
+  );
+  return planReviewWithPostedFingerprints(prepared.review, prepared.context, historySnapshot);
 }
