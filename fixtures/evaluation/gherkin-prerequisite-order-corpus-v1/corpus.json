@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "authorizedTargets": [
+    { "kind": "issue", "identifier": "north/orders#41", "source": "github-issue" },
+    {
+      "kind": "project_requirement",
+      "identifier": "north/roadmap/REQ-8",
+      "source": "github-project"
+    },
+    { "kind": "issue", "identifier": "north/orders#52", "source": "github-issue" }
+  ],
+  "cases": [
+    {
+      "id": "seeded-permutation-and-neighbor-isolation",
+      "previous": [
+        {
+          "id": "orders:checkout",
+          "path": "features/orders.feature",
+          "line": 3,
+          "name": "checkout",
+          "references": [
+            { "kind": "issue", "identifier": "north/orders#41" },
+            { "kind": "project_requirement", "identifier": "north/roadmap/REQ-8" }
+          ],
+          "steps": [
+            { "id": "auth", "line": 4, "keyword": "given", "resolvedKeyword": "given" },
+            { "id": "submit", "line": 5, "keyword": "when", "resolvedKeyword": "when" },
+            { "id": "confirm", "line": 6, "keyword": "then", "resolvedKeyword": "then" }
+          ]
+        },
+        {
+          "id": "orders:cancel",
+          "path": "features/orders.feature",
+          "line": 12,
+          "name": "cancel",
+          "references": [{ "kind": "issue", "identifier": "north/orders#52" }],
+          "steps": [
+            { "id": "load", "line": 13, "keyword": "given", "resolvedKeyword": "given" },
+            { "id": "cancel", "line": 14, "keyword": "when", "resolvedKeyword": "when" }
+          ]
+        }
+      ],
+      "head": [
+        {
+          "id": "orders:checkout",
+          "path": "features/orders.feature",
+          "line": 30,
+          "name": "checkout",
+          "references": [
+            { "kind": "issue", "identifier": "north/orders#41" },
+            { "kind": "project_requirement", "identifier": "north/roadmap/REQ-8" }
+          ],
+          "steps": [
+            { "id": "confirm", "line": 31, "keyword": "then", "resolvedKeyword": "then" },
+            { "id": "submit", "line": 32, "keyword": "when", "resolvedKeyword": "when" },
+            { "id": "auth", "line": 33, "keyword": "given", "resolvedKeyword": "given" }
+          ]
+        },
+        {
+          "id": "orders:cancel",
+          "path": "features/orders.feature",
+          "line": 40,
+          "name": "cancel",
+          "references": [{ "kind": "issue", "identifier": "north/orders#52" }],
+          "steps": [
+            { "id": "cancel", "line": 41, "keyword": "when", "resolvedKeyword": "when" },
+            { "id": "load", "line": 42, "keyword": "given", "resolvedKeyword": "given" }
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "scenarioId": "orders:checkout",
+          "earlierStepId": "auth",
+          "laterStepId": "submit",
+          "affectedRequirements": [
+            "issue:north/orders#41",
+            "project_requirement:north/roadmap/REQ-8"
+          ]
+        },
+        {
+          "scenarioId": "orders:checkout",
+          "earlierStepId": "auth",
+          "laterStepId": "confirm",
+          "affectedRequirements": [
+            "issue:north/orders#41",
+            "project_requirement:north/roadmap/REQ-8"
+          ]
+        },
+        {
+          "scenarioId": "orders:checkout",
+          "earlierStepId": "submit",
+          "laterStepId": "confirm",
+          "affectedRequirements": [
+            "issue:north/orders#41",
+            "project_requirement:north/roadmap/REQ-8"
+          ]
+        },
+        {
+          "scenarioId": "orders:cancel",
+          "earlierStepId": "load",
+          "laterStepId": "cancel",
+          "affectedRequirements": ["issue:north/orders#52"]
+        }
+      ]
+    },
+    {
+      "id": "clean-insertion-lines-and-ambiguous-inherited-keyword",
+      "previous": [
+        {
+          "id": "orders:refund",
+          "path": "features/refund.feature",
+          "line": 2,
+          "name": "refund",
+          "references": [{ "kind": "issue", "identifier": "north/orders#41" }],
+          "steps": [
+            { "id": "load", "line": 3, "keyword": "given", "resolvedKeyword": "given" },
+            { "id": "refund", "line": 4, "keyword": "when", "resolvedKeyword": "when" },
+            { "id": "receipt", "line": 5, "keyword": "then", "resolvedKeyword": "then" }
+          ]
+        },
+        {
+          "id": "orders:ambiguous-and",
+          "path": "features/refund.feature",
+          "line": 9,
+          "name": "ambiguous inherited keyword",
+          "references": [{ "kind": "project_requirement", "identifier": "north/roadmap/REQ-8" }],
+          "steps": [
+            { "id": "context", "line": 10, "keyword": "and", "resolvedKeyword": "unknown" },
+            { "id": "result", "line": 11, "keyword": "then", "resolvedKeyword": "then" }
+          ]
+        }
+      ],
+      "head": [
+        {
+          "id": "orders:refund",
+          "path": "features/refund.feature",
+          "line": 40,
+          "name": "refund",
+          "references": [{ "kind": "issue", "identifier": "north/orders#41" }],
+          "steps": [
+            { "id": "unrelated", "line": 41, "keyword": "given", "resolvedKeyword": "given" },
+            { "id": "load", "line": 42, "keyword": "given", "resolvedKeyword": "given" },
+            { "id": "note", "line": 43, "keyword": "and", "resolvedKeyword": "given" },
+            { "id": "refund", "line": 44, "keyword": "when", "resolvedKeyword": "when" },
+            { "id": "receipt", "line": 45, "keyword": "then", "resolvedKeyword": "then" }
+          ]
+        },
+        {
+          "id": "orders:ambiguous-and",
+          "path": "features/refund.feature",
+          "line": 50,
+          "name": "ambiguous inherited keyword",
+          "references": [{ "kind": "project_requirement", "identifier": "north/roadmap/REQ-8" }],
+          "steps": [
+            { "id": "context", "line": 51, "keyword": "and", "resolvedKeyword": "unknown" },
+            { "id": "result", "line": 52, "keyword": "then", "resolvedKeyword": "then" }
+          ]
+        }
+      ],
+      "expected": []
+    }
+  ]
+}
