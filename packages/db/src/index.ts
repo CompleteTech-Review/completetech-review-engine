@@ -103,6 +103,11 @@ export {
   type StoredIngress,
 } from './webhook-inbox.js';
 export {
+  createDeliveryStatusWriter,
+  type BoundDeliveryStatusRecord,
+  type DeliveryReconciliationStatus,
+} from './delivery-status-writer.js';
+export {
   openInstallationControlDatabase,
   InstallationControlDatabaseError,
 } from './installation-lifecycle.js';
