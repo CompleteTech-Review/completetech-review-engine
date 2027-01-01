@@ -1,0 +1,13 @@
+# dbt seed downstream classification
+
+`findDbtSeedDownstreamUnclassifiedOutputs` traces caller-supplied classified seed columns across explicitly resolved, dependency-backed column edges to retained consumer output columns on dbt exposures. It reuses the manifest, node, exposure, column edge, and seed classification types from `dbt-seed-classification-flow` and follows `dbt-model-lineage` conventions for package-qualified identities (`seed.<pkg>.<name>`, `model.<pkg>.<name>`, `exposure.<pkg>.<name>`) and bounded iterative graph traversal.
+
+Every supplied column edge is validated against the target model's `depends_on.nodes` declaration, including edges marked `resolved: false`; edges without a backing node dependency are rejected. Only edges explicitly marked `resolved: true` participate in column path traversal. If model-level dependencies connect a classified seed to a retained exposure without a resolved column path, the helper emits `incomplete-column-lineage` and does not infer a finding from model reachability.
+
+Each `(seed_id, seed_column_name, classification_id)` tuple is tracked independently. A second classified input feeding the same output column does not mask a lost classification from another seed column. Model-level classification labels on intermediate or output models do not classify derived output columns; when an output column loses a label or gains a newly derived unclassified path, the finding records `intermediate_model_ids_with_label` for visibility while still reporting the column gap.
+
+Complete inventory coverage (`complete: true`) and complete model metadata (`metadata_complete: true` for every model along the reported path and for the base/head output model, plus explicit column classification presence in head) are required before emitting findings. Incomplete inventories emit `incomplete-inventory`; missing or incomplete metadata emits `incomplete-metadata`.
+
+Traversal is iterative breadth-first over `(model_id, column_name)` coordinates with visited-set deduplication so diamonds do not expand exponentially and cycles terminate cleanly with a `cycle` diagnostic. Traversal steps are capped at `10,000` per seed column (`traversal-limit` diagnostic). Duplicate column edges collapse deterministically, and findings and diagnostics are sorted for permutation stability.
+
+The evidence level is `model_inferred`: this helper operates strictly on caller-supplied metadata records. It does not execute dbt, inspect SQL, read seed data values, infer declassification policy, or prove that a downstream exposure actually contains classified data. It remains private to `@ctr/evidence` and performs no runtime activation or external calls.
