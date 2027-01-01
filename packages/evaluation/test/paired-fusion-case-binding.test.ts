@@ -91,4 +91,71 @@ describe('paired fusion input provenance', () => {
       withinTolerance: true,
     });
   });
+
+  it('scores the same detached run whose case binding it verified', () => {
+    let reads = 0;
+    const fused = fixture();
+    const verified = run();
+    verified.cases[0]!.findings = [{ findingId: 'y', agentId: 'alpha' }];
+    const substitute = run();
+    substitute.cases[0]!.findings = [{ findingId: 'x', agentId: 'alpha' }];
+    Object.defineProperty(fused, 'run', {
+      get() {
+        reads += 1;
+        return reads === 1 ? verified : substitute;
+      },
+    });
+
+    expect(comparePairedFusionInputs(fixture(), fused, 2)).toMatchObject({
+      status: 'complete',
+      passed: false,
+      lost: [{ caseId: 'one', findingId: 'x', agentId: 'alpha' }],
+      extra: [],
+    });
+    expect(reads).toBe(1);
+  });
+
+  it('keeps an earlier fixture snapshot when the later fixture mutates its owner', () => {
+    const dedicated = fixture();
+    const dedicatedRun = dedicated.run;
+    const fused = fixture();
+    fused.run = {
+      get cases() {
+        dedicatedRun.cases[0]!.findings[0]!.agentId = 'beta';
+        return run().cases;
+      },
+    } as FusionRun;
+
+    expect(comparePairedFusionInputs(dedicated, fused, 0)).toMatchObject({
+      status: 'complete',
+      passed: true,
+      ownershipMatches: true,
+    });
+  });
+
+  it('preserves incomplete results for unfinished and reordered immutable controls', () => {
+    const unfinished = fixture();
+    unfinished.run.cases[0]!.completed = false;
+    expect(comparePairedFusionInputs(fixture(), unfinished, 0)).toMatchObject({
+      status: 'incomplete',
+      passed: false,
+    });
+
+    const reordered = fixture();
+    reordered.run.cases.reverse();
+    reordered.caseInputs.reverse();
+    expect(comparePairedFusionInputs(fixture(), reordered, 0)).toMatchObject({
+      status: 'complete',
+      passed: true,
+    });
+
+    const reassignedAtBoundary = fixture();
+    reassignedAtBoundary.run.cases[0]!.findings[0]!.agentId = 'beta';
+    expect(comparePairedFusionInputs(fixture(), reassignedAtBoundary, 2)).toMatchObject({
+      status: 'complete',
+      withinTolerance: true,
+      ownershipMatches: false,
+      passed: false,
+    });
+  });
 });

@@ -11,12 +11,52 @@ export type PairedFusionComparison =
   | { status: 'unavailable'; reason: 'missing-input-evidence' | 'input-mismatch' }
   | ReturnType<typeof compareFusionQuality>;
 
+type Snapshot = {
+  corpusRevision: unknown;
+  caseInputs: unknown;
+  run: FusionRun;
+};
+
 function validId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.trim() === value;
 }
 
-function indexInputs(fixture: PairedFusionFixture): Map<string, string> | undefined {
-  if (!fixture || !Array.isArray(fixture.caseInputs)) return undefined;
+function snapshot(fixture: PairedFusionFixture): Snapshot {
+  // Read mutable caller data once and give both validation and scoring detached values.
+  const corpusRevision = fixture.corpusRevision;
+  const rawBindings = fixture.caseInputs;
+  const caseInputs = Array.isArray(rawBindings)
+    ? rawBindings.map((binding) =>
+        binding ? { caseId: binding.caseId, inputDigest: binding.inputDigest } : binding,
+      )
+    : rawBindings;
+  const sourceRun = fixture.run;
+  const rawCases = sourceRun?.cases;
+  const cases = Array.isArray(rawCases)
+    ? rawCases.map((item) => {
+        if (!item) return item;
+        const caseId = item.caseId;
+        const rawAgents = item.agents;
+        const completed = item.completed;
+        const rawFindings = item.findings;
+        const agents = Array.isArray(rawAgents) ? [...rawAgents] : rawAgents;
+        const findings = Array.isArray(rawFindings)
+          ? rawFindings.map((finding) =>
+              finding ? { findingId: finding.findingId, agentId: finding.agentId } : finding,
+            )
+          : rawFindings;
+        return { caseId, agents, completed, findings };
+      })
+    : rawCases;
+  return {
+    corpusRevision,
+    caseInputs,
+    run: { cases } as FusionRun,
+  };
+}
+
+function indexInputs(fixture: Snapshot): Map<string, string> | undefined {
+  if (!Array.isArray(fixture.caseInputs)) return undefined;
   const inputs = new Map<string, string>();
   for (const binding of fixture.caseInputs) {
     if (
@@ -28,7 +68,7 @@ function indexInputs(fixture: PairedFusionFixture): Map<string, string> | undefi
       return undefined;
     inputs.set(binding.caseId, binding.inputDigest);
   }
-  if (!fixture.run || !Array.isArray(fixture.run.cases) || inputs.size !== fixture.run.cases.length)
+  if (!Array.isArray(fixture.run.cases) || inputs.size !== fixture.run.cases.length)
     return undefined;
   for (const item of fixture.run.cases) {
     if (!item || !validId(item.caseId) || !inputs.has(item.caseId)) return undefined;
@@ -43,14 +83,16 @@ export function comparePairedFusionInputs(
   tolerance: number,
 ): PairedFusionComparison {
   if (!dedicated || !fused) return { status: 'unavailable', reason: 'missing-input-evidence' };
-  if (!validId(dedicated.corpusRevision) || !validId(fused.corpusRevision))
+  const dedicatedSnapshot = snapshot(dedicated);
+  const fusedSnapshot = snapshot(fused);
+  if (!validId(dedicatedSnapshot.corpusRevision) || !validId(fusedSnapshot.corpusRevision))
     return { status: 'unavailable', reason: 'missing-input-evidence' };
-  const dedicatedInputs = indexInputs(dedicated);
-  const fusedInputs = indexInputs(fused);
+  const dedicatedInputs = indexInputs(dedicatedSnapshot);
+  const fusedInputs = indexInputs(fusedSnapshot);
   if (!dedicatedInputs || !fusedInputs)
     return { status: 'unavailable', reason: 'missing-input-evidence' };
   if (
-    dedicated.corpusRevision !== fused.corpusRevision ||
+    dedicatedSnapshot.corpusRevision !== fusedSnapshot.corpusRevision ||
     dedicatedInputs.size !== fusedInputs.size
   )
     return { status: 'unavailable', reason: 'input-mismatch' };
@@ -58,5 +100,5 @@ export function comparePairedFusionInputs(
     if (fusedInputs.get(caseId) !== digest)
       return { status: 'unavailable', reason: 'input-mismatch' };
   }
-  return compareFusionQuality(dedicated.run, fused.run, tolerance);
+  return compareFusionQuality(dedicatedSnapshot.run, fusedSnapshot.run, tolerance);
 }
