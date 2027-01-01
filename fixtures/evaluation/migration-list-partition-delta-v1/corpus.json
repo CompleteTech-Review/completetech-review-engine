@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "value-reassigned-and-sql-null-lost",
+      "label": "defect",
+      "expected": [{ "kind": "value", "value": "north" }, { "kind": "sql-null" }],
+      "before": {
+        "complete": true,
+        "schema": "app",
+        "table": "events",
+        "partitionKey": "region",
+        "keyType": "text",
+        "partitions": [
+          {
+            "child": { "schema": "app", "table": "p1" },
+            "values": [{ "kind": "value", "value": "north" }, { "kind": "sql-null" }]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "schema": "app",
+        "table": "events",
+        "partitionKey": "region",
+        "keyType": "text",
+        "partitions": [
+          {
+            "child": { "schema": "app", "table": "p2" },
+            "values": [{ "kind": "value", "value": "north" }]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/041_list.sql", "line": 18 }]
+    },
+    {
+      "id": "new-default-catches-dropped-member",
+      "label": "defect",
+      "expected": [{ "kind": "value", "value": "west" }],
+      "before": {
+        "complete": true,
+        "schema": "app",
+        "table": "events",
+        "partitionKey": "region",
+        "keyType": "text",
+        "partitions": [
+          {
+            "child": { "schema": "app", "table": "p1" },
+            "values": [{ "kind": "value", "value": "west" }]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "schema": "app",
+        "table": "events",
+        "partitionKey": "region",
+        "keyType": "text",
+        "partitions": [{ "child": { "schema": "app", "table": "p_default" }, "default": true }]
+      },
+      "sources": [{ "path": "migrations/041_list.sql", "line": 18 }]
+    },
+    {
+      "id": "text-null-is-not-sql-null",
+      "label": "defect",
+      "expected": [{ "kind": "value", "value": "null" }],
+      "before": {
+        "complete": true,
+        "schema": "app",
+        "table": "events",
+        "partitionKey": "region",
+        "keyType": "text",
+        "partitions": [
+          {
+            "child": { "schema": "app", "table": "p1" },
+            "values": [{ "kind": "value", "value": "null" }, { "kind": "sql-null" }]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "schema": "app",
+        "table": "events",
+        "partitionKey": "region",
+        "keyType": "text",
+        "partitions": [
+          { "child": { "schema": "app", "table": "p1" }, "values": [{ "kind": "sql-null" }] }
+        ]
+      },
+      "sources": [{ "path": "migrations/041_list.sql", "line": 18 }]
+    },
+    {
+      "id": "reordered-lists-clean",
+      "label": "clean",
+      "expected": [],
+      "before": {
+        "complete": true,
+        "schema": "app",
+        "table": "events",
+        "partitionKey": "region",
+        "keyType": "text",
+        "partitions": [
+          {
+            "child": { "schema": "app", "table": "p1" },
+            "values": [
+              { "kind": "value", "value": "a" },
+              { "kind": "value", "value": "b" }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "schema": "app",
+        "table": "events",
+        "partitionKey": "region",
+        "keyType": "text",
+        "partitions": [
+          {
+            "child": { "schema": "app", "table": "p1" },
+            "values": [
+              { "kind": "value", "value": "b" },
+              { "kind": "value", "value": "a" }
+            ]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/041_list.sql", "line": 18 }]
+    },
+    {
+      "id": "newly-catching-default-clean-route-change",
+      "label": "defect",
+      "expected": [{ "kind": "value", "value": "east" }],
+      "before": {
+        "complete": true,
+        "schema": "app",
+        "table": "events",
+        "partitionKey": "region",
+        "keyType": "text",
+        "partitions": [{ "child": { "schema": "app", "table": "p_default" }, "default": true }]
+      },
+      "after": {
+        "complete": true,
+        "schema": "app",
+        "table": "events",
+        "partitionKey": "region",
+        "keyType": "text",
+        "partitions": [
+          {
+            "child": { "schema": "app", "table": "p1" },
+            "values": [{ "kind": "value", "value": "east" }]
+          }
+        ]
+      },
+      "sources": [{ "path": "migrations/041_list.sql", "line": 18 }]
+    },
+    {
+      "id": "explicit-value-loses-coverage",
+      "label": "defect",
+      "expected": [{ "kind": "value", "value": "gone" }],
+      "before": {
+        "complete": true,
+        "schema": "app",
+        "table": "events",
+        "partitionKey": "region",
+        "keyType": "text",
+        "partitions": [
+          {
+            "child": { "schema": "app", "table": "p1" },
+            "values": [{ "kind": "value", "value": "gone" }]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "schema": "app",
+        "table": "events",
+        "partitionKey": "region",
+        "keyType": "text",
+        "partitions": [{ "child": { "schema": "app", "table": "events_p1" }, "values": [] }]
+      },
+      "sources": [{ "path": "migrations/041_list.sql", "line": 18 }]
+    },
+    {
+      "id": "incomplete-inventory",
+      "label": "unknown",
+      "expected": [],
+      "before": {
+        "complete": false,
+        "schema": "app",
+        "table": "events",
+        "partitionKey": "region",
+        "keyType": "text",
+        "partitions": [
+          {
+            "child": { "schema": "app", "table": "p1" },
+            "values": [{ "kind": "value", "value": "east" }]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "schema": "app",
+        "table": "events",
+        "partitionKey": "region",
+        "keyType": "text",
+        "partitions": []
+      },
+      "sources": [{ "path": "migrations/041_list.sql", "line": 18 }]
+    }
+  ]
+}
