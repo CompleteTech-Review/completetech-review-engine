@@ -82,6 +82,8 @@ const limits: Record<Format, number> = {
   'eslint-json': TOOL_JSON_MAX_BYTES,
   'vitest-json': TOOL_JSON_MAX_BYTES,
 };
+const isFormat = (value: unknown): value is Format =>
+  typeof value === 'string' && Object.hasOwn(limits, value);
 
 /** Caller supplies admitted bindings, validated pack, trusted configuration and execution authority. */
 export async function runToolPackReport(
@@ -93,59 +95,88 @@ export async function runToolPackReport(
     if (signal?.aborted) throw new ToolPackRunnerError('cancelled');
   };
   check();
-  const { pack, toolId, configurationRef, binding, snapshot } = request;
+  // Capture scalar inputs once before validation and changed-files traversal.
+  const {
+    pack,
+    toolId,
+    version: selectedVersion,
+    configurationRef,
+    binding,
+    snapshot,
+    expiresAt,
+    changedFiles: rawChangedFiles,
+  } = request;
+  const schemaVersion = pack?.schemaVersion;
+  const tools = pack?.tools;
   const declaration =
-    pack?.tools && Object.hasOwn(pack.tools, toolId) ? pack.tools[toolId] : undefined;
+    typeof toolId === 'string' && tools && Object.hasOwn(tools, toolId) ? tools[toolId] : undefined;
+  const declaredVersion = declaration?.version;
+  const format = declaration?.normalizer;
+  const bindingTenantId = binding?.tenantId;
+  const bindingReviewRunId = binding?.reviewRunId;
+  const bindingArtifactId = binding?.artifactId;
+  const bindingHeadSha = binding?.headSha;
+  const snapshotTenantId = snapshot?.tenantId;
+  const snapshotReviewRunId = snapshot?.reviewRunId;
+  const snapshotHeadSha = snapshot?.headSha;
+  const snapshotId = snapshot?.snapshotId;
+  const snapshotContentHash = snapshot?.contentHash;
   if (
-    pack?.schemaVersion !== 1 ||
+    schemaVersion !== 1 ||
     typeof toolId !== 'string' ||
     toolId.length > 64 ||
     !id.test(toolId) ||
     !declaration ||
-    typeof request.version !== 'string' ||
-    request.version.length > 64 ||
-    !version.test(request.version) ||
-    declaration.version !== request.version ||
-    !Object.hasOwn(limits, declaration.normalizer) ||
-    (declaration.normalizer === 'eslint-json' && toolId !== 'eslint') ||
-    (declaration.normalizer === 'vitest-json' && toolId !== 'vitest') ||
+    typeof selectedVersion !== 'string' ||
+    selectedVersion.length > 64 ||
+    !version.test(selectedVersion) ||
+    declaredVersion !== selectedVersion ||
+    !isFormat(format) ||
+    (format === 'eslint-json' && toolId !== 'eslint') ||
+    (format === 'vitest-json' && toolId !== 'vitest') ||
     typeof configurationRef !== 'string' ||
     !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u.test(configurationRef) ||
     !binding ||
     !snapshot ||
-    !uuid.test(binding.tenantId) ||
-    !uuid.test(binding.reviewRunId) ||
-    !uuid.test(binding.artifactId) ||
-    !sha.test(binding.headSha) ||
-    snapshot.tenantId !== binding.tenantId ||
-    snapshot.reviewRunId !== binding.reviewRunId ||
-    snapshot.headSha !== binding.headSha ||
-    !uuid.test(snapshot.snapshotId) ||
-    !hash.test(snapshot.contentHash)
+    typeof bindingTenantId !== 'string' ||
+    typeof bindingReviewRunId !== 'string' ||
+    typeof bindingArtifactId !== 'string' ||
+    typeof bindingHeadSha !== 'string' ||
+    typeof snapshotTenantId !== 'string' ||
+    typeof snapshotReviewRunId !== 'string' ||
+    typeof snapshotHeadSha !== 'string' ||
+    typeof snapshotId !== 'string' ||
+    typeof snapshotContentHash !== 'string' ||
+    !uuid.test(bindingTenantId) ||
+    !uuid.test(bindingReviewRunId) ||
+    !uuid.test(bindingArtifactId) ||
+    !sha.test(bindingHeadSha) ||
+    snapshotTenantId !== bindingTenantId ||
+    snapshotReviewRunId !== bindingReviewRunId ||
+    snapshotHeadSha !== bindingHeadSha ||
+    !uuid.test(snapshotId) ||
+    !hash.test(snapshotContentHash)
   )
     throw new ToolPackRunnerError('invalid');
-  const format = declaration.normalizer;
   const maxReportBytes = limits[format];
   // Snapshot all mutable inputs before yielding to the executor.
   const admitted = Object.freeze({
-    tenantId: snapshot.tenantId,
-    reviewRunId: snapshot.reviewRunId,
-    headSha: snapshot.headSha,
-    snapshotId: snapshot.snapshotId,
-    contentHash: snapshot.contentHash,
+    tenantId: snapshotTenantId,
+    reviewRunId: snapshotReviewRunId,
+    headSha: snapshotHeadSha,
+    snapshotId,
+    contentHash: snapshotContentHash,
   });
   const artifact = {
-    tenantId: binding.tenantId,
-    reviewRunId: binding.reviewRunId,
-    artifactId: binding.artifactId,
-    headSha: binding.headSha,
+    tenantId: bindingTenantId,
+    reviewRunId: bindingReviewRunId,
+    artifactId: bindingArtifactId,
+    headSha: bindingHeadSha,
   };
-  const changedFiles = [...indexChangedLines(request.changedFiles)].map(([path, lines]) => ({
+  const changedFiles = [...indexChangedLines(rawChangedFiles)].map(([path, lines]) => ({
     path,
     lines: lines.map(({ start, end }) => ({ start, end })),
   }));
-  const expiresAt = request.expiresAt;
-  const selectedVersion = request.version;
   const receipt = Object.freeze({
     toolId,
     version: selectedVersion,

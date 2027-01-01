@@ -11,7 +11,7 @@ import {
 } from './requirement-scenario-coverage.js';
 
 /** Offline validation of caller-parsed Gherkin Scenario Outline example bindings. */
-export const GHERKIN_EXAMPLE_BINDINGS_VERSION = '1.0.0';
+export const GHERKIN_EXAMPLE_BINDINGS_VERSION = '1.1.0';
 
 export interface GherkinOutlineStep {
   readonly line: number;
@@ -58,6 +58,22 @@ export interface GherkinUsableExampleRow {
   readonly scenario: string;
   readonly examplesName?: string;
   readonly references: readonly RequirementTraceReference[];
+  readonly evidenceLevel: 'model_inferred';
+}
+
+export interface GherkinExampleBindingLocation {
+  readonly path: string;
+  readonly outlineLine: number;
+  readonly examplesLine: number;
+  readonly rowLine: number;
+}
+
+/** Two usable rows with identical values for the outline's declared placeholders. */
+export interface GherkinDuplicateExampleBinding {
+  readonly scenario: string;
+  readonly references: readonly RequirementTraceReference[];
+  readonly first: GherkinExampleBindingLocation;
+  readonly redundant: GherkinExampleBindingLocation;
   readonly evidenceLevel: 'model_inferred';
 }
 
@@ -209,10 +225,13 @@ export function analyzeGherkinExampleBindings(input: {
   let rowCount = 0;
   let cellCount = 0;
   let expandedReferenceCount = 0;
+  let duplicateComparisonCount = 0;
 
   const projectedTargets = input.authorizedTargets.map(projectAuthorizedTarget);
 
   const usableRows: GherkinUsableExampleRow[] = [];
+  const duplicateExamples: GherkinDuplicateExampleBinding[] = [];
+  const bindingSignatures = new Map<GherkinUsableExampleRow, string>();
   const diagnostics: GherkinExampleBindingDiagnostic[] = [];
   const gapMap = new Map<
     string,
@@ -467,7 +486,7 @@ export function analyzeGherkinExampleBindings(input: {
         if (!blockBlocked) {
           expandedReferenceCount += references.length;
           if (expandedReferenceCount > LIMIT) throw new Error(INVALID_INPUT);
-          blockUsableRows.push({
+          const usableRow: GherkinUsableExampleRow = {
             path: outline.path,
             outlineLine: outline.line,
             examplesLine: block.line,
@@ -476,7 +495,18 @@ export function analyzeGherkinExampleBindings(input: {
             ...(examplesName ? { examplesName } : {}),
             references,
             evidenceLevel: 'model_inferred',
-          });
+          };
+          blockUsableRows.push(usableRow);
+          if (requiredPlaceholders.length > 0) {
+            duplicateComparisonCount += requiredPlaceholders.length;
+            if (duplicateComparisonCount > LIMIT) throw new Error(INVALID_INPUT);
+            const values = requiredPlaceholders.map((placeholder) => {
+              const index = block.headers.indexOf(placeholder);
+              if (index < 0) throw new Error(INVALID_INPUT);
+              return [placeholder, row.cells[index]];
+            });
+            bindingSignatures.set(usableRow, JSON.stringify(values));
+          }
         }
       }
 
@@ -507,6 +537,41 @@ export function analyzeGherkinExampleBindings(input: {
       compare(a.scenario, b.scenario) ||
       compare(a.examplesName ?? '', b.examplesName ?? ''),
   );
+
+  const firstByBinding = new Map<string, GherkinUsableExampleRow>();
+  for (const row of usableRows) {
+    const signature = bindingSignatures.get(row);
+    if (signature === undefined) continue;
+    const key = JSON.stringify([
+      row.path,
+      row.outlineLine,
+      row.scenario,
+      row.references.map(refKey),
+      signature,
+    ]);
+    const first = firstByBinding.get(key);
+    if (!first) {
+      firstByBinding.set(key, row);
+      continue;
+    }
+    duplicateExamples.push({
+      scenario: row.scenario,
+      references: row.references,
+      first: {
+        path: first.path,
+        outlineLine: first.outlineLine,
+        examplesLine: first.examplesLine,
+        rowLine: first.rowLine,
+      },
+      redundant: {
+        path: row.path,
+        outlineLine: row.outlineLine,
+        examplesLine: row.examplesLine,
+        rowLine: row.rowLine,
+      },
+      evidenceLevel: 'model_inferred',
+    });
+  }
 
   diagnostics.sort(
     (a, b) =>
@@ -602,6 +667,7 @@ export function analyzeGherkinExampleBindings(input: {
   return {
     version: GHERKIN_EXAMPLE_BINDINGS_VERSION,
     usableRows,
+    duplicateExamples,
     diagnostics,
     gaps,
     coverage: {
