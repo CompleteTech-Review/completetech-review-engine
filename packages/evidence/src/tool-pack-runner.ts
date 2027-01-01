@@ -153,9 +153,12 @@ export async function runToolPackReport(
     configurationRef,
     snapshot: admitted,
   });
+  const execute = ports.execute;
+  const ingest = ports.ingest;
   let result: Awaited<ReturnType<ToolPackPorts['execute']>>;
   try {
-    result = await ports.execute(
+    result = await execute.call(
+      ports,
       Object.freeze({
         toolId,
         version: selectedVersion,
@@ -214,7 +217,7 @@ export async function runToolPackReport(
               },
             };
   check();
-  const evidence = await ports.ingest(input, signal);
+  const evidence = await ingest.call(ports, input, signal);
   check();
   return { receipt, evidence };
 }
