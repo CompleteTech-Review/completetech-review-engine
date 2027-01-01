@@ -1,0 +1,1021 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "tightened-overlapping-composite",
+      "description": "sales.orders tightens a retained composite key; the same named key in archive is unchanged.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          },
+          {
+            "schema": "archive",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "distinct"
+          },
+          {
+            "schema": "archive",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          },
+          {
+            "schema": "archive",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "archive",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          },
+          {
+            "schema": "archive",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "not-distinct"
+          },
+          {
+            "schema": "archive",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["reference_id", "tenant_id"],
+            "nulls": "distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          },
+          {
+            "schema": "archive",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "archive",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          }
+        ]
+      },
+      "beforeSources": [
+        {
+          "path": "migrations/tightened-overlapping-composite_before.sql",
+          "line": 10
+        }
+      ],
+      "afterSources": [
+        {
+          "path": "migrations/tightened-overlapping-composite_after.sql",
+          "line": 20
+        }
+      ],
+      "labels": {
+        "category": "positive",
+        "transitions": [
+          {
+            "direction": "distinct-to-not-distinct",
+            "schema": "sales",
+            "table": "orders",
+            "constraint": "uq_order_ref",
+            "columns": ["reference_id", "tenant_id"],
+            "nullableColumns": ["reference_id"]
+          }
+        ],
+        "unavailable": null,
+        "beforeSources": [
+          {
+            "path": "migrations/tightened-overlapping-composite_before.sql",
+            "line": 10
+          }
+        ],
+        "afterSources": [
+          {
+            "path": "migrations/tightened-overlapping-composite_after.sql",
+            "line": 20
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      },
+      "crossCheckUniqueNullTreatment": true
+    },
+    {
+      "id": "relaxed-overlapping-composite",
+      "description": "sales.orders relaxes the retained composite key; the same named key in archive is unchanged.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          },
+          {
+            "schema": "archive",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "not-distinct"
+          },
+          {
+            "schema": "archive",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["reference_id", "tenant_id"],
+            "nulls": "distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          },
+          {
+            "schema": "archive",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "archive",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          },
+          {
+            "schema": "archive",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "distinct"
+          },
+          {
+            "schema": "archive",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          },
+          {
+            "schema": "archive",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "archive",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          }
+        ]
+      },
+      "beforeSources": [
+        {
+          "path": "migrations/relaxed-overlapping-composite_before.sql",
+          "line": 10
+        }
+      ],
+      "afterSources": [
+        {
+          "path": "migrations/relaxed-overlapping-composite_after.sql",
+          "line": 20
+        }
+      ],
+      "labels": {
+        "category": "positive",
+        "transitions": [
+          {
+            "direction": "not-distinct-to-distinct",
+            "schema": "sales",
+            "table": "orders",
+            "constraint": "uq_order_ref",
+            "columns": ["reference_id", "tenant_id"],
+            "nullableColumns": ["reference_id"]
+          }
+        ],
+        "unavailable": null,
+        "beforeSources": [
+          {
+            "path": "migrations/relaxed-overlapping-composite_before.sql",
+            "line": 10
+          }
+        ],
+        "afterSources": [
+          {
+            "path": "migrations/relaxed-overlapping-composite_after.sql",
+            "line": 20
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      },
+      "crossCheckUniqueNullTreatment": true
+    },
+    {
+      "id": "unchanged-treatment",
+      "description": "A retained key has the same treatment on both sides.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          }
+        ]
+      },
+      "beforeSources": [
+        {
+          "path": "migrations/unchanged-treatment_before.sql",
+          "line": 10
+        }
+      ],
+      "afterSources": [
+        {
+          "path": "migrations/unchanged-treatment_after.sql",
+          "line": 20
+        }
+      ],
+      "labels": {
+        "category": "clean",
+        "transitions": [],
+        "unavailable": null,
+        "beforeSources": [
+          {
+            "path": "migrations/unchanged-treatment_before.sql",
+            "line": 10
+          }
+        ],
+        "afterSources": [
+          {
+            "path": "migrations/unchanged-treatment_after.sql",
+            "line": 20
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      },
+      "crossCheckUniqueNullTreatment": false
+    },
+    {
+      "id": "renamed-key",
+      "description": "A treatment change under a renamed constraint is unmatched.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_reference_new",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "not-distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          }
+        ]
+      },
+      "beforeSources": [
+        {
+          "path": "migrations/renamed-key_before.sql",
+          "line": 10
+        }
+      ],
+      "afterSources": [
+        {
+          "path": "migrations/renamed-key_after.sql",
+          "line": 20
+        }
+      ],
+      "labels": {
+        "category": "clean",
+        "transitions": [],
+        "unavailable": null,
+        "beforeSources": [
+          {
+            "path": "migrations/renamed-key_before.sql",
+            "line": 10
+          }
+        ],
+        "afterSources": [
+          {
+            "path": "migrations/renamed-key_after.sql",
+            "line": 20
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      },
+      "crossCheckUniqueNullTreatment": false
+    },
+    {
+      "id": "changed-membership",
+      "description": "A treatment change with changed composite membership is unmatched.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "external_ref"],
+            "nulls": "not-distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "external_ref",
+            "nullable": true
+          }
+        ]
+      },
+      "beforeSources": [
+        {
+          "path": "migrations/changed-membership_before.sql",
+          "line": 10
+        }
+      ],
+      "afterSources": [
+        {
+          "path": "migrations/changed-membership_after.sql",
+          "line": 20
+        }
+      ],
+      "labels": {
+        "category": "clean",
+        "transitions": [],
+        "unavailable": null,
+        "beforeSources": [
+          {
+            "path": "migrations/changed-membership_before.sql",
+            "line": 10
+          }
+        ],
+        "afterSources": [
+          {
+            "path": "migrations/changed-membership_after.sql",
+            "line": 20
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      },
+      "crossCheckUniqueNullTreatment": false
+    },
+    {
+      "id": "metadata-change-all-non-null",
+      "description": "Declared treatment changes, but every key column is non-nullable on both sides.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": false
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "not-distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": false
+          }
+        ]
+      },
+      "beforeSources": [
+        {
+          "path": "migrations/metadata-change-all-non-null_before.sql",
+          "line": 10
+        }
+      ],
+      "afterSources": [
+        {
+          "path": "migrations/metadata-change-all-non-null_after.sql",
+          "line": 20
+        }
+      ],
+      "labels": {
+        "category": "clean",
+        "transitions": [],
+        "unavailable": null,
+        "beforeSources": [
+          {
+            "path": "migrations/metadata-change-all-non-null_before.sql",
+            "line": 10
+          }
+        ],
+        "afterSources": [
+          {
+            "path": "migrations/metadata-change-all-non-null_after.sql",
+            "line": 20
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      },
+      "crossCheckUniqueNullTreatment": false
+    },
+    {
+      "id": "unknown-treatment",
+      "description": "The after treatment is unknown, so no definite transition is available.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "unknown"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          }
+        ]
+      },
+      "beforeSources": [
+        {
+          "path": "migrations/unknown-treatment_before.sql",
+          "line": 10
+        }
+      ],
+      "afterSources": [
+        {
+          "path": "migrations/unknown-treatment_after.sql",
+          "line": 20
+        }
+      ],
+      "labels": {
+        "category": "unknown",
+        "transitions": [],
+        "unavailable": "unknown-treatment",
+        "beforeSources": [
+          {
+            "path": "migrations/unknown-treatment_before.sql",
+            "line": 10
+          }
+        ],
+        "afterSources": [
+          {
+            "path": "migrations/unknown-treatment_after.sql",
+            "line": 20
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      },
+      "crossCheckUniqueNullTreatment": false
+    },
+    {
+      "id": "missing-nullability",
+      "description": "Nullable metadata is missing for one key member on both sides; no definite transition is available.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "not-distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          }
+        ]
+      },
+      "beforeSources": [
+        {
+          "path": "migrations/missing-nullability_before.sql",
+          "line": 10
+        }
+      ],
+      "afterSources": [
+        {
+          "path": "migrations/missing-nullability_after.sql",
+          "line": 20
+        }
+      ],
+      "labels": {
+        "category": "unknown",
+        "transitions": [],
+        "unavailable": "missing-nullability",
+        "beforeSources": [
+          {
+            "path": "migrations/missing-nullability_before.sql",
+            "line": 10
+          }
+        ],
+        "afterSources": [
+          {
+            "path": "migrations/missing-nullability_after.sql",
+            "line": 20
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      },
+      "crossCheckUniqueNullTreatment": false
+    },
+    {
+      "id": "incomplete-after",
+      "description": "The after inventory is incomplete, so the otherwise apparent transition is unavailable.",
+      "before": {
+        "complete": true,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          }
+        ]
+      },
+      "after": {
+        "complete": false,
+        "tables": [
+          {
+            "schema": "sales",
+            "table": "orders"
+          }
+        ],
+        "constraints": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "name": "uq_order_ref",
+            "columns": ["tenant_id", "reference_id"],
+            "nulls": "not-distinct"
+          }
+        ],
+        "nullableColumns": [
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "tenant_id",
+            "nullable": false
+          },
+          {
+            "schema": "sales",
+            "table": "orders",
+            "column": "reference_id",
+            "nullable": true
+          }
+        ]
+      },
+      "beforeSources": [
+        {
+          "path": "migrations/incomplete-after_before.sql",
+          "line": 10
+        }
+      ],
+      "afterSources": [
+        {
+          "path": "migrations/incomplete-after_after.sql",
+          "line": 20
+        }
+      ],
+      "labels": {
+        "category": "incomplete",
+        "transitions": [],
+        "unavailable": "after",
+        "beforeSources": [
+          {
+            "path": "migrations/incomplete-after_before.sql",
+            "line": 10
+          }
+        ],
+        "afterSources": [
+          {
+            "path": "migrations/incomplete-after_after.sql",
+            "line": 20
+          }
+        ],
+        "provenance": {
+          "validatorVersion": "1.0.0",
+          "maxEvidenceLevel": "static_tool"
+        }
+      },
+      "crossCheckUniqueNullTreatment": false
+    }
+  ]
+}
