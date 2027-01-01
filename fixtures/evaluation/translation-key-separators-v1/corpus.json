@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "corpusId": "translation-key-separators-v1",
+  "cases": [
+    {
+      "id": "default-separator-scoped-collisions-and-clean-lookups",
+      "description": "Literal and nested paths collide only for the exact locale and namespace; singleton paths are clean controls.",
+      "input": {
+        "resources": [
+          {
+            "locale": "en",
+            "namespace": "common",
+            "tree": {
+              "menu.title": "literal",
+              "menu": { "title": "nested", "help": "single nested" }
+            },
+            "complete": true
+          },
+          {
+            "locale": "fr",
+            "namespace": "common",
+            "tree": { "menu.title": "literal", "menu": { "title": "nested" } },
+            "complete": true
+          },
+          {
+            "locale": "en",
+            "namespace": "settings",
+            "tree": { "menu.title": "literal", "menu": { "title": "nested" } },
+            "complete": true
+          }
+        ],
+        "requiredKeys": [
+          { "locale": "en", "namespace": "common", "key": "menu.title" },
+          { "locale": "en", "namespace": "common", "key": "menu.title" },
+          { "locale": "en", "namespace": "common", "key": "menu.help" },
+          { "locale": "fr", "namespace": "common", "key": "menu.title" },
+          { "locale": "en", "namespace": "settings", "key": "menu.title" }
+        ],
+        "keySeparator": "."
+      },
+      "labels": [
+        {
+          "code": "ambiguous-lookup",
+          "locale": "en",
+          "namespace": "common",
+          "requiredKey": "menu.title",
+          "sourcePaths": [["menu", "title"], ["menu.title"]]
+        },
+        {
+          "code": "ambiguous-lookup",
+          "locale": "en",
+          "namespace": "settings",
+          "requiredKey": "menu.title",
+          "sourcePaths": [["menu", "title"], ["menu.title"]]
+        },
+        {
+          "code": "ambiguous-lookup",
+          "locale": "fr",
+          "namespace": "common",
+          "requiredKey": "menu.title",
+          "sourcePaths": [["menu", "title"], ["menu.title"]]
+        }
+      ]
+    },
+    {
+      "id": "disabled-separator-does-not-invent-nested-keys",
+      "description": "With keySeparator false, only direct properties become lookup keys.",
+      "input": {
+        "resources": [
+          {
+            "locale": "en",
+            "namespace": "common",
+            "tree": { "menu.title": "literal", "menu": { "title": "nested" } },
+            "complete": true
+          }
+        ],
+        "requiredKeys": [
+          { "locale": "en", "namespace": "common", "key": "menu.title" },
+          { "locale": "en", "namespace": "common", "key": "menu" }
+        ],
+        "keySeparator": false
+      },
+      "labels": []
+    },
+    {
+      "id": "custom-separator-and-repeated-required-lookup",
+      "description": "A supported slash separator joins nested segments, and repeated lookup requests yield one diagnostic.",
+      "input": {
+        "resources": [
+          {
+            "locale": "en",
+            "namespace": "common",
+            "tree": {
+              "panel/header": "literal",
+              "panel": { "header": "nested" },
+              "panel/footer": "single"
+            },
+            "complete": true
+          }
+        ],
+        "requiredKeys": [
+          { "locale": "en", "namespace": "common", "key": "panel/header" },
+          { "locale": "en", "namespace": "common", "key": "panel/header" },
+          { "locale": "en", "namespace": "common", "key": "panel/footer" }
+        ],
+        "keySeparator": "/"
+      },
+      "labels": [
+        {
+          "code": "ambiguous-lookup",
+          "locale": "en",
+          "namespace": "common",
+          "requiredKey": "panel/header",
+          "sourcePaths": [["panel", "header"], ["panel/header"]]
+        }
+      ]
+    },
+    {
+      "id": "incomplete-inventory-visible-collision-and-singleton",
+      "description": "A visible collision is reportable in an incomplete inventory, while a singleton lookup is not called ambiguous.",
+      "input": {
+        "resources": [
+          {
+            "locale": "en",
+            "namespace": "common",
+            "tree": {
+              "account.name": "literal",
+              "account": { "name": "nested" },
+              "account.id": "single"
+            },
+            "complete": false
+          }
+        ],
+        "requiredKeys": [
+          { "locale": "en", "namespace": "common", "key": "account.name" },
+          { "locale": "en", "namespace": "common", "key": "account.id" }
+        ],
+        "keySeparator": "."
+      },
+      "labels": [
+        {
+          "code": "ambiguous-lookup",
+          "locale": "en",
+          "namespace": "common",
+          "requiredKey": "account.name",
+          "sourcePaths": [["account", "name"], ["account.name"]]
+        }
+      ]
+    },
+    {
+      "id": "single-representation-clean-controls",
+      "description": "Nested-only and literal-only representations remain unambiguous.",
+      "input": {
+        "resources": [
+          {
+            "locale": "en",
+            "namespace": "nested",
+            "tree": { "account": { "name": "nested" } },
+            "complete": true
+          },
+          {
+            "locale": "en",
+            "namespace": "literal",
+            "tree": { "account.name": "literal" },
+            "complete": true
+          }
+        ],
+        "requiredKeys": [
+          { "locale": "en", "namespace": "nested", "key": "account.name" },
+          { "locale": "en", "namespace": "literal", "key": "account.name" }
+        ],
+        "keySeparator": "."
+      },
+      "labels": []
+    }
+  ],
+  "invalidInputs": [
+    {
+      "id": "array-in-resource-tree",
+      "input": {
+        "resources": [
+          {
+            "locale": "en",
+            "namespace": "common",
+            "tree": { "menu": ["nested"] },
+            "complete": true
+          }
+        ],
+        "requiredKeys": [{ "locale": "en", "namespace": "common", "key": "menu.0" }],
+        "keySeparator": "."
+      }
+    }
+  ]
+}

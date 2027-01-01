@@ -1,0 +1,477 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "recording-dependency-inversions-v1",
+  "scope": "Fictional normalized Prometheus recording-rule dependencies and explicit group positions. No PromQL parsing or Prometheus execution is represented.",
+  "cases": [
+    {
+      "id": "producer-behind-two-consumers-with-insertion-and-other-file-duplicate",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "recording",
+            "name": "request_rate",
+            "file": "rules/api.yml",
+            "order": 0
+          },
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "alert",
+            "name": "HighLatency",
+            "file": "rules/api.yml",
+            "order": 2
+          },
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "alert",
+            "name": "HighErrors",
+            "file": "rules/api.yml",
+            "order": 4
+          },
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "recording",
+            "name": "request_rate",
+            "file": "rules/other.yml",
+            "order": 1
+          }
+        ],
+        "dependencies": [
+          {
+            "consumer": {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "HighLatency",
+              "file": "rules/api.yml"
+            },
+            "producerName": "request_rate"
+          },
+          {
+            "consumer": {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "HighErrors",
+              "file": "rules/api.yml"
+            },
+            "producerName": "request_rate"
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "alert",
+            "name": "HighErrors",
+            "file": "rules/api.yml",
+            "order": 0
+          },
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "alert",
+            "name": "HighLatency",
+            "file": "rules/api.yml",
+            "order": 1
+          },
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "recording",
+            "name": "InsertedUnrelated",
+            "file": "rules/api.yml",
+            "order": 3
+          },
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "recording",
+            "name": "request_rate",
+            "file": "rules/api.yml",
+            "order": 5
+          },
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "recording",
+            "name": "request_rate",
+            "file": "rules/other.yml",
+            "order": 2
+          }
+        ],
+        "dependencies": [
+          {
+            "consumer": {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "HighErrors",
+              "file": "rules/api.yml"
+            },
+            "producerName": "request_rate"
+          },
+          {
+            "consumer": {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "HighLatency",
+              "file": "rules/api.yml"
+            },
+            "producerName": "request_rate"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "ruleset": "prod",
+          "group": "api",
+          "producer": "request_rate",
+          "consumer": "HighErrors",
+          "base": {
+            "producer": {
+              "file": "rules/api.yml",
+              "group": "api",
+              "name": "request_rate",
+              "order": 0
+            },
+            "consumer": {
+              "file": "rules/api.yml",
+              "group": "api",
+              "name": "HighErrors",
+              "order": 4
+            }
+          },
+          "head": {
+            "producer": {
+              "file": "rules/api.yml",
+              "group": "api",
+              "name": "request_rate",
+              "order": 5
+            },
+            "consumer": {
+              "file": "rules/api.yml",
+              "group": "api",
+              "name": "HighErrors",
+              "order": 0
+            }
+          },
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "ruleset": "prod",
+          "group": "api",
+          "producer": "request_rate",
+          "consumer": "HighLatency",
+          "base": {
+            "producer": {
+              "file": "rules/api.yml",
+              "group": "api",
+              "name": "request_rate",
+              "order": 0
+            },
+            "consumer": {
+              "file": "rules/api.yml",
+              "group": "api",
+              "name": "HighLatency",
+              "order": 2
+            }
+          },
+          "head": {
+            "producer": {
+              "file": "rules/api.yml",
+              "group": "api",
+              "name": "request_rate",
+              "order": 5
+            },
+            "consumer": {
+              "file": "rules/api.yml",
+              "group": "api",
+              "name": "HighLatency",
+              "order": 1
+            }
+          },
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "inversion-already-present-in-baseline",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "recording",
+            "name": "queue_depth",
+            "file": "rules/api.yml",
+            "order": 3
+          },
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "alert",
+            "name": "QueueFull",
+            "file": "rules/api.yml",
+            "order": 1
+          }
+        ],
+        "dependencies": [
+          {
+            "consumer": {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "QueueFull",
+              "file": "rules/api.yml"
+            },
+            "producerName": "queue_depth"
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "alert",
+            "name": "QueueFull",
+            "file": "rules/api.yml",
+            "order": 0
+          },
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "recording",
+            "name": "queue_depth",
+            "file": "rules/api.yml",
+            "order": 4
+          }
+        ],
+        "dependencies": [
+          {
+            "consumer": {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "QueueFull",
+              "file": "rules/api.yml"
+            },
+            "producerName": "queue_depth"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "tied-head-position-is-unknown",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "recording",
+            "name": "source",
+            "file": "rules/api.yml",
+            "order": 0
+          },
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "alert",
+            "name": "Consumer",
+            "file": "rules/api.yml",
+            "order": 2
+          }
+        ],
+        "dependencies": [
+          {
+            "consumer": {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "Consumer",
+              "file": "rules/api.yml"
+            },
+            "producerName": "source"
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "alert",
+            "name": "Consumer",
+            "file": "rules/api.yml",
+            "order": 1
+          },
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "recording",
+            "name": "source",
+            "file": "rules/api.yml",
+            "order": 1
+          }
+        ],
+        "dependencies": [
+          {
+            "consumer": {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "Consumer",
+              "file": "rules/api.yml"
+            },
+            "producerName": "source"
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "removed-dependency-is-unknown",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "recording",
+            "name": "source",
+            "file": "rules/api.yml",
+            "order": 0
+          },
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "alert",
+            "name": "Consumer",
+            "file": "rules/api.yml",
+            "order": 2
+          }
+        ],
+        "dependencies": [
+          {
+            "consumer": {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "Consumer",
+              "file": "rules/api.yml"
+            },
+            "producerName": "source"
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "alert",
+            "name": "Consumer",
+            "file": "rules/api.yml",
+            "order": 0
+          },
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "recording",
+            "name": "source",
+            "file": "rules/api.yml",
+            "order": 3
+          }
+        ],
+        "dependencies": []
+      },
+      "expected": []
+    },
+    {
+      "id": "cross-group-reference-is-unknown",
+      "base": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "alert",
+            "name": "Consumer",
+            "file": "rules/api.yml",
+            "order": 0
+          },
+          {
+            "ruleset": "prod",
+            "group": "worker",
+            "kind": "recording",
+            "name": "source",
+            "file": "rules/api.yml",
+            "order": 2
+          }
+        ],
+        "dependencies": [
+          {
+            "consumer": {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "Consumer",
+              "file": "rules/api.yml"
+            },
+            "producerName": "source"
+          }
+        ]
+      },
+      "head": {
+        "status": "complete",
+        "rules": [
+          {
+            "ruleset": "prod",
+            "group": "api",
+            "kind": "alert",
+            "name": "Consumer",
+            "file": "rules/api.yml",
+            "order": 0
+          },
+          {
+            "ruleset": "prod",
+            "group": "worker",
+            "kind": "recording",
+            "name": "source",
+            "file": "rules/api.yml",
+            "order": 2
+          }
+        ],
+        "dependencies": [
+          {
+            "consumer": {
+              "ruleset": "prod",
+              "group": "api",
+              "kind": "alert",
+              "name": "Consumer",
+              "file": "rules/api.yml"
+            },
+            "producerName": "source"
+          }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
