@@ -1,0 +1,7 @@
+# Offline OpenAPI response link targets
+
+`compareOpenApiResponseLinkTargets` compares caller supplied decoded OpenAPI 3.0 or 3.1 documents. It indexes inline operations by `operationId`, then checks links by exact source path, method, response status and link name. On retained source responses it reports removed links separately from links whose formerly unique target is now absent, ambiguous, or resolves to a different path and method. A renamed operation is accepted when the link is updated to its new unique ID at the same operation coordinate.
+
+Only inline response objects and Link Objects with an `operationId` are supported. External or local `operationRef`, unresolved or duplicated old IDs, malformed shapes, and partial documents produce one inconclusive result. A moved target at a different path or method is treated as a different operation; removed source operations or responses are outside this comparator. Stable ordering of paths, methods, statuses and link names makes output deterministic. Inputs are not mutated.
+
+The entire decoded input is bounded to 20,000 visited values, depth 12, 1,000 keys per object or elements per array, and 512 UTF-16 units per string or key. It performs no HTTP requests, reference resolution or runtime expression evaluation. Callers must provide complete trusted documents and detect duplicate JSON keys that their parser discarded. Findings carry `static_tool` evidence only and establish neither runtime behavior nor broad API compatibility.
