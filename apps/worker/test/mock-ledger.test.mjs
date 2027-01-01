@@ -247,6 +247,192 @@ describe.skipIf(!enabled)('developer mock usage on the real worker', () => {
       inspector.release();
     }
   }, 30000);
+  it('reconciles a lost commit reply and a rolled-back posting across the usage barrier', async () => {
+    const committed = await seed();
+    const rolledBack = await seed();
+    const storeRequest = (run) => ({
+      tenantId,
+      runId: run.runId,
+      expectedHeadSha: run.prepared.headSha,
+      expectedRepository: 'fixture/repo',
+      expectedPullRequestNumber: 1,
+      configuration: run.configuration.execution,
+    });
+    const outcome = {
+      status: 'failed',
+      decision: 'incomplete',
+      result: null,
+      publication: null,
+      reason: 'execution_failed',
+    };
+    const lockKey = Number.parseInt(committed.runId.slice(0, 8), 16) & 0x7fffffff;
+    const lockClass = 112233;
+    const schema = fixture.schema;
+    const functionName = `mock_usage_barrier_${randomUUID().replaceAll('-', '')}`;
+    const tableName = `${schema}.usage_events`;
+    const admin = await fixture.postgres.admin.connect();
+    const inspector = await fixture.postgres.admin.connect();
+    let lockHeld = false;
+    let executions = 0;
+
+    async function waitForBarrier() {
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline) {
+        const waiting = await fixture.postgres.admin.query(
+          `SELECT EXISTS (
+             SELECT 1 FROM pg_catalog.pg_stat_activity
+             WHERE usename='mock_execution_service' AND wait_event_type='Lock'
+               AND wait_event='advisory'
+           ) AS waiting`,
+        );
+        if (waiting.rows[0]?.waiting) return;
+        await new Promise((resolve) => globalThis.setTimeout(resolve, 10));
+      }
+      throw new Error('timed out waiting for usage insert barrier');
+    }
+
+    async function releaseBarrier() {
+      if (!lockHeld) return;
+      await admin.query('SELECT pg_advisory_unlock($1,$2)', [lockClass, lockKey]);
+      lockHeld = false;
+    }
+
+    try {
+      await inspector.query(`SET search_path TO "${schema}"`);
+      await admin.query('SELECT pg_advisory_lock($1,$2)', [lockClass, lockKey]);
+      lockHeld = true;
+      await fixture.postgres.admin.query(
+        `CREATE FUNCTION "${schema}"."${functionName}"() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN
+           PERFORM pg_catalog.pg_advisory_xact_lock(${lockClass}, ${lockKey});
+           IF NEW.review_run_id = '${rolledBack.runId}'::uuid THEN
+             RAISE EXCEPTION 'deliberate post-insert rollback';
+           END IF;
+           RETURN NEW;
+         END $$`,
+      );
+      await fixture.postgres.admin.query(
+        `CREATE TRIGGER "${functionName}" AFTER INSERT ON ${tableName}
+         FOR EACH ROW WHEN (NEW.review_run_id IN ('${committed.runId}'::uuid, '${rolledBack.runId}'::uuid))
+         EXECUTE FUNCTION "${schema}"."${functionName}"()`,
+      );
+
+      const pendingCommit = openReviewExecutionStore(fixture.database).run(
+        storeRequest(committed),
+        async () => {
+          executions += 1;
+          return outcome;
+        },
+      );
+      await waitForBarrier();
+      expect(await inspectMockLedger(inspector, committed.runId)).toEqual([]);
+      await releaseBarrier();
+
+      // The database commits successfully, then the simulated caller transport drops its reply.
+      await expect(
+        pendingCommit.then(() => {
+          throw new Error('simulated lost reply');
+        }),
+      ).rejects.toThrow('simulated lost reply');
+      const retry = await openReviewExecutionStore(fixture.database).run(
+        storeRequest(committed),
+        async () => {
+          executions += 1;
+          throw new Error('committed receipt must replay without execution');
+        },
+      );
+      expect(retry).toMatchObject({ replayed: true });
+      expect(executions).toBe(1);
+      const committedRows = await inspectMockLedger(inspector, committed.runId);
+      expect(committedRows).toHaveLength(1);
+      expect(committedRows[0]).toMatchObject({
+        review_run_id: committed.runId,
+        units: '1.0000',
+        cost_micros: '0',
+        idempotency_key: `developer-mock-usage:${committed.runId}`,
+        details: { evidence_digest: retry.evidenceDigest },
+      });
+      const committedCounts = await fixture.postgres.admin.query(
+        `SELECT
+           (SELECT count(*)::int FROM ${fixture.table('usage_reservations')} WHERE review_run_id=$1) AS reservations,
+           (SELECT count(*)::int FROM ${fixture.table('review_execution_evidence')} WHERE review_run_id=$1) AS receipts,
+           (SELECT count(*)::int FROM ${fixture.table('usage_events')} WHERE review_run_id=$1) AS events`,
+        [committed.runId],
+      );
+      expect(committedCounts.rows[0]).toEqual({ reservations: 1, receipts: 1, events: 1 });
+
+      const rollbackLockKey = (lockKey + 1) & 0x7fffffff;
+      await admin.query('SELECT pg_advisory_lock($1,$2)', [lockClass, rollbackLockKey]);
+      // Update the trigger's lock key for the rollback run while preserving the held session lock.
+      await fixture.postgres.admin.query(`DROP TRIGGER "${functionName}" ON ${tableName}`);
+      await fixture.postgres.admin.query(`DROP FUNCTION "${schema}"."${functionName}"()`);
+      const rollbackFunction = `${functionName}_rollback`;
+      await fixture.postgres.admin.query(
+        `CREATE FUNCTION "${schema}"."${rollbackFunction}"() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN
+           PERFORM pg_catalog.pg_advisory_xact_lock(${lockClass}, ${rollbackLockKey});
+           RAISE EXCEPTION 'deliberate post-insert rollback';
+         END $$`,
+      );
+      await fixture.postgres.admin.query(
+        `CREATE TRIGGER "${rollbackFunction}" AFTER INSERT ON ${tableName}
+         FOR EACH ROW WHEN (NEW.review_run_id = '${rolledBack.runId}'::uuid)
+         EXECUTE FUNCTION "${schema}"."${rollbackFunction}"()`,
+      );
+      const pendingRollback = openReviewExecutionStore(fixture.database).run(
+        storeRequest(rolledBack),
+        async () => {
+          executions += 1;
+          return outcome;
+        },
+      );
+      await waitForBarrier();
+      expect(await inspectMockLedger(inspector, rolledBack.runId)).toEqual([]);
+      await admin.query('SELECT pg_advisory_unlock($1,$2)', [lockClass, rollbackLockKey]);
+      await expect(pendingRollback).rejects.toThrow();
+      expect(await inspectMockLedger(inspector, rolledBack.runId)).toEqual([]);
+
+      await fixture.postgres.admin.query(`DROP TRIGGER "${rollbackFunction}" ON ${tableName}`);
+      await fixture.postgres.admin.query(`DROP FUNCTION "${schema}"."${rollbackFunction}"()`);
+      const freshRetry = await openReviewExecutionStore(fixture.database).run(
+        storeRequest(rolledBack),
+        async () => {
+          executions += 1;
+          return outcome;
+        },
+      );
+      expect(freshRetry.replayed).toBe(false);
+      expect(executions).toBe(3);
+      const rollbackRows = await inspectMockLedger(inspector, rolledBack.runId);
+      expect(rollbackRows).toHaveLength(1);
+      expect(rollbackRows[0]).toMatchObject({
+        review_run_id: rolledBack.runId,
+        units: '1.0000',
+        cost_micros: '0',
+        idempotency_key: `developer-mock-usage:${rolledBack.runId}`,
+        details: { evidence_digest: freshRetry.evidenceDigest },
+      });
+    } finally {
+      await releaseBarrier();
+      try {
+        await fixture.postgres.admin.query(
+          `DROP TRIGGER IF EXISTS "${functionName}" ON ${tableName}`,
+        );
+        await fixture.postgres.admin.query(
+          `DROP FUNCTION IF EXISTS "${schema}"."${functionName}"()`,
+        );
+        await fixture.postgres.admin.query(
+          `DROP TRIGGER IF EXISTS "${functionName}_rollback" ON ${tableName}`,
+        );
+        await fixture.postgres.admin.query(
+          `DROP FUNCTION IF EXISTS "${schema}"."${functionName}_rollback"()`,
+        );
+      } finally {
+        inspector.release();
+        admin.release();
+      }
+    }
+  }, 30000);
   it('posts exactly one zero-cost event for an observed mock receipt and replay', async () => {
     const run = await seed();
     for (const [name, privileges] of [
