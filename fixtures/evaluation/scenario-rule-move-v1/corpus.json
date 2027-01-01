@@ -1,0 +1,412 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "equivalent-backgrounds",
+      "input": {
+        "before": {
+          "complete": true,
+          "features": [
+            {
+              "path": "features/receipts.feature",
+              "backgroundSteps": [{ "id": "signed-in" }],
+              "rules": [
+                { "id": "counter", "backgroundSteps": [{ "id": "paid" }, { "id": "printer" }] },
+                { "id": "online", "backgroundSteps": [{ "id": "paid" }, { "id": "mailbox" }] },
+                { "id": "kiosk", "backgroundSteps": [{ "id": "paid" }, { "id": "printer" }] }
+              ],
+              "scenarios": [
+                {
+                  "id": "paper",
+                  "line": 12,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "counter" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#16" }]
+                },
+                {
+                  "id": "digital",
+                  "line": 24,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "online" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#17" }]
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "features": [
+            {
+              "path": "features/receipts.feature",
+              "backgroundSteps": [{ "id": "signed-in" }],
+              "rules": [
+                { "id": "counter", "backgroundSteps": [{ "id": "paid" }, { "id": "printer" }] },
+                { "id": "online", "backgroundSteps": [{ "id": "paid" }, { "id": "mailbox" }] },
+                { "id": "kiosk", "backgroundSteps": [{ "id": "paid" }, { "id": "printer" }] }
+              ],
+              "scenarios": [
+                {
+                  "id": "digital",
+                  "line": 24,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "online" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#17" }]
+                },
+                {
+                  "id": "paper",
+                  "line": 36,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "kiosk" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#16" }]
+                }
+              ]
+            }
+          ]
+        },
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "market/register#16" },
+          { "kind": "issue", "identifier": "market/register#17" }
+        ],
+        "inventoryComplete": true
+      },
+      "expected": {
+        "version": "1.0.0",
+        "transfers": [
+          {
+            "scenarioId": "paper",
+            "path": "features/receipts.feature",
+            "line": 36,
+            "name": "Send receipt",
+            "beforePath": "features/receipts.feature",
+            "beforeLine": 12,
+            "beforeMembership": { "scope": "rule", "ruleId": "counter" },
+            "afterMembership": { "scope": "rule", "ruleId": "kiosk" },
+            "scope": "complete",
+            "beforeEffectiveStepIds": ["signed-in", "paid", "printer"],
+            "afterEffectiveStepIds": ["signed-in", "paid", "printer"],
+            "lostStepIds": [],
+            "gainedStepIds": [],
+            "retainedStepIds": ["signed-in", "paid", "printer"],
+            "orderChanged": false,
+            "backgroundChanged": false,
+            "affectedRequirementKeys": []
+          }
+        ],
+        "correlation": { "version": "1.0.0", "resolved": [], "ambiguous": [], "missing": [] }
+      }
+    },
+    {
+      "id": "lost-and-gained",
+      "input": {
+        "before": {
+          "complete": true,
+          "features": [
+            {
+              "path": "features/receipts.feature",
+              "backgroundSteps": [{ "id": "signed-in" }],
+              "rules": [
+                { "id": "counter", "backgroundSteps": [{ "id": "paid" }, { "id": "printer" }] },
+                { "id": "online", "backgroundSteps": [{ "id": "paid" }, { "id": "mailbox" }] },
+                { "id": "kiosk", "backgroundSteps": [{ "id": "paid" }, { "id": "printer" }] }
+              ],
+              "scenarios": [
+                {
+                  "id": "paper",
+                  "line": 12,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "counter" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#16" }]
+                },
+                {
+                  "id": "digital",
+                  "line": 24,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "online" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#17" }]
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "features": [
+            {
+              "path": "features/receipts.feature",
+              "backgroundSteps": [{ "id": "signed-in" }],
+              "rules": [
+                { "id": "counter", "backgroundSteps": [{ "id": "paid" }, { "id": "printer" }] },
+                { "id": "online", "backgroundSteps": [{ "id": "paid" }, { "id": "mailbox" }] },
+                { "id": "kiosk", "backgroundSteps": [{ "id": "paid" }, { "id": "printer" }] }
+              ],
+              "scenarios": [
+                {
+                  "id": "paper",
+                  "line": 12,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "counter" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#16" }]
+                },
+                {
+                  "id": "digital",
+                  "line": 16,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "counter" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#17" }]
+                }
+              ]
+            }
+          ]
+        },
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "market/register#16" },
+          { "kind": "issue", "identifier": "market/register#17" }
+        ],
+        "inventoryComplete": true
+      },
+      "expected": {
+        "version": "1.0.0",
+        "transfers": [
+          {
+            "scenarioId": "digital",
+            "path": "features/receipts.feature",
+            "line": 16,
+            "name": "Send receipt",
+            "beforePath": "features/receipts.feature",
+            "beforeLine": 24,
+            "beforeMembership": { "scope": "rule", "ruleId": "online" },
+            "afterMembership": { "scope": "rule", "ruleId": "counter" },
+            "scope": "complete",
+            "beforeEffectiveStepIds": ["signed-in", "paid", "mailbox"],
+            "afterEffectiveStepIds": ["signed-in", "paid", "printer"],
+            "lostStepIds": ["mailbox"],
+            "gainedStepIds": ["printer"],
+            "retainedStepIds": ["signed-in", "paid"],
+            "orderChanged": false,
+            "backgroundChanged": true,
+            "affectedRequirementKeys": ["market/register#17"]
+          }
+        ],
+        "correlation": {
+          "version": "1.0.0",
+          "resolved": [
+            {
+              "path": "features/receipts.feature",
+              "line": 16,
+              "scenario": "Send receipt",
+              "kind": "issue",
+              "identifier": "market/register#17",
+              "evidenceLevel": "model_inferred"
+            }
+          ],
+          "ambiguous": [],
+          "missing": []
+        }
+      }
+    },
+    {
+      "id": "paired-moves",
+      "input": {
+        "before": {
+          "complete": true,
+          "features": [
+            {
+              "path": "features/receipts.feature",
+              "backgroundSteps": [{ "id": "signed-in" }],
+              "rules": [
+                { "id": "counter", "backgroundSteps": [{ "id": "paid" }, { "id": "printer" }] },
+                { "id": "online", "backgroundSteps": [{ "id": "paid" }, { "id": "mailbox" }] },
+                { "id": "kiosk", "backgroundSteps": [{ "id": "paid" }, { "id": "printer" }] }
+              ],
+              "scenarios": [
+                {
+                  "id": "paper",
+                  "line": 12,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "counter" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#16" }]
+                },
+                {
+                  "id": "digital",
+                  "line": 24,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "online" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#17" }]
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "features": [
+            {
+              "path": "features/receipts.feature",
+              "backgroundSteps": [{ "id": "signed-in" }],
+              "rules": [
+                { "id": "counter", "backgroundSteps": [{ "id": "paid" }, { "id": "printer" }] },
+                { "id": "online", "backgroundSteps": [{ "id": "paid" }, { "id": "mailbox" }] },
+                { "id": "kiosk", "backgroundSteps": [{ "id": "paid" }, { "id": "printer" }] }
+              ],
+              "scenarios": [
+                {
+                  "id": "digital",
+                  "line": 12,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "counter" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#17" }]
+                },
+                {
+                  "id": "paper",
+                  "line": 36,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "kiosk" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#16" }]
+                }
+              ]
+            }
+          ]
+        },
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "market/register#16" },
+          { "kind": "issue", "identifier": "market/register#17" }
+        ],
+        "inventoryComplete": true
+      },
+      "expected": {
+        "version": "1.0.0",
+        "transfers": [
+          {
+            "scenarioId": "digital",
+            "path": "features/receipts.feature",
+            "line": 12,
+            "name": "Send receipt",
+            "beforePath": "features/receipts.feature",
+            "beforeLine": 24,
+            "beforeMembership": { "scope": "rule", "ruleId": "online" },
+            "afterMembership": { "scope": "rule", "ruleId": "counter" },
+            "scope": "complete",
+            "beforeEffectiveStepIds": ["signed-in", "paid", "mailbox"],
+            "afterEffectiveStepIds": ["signed-in", "paid", "printer"],
+            "lostStepIds": ["mailbox"],
+            "gainedStepIds": ["printer"],
+            "retainedStepIds": ["signed-in", "paid"],
+            "orderChanged": false,
+            "backgroundChanged": true,
+            "affectedRequirementKeys": ["market/register#17"]
+          },
+          {
+            "scenarioId": "paper",
+            "path": "features/receipts.feature",
+            "line": 36,
+            "name": "Send receipt",
+            "beforePath": "features/receipts.feature",
+            "beforeLine": 12,
+            "beforeMembership": { "scope": "rule", "ruleId": "counter" },
+            "afterMembership": { "scope": "rule", "ruleId": "kiosk" },
+            "scope": "complete",
+            "beforeEffectiveStepIds": ["signed-in", "paid", "printer"],
+            "afterEffectiveStepIds": ["signed-in", "paid", "printer"],
+            "lostStepIds": [],
+            "gainedStepIds": [],
+            "retainedStepIds": ["signed-in", "paid", "printer"],
+            "orderChanged": false,
+            "backgroundChanged": false,
+            "affectedRequirementKeys": []
+          }
+        ],
+        "correlation": {
+          "version": "1.0.0",
+          "resolved": [
+            {
+              "path": "features/receipts.feature",
+              "line": 12,
+              "scenario": "Send receipt",
+              "kind": "issue",
+              "identifier": "market/register#17",
+              "evidenceLevel": "model_inferred"
+            }
+          ],
+          "ambiguous": [],
+          "missing": []
+        }
+      }
+    },
+    {
+      "id": "same-rule-edits",
+      "input": {
+        "before": {
+          "complete": true,
+          "features": [
+            {
+              "path": "features/receipts.feature",
+              "backgroundSteps": [{ "id": "signed-in" }],
+              "rules": [
+                { "id": "counter", "backgroundSteps": [{ "id": "paid" }, { "id": "printer" }] },
+                { "id": "online", "backgroundSteps": [{ "id": "paid" }, { "id": "mailbox" }] },
+                { "id": "kiosk", "backgroundSteps": [{ "id": "paid" }, { "id": "printer" }] }
+              ],
+              "scenarios": [
+                {
+                  "id": "paper",
+                  "line": 12,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "counter" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#16" }]
+                },
+                {
+                  "id": "digital",
+                  "line": 24,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "online" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#17" }]
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "features": [
+            {
+              "path": "features/receipts.feature",
+              "backgroundSteps": [{ "id": "signed-in" }],
+              "rules": [
+                { "id": "counter", "backgroundSteps": [{ "id": "paid" }, { "id": "print-queue" }] },
+                { "id": "online", "backgroundSteps": [{ "id": "paid" }, { "id": "mailbox" }] },
+                { "id": "kiosk", "backgroundSteps": [{ "id": "paid" }, { "id": "printer" }] }
+              ],
+              "scenarios": [
+                {
+                  "id": "paper",
+                  "line": 14,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "counter" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#16" }]
+                },
+                {
+                  "id": "digital",
+                  "line": 26,
+                  "name": "Send receipt",
+                  "membership": { "scope": "rule", "ruleId": "online" },
+                  "references": [{ "kind": "issue", "identifier": "market/register#17" }]
+                }
+              ]
+            }
+          ]
+        },
+        "linkedTargets": [
+          { "kind": "issue", "identifier": "market/register#16" },
+          { "kind": "issue", "identifier": "market/register#17" }
+        ],
+        "inventoryComplete": true
+      },
+      "expected": {
+        "version": "1.0.0",
+        "transfers": [],
+        "correlation": { "version": "1.0.0", "resolved": [], "ambiguous": [], "missing": [] }
+      }
+    }
+  ]
+}
