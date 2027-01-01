@@ -1,0 +1,560 @@
+{
+  "version": 1,
+  "corpusId": "quota-refill-order-corpus-v1",
+  "cases": [
+    {
+      "id": "just-before",
+      "input": {
+        "initialBalance": 4,
+        "maximumBalance": 6,
+        "demands": [
+          {
+            "operationId": "warmup",
+            "at": 2,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 10 }
+          },
+          {
+            "operationId": "write",
+            "at": 10,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 11 }
+          },
+          {
+            "operationId": "read",
+            "at": 10,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 12 }
+          },
+          {
+            "operationId": "list",
+            "at": 10,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 13 }
+          },
+          {
+            "operationId": "finish",
+            "at": 12,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 14 }
+          }
+        ],
+        "refills": [
+          {
+            "at": 9,
+            "amount": 3,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 1 }
+          }
+        ]
+      },
+      "expected": { "status": "fits", "endingBalance": 0 }
+    },
+    {
+      "id": "same-time-before",
+      "input": {
+        "initialBalance": 4,
+        "maximumBalance": 6,
+        "demands": [
+          {
+            "operationId": "warmup",
+            "at": 2,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 10 }
+          },
+          {
+            "operationId": "write",
+            "at": 10,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 11 }
+          },
+          {
+            "operationId": "read",
+            "at": 10,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 12 }
+          },
+          {
+            "operationId": "list",
+            "at": 10,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 13 }
+          },
+          {
+            "operationId": "finish",
+            "at": 12,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 14 }
+          }
+        ],
+        "refills": [
+          {
+            "at": 10,
+            "amount": 3,
+            "demandOrder": "before",
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 1 }
+          }
+        ]
+      },
+      "expected": { "status": "fits", "endingBalance": 0 }
+    },
+    {
+      "id": "same-time-after",
+      "input": {
+        "initialBalance": 4,
+        "maximumBalance": 6,
+        "demands": [
+          {
+            "operationId": "warmup",
+            "at": 2,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 10 }
+          },
+          {
+            "operationId": "write",
+            "at": 10,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 11 }
+          },
+          {
+            "operationId": "read",
+            "at": 10,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 12 }
+          },
+          {
+            "operationId": "list",
+            "at": 10,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 13 }
+          },
+          {
+            "operationId": "finish",
+            "at": 12,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 14 }
+          }
+        ],
+        "refills": [
+          {
+            "at": 10,
+            "amount": 3,
+            "demandOrder": "after",
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 1 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "exceeds",
+        "firstDeficitAt": 10,
+        "deficit": 2,
+        "competingOperationIds": ["list", "read", "write"]
+      }
+    },
+    {
+      "id": "just-after",
+      "input": {
+        "initialBalance": 4,
+        "maximumBalance": 6,
+        "demands": [
+          {
+            "operationId": "warmup",
+            "at": 2,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 10 }
+          },
+          {
+            "operationId": "write",
+            "at": 10,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 11 }
+          },
+          {
+            "operationId": "read",
+            "at": 10,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 12 }
+          },
+          {
+            "operationId": "list",
+            "at": 10,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 13 }
+          },
+          {
+            "operationId": "finish",
+            "at": 12,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 14 }
+          }
+        ],
+        "refills": [
+          {
+            "at": 11,
+            "amount": 3,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 1 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "exceeds",
+        "firstDeficitAt": 10,
+        "deficit": 2,
+        "competingOperationIds": ["list", "read", "write"]
+      }
+    },
+    {
+      "id": "same-time-unspecified",
+      "input": {
+        "initialBalance": 4,
+        "maximumBalance": 6,
+        "demands": [
+          {
+            "operationId": "warmup",
+            "at": 2,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 10 }
+          },
+          {
+            "operationId": "write",
+            "at": 10,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 11 }
+          },
+          {
+            "operationId": "read",
+            "at": 10,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 12 }
+          },
+          {
+            "operationId": "list",
+            "at": 10,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 13 }
+          },
+          {
+            "operationId": "finish",
+            "at": 12,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 14 }
+          }
+        ],
+        "refills": [
+          {
+            "at": 10,
+            "amount": 3,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 1 }
+          }
+        ]
+      },
+      "expected": { "status": "unknown", "reason": "ambiguous-timestamp" }
+    },
+    {
+      "id": "same-time-conflict",
+      "input": {
+        "initialBalance": 4,
+        "maximumBalance": 6,
+        "demands": [
+          {
+            "operationId": "warmup",
+            "at": 2,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 10 }
+          },
+          {
+            "operationId": "write",
+            "at": 10,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 11 }
+          },
+          {
+            "operationId": "read",
+            "at": 10,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 12 }
+          },
+          {
+            "operationId": "list",
+            "at": 10,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 13 }
+          },
+          {
+            "operationId": "finish",
+            "at": 12,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 14 }
+          }
+        ],
+        "refills": [
+          {
+            "at": 10,
+            "amount": 2,
+            "demandOrder": "before",
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 1 }
+          },
+          {
+            "at": 10,
+            "amount": 1,
+            "demandOrder": "after",
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 2 }
+          }
+        ]
+      },
+      "expected": { "status": "unknown", "reason": "ambiguous-timestamp" }
+    },
+    {
+      "id": "clipped-before-later-batches",
+      "input": {
+        "initialBalance": 4,
+        "maximumBalance": 5,
+        "demands": [
+          {
+            "operationId": "open",
+            "at": 10,
+            "amount": 4,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 20 }
+          },
+          {
+            "operationId": "sync",
+            "at": 12,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 21 }
+          },
+          {
+            "operationId": "save",
+            "at": 12,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 22 }
+          },
+          {
+            "operationId": "later",
+            "at": 15,
+            "amount": 6,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 23 }
+          }
+        ],
+        "refills": [
+          {
+            "at": 10,
+            "amount": 2,
+            "demandOrder": "before",
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 1 }
+          },
+          {
+            "at": 10,
+            "amount": 2,
+            "demandOrder": "before",
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 2 }
+          },
+          {
+            "at": 14,
+            "amount": 5,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 3 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "exceeds",
+        "firstDeficitAt": 12,
+        "deficit": 1,
+        "competingOperationIds": ["save", "sync"]
+      }
+    },
+    {
+      "id": "empty-at-zero",
+      "input": {
+        "initialBalance": 0,
+        "maximumBalance": 3,
+        "demands": [
+          {
+            "operationId": "send",
+            "at": 0,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 30 }
+          },
+          {
+            "operationId": "poll",
+            "at": 0,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 31 }
+          }
+        ],
+        "refills": [
+          {
+            "at": 1,
+            "amount": 3,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 1 }
+          }
+        ]
+      },
+      "expected": {
+        "status": "exceeds",
+        "firstDeficitAt": 0,
+        "deficit": 3,
+        "competingOperationIds": ["poll", "send"]
+      }
+    },
+    {
+      "id": "empty-then-refilled",
+      "input": {
+        "initialBalance": 0,
+        "maximumBalance": 3,
+        "demands": [
+          {
+            "operationId": "idle",
+            "at": 0,
+            "amount": 0,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 32 }
+          },
+          {
+            "operationId": "send",
+            "at": 1,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 33 }
+          }
+        ],
+        "refills": [
+          {
+            "at": 0,
+            "amount": 3,
+            "demandOrder": "after",
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 1 }
+          }
+        ]
+      },
+      "expected": { "status": "fits", "endingBalance": 1 }
+    },
+    {
+      "id": "safe-limit",
+      "input": {
+        "initialBalance": 9007199254740990,
+        "maximumBalance": 9007199254740991,
+        "demands": [
+          {
+            "operationId": "bulk",
+            "at": 9007199254740991,
+            "amount": 9007199254740990,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 40 }
+          },
+          {
+            "operationId": "single",
+            "at": 9007199254740991,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 41 }
+          }
+        ],
+        "refills": [
+          {
+            "at": 9007199254740991,
+            "amount": 1,
+            "demandOrder": "before",
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 1 }
+          }
+        ]
+      },
+      "expected": { "status": "fits", "endingBalance": 0 }
+    },
+    {
+      "id": "unsafe-refill-sum",
+      "input": {
+        "initialBalance": 9007199254740990,
+        "maximumBalance": 9007199254740991,
+        "demands": [
+          {
+            "operationId": "bulk",
+            "at": 9007199254740991,
+            "amount": 9007199254740990,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 40 }
+          },
+          {
+            "operationId": "single",
+            "at": 9007199254740991,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 41 }
+          }
+        ],
+        "refills": [
+          {
+            "at": 9007199254740991,
+            "amount": 2,
+            "demandOrder": "before",
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 1 }
+          }
+        ]
+      },
+      "expected": { "status": "unknown", "reason": "unsafe-arithmetic" }
+    },
+    {
+      "id": "unsafe-batch-sum",
+      "input": {
+        "initialBalance": 9007199254740990,
+        "maximumBalance": 9007199254740991,
+        "demands": [
+          {
+            "operationId": "bulk",
+            "at": 9007199254740991,
+            "amount": 9007199254740991,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 40 }
+          },
+          {
+            "operationId": "single",
+            "at": 9007199254740991,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 41 }
+          }
+        ],
+        "refills": [
+          {
+            "at": 9007199254740991,
+            "amount": 1,
+            "demandOrder": "before",
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 1 }
+          }
+        ]
+      },
+      "expected": { "status": "unknown", "reason": "unsafe-arithmetic" }
+    },
+    {
+      "id": "missing-refill-source",
+      "input": {
+        "initialBalance": 4,
+        "maximumBalance": 6,
+        "demands": [
+          {
+            "operationId": "warmup",
+            "at": 2,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 10 }
+          },
+          {
+            "operationId": "write",
+            "at": 10,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 11 }
+          },
+          {
+            "operationId": "read",
+            "at": 10,
+            "amount": 2,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 12 }
+          },
+          {
+            "operationId": "list",
+            "at": 10,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 13 }
+          },
+          {
+            "operationId": "finish",
+            "at": 12,
+            "amount": 1,
+            "source": { "repository": "sample", "revision": "v1", "path": "quota.ts", "line": 14 }
+          }
+        ],
+        "refills": [{ "at": 9, "amount": 3 }]
+      },
+      "expected": { "status": "unknown", "reason": "missing-evidence" }
+    }
+  ]
+}
