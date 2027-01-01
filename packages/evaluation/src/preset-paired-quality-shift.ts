@@ -1,8 +1,9 @@
 import type { EvaluationReceipt } from '@ctr/db';
+import { evaluationDocumentDigest } from '@ctr/db';
 import type { EvaluationCasePullRequestMapping } from './baseline-cost-evidence.js';
 import type { GroupedReceiptInput } from './grouped-receipt-report.js';
 import {
-  presetPrFindingRatesReport,
+  capturePresetPrFindingRatesInput,
   type PresetPrFindingRatesReport,
 } from './preset-pr-finding-rates.js';
 
@@ -148,25 +149,33 @@ export function presetPairedQualityShift(
 ): PresetPairedQualityShiftReport {
   if (!input || !input.left || !input.right)
     throw new Error('Invalid preset paired quality shift input');
+  evaluationDocumentDigest(input.left);
+  evaluationDocumentDigest(input.right);
+  const leftSelector = JSON.parse(
+    JSON.stringify(input.left),
+  ) as PresetPairedQualityShiftInput['left'];
+  const rightSelector = JSON.parse(
+    JSON.stringify(input.right),
+  ) as PresetPairedQualityShiftInput['right'];
   if (
-    input.left.corpusDigest !== input.right.corpusDigest ||
-    input.left.configuration.agent !== input.right.configuration.agent ||
-    input.left.configuration.agentVersion !== input.right.configuration.agentVersion ||
-    input.left.configuration.preset !== input.right.configuration.preset ||
-    input.left.configuration.presetVersion !== input.right.configuration.presetVersion ||
-    groupKey(input.left.corpusDigest, input.left.configuration) ===
-      groupKey(input.right.corpusDigest, input.right.configuration)
+    leftSelector.corpusDigest !== rightSelector.corpusDigest ||
+    leftSelector.configuration.agent !== rightSelector.configuration.agent ||
+    leftSelector.configuration.agentVersion !== rightSelector.configuration.agentVersion ||
+    leftSelector.configuration.preset !== rightSelector.configuration.preset ||
+    leftSelector.configuration.presetVersion !== rightSelector.configuration.presetVersion ||
+    groupKey(leftSelector.corpusDigest, leftSelector.configuration) ===
+      groupKey(rightSelector.corpusDigest, rightSelector.configuration)
   )
     throw new Error('Paired groups must share corpus, agent and preset pins');
-  const report = presetPrFindingRatesReport({
+  const captured = capturePresetPrFindingRatesInput({
     evaluations: input.evaluations,
     mappings: input.mappings,
   });
-  const leftGroup = selectedGroup(report, input.left);
-  const rightGroup = selectedGroup(report, input.right);
+  const leftGroup = selectedGroup(captured.report, leftSelector);
+  const rightGroup = selectedGroup(captured.report, rightSelector);
 
-  const leftRows = selectedPullRequests(input.evaluations, input.mappings, leftGroup);
-  const rightRows = selectedPullRequests(input.evaluations, input.mappings, rightGroup);
+  const leftRows = selectedPullRequests(captured.evaluations, captured.mappings, leftGroup);
+  const rightRows = selectedPullRequests(captured.evaluations, captured.mappings, rightGroup);
   const keys = [...new Set([...leftRows.keys(), ...rightRows.keys()])].sort(compare);
   const pairedPullRequests: PresetPairedQualityShiftReport['pairedPullRequests'][number][] = [];
   const excluded: {
@@ -205,8 +214,8 @@ export function presetPairedQualityShift(
   }
   return {
     version: 1,
-    left: input.left,
-    right: input.right,
+    left: leftSelector,
+    right: rightSelector,
     pairedPullRequests,
     excludedPullRequests: excluded,
     unmapped: { left: { ...leftGroup.unmapped }, right: { ...rightGroup.unmapped } },
