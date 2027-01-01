@@ -44,7 +44,7 @@ const invalid = (): never => {
   throw new TypeError('Invalid tier readback audit diff');
 };
 
-function validateSnapshot(value: TierReadbackSnapshot): void {
+export function validateTierReadbackAuditSnapshot(value: TierReadbackSnapshot): void {
   if (
     !value ||
     !validText(value.tenant) ||
@@ -115,14 +115,34 @@ const auditMember = (
 const refKey = (member: TierReadbackTier['members'][number]) =>
   JSON.stringify([member.modelId, member.modelVersion]);
 
+export function assertTierReadbackAuditPinConsistency(
+  snapshots: readonly TierReadbackSnapshot[],
+): void {
+  const mappingRevisions = new Map<string, TierReadbackTier>();
+  const poolRevisions = new Map<string, TierReadbackTier>();
+  for (const snapshot of snapshots) {
+    for (const tier of snapshot.tiers) {
+      const mappingKey = JSON.stringify([tier.mappingId, tier.mappingVersion]);
+      const existingMapping = mappingRevisions.get(mappingKey);
+      if (existingMapping && !exactContents(existingMapping, tier)) invalid();
+      mappingRevisions.set(mappingKey, tier);
+
+      const poolKey = JSON.stringify([tier.poolId, tier.poolVersion]);
+      const existingPool = poolRevisions.get(poolKey);
+      if (existingPool && !sameOrderedMembers(existingPool, tier)) invalid();
+      poolRevisions.set(poolKey, tier);
+    }
+  }
+}
+
 /** Builds a bounded metadata projection from two independently validated snapshots. */
 export function projectTierReadbackAuditDiff(
   before: TierReadbackSnapshot,
   after: TierReadbackSnapshot,
   input: TierReadbackAuditDiffInput,
 ): TierReadbackAuditDiff {
-  validateSnapshot(before);
-  validateSnapshot(after);
+  validateTierReadbackAuditSnapshot(before);
+  validateTierReadbackAuditSnapshot(after);
   if (input?.sameMappingScope !== true || before.tenant !== after.tenant) invalid();
 
   const oldByTier = new Map(before.tiers.map((tier) => [tier.tier, tier]));
@@ -133,19 +153,7 @@ export function projectTierReadbackAuditDiff(
   )
     invalid();
 
-  const mappingRevisions = new Map<string, TierReadbackTier>();
-  const poolRevisions = new Map<string, TierReadbackTier>();
-  for (const tier of [...before.tiers, ...after.tiers]) {
-    const mappingKey = JSON.stringify([tier.mappingId, tier.mappingVersion]);
-    const existingMapping = mappingRevisions.get(mappingKey);
-    if (existingMapping && !exactContents(existingMapping, tier)) invalid();
-    mappingRevisions.set(mappingKey, tier);
-
-    const poolKey = JSON.stringify([tier.poolId, tier.poolVersion]);
-    const existingPool = poolRevisions.get(poolKey);
-    if (existingPool && !sameOrderedMembers(existingPool, tier)) invalid();
-    poolRevisions.set(poolKey, tier);
-  }
+  assertTierReadbackAuditPinConsistency([before, after]);
 
   const result = [...oldByTier.keys()].sort().map((tierName): TierReadbackAuditTierDiff => {
     const oldTier = oldByTier.get(tierName)!;
