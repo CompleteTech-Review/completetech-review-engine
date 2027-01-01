@@ -1,0 +1,222 @@
+{
+  "version": 1,
+  "description": "Independently authored target and path outcome labels for target-fallback-corpus-v1.",
+  "cases": [
+    {
+      "id": "single-target-last-path-lost",
+      "tableRevisionMatches": true,
+      "everyPathIncompatible": false,
+      "unscoredForIncompatibility": false,
+      "primary": [
+        { "browser": "alpha", "version": "1", "status": "unsupported" },
+        { "browser": "beta", "version": "2", "status": "supported" }
+      ],
+      "pathOutcomes": [
+        {
+          "pathId": "multi-flex-plus-gap",
+          "browser": "alpha",
+          "version": "1",
+          "status": "incompatible"
+        },
+        {
+          "pathId": "multi-flex-plus-gap",
+          "browser": "beta",
+          "version": "2",
+          "status": "supported"
+        },
+        {
+          "pathId": "alt-float-grid",
+          "browser": "alpha",
+          "version": "1",
+          "status": "incompatible"
+        },
+        {
+          "pathId": "alt-float-grid",
+          "browser": "beta",
+          "version": "2",
+          "status": "supported"
+        }
+      ]
+    },
+    {
+      "id": "single-target-last-path-lost-corrected",
+      "tableRevisionMatches": true,
+      "everyPathIncompatible": false,
+      "unscoredForIncompatibility": false,
+      "primary": [
+        { "browser": "alpha", "version": "1", "status": "unsupported" },
+        { "browser": "beta", "version": "2", "status": "supported" }
+      ],
+      "pathOutcomes": [
+        {
+          "pathId": "multi-flex-plus-wrap",
+          "browser": "alpha",
+          "version": "1",
+          "status": "supported"
+        },
+        {
+          "pathId": "multi-flex-plus-wrap",
+          "browser": "beta",
+          "version": "2",
+          "status": "supported"
+        },
+        {
+          "pathId": "alt-float-grid",
+          "browser": "alpha",
+          "version": "1",
+          "status": "supported"
+        },
+        {
+          "pathId": "alt-float-grid",
+          "browser": "beta",
+          "version": "2",
+          "status": "supported"
+        }
+      ]
+    },
+    {
+      "id": "clean-multi-feature-path-supported",
+      "tableRevisionMatches": true,
+      "everyPathIncompatible": false,
+      "unscoredForIncompatibility": false,
+      "primary": [
+        { "browser": "alpha", "version": "1", "status": "unsupported" },
+        { "browser": "beta", "version": "2", "status": "supported" }
+      ],
+      "pathOutcomes": [
+        {
+          "pathId": "multi-media-plus-calc",
+          "browser": "alpha",
+          "version": "1",
+          "status": "supported"
+        },
+        {
+          "pathId": "multi-media-plus-calc",
+          "browser": "beta",
+          "version": "2",
+          "status": "supported"
+        },
+        {
+          "pathId": "alt-class-switch",
+          "browser": "alpha",
+          "version": "1",
+          "status": "supported"
+        },
+        {
+          "pathId": "alt-class-switch",
+          "browser": "beta",
+          "version": "2",
+          "status": "supported"
+        }
+      ]
+    },
+    {
+      "id": "clean-primary-supported-all-targets",
+      "tableRevisionMatches": true,
+      "everyPathIncompatible": false,
+      "unscoredForIncompatibility": false,
+      "primary": [
+        { "browser": "alpha", "version": "1", "status": "supported" },
+        { "browser": "beta", "version": "2", "status": "supported" }
+      ],
+      "pathOutcomes": [
+        {
+          "pathId": "multi-static-plus-inline",
+          "browser": "alpha",
+          "version": "1",
+          "status": "supported"
+        },
+        {
+          "pathId": "multi-static-plus-inline",
+          "browser": "beta",
+          "version": "2",
+          "status": "supported"
+        },
+        {
+          "pathId": "alt-inline-style",
+          "browser": "alpha",
+          "version": "1",
+          "status": "supported"
+        },
+        {
+          "pathId": "alt-inline-style",
+          "browser": "beta",
+          "version": "2",
+          "status": "supported"
+        }
+      ]
+    },
+    {
+      "id": "table-revision-mismatch-unresolved",
+      "tableRevisionMatches": false,
+      "everyPathIncompatible": false,
+      "unscoredForIncompatibility": true,
+      "primary": [
+        { "browser": "alpha", "version": "1", "status": "unsupported" },
+        { "browser": "beta", "version": "2", "status": "supported" }
+      ],
+      "pathOutcomes": [
+        {
+          "pathId": "multi-flex-plus-gap",
+          "browser": "alpha",
+          "version": "1",
+          "status": "unresolved"
+        },
+        {
+          "pathId": "multi-flex-plus-gap",
+          "browser": "beta",
+          "version": "2",
+          "status": "unresolved"
+        },
+        {
+          "pathId": "alt-float-grid",
+          "browser": "alpha",
+          "version": "1",
+          "status": "unresolved"
+        },
+        {
+          "pathId": "alt-float-grid",
+          "browser": "beta",
+          "version": "2",
+          "status": "unresolved"
+        }
+      ]
+    },
+    {
+      "id": "absent-support-entries-unresolved",
+      "tableRevisionMatches": true,
+      "everyPathIncompatible": false,
+      "unscoredForIncompatibility": true,
+      "primary": [
+        { "browser": "alpha", "version": "1", "status": "unsupported" },
+        { "browser": "beta", "version": "2", "status": "supported" }
+      ],
+      "pathOutcomes": [
+        {
+          "pathId": "multi-known-plus-absent",
+          "browser": "alpha",
+          "version": "1",
+          "status": "unresolved"
+        },
+        {
+          "pathId": "multi-known-plus-absent",
+          "browser": "beta",
+          "version": "2",
+          "status": "unresolved"
+        },
+        {
+          "pathId": "alt-partial-absent",
+          "browser": "alpha",
+          "version": "1",
+          "status": "unresolved"
+        },
+        {
+          "pathId": "alt-partial-absent",
+          "browser": "beta",
+          "version": "2",
+          "status": "supported"
+        }
+      ]
+    }
+  ]
+}

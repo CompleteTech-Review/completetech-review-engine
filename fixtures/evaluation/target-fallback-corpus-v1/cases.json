@@ -1,0 +1,660 @@
+{
+  "version": 1,
+  "description": "Synthetic offline browser fallback cases for PlatformScout evaluation. No browser execution.",
+  "cases": [
+    {
+      "id": "single-target-last-path-lost",
+      "description": "Seeded break where alpha@1 loses its last supported fallback path while beta@2 remains supported.",
+      "input": {
+        "expectedTableRevision": "synth-rev-1",
+        "targets": [
+          { "browser": "alpha", "version": "1" },
+          { "browser": "beta", "version": "2" }
+        ],
+        "table": {
+          "revision": "synth-rev-1",
+          "entries": [
+            {
+              "feature": "css.grid-subgrid",
+              "browser": "alpha",
+              "version": "1",
+              "support": "unsupported"
+            },
+            {
+              "feature": "css.grid-subgrid",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "css.flex-layout",
+              "browser": "alpha",
+              "version": "1",
+              "support": "supported"
+            },
+            {
+              "feature": "css.flex-layout",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "css.flex-gap",
+              "browser": "alpha",
+              "version": "1",
+              "support": "unsupported"
+            },
+            {
+              "feature": "css.flex-gap",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "css.float-grid",
+              "browser": "alpha",
+              "version": "1",
+              "support": "unsupported"
+            },
+            {
+              "feature": "css.float-grid",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            }
+          ]
+        },
+        "usages": [
+          {
+            "feature": "css.grid-subgrid",
+            "source": {
+              "repository": "synth-web",
+              "revision": "rev-broken",
+              "path": "src/layout.css",
+              "line": 12
+            },
+            "fallbackPaths": [
+              {
+                "id": "multi-flex-plus-gap",
+                "requirements": [
+                  {
+                    "feature": "css.flex-layout",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-broken",
+                      "path": "src/layout.css",
+                      "line": 20
+                    }
+                  },
+                  {
+                    "feature": "css.flex-gap",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-broken",
+                      "path": "src/layout.css",
+                      "line": 21
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "alt-float-grid",
+                "requirements": [
+                  {
+                    "feature": "css.float-grid",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-broken",
+                      "path": "src/layout.css",
+                      "line": 30
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "single-target-last-path-lost-corrected",
+      "description": "Corrected revision restoring supported fallback paths for alpha@1 and beta@2.",
+      "input": {
+        "expectedTableRevision": "synth-rev-2",
+        "targets": [
+          { "browser": "alpha", "version": "1" },
+          { "browser": "beta", "version": "2" }
+        ],
+        "table": {
+          "revision": "synth-rev-2",
+          "entries": [
+            {
+              "feature": "css.grid-subgrid",
+              "browser": "alpha",
+              "version": "1",
+              "support": "unsupported"
+            },
+            {
+              "feature": "css.grid-subgrid",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "css.flex-layout",
+              "browser": "alpha",
+              "version": "1",
+              "support": "supported"
+            },
+            {
+              "feature": "css.flex-layout",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "css.flex-wrap",
+              "browser": "alpha",
+              "version": "1",
+              "support": "supported"
+            },
+            {
+              "feature": "css.flex-wrap",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "css.float-grid",
+              "browser": "alpha",
+              "version": "1",
+              "support": "supported"
+            },
+            {
+              "feature": "css.float-grid",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            }
+          ]
+        },
+        "usages": [
+          {
+            "feature": "css.grid-subgrid",
+            "source": {
+              "repository": "synth-web",
+              "revision": "rev-fixed",
+              "path": "src/layout.css",
+              "line": 12
+            },
+            "fallbackPaths": [
+              {
+                "id": "multi-flex-plus-wrap",
+                "requirements": [
+                  {
+                    "feature": "css.flex-layout",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-fixed",
+                      "path": "src/layout.css",
+                      "line": 20
+                    }
+                  },
+                  {
+                    "feature": "css.flex-wrap",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-fixed",
+                      "path": "src/layout.css",
+                      "line": 21
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "alt-float-grid",
+                "requirements": [
+                  {
+                    "feature": "css.float-grid",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-fixed",
+                      "path": "src/layout.css",
+                      "line": 30
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-multi-feature-path-supported",
+      "description": "Independent clean change where both alternative fallback paths are supported across all targets.",
+      "input": {
+        "expectedTableRevision": "synth-rev-1",
+        "targets": [
+          { "browser": "alpha", "version": "1" },
+          { "browser": "beta", "version": "2" }
+        ],
+        "table": {
+          "revision": "synth-rev-1",
+          "entries": [
+            {
+              "feature": "css.container-queries",
+              "browser": "alpha",
+              "version": "1",
+              "support": "unsupported"
+            },
+            {
+              "feature": "css.container-queries",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "css.media-queries",
+              "browser": "alpha",
+              "version": "1",
+              "support": "supported"
+            },
+            {
+              "feature": "css.media-queries",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "css.calc-length",
+              "browser": "alpha",
+              "version": "1",
+              "support": "supported"
+            },
+            {
+              "feature": "css.calc-length",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "js.class-list",
+              "browser": "alpha",
+              "version": "1",
+              "support": "supported"
+            },
+            {
+              "feature": "js.class-list",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            }
+          ]
+        },
+        "usages": [
+          {
+            "feature": "css.container-queries",
+            "source": {
+              "repository": "synth-web",
+              "revision": "rev-clean-1",
+              "path": "src/card.css",
+              "line": 7
+            },
+            "fallbackPaths": [
+              {
+                "id": "multi-media-plus-calc",
+                "requirements": [
+                  {
+                    "feature": "css.media-queries",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-clean-1",
+                      "path": "src/card.css",
+                      "line": 14
+                    }
+                  },
+                  {
+                    "feature": "css.calc-length",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-clean-1",
+                      "path": "src/card.css",
+                      "line": 15
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "alt-class-switch",
+                "requirements": [
+                  {
+                    "feature": "js.class-list",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-clean-1",
+                      "path": "src/card.ts",
+                      "line": 9
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "clean-primary-supported-all-targets",
+      "description": "Independent clean change where the primary feature and both fallback paths are supported across all targets.",
+      "input": {
+        "expectedTableRevision": "synth-rev-1",
+        "targets": [
+          { "browser": "alpha", "version": "1" },
+          { "browser": "beta", "version": "2" }
+        ],
+        "table": {
+          "revision": "synth-rev-1",
+          "entries": [
+            {
+              "feature": "css.custom-props",
+              "browser": "alpha",
+              "version": "1",
+              "support": "supported"
+            },
+            {
+              "feature": "css.custom-props",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "css.static-vars",
+              "browser": "alpha",
+              "version": "1",
+              "support": "supported"
+            },
+            {
+              "feature": "css.static-vars",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "css.inline-style",
+              "browser": "alpha",
+              "version": "1",
+              "support": "supported"
+            },
+            {
+              "feature": "css.inline-style",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            }
+          ]
+        },
+        "usages": [
+          {
+            "feature": "css.custom-props",
+            "source": {
+              "repository": "synth-web",
+              "revision": "rev-clean-2",
+              "path": "src/theme.css",
+              "line": 3
+            },
+            "fallbackPaths": [
+              {
+                "id": "multi-static-plus-inline",
+                "requirements": [
+                  {
+                    "feature": "css.static-vars",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-clean-2",
+                      "path": "src/theme.css",
+                      "line": 11
+                    }
+                  },
+                  {
+                    "feature": "css.inline-style",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-clean-2",
+                      "path": "src/theme.css",
+                      "line": 12
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "alt-inline-style",
+                "requirements": [
+                  {
+                    "feature": "css.inline-style",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-clean-2",
+                      "path": "src/theme.css",
+                      "line": 18
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "table-revision-mismatch-unresolved",
+      "description": "Support table revision does not match expectedTableRevision, making every fallback path unresolved rather than definitely incompatible.",
+      "input": {
+        "expectedTableRevision": "synth-rev-2",
+        "targets": [
+          { "browser": "alpha", "version": "1" },
+          { "browser": "beta", "version": "2" }
+        ],
+        "table": {
+          "revision": "synth-rev-1",
+          "entries": [
+            {
+              "feature": "css.grid-subgrid",
+              "browser": "alpha",
+              "version": "1",
+              "support": "unsupported"
+            },
+            {
+              "feature": "css.grid-subgrid",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "css.flex-layout",
+              "browser": "alpha",
+              "version": "1",
+              "support": "supported"
+            },
+            {
+              "feature": "css.flex-layout",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "css.flex-gap",
+              "browser": "alpha",
+              "version": "1",
+              "support": "supported"
+            },
+            {
+              "feature": "css.flex-gap",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "css.float-grid",
+              "browser": "alpha",
+              "version": "1",
+              "support": "unsupported"
+            },
+            {
+              "feature": "css.float-grid",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            }
+          ]
+        },
+        "usages": [
+          {
+            "feature": "css.grid-subgrid",
+            "source": {
+              "repository": "synth-web",
+              "revision": "rev-stale",
+              "path": "src/layout.css",
+              "line": 12
+            },
+            "fallbackPaths": [
+              {
+                "id": "multi-flex-plus-gap",
+                "requirements": [
+                  {
+                    "feature": "css.flex-layout",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-stale",
+                      "path": "src/layout.css",
+                      "line": 20
+                    }
+                  },
+                  {
+                    "feature": "css.flex-gap",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-stale",
+                      "path": "src/layout.css",
+                      "line": 21
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "alt-float-grid",
+                "requirements": [
+                  {
+                    "feature": "css.float-grid",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-stale",
+                      "path": "src/layout.css",
+                      "line": 30
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "absent-support-entries-unresolved",
+      "description": "Missing support table entries leave affected path/target outcomes unresolved while known supported target remains supported.",
+      "input": {
+        "expectedTableRevision": "synth-rev-1",
+        "targets": [
+          { "browser": "alpha", "version": "1" },
+          { "browser": "beta", "version": "2" }
+        ],
+        "table": {
+          "revision": "synth-rev-1",
+          "entries": [
+            {
+              "feature": "css.has-selector",
+              "browser": "alpha",
+              "version": "1",
+              "support": "unsupported"
+            },
+            {
+              "feature": "css.has-selector",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "css.flex-layout",
+              "browser": "alpha",
+              "version": "1",
+              "support": "supported"
+            },
+            {
+              "feature": "css.flex-layout",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            },
+            {
+              "feature": "css.maybe-feature",
+              "browser": "beta",
+              "version": "2",
+              "support": "supported"
+            }
+          ]
+        },
+        "usages": [
+          {
+            "feature": "css.has-selector",
+            "source": {
+              "repository": "synth-web",
+              "revision": "rev-absent",
+              "path": "src/selector.css",
+              "line": 5
+            },
+            "fallbackPaths": [
+              {
+                "id": "multi-known-plus-absent",
+                "requirements": [
+                  {
+                    "feature": "css.flex-layout",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-absent",
+                      "path": "src/selector.css",
+                      "line": 12
+                    }
+                  },
+                  {
+                    "feature": "css.untracked-rule",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-absent",
+                      "path": "src/selector.css",
+                      "line": 13
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "alt-partial-absent",
+                "requirements": [
+                  {
+                    "feature": "css.maybe-feature",
+                    "source": {
+                      "repository": "synth-web",
+                      "revision": "rev-absent",
+                      "path": "src/selector.css",
+                      "line": 22
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
