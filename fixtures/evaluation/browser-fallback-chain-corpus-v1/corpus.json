@@ -1,0 +1,359 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "target-specific-alternative-paths",
+      "expectedTableRevision": "support-r1",
+      "targets": [
+        { "browser": "alpha", "version": "1" },
+        { "browser": "beta", "version": "2" }
+      ],
+      "table": {
+        "revision": "support-r1",
+        "entries": [
+          {
+            "feature": "css.primary",
+            "browser": "alpha",
+            "version": "1",
+            "support": "unsupported"
+          },
+          { "feature": "css.primary", "browser": "beta", "version": "2", "support": "supported" },
+          {
+            "feature": "css.alpha-path",
+            "browser": "alpha",
+            "version": "1",
+            "support": "supported"
+          },
+          {
+            "feature": "css.alpha-path",
+            "browser": "beta",
+            "version": "2",
+            "support": "unsupported"
+          },
+          {
+            "feature": "css.beta-path",
+            "browser": "alpha",
+            "version": "1",
+            "support": "unsupported"
+          },
+          { "feature": "css.beta-path", "browser": "beta", "version": "2", "support": "supported" }
+        ]
+      },
+      "usages": [
+        {
+          "id": "main-style",
+          "feature": "css.primary",
+          "source": {
+            "repository": "fixture",
+            "revision": "head-r1",
+            "path": "src/main.css",
+            "line": 8
+          },
+          "fallbackPaths": [
+            {
+              "id": "alpha-path",
+              "requirements": [
+                {
+                  "feature": "css.alpha-path",
+                  "source": {
+                    "repository": "fixture",
+                    "revision": "head-r1",
+                    "path": "src/fallback.css",
+                    "line": 10
+                  }
+                }
+              ]
+            },
+            {
+              "id": "beta-path",
+              "requirements": [
+                {
+                  "feature": "css.beta-path",
+                  "source": {
+                    "repository": "fixture",
+                    "revision": "head-r1",
+                    "path": "src/fallback.css",
+                    "line": 20
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expectedGaps": [
+        {
+          "usageId": "main-style",
+          "pathId": "alpha-path",
+          "target": { "browser": "beta", "version": "2" },
+          "status": "incompatible"
+        },
+        {
+          "usageId": "main-style",
+          "pathId": "beta-path",
+          "target": { "browser": "alpha", "version": "1" },
+          "status": "incompatible"
+        }
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "different-targets-cannot-combine-path-halves",
+      "expectedTableRevision": "support-r2",
+      "targets": [
+        { "browser": "alpha", "version": "1" },
+        { "browser": "beta", "version": "2" }
+      ],
+      "table": {
+        "revision": "support-r2",
+        "entries": [
+          { "feature": "css.primary", "browser": "alpha", "version": "1", "support": "supported" },
+          { "feature": "css.primary", "browser": "beta", "version": "2", "support": "supported" },
+          { "feature": "css.half-a", "browser": "alpha", "version": "1", "support": "supported" },
+          { "feature": "css.half-a", "browser": "beta", "version": "2", "support": "unsupported" },
+          { "feature": "css.half-b", "browser": "alpha", "version": "1", "support": "unsupported" },
+          { "feature": "css.half-b", "browser": "beta", "version": "2", "support": "supported" }
+        ]
+      },
+      "usages": [
+        {
+          "id": "combined-style",
+          "feature": "css.primary",
+          "source": {
+            "repository": "fixture",
+            "revision": "head-r2",
+            "path": "src/combined.css",
+            "line": 4
+          },
+          "fallbackPaths": [
+            {
+              "id": "both-halves-required",
+              "requirements": [
+                {
+                  "feature": "css.half-a",
+                  "source": {
+                    "repository": "fixture",
+                    "revision": "head-r2",
+                    "path": "src/combined.css",
+                    "line": 12
+                  }
+                },
+                {
+                  "feature": "css.half-b",
+                  "source": {
+                    "repository": "fixture",
+                    "revision": "head-r2",
+                    "path": "src/combined.css",
+                    "line": 13
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expectedGaps": [
+        {
+          "usageId": "combined-style",
+          "pathId": "both-halves-required",
+          "target": { "browser": "alpha", "version": "1" },
+          "status": "incompatible"
+        },
+        {
+          "usageId": "combined-style",
+          "pathId": "both-halves-required",
+          "target": { "browser": "beta", "version": "2" },
+          "status": "incompatible"
+        }
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "direct-partial-flagged-missing-and-conflicting-support",
+      "expectedTableRevision": "support-r3",
+      "targets": [{ "browser": "alpha", "version": "1" }],
+      "table": {
+        "revision": "support-r3",
+        "entries": [
+          { "feature": "css.direct", "browser": "alpha", "version": "1", "support": "supported" },
+          { "feature": "css.partial", "browser": "alpha", "version": "1", "support": "partial" },
+          {
+            "feature": "css.flagged",
+            "browser": "alpha",
+            "version": "1",
+            "support": "supported",
+            "flags": ["experimental"]
+          },
+          { "feature": "css.conflict", "browser": "alpha", "version": "1", "support": "supported" },
+          {
+            "feature": "css.conflict",
+            "browser": "alpha",
+            "version": "1",
+            "support": "unsupported"
+          }
+        ]
+      },
+      "usages": [
+        {
+          "id": "direct-use",
+          "feature": "css.direct",
+          "source": {
+            "repository": "fixture",
+            "revision": "head-r3",
+            "path": "src/direct.css",
+            "line": 1
+          },
+          "fallbackPaths": [
+            {
+              "id": "partial-path",
+              "requirements": [
+                {
+                  "feature": "css.partial",
+                  "source": {
+                    "repository": "fixture",
+                    "revision": "head-r3",
+                    "path": "src/paths.css",
+                    "line": 2
+                  }
+                }
+              ]
+            },
+            {
+              "id": "flagged-path",
+              "requirements": [
+                {
+                  "feature": "css.flagged",
+                  "source": {
+                    "repository": "fixture",
+                    "revision": "head-r3",
+                    "path": "src/paths.css",
+                    "line": 3
+                  }
+                }
+              ]
+            },
+            {
+              "id": "missing-path",
+              "requirements": [
+                {
+                  "feature": "css.missing",
+                  "source": {
+                    "repository": "fixture",
+                    "revision": "head-r3",
+                    "path": "src/paths.css",
+                    "line": 4
+                  }
+                }
+              ]
+            },
+            {
+              "id": "conflicting-path",
+              "requirements": [
+                {
+                  "feature": "css.conflict",
+                  "source": {
+                    "repository": "fixture",
+                    "revision": "head-r3",
+                    "path": "src/paths.css",
+                    "line": 5
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expectedGaps": [],
+      "unavailable": [
+        {
+          "usageId": "direct-use",
+          "pathId": "partial-path",
+          "target": { "browser": "alpha", "version": "1" },
+          "feature": "css.partial",
+          "reason": "table-partial"
+        },
+        {
+          "usageId": "direct-use",
+          "pathId": "flagged-path",
+          "target": { "browser": "alpha", "version": "1" },
+          "feature": "css.flagged",
+          "reason": "support-flags"
+        },
+        {
+          "usageId": "direct-use",
+          "pathId": "missing-path",
+          "target": { "browser": "alpha", "version": "1" },
+          "feature": "css.missing",
+          "reason": "missing-entry"
+        },
+        {
+          "usageId": "direct-use",
+          "pathId": "conflicting-path",
+          "target": { "browser": "alpha", "version": "1" },
+          "feature": "css.conflict",
+          "reason": "conflicting-entries"
+        }
+      ]
+    },
+    {
+      "id": "revision-mismatch-keeps-table-results-unavailable",
+      "expectedTableRevision": "support-r5",
+      "targets": [{ "browser": "alpha", "version": "1" }],
+      "table": {
+        "revision": "support-r4",
+        "entries": [
+          {
+            "feature": "css.primary",
+            "browser": "alpha",
+            "version": "1",
+            "support": "unsupported"
+          },
+          {
+            "feature": "css.old-path",
+            "browser": "alpha",
+            "version": "1",
+            "support": "unsupported"
+          }
+        ]
+      },
+      "usages": [
+        {
+          "id": "stale-use",
+          "feature": "css.primary",
+          "source": {
+            "repository": "fixture",
+            "revision": "head-r4",
+            "path": "src/stale.css",
+            "line": 7
+          },
+          "fallbackPaths": [
+            {
+              "id": "old-path",
+              "requirements": [
+                {
+                  "feature": "css.old-path",
+                  "source": {
+                    "repository": "fixture",
+                    "revision": "head-r4",
+                    "path": "src/stale.css",
+                    "line": 8
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expectedGaps": [],
+      "unavailable": [
+        {
+          "usageId": "stale-use",
+          "pathId": "old-path",
+          "target": { "browser": "alpha", "version": "1" },
+          "feature": "css.old-path",
+          "reason": "revision-mismatch"
+        }
+      ]
+    }
+  ]
+}
