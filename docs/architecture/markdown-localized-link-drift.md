@@ -1,0 +1,7 @@
+# Markdown localized link drift
+
+`compareMarkdownLocalizedLinkDrift` compares caller-extracted link occurrences in two bounded offline snapshots. Each document record supplies a stable document ID, translation group ID, canonical repository path, explicit locale, publication state and optional renderer-generated anchors. Each link supplies its stable occurrence ID, source document ID, source line and decoded destination. Locale is never inferred from a path or filename.
+
+The helper resolves relative destinations using the conventions in [internal documentation links](internal-doc-links.md), then compares targets for occurrences present in both snapshots. It reports a locale change only when the after target belongs to the same translation group and an unambiguous published document exists at the preferred locale. The source locale is preferred first, followed by explicitly listed fallback locales. A link marked `crossLanguage` is intentionally exempt. Missing or ambiguous publication records remain unresolved. Source IDs and before/after line numbers are retained.
+
+Inputs are limited to 1,000 documents, links and aggregate anchors; paths are limited to 512 characters and other strings to 2,048. The caller must authenticate revisions and provide complete, correctly extracted inventories. This pure helper does not parse Markdown, access a filesystem, fetch links, establish publication truth or validate external availability. Its evidence ceiling is `static_tool`; it does not claim a sandbox run, CI result or trusted provenance.
