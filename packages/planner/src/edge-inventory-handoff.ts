@@ -5,7 +5,7 @@ import {
   type ReceiptEvidence,
 } from './partial-write-receipt.js';
 import {
-  planEdgeOrdering,
+  planPartialEdgeOrdering,
   type EdgeInventory,
   type IssueIdentity,
   type ObservedEdge,
@@ -63,7 +63,7 @@ export function prepareEdgeInventoryHandoff(
   }
 
   const seenProposed = new Set<string>();
-  const resolvableEdges: PlannedEdge[] = [];
+  const normalizedEdges: PlannedEdge[] = [];
   const unresolvedEdges: UnresolvedEdge[] = [];
   for (const edge of approvedEdges) {
     if (
@@ -79,6 +79,7 @@ export function prepareEdgeInventoryHandoff(
     const signature = plannedSignature(normalized);
     if (seenProposed.has(signature)) throw new Error('Duplicate proposed edge');
     seenProposed.add(signature);
+    normalizedEdges.push(normalized);
 
     const missingEndpoints = [normalized.from, normalized.to].filter(
       (endpoint) => !verifiedKeys.has(endpoint),
@@ -88,15 +89,14 @@ export function prepareEdgeInventoryHandoff(
 
     if (missingEndpoints.length > 0) {
       unresolvedEdges.push({ edge: normalized, missingEndpoints });
-    } else {
-      resolvableEdges.push(normalized);
     }
   }
 
-  const readyEdges = planEdgeOrdering(
+  const readyEdges = planPartialEdgeOrdering(
     receipt.binding.repository,
     identities,
-    resolvableEdges,
+    pendingIssueKeys,
+    normalizedEdges,
     inventory,
   );
 
