@@ -1,0 +1,372 @@
+{
+  "version": 1,
+  "retainedFields": {
+    "status": "complete",
+    "fields": [
+      { "message": "orders.Event", "number": 1, "name": "current", "enumType": "orders.State" },
+      { "message": "orders.Event", "number": 2, "name": "previous", "enumType": "orders.State" },
+      { "message": "shipping.Event", "number": 1, "name": "current", "enumType": "shipping.State" },
+      { "message": "shipping.Event", "number": 2, "name": "previous", "enumType": "shipping.State" }
+    ]
+  },
+  "consumers": {
+    "status": "complete",
+    "spellings": [
+      {
+        "message": "orders.Event",
+        "fieldNumber": 1,
+        "enumType": "orders.State",
+        "spelling": "ACTIVE"
+      },
+      {
+        "message": "orders.Event",
+        "fieldNumber": 2,
+        "enumType": "orders.State",
+        "spelling": "LIVE"
+      },
+      {
+        "message": "orders.Event",
+        "fieldNumber": 2,
+        "enumType": "orders.State",
+        "spelling": "READY"
+      },
+      {
+        "message": "shipping.Event",
+        "fieldNumber": 1,
+        "enumType": "shipping.State",
+        "spelling": "ACTIVE"
+      },
+      {
+        "message": "shipping.Event",
+        "fieldNumber": 2,
+        "enumType": "shipping.State",
+        "spelling": "LIVE"
+      },
+      {
+        "message": "shipping.Event",
+        "fieldNumber": 2,
+        "enumType": "shipping.State",
+        "spelling": "READY"
+      }
+    ]
+  },
+  "before": {
+    "status": "complete",
+    "enums": [
+      {
+        "fullName": "orders.State",
+        "allowAlias": true,
+        "orderStatus": "source_order",
+        "values": [
+          { "name": "UNSPECIFIED", "number": 0, "declarationOrder": 0 },
+          { "name": "READY", "number": 1, "declarationOrder": 1 },
+          { "name": "ACTIVE", "number": 1, "declarationOrder": 2 },
+          { "name": "LIVE", "number": 1, "declarationOrder": 3 },
+          { "name": "OPEN", "number": 1, "declarationOrder": 4 },
+          { "name": "DISABLED", "number": 2, "declarationOrder": 5 }
+        ]
+      },
+      {
+        "fullName": "shipping.State",
+        "allowAlias": true,
+        "orderStatus": "source_order",
+        "values": [
+          { "name": "UNSPECIFIED", "number": 0, "declarationOrder": 0 },
+          { "name": "READY", "number": 1, "declarationOrder": 1 },
+          { "name": "ACTIVE", "number": 1, "declarationOrder": 2 },
+          { "name": "LIVE", "number": 1, "declarationOrder": 3 },
+          { "name": "OPEN", "number": 1, "declarationOrder": 4 },
+          { "name": "DISABLED", "number": 2, "declarationOrder": 5 }
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "swap-leading-aliases",
+      "after": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "orders.State",
+            "allowAlias": true,
+            "orderStatus": "source_order",
+            "values": [
+              { "name": "UNSPECIFIED", "number": 0, "declarationOrder": 0 },
+              { "name": "READY", "number": 1, "declarationOrder": 1 },
+              { "name": "ACTIVE", "number": 1, "declarationOrder": 2 },
+              { "name": "LIVE", "number": 1, "declarationOrder": 3 },
+              { "name": "OPEN", "number": 1, "declarationOrder": 4 },
+              { "name": "DISABLED", "number": 2, "declarationOrder": 5 }
+            ]
+          },
+          {
+            "fullName": "shipping.State",
+            "allowAlias": true,
+            "orderStatus": "source_order",
+            "values": [
+              { "name": "UNSPECIFIED", "number": 0, "declarationOrder": 0 },
+              { "name": "READY", "number": 1, "declarationOrder": 2 },
+              { "name": "ACTIVE", "number": 1, "declarationOrder": 1 },
+              { "name": "LIVE", "number": 1, "declarationOrder": 3 },
+              { "name": "OPEN", "number": 1, "declarationOrder": 4 },
+              { "name": "DISABLED", "number": 2, "declarationOrder": 5 }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "preferred": [
+          {
+            "code": "preferred-alias-name-changed",
+            "fullName": "shipping.State",
+            "number": 1,
+            "beforePreferredName": "READY",
+            "afterPreferredName": "ACTIVE",
+            "aliases": ["ACTIVE", "LIVE", "OPEN", "READY"],
+            "wireCompatible": true,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "consumer": []
+      }
+    },
+    {
+      "id": "remove-recorded-secondary",
+      "after": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "orders.State",
+            "allowAlias": true,
+            "orderStatus": "source_order",
+            "values": [
+              { "name": "UNSPECIFIED", "number": 0, "declarationOrder": 0 },
+              { "name": "READY", "number": 1, "declarationOrder": 1 },
+              { "name": "LIVE", "number": 1, "declarationOrder": 2 },
+              { "name": "OPEN", "number": 1, "declarationOrder": 3 },
+              { "name": "DISABLED", "number": 2, "declarationOrder": 4 }
+            ]
+          },
+          {
+            "fullName": "shipping.State",
+            "allowAlias": true,
+            "orderStatus": "source_order",
+            "values": [
+              { "name": "UNSPECIFIED", "number": 0, "declarationOrder": 0 },
+              { "name": "READY", "number": 1, "declarationOrder": 1 },
+              { "name": "ACTIVE", "number": 1, "declarationOrder": 2 },
+              { "name": "LIVE", "number": 1, "declarationOrder": 3 },
+              { "name": "OPEN", "number": 1, "declarationOrder": 4 },
+              { "name": "DISABLED", "number": 2, "declarationOrder": 5 }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "preferred": [],
+        "consumer": [
+          {
+            "code": "removed-consumer-enum-alias",
+            "message": "orders.Event",
+            "fieldNumber": 1,
+            "fieldName": "current",
+            "enumType": "orders.State",
+            "spelling": "ACTIVE",
+            "number": 1,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "reassign-recorded-spelling",
+      "after": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "orders.State",
+            "allowAlias": true,
+            "orderStatus": "source_order",
+            "values": [
+              { "name": "UNSPECIFIED", "number": 0, "declarationOrder": 0 },
+              { "name": "READY", "number": 1, "declarationOrder": 1 },
+              { "name": "ACTIVE", "number": 1, "declarationOrder": 2 },
+              { "name": "OPEN", "number": 1, "declarationOrder": 3 },
+              { "name": "DISABLED", "number": 2, "declarationOrder": 4 },
+              { "name": "LIVE", "number": 2, "declarationOrder": 5 }
+            ]
+          },
+          {
+            "fullName": "shipping.State",
+            "allowAlias": true,
+            "orderStatus": "source_order",
+            "values": [
+              { "name": "UNSPECIFIED", "number": 0, "declarationOrder": 0 },
+              { "name": "READY", "number": 1, "declarationOrder": 1 },
+              { "name": "ACTIVE", "number": 1, "declarationOrder": 2 },
+              { "name": "LIVE", "number": 1, "declarationOrder": 3 },
+              { "name": "OPEN", "number": 1, "declarationOrder": 4 },
+              { "name": "DISABLED", "number": 2, "declarationOrder": 5 }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "preferred": [],
+        "consumer": [
+          {
+            "code": "reassigned-consumer-enum-spelling",
+            "message": "orders.Event",
+            "fieldNumber": 2,
+            "fieldName": "previous",
+            "enumType": "orders.State",
+            "spelling": "LIVE",
+            "beforeNumber": 1,
+            "afterNumber": 2,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mixed-packages",
+      "after": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "orders.State",
+            "allowAlias": true,
+            "orderStatus": "source_order",
+            "values": [
+              { "name": "UNSPECIFIED", "number": 0, "declarationOrder": 0 },
+              { "name": "READY", "number": 1, "declarationOrder": 2 },
+              { "name": "ACTIVE", "number": 1, "declarationOrder": 1 },
+              { "name": "LIVE", "number": 1, "declarationOrder": 3 },
+              { "name": "OPEN", "number": 1, "declarationOrder": 4 },
+              { "name": "DISABLED", "number": 2, "declarationOrder": 5 }
+            ]
+          },
+          {
+            "fullName": "shipping.State",
+            "allowAlias": true,
+            "orderStatus": "source_order",
+            "values": [
+              { "name": "UNSPECIFIED", "number": 0, "declarationOrder": 0 },
+              { "name": "READY", "number": 1, "declarationOrder": 1 },
+              { "name": "OPEN", "number": 1, "declarationOrder": 2 },
+              { "name": "DISABLED", "number": 2, "declarationOrder": 3 },
+              { "name": "LIVE", "number": 2, "declarationOrder": 4 }
+            ]
+          }
+        ]
+      },
+      "labels": {
+        "preferred": [
+          {
+            "code": "preferred-alias-name-changed",
+            "fullName": "orders.State",
+            "number": 1,
+            "beforePreferredName": "READY",
+            "afterPreferredName": "ACTIVE",
+            "aliases": ["ACTIVE", "LIVE", "OPEN", "READY"],
+            "wireCompatible": true,
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "consumer": [
+          {
+            "code": "removed-consumer-enum-alias",
+            "message": "shipping.Event",
+            "fieldNumber": 1,
+            "fieldName": "current",
+            "enumType": "shipping.State",
+            "spelling": "ACTIVE",
+            "number": 1,
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "reassigned-consumer-enum-spelling",
+            "message": "shipping.Event",
+            "fieldNumber": 2,
+            "fieldName": "previous",
+            "enumType": "shipping.State",
+            "spelling": "LIVE",
+            "beforeNumber": 1,
+            "afterNumber": 2,
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "swap-secondary-aliases",
+      "after": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "orders.State",
+            "allowAlias": true,
+            "orderStatus": "source_order",
+            "values": [
+              { "name": "UNSPECIFIED", "number": 0, "declarationOrder": 0 },
+              { "name": "READY", "number": 1, "declarationOrder": 1 },
+              { "name": "ACTIVE", "number": 1, "declarationOrder": 3 },
+              { "name": "LIVE", "number": 1, "declarationOrder": 2 },
+              { "name": "OPEN", "number": 1, "declarationOrder": 4 },
+              { "name": "DISABLED", "number": 2, "declarationOrder": 5 }
+            ]
+          },
+          {
+            "fullName": "shipping.State",
+            "allowAlias": true,
+            "orderStatus": "source_order",
+            "values": [
+              { "name": "UNSPECIFIED", "number": 0, "declarationOrder": 0 },
+              { "name": "READY", "number": 1, "declarationOrder": 1 },
+              { "name": "ACTIVE", "number": 1, "declarationOrder": 2 },
+              { "name": "LIVE", "number": 1, "declarationOrder": 3 },
+              { "name": "OPEN", "number": 1, "declarationOrder": 4 },
+              { "name": "DISABLED", "number": 2, "declarationOrder": 5 }
+            ]
+          }
+        ]
+      },
+      "labels": { "preferred": [], "consumer": [] }
+    },
+    {
+      "id": "remove-unrecorded-secondary",
+      "after": {
+        "status": "complete",
+        "enums": [
+          {
+            "fullName": "orders.State",
+            "allowAlias": true,
+            "orderStatus": "source_order",
+            "values": [
+              { "name": "UNSPECIFIED", "number": 0, "declarationOrder": 0 },
+              { "name": "READY", "number": 1, "declarationOrder": 1 },
+              { "name": "ACTIVE", "number": 1, "declarationOrder": 2 },
+              { "name": "LIVE", "number": 1, "declarationOrder": 3 },
+              { "name": "OPEN", "number": 1, "declarationOrder": 4 },
+              { "name": "DISABLED", "number": 2, "declarationOrder": 5 }
+            ]
+          },
+          {
+            "fullName": "shipping.State",
+            "allowAlias": true,
+            "orderStatus": "source_order",
+            "values": [
+              { "name": "UNSPECIFIED", "number": 0, "declarationOrder": 0 },
+              { "name": "READY", "number": 1, "declarationOrder": 1 },
+              { "name": "ACTIVE", "number": 1, "declarationOrder": 2 },
+              { "name": "LIVE", "number": 1, "declarationOrder": 3 },
+              { "name": "DISABLED", "number": 2, "declarationOrder": 4 }
+            ]
+          }
+        ]
+      },
+      "labels": { "preferred": [], "consumer": [] }
+    }
+  ]
+}
