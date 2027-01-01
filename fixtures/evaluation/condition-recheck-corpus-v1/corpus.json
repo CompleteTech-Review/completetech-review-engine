@@ -1,0 +1,494 @@
+{
+  "version": 1,
+  "description": "Synthetic offline revision pairs for scoring RaceWatch compareLockConditionPredicateRecheck attributions and witnesses.",
+  "cases": [
+    {
+      "id": "one-branch-bypass",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "nodes": [
+            {
+              "id": "wait-item",
+              "kind": "wait-return",
+              "operation": "rotate",
+              "conditionId": "item-ready",
+              "stateId": "buffer"
+            },
+            {
+              "id": "check-item",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-item"
+            },
+            { "id": "take", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-item" },
+            {
+              "id": "wait-space",
+              "kind": "wait-return",
+              "operation": "rotate",
+              "conditionId": "space-ready",
+              "stateId": "buffer"
+            },
+            {
+              "id": "check-space",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-space"
+            },
+            { "id": "put", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-space" },
+            { "id": "fast-path", "kind": "other" }
+          ],
+          "edges": [
+            { "from": "wait-item", "to": "check-item" },
+            { "from": "check-item", "to": "take" },
+            { "from": "take", "to": "wait-space" },
+            { "from": "wait-space", "to": "check-space" },
+            { "from": "check-space", "to": "put" },
+            { "from": "wait-item", "to": "fast-path" },
+            { "from": "fast-path", "to": "check-item" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "nodes": [
+            {
+              "id": "wait-item",
+              "kind": "wait-return",
+              "operation": "rotate",
+              "conditionId": "item-ready",
+              "stateId": "buffer"
+            },
+            {
+              "id": "check-item",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-item"
+            },
+            { "id": "take", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-item" },
+            {
+              "id": "wait-space",
+              "kind": "wait-return",
+              "operation": "rotate",
+              "conditionId": "space-ready",
+              "stateId": "buffer"
+            },
+            {
+              "id": "check-space",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-space"
+            },
+            { "id": "put", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-space" },
+            { "id": "fast-path", "kind": "other" }
+          ],
+          "edges": [
+            { "from": "wait-item", "to": "check-item" },
+            { "from": "check-item", "to": "take" },
+            { "from": "take", "to": "wait-space" },
+            { "from": "wait-space", "to": "check-space" },
+            { "from": "check-space", "to": "put" },
+            { "from": "wait-item", "to": "fast-path" },
+            { "from": "fast-path", "to": "take" }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "predicate-not-rechecked-after-wait",
+          "operation": "rotate",
+          "conditionId": "item-ready",
+          "stateId": "buffer",
+          "predicateId": "has-item",
+          "path": ["wait-item", "fast-path", "take"],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "wrong-state-check",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "nodes": [
+            {
+              "id": "wait-item",
+              "kind": "wait-return",
+              "operation": "transfer",
+              "conditionId": "item-ready",
+              "stateId": "inbox"
+            },
+            {
+              "id": "check-item",
+              "kind": "predicate-check",
+              "stateId": "inbox",
+              "predicateId": "has-item"
+            },
+            { "id": "take", "kind": "guarded-use", "stateId": "inbox", "predicateId": "has-item" },
+            {
+              "id": "wait-space",
+              "kind": "wait-return",
+              "operation": "transfer",
+              "conditionId": "space-ready",
+              "stateId": "outbox"
+            },
+            {
+              "id": "check-space",
+              "kind": "predicate-check",
+              "stateId": "outbox",
+              "predicateId": "has-space"
+            },
+            { "id": "put", "kind": "guarded-use", "stateId": "outbox", "predicateId": "has-space" }
+          ],
+          "edges": [
+            { "from": "wait-item", "to": "check-item" },
+            { "from": "check-item", "to": "take" },
+            { "from": "take", "to": "wait-space" },
+            { "from": "wait-space", "to": "check-space" },
+            { "from": "check-space", "to": "put" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "nodes": [
+            {
+              "id": "wait-item",
+              "kind": "wait-return",
+              "operation": "transfer",
+              "conditionId": "item-ready",
+              "stateId": "inbox"
+            },
+            {
+              "id": "check-item",
+              "kind": "predicate-check",
+              "stateId": "inbox",
+              "predicateId": "has-item"
+            },
+            { "id": "take", "kind": "guarded-use", "stateId": "inbox", "predicateId": "has-item" },
+            {
+              "id": "wait-space",
+              "kind": "wait-return",
+              "operation": "transfer",
+              "conditionId": "space-ready",
+              "stateId": "outbox"
+            },
+            {
+              "id": "check-space",
+              "kind": "predicate-check",
+              "stateId": "inbox",
+              "predicateId": "has-space"
+            },
+            { "id": "put", "kind": "guarded-use", "stateId": "outbox", "predicateId": "has-space" }
+          ],
+          "edges": [
+            { "from": "wait-item", "to": "check-item" },
+            { "from": "check-item", "to": "take" },
+            { "from": "take", "to": "wait-space" },
+            { "from": "wait-space", "to": "check-space" },
+            { "from": "check-space", "to": "put" }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "predicate-not-rechecked-after-wait",
+          "operation": "transfer",
+          "conditionId": "space-ready",
+          "stateId": "outbox",
+          "predicateId": "has-space",
+          "path": ["wait-space", "check-space", "put"],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "loop-through-second-wait",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "nodes": [
+            {
+              "id": "wait-item",
+              "kind": "wait-return",
+              "operation": "recycle",
+              "conditionId": "item-ready",
+              "stateId": "buffer"
+            },
+            {
+              "id": "check-item",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-item"
+            },
+            { "id": "take", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-item" },
+            {
+              "id": "wait-space",
+              "kind": "wait-return",
+              "operation": "recycle",
+              "conditionId": "space-ready",
+              "stateId": "buffer"
+            },
+            {
+              "id": "check-space",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-space"
+            },
+            { "id": "put", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-space" }
+          ],
+          "edges": [
+            { "from": "wait-item", "to": "check-item" },
+            { "from": "check-item", "to": "take" },
+            { "from": "take", "to": "wait-space" },
+            { "from": "wait-space", "to": "check-space" },
+            { "from": "check-space", "to": "put" },
+            { "from": "put", "to": "wait-item" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "nodes": [
+            {
+              "id": "wait-item",
+              "kind": "wait-return",
+              "operation": "recycle",
+              "conditionId": "item-ready",
+              "stateId": "buffer"
+            },
+            { "id": "take", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-item" },
+            {
+              "id": "wait-space",
+              "kind": "wait-return",
+              "operation": "recycle",
+              "conditionId": "space-ready",
+              "stateId": "buffer"
+            },
+            {
+              "id": "check-space",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-space"
+            },
+            { "id": "put", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-space" }
+          ],
+          "edges": [
+            { "from": "wait-item", "to": "take" },
+            { "from": "take", "to": "wait-space" },
+            { "from": "wait-space", "to": "check-space" },
+            { "from": "check-space", "to": "put" },
+            { "from": "put", "to": "wait-item" }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "predicate-not-rechecked-after-wait",
+          "operation": "recycle",
+          "conditionId": "item-ready",
+          "stateId": "buffer",
+          "predicateId": "has-item",
+          "path": ["wait-item", "take"],
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "predicate-not-rechecked-after-wait",
+          "operation": "recycle",
+          "conditionId": "space-ready",
+          "stateId": "buffer",
+          "predicateId": "has-item",
+          "path": ["wait-space", "check-space", "put", "wait-item", "take"],
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "all-paths-rechecked",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "nodes": [
+            {
+              "id": "wait-item",
+              "kind": "wait-return",
+              "operation": "rotate",
+              "conditionId": "item-ready",
+              "stateId": "buffer"
+            },
+            {
+              "id": "check-item",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-item"
+            },
+            { "id": "take", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-item" },
+            {
+              "id": "wait-space",
+              "kind": "wait-return",
+              "operation": "rotate",
+              "conditionId": "space-ready",
+              "stateId": "buffer"
+            },
+            {
+              "id": "check-space",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-space"
+            },
+            { "id": "put", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-space" }
+          ],
+          "edges": [
+            { "from": "wait-item", "to": "check-item" },
+            { "from": "check-item", "to": "take" },
+            { "from": "take", "to": "wait-space" },
+            { "from": "wait-space", "to": "check-space" },
+            { "from": "check-space", "to": "put" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "nodes": [
+            {
+              "id": "wait-item",
+              "kind": "wait-return",
+              "operation": "rotate",
+              "conditionId": "item-ready",
+              "stateId": "buffer"
+            },
+            {
+              "id": "check-item",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-item"
+            },
+            { "id": "take", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-item" },
+            {
+              "id": "wait-space",
+              "kind": "wait-return",
+              "operation": "rotate",
+              "conditionId": "space-ready",
+              "stateId": "buffer"
+            },
+            {
+              "id": "check-space",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-space"
+            },
+            { "id": "put", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-space" },
+            { "id": "fast-path", "kind": "other" },
+            {
+              "id": "fast-check",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-item"
+            }
+          ],
+          "edges": [
+            { "from": "wait-item", "to": "check-item" },
+            { "from": "check-item", "to": "take" },
+            { "from": "take", "to": "wait-space" },
+            { "from": "wait-space", "to": "check-space" },
+            { "from": "check-space", "to": "put" },
+            { "from": "wait-item", "to": "fast-path" },
+            { "from": "fast-path", "to": "fast-check" },
+            { "from": "fast-check", "to": "take" }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "incomplete-branch-inventory",
+      "category": "inconclusive",
+      "input": {
+        "before": {
+          "complete": true,
+          "nodes": [
+            {
+              "id": "wait-item",
+              "kind": "wait-return",
+              "operation": "rotate",
+              "conditionId": "item-ready",
+              "stateId": "buffer"
+            },
+            {
+              "id": "check-item",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-item"
+            },
+            { "id": "take", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-item" },
+            {
+              "id": "wait-space",
+              "kind": "wait-return",
+              "operation": "rotate",
+              "conditionId": "space-ready",
+              "stateId": "buffer"
+            },
+            {
+              "id": "check-space",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-space"
+            },
+            { "id": "put", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-space" }
+          ],
+          "edges": [
+            { "from": "wait-item", "to": "check-item" },
+            { "from": "check-item", "to": "take" },
+            { "from": "take", "to": "wait-space" },
+            { "from": "wait-space", "to": "check-space" },
+            { "from": "check-space", "to": "put" }
+          ]
+        },
+        "after": {
+          "complete": false,
+          "nodes": [
+            {
+              "id": "wait-item",
+              "kind": "wait-return",
+              "operation": "rotate",
+              "conditionId": "item-ready",
+              "stateId": "buffer"
+            },
+            {
+              "id": "check-item",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-item"
+            },
+            { "id": "take", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-item" },
+            {
+              "id": "wait-space",
+              "kind": "wait-return",
+              "operation": "rotate",
+              "conditionId": "space-ready",
+              "stateId": "buffer"
+            },
+            {
+              "id": "check-space",
+              "kind": "predicate-check",
+              "stateId": "buffer",
+              "predicateId": "has-space"
+            },
+            { "id": "put", "kind": "guarded-use", "stateId": "buffer", "predicateId": "has-space" },
+            { "id": "fast-path", "kind": "other" }
+          ],
+          "edges": [
+            { "from": "wait-item", "to": "check-item" },
+            { "from": "check-item", "to": "take" },
+            { "from": "take", "to": "wait-space" },
+            { "from": "wait-space", "to": "check-space" },
+            { "from": "check-space", "to": "put" },
+            { "from": "wait-item", "to": "fast-path" },
+            { "from": "fast-path", "to": "take" }
+          ]
+        }
+      },
+      "expected": [{ "code": "inconclusive", "evidenceLevel": "model_inferred" }]
+    }
+  ]
+}
