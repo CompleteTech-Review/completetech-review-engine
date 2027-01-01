@@ -1,0 +1,601 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "newly-shared-tag-multiple-producers",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": [
+              {
+                "name": "order_created",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              }
+            ]
+          },
+          "producers": [
+            {
+              "streamId": "orders",
+              "eventIdentity": "ev-order-created",
+              "eventName": "order_created",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "order.created" },
+              "location": { "path": "src/orders/create.ts", "line": 12 }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0.0",
+            "events": [
+              {
+                "name": "order_created",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              },
+              {
+                "name": "order_reopened",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              },
+              {
+                "name": "order_archived",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              }
+            ]
+          },
+          "producers": [
+            {
+              "streamId": "orders",
+              "eventIdentity": "ev-order-created",
+              "eventName": "order_created",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "order.created" },
+              "location": { "path": "src/orders/create.ts", "line": 12 }
+            },
+            {
+              "streamId": "orders",
+              "eventIdentity": "ev-order-created",
+              "eventName": "order_created",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "order.created" },
+              "location": { "path": "src/orders/worker.ts", "line": 28 }
+            },
+            {
+              "streamId": "orders",
+              "eventIdentity": "ev-order-reopened",
+              "eventName": "order_reopened",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "order.created" },
+              "location": { "path": "src/orders/reopen.ts", "line": 19 }
+            },
+            {
+              "streamId": "orders",
+              "eventIdentity": "ev-order-archived",
+              "eventName": "order_archived",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "order.created" },
+              "location": { "path": "src/orders/archive.ts", "line": 44 }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "collisions": [
+          {
+            "streamId": "orders",
+            "discriminatorField": "kind",
+            "valueType": "string",
+            "value": "order.created",
+            "events": [
+              {
+                "eventIdentity": "ev-order-archived",
+                "eventName": "order_archived",
+                "locations": [{ "path": "src/orders/archive.ts", "line": 44 }]
+              },
+              {
+                "eventIdentity": "ev-order-created",
+                "eventName": "order_created",
+                "locations": [
+                  { "path": "src/orders/create.ts", "line": 12 },
+                  { "path": "src/orders/worker.ts", "line": 28 }
+                ]
+              },
+              {
+                "eventIdentity": "ev-order-reopened",
+                "eventName": "order_reopened",
+                "locations": [{ "path": "src/orders/reopen.ts", "line": 19 }]
+              }
+            ]
+          }
+        ],
+        "uncertainties": []
+      }
+    },
+    {
+      "id": "duplicate-input-rows",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": [
+              {
+                "name": "invoice_issued",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              }
+            ]
+          },
+          "producers": [
+            {
+              "streamId": "billing",
+              "eventIdentity": "ev-invoice-issued",
+              "eventName": "invoice_issued",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "invoice.issued" },
+              "location": { "path": "src/billing/issue.ts", "line": 10 }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0.0",
+            "events": [
+              {
+                "name": "invoice_issued",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              },
+              {
+                "name": "invoice_resent",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              }
+            ]
+          },
+          "producers": [
+            {
+              "streamId": "billing",
+              "eventIdentity": "ev-invoice-issued",
+              "eventName": "invoice_issued",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "invoice.issued" },
+              "location": { "path": "src/billing/issue.ts", "line": 10 }
+            },
+            {
+              "streamId": "billing",
+              "eventIdentity": "ev-invoice-issued",
+              "eventName": "invoice_issued",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "invoice.issued" },
+              "location": { "path": "src/billing/issue.ts", "line": 10 }
+            },
+            {
+              "streamId": "billing",
+              "eventIdentity": "ev-invoice-resent",
+              "eventName": "invoice_resent",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "invoice.issued" },
+              "location": { "path": "src/billing/resend.ts", "line": 22 }
+            },
+            {
+              "streamId": "billing",
+              "eventIdentity": "ev-invoice-resent",
+              "eventName": "invoice_resent",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "invoice.issued" },
+              "location": { "path": "src/billing/resend.ts", "line": 22 }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "collisions": [
+          {
+            "streamId": "billing",
+            "discriminatorField": "kind",
+            "valueType": "string",
+            "value": "invoice.issued",
+            "events": [
+              {
+                "eventIdentity": "ev-invoice-issued",
+                "eventName": "invoice_issued",
+                "locations": [{ "path": "src/billing/issue.ts", "line": 10 }]
+              },
+              {
+                "eventIdentity": "ev-invoice-resent",
+                "eventName": "invoice_resent",
+                "locations": [{ "path": "src/billing/resend.ts", "line": 22 }]
+              }
+            ]
+          }
+        ],
+        "uncertainties": []
+      }
+    },
+    {
+      "id": "typed-numeric-and-string-tags",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": []
+          },
+          "producers": []
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0.0",
+            "events": [
+              {
+                "name": "payment_code_text",
+                "fields": [
+                  {
+                    "name": "tag",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              },
+              {
+                "name": "payment_code_num",
+                "fields": [
+                  {
+                    "name": "tag",
+                    "type": "number",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              }
+            ]
+          },
+          "producers": [
+            {
+              "streamId": "payments",
+              "eventIdentity": "ev-payment-text",
+              "eventName": "payment_code_text",
+              "discriminatorField": "tag",
+              "value": { "kind": "known", "value": "42" },
+              "location": { "path": "src/payments/text.ts", "line": 14 }
+            },
+            {
+              "streamId": "payments",
+              "eventIdentity": "ev-payment-num",
+              "eventName": "payment_code_num",
+              "discriminatorField": "tag",
+              "value": { "kind": "known", "value": 42 },
+              "location": { "path": "src/payments/num.ts", "line": 21 }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "collisions": [],
+        "uncertainties": []
+      }
+    },
+    {
+      "id": "identical-literals-unrelated-streams",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": []
+          },
+          "producers": []
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0.0",
+            "events": [
+              {
+                "name": "job_started",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              },
+              {
+                "name": "webhook_started",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              }
+            ]
+          },
+          "producers": [
+            {
+              "streamId": "jobs",
+              "eventIdentity": "ev-job-started",
+              "eventName": "job_started",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "started" },
+              "location": { "path": "src/jobs/start.ts", "line": 9 }
+            },
+            {
+              "streamId": "webhooks",
+              "eventIdentity": "ev-webhook-started",
+              "eventName": "webhook_started",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "started" },
+              "location": { "path": "src/webhooks/start.ts", "line": 15 }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "collisions": [],
+        "uncertainties": []
+      }
+    },
+    {
+      "id": "resolved-collision",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": [
+              {
+                "name": "session_open",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              },
+              {
+                "name": "session_resume",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              }
+            ]
+          },
+          "producers": [
+            {
+              "streamId": "auth",
+              "eventIdentity": "ev-session-open",
+              "eventName": "session_open",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "session.open" },
+              "location": { "path": "src/auth/open.ts", "line": 7 }
+            },
+            {
+              "streamId": "auth",
+              "eventIdentity": "ev-session-resume",
+              "eventName": "session_resume",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "session.open" },
+              "location": { "path": "src/auth/resume.ts", "line": 18 }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0.0",
+            "events": [
+              {
+                "name": "session_open",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              },
+              {
+                "name": "session_resume",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              }
+            ]
+          },
+          "producers": [
+            {
+              "streamId": "auth",
+              "eventIdentity": "ev-session-open",
+              "eventName": "session_open",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "session.open" },
+              "location": { "path": "src/auth/open.ts", "line": 7 }
+            },
+            {
+              "streamId": "auth",
+              "eventIdentity": "ev-session-resume",
+              "eventName": "session_resume",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "session.resume" },
+              "location": { "path": "src/auth/resume.ts", "line": 18 }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "complete",
+        "collisions": [],
+        "uncertainties": []
+      }
+    },
+    {
+      "id": "dynamic-discriminator-uncertainty",
+      "input": {
+        "before": {
+          "complete": true,
+          "contract": {
+            "version": "1.0.0",
+            "events": [
+              {
+                "name": "audit_recorded",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              }
+            ]
+          },
+          "producers": [
+            {
+              "streamId": "audit",
+              "eventIdentity": "ev-audit-recorded",
+              "eventName": "audit_recorded",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "audit.recorded" },
+              "location": { "path": "src/audit/record.ts", "line": 11 }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "contract": {
+            "version": "2.0.0",
+            "events": [
+              {
+                "name": "audit_recorded",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              },
+              {
+                "name": "audit_dynamic",
+                "fields": [
+                  {
+                    "name": "kind",
+                    "type": "string",
+                    "required": true,
+                    "nullable": false
+                  }
+                ]
+              }
+            ]
+          },
+          "producers": [
+            {
+              "streamId": "audit",
+              "eventIdentity": "ev-audit-recorded",
+              "eventName": "audit_recorded",
+              "discriminatorField": "kind",
+              "value": { "kind": "known", "value": "audit.recorded" },
+              "location": { "path": "src/audit/record.ts", "line": 11 }
+            },
+            {
+              "streamId": "audit",
+              "eventIdentity": "ev-audit-dynamic",
+              "eventName": "audit_dynamic",
+              "discriminatorField": "kind",
+              "value": { "kind": "unknown" },
+              "location": { "path": "src/audit/dynamic.ts", "line": 27 }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "inconclusive",
+        "collisions": [],
+        "uncertainties": [
+          {
+            "reason": "dynamic-value",
+            "streamId": "audit",
+            "eventIdentity": "ev-audit-dynamic",
+            "eventName": "audit_dynamic",
+            "location": { "path": "src/audit/dynamic.ts", "line": 27 }
+          }
+        ]
+      }
+    }
+  ]
+}
