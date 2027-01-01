@@ -1,32 +1,35 @@
 # Local planning reconciler outbox
 
 `apps/api/src/reconciler-local-outbox.ts` provides an offline SQLite stand-in for
-`ReconcilerEnqueueOncePort`. It uses the repository's Node `node:sqlite`
-convention and stores the exact verified request bytes in a strict table whose
-primary key is `(app_identity, delivery_id)`. SQLite's single `INSERT OR IGNORE`
-statement makes insertion and deduplication one atomic operation. A second table
-stores exhausted deliveries under the same scoped identity; repeated terminal
-delivery cannot add another dead-letter row.
+`ReconcilerEnqueueOncePort`. It stores exact verified request bytes under the scoped
+primary key `(app_identity, delivery_id)`. SQLite's unique insert makes intake
+deduplication atomic. Existing databases are upgraded additively with attempt and
+drain state columns; existing identities and bytes remain intact.
 
-`receiveReconcilerDeliveryLocally` calls the existing intake function, so the
-existing signature verification and bounded retry behavior remain authoritative.
-Invalid signatures do not reach either table. If an enqueue commit succeeds but
-its acknowledgement is lost, retry sees the existing identity and returns
-`duplicate`; it does not create another pending intent. An exhausted delivery is
-recorded only after intake returns `dead-letter`. SQLite failures are surfaced as
-`ReconcilerPersistenceError`, including when retry exhaustion follows a failed
-SQLite write.
+`receiveReconcilerDeliveryLocally` calls the normal intake function, preserving
+signature verification and bounded retry behavior. Invalid signatures do not reach
+either table. `drainLocalReconcilerOutbox` is explicitly invoked with an injected
+enqueue-once destination, a row limit, and a maximum total attempt count. It forwards
+the stored bytes with their original app and delivery identity. Claims and progress
+are persisted; another drainer skips a live claim. A failed call returns the intent
+to pending until the attempt limit, when the intent state and dead-letter record are
+committed in one SQLite transaction. A successful call marks the intent complete but
+retains its unique row, so a later delivery cannot recreate pending work.
 
-The outbox is local development and recovery evidence only. It does not dispatch
-intents, provide a hosted queue, coordinate multiple machines, or guarantee
-survival of disk loss, corruption, filesystem failure, or operator deletion. The
-pending table has no automated drain or replay procedure. An operator must preserve
-the database file and inspect/reconcile pending and dead-letter rows manually;
-there is no automatic replay or dead-letter redrive. This does not change intake,
-production routes, credentials, shared schema, or the real queue.
+The destination must provide durable idempotency for `(appIdentity, deliveryId)` and
+return `enqueued` or `duplicate` only after that scoped identity is committed. This is
+required because the destination may commit and lose its acknowledgement; the drain
+then retries with the same identity and bytes. The local outbox cannot itself make a
+remote side effect atomic with its SQLite state. Expired claims can be retried after
+a process interruption, also with the same destination identity.
 
-`apps/api/test/reconciler-local-outbox.test.ts` uses synthetic signed bytes and a
-temporary on-disk database. It covers reopen, acknowledgement loss after commit,
-app isolation, signature refusal with no rows, retry exhaustion, repeated terminal
-delivery, and explicit persistence failure. These tests do not establish production
-queue, host-restart, or live GitHub App behavior.
+The outbox and drain are local development and recovery evidence only. They do not
+provide automatic redrive, a hosted queue, production registration, coordination
+across machines, or guaranteed survival of disk loss, corruption, filesystem failure,
+or operator deletion. Dead letters require a separately authorized recovery process.
+
+`apps/api/test/reconciler-local-drain.test.ts` covers retry across reopen, lost
+downstream acknowledgements, concurrent drainers, completed identity retention,
+app isolation, and terminal exhaustion. These tests use signed synthetic bytes and
+temporary SQLite files; they do not establish production queue or live GitHub App
+behavior.

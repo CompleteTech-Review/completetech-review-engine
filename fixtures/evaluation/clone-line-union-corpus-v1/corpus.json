@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "clone-line-union-corpus-v1",
+  "tool": { "toolName": "jscpd", "toolVersion": "1.0", "tier": 0 },
+  "cases": [
+    {
+      "id": "overlapping-counterparts-and-endpoint-hunk",
+      "changedFiles": [
+        {
+          "path": "src/a.ts",
+          "lines": [
+            { "start": 10, "end": 12 },
+            { "start": 20, "end": 20 }
+          ]
+        },
+        { "path": "src/b.ts", "lines": [{ "start": 40, "end": 42 }] },
+        { "path": "src/c.ts", "lines": [{ "start": 50, "end": 51 }] },
+        { "path": "src/d.ts", "lines": [{ "start": 80, "end": 82 }] },
+        { "path": "src/e.ts", "lines": [{ "start": 90, "end": 91 }] }
+      ],
+      "pairs": [
+        {
+          "first": { "path": "src/a.ts", "start": 10, "end": 12 },
+          "second": { "path": "src/b.ts", "start": 40, "end": 42 }
+        },
+        {
+          "first": { "path": "src/a.ts", "start": 10, "end": 12 },
+          "second": { "path": "src/c.ts", "start": 50, "end": 51 }
+        },
+        {
+          "first": { "path": "src/a.ts", "start": 18, "end": 20 },
+          "second": { "path": "src/d.ts", "start": 70, "end": 72 }
+        },
+        {
+          "first": { "path": "src/e.ts", "start": 1, "end": 2 },
+          "second": { "path": "src/f.ts", "start": 3, "end": 4 }
+        }
+      ]
+    },
+    {
+      "id": "reversed-pair-order",
+      "changedFiles": [
+        { "path": "src/x.ts", "lines": [{ "start": 3, "end": 5 }] },
+        { "path": "src/y.ts", "lines": [{ "start": 9, "end": 10 }] }
+      ],
+      "pairs": [
+        {
+          "first": { "path": "src/y.ts", "start": 8, "end": 10 },
+          "second": { "path": "src/x.ts", "start": 2, "end": 5 }
+        }
+      ]
+    },
+    {
+      "id": "untouched-clones",
+      "changedFiles": [{ "path": "src/changed.ts", "lines": [{ "start": 100, "end": 101 }] }],
+      "pairs": [
+        {
+          "first": { "path": "src/old-a.ts", "start": 1, "end": 5 },
+          "second": { "path": "src/old-b.ts", "start": 1, "end": 5 }
+        }
+      ]
+    },
+    {
+      "id": "empty-results",
+      "changedFiles": [{ "path": "src/empty.ts", "lines": [{ "start": 1, "end": 4 }] }],
+      "pairs": []
+    },
+    {
+      "id": "incomplete-pair-evidence",
+      "changedFiles": [{ "path": "src/unknown.ts", "lines": [{ "start": 1, "end": 2 }] }],
+      "pairs": null,
+      "unavailable": "clone pair evidence was not supplied"
+    },
+    {
+      "id": "incomplete-change-evidence",
+      "changedFiles": null,
+      "pairs": [],
+      "unavailable": "changed-line evidence was not supplied"
+    }
+  ]
+}
