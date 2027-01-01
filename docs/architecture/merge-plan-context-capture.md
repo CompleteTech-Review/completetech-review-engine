@@ -1,0 +1,5 @@
+# Merge-group context capture
+
+`planMergeGroupReview` observes each supplied context digest once. It validates those captured values, validates the explicit base, head, change and dependency-scope inputs through `planIncrementalReview`, then uses the same digest observations to choose full review, scoped review or reuse. A context difference always requires full review after the incremental input has passed validation. Matching contexts preserve the scoped plan for changes intersecting an agent's paths, including both endpoints of a rename, and reuse when no dependency path changed.
+
+The trusted caller must authenticate and bind the merge-group and reviewed PR evidence, establish complete changes and dependency scopes, and independently compute both digests with the same canonical encoding over all review-affecting context. This planner does not authenticate evidence, establish digest provenance or completeness, execute work, or publish a check. Invalid or incomplete input is rejected, including invalid scopes when contexts differ. Dispatch and check reporting remain separate and unchanged.
