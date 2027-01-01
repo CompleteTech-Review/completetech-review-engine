@@ -22,14 +22,32 @@ export interface TestCoverageReport {
 interface TestFileReport {
   readonly testId: string;
   readonly reported: boolean;
+  readonly summary: {
+    coveredLines: number;
+    exclusiveLines: number;
+    sharedLines: number;
+    readonly uncoveredLines: number;
+    readonly notInstrumentedLines: number;
+  };
   readonly uncovered: readonly LineRange[];
   readonly notInstrumented: readonly LineRange[];
 }
 interface CoveredRange extends LineRange {
+  readonly testCount: number;
   readonly testIds: readonly string[];
+  /** The sole covering test, or null when coverage is shared. */
+  readonly exclusiveTestId: string | null;
 }
 interface MappedFile {
   readonly path: string;
+  readonly summary: {
+    readonly changedLines: number;
+    readonly coveredLines: number;
+    readonly exclusiveLines: number;
+    readonly sharedLines: number;
+    readonly uncoveredLines: number;
+    readonly notInstrumentedLines: number;
+  };
   readonly covered: readonly CoveredRange[];
   readonly reports: readonly TestFileReport[];
 }
@@ -39,6 +57,18 @@ const MAX_WORK = 1_000_000;
 const MAX_FILE_REPORTS = 100_000;
 const MAX_ASSOCIATIONS = 100_000;
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+function lineCount(ranges: readonly LineRange[]): number {
+  let total = 0;
+  for (const range of ranges) total += range.end - range.start + 1;
+  return total;
+}
+
+function withInternalFields<T extends object, F extends object>(value: T, fields: F): T & F {
+  for (const [key, field] of Object.entries(fields))
+    Object.defineProperty(value, key, { value: field, enumerable: false });
+  return value as T & F;
+}
 
 function validBinding(binding: LineMapBinding): boolean {
   return (
@@ -165,24 +195,56 @@ export function buildTestpilotLineMap(
           { at: range.end + 1, testId, add: false },
         );
       }
-      return {
-        testId,
-        reported: file.reported,
-        uncovered: file.reported ? file.uncovered : [],
-        notInstrumented: file.reported ? file.notInstrumented : [],
-      };
+      return withInternalFields(
+        {
+          testId,
+          reported: file.reported,
+          uncovered: file.reported ? file.uncovered : [],
+          notInstrumented: file.reported ? file.notInstrumented : [],
+        },
+        {
+          summary: {
+            coveredLines: 0,
+            exclusiveLines: 0,
+            sharedLines: 0,
+            uncoveredLines: file.reported ? lineCount(file.uncovered) : 0,
+            notInstrumentedLines: file.reported ? lineCount(file.notInstrumented) : 0,
+          },
+        },
+      );
     });
+    const reportById = new Map(fileReports.map((report) => [report.testId, report]));
     events.sort((a, b) => a.at - b.at || compare(a.testId, b.testId));
     const covered: CoveredRange[] = [];
     const active = new Set<string>();
+    let exclusiveLines = 0;
+    let sharedLines = 0;
     let previous = 0;
     let i = 0;
     while (i < events.length) {
       const at = events[i]!.at;
       if (active.size && at > previous) {
         countAssociations(active.size);
-        covered.push({ start: previous, end: at - 1, testIds: [...active].sort(compare) });
-        coveredLines += at - previous;
+        const testIds = [...active].sort(compare);
+        const spanLines = at - previous;
+        covered.push(
+          withInternalFields(
+            { start: previous, end: at - 1, testIds },
+            {
+              testCount: testIds.length,
+              exclusiveTestId: testIds.length === 1 ? testIds[0]! : null,
+            },
+          ),
+        );
+        coveredLines += spanLines;
+        if (testIds.length === 1) exclusiveLines += spanLines;
+        else sharedLines += spanLines;
+        for (const testId of testIds) {
+          const summary = reportById.get(testId)!.summary;
+          summary.coveredLines += spanLines;
+          if (testIds.length === 1) summary.exclusiveLines += spanLines;
+          else summary.sharedLines += spanLines;
+        }
       }
       while (i < events.length && events[i]!.at === at) {
         const event = events[i++]!;
@@ -191,7 +253,31 @@ export function buildTestpilotLineMap(
       }
       previous = at;
     }
-    return { path, covered, reports: fileReports };
+    const changedLineCount = (changes.get(path) ?? []).reduce(
+      (total, range) => total + range.end - range.start + 1,
+      0,
+    );
+    const uncoveredLines = fileReports.reduce(
+      (total, report) => total + report.summary.uncoveredLines,
+      0,
+    );
+    const notInstrumentedLines = fileReports.reduce(
+      (total, report) => total + report.summary.notInstrumentedLines,
+      0,
+    );
+    return withInternalFields(
+      { path, covered, reports: fileReports },
+      {
+        summary: {
+          changedLines: changedLineCount,
+          coveredLines: lineCount(covered),
+          exclusiveLines,
+          sharedLines,
+          uncoveredLines,
+          notInstrumentedLines,
+        },
+      },
+    );
   });
   return { binding: bindingSnapshot, summary: { changedLines, coveredLines }, files };
 }
