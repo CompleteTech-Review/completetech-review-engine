@@ -420,6 +420,90 @@ describe.skipIf(!enabled)('developer mock usage on the real worker', () => {
     expect(events.rows[0].count).toBe(0);
     expect((await cancelled.executor.execute(cancelled.prepared)).status).toBe('completed');
   }, 30000);
+  it('rejects present but ineligible reservations before execution and preserves neighboring reservations', async () => {
+    const rejectedCases = [
+      { name: 'wrong key', column: 'idempotency_key', value: 'developer-mock-review:wrong-run' },
+      { name: 'different units', column: 'requested_units', value: 2 },
+      { name: 'nonzero cost', column: 'requested_cost_micros', value: 1 },
+      { name: 'nonreserved status', column: 'status', value: 'released' },
+    ];
+    const store = openReviewExecutionStore(fixture.database);
+    const cases = [];
+    for (const rejected of rejectedCases) {
+      const run = await seed();
+      const neighbor = await seed();
+      const reservation = await fixture.postgres.admin.query(
+        `SELECT id FROM ${fixture.table('usage_reservations')} WHERE review_run_id=$1`,
+        [run.runId],
+      );
+      const reservationId = reservation.rows[0].id;
+      await fixture.postgres.admin.query(
+        `UPDATE ${fixture.table('usage_reservations')} SET ${rejected.column}=$1 WHERE id=$2`,
+        [rejected.value, reservationId],
+      );
+      cases.push({ rejected, run, neighbor, reservationId });
+    }
+
+    const neighborRows = await fixture.postgres.admin.query(
+      `SELECT id,review_run_id,idempotency_key,requested_units::text,requested_cost_micros::text,status
+       FROM ${fixture.table('usage_reservations')} WHERE review_run_id=ANY($1::uuid[]) ORDER BY review_run_id`,
+      [cases.map(({ neighbor }) => neighbor.runId)],
+    );
+    const savedNeighborRows = neighborRows.rows.map((row) => ({ ...row }));
+    const requestFor = (run) => ({
+      tenantId,
+      runId: run.runId,
+      expectedHeadSha: run.prepared.headSha,
+      expectedRepository: 'fixture/repo',
+      expectedPullRequestNumber: 1,
+      configuration: run.configuration.execution,
+    });
+    let callbacks = 0;
+    const outcome = {
+      status: 'failed',
+      decision: 'incomplete',
+      result: null,
+      publication: null,
+      reason: 'execution_failed',
+    };
+
+    for (const { rejected, run } of cases) {
+      await expect(
+        store.run(requestFor(run), async () => {
+          callbacks += 1;
+          return outcome;
+        }),
+      ).rejects.toMatchObject({ reason: 'conflict' });
+      const state = await fixture.postgres.admin.query(
+        `SELECT r.status,
+                (SELECT count(*)::int FROM ${fixture.table('review_execution_evidence')} e WHERE e.review_run_id=r.id) AS receipts,
+                (SELECT count(*)::int FROM ${fixture.table('usage_events')} u WHERE u.review_run_id=r.id) AS events
+         FROM ${fixture.table('review_runs')} r WHERE r.id=$1`,
+        [run.runId],
+      );
+      expect(state.rows[0], rejected.name).toEqual({ status: 'admitted', receipts: 0, events: 0 });
+    }
+    expect(callbacks).toBe(0);
+
+    const control = await seed();
+    const first = await store.run(requestFor(control), async () => {
+      callbacks += 1;
+      return outcome;
+    });
+    const replay = await store.run(requestFor(control), async () => {
+      callbacks += 1;
+      return outcome;
+    });
+    expect(first.replayed).toBe(false);
+    expect(replay).toMatchObject({ replayed: true, evidenceDigest: first.evidenceDigest });
+    expect(callbacks).toBe(1);
+    const unchangedNeighbors = await fixture.postgres.admin.query(
+      `SELECT id,review_run_id,idempotency_key,requested_units::text,requested_cost_micros::text,status
+       FROM ${fixture.table('usage_reservations')} WHERE review_run_id=ANY($1::uuid[]) ORDER BY review_run_id`,
+      [cases.map(({ neighbor }) => neighbor.runId)],
+    );
+    expect(unchangedNeighbors.rows).toEqual(savedNeighborRows);
+  }, 30000);
   it('retains timed out attempts and rolls back a failed posting', async () => {
     const timedOut = await seed(true, 1);
     const outcome = await timedOut.executor.execute(timedOut.prepared);
