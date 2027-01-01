@@ -22,6 +22,12 @@ const RESOURCE_ID = /^[A-Za-z0-9_.:@/-]{1,200}$/;
 const MAX_SCAN = 10_000;
 const MAX_OUTPUT = 1_000;
 type CapturedAuditRow = AuditExportEvent & { readonly timestamp: number };
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isNullableString = (value: unknown): value is string | null =>
+  value === null || typeof value === 'string';
+const isActorType = (value: unknown): value is TenantAuditRecord['actor']['type'] =>
+  value === 'user' || value === 'github_app' || value === 'system';
 const timestamp = (value: unknown): number => {
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value))
     return NaN;
@@ -102,23 +108,40 @@ export async function exportTenantAudit(
       const rows: CapturedAuditRow[] = [];
       for (let index = 0; index < pageLength; index++) {
         const event = pageEvents[index];
-        if (!event) throw new Error();
+        if (!isRecord(event)) throw new Error();
         const id = event.id;
         const rowTenantId = event.tenantId;
         const actorValue = event.actor;
+        if (!isRecord(actorValue)) throw new Error();
         const actorType = actorValue.type;
         const actorIdValue = actorValue.id;
         const actorLogin = actorValue.login;
         const actionValue = event.action;
         const scope = event.scope;
         const resourceValue = event.resource;
+        if (!isRecord(resourceValue)) throw new Error();
         const resourceType = resourceValue.type;
         const resourceId = resourceValue.id;
         const headSha = event.headSha;
         const requestId = event.requestId;
         const occurredAt = event.occurredAt;
         const at = timestamp(occurredAt);
-        if (rowTenantId !== tenantId || !Number.isFinite(at)) throw new Error();
+        if (
+          typeof id !== 'string' ||
+          rowTenantId !== tenantId ||
+          !isActorType(actorType) ||
+          typeof actorIdValue !== 'string' ||
+          !isNullableString(actorLogin) ||
+          typeof actionValue !== 'string' ||
+          typeof scope !== 'string' ||
+          !isNullableString(resourceType) ||
+          !isNullableString(resourceId) ||
+          !isNullableString(headSha) ||
+          !isNullableString(requestId) ||
+          typeof occurredAt !== 'string' ||
+          !Number.isFinite(at)
+        )
+          throw new Error();
         if (seenEventIds.has(id)) throw new Error();
         seenEventIds.add(id);
         rows.push({
