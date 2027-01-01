@@ -1,0 +1,423 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "exact-expiry-final-attempt",
+      "description": "Three sequential attempts whose mandatory waits and delays end exactly at retention.",
+      "policies": [
+        {
+          "queueId": "billing-exact-expiry",
+          "source": {
+            "repository": "scale-eval",
+            "revision": "pr-101",
+            "path": "infra/queues/billing.yaml",
+            "line": 14
+          },
+          "attemptSemantics": "total-attempts-including-initial",
+          "maxAttempts": 3,
+          "clockSemantics": "sequential",
+          "retentionMs": 1000,
+          "attemptWaits": [
+            { "processingWaitMs": 100, "visibilityWaitMs": 200 },
+            { "processingWaitMs": 150, "visibilityWaitMs": 100 },
+            { "processingWaitMs": 100, "visibilityWaitMs": 150 }
+          ],
+          "interveningDelaysMs": [100, 100]
+        }
+      ],
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceLevel": "model_inferred",
+        "checks": [
+          {
+            "queueId": "billing-exact-expiry",
+            "source": {
+              "repository": "scale-eval",
+              "revision": "pr-101",
+              "path": "infra/queues/billing.yaml",
+              "line": 14
+            },
+            "evidenceLevel": "model_inferred",
+            "validatorVersion": "1.0.0",
+            "status": "consumes-retention",
+            "totalAttempts": 3,
+            "earliestRedriveMs": 1000,
+            "retentionMs": 1000,
+            "headroomMs": 0,
+            "excessMs": 0,
+            "exactExpiry": true,
+            "firstUnreachableAttempt": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "later-variable-wait-unreachable",
+      "description": "Four overlapping attempts with variable waits where attempt 3 first reaches retention.",
+      "policies": [
+        {
+          "queueId": "orders-variable-wait",
+          "source": {
+            "repository": "scale-eval",
+            "revision": "pr-102",
+            "path": "infra/queues/orders.yaml",
+            "line": 28
+          },
+          "attemptSemantics": "total-attempts-including-initial",
+          "maxAttempts": 4,
+          "clockSemantics": "overlapping",
+          "retentionMs": 500,
+          "attemptWaits": [
+            { "processingWaitMs": 60, "visibilityWaitMs": 100 },
+            { "processingWaitMs": 200, "visibilityWaitMs": 120 },
+            { "processingWaitMs": 90, "visibilityWaitMs": 110 },
+            { "processingWaitMs": 180, "visibilityWaitMs": 150 }
+          ],
+          "interveningDelaysMs": [50, 70, 40]
+        }
+      ],
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceLevel": "model_inferred",
+        "checks": [
+          {
+            "queueId": "orders-variable-wait",
+            "source": {
+              "repository": "scale-eval",
+              "revision": "pr-102",
+              "path": "infra/queues/orders.yaml",
+              "line": 28
+            },
+            "evidenceLevel": "model_inferred",
+            "validatorVersion": "1.0.0",
+            "status": "consumes-retention",
+            "totalAttempts": 4,
+            "earliestRedriveMs": 750,
+            "retentionMs": 500,
+            "headroomMs": 0,
+            "excessMs": 250,
+            "exactExpiry": false,
+            "firstUnreachableAttempt": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "one-unit-spare-time",
+      "description": "Same sequential schedule as exact expiry but with one millisecond of spare retention.",
+      "policies": [
+        {
+          "queueId": "billing-one-ms-spare",
+          "source": {
+            "repository": "scale-eval",
+            "revision": "pr-103",
+            "path": "infra/queues/billing.yaml",
+            "line": 42
+          },
+          "attemptSemantics": "total-attempts-including-initial",
+          "maxAttempts": 3,
+          "clockSemantics": "sequential",
+          "retentionMs": 1001,
+          "attemptWaits": [
+            { "processingWaitMs": 100, "visibilityWaitMs": 200 },
+            { "processingWaitMs": 150, "visibilityWaitMs": 100 },
+            { "processingWaitMs": 100, "visibilityWaitMs": 150 }
+          ],
+          "interveningDelaysMs": [100, 100]
+        }
+      ],
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceLevel": "model_inferred",
+        "checks": [
+          {
+            "queueId": "billing-one-ms-spare",
+            "source": {
+              "repository": "scale-eval",
+              "revision": "pr-103",
+              "path": "infra/queues/billing.yaml",
+              "line": 42
+            },
+            "evidenceLevel": "model_inferred",
+            "validatorVersion": "1.0.0",
+            "status": "fits",
+            "totalAttempts": 3,
+            "earliestRedriveMs": 1000,
+            "retentionMs": 1001,
+            "headroomMs": 1,
+            "excessMs": 0,
+            "exactExpiry": false,
+            "firstUnreachableAttempt": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "single-attempt-total-fits",
+      "description": "Single attempt using total-attempts-including-initial that fits within retention.",
+      "policies": [
+        {
+          "queueId": "notify-single-total",
+          "source": {
+            "repository": "scale-eval",
+            "revision": "pr-104",
+            "path": "infra/queues/notify.yaml",
+            "line": 9
+          },
+          "attemptSemantics": "total-attempts-including-initial",
+          "maxAttempts": 1,
+          "clockSemantics": "overlapping",
+          "retentionMs": 200,
+          "attemptWaits": [{ "processingWaitMs": 120, "visibilityWaitMs": 80 }],
+          "interveningDelaysMs": []
+        }
+      ],
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceLevel": "model_inferred",
+        "checks": [
+          {
+            "queueId": "notify-single-total",
+            "source": {
+              "repository": "scale-eval",
+              "revision": "pr-104",
+              "path": "infra/queues/notify.yaml",
+              "line": 9
+            },
+            "evidenceLevel": "model_inferred",
+            "validatorVersion": "1.0.0",
+            "status": "fits",
+            "totalAttempts": 1,
+            "earliestRedriveMs": 120,
+            "retentionMs": 200,
+            "headroomMs": 80,
+            "excessMs": 0,
+            "exactExpiry": false,
+            "firstUnreachableAttempt": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "single-attempt-retries-consumes",
+      "description": "Single attempt using retries-after-initial with zero retries that expires exactly on attempt 1.",
+      "policies": [
+        {
+          "queueId": "notify-single-retries",
+          "source": {
+            "repository": "scale-eval",
+            "revision": "pr-105",
+            "path": "infra/queues/notify.yaml",
+            "line": 22
+          },
+          "attemptSemantics": "retries-after-initial",
+          "maxAttempts": 0,
+          "clockSemantics": "overlapping",
+          "retentionMs": 120,
+          "attemptWaits": [{ "processingWaitMs": 120, "visibilityWaitMs": 80 }],
+          "interveningDelaysMs": []
+        }
+      ],
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceLevel": "model_inferred",
+        "checks": [
+          {
+            "queueId": "notify-single-retries",
+            "source": {
+              "repository": "scale-eval",
+              "revision": "pr-105",
+              "path": "infra/queues/notify.yaml",
+              "line": 22
+            },
+            "evidenceLevel": "model_inferred",
+            "validatorVersion": "1.0.0",
+            "status": "consumes-retention",
+            "totalAttempts": 1,
+            "earliestRedriveMs": 120,
+            "retentionMs": 120,
+            "headroomMs": 0,
+            "excessMs": 0,
+            "exactExpiry": true,
+            "firstUnreachableAttempt": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "overlapping-delay-vs-sequential",
+      "description": "Identical waits, delays, and retention contrasting overlapping delay within visibility against sequential clocks.",
+      "policies": [
+        {
+          "queueId": "alpha-overlapping",
+          "source": {
+            "repository": "scale-eval",
+            "revision": "pr-106",
+            "path": "infra/queues/dispatch.yaml",
+            "line": 12
+          },
+          "attemptSemantics": "total-attempts-including-initial",
+          "maxAttempts": 2,
+          "clockSemantics": "overlapping",
+          "delayOverlapsVisibility": true,
+          "retentionMs": 400,
+          "attemptWaits": [
+            { "processingWaitMs": 100, "visibilityWaitMs": 200 },
+            { "processingWaitMs": 150, "visibilityWaitMs": 100 }
+          ],
+          "interveningDelaysMs": [120]
+        },
+        {
+          "queueId": "beta-sequential",
+          "source": {
+            "repository": "scale-eval",
+            "revision": "pr-106",
+            "path": "infra/queues/dispatch.yaml",
+            "line": 36
+          },
+          "attemptSemantics": "total-attempts-including-initial",
+          "maxAttempts": 2,
+          "clockSemantics": "sequential",
+          "retentionMs": 400,
+          "attemptWaits": [
+            { "processingWaitMs": 100, "visibilityWaitMs": 200 },
+            { "processingWaitMs": 150, "visibilityWaitMs": 100 }
+          ],
+          "interveningDelaysMs": [120]
+        }
+      ],
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceLevel": "model_inferred",
+        "checks": [
+          {
+            "queueId": "alpha-overlapping",
+            "source": {
+              "repository": "scale-eval",
+              "revision": "pr-106",
+              "path": "infra/queues/dispatch.yaml",
+              "line": 12
+            },
+            "evidenceLevel": "model_inferred",
+            "validatorVersion": "1.0.0",
+            "status": "fits",
+            "totalAttempts": 2,
+            "earliestRedriveMs": 350,
+            "retentionMs": 400,
+            "headroomMs": 50,
+            "excessMs": 0,
+            "exactExpiry": false,
+            "firstUnreachableAttempt": null
+          },
+          {
+            "queueId": "beta-sequential",
+            "source": {
+              "repository": "scale-eval",
+              "revision": "pr-106",
+              "path": "infra/queues/dispatch.yaml",
+              "line": 36
+            },
+            "evidenceLevel": "model_inferred",
+            "validatorVersion": "1.0.0",
+            "status": "consumes-retention",
+            "totalAttempts": 2,
+            "earliestRedriveMs": 670,
+            "retentionMs": 400,
+            "headroomMs": 0,
+            "excessMs": 270,
+            "exactExpiry": false,
+            "firstUnreachableAttempt": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "equivalent-retry-conventions",
+      "description": "Two queues representing three total attempts using retries-after-initial=2 and total-attempts-including-initial=3.",
+      "policies": [
+        {
+          "queueId": "conv-retries-after-initial",
+          "source": {
+            "repository": "scale-eval",
+            "revision": "pr-107",
+            "path": "infra/queues/conventions.yaml",
+            "line": 10
+          },
+          "attemptSemantics": "retries-after-initial",
+          "maxAttempts": 2,
+          "clockSemantics": "overlapping",
+          "retentionMs": 500,
+          "attemptWaits": [
+            { "processingWaitMs": 100, "visibilityWaitMs": 150 },
+            { "processingWaitMs": 100, "visibilityWaitMs": 150 },
+            { "processingWaitMs": 100, "visibilityWaitMs": 150 }
+          ],
+          "interveningDelaysMs": [50, 50]
+        },
+        {
+          "queueId": "conv-total-attempts",
+          "source": {
+            "repository": "scale-eval",
+            "revision": "pr-107",
+            "path": "infra/queues/conventions.yaml",
+            "line": 31
+          },
+          "attemptSemantics": "total-attempts-including-initial",
+          "maxAttempts": 3,
+          "clockSemantics": "overlapping",
+          "retentionMs": 500,
+          "attemptWaits": [
+            { "processingWaitMs": 100, "visibilityWaitMs": 150 },
+            { "processingWaitMs": 100, "visibilityWaitMs": 150 },
+            { "processingWaitMs": 100, "visibilityWaitMs": 150 }
+          ],
+          "interveningDelaysMs": [50, 50]
+        }
+      ],
+      "expected": {
+        "validatorVersion": "1.0.0",
+        "evidenceLevel": "model_inferred",
+        "checks": [
+          {
+            "queueId": "conv-retries-after-initial",
+            "source": {
+              "repository": "scale-eval",
+              "revision": "pr-107",
+              "path": "infra/queues/conventions.yaml",
+              "line": 10
+            },
+            "evidenceLevel": "model_inferred",
+            "validatorVersion": "1.0.0",
+            "status": "consumes-retention",
+            "totalAttempts": 3,
+            "earliestRedriveMs": 550,
+            "retentionMs": 500,
+            "headroomMs": 0,
+            "excessMs": 50,
+            "exactExpiry": false,
+            "firstUnreachableAttempt": 3
+          },
+          {
+            "queueId": "conv-total-attempts",
+            "source": {
+              "repository": "scale-eval",
+              "revision": "pr-107",
+              "path": "infra/queues/conventions.yaml",
+              "line": 31
+            },
+            "evidenceLevel": "model_inferred",
+            "validatorVersion": "1.0.0",
+            "status": "consumes-retention",
+            "totalAttempts": 3,
+            "earliestRedriveMs": 550,
+            "retentionMs": 500,
+            "headroomMs": 0,
+            "excessMs": 50,
+            "exactExpiry": false,
+            "firstUnreachableAttempt": 3
+          }
+        ]
+      }
+    }
+  ]
+}
