@@ -309,7 +309,15 @@ export function createOpenPrSweep(ports: OpenPrSweepPorts) {
     running = true;
     const result: SweepResult = { admitted: 0, reused: 0, failed: 0 };
     try {
-      const runPorts = captureRunPorts(ports);
+      let runPorts: RunPorts | null;
+      try {
+        runPorts = captureRunPorts(ports);
+      } catch {
+        // Port accessors are part of inventory selection. Treat a failed snapshot
+        // as one incomplete sweep before any reader or admission can run.
+        result.failed++;
+        return result;
+      }
       if (runPorts === null) {
         result.failed++;
         return result;
