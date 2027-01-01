@@ -22,8 +22,14 @@ Publication observations and run/model provenance are trusted caller supplied
 inputs. This helper checks completeness, uniqueness, shape and attribution, but
 does not authenticate publication history or fetch GitHub data. Callers must
 provide trustworthy observations and identities. Input sizes are bounded and
-the product of finding and signal counts with the number of boundaries is
-limited to keep repeated cohort scoring bounded.
+the existing product limit on finding and signal counts with the number of
+boundaries remains in force. Validation and publication index construction each
+scan their full input once. At a boundary, the helper scans findings to select
+the cohort, gathers signals through a finding index, and looks up metadata only
+for runs represented in that cohort. It does not scan all run publications or
+all run metadata at each boundary. Boundary work scales with findings plus
+signals belonging to eligible findings and metadata for eligible runs, after
+linear one-time inventory processing.
 
 This is an offline calculation. It does not collect production data, redesign a
 dashboard or set alert thresholds. The existing fixed-cohort
