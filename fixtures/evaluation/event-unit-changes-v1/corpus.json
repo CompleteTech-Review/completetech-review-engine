@@ -1,0 +1,335 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "ms-to-s-unit-drift",
+      "kind": "defect",
+      "input": {
+        "before": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_completed",
+              "properties": [
+                {
+                  "name": "duration",
+                  "type": "number",
+                  "unit": "ms",
+                  "source": { "path": "schemas/checkout/completed.json", "line": 12 }
+                }
+              ]
+            },
+            {
+              "name": "upload_completed",
+              "properties": [
+                {
+                  "name": "duration",
+                  "type": "number",
+                  "unit": "ms",
+                  "source": { "path": "schemas/upload/completed.json", "line": 8 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_completed",
+              "properties": [
+                {
+                  "name": "duration",
+                  "type": "number",
+                  "unit": "s",
+                  "source": { "path": "schemas/checkout/timing.json", "line": 27 }
+                }
+              ]
+            },
+            {
+              "name": "upload_completed",
+              "properties": [
+                {
+                  "name": "duration",
+                  "type": "number",
+                  "unit": "ms",
+                  "source": { "path": "schemas/upload/completed.json", "line": 8 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "changed-property-unit",
+          "event": "checkout_completed",
+          "property": "duration",
+          "type": "number",
+          "beforeUnit": "ms",
+          "afterUnit": "s",
+          "beforeSource": { "path": "schemas/checkout/completed.json", "line": 12 },
+          "afterSource": { "path": "schemas/checkout/timing.json", "line": 27 },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "percent-to-ratio-unit-drift",
+      "kind": "defect",
+      "input": {
+        "before": {
+          "complete": true,
+          "events": [
+            {
+              "name": "discount_applied",
+              "properties": [
+                {
+                  "name": "rate",
+                  "type": "float64",
+                  "unit": "percent",
+                  "source": { "path": "schemas/pricing/discount.json", "line": 18 }
+                }
+              ]
+            },
+            {
+              "name": "search_filtered",
+              "properties": [
+                {
+                  "name": "rate",
+                  "type": "float64",
+                  "unit": "percent",
+                  "source": { "path": "schemas/search/filter.json", "line": 14 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "events": [
+            {
+              "name": "discount_applied",
+              "properties": [
+                {
+                  "name": "rate",
+                  "type": "float64",
+                  "unit": "ratio",
+                  "source": { "path": "schemas/billing/promotions.json", "line": 41 }
+                }
+              ]
+            },
+            {
+              "name": "search_filtered",
+              "properties": [
+                {
+                  "name": "rate",
+                  "type": "float64",
+                  "unit": "percent",
+                  "source": { "path": "schemas/search/filter.json", "line": 14 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "changed-property-unit",
+          "event": "discount_applied",
+          "property": "rate",
+          "type": "float64",
+          "beforeUnit": "percent",
+          "afterUnit": "ratio",
+          "beforeSource": { "path": "schemas/pricing/discount.json", "line": 18 },
+          "afterSource": { "path": "schemas/billing/promotions.json", "line": 41 },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "moved-source-unchanged-unit",
+      "kind": "clean",
+      "input": {
+        "before": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_completed",
+              "properties": [
+                {
+                  "name": "duration",
+                  "type": "number",
+                  "unit": "ms",
+                  "source": { "path": "schemas/checkout/completed.json", "line": 12 }
+                }
+              ]
+            },
+            {
+              "name": "discount_applied",
+              "properties": [
+                {
+                  "name": "rate",
+                  "type": "float64",
+                  "unit": "percent",
+                  "source": { "path": "schemas/pricing/discount.json", "line": 18 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_completed",
+              "properties": [
+                {
+                  "name": "duration",
+                  "type": "number",
+                  "unit": "ms",
+                  "source": { "path": "schemas/checkout/timing.json", "line": 33 }
+                }
+              ]
+            },
+            {
+              "name": "discount_applied",
+              "properties": [
+                {
+                  "name": "rate",
+                  "type": "float64",
+                  "unit": "percent",
+                  "source": { "path": "schemas/billing/promotions.json", "line": 45 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "newly-introduced-field",
+      "kind": "clean",
+      "input": {
+        "before": {
+          "complete": true,
+          "events": [
+            {
+              "name": "onboarding_completed",
+              "properties": [
+                {
+                  "name": "step_count",
+                  "type": "int32",
+                  "unit": "count",
+                  "source": { "path": "schemas/onboarding/done.json", "line": 9 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "events": [
+            {
+              "name": "onboarding_completed",
+              "properties": [
+                {
+                  "name": "step_count",
+                  "type": "int32",
+                  "unit": "count",
+                  "source": { "path": "schemas/onboarding/done.json", "line": 9 }
+                },
+                {
+                  "name": "duration",
+                  "type": "number",
+                  "unit": "ms",
+                  "source": { "path": "schemas/onboarding/done.json", "line": 14 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": []
+    },
+    {
+      "id": "sibling-event-only-change",
+      "kind": "defect",
+      "input": {
+        "before": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_completed",
+              "properties": [
+                {
+                  "name": "duration",
+                  "type": "number",
+                  "unit": "ms",
+                  "source": { "path": "schemas/checkout/completed.json", "line": 12 }
+                }
+              ]
+            },
+            {
+              "name": "upload_completed",
+              "properties": [
+                {
+                  "name": "duration",
+                  "type": "number",
+                  "unit": "ms",
+                  "source": { "path": "schemas/upload/completed.json", "line": 8 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_completed",
+              "properties": [
+                {
+                  "name": "duration",
+                  "type": "number",
+                  "unit": "ms",
+                  "source": { "path": "schemas/checkout/completed.json", "line": 12 }
+                }
+              ]
+            },
+            {
+              "name": "upload_completed",
+              "properties": [
+                {
+                  "name": "duration",
+                  "type": "number",
+                  "unit": "s",
+                  "source": { "path": "schemas/upload/transfer.json", "line": 19 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedStatus": "complete",
+      "expected": [
+        {
+          "code": "changed-property-unit",
+          "event": "upload_completed",
+          "property": "duration",
+          "type": "number",
+          "beforeUnit": "ms",
+          "afterUnit": "s",
+          "beforeSource": { "path": "schemas/upload/completed.json", "line": 8 },
+          "afterSource": { "path": "schemas/upload/transfer.json", "line": 19 },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    }
+  ]
+}
