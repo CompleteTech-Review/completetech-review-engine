@@ -1,0 +1,516 @@
+{
+  "version": 1,
+  "typeCompatibilityGroups": {
+    "uuid": "uuid",
+    "int4": "integer-32",
+    "integer": "integer-32",
+    "text": "text",
+    "varchar": "text"
+  },
+  "child": { "schema": "sales", "table": "orders" },
+  "foreignKeys": [
+    {
+      "constraint": "orders_depot_fk",
+      "match": "FULL",
+      "columns": ["depot_id", "tenant_id"],
+      "referencedSchema": "inventory",
+      "referencedTable": "depots",
+      "referencedColumns": ["id", "tenant"]
+    },
+    {
+      "constraint": "orders_customer_fk",
+      "match": "FULL",
+      "columns": ["tenant_id", "customer_id", "region_code"],
+      "referencedSchema": "crm",
+      "referencedTable": "customers",
+      "referencedColumns": ["tenant", "id", "region"]
+    }
+  ],
+  "before": {
+    "complete": true,
+    "child": {
+      "tenant_id": { "type": "uuid", "nullability": "nullable" },
+      "customer_id": { "type": "int4", "nullability": "nullable" },
+      "region_code": { "type": "text", "nullability": "nullable" },
+      "depot_id": { "type": "int4", "nullability": "nullable" }
+    },
+    "parents": {
+      "crm": { "customers": { "tenant": "uuid", "id": "integer", "region": "text" } },
+      "inventory": { "depots": { "id": "integer", "tenant": "uuid" } }
+    }
+  },
+  "cases": [
+    {
+      "id": "parent-type-only",
+      "sources": [{ "path": "migrations/021_customer.sql", "line": 8 }],
+      "after": {
+        "complete": true,
+        "child": {
+          "tenant_id": { "type": "uuid", "nullability": "nullable" },
+          "customer_id": { "type": "int4", "nullability": "nullable" },
+          "region_code": { "type": "text", "nullability": "nullable" },
+          "depot_id": { "type": "int4", "nullability": "nullable" }
+        },
+        "parents": {
+          "crm": { "customers": { "tenant": "uuid", "id": "uuid", "region": "text" } },
+          "inventory": { "depots": { "id": "integer", "tenant": "uuid" } }
+        }
+      },
+      "labels": {
+        "typeFit": {
+          "conclusive": true,
+          "diagnostics": [
+            {
+              "code": "foreign-key-type-incompatible",
+              "foreignKey": {
+                "schema": "sales",
+                "table": "orders",
+                "constraint": "orders_customer_fk",
+                "columns": ["tenant_id", "customer_id", "region_code"],
+                "referencedSchema": "crm",
+                "referencedTable": "customers",
+                "referencedColumns": ["tenant", "id", "region"]
+              },
+              "position": 1,
+              "referencingColumn": "customer_id",
+              "referencedColumn": "id",
+              "before": {
+                "referencingType": "int4",
+                "referencedType": "integer",
+                "referencingGroup": "integer-32",
+                "referencedGroup": "integer-32"
+              },
+              "after": {
+                "referencingType": "int4",
+                "referencedType": "uuid",
+                "referencingGroup": "integer-32",
+                "referencedGroup": "uuid"
+              },
+              "sources": [{ "path": "migrations/021_customer.sql", "line": 8 }]
+            }
+          ],
+          "inconclusive": []
+        },
+        "nullability": { "conclusive": true, "diagnostics": [] }
+      }
+    },
+    {
+      "id": "partial-match-full-only",
+      "sources": [{ "path": "migrations/022_required_customer.sql", "line": 12 }],
+      "after": {
+        "complete": true,
+        "child": {
+          "tenant_id": { "type": "uuid", "nullability": "nullable" },
+          "customer_id": { "type": "int4", "nullability": "nonnullable" },
+          "region_code": { "type": "text", "nullability": "nullable" },
+          "depot_id": { "type": "int4", "nullability": "nullable" }
+        },
+        "parents": {
+          "crm": { "customers": { "tenant": "uuid", "id": "integer", "region": "text" } },
+          "inventory": { "depots": { "id": "integer", "tenant": "uuid" } }
+        }
+      },
+      "labels": {
+        "typeFit": { "conclusive": true, "diagnostics": [], "inconclusive": [] },
+        "nullability": {
+          "conclusive": true,
+          "diagnostics": [
+            {
+              "code": "composite-match-full-nullability-tightened",
+              "table": { "schema": "sales", "table": "orders" },
+              "constraint": "orders_customer_fk",
+              "match": "FULL",
+              "columns": ["tenant_id", "customer_id", "region_code"],
+              "tightenedColumns": ["customer_id"],
+              "affectedNullableColumns": ["tenant_id", "region_code"],
+              "sources": [{ "path": "migrations/022_required_customer.sql", "line": 12 }]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "different-components",
+      "sources": [
+        { "path": "migrations/023_orders.sql", "line": 14 },
+        { "path": "migrations/023_orders.sql", "line": 3 }
+      ],
+      "after": {
+        "complete": true,
+        "child": {
+          "tenant_id": { "type": "uuid", "nullability": "nullable" },
+          "customer_id": { "type": "int4", "nullability": "nonnullable" },
+          "region_code": { "type": "uuid", "nullability": "nullable" },
+          "depot_id": { "type": "int4", "nullability": "nullable" }
+        },
+        "parents": {
+          "crm": { "customers": { "tenant": "uuid", "id": "integer", "region": "text" } },
+          "inventory": { "depots": { "id": "integer", "tenant": "uuid" } }
+        }
+      },
+      "labels": {
+        "typeFit": {
+          "conclusive": true,
+          "diagnostics": [
+            {
+              "code": "foreign-key-type-incompatible",
+              "foreignKey": {
+                "schema": "sales",
+                "table": "orders",
+                "constraint": "orders_customer_fk",
+                "columns": ["tenant_id", "customer_id", "region_code"],
+                "referencedSchema": "crm",
+                "referencedTable": "customers",
+                "referencedColumns": ["tenant", "id", "region"]
+              },
+              "position": 2,
+              "referencingColumn": "region_code",
+              "referencedColumn": "region",
+              "before": {
+                "referencingType": "text",
+                "referencedType": "text",
+                "referencingGroup": "text",
+                "referencedGroup": "text"
+              },
+              "after": {
+                "referencingType": "uuid",
+                "referencedType": "text",
+                "referencingGroup": "uuid",
+                "referencedGroup": "text"
+              },
+              "sources": [
+                { "path": "migrations/023_orders.sql", "line": 3 },
+                { "path": "migrations/023_orders.sql", "line": 14 }
+              ]
+            }
+          ],
+          "inconclusive": []
+        },
+        "nullability": {
+          "conclusive": true,
+          "diagnostics": [
+            {
+              "code": "composite-match-full-nullability-tightened",
+              "table": { "schema": "sales", "table": "orders" },
+              "constraint": "orders_customer_fk",
+              "match": "FULL",
+              "columns": ["tenant_id", "customer_id", "region_code"],
+              "tightenedColumns": ["customer_id"],
+              "affectedNullableColumns": ["tenant_id", "region_code"],
+              "sources": [
+                { "path": "migrations/023_orders.sql", "line": 3 },
+                { "path": "migrations/023_orders.sql", "line": 14 }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "all-components-tightened",
+      "sources": [{ "path": "migrations/024_required_keys.sql", "line": 4 }],
+      "after": {
+        "complete": true,
+        "child": {
+          "tenant_id": { "type": "uuid", "nullability": "nonnullable" },
+          "customer_id": { "type": "int4", "nullability": "nonnullable" },
+          "region_code": { "type": "text", "nullability": "nonnullable" },
+          "depot_id": { "type": "int4", "nullability": "nonnullable" }
+        },
+        "parents": {
+          "crm": { "customers": { "tenant": "uuid", "id": "integer", "region": "text" } },
+          "inventory": { "depots": { "id": "integer", "tenant": "uuid" } }
+        }
+      },
+      "labels": {
+        "typeFit": { "conclusive": true, "diagnostics": [], "inconclusive": [] },
+        "nullability": { "conclusive": true, "diagnostics": [] }
+      }
+    },
+    {
+      "id": "compatible-aligned-pairs",
+      "sources": [{ "path": "migrations/025_aligned.sql", "line": 11 }],
+      "after": {
+        "complete": true,
+        "child": {
+          "tenant_id": { "type": "uuid", "nullability": "nullable" },
+          "customer_id": { "type": "uuid", "nullability": "nullable" },
+          "region_code": { "type": "varchar", "nullability": "nullable" },
+          "depot_id": { "type": "integer", "nullability": "nullable" }
+        },
+        "parents": {
+          "crm": { "customers": { "tenant": "uuid", "id": "uuid", "region": "text" } },
+          "inventory": { "depots": { "id": "int4", "tenant": "uuid" } }
+        }
+      },
+      "labels": {
+        "typeFit": { "conclusive": true, "diagnostics": [], "inconclusive": [] },
+        "nullability": { "conclusive": true, "diagnostics": [] }
+      }
+    },
+    {
+      "id": "shared-child-column",
+      "sources": [{ "path": "migrations/026_tenant.sql", "line": 17 }],
+      "after": {
+        "complete": true,
+        "child": {
+          "tenant_id": { "type": "text", "nullability": "nonnullable" },
+          "customer_id": { "type": "int4", "nullability": "nullable" },
+          "region_code": { "type": "text", "nullability": "nullable" },
+          "depot_id": { "type": "int4", "nullability": "nullable" }
+        },
+        "parents": {
+          "crm": { "customers": { "tenant": "uuid", "id": "integer", "region": "text" } },
+          "inventory": { "depots": { "id": "integer", "tenant": "uuid" } }
+        }
+      },
+      "labels": {
+        "typeFit": {
+          "conclusive": true,
+          "diagnostics": [
+            {
+              "code": "foreign-key-type-incompatible",
+              "foreignKey": {
+                "schema": "sales",
+                "table": "orders",
+                "constraint": "orders_customer_fk",
+                "columns": ["tenant_id", "customer_id", "region_code"],
+                "referencedSchema": "crm",
+                "referencedTable": "customers",
+                "referencedColumns": ["tenant", "id", "region"]
+              },
+              "position": 0,
+              "referencingColumn": "tenant_id",
+              "referencedColumn": "tenant",
+              "before": {
+                "referencingType": "uuid",
+                "referencedType": "uuid",
+                "referencingGroup": "uuid",
+                "referencedGroup": "uuid"
+              },
+              "after": {
+                "referencingType": "text",
+                "referencedType": "uuid",
+                "referencingGroup": "text",
+                "referencedGroup": "uuid"
+              },
+              "sources": [{ "path": "migrations/026_tenant.sql", "line": 17 }]
+            },
+            {
+              "code": "foreign-key-type-incompatible",
+              "foreignKey": {
+                "schema": "sales",
+                "table": "orders",
+                "constraint": "orders_depot_fk",
+                "columns": ["depot_id", "tenant_id"],
+                "referencedSchema": "inventory",
+                "referencedTable": "depots",
+                "referencedColumns": ["id", "tenant"]
+              },
+              "position": 1,
+              "referencingColumn": "tenant_id",
+              "referencedColumn": "tenant",
+              "before": {
+                "referencingType": "uuid",
+                "referencedType": "uuid",
+                "referencingGroup": "uuid",
+                "referencedGroup": "uuid"
+              },
+              "after": {
+                "referencingType": "text",
+                "referencedType": "uuid",
+                "referencingGroup": "text",
+                "referencedGroup": "uuid"
+              },
+              "sources": [{ "path": "migrations/026_tenant.sql", "line": 17 }]
+            }
+          ],
+          "inconclusive": []
+        },
+        "nullability": {
+          "conclusive": true,
+          "diagnostics": [
+            {
+              "code": "composite-match-full-nullability-tightened",
+              "table": { "schema": "sales", "table": "orders" },
+              "constraint": "orders_customer_fk",
+              "match": "FULL",
+              "columns": ["tenant_id", "customer_id", "region_code"],
+              "tightenedColumns": ["tenant_id"],
+              "affectedNullableColumns": ["customer_id", "region_code"],
+              "sources": [{ "path": "migrations/026_tenant.sql", "line": 17 }]
+            },
+            {
+              "code": "composite-match-full-nullability-tightened",
+              "table": { "schema": "sales", "table": "orders" },
+              "constraint": "orders_depot_fk",
+              "match": "FULL",
+              "columns": ["depot_id", "tenant_id"],
+              "tightenedColumns": ["tenant_id"],
+              "affectedNullableColumns": ["depot_id"],
+              "sources": [{ "path": "migrations/026_tenant.sql", "line": 17 }]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "missing-type-group",
+      "sources": [{ "path": "migrations/027_depot.sql", "line": 6 }],
+      "after": {
+        "complete": true,
+        "child": {
+          "tenant_id": { "type": "uuid", "nullability": "nullable" },
+          "customer_id": { "type": "int4", "nullability": "nullable" },
+          "region_code": { "type": "text", "nullability": "nullable" },
+          "depot_id": { "type": "int4", "nullability": "nonnullable" }
+        },
+        "parents": {
+          "crm": { "customers": { "tenant": "uuid", "id": "integer", "region": "text" } },
+          "inventory": { "depots": { "id": "depot_code", "tenant": "uuid" } }
+        }
+      },
+      "labels": {
+        "typeFit": {
+          "conclusive": false,
+          "diagnostics": [],
+          "inconclusive": [
+            {
+              "code": "missing-type-group",
+              "detail": "missing type compatibility group for column pair",
+              "foreignKey": {
+                "schema": "sales",
+                "table": "orders",
+                "constraint": "orders_depot_fk",
+                "columns": ["depot_id", "tenant_id"],
+                "referencedSchema": "inventory",
+                "referencedTable": "depots",
+                "referencedColumns": ["id", "tenant"]
+              },
+              "position": 0,
+              "missingTypes": ["depot_code"],
+              "sources": [{ "path": "migrations/027_depot.sql", "line": 6 }]
+            }
+          ]
+        },
+        "nullability": {
+          "conclusive": true,
+          "diagnostics": [
+            {
+              "code": "composite-match-full-nullability-tightened",
+              "table": { "schema": "sales", "table": "orders" },
+              "constraint": "orders_depot_fk",
+              "match": "FULL",
+              "columns": ["depot_id", "tenant_id"],
+              "tightenedColumns": ["depot_id"],
+              "affectedNullableColumns": ["tenant_id"],
+              "sources": [{ "path": "migrations/027_depot.sql", "line": 6 }]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "mixed-type-coverage",
+      "sources": [{ "path": "migrations/028_customer_region.sql", "line": 9 }],
+      "after": {
+        "complete": true,
+        "child": {
+          "tenant_id": { "type": "uuid", "nullability": "nullable" },
+          "customer_id": { "type": "int4", "nullability": "nullable" },
+          "region_code": { "type": "region_domain", "nullability": "nullable" },
+          "depot_id": { "type": "int4", "nullability": "nullable" }
+        },
+        "parents": {
+          "crm": { "customers": { "tenant": "uuid", "id": "uuid", "region": "region_domain" } },
+          "inventory": { "depots": { "id": "integer", "tenant": "uuid" } }
+        }
+      },
+      "labels": {
+        "typeFit": {
+          "conclusive": false,
+          "diagnostics": [
+            {
+              "code": "foreign-key-type-incompatible",
+              "foreignKey": {
+                "schema": "sales",
+                "table": "orders",
+                "constraint": "orders_customer_fk",
+                "columns": ["tenant_id", "customer_id", "region_code"],
+                "referencedSchema": "crm",
+                "referencedTable": "customers",
+                "referencedColumns": ["tenant", "id", "region"]
+              },
+              "position": 1,
+              "referencingColumn": "customer_id",
+              "referencedColumn": "id",
+              "before": {
+                "referencingType": "int4",
+                "referencedType": "integer",
+                "referencingGroup": "integer-32",
+                "referencedGroup": "integer-32"
+              },
+              "after": {
+                "referencingType": "int4",
+                "referencedType": "uuid",
+                "referencingGroup": "integer-32",
+                "referencedGroup": "uuid"
+              },
+              "sources": [{ "path": "migrations/028_customer_region.sql", "line": 9 }]
+            }
+          ],
+          "inconclusive": [
+            {
+              "code": "missing-type-group",
+              "detail": "missing type compatibility group for column pair",
+              "foreignKey": {
+                "schema": "sales",
+                "table": "orders",
+                "constraint": "orders_customer_fk",
+                "columns": ["tenant_id", "customer_id", "region_code"],
+                "referencedSchema": "crm",
+                "referencedTable": "customers",
+                "referencedColumns": ["tenant", "id", "region"]
+              },
+              "position": 2,
+              "missingTypes": ["region_domain"],
+              "sources": [{ "path": "migrations/028_customer_region.sql", "line": 9 }]
+            }
+          ]
+        },
+        "nullability": { "conclusive": true, "diagnostics": [] }
+      }
+    },
+    {
+      "id": "incomplete-inventory",
+      "sources": [{ "path": "migrations/029_partial.sql", "line": 11 }],
+      "after": {
+        "complete": false,
+        "child": {
+          "tenant_id": { "type": "text", "nullability": "nonnullable" },
+          "customer_id": { "type": "int4", "nullability": "nullable" },
+          "region_code": { "type": "text", "nullability": "nullable" },
+          "depot_id": { "type": "int4", "nullability": "nullable" }
+        },
+        "parents": {
+          "crm": { "customers": { "tenant": "uuid", "id": "integer", "region": "text" } },
+          "inventory": { "depots": { "id": "integer", "tenant": "uuid" } }
+        }
+      },
+      "labels": {
+        "typeFit": {
+          "conclusive": false,
+          "diagnostics": [],
+          "inconclusive": [
+            {
+              "code": "incomplete-inventory",
+              "detail": "after inventory is incomplete",
+              "sources": [{ "path": "migrations/029_partial.sql", "line": 11 }]
+            }
+          ]
+        },
+        "nullability": { "conclusive": false, "diagnostics": [] }
+      }
+    }
+  ]
+}
