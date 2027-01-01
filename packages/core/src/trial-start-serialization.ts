@@ -61,6 +61,8 @@ export interface TrialStartResult {
   readonly endsAt: number;
 }
 
+const TRIAL_DURATION = 14 * 24 * 60 * 60 * 1000;
+
 /** Atomically checks verified history and records one customer/product trial start. */
 export async function startTrialOnce(
   port: TrialStartTransactionalPort,
@@ -70,18 +72,44 @@ export async function startTrialOnce(
   return port.transaction(
     { customerId: input.customerId, productId: input.productId, requestId: input.requestId },
     async (transaction) => {
-      const history = await transaction.readHistory();
-      if (!history.complete || !history.verified) {
+      const rawHistory = await transaction.readHistory();
+      const complete = rawHistory.complete;
+      const verified = rawHistory.verified;
+      if (!complete || !verified) {
         throw new Error('Verified complete trial history is required');
       }
-      const existing = await transaction.findRequest(input.requestId);
-      if (existing) {
+      const history: TrialStartHistory = {
+        complete,
+        verified,
+        trials: rawHistory.trials.map((trial) => ({
+          customerId: trial.customerId,
+          productId: trial.productId,
+          installationId: trial.installationId,
+          startedAt: trial.startedAt,
+          cancelledAt: trial.cancelledAt,
+          convertedAt: trial.convertedAt,
+        })),
+      };
+      const rawExisting = await transaction.findRequest(input.requestId);
+      if (rawExisting) {
+        const existing: TrialStartRecord = {
+          customerId: rawExisting.customerId,
+          productId: rawExisting.productId,
+          installationId: rawExisting.installationId,
+          requestId: rawExisting.requestId,
+          startedAt: rawExisting.startedAt,
+          endsAt: rawExisting.endsAt,
+        };
         if (
+          existing.requestId !== input.requestId ||
           existing.customerId !== input.customerId ||
           existing.productId !== input.productId ||
           existing.installationId !== input.installationId
         ) {
           throw new Error('Trial start request identity conflicts with its original scope');
+        }
+        if (!Number.isSafeInteger(existing.startedAt) || !Number.isSafeInteger(existing.endsAt)) {
+          throw new Error('Trial start request identity conflicts with trial history');
         }
         // Apply history validation at the accepted instant when the retry clock is behind.
         calculateTrialCapacityWindow({
@@ -100,7 +128,7 @@ export async function startTrialOnce(
             trial.installationId === existing.installationId &&
             trial.startedAt === existing.startedAt,
         );
-        if (!corresponding || existing.endsAt !== existing.startedAt + 14 * 24 * 60 * 60 * 1000) {
+        if (!corresponding || existing.endsAt !== existing.startedAt + TRIAL_DURATION) {
           throw new Error('Trial start request identity conflicts with trial history');
         }
         return {
@@ -124,7 +152,7 @@ export async function startTrialOnce(
       }
 
       if (!capacity.eligible) throw new Error(`Trial cannot start: ${capacity.status}`);
-      const endsAt = input.now + 14 * 24 * 60 * 60 * 1000;
+      const endsAt = input.now + TRIAL_DURATION;
       if (!Number.isSafeInteger(endsAt)) throw new Error('Trial end time is outside safe range');
       const record: TrialStartRecord = {
         customerId: input.customerId,
