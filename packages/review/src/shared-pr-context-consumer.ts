@@ -1,4 +1,8 @@
 import {
+  loadContextEvidenceSection,
+  type TrustedContextEvidenceSource,
+} from './context-evidence-source.js';
+import {
   resolveSharedPrContextArtifact,
   type SharedPrContextArtifactRepository,
   type SharedPrContextRunBinding,
@@ -143,6 +147,7 @@ export async function consumeSharedPrContext(
   request: { tenantId: string; runId: string; expectedHeadSha: string; budgetBytes: number },
   signal?: AbortSignal,
   requirementsLoader?: TrustedSharedContextRequirementsLoader,
+  evidenceSource?: TrustedContextEvidenceSource,
 ) {
   signal?.throwIfAborted();
   const admitted = await reader.read(
@@ -190,6 +195,17 @@ export async function consumeSharedPrContext(
             sectionBinding,
           )
         : { ...sectionBinding, status: 'unknown' as const };
+      signal?.throwIfAborted();
+      const evidence = await loadContextEvidenceSection(
+        Object.freeze({
+          tenantId: binding.tenantId,
+          runId: binding.runId,
+          snapshotId: binding.snapshotId,
+          headSha: binding.headSha,
+        }),
+        evidenceSource,
+        signal,
+      );
       signal?.throwIfAborted();
       const items: Array<{
         id: string;
@@ -251,7 +267,7 @@ export async function consumeSharedPrContext(
             items,
           },
           requirements,
-          evidence: { ...sectionBinding, status: 'unknown' },
+          evidence,
         },
       };
     },
