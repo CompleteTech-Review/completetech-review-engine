@@ -1,0 +1,597 @@
+{
+  "version": 1,
+  "description": "Synthetic offline revision pairs for evaluating PerfLens loop argument dependencies with compareLoopQueryParameterReuse.",
+  "cases": [
+    {
+      "id": "inner-dependency-lost",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": ["outer/warehouses"] },
+                { "argumentIdentity": "product-id", "loopDependencies": ["inner/products"] }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": ["outer/warehouses"] },
+                { "argumentIdentity": "product-id", "loopDependencies": [] }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "loop-stopped-contributing",
+          "functionIdentity": "fn/stock",
+          "siteIdentity": "lookup",
+          "queryIdentity": "stock-by-warehouse-and-product",
+          "loopIdentity": "inner/products",
+          "functionName": "loadStock",
+          "before": { "file": "src/stock.ts", "line": 24, "upperBound": 60 },
+          "after": { "file": "src/stock.ts", "line": 24, "upperBound": 60 },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "outer-dependency-lost",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": ["outer/warehouses"] },
+                { "argumentIdentity": "product-id", "loopDependencies": ["inner/products"] }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": [] },
+                { "argumentIdentity": "product-id", "loopDependencies": ["inner/products"] }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "loop-stopped-contributing",
+          "functionIdentity": "fn/stock",
+          "siteIdentity": "lookup",
+          "queryIdentity": "stock-by-warehouse-and-product",
+          "loopIdentity": "outer/warehouses",
+          "functionName": "loadStock",
+          "before": { "file": "src/stock.ts", "line": 24, "upperBound": 4 },
+          "after": { "file": "src/stock.ts", "line": 24, "upperBound": 4 },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "both-dependencies-lost",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": ["outer/warehouses"] },
+                { "argumentIdentity": "product-id", "loopDependencies": ["inner/products"] }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": [] },
+                { "argumentIdentity": "product-id", "loopDependencies": [] }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "loop-stopped-contributing",
+          "functionIdentity": "fn/stock",
+          "siteIdentity": "lookup",
+          "queryIdentity": "stock-by-warehouse-and-product",
+          "loopIdentity": "outer/warehouses",
+          "functionName": "loadStock",
+          "before": { "file": "src/stock.ts", "line": 24, "upperBound": 4 },
+          "after": { "file": "src/stock.ts", "line": 24, "upperBound": 4 },
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "loop-stopped-contributing",
+          "functionIdentity": "fn/stock",
+          "siteIdentity": "lookup",
+          "queryIdentity": "stock-by-warehouse-and-product",
+          "loopIdentity": "inner/products",
+          "functionName": "loadStock",
+          "before": { "file": "src/stock.ts", "line": 24, "upperBound": 60 },
+          "after": { "file": "src/stock.ts", "line": 24, "upperBound": 60 },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "another-argument-still-varies",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": [
+                {
+                  "argumentIdentity": "warehouse-id",
+                  "loopDependencies": ["outer/warehouses", "inner/products"]
+                },
+                { "argumentIdentity": "product-id", "loopDependencies": ["inner/products"] }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": [
+                {
+                  "argumentIdentity": "warehouse-id",
+                  "loopDependencies": ["outer/warehouses", "inner/products"]
+                },
+                { "argumentIdentity": "product-id", "loopDependencies": [] }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "single-iteration-inner-loop",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": ["outer/warehouses"] },
+                { "argumentIdentity": "product-id", "loopDependencies": ["inner/products"] }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 1 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": ["outer/warehouses"] },
+                { "argumentIdentity": "product-id", "loopDependencies": [] }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "intervening-write",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": ["outer/warehouses"] },
+                { "argumentIdentity": "product-id", "loopDependencies": ["inner/products"] }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "may-intervene",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": ["outer/warehouses"] },
+                { "argumentIdentity": "product-id", "loopDependencies": [] }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "moved-query-sites",
+      "category": "scored",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/availability",
+              "siteIdentity": "lookup",
+              "functionName": "loadAvailability",
+              "file": "src/availability.ts",
+              "line": 24,
+              "queryIdentity": "available-units",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": ["outer/warehouses"] },
+                { "argumentIdentity": "product-id", "loopDependencies": ["inner/products"] }
+              ]
+            },
+            {
+              "functionIdentity": "fn/availability",
+              "siteIdentity": "fallback",
+              "functionName": "loadAvailability",
+              "file": "src/availability.ts",
+              "line": 38,
+              "queryIdentity": "available-units",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": ["outer/warehouses"] },
+                { "argumentIdentity": "product-id", "loopDependencies": ["inner/products"] }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/availability",
+              "siteIdentity": "fallback",
+              "functionName": "loadAvailability",
+              "file": "src/catalog/availability.ts",
+              "line": 56,
+              "queryIdentity": "available-units",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 30 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": [] },
+                { "argumentIdentity": "product-id", "loopDependencies": ["inner/products"] }
+              ]
+            },
+            {
+              "functionIdentity": "fn/availability",
+              "siteIdentity": "lookup",
+              "functionName": "loadAvailability",
+              "file": "src/catalog/availability.ts",
+              "line": 45,
+              "queryIdentity": "available-units",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 30 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": ["outer/warehouses"] },
+                { "argumentIdentity": "product-id", "loopDependencies": [] }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "loop-stopped-contributing",
+          "functionIdentity": "fn/availability",
+          "siteIdentity": "lookup",
+          "queryIdentity": "available-units",
+          "loopIdentity": "inner/products",
+          "functionName": "loadAvailability",
+          "before": { "file": "src/availability.ts", "line": 24, "upperBound": 60 },
+          "after": { "file": "src/catalog/availability.ts", "line": 45, "upperBound": 30 },
+          "evidenceLevel": "model_inferred"
+        },
+        {
+          "code": "loop-stopped-contributing",
+          "functionIdentity": "fn/availability",
+          "siteIdentity": "fallback",
+          "queryIdentity": "available-units",
+          "loopIdentity": "outer/warehouses",
+          "functionName": "loadAvailability",
+          "before": { "file": "src/availability.ts", "line": 38, "upperBound": 4 },
+          "after": { "file": "src/catalog/availability.ts", "line": 56, "upperBound": 4 },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-before-dependencies",
+      "category": "inconclusive",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": null
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": ["outer/warehouses"] },
+                { "argumentIdentity": "product-id", "loopDependencies": [] }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    },
+    {
+      "id": "incomplete-after-dependencies",
+      "category": "inconclusive",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": [
+                { "argumentIdentity": "warehouse-id", "loopDependencies": ["outer/warehouses"] },
+                { "argumentIdentity": "product-id", "loopDependencies": ["inner/products"] }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn/stock",
+              "siteIdentity": "lookup",
+              "functionName": "loadStock",
+              "file": "src/stock.ts",
+              "line": 24,
+              "queryIdentity": "stock-by-warehouse-and-product",
+              "readOnly": true,
+              "readSafety": "isolated",
+              "loops": [
+                { "loopIdentity": "outer/warehouses", "upperBound": 4 },
+                { "loopIdentity": "inner/products", "upperBound": 60 }
+              ],
+              "arguments": null
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "inconclusive"
+        }
+      ]
+    }
+  ]
+}
