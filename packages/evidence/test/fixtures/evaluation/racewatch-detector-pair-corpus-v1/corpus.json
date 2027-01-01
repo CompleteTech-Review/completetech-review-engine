@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "racewatch-detector-pair-corpus-v1",
+  "assessorVersion": "1.0.0",
+  "scope": "Offline synthetic normalized Go race detector and ThreadSanitizer observations. No source code is executed and no detector is run.",
+  "cases": [
+    {
+      "id": "two-findings-share-an-access",
+      "findings": [
+        {
+          "fingerprint": "shared-left",
+          "evidenceLevel": "static_tool",
+          "accesses": [
+            { "path": "internal/cache.go", "line": 18, "column": 4, "mode": "write" },
+            { "path": "internal/cache.go", "line": 37, "column": 9, "mode": "read" }
+          ]
+        },
+        {
+          "fingerprint": "shared-right",
+          "evidenceLevel": "model_inferred",
+          "accesses": [
+            { "path": "internal/cache.go", "line": 18, "column": 4, "mode": "write" },
+            { "path": "internal/worker.go", "line": 52, "column": 2, "mode": "write" }
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "fingerprint": "shared-left",
+          "accesses": [
+            { "path": "internal/cache.go", "line": 37, "column": 9, "mode": "read" },
+            { "path": "internal/cache.go", "line": 18, "column": 4, "mode": "write" }
+          ]
+        },
+        {
+          "fingerprint": "shared-right",
+          "accesses": [
+            { "path": "internal/worker.go", "line": 52, "column": 2, "mode": "write" },
+            { "path": "internal/cache.go", "line": 18, "column": 4, "mode": "write" }
+          ]
+        }
+      ],
+      "expectedPromotions": ["shared-left", "shared-right"]
+    },
+    {
+      "id": "sites-in-separate-reports-do-not-form-a-pair",
+      "findings": [
+        {
+          "fingerprint": "split-sites",
+          "evidenceLevel": "static_tool",
+          "accesses": [
+            { "path": "internal/cache.go", "line": 18, "column": 4, "mode": "write" },
+            { "path": "internal/cache.go", "line": 37, "column": 9, "mode": "read" }
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "fingerprint": "split-sites",
+          "accesses": [
+            { "path": "internal/cache.go", "line": 18, "column": 4, "mode": "write" },
+            { "path": "internal/decoy.go", "line": 3, "column": 1, "mode": "read" }
+          ]
+        },
+        {
+          "fingerprint": "split-sites",
+          "accesses": [
+            { "path": "internal/cache.go", "line": 37, "column": 9, "mode": "read" },
+            { "path": "internal/decoy.go", "line": 8, "column": 1, "mode": "write" }
+          ]
+        }
+      ],
+      "expectedPromotions": []
+    },
+    {
+      "id": "reversed-access-order",
+      "findings": [
+        {
+          "fingerprint": "reverse-pair",
+          "evidenceLevel": "model_inferred",
+          "accesses": [
+            { "path": "internal/store.go", "line": 11, "column": 3, "mode": "read" },
+            { "path": "internal/store.go", "line": 29, "column": 7, "mode": "write" }
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "fingerprint": "reverse-pair",
+          "accesses": [
+            { "path": "internal/store.go", "line": 29, "column": 7, "mode": "write" },
+            { "path": "internal/store.go", "line": 11, "column": 3, "mode": "read" }
+          ]
+        }
+      ],
+      "expectedPromotions": ["reverse-pair"]
+    },
+    {
+      "id": "changed-access-mode",
+      "findings": [
+        {
+          "fingerprint": "mode-change",
+          "evidenceLevel": "static_tool",
+          "accesses": [
+            { "path": "internal/lock.go", "line": 14, "column": 5, "mode": "write" },
+            { "path": "internal/lock.go", "line": 25, "column": 5, "mode": "read" }
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "fingerprint": "mode-change",
+          "accesses": [
+            { "path": "internal/lock.go", "line": 14, "column": 5, "mode": "read" },
+            { "path": "internal/lock.go", "line": 25, "column": 5, "mode": "read" }
+          ]
+        }
+      ],
+      "expectedPromotions": []
+    },
+    {
+      "id": "failed-collection",
+      "complete": false,
+      "findings": [
+        {
+          "fingerprint": "unavailable-pair",
+          "evidenceLevel": "static_tool",
+          "accesses": [
+            { "path": "internal/queue.go", "line": 7, "column": 2, "mode": "write" },
+            { "path": "internal/queue.go", "line": 19, "column": 2, "mode": "read" }
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "fingerprint": "unavailable-pair",
+          "accesses": [
+            { "path": "internal/queue.go", "line": 7, "column": 2, "mode": "write" },
+            { "path": "internal/queue.go", "line": 19, "column": 2, "mode": "read" }
+          ]
+        }
+      ],
+      "expectedPromotions": []
+    },
+    {
+      "id": "clean-control",
+      "findings": [
+        {
+          "fingerprint": "clean-control-candidate",
+          "evidenceLevel": "model_inferred",
+          "accesses": [
+            { "path": "internal/config.go", "line": 5, "column": 1, "mode": "read" },
+            { "path": "internal/config.go", "line": 10, "column": 1, "mode": "read" }
+          ]
+        }
+      ],
+      "observations": [],
+      "expectedPromotions": []
+    }
+  ]
+}
