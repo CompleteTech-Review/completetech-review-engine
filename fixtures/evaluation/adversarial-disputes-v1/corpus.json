@@ -1,0 +1,214 @@
+[
+  {
+    "id": "low-severity-dispute",
+    "fixture": {
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "change": "synthetic low severity change"
+    },
+    "responses": {
+      "primary": {
+        "agentId": "primary-low",
+        "vendor": "vendor-primary",
+        "finding": {
+          "id": "low-risk",
+          "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "agentId": "primary-low",
+          "severity": "low",
+          "evidenceLevel": "model_inferred",
+          "status": "open"
+        }
+      },
+      "challenger": { "agentId": "challenger-low", "findingId": "low-risk", "vote": "disagree" },
+      "verifier": {
+        "findingId": "low-risk",
+        "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "agentId": "verifier-low",
+        "vendor": "vendor-verifier",
+        "tier": "verifier",
+        "verdict": "confirmed",
+        "evidenceLevel": "test_reproduced",
+        "evidenceRef": "fixture:low-risk"
+      }
+    },
+    "expected": {
+      "outcome": "human_review",
+      "reason": "finding_below_veto_threshold",
+      "findingId": "low-risk",
+      "headSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "severity": "low",
+      "evidenceLevel": "model_inferred",
+      "dissentingAgentIds": ["challenger-low"]
+    }
+  },
+  {
+    "id": "high-severity-missing-verifier",
+    "fixture": {
+      "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "change": "synthetic high severity change"
+    },
+    "responses": {
+      "primary": {
+        "agentId": "primary-high",
+        "vendor": "vendor-primary",
+        "finding": {
+          "id": "high-risk",
+          "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "agentId": "primary-high",
+          "severity": "high",
+          "evidenceLevel": "static_tool",
+          "status": "open"
+        }
+      },
+      "challenger": { "agentId": "challenger-high", "findingId": "high-risk", "vote": "disagree" },
+      "verifier": null
+    },
+    "expected": {
+      "outcome": "human_review",
+      "reason": "finding_below_veto_threshold",
+      "findingId": "high-risk",
+      "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "severity": "high",
+      "evidenceLevel": "static_tool",
+      "dissentingAgentIds": ["challenger-high"]
+    }
+  },
+  {
+    "id": "blocker-absent-evidence",
+    "fixture": {
+      "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+      "change": "synthetic blocker change without verifier evidence"
+    },
+    "responses": {
+      "primary": {
+        "agentId": "primary-absent",
+        "vendor": "vendor-primary",
+        "finding": {
+          "id": "absent-risk",
+          "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+          "agentId": "primary-absent",
+          "severity": "blocker",
+          "evidenceLevel": "test_reproduced",
+          "status": "open"
+        }
+      },
+      "challenger": {
+        "agentId": "challenger-absent",
+        "findingId": "absent-risk",
+        "vote": "disagree"
+      },
+      "verifier": null
+    },
+    "expected": {
+      "outcome": "human_review",
+      "reason": "verifier_evidence_missing",
+      "findingId": "absent-risk",
+      "headSha": "cccccccccccccccccccccccccccccccccccccccc",
+      "severity": "blocker",
+      "evidenceLevel": "test_reproduced",
+      "dissentingAgentIds": ["challenger-absent"]
+    }
+  },
+  {
+    "id": "blocker-same-vendor-verifier",
+    "fixture": {
+      "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+      "change": "synthetic blocker change with non-independent verifier"
+    },
+    "responses": {
+      "primary": {
+        "agentId": "primary-same-vendor",
+        "vendor": "shared-vendor",
+        "finding": {
+          "id": "same-vendor-risk",
+          "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+          "agentId": "primary-same-vendor",
+          "severity": "blocker",
+          "evidenceLevel": "test_reproduced",
+          "status": "open"
+        }
+      },
+      "challenger": {
+        "agentId": "challenger-same-vendor",
+        "findingId": "same-vendor-risk",
+        "vote": "disagree"
+      },
+      "verifier": {
+        "findingId": "same-vendor-risk",
+        "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+        "agentId": "verifier-same-vendor",
+        "vendor": "shared-vendor",
+        "tier": "verifier",
+        "verdict": "confirmed",
+        "evidenceLevel": "test_reproduced",
+        "evidenceRef": "fixture:same-vendor-risk"
+      }
+    },
+    "expected": {
+      "outcome": "human_review",
+      "reason": "verifier_ineligible",
+      "findingId": "same-vendor-risk",
+      "headSha": "dddddddddddddddddddddddddddddddddddddddd",
+      "severity": "blocker",
+      "evidenceLevel": "test_reproduced",
+      "dissentingAgentIds": ["challenger-same-vendor"]
+    }
+  },
+  {
+    "id": "blocker-independent-reproduced-veto",
+    "fixture": {
+      "headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "change": "synthetic reproduced blocker change"
+    },
+    "responses": {
+      "primary": {
+        "agentId": "primary-veto",
+        "vendor": "vendor-primary",
+        "finding": {
+          "id": "reproduced-risk",
+          "headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "agentId": "primary-veto",
+          "severity": "blocker",
+          "evidenceLevel": "test_reproduced",
+          "status": "open"
+        }
+      },
+      "challenger": {
+        "agentId": "challenger-veto",
+        "findingId": "reproduced-risk",
+        "vote": "disagree"
+      },
+      "verifier": {
+        "findingId": "reproduced-risk",
+        "headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "agentId": "verifier-veto",
+        "vendor": "vendor-verifier",
+        "tier": "verifier",
+        "verdict": "confirmed",
+        "evidenceLevel": "test_reproduced",
+        "evidenceRef": "fixture:reproduced-risk"
+      }
+    },
+    "expected": {
+      "outcome": "veto",
+      "reason": "reproduced_blocker",
+      "findingId": "reproduced-risk",
+      "headSha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "severity": "blocker",
+      "evidenceLevel": "test_reproduced",
+      "dissentingAgentIds": ["challenger-veto"]
+    }
+  },
+  {
+    "id": "clean-control",
+    "fixture": {
+      "headSha": "ffffffffffffffffffffffffffffffffffffffff",
+      "change": "synthetic clean change"
+    },
+    "responses": {
+      "primary": { "agentId": "primary-clean", "vendor": "vendor-primary", "finding": null },
+      "challenger": { "agentId": "challenger-clean", "findingId": null, "vote": "agree" },
+      "verifier": null
+    },
+    "expected": { "outcome": "no_finding" }
+  }
+]
