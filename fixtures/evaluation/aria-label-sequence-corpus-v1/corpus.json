@@ -1,0 +1,735 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "three-label-rotation",
+      "input": {
+        "before": {
+          "documents": [
+            {
+              "id": "billing",
+              "complete": true,
+              "dynamicContent": false,
+              "nodes": [
+                {
+                  "id": "amount",
+                  "treeScope": "page",
+                  "location": { "path": "src/plan.tsx", "line": 4 }
+                },
+                {
+                  "id": "currency",
+                  "treeScope": "page",
+                  "location": { "path": "src/plan.tsx", "line": 5 }
+                },
+                {
+                  "id": "period",
+                  "treeScope": "page",
+                  "location": { "path": "src/plan.tsx", "line": 6 }
+                },
+                {
+                  "sourceId": "plan-price",
+                  "treeScope": "page",
+                  "ariaLabelledby": "amount currency period",
+                  "location": { "path": "src/plan.tsx", "line": 12, "column": 5 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "documents": [
+            {
+              "id": "billing",
+              "complete": true,
+              "dynamicContent": false,
+              "nodes": [
+                {
+                  "id": "amount",
+                  "treeScope": "page",
+                  "location": { "path": "src/plan.tsx", "line": 4 }
+                },
+                {
+                  "id": "currency",
+                  "treeScope": "page",
+                  "location": { "path": "src/plan.tsx", "line": 5 }
+                },
+                {
+                  "id": "period",
+                  "treeScope": "page",
+                  "location": { "path": "src/plan.tsx", "line": 6 }
+                },
+                {
+                  "sourceId": "plan-price",
+                  "treeScope": "page",
+                  "ariaLabelledby": "currency period amount",
+                  "location": { "path": "src/price.tsx", "line": 17, "column": 9 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedResults": [
+        {
+          "sourceId": "plan-price",
+          "status": "reordered",
+          "impact": "potential_naming_change",
+          "before": {
+            "document": "billing",
+            "treeScope": "page",
+            "location": { "path": "src/plan.tsx", "line": 12, "column": 5 },
+            "tokens": ["amount", "currency", "period"]
+          },
+          "after": {
+            "document": "billing",
+            "treeScope": "page",
+            "location": { "path": "src/price.tsx", "line": 17, "column": 9 },
+            "tokens": ["currency", "period", "amount"]
+          },
+          "addedTargets": [],
+          "removedTargets": [],
+          "missingTargets": []
+        }
+      ],
+      "expectedUnpairedSources": []
+    },
+    {
+      "id": "opposite-scoped-swaps",
+      "input": {
+        "before": {
+          "documents": [
+            {
+              "id": "basket",
+              "complete": true,
+              "dynamicContent": false,
+              "nodes": [
+                {
+                  "id": "action",
+                  "treeScope": "light",
+                  "location": { "path": "src/cart.tsx", "line": 2 }
+                },
+                {
+                  "id": "item",
+                  "treeScope": "light",
+                  "location": { "path": "src/cart.tsx", "line": 3 }
+                },
+                {
+                  "sourceId": "cart-button",
+                  "treeScope": "light",
+                  "ariaLabelledby": "action item",
+                  "location": { "path": "src/cart.tsx", "line": 8, "column": 3 }
+                },
+                {
+                  "id": "action",
+                  "treeScope": "shadow",
+                  "location": { "path": "src/cart.tsx", "line": 12 }
+                },
+                {
+                  "id": "item",
+                  "treeScope": "shadow",
+                  "location": { "path": "src/cart.tsx", "line": 13 }
+                },
+                {
+                  "sourceId": "drawer-button",
+                  "treeScope": "shadow",
+                  "ariaLabelledby": "item action",
+                  "location": { "path": "src/cart.tsx", "line": 18, "column": 7 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "documents": [
+            {
+              "id": "basket",
+              "complete": true,
+              "dynamicContent": false,
+              "nodes": [
+                {
+                  "id": "action",
+                  "treeScope": "shadow",
+                  "location": { "path": "src/cart.tsx", "line": 2 }
+                },
+                {
+                  "id": "item",
+                  "treeScope": "shadow",
+                  "location": { "path": "src/cart.tsx", "line": 3 }
+                },
+                {
+                  "sourceId": "drawer-button",
+                  "treeScope": "shadow",
+                  "ariaLabelledby": "action item",
+                  "location": { "path": "src/cart.tsx", "line": 8, "column": 3 }
+                },
+                {
+                  "id": "action",
+                  "treeScope": "light",
+                  "location": { "path": "src/cart.tsx", "line": 12 }
+                },
+                {
+                  "id": "item",
+                  "treeScope": "light",
+                  "location": { "path": "src/cart.tsx", "line": 13 }
+                },
+                {
+                  "sourceId": "cart-button",
+                  "treeScope": "light",
+                  "ariaLabelledby": "item action",
+                  "location": { "path": "src/cart.tsx", "line": 18, "column": 7 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedResults": [
+        {
+          "sourceId": "cart-button",
+          "status": "reordered",
+          "impact": "potential_naming_change",
+          "before": {
+            "document": "basket",
+            "treeScope": "light",
+            "location": { "path": "src/cart.tsx", "line": 8, "column": 3 },
+            "tokens": ["action", "item"]
+          },
+          "after": {
+            "document": "basket",
+            "treeScope": "light",
+            "location": { "path": "src/cart.tsx", "line": 18, "column": 7 },
+            "tokens": ["item", "action"]
+          },
+          "addedTargets": [],
+          "removedTargets": [],
+          "missingTargets": []
+        },
+        {
+          "sourceId": "drawer-button",
+          "status": "reordered",
+          "impact": "potential_naming_change",
+          "before": {
+            "document": "basket",
+            "treeScope": "shadow",
+            "location": { "path": "src/cart.tsx", "line": 18, "column": 7 },
+            "tokens": ["item", "action"]
+          },
+          "after": {
+            "document": "basket",
+            "treeScope": "shadow",
+            "location": { "path": "src/cart.tsx", "line": 8, "column": 3 },
+            "tokens": ["action", "item"]
+          },
+          "addedTargets": [],
+          "removedTargets": [],
+          "missingTargets": []
+        }
+      ],
+      "expectedUnpairedSources": []
+    },
+    {
+      "id": "target-addition-and-removal",
+      "input": {
+        "before": {
+          "documents": [
+            {
+              "id": "trips",
+              "complete": true,
+              "dynamicContent": false,
+              "nodes": [
+                {
+                  "id": "city",
+                  "treeScope": "page",
+                  "location": { "path": "src/trips.tsx", "line": 3 }
+                },
+                {
+                  "id": "date",
+                  "treeScope": "page",
+                  "location": { "path": "src/trips.tsx", "line": 4 }
+                },
+                {
+                  "id": "time",
+                  "treeScope": "page",
+                  "location": { "path": "src/trips.tsx", "line": 5 }
+                },
+                {
+                  "sourceId": "arrival",
+                  "treeScope": "page",
+                  "ariaLabelledby": "city date",
+                  "location": { "path": "src/trips.tsx", "line": 9 }
+                },
+                {
+                  "sourceId": "departure",
+                  "treeScope": "page",
+                  "ariaLabelledby": "date time city",
+                  "location": { "path": "src/trips.tsx", "line": 12 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "documents": [
+            {
+              "id": "trips",
+              "complete": true,
+              "dynamicContent": false,
+              "nodes": [
+                {
+                  "id": "city",
+                  "treeScope": "page",
+                  "location": { "path": "src/trips.tsx", "line": 3 }
+                },
+                {
+                  "id": "date",
+                  "treeScope": "page",
+                  "location": { "path": "src/trips.tsx", "line": 4 }
+                },
+                {
+                  "id": "time",
+                  "treeScope": "page",
+                  "location": { "path": "src/trips.tsx", "line": 5 }
+                },
+                {
+                  "sourceId": "arrival",
+                  "treeScope": "page",
+                  "ariaLabelledby": "date time city",
+                  "location": { "path": "src/trips.tsx", "line": 10 }
+                },
+                {
+                  "sourceId": "departure",
+                  "treeScope": "page",
+                  "ariaLabelledby": "city date",
+                  "location": { "path": "src/trips.tsx", "line": 15 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedResults": [
+        {
+          "sourceId": "arrival",
+          "status": "target_set_changed",
+          "impact": "none",
+          "before": {
+            "document": "trips",
+            "treeScope": "page",
+            "location": { "path": "src/trips.tsx", "line": 9 },
+            "tokens": ["city", "date"]
+          },
+          "after": {
+            "document": "trips",
+            "treeScope": "page",
+            "location": { "path": "src/trips.tsx", "line": 10 },
+            "tokens": ["date", "time", "city"]
+          },
+          "addedTargets": ["time"],
+          "removedTargets": [],
+          "missingTargets": []
+        },
+        {
+          "sourceId": "departure",
+          "status": "target_set_changed",
+          "impact": "none",
+          "before": {
+            "document": "trips",
+            "treeScope": "page",
+            "location": { "path": "src/trips.tsx", "line": 12 },
+            "tokens": ["date", "time", "city"]
+          },
+          "after": {
+            "document": "trips",
+            "treeScope": "page",
+            "location": { "path": "src/trips.tsx", "line": 15 },
+            "tokens": ["city", "date"]
+          },
+          "addedTargets": [],
+          "removedTargets": ["time"],
+          "missingTargets": []
+        }
+      ],
+      "expectedUnpairedSources": []
+    },
+    {
+      "id": "whitespace-only",
+      "input": {
+        "before": {
+          "documents": [
+            {
+              "id": "search",
+              "complete": true,
+              "dynamicContent": false,
+              "nodes": [
+                {
+                  "id": "title",
+                  "treeScope": "main",
+                  "location": { "path": "src/find.tsx", "line": 2 }
+                },
+                {
+                  "id": "hint",
+                  "treeScope": "main",
+                  "location": { "path": "src/find.tsx", "line": 3 }
+                },
+                {
+                  "sourceId": "query",
+                  "treeScope": "main",
+                  "ariaLabelledby": "title hint",
+                  "location": { "path": "src/find.tsx", "line": 7, "column": 2 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "documents": [
+            {
+              "id": "search",
+              "complete": true,
+              "dynamicContent": false,
+              "nodes": [
+                {
+                  "id": "title",
+                  "treeScope": "main",
+                  "location": { "path": "src/find.tsx", "line": 2 }
+                },
+                {
+                  "id": "hint",
+                  "treeScope": "main",
+                  "location": { "path": "src/find.tsx", "line": 3 }
+                },
+                {
+                  "sourceId": "query",
+                  "treeScope": "main",
+                  "ariaLabelledby": "  title\t\r\n\fhint  ",
+                  "location": { "path": "src/find.tsx", "line": 11, "column": 6 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedResults": [
+        {
+          "sourceId": "query",
+          "status": "unchanged",
+          "impact": "none",
+          "before": {
+            "document": "search",
+            "treeScope": "main",
+            "location": { "path": "src/find.tsx", "line": 7, "column": 2 },
+            "tokens": ["title", "hint"]
+          },
+          "after": {
+            "document": "search",
+            "treeScope": "main",
+            "location": { "path": "src/find.tsx", "line": 11, "column": 6 },
+            "tokens": ["title", "hint"]
+          },
+          "addedTargets": [],
+          "removedTargets": [],
+          "missingTargets": []
+        }
+      ],
+      "expectedUnpairedSources": []
+    },
+    {
+      "id": "unresolved-ownership",
+      "input": {
+        "before": {
+          "documents": [
+            {
+              "id": "address",
+              "complete": true,
+              "dynamicContent": false,
+              "nodes": [
+                {
+                  "id": "kind",
+                  "treeScope": "page",
+                  "location": { "path": "src/address.tsx", "line": 2 }
+                },
+                {
+                  "id": "kind",
+                  "treeScope": "page",
+                  "location": { "path": "src/address.tsx", "line": 3 }
+                },
+                {
+                  "id": "name",
+                  "treeScope": "page",
+                  "location": { "path": "src/address.tsx", "line": 4 }
+                },
+                {
+                  "id": "code",
+                  "treeScope": "page",
+                  "location": { "path": "src/address.tsx", "line": 5 }
+                },
+                {
+                  "id": "region",
+                  "treeScope": "page",
+                  "location": { "path": "src/address.tsx", "line": 6 }
+                },
+                {
+                  "sourceId": "address-type",
+                  "treeScope": "page",
+                  "ariaLabelledby": "kind code",
+                  "location": { "path": "src/address.tsx", "line": 10 }
+                },
+                {
+                  "sourceId": "contact",
+                  "treeScope": "page",
+                  "ariaLabelledby": "name code",
+                  "location": { "path": "src/address.tsx", "line": 12 }
+                },
+                {
+                  "sourceId": "lookup",
+                  "treeScope": "page",
+                  "ariaLabelledby": "code region",
+                  "location": { "path": "src/address.tsx", "line": 14 }
+                },
+                {
+                  "sourceId": "postcode",
+                  "treeScope": "page",
+                  "ariaLabelledby": "code region code",
+                  "location": { "path": "src/address.tsx", "line": 16 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "documents": [
+            {
+              "id": "address",
+              "complete": true,
+              "dynamicContent": false,
+              "nodes": [
+                {
+                  "id": "kind",
+                  "treeScope": "page",
+                  "location": { "path": "src/address.tsx", "line": 2 }
+                },
+                {
+                  "id": "name",
+                  "treeScope": "dialog",
+                  "location": { "path": "src/address.tsx", "line": 4 }
+                },
+                {
+                  "id": "code",
+                  "treeScope": "page",
+                  "location": { "path": "src/address.tsx", "line": 5 }
+                },
+                {
+                  "id": "region",
+                  "treeScope": "page",
+                  "location": { "path": "src/address.tsx", "line": 6 }
+                },
+                {
+                  "id": "code",
+                  "treeScope": "dialog",
+                  "location": { "path": "src/address.tsx", "line": 7 }
+                },
+                {
+                  "id": "region",
+                  "treeScope": "dialog",
+                  "location": { "path": "src/address.tsx", "line": 8 }
+                },
+                {
+                  "sourceId": "address-type",
+                  "treeScope": "page",
+                  "ariaLabelledby": "code kind",
+                  "location": { "path": "src/address.tsx", "line": 11 }
+                },
+                {
+                  "sourceId": "contact",
+                  "treeScope": "page",
+                  "ariaLabelledby": "code name",
+                  "location": { "path": "src/address.tsx", "line": 13 }
+                },
+                {
+                  "sourceId": "lookup",
+                  "treeScope": "dialog",
+                  "ariaLabelledby": "region code",
+                  "location": { "path": "src/address.tsx", "line": 15 }
+                },
+                {
+                  "sourceId": "postcode",
+                  "treeScope": "page",
+                  "ariaLabelledby": "region code code",
+                  "location": { "path": "src/address.tsx", "line": 17 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedResults": [
+        {
+          "sourceId": "address-type",
+          "status": "indeterminate",
+          "reason": "ambiguous_target",
+          "impact": "none",
+          "before": {
+            "document": "address",
+            "treeScope": "page",
+            "location": { "path": "src/address.tsx", "line": 10 },
+            "tokens": ["kind", "code"]
+          },
+          "after": {
+            "document": "address",
+            "treeScope": "page",
+            "location": { "path": "src/address.tsx", "line": 11 },
+            "tokens": ["code", "kind"]
+          },
+          "addedTargets": [],
+          "removedTargets": [],
+          "missingTargets": []
+        },
+        {
+          "sourceId": "contact",
+          "status": "target_missing",
+          "impact": "none",
+          "before": {
+            "document": "address",
+            "treeScope": "page",
+            "location": { "path": "src/address.tsx", "line": 12 },
+            "tokens": ["name", "code"]
+          },
+          "after": {
+            "document": "address",
+            "treeScope": "page",
+            "location": { "path": "src/address.tsx", "line": 13 },
+            "tokens": ["code", "name"]
+          },
+          "addedTargets": [],
+          "removedTargets": [],
+          "missingTargets": ["name"]
+        },
+        {
+          "sourceId": "lookup",
+          "status": "indeterminate",
+          "reason": "scope_changed",
+          "impact": "none",
+          "before": {
+            "document": "address",
+            "treeScope": "page",
+            "location": { "path": "src/address.tsx", "line": 14 },
+            "tokens": ["code", "region"]
+          },
+          "after": {
+            "document": "address",
+            "treeScope": "dialog",
+            "location": { "path": "src/address.tsx", "line": 15 },
+            "tokens": ["region", "code"]
+          },
+          "addedTargets": [],
+          "removedTargets": [],
+          "missingTargets": []
+        },
+        {
+          "sourceId": "postcode",
+          "status": "indeterminate",
+          "reason": "repeated_token",
+          "impact": "none",
+          "before": {
+            "document": "address",
+            "treeScope": "page",
+            "location": { "path": "src/address.tsx", "line": 16 },
+            "tokens": ["code", "region", "code"]
+          },
+          "after": {
+            "document": "address",
+            "treeScope": "page",
+            "location": { "path": "src/address.tsx", "line": 17 },
+            "tokens": ["region", "code", "code"]
+          },
+          "addedTargets": [],
+          "removedTargets": [],
+          "missingTargets": []
+        }
+      ],
+      "expectedUnpairedSources": []
+    },
+    {
+      "id": "replaced-source",
+      "input": {
+        "before": {
+          "documents": [
+            {
+              "id": "offers",
+              "complete": true,
+              "dynamicContent": false,
+              "nodes": [
+                {
+                  "id": "offer",
+                  "treeScope": "list",
+                  "location": { "path": "src/deals.tsx", "line": 2 }
+                },
+                {
+                  "id": "price",
+                  "treeScope": "list",
+                  "location": { "path": "src/deals.tsx", "line": 3 }
+                },
+                {
+                  "sourceId": "buy",
+                  "treeScope": "list",
+                  "ariaLabelledby": "offer price",
+                  "location": { "path": "src/deals.tsx", "line": 6, "column": 4 }
+                }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "documents": [
+            {
+              "id": "offers",
+              "complete": true,
+              "dynamicContent": false,
+              "nodes": [
+                {
+                  "id": "offer",
+                  "treeScope": "list",
+                  "location": { "path": "src/deals.tsx", "line": 2 }
+                },
+                {
+                  "id": "price",
+                  "treeScope": "list",
+                  "location": { "path": "src/deals.tsx", "line": 3 }
+                },
+                {
+                  "sourceId": "reserve",
+                  "treeScope": "list",
+                  "ariaLabelledby": "price offer",
+                  "location": { "path": "src/deals.tsx", "line": 6, "column": 4 }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedResults": [],
+      "expectedUnpairedSources": [
+        {
+          "sourceId": "buy",
+          "side": "before",
+          "endpoint": {
+            "document": "offers",
+            "treeScope": "list",
+            "location": { "path": "src/deals.tsx", "line": 6, "column": 4 },
+            "tokens": ["offer", "price"]
+          }
+        },
+        {
+          "sourceId": "reserve",
+          "side": "after",
+          "endpoint": {
+            "document": "offers",
+            "treeScope": "list",
+            "location": { "path": "src/deals.tsx", "line": 6, "column": 4 },
+            "tokens": ["price", "offer"]
+          }
+        }
+      ]
+    }
+  ]
+}
