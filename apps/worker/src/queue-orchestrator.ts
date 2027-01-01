@@ -5,6 +5,24 @@ import type { PlannerProcessResult } from '@ctr/planner';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+function sameAttemptBinding(expected: WorkflowHandoff, attempt: WorkflowHandoff): boolean {
+  return (
+    attempt.referenceId === expected.referenceId &&
+    attempt.tenantId === expected.tenantId &&
+    attempt.runId === expected.runId &&
+    attempt.snapshotId === expected.snapshotId &&
+    attempt.headSha === expected.headSha &&
+    attempt.contentHash === expected.contentHash &&
+    attempt.repository === expected.repository &&
+    attempt.pullNumber === expected.pullNumber &&
+    attempt.workflowId === expected.workflowId &&
+    attempt.inputDigest === expected.inputDigest &&
+    attempt.namespace === expected.namespace &&
+    attempt.orchestratorQueue === expected.orchestratorQueue &&
+    attempt.agentQueue === expected.agentQueue
+  );
+}
+
 export interface QueueConsumerPort {
   receive(
     options: { maxMessages: number; waitSeconds: number; visibilitySeconds: number },
@@ -325,22 +343,34 @@ export function createQueueOrchestrator(options: QueueOrchestratorOptions) {
           workflowId: handoff.workflowId,
         };
       }
-      const attempt = await store.markAttempted(handoff, active);
+      const expected = Object.freeze({ ...handoff });
+      const rawAttempt = await store.markAttempted(expected, active);
       check();
+      if (!rawAttempt || typeof rawAttempt !== 'object')
+        throw new Error('Queue orchestration attempt mismatch');
+      const attempt = Object.freeze({ ...rawAttempt });
+      if (!sameAttemptBinding(expected, attempt))
+        throw new Error('Queue orchestration attempt mismatch');
       if (attempt.state === 'prepared') {
-        if (
-          handoff.state !== 'prepared' ||
-          handoff.runId !== attempt.runId ||
-          handoff.inputDigest !== attempt.inputDigest ||
-          attempt.referenceId !== referenceId ||
-          attempt.tenantId !== tenantId
-        )
+        if (expected.state !== 'prepared' || attempt.confirmOnly !== undefined)
           throw new Error('Held handoff mismatch');
         acknowledging = true;
         await queue.delete(receipt, active);
         check();
         return { kind: 'draft_held' };
       }
+      const validStarting =
+        attempt.state === 'starting' &&
+        (expected.state === 'prepared' || expected.state === 'starting') &&
+        (attempt.confirmOnly === undefined || attempt.confirmOnly === true);
+      const validStarted =
+        attempt.state === 'started' &&
+        (attempt.confirmOnly === undefined || attempt.confirmOnly === true) &&
+        Boolean(attempt.temporalRunId) &&
+        (expected.state !== 'started' ||
+          expected.temporalRunId === undefined ||
+          attempt.temporalRunId === expected.temporalRunId);
+      if (!validStarting && !validStarted) throw new Error('Queue orchestration attempt mismatch');
       handoff = attempt;
       const started = attempt.confirmOnly
         ? await temporal.findStarted(handoff, active)
