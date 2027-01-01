@@ -1,10 +1,11 @@
-import { evaluationDocumentDigest, type EvaluationReceipt } from '@ctr/db';
+import type { EvaluationReceipt } from '@ctr/db';
 import type { EvaluationCasePullRequestMapping } from './baseline-cost-evidence.js';
 import {
   groupedReceiptReport,
   type GroupedReceiptInput,
   type GroupedReceiptReport,
 } from './grouped-receipt-report.js';
+import { captureMappedInlineCommentsInput } from './mapped-inline-comments.js';
 
 export interface PresetPrFindingRatesInput {
   readonly evaluations: readonly GroupedReceiptInput[];
@@ -50,17 +51,21 @@ const groupIdentity = (corpusDigest: string, configuration: GroupedReceiptInput[
 const prIdentity = (runId: string, repository: string, number: number) =>
   JSON.stringify([runId, repository.trim().toLowerCase(), number]);
 
-/** Offline per mapped PR finding precision and recall for each versioned preset group. */
+/**
+ * Offline per mapped PR finding precision and recall for each versioned preset
+ * group. Captures a single validated plain-data snapshot of `input.evaluations`
+ * and `input.mappings` via {@link captureMappedInlineCommentsInput} before
+ * computing grouped totals and per-PR rows so both derive from one stable batch
+ * without re-reading caller-owned collections.
+ */
 export function presetPrFindingRatesReport(
   input: PresetPrFindingRatesInput,
 ): PresetPrFindingRatesReport {
-  if (!input || !Array.isArray(input.evaluations) || !Array.isArray(input.mappings))
-    throw new Error('Invalid preset PR finding rates input');
-
-  const base = groupedReceiptReport(input.evaluations);
+  const snapshot = captureMappedInlineCommentsInput(input);
+  const base = groupedReceiptReport(snapshot.evaluations);
   const runs = new Map<string, EvaluationReceipt>();
   const configurations = new Map<string, GroupedReceiptInput['configuration']>();
-  for (const { receipt, configuration } of input.evaluations) {
+  for (const { receipt, configuration } of snapshot.evaluations) {
     if (runs.has(receipt.runId)) continue;
     runs.set(receipt.runId, receipt);
     configurations.set(receipt.runId, configuration);
@@ -110,9 +115,9 @@ export function presetPrFindingRatesReport(
   }
 
   const mappedCases = new Set<string>();
-  for (const raw of input.mappings) {
-    evaluationDocumentDigest(raw);
-    const mapping = JSON.parse(JSON.stringify(raw)) as EvaluationCasePullRequestMapping;
+  for (const mapping of snapshot.mappings) {
+    if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping))
+      throw new Error('Invalid evaluation case pull-request mapping');
     const key = caseIdentity(mapping.evaluationRunId, mapping.caseId);
     const receipt = runs.get(mapping.evaluationRunId);
     const configuration = configurations.get(mapping.evaluationRunId);
