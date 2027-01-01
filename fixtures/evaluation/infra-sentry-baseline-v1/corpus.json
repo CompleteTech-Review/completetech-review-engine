@@ -1,0 +1,719 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "seeded-repeated-names",
+      "head": "seeded",
+      "input": {
+        "inventory": [
+          {
+            "path": "k8s/apps.yaml",
+            "resources": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "alpha"
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "beta"
+              },
+              {
+                "documentIndex": 2,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "api",
+                "namespace": "alpha"
+              }
+            ]
+          }
+        ],
+        "report": [
+          {
+            "path": "k8s/apps.yaml",
+            "documentIndex": 0,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "alpha",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/apps.yaml",
+            "documentIndex": 1,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "beta",
+            "status": "invalid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/apps.yaml",
+            "documentIndex": 2,
+            "apiVersion": "v1",
+            "kind": "Service",
+            "name": "api",
+            "namespace": "alpha",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          }
+        ]
+      },
+      "expected": {
+        "resources": [
+          {
+            "path": "k8s/apps.yaml",
+            "documentIndex": 0,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "alpha",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/apps.yaml",
+            "documentIndex": 1,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "beta",
+            "status": "invalid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/apps.yaml",
+            "documentIndex": 2,
+            "apiVersion": "v1",
+            "kind": "Service",
+            "name": "api",
+            "namespace": "alpha",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "corrected-clean",
+      "head": "clean",
+      "input": {
+        "inventory": [
+          {
+            "path": "k8s/apps.yaml",
+            "resources": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "alpha"
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "api",
+                "namespace": "beta"
+              },
+              {
+                "documentIndex": 2,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "api",
+                "namespace": "alpha"
+              }
+            ]
+          },
+          {
+            "path": "k8s/cluster.yaml",
+            "resources": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "rbac.authorization.k8s.io/v1",
+                "kind": "ClusterRole",
+                "name": "reader"
+              }
+            ]
+          }
+        ],
+        "report": [
+          {
+            "path": "k8s/apps.yaml",
+            "documentIndex": 0,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "alpha",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/apps.yaml",
+            "documentIndex": 1,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "beta",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/apps.yaml",
+            "documentIndex": 2,
+            "apiVersion": "v1",
+            "kind": "Service",
+            "name": "api",
+            "namespace": "alpha",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/cluster.yaml",
+            "documentIndex": 0,
+            "apiVersion": "rbac.authorization.k8s.io/v1",
+            "kind": "ClusterRole",
+            "name": "reader",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          }
+        ]
+      },
+      "expected": {
+        "resources": [
+          {
+            "path": "k8s/apps.yaml",
+            "documentIndex": 0,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "alpha",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/apps.yaml",
+            "documentIndex": 1,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "api",
+            "namespace": "beta",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/apps.yaml",
+            "documentIndex": 2,
+            "apiVersion": "v1",
+            "kind": "Service",
+            "name": "api",
+            "namespace": "alpha",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/cluster.yaml",
+            "documentIndex": 0,
+            "apiVersion": "rbac.authorization.k8s.io/v1",
+            "kind": "ClusterRole",
+            "name": "reader",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "unreported-and-non-invalid-outcomes",
+      "head": "clean",
+      "input": {
+        "inventory": [
+          {
+            "path": "k8s/mixed.yaml",
+            "resources": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "v1",
+                "kind": "ConfigMap",
+                "name": "app-config",
+                "namespace": "alpha"
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "v1",
+                "kind": "Secret",
+                "name": "app-secret",
+                "namespace": "alpha"
+              },
+              {
+                "documentIndex": 2,
+                "apiVersion": "example.com/v1",
+                "kind": "Widget",
+                "name": "demo",
+                "namespace": "alpha"
+              },
+              {
+                "documentIndex": 3,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "worker",
+                "namespace": "alpha"
+              }
+            ]
+          }
+        ],
+        "report": [
+          {
+            "path": "k8s/mixed.yaml",
+            "documentIndex": 1,
+            "apiVersion": "v1",
+            "kind": "Secret",
+            "name": "app-secret",
+            "namespace": "alpha",
+            "status": "skipped"
+          },
+          {
+            "path": "k8s/mixed.yaml",
+            "documentIndex": 2,
+            "apiVersion": "example.com/v1",
+            "kind": "Widget",
+            "name": "demo",
+            "namespace": "alpha",
+            "status": "unsupported-schema"
+          },
+          {
+            "path": "k8s/mixed.yaml",
+            "documentIndex": 3,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "worker",
+            "namespace": "alpha",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          }
+        ]
+      },
+      "expected": {
+        "resources": [
+          {
+            "path": "k8s/mixed.yaml",
+            "documentIndex": 0,
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "app-config",
+            "namespace": "alpha",
+            "status": "unknown"
+          },
+          {
+            "path": "k8s/mixed.yaml",
+            "documentIndex": 1,
+            "apiVersion": "v1",
+            "kind": "Secret",
+            "name": "app-secret",
+            "namespace": "alpha",
+            "status": "skipped"
+          },
+          {
+            "path": "k8s/mixed.yaml",
+            "documentIndex": 2,
+            "apiVersion": "example.com/v1",
+            "kind": "Widget",
+            "name": "demo",
+            "namespace": "alpha",
+            "status": "unsupported-schema"
+          },
+          {
+            "path": "k8s/mixed.yaml",
+            "documentIndex": 3,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "worker",
+            "namespace": "alpha",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          }
+        ],
+        "diagnostics": []
+      }
+    },
+    {
+      "id": "conflict-and-duplicate",
+      "head": "clean",
+      "input": {
+        "inventory": [
+          {
+            "path": "k8s/conflict.yaml",
+            "resources": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "apps/v1",
+                "kind": "Deployment",
+                "name": "web",
+                "namespace": "prod"
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "apps/v1",
+                "kind": "StatefulSet",
+                "name": "db",
+                "namespace": "prod"
+              }
+            ]
+          }
+        ],
+        "report": [
+          {
+            "path": "k8s/conflict.yaml",
+            "documentIndex": 0,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "web",
+            "namespace": "prod",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/conflict.yaml",
+            "documentIndex": 0,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "web",
+            "namespace": "prod",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/conflict.yaml",
+            "documentIndex": 0,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "web",
+            "namespace": "prod",
+            "status": "invalid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/conflict.yaml",
+            "documentIndex": 1,
+            "apiVersion": "apps/v1",
+            "kind": "StatefulSet",
+            "name": "db",
+            "namespace": "prod",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/conflict.yaml",
+            "documentIndex": 1,
+            "apiVersion": "apps/v1",
+            "kind": "StatefulSet",
+            "name": "db",
+            "namespace": "prod",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          }
+        ]
+      },
+      "expected": {
+        "resources": [
+          {
+            "path": "k8s/conflict.yaml",
+            "documentIndex": 0,
+            "apiVersion": "apps/v1",
+            "kind": "Deployment",
+            "name": "web",
+            "namespace": "prod",
+            "status": "conflict",
+            "alternatives": [
+              {
+                "status": "invalid",
+                "schemaVersion": "1.30.0"
+              },
+              {
+                "status": "valid",
+                "schemaVersion": "1.30.0"
+              }
+            ]
+          },
+          {
+            "path": "k8s/conflict.yaml",
+            "documentIndex": 1,
+            "apiVersion": "apps/v1",
+            "kind": "StatefulSet",
+            "name": "db",
+            "namespace": "prod",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          }
+        ],
+        "diagnostics": [
+          {
+            "code": "conflicting-results",
+            "path": "k8s/conflict.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "apps/v1",
+              "kind": "Deployment",
+              "name": "web",
+              "namespace": "prod"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "unmatched-and-invalid",
+      "head": "seeded",
+      "input": {
+        "inventory": [
+          {
+            "path": "k8s/ingress.yaml",
+            "resources": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "networking.k8s.io/v1",
+                "kind": "Ingress",
+                "name": "edge",
+                "namespace": "prod"
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "v1",
+                "kind": "Service",
+                "name": "edge",
+                "namespace": "prod"
+              }
+            ]
+          }
+        ],
+        "report": [
+          {
+            "path": "k8s/ingress.yaml",
+            "documentIndex": 0,
+            "apiVersion": "networking.k8s.io/v1",
+            "kind": "Ingress",
+            "name": "edge",
+            "namespace": "prod",
+            "status": "invalid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/ingress.yaml",
+            "documentIndex": 0,
+            "apiVersion": "networking.k8s.io/v1",
+            "kind": "Ingress",
+            "name": "edge",
+            "namespace": "staging",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/ingress.yaml",
+            "documentIndex": 1,
+            "apiVersion": "v1",
+            "kind": "Service",
+            "name": "edge",
+            "namespace": "prod",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/removed.yaml",
+            "documentIndex": 0,
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "name": "orphan",
+            "namespace": "prod",
+            "status": "invalid",
+            "schemaVersion": "1.30.0"
+          }
+        ]
+      },
+      "expected": {
+        "resources": [
+          {
+            "path": "k8s/ingress.yaml",
+            "documentIndex": 0,
+            "apiVersion": "networking.k8s.io/v1",
+            "kind": "Ingress",
+            "name": "edge",
+            "namespace": "prod",
+            "status": "invalid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/ingress.yaml",
+            "documentIndex": 1,
+            "apiVersion": "v1",
+            "kind": "Service",
+            "name": "edge",
+            "namespace": "prod",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          }
+        ],
+        "diagnostics": [
+          {
+            "code": "unmatched-result",
+            "path": "k8s/ingress.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "networking.k8s.io/v1",
+              "kind": "Ingress",
+              "name": "edge",
+              "namespace": "staging"
+            }
+          },
+          {
+            "code": "unmatched-result",
+            "path": "k8s/removed.yaml",
+            "resource": {
+              "documentIndex": 0,
+              "apiVersion": "v1",
+              "kind": "Pod",
+              "name": "orphan",
+              "namespace": "prod"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "multi-file-seeded",
+      "head": "seeded",
+      "input": {
+        "inventory": [
+          {
+            "path": "k8s/team-a/workloads.yaml",
+            "resources": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "name": "migrate",
+                "namespace": "team-a"
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "v1",
+                "kind": "ConfigMap",
+                "name": "migrate-cfg",
+                "namespace": "team-a"
+              }
+            ]
+          },
+          {
+            "path": "k8s/team-b/workloads.yaml",
+            "resources": [
+              {
+                "documentIndex": 0,
+                "apiVersion": "batch/v1",
+                "kind": "Job",
+                "name": "migrate",
+                "namespace": "team-b"
+              },
+              {
+                "documentIndex": 1,
+                "apiVersion": "custom.io/v1beta1",
+                "kind": "Policy",
+                "name": "default"
+              }
+            ]
+          }
+        ],
+        "report": [
+          {
+            "path": "k8s/team-a/workloads.yaml",
+            "documentIndex": 0,
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "name": "migrate",
+            "namespace": "team-a",
+            "status": "invalid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/team-a/workloads.yaml",
+            "documentIndex": 1,
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "migrate-cfg",
+            "namespace": "team-a",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/team-b/workloads.yaml",
+            "documentIndex": 0,
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "name": "migrate",
+            "namespace": "team-b",
+            "status": "invalid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/team-b/workloads.yaml",
+            "documentIndex": 1,
+            "apiVersion": "custom.io/v1beta1",
+            "kind": "Policy",
+            "name": "default",
+            "status": "unsupported-schema"
+          }
+        ]
+      },
+      "expected": {
+        "resources": [
+          {
+            "path": "k8s/team-a/workloads.yaml",
+            "documentIndex": 0,
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "name": "migrate",
+            "namespace": "team-a",
+            "status": "invalid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/team-a/workloads.yaml",
+            "documentIndex": 1,
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "name": "migrate-cfg",
+            "namespace": "team-a",
+            "status": "valid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/team-b/workloads.yaml",
+            "documentIndex": 0,
+            "apiVersion": "batch/v1",
+            "kind": "Job",
+            "name": "migrate",
+            "namespace": "team-b",
+            "status": "invalid",
+            "schemaVersion": "1.30.0"
+          },
+          {
+            "path": "k8s/team-b/workloads.yaml",
+            "documentIndex": 1,
+            "apiVersion": "custom.io/v1beta1",
+            "kind": "Policy",
+            "name": "default",
+            "status": "unsupported-schema"
+          }
+        ],
+        "diagnostics": []
+      }
+    }
+  ]
+}
