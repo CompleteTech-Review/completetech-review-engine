@@ -1,0 +1,852 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "outline-trace-outcome-corpus-v1",
+  "checkerVersions": {
+    "rowLinks": "1.0.0",
+    "stepOutcomes": "1.0.0"
+  },
+  "scope": "Synthetic offline interaction corpus; normalized Gherkin evidence is model_inferred and does not represent test execution.",
+  "cases": [
+    {
+      "id": "linked-example-assertion-lost",
+      "description": "The authorized requirement keeps its linked example row, while the corresponding scenario loses its only Then step.",
+      "input": {
+        "beforeRows": {
+          "outlines": [
+            {
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "checkout order",
+              "references": [],
+              "steps": [
+                {
+                  "line": 11,
+                  "text": "When the customer checks out",
+                  "placeholders": []
+                }
+              ],
+              "examples": [
+                {
+                  "line": 20,
+                  "name": "orders",
+                  "references": [
+                    {
+                      "kind": "issue",
+                      "identifier": "acme/shop#42"
+                    }
+                  ],
+                  "headers": ["order"],
+                  "rows": [
+                    {
+                      "line": 22,
+                      "cells": ["A-17"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#42",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true
+        },
+        "afterRows": {
+          "outlines": [
+            {
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "checkout order",
+              "references": [],
+              "steps": [
+                {
+                  "line": 11,
+                  "text": "When the customer checks out",
+                  "placeholders": []
+                }
+              ],
+              "examples": [
+                {
+                  "line": 20,
+                  "name": "orders",
+                  "references": [
+                    {
+                      "kind": "issue",
+                      "identifier": "acme/shop#42"
+                    }
+                  ],
+                  "headers": ["order"],
+                  "rows": [
+                    {
+                      "line": 22,
+                      "cells": ["A-17"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#42",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true
+        },
+        "correspondences": [
+          {
+            "before": {
+              "path": "features/orders.feature",
+              "outlineLine": 10,
+              "examplesLine": 20,
+              "rowLine": 22
+            },
+            "after": {
+              "path": "features/orders.feature",
+              "outlineLine": 10,
+              "examplesLine": 20,
+              "rowLine": 22
+            }
+          }
+        ],
+        "beforeOutcomes": {
+          "scenarios": [
+            {
+              "id": "orders:checkout",
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "Checkout order",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "acme/shop#42"
+                }
+              ],
+              "steps": [
+                {
+                  "line": 11,
+                  "keyword": "when",
+                  "resolvedKeyword": "when"
+                },
+                {
+                  "line": 12,
+                  "keyword": "then",
+                  "resolvedKeyword": "then"
+                }
+              ]
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#42",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true
+        },
+        "afterOutcomes": {
+          "scenarios": [
+            {
+              "id": "orders:checkout",
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "Checkout order",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "acme/shop#42"
+                }
+              ],
+              "steps": [
+                {
+                  "line": 11,
+                  "keyword": "when",
+                  "resolvedKeyword": "when"
+                }
+              ]
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#42",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true
+        }
+      },
+      "expected": {
+        "retainedLinks": [
+          {
+            "kind": "issue",
+            "identifier": "acme/shop#42"
+          }
+        ],
+        "removedLinks": [],
+        "addedLinks": [],
+        "outcomeLosses": [
+          {
+            "scenarioId": "orders:checkout",
+            "kind": "issue",
+            "identifier": "acme/shop#42"
+          }
+        ],
+        "retainedOutcomes": [],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "moved-row-assertion-retained",
+      "description": "Explicit correspondence maps a moved row; its authorized link and the scenario assertion both remain.",
+      "input": {
+        "beforeRows": {
+          "outlines": [
+            {
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "checkout order",
+              "references": [],
+              "steps": [
+                {
+                  "line": 11,
+                  "text": "When the customer checks out",
+                  "placeholders": []
+                }
+              ],
+              "examples": [
+                {
+                  "line": 20,
+                  "name": "orders",
+                  "references": [
+                    {
+                      "kind": "issue",
+                      "identifier": "acme/shop#43"
+                    }
+                  ],
+                  "headers": ["order"],
+                  "rows": [
+                    {
+                      "line": 22,
+                      "cells": ["A-17"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#43",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true
+        },
+        "afterRows": {
+          "outlines": [
+            {
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "checkout order",
+              "references": [],
+              "steps": [
+                {
+                  "line": 11,
+                  "text": "When the customer checks out",
+                  "placeholders": []
+                }
+              ],
+              "examples": [
+                {
+                  "line": 20,
+                  "name": "orders",
+                  "references": [
+                    {
+                      "kind": "issue",
+                      "identifier": "acme/shop#43"
+                    }
+                  ],
+                  "headers": ["order"],
+                  "rows": [
+                    {
+                      "line": 27,
+                      "cells": ["A-17"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#43",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true
+        },
+        "correspondences": [
+          {
+            "before": {
+              "path": "features/orders.feature",
+              "outlineLine": 10,
+              "examplesLine": 20,
+              "rowLine": 22
+            },
+            "after": {
+              "path": "features/orders.feature",
+              "outlineLine": 10,
+              "examplesLine": 20,
+              "rowLine": 27
+            }
+          }
+        ],
+        "beforeOutcomes": {
+          "scenarios": [
+            {
+              "id": "orders:moved",
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "Checkout order",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "acme/shop#43"
+                }
+              ],
+              "steps": [
+                {
+                  "line": 11,
+                  "keyword": "when",
+                  "resolvedKeyword": "when"
+                },
+                {
+                  "line": 12,
+                  "keyword": "then",
+                  "resolvedKeyword": "then"
+                }
+              ]
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#43",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true
+        },
+        "afterOutcomes": {
+          "scenarios": [
+            {
+              "id": "orders:moved",
+              "path": "features/orders.feature",
+              "line": 30,
+              "name": "Checkout order",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "acme/shop#43"
+                }
+              ],
+              "steps": [
+                {
+                  "line": 31,
+                  "keyword": "when",
+                  "resolvedKeyword": "when"
+                },
+                {
+                  "line": 32,
+                  "keyword": "then",
+                  "resolvedKeyword": "then"
+                }
+              ]
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#43",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true
+        }
+      },
+      "expected": {
+        "retainedLinks": [
+          {
+            "kind": "issue",
+            "identifier": "acme/shop#43"
+          }
+        ],
+        "removedLinks": [],
+        "addedLinks": [],
+        "outcomeLosses": [],
+        "retainedOutcomes": [
+          {
+            "scenarioId": "orders:moved",
+            "kind": "issue",
+            "identifier": "acme/shop#43"
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "retargeted-row-outcome-unchanged",
+      "description": "The row moves from one authorized requirement to another while its scenario keeps an assertion for the new target.",
+      "input": {
+        "beforeRows": {
+          "outlines": [
+            {
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "checkout order",
+              "references": [],
+              "steps": [
+                {
+                  "line": 11,
+                  "text": "When the customer checks out",
+                  "placeholders": []
+                }
+              ],
+              "examples": [
+                {
+                  "line": 20,
+                  "name": "orders",
+                  "references": [
+                    {
+                      "kind": "issue",
+                      "identifier": "acme/shop#44"
+                    }
+                  ],
+                  "headers": ["order"],
+                  "rows": [
+                    {
+                      "line": 22,
+                      "cells": ["A-17"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#44",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true
+        },
+        "afterRows": {
+          "outlines": [
+            {
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "checkout order",
+              "references": [],
+              "steps": [
+                {
+                  "line": 11,
+                  "text": "When the customer checks out",
+                  "placeholders": []
+                }
+              ],
+              "examples": [
+                {
+                  "line": 20,
+                  "name": "orders",
+                  "references": [
+                    {
+                      "kind": "issue",
+                      "identifier": "acme/shop#45"
+                    }
+                  ],
+                  "headers": ["order"],
+                  "rows": [
+                    {
+                      "line": 22,
+                      "cells": ["A-17"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#45",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true
+        },
+        "correspondences": [
+          {
+            "before": {
+              "path": "features/orders.feature",
+              "outlineLine": 10,
+              "examplesLine": 20,
+              "rowLine": 22
+            },
+            "after": {
+              "path": "features/orders.feature",
+              "outlineLine": 10,
+              "examplesLine": 20,
+              "rowLine": 22
+            }
+          }
+        ],
+        "beforeOutcomes": {
+          "scenarios": [
+            {
+              "id": "orders:retarget",
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "Checkout order",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "acme/shop#44"
+                }
+              ],
+              "steps": [
+                {
+                  "line": 11,
+                  "keyword": "when",
+                  "resolvedKeyword": "when"
+                },
+                {
+                  "line": 12,
+                  "keyword": "then",
+                  "resolvedKeyword": "then"
+                }
+              ]
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#44",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true
+        },
+        "afterOutcomes": {
+          "scenarios": [
+            {
+              "id": "orders:retarget",
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "Checkout order",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "acme/shop#44"
+                }
+              ],
+              "steps": [
+                {
+                  "line": 11,
+                  "keyword": "when",
+                  "resolvedKeyword": "when"
+                },
+                {
+                  "line": 12,
+                  "keyword": "then",
+                  "resolvedKeyword": "then"
+                }
+              ]
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#44",
+              "source": "github-issue"
+            },
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#45",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true
+        }
+      },
+      "expected": {
+        "retainedLinks": [],
+        "removedLinks": [
+          {
+            "kind": "issue",
+            "identifier": "acme/shop#44"
+          }
+        ],
+        "addedLinks": [
+          {
+            "kind": "issue",
+            "identifier": "acme/shop#45"
+          }
+        ],
+        "outcomeLosses": [],
+        "retainedOutcomes": [
+          {
+            "scenarioId": "orders:retarget",
+            "kind": "issue",
+            "identifier": "acme/shop#44"
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "ambiguous-row-incomplete-parse",
+      "description": "One before row has two candidate destinations and the head scenario parse is incomplete, so both dimensions stay explicitly unknown.",
+      "input": {
+        "beforeRows": {
+          "outlines": [
+            {
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "checkout order",
+              "references": [],
+              "steps": [
+                {
+                  "line": 11,
+                  "text": "When the customer checks out",
+                  "placeholders": []
+                }
+              ],
+              "examples": [
+                {
+                  "line": 20,
+                  "name": "orders",
+                  "references": [
+                    {
+                      "kind": "issue",
+                      "identifier": "acme/shop#46"
+                    }
+                  ],
+                  "headers": ["order"],
+                  "rows": [
+                    {
+                      "line": 22,
+                      "cells": ["A-17"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#46",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true
+        },
+        "afterRows": {
+          "outlines": [
+            {
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "checkout order",
+              "references": [],
+              "steps": [
+                {
+                  "line": 11,
+                  "text": "When the customer checks out",
+                  "placeholders": []
+                }
+              ],
+              "examples": [
+                {
+                  "line": 20,
+                  "name": "orders",
+                  "references": [
+                    {
+                      "kind": "issue",
+                      "identifier": "acme/shop#46"
+                    }
+                  ],
+                  "headers": ["order"],
+                  "rows": [
+                    {
+                      "line": 27,
+                      "cells": ["A-17"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#46",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true
+        },
+        "correspondences": [
+          {
+            "before": {
+              "path": "features/orders.feature",
+              "outlineLine": 10,
+              "examplesLine": 20,
+              "rowLine": 22
+            },
+            "after": {
+              "path": "features/orders.feature",
+              "outlineLine": 10,
+              "examplesLine": 20,
+              "rowLine": 27
+            }
+          },
+          {
+            "before": {
+              "path": "features/orders.feature",
+              "outlineLine": 10,
+              "examplesLine": 20,
+              "rowLine": 22
+            },
+            "after": {
+              "path": "features/orders.feature",
+              "outlineLine": 10,
+              "examplesLine": 20,
+              "rowLine": 28
+            }
+          }
+        ],
+        "beforeOutcomes": {
+          "scenarios": [
+            {
+              "id": "orders:uncertain",
+              "path": "features/orders.feature",
+              "line": 10,
+              "name": "Checkout order",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "acme/shop#46"
+                }
+              ],
+              "steps": [
+                {
+                  "line": 11,
+                  "keyword": "when",
+                  "resolvedKeyword": "when"
+                },
+                {
+                  "line": 12,
+                  "keyword": "then",
+                  "resolvedKeyword": "then"
+                }
+              ]
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#46",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true
+        },
+        "afterOutcomes": {
+          "scenarios": [
+            {
+              "id": "orders:uncertain",
+              "path": "features/orders.feature",
+              "line": 30,
+              "name": "Checkout order",
+              "references": [
+                {
+                  "kind": "issue",
+                  "identifier": "acme/shop#46"
+                }
+              ],
+              "steps": [
+                {
+                  "line": 31,
+                  "keyword": "when",
+                  "resolvedKeyword": "when"
+                },
+                {
+                  "line": 32,
+                  "keyword": "then",
+                  "resolvedKeyword": "then"
+                }
+              ],
+              "parseComplete": false
+            }
+          ],
+          "authorizedTargets": [
+            {
+              "kind": "issue",
+              "identifier": "acme/shop#46",
+              "source": "github-issue"
+            }
+          ],
+          "inventoryComplete": true,
+          "parseComplete": false,
+          "dialectKnown": true
+        }
+      },
+      "expected": {
+        "retainedLinks": [],
+        "removedLinks": [],
+        "addedLinks": [],
+        "ambiguousRows": [
+          {
+            "side": "before",
+            "rowLine": 22
+          }
+        ],
+        "outcomeLosses": [],
+        "retainedOutcomes": [],
+        "inconclusive": [
+          {
+            "stage": "head",
+            "scenarioId": "orders:uncertain",
+            "reason": "incomplete_parse"
+          }
+        ]
+      }
+    }
+  ]
+}
