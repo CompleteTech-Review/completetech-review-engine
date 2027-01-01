@@ -1,0 +1,257 @@
+{
+  "version": 1,
+  "externalFloorsStatus": "open",
+  "cases": [
+    {
+      "id": "singleton-misses-multiple",
+      "category": "seeded",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "bucket": { "type": "integer", "minimum": 5, "maximum": 5, "multipleOf": 3 }
+        }
+      },
+      "expectedStatus": "complete",
+      "labels": [{ "path": ["bucket"], "code": "no-multiple-in-range" }],
+      "rationale": "Singleton integer interval [5, 5] is nonempty but contains no multiple of 3."
+    },
+    {
+      "id": "adjacent-negative-multiples-excluded",
+      "category": "seeded",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "offset": { "type": "integer", "minimum": -9, "maximum": -6, "multipleOf": 5 }
+        }
+      },
+      "expectedStatus": "complete",
+      "labels": [{ "path": ["offset"], "code": "no-multiple-in-range" }],
+      "rationale": "Interval [-9, -6] sits strictly between adjacent negative multiples -10 and -5."
+    },
+    {
+      "id": "exclusive-endpoints-exclude-multiples",
+      "category": "seeded",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "positiveGap": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "exclusiveMaximum": 5,
+            "multipleOf": 5
+          },
+          "negativeGap": {
+            "type": "integer",
+            "exclusiveMinimum": -5,
+            "exclusiveMaximum": 0,
+            "multipleOf": 5
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "labels": [
+        { "path": ["negativeGap"], "code": "no-multiple-in-range" },
+        { "path": ["positiveGap"], "code": "no-multiple-in-range" }
+      ],
+      "rationale": "Strict open bounds exclude 0, -5, and 5, leaving nonempty integer ranges with no multiple of 5."
+    },
+    {
+      "id": "nested-and-dotted-property-paths",
+      "category": "seeded",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "limits": {
+            "type": "object",
+            "properties": {
+              "window": { "type": "integer", "minimum": 1, "maximum": 3, "multipleOf": 4 }
+            }
+          },
+          "limits.window": { "type": "integer", "minimum": 2, "maximum": 4, "multipleOf": 5 }
+        }
+      },
+      "expectedStatus": "complete",
+      "labels": [
+        { "path": ["limits", "window"], "code": "no-multiple-in-range" },
+        { "path": ["limits.window"], "code": "no-multiple-in-range" }
+      ],
+      "rationale": "Nested path segments and literal dotted property names are tracked independently."
+    },
+    {
+      "id": "empty-intervals-stay-distinct",
+      "category": "seeded",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "reversed": { "type": "integer", "minimum": 10, "maximum": 5 },
+          "equalExclusive": {
+            "type": "integer",
+            "minimum": 5,
+            "exclusiveMaximum": 5,
+            "multipleOf": 5
+          },
+          "adjacentExclusive": {
+            "type": "integer",
+            "exclusiveMinimum": 4,
+            "exclusiveMaximum": 5,
+            "multipleOf": 2
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "labels": [
+        { "path": ["adjacentExclusive"], "code": "empty-integer-range" },
+        { "path": ["equalExclusive"], "code": "empty-integer-range" },
+        { "path": ["reversed"], "code": "empty-integer-range" }
+      ],
+      "rationale": "Empty integer intervals report empty-integer-range even when multipleOf is present."
+    },
+    {
+      "id": "safe-integer-extremes-mixed",
+      "category": "seeded",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "highMiss": {
+            "type": "integer",
+            "minimum": 9007199254740991,
+            "maximum": 9007199254740991,
+            "multipleOf": 9007199254740990
+          },
+          "highHit": {
+            "type": "integer",
+            "minimum": 9007199254740990,
+            "maximum": 9007199254740991,
+            "multipleOf": 9007199254740991
+          },
+          "lowMiss": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": -9007199254740991,
+            "multipleOf": 9007199254740990
+          }
+        }
+      },
+      "expectedStatus": "complete",
+      "labels": [
+        { "path": ["highMiss"], "code": "no-multiple-in-range" },
+        { "path": ["lowMiss"], "code": "no-multiple-in-range" }
+      ],
+      "rationale": "Exact BigInt arithmetic separates misses from hits at Number.MIN_SAFE_INTEGER and Number.MAX_SAFE_INTEGER."
+    },
+    {
+      "id": "zero-crossing-and-singleton-hits",
+      "category": "clean",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "crossesZero": { "type": "integer", "minimum": -1, "maximum": 1, "multipleOf": 100 },
+          "openZero": {
+            "type": "integer",
+            "exclusiveMinimum": -1,
+            "exclusiveMaximum": 1,
+            "multipleOf": 7
+          },
+          "singletonZero": { "type": "integer", "minimum": 0, "maximum": 0, "multipleOf": 99 },
+          "singletonMatch": { "type": "integer", "minimum": -6, "maximum": -6, "multipleOf": 3 }
+        }
+      },
+      "expectedStatus": "complete",
+      "labels": [],
+      "rationale": "Zero is a multiple of every positive integer and -6 is a multiple of 3."
+    },
+    {
+      "id": "unbounded-one-sided-and-unit-divisor",
+      "category": "clean",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "lowerOnly": { "type": "integer", "minimum": 1, "multipleOf": 10 },
+          "upperOnly": { "type": "integer", "maximum": -1, "multipleOf": 10 },
+          "unitDivisor": { "type": "integer", "minimum": 3, "maximum": 3, "multipleOf": 1 },
+          "noDivisor": { "type": "integer", "minimum": 3, "maximum": 4 },
+          "label": { "type": "string" }
+        }
+      },
+      "expectedStatus": "complete",
+      "labels": [],
+      "rationale": "One-sided intervals, divisor 1, omitted multipleOf, and non-integer primitives are clean."
+    },
+    {
+      "id": "inclusive-negative-and-positive-hits",
+      "category": "clean",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "negEndpoint": { "type": "integer", "minimum": -10, "maximum": -6, "multipleOf": 5 },
+          "posEndpoint": { "type": "integer", "minimum": 6, "maximum": 10, "multipleOf": 5 }
+        }
+      },
+      "expectedStatus": "complete",
+      "labels": [],
+      "rationale": "Inclusive endpoints -10 and 10 satisfy multipleOf 5."
+    },
+    {
+      "id": "inconclusive-fractional-divisor",
+      "category": "inconclusive",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "step": { "type": "integer", "minimum": 1, "maximum": 2, "multipleOf": 0.5 }
+        }
+      },
+      "expectedStatus": "inconclusive",
+      "labels": [],
+      "rationale": "Fractional divisors are outside the supported integer multipleOf subset."
+    },
+    {
+      "id": "inconclusive-composition",
+      "category": "inconclusive",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "choice": {
+            "anyOf": [
+              { "type": "integer", "minimum": 1, "maximum": 2, "multipleOf": 5 },
+              { "type": "integer", "minimum": 5, "maximum": 5, "multipleOf": 5 }
+            ]
+          }
+        }
+      },
+      "expectedStatus": "inconclusive",
+      "labels": [],
+      "rationale": "Composition keywords like anyOf are not evaluated."
+    },
+    {
+      "id": "inconclusive-malformed-bound",
+      "category": "inconclusive",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "badBound": {
+            "type": "integer",
+            "minimum": 1,
+            "exclusiveMaximum": true,
+            "multipleOf": 2
+          }
+        }
+      },
+      "expectedStatus": "inconclusive",
+      "labels": [],
+      "rationale": "Boolean draft-04 exclusive bounds are rejected as inconclusive."
+    },
+    {
+      "id": "inconclusive-number-type",
+      "category": "inconclusive",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "ratio": { "type": "number", "minimum": 1, "maximum": 2, "multipleOf": 5 }
+        }
+      },
+      "expectedStatus": "inconclusive",
+      "labels": [],
+      "rationale": "Non-integer number schemas with constraints are outside the accepted subset."
+    }
+  ]
+}
