@@ -1,0 +1,694 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "shared-loss",
+      "base": "parts-v1",
+      "head": "items-v1",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            { "schema": "shop", "table": "parts", "column": "retail_price" },
+            { "schema": "shop", "table": "parts", "column": "bulk_price" },
+            { "schema": "shop", "table": "parts", "column": "cost" },
+            { "schema": "shop", "table": "parts", "column": "surcharge" },
+            { "schema": "shop", "table": "parts", "column": "allowance" },
+            { "schema": "archive", "table": "items", "column": "surcharge" },
+            { "schema": "archive", "table": "items", "column": "list_price" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            { "schema": "plant", "table": "items", "column": "list_price" },
+            { "schema": "plant", "table": "items", "column": "trade_price" },
+            { "schema": "plant", "table": "items", "column": "unit_cost" },
+            { "schema": "plant", "table": "items", "column": "allowance" },
+            { "schema": "archive", "table": "items", "column": "surcharge" },
+            { "schema": "archive", "table": "items", "column": "list_price" }
+          ]
+        },
+        "beforeDependencies": {
+          "complete": true,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "retail_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "cost" }
+            },
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "retail_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "surcharge" }
+            },
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "cost" }
+            },
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "surcharge" }
+            },
+            {
+              "generatedColumn": { "schema": "archive", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "archive", "table": "items", "column": "surcharge" }
+            }
+          ]
+        },
+        "tableRenames": [
+          {
+            "from": { "schema": "shop", "table": "parts" },
+            "to": { "schema": "plant", "table": "items" }
+          }
+        ],
+        "columnRenames": [
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "retail_price" },
+            "to": { "schema": "plant", "table": "items", "column": "list_price" }
+          },
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+            "to": { "schema": "plant", "table": "items", "column": "trade_price" }
+          },
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "cost" },
+            "to": { "schema": "plant", "table": "items", "column": "unit_cost" }
+          }
+        ],
+        "sources": [
+          { "path": "migrations/012_move_parts.sql", "line": 18 },
+          { "path": "migrations/012_move_parts.sql", "line": 4 }
+        ],
+        "afterDependencies": {
+          "complete": true,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "unit_cost" }
+            },
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "surcharge" }
+            },
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "trade_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "unit_cost" }
+            },
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "trade_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "surcharge" }
+            },
+            {
+              "generatedColumn": { "schema": "archive", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "archive", "table": "items", "column": "surcharge" }
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "missing-generated-source-column",
+          "generatedColumn": { "schema": "shop", "table": "parts", "column": "retail_price" },
+          "renamedTo": { "schema": "plant", "table": "items", "column": "list_price" },
+          "sourceColumn": { "schema": "plant", "table": "items", "column": "surcharge" },
+          "sources": [
+            { "path": "migrations/012_move_parts.sql", "line": 4 },
+            { "path": "migrations/012_move_parts.sql", "line": 18 }
+          ]
+        },
+        {
+          "code": "missing-generated-source-column",
+          "generatedColumn": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+          "renamedTo": { "schema": "plant", "table": "items", "column": "trade_price" },
+          "sourceColumn": { "schema": "plant", "table": "items", "column": "surcharge" },
+          "sources": [
+            { "path": "migrations/012_move_parts.sql", "line": 4 },
+            { "path": "migrations/012_move_parts.sql", "line": 18 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "partial-replacement",
+      "base": "parts-v1",
+      "head": "items-v2",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            { "schema": "shop", "table": "parts", "column": "retail_price" },
+            { "schema": "shop", "table": "parts", "column": "bulk_price" },
+            { "schema": "shop", "table": "parts", "column": "cost" },
+            { "schema": "shop", "table": "parts", "column": "surcharge" },
+            { "schema": "shop", "table": "parts", "column": "allowance" },
+            { "schema": "archive", "table": "items", "column": "surcharge" },
+            { "schema": "archive", "table": "items", "column": "list_price" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            { "schema": "plant", "table": "items", "column": "list_price" },
+            { "schema": "plant", "table": "items", "column": "trade_price" },
+            { "schema": "plant", "table": "items", "column": "unit_cost" },
+            { "schema": "plant", "table": "items", "column": "allowance" },
+            { "schema": "archive", "table": "items", "column": "surcharge" },
+            { "schema": "archive", "table": "items", "column": "list_price" }
+          ]
+        },
+        "beforeDependencies": {
+          "complete": true,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "retail_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "cost" }
+            },
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "retail_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "surcharge" }
+            },
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "cost" }
+            },
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "surcharge" }
+            },
+            {
+              "generatedColumn": { "schema": "archive", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "archive", "table": "items", "column": "surcharge" }
+            }
+          ]
+        },
+        "tableRenames": [
+          {
+            "from": { "schema": "shop", "table": "parts" },
+            "to": { "schema": "plant", "table": "items" }
+          }
+        ],
+        "columnRenames": [
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "retail_price" },
+            "to": { "schema": "plant", "table": "items", "column": "list_price" }
+          },
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+            "to": { "schema": "plant", "table": "items", "column": "trade_price" }
+          },
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "cost" },
+            "to": { "schema": "plant", "table": "items", "column": "unit_cost" }
+          }
+        ],
+        "sources": [
+          { "path": "migrations/012_move_parts.sql", "line": 18 },
+          { "path": "migrations/012_move_parts.sql", "line": 4 }
+        ],
+        "afterDependencies": {
+          "complete": true,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "unit_cost" }
+            },
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "allowance" }
+            },
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "trade_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "unit_cost" }
+            },
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "trade_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "surcharge" }
+            },
+            {
+              "generatedColumn": { "schema": "archive", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "archive", "table": "items", "column": "surcharge" }
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "missing-generated-source-column",
+          "generatedColumn": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+          "renamedTo": { "schema": "plant", "table": "items", "column": "trade_price" },
+          "sourceColumn": { "schema": "plant", "table": "items", "column": "surcharge" },
+          "sources": [
+            { "path": "migrations/012_move_parts.sql", "line": 4 },
+            { "path": "migrations/012_move_parts.sql", "line": 18 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "corrected-replacement",
+      "base": "parts-v1",
+      "head": "items-v3",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            { "schema": "shop", "table": "parts", "column": "retail_price" },
+            { "schema": "shop", "table": "parts", "column": "bulk_price" },
+            { "schema": "shop", "table": "parts", "column": "cost" },
+            { "schema": "shop", "table": "parts", "column": "surcharge" },
+            { "schema": "shop", "table": "parts", "column": "allowance" },
+            { "schema": "archive", "table": "items", "column": "surcharge" },
+            { "schema": "archive", "table": "items", "column": "list_price" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            { "schema": "plant", "table": "items", "column": "list_price" },
+            { "schema": "plant", "table": "items", "column": "trade_price" },
+            { "schema": "plant", "table": "items", "column": "unit_cost" },
+            { "schema": "plant", "table": "items", "column": "allowance" },
+            { "schema": "archive", "table": "items", "column": "surcharge" },
+            { "schema": "archive", "table": "items", "column": "list_price" }
+          ]
+        },
+        "beforeDependencies": {
+          "complete": true,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "retail_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "cost" }
+            },
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "retail_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "surcharge" }
+            },
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "cost" }
+            },
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "surcharge" }
+            },
+            {
+              "generatedColumn": { "schema": "archive", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "archive", "table": "items", "column": "surcharge" }
+            }
+          ]
+        },
+        "tableRenames": [
+          {
+            "from": { "schema": "shop", "table": "parts" },
+            "to": { "schema": "plant", "table": "items" }
+          }
+        ],
+        "columnRenames": [
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "retail_price" },
+            "to": { "schema": "plant", "table": "items", "column": "list_price" }
+          },
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+            "to": { "schema": "plant", "table": "items", "column": "trade_price" }
+          },
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "cost" },
+            "to": { "schema": "plant", "table": "items", "column": "unit_cost" }
+          }
+        ],
+        "sources": [
+          { "path": "migrations/012_move_parts.sql", "line": 18 },
+          { "path": "migrations/012_move_parts.sql", "line": 4 }
+        ],
+        "afterDependencies": {
+          "complete": true,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "unit_cost" }
+            },
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "allowance" }
+            },
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "trade_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "unit_cost" }
+            },
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "trade_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "allowance" }
+            },
+            {
+              "generatedColumn": { "schema": "archive", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "archive", "table": "items", "column": "surcharge" }
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "coordinated-renames",
+      "base": "parts-v1",
+      "head": "items-v4",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            { "schema": "shop", "table": "parts", "column": "retail_price" },
+            { "schema": "shop", "table": "parts", "column": "bulk_price" },
+            { "schema": "shop", "table": "parts", "column": "cost" },
+            { "schema": "shop", "table": "parts", "column": "surcharge" },
+            { "schema": "shop", "table": "parts", "column": "allowance" },
+            { "schema": "archive", "table": "items", "column": "surcharge" },
+            { "schema": "archive", "table": "items", "column": "list_price" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            { "schema": "plant", "table": "items", "column": "list_price" },
+            { "schema": "plant", "table": "items", "column": "trade_price" },
+            { "schema": "plant", "table": "items", "column": "unit_cost" },
+            { "schema": "plant", "table": "items", "column": "allowance" },
+            { "schema": "archive", "table": "items", "column": "surcharge" },
+            { "schema": "archive", "table": "items", "column": "list_price" },
+            { "schema": "plant", "table": "items", "column": "fee" }
+          ]
+        },
+        "beforeDependencies": {
+          "complete": true,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "retail_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "cost" }
+            },
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "retail_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "surcharge" }
+            },
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "cost" }
+            },
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "surcharge" }
+            },
+            {
+              "generatedColumn": { "schema": "archive", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "archive", "table": "items", "column": "surcharge" }
+            }
+          ]
+        },
+        "tableRenames": [
+          {
+            "from": { "schema": "shop", "table": "parts" },
+            "to": { "schema": "plant", "table": "items" }
+          }
+        ],
+        "columnRenames": [
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "retail_price" },
+            "to": { "schema": "plant", "table": "items", "column": "list_price" }
+          },
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+            "to": { "schema": "plant", "table": "items", "column": "trade_price" }
+          },
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "cost" },
+            "to": { "schema": "plant", "table": "items", "column": "unit_cost" }
+          },
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "surcharge" },
+            "to": { "schema": "plant", "table": "items", "column": "fee" }
+          }
+        ],
+        "sources": [
+          { "path": "migrations/012_move_parts.sql", "line": 18 },
+          { "path": "migrations/012_move_parts.sql", "line": 4 }
+        ],
+        "afterDependencies": {
+          "complete": true,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "unit_cost" }
+            },
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "fee" }
+            },
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "trade_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "unit_cost" }
+            },
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "trade_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "fee" }
+            },
+            {
+              "generatedColumn": { "schema": "archive", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "archive", "table": "items", "column": "surcharge" }
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unchanged-identity",
+      "base": "bins-v1",
+      "head": "bins-v2",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            { "schema": "stock", "table": "bins", "column": "free" },
+            { "schema": "stock", "table": "bins", "column": "capacity" },
+            { "schema": "stock", "table": "bins", "column": "used" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            { "schema": "stock", "table": "bins", "column": "free" },
+            { "schema": "stock", "table": "bins", "column": "capacity" }
+          ]
+        },
+        "beforeDependencies": {
+          "complete": true,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "stock", "table": "bins", "column": "free" },
+              "sourceColumn": { "schema": "stock", "table": "bins", "column": "capacity" }
+            },
+            {
+              "generatedColumn": { "schema": "stock", "table": "bins", "column": "free" },
+              "sourceColumn": { "schema": "stock", "table": "bins", "column": "used" }
+            }
+          ]
+        },
+        "afterDependencies": {
+          "complete": true,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "stock", "table": "bins", "column": "free" },
+              "sourceColumn": { "schema": "stock", "table": "bins", "column": "capacity" }
+            },
+            {
+              "generatedColumn": { "schema": "stock", "table": "bins", "column": "free" },
+              "sourceColumn": { "schema": "stock", "table": "bins", "column": "used" }
+            }
+          ]
+        },
+        "tableRenames": [],
+        "columnRenames": [],
+        "sources": [{ "path": "migrations/024_bins.sql", "line": 7 }]
+      },
+      "expected": [
+        {
+          "code": "missing-generated-source-column",
+          "generatedColumn": { "schema": "stock", "table": "bins", "column": "free" },
+          "sourceColumn": { "schema": "stock", "table": "bins", "column": "used" },
+          "sources": [{ "path": "migrations/024_bins.sql", "line": 7 }]
+        }
+      ]
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "ambiguous-table",
+      "base": "merge-v1",
+      "head": "merge-v2",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            { "schema": "shop", "table": "parts", "column": "retail_price" },
+            { "schema": "shop", "table": "parts", "column": "bulk_price" },
+            { "schema": "shop", "table": "parts", "column": "surcharge" },
+            { "schema": "archive", "table": "items", "column": "surcharge" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [{ "schema": "plant", "table": "items", "column": "list_price" }]
+        },
+        "beforeDependencies": {
+          "complete": true,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "retail_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "surcharge" }
+            },
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "surcharge" }
+            }
+          ]
+        },
+        "afterDependencies": {
+          "complete": true,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "surcharge" }
+            }
+          ]
+        },
+        "tableRenames": [
+          {
+            "from": { "schema": "shop", "table": "parts" },
+            "to": { "schema": "plant", "table": "items" }
+          },
+          {
+            "from": { "schema": "archive", "table": "items" },
+            "to": { "schema": "plant", "table": "items" }
+          }
+        ],
+        "columnRenames": [
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "retail_price" },
+            "to": { "schema": "plant", "table": "items", "column": "list_price" }
+          }
+        ],
+        "sources": [{ "path": "migrations/030_merge.sql", "line": 9 }]
+      },
+      "error": "conflicting table rename"
+    },
+    {
+      "id": "ambiguous-column",
+      "base": "merge-v3",
+      "head": "merge-v4",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            { "schema": "shop", "table": "parts", "column": "retail_price" },
+            { "schema": "shop", "table": "parts", "column": "bulk_price" },
+            { "schema": "shop", "table": "parts", "column": "surcharge" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [{ "schema": "plant", "table": "items", "column": "list_price" }]
+        },
+        "beforeDependencies": {
+          "complete": true,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "retail_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "surcharge" }
+            },
+            {
+              "generatedColumn": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+              "sourceColumn": { "schema": "shop", "table": "parts", "column": "surcharge" }
+            }
+          ]
+        },
+        "afterDependencies": {
+          "complete": true,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "plant", "table": "items", "column": "list_price" },
+              "sourceColumn": { "schema": "plant", "table": "items", "column": "surcharge" }
+            }
+          ]
+        },
+        "tableRenames": [
+          {
+            "from": { "schema": "shop", "table": "parts" },
+            "to": { "schema": "plant", "table": "items" }
+          }
+        ],
+        "columnRenames": [
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "retail_price" },
+            "to": { "schema": "plant", "table": "items", "column": "list_price" }
+          },
+          {
+            "from": { "schema": "shop", "table": "parts", "column": "bulk_price" },
+            "to": { "schema": "plant", "table": "items", "column": "list_price" }
+          }
+        ],
+        "sources": [{ "path": "migrations/030_merge.sql", "line": 9 }]
+      },
+      "error": "conflicting column rename"
+    },
+    {
+      "id": "incomplete-dependencies",
+      "base": "bins-v1",
+      "head": "bins-v3",
+      "input": {
+        "before": {
+          "complete": true,
+          "columns": [
+            { "schema": "stock", "table": "bins", "column": "free" },
+            { "schema": "stock", "table": "bins", "column": "capacity" },
+            { "schema": "stock", "table": "bins", "column": "used" }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "columns": [
+            { "schema": "stock", "table": "bins", "column": "free" },
+            { "schema": "stock", "table": "bins", "column": "capacity" }
+          ]
+        },
+        "beforeDependencies": {
+          "complete": true,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "stock", "table": "bins", "column": "free" },
+              "sourceColumn": { "schema": "stock", "table": "bins", "column": "capacity" }
+            },
+            {
+              "generatedColumn": { "schema": "stock", "table": "bins", "column": "free" },
+              "sourceColumn": { "schema": "stock", "table": "bins", "column": "used" }
+            }
+          ]
+        },
+        "afterDependencies": {
+          "complete": false,
+          "dependencies": [
+            {
+              "generatedColumn": { "schema": "stock", "table": "bins", "column": "free" },
+              "sourceColumn": { "schema": "stock", "table": "bins", "column": "capacity" }
+            },
+            {
+              "generatedColumn": { "schema": "stock", "table": "bins", "column": "free" },
+              "sourceColumn": { "schema": "stock", "table": "bins", "column": "used" }
+            }
+          ]
+        },
+        "tableRenames": [],
+        "columnRenames": [],
+        "sources": [{ "path": "migrations/024_bins.sql", "line": 7 }]
+      },
+      "error": "incomplete dependency inventory"
+    }
+  ]
+}
