@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "exchange-with-dynamic-unknown",
+      "category": "seeded",
+      "description": "Two callers exchange event-specific literals while retaining the global histogram; one call site moves and an unrelated old mismatch persists.",
+      "before": {
+        "complete": true,
+        "events": [
+          {
+            "name": "checkout_started",
+            "properties": [
+              { "name": "source", "type": "\"checkout\" | \"shared\"", "required": true }
+            ]
+          },
+          {
+            "name": "signup_started",
+            "properties": [
+              { "name": "source", "type": "\"signup\" | \"shared\"", "required": true }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "events": [
+          {
+            "name": "checkout_started",
+            "properties": [
+              { "name": "source", "type": "\"checkout\" | \"shared\"", "required": true }
+            ]
+          },
+          {
+            "name": "signup_started",
+            "properties": [
+              { "name": "source", "type": "\"signup\" | \"shared\"", "required": true }
+            ]
+          }
+        ]
+      },
+      "base": {
+        "complete": true,
+        "emissions": [
+          {
+            "identity": "checkout-main",
+            "event": "checkout_started",
+            "property": "source",
+            "kind": "literal",
+            "value": "checkout",
+            "path": "src/checkout.ts",
+            "line": 12
+          },
+          {
+            "identity": "signup-main",
+            "event": "signup_started",
+            "property": "source",
+            "kind": "literal",
+            "value": "signup",
+            "path": "src/signup.ts",
+            "line": 20
+          },
+          {
+            "identity": "checkout-legacy",
+            "event": "checkout_started",
+            "property": "source",
+            "kind": "literal",
+            "value": "legacy",
+            "path": "src/legacy.ts",
+            "line": 7
+          },
+          {
+            "identity": "checkout-dynamic",
+            "event": "checkout_started",
+            "property": "source",
+            "kind": "dynamic",
+            "path": "src/dynamic.ts",
+            "line": 4
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "emissions": [
+          {
+            "identity": "checkout-main",
+            "event": "checkout_started",
+            "property": "source",
+            "kind": "literal",
+            "value": "signup",
+            "path": "src/flows/checkout.ts",
+            "line": 44
+          },
+          {
+            "identity": "signup-main",
+            "event": "signup_started",
+            "property": "source",
+            "kind": "literal",
+            "value": "checkout",
+            "path": "src/signup.ts",
+            "line": 20
+          },
+          {
+            "identity": "checkout-legacy",
+            "event": "checkout_started",
+            "property": "source",
+            "kind": "literal",
+            "value": "legacy",
+            "path": "src/legacy.ts",
+            "line": 7
+          },
+          {
+            "identity": "checkout-dynamic",
+            "event": "checkout_started",
+            "property": "source",
+            "kind": "dynamic",
+            "path": "src/dynamic.ts",
+            "line": 4
+          }
+        ]
+      },
+      "expectedFindings": [
+        {
+          "code": "incompatible-literal",
+          "event": "checkout_started",
+          "property": "source",
+          "identity": "checkout-main",
+          "value": "signup",
+          "path": "src/flows/checkout.ts",
+          "line": 44
+        },
+        {
+          "code": "incompatible-literal",
+          "event": "signup_started",
+          "property": "source",
+          "identity": "signup-main",
+          "value": "checkout",
+          "path": "src/signup.ts",
+          "line": 20
+        }
+      ],
+      "expectedUncertainties": [
+        {
+          "reason": "dynamic-value",
+          "event": "checkout_started",
+          "property": "source",
+          "identity": "checkout-dynamic",
+          "path": "src/dynamic.ts",
+          "line": 4
+        }
+      ]
+    },
+    {
+      "id": "shared-values-clean",
+      "category": "clean",
+      "description": "Both events use a literal explicitly allowed by their unchanged schemas.",
+      "before": {
+        "complete": true,
+        "events": [
+          {
+            "name": "checkout_started",
+            "properties": [
+              { "name": "source", "type": "\"checkout\" | \"shared\"", "required": true }
+            ]
+          },
+          {
+            "name": "signup_started",
+            "properties": [
+              { "name": "source", "type": "\"signup\" | \"shared\"", "required": true }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "events": [
+          {
+            "name": "checkout_started",
+            "properties": [
+              { "name": "source", "type": "\"checkout\" | \"shared\"", "required": true }
+            ]
+          },
+          {
+            "name": "signup_started",
+            "properties": [
+              { "name": "source", "type": "\"signup\" | \"shared\"", "required": true }
+            ]
+          }
+        ]
+      },
+      "base": {
+        "complete": true,
+        "emissions": [
+          {
+            "identity": "checkout-shared",
+            "event": "checkout_started",
+            "property": "source",
+            "kind": "literal",
+            "value": "shared",
+            "path": "src/checkout.ts",
+            "line": 12
+          },
+          {
+            "identity": "signup-shared",
+            "event": "signup_started",
+            "property": "source",
+            "kind": "literal",
+            "value": "shared",
+            "path": "src/signup.ts",
+            "line": 20
+          }
+        ]
+      },
+      "head": {
+        "complete": true,
+        "emissions": [
+          {
+            "identity": "checkout-shared",
+            "event": "checkout_started",
+            "property": "source",
+            "kind": "literal",
+            "value": "shared",
+            "path": "src/checkout.ts",
+            "line": 12
+          },
+          {
+            "identity": "signup-shared",
+            "event": "signup_started",
+            "property": "source",
+            "kind": "literal",
+            "value": "shared",
+            "path": "src/signup.ts",
+            "line": 20
+          }
+        ]
+      },
+      "expectedFindings": [],
+      "expectedUncertainties": []
+    }
+  ]
+}
