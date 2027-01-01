@@ -428,27 +428,57 @@ export function createAggregateCheckLifecycle(
           new CheckRunLifecycleError('configuration', 'composed check does not match the run'),
         );
       }
-      if (payload?.annotations !== undefined && !Array.isArray(payload.annotations)) {
+      let inputAnnotations: readonly CheckRunAnnotation[] | undefined;
+      try {
+        inputAnnotations = payload?.annotations;
+      } catch {
+        return Promise.reject(
+          new CheckRunLifecycleError('configuration', 'annotations could not be read'),
+        );
+      }
+      if (inputAnnotations !== undefined && !Array.isArray(inputAnnotations)) {
         return Promise.reject(
           new CheckRunLifecycleError('configuration', 'annotations must be an array'),
         );
       }
       const annotations: CheckRunAnnotation[] = [];
-      if (payload?.annotations !== undefined) {
-        for (const annotation of payload.annotations) {
-          if (!annotation || typeof annotation !== 'object') {
-            return Promise.reject(
-              new CheckRunLifecycleError('configuration', 'annotation entry must be an object'),
-            );
+      try {
+        if (inputAnnotations !== undefined) {
+          for (const annotation of inputAnnotations) {
+            if (!annotation || typeof annotation !== 'object') {
+              return Promise.reject(
+                new CheckRunLifecycleError('configuration', 'annotation entry must be an object'),
+              );
+            }
+            const snapshot = {
+              path: annotation.path,
+              start_line: annotation.start_line,
+              end_line: annotation.end_line,
+              annotation_level: annotation.annotation_level,
+              message: annotation.message,
+            };
+            if (
+              typeof snapshot.path !== 'string' ||
+              snapshot.path.length === 0 ||
+              !Number.isSafeInteger(snapshot.start_line) ||
+              snapshot.start_line <= 0 ||
+              !Number.isSafeInteger(snapshot.end_line) ||
+              snapshot.end_line < snapshot.start_line ||
+              !['notice', 'warning', 'failure'].includes(snapshot.annotation_level) ||
+              typeof snapshot.message !== 'string' ||
+              snapshot.message.length === 0
+            ) {
+              return Promise.reject(
+                new CheckRunLifecycleError('configuration', 'annotation entry is invalid'),
+              );
+            }
+            annotations.push(snapshot);
           }
-          annotations.push({
-            path: annotation.path,
-            start_line: annotation.start_line,
-            end_line: annotation.end_line,
-            annotation_level: annotation.annotation_level,
-            message: annotation.message,
-          });
         }
+      } catch {
+        return Promise.reject(
+          new CheckRunLifecycleError('configuration', 'annotations could not be snapshotted'),
+        );
       }
       const output = {
         title: check.output.title,
