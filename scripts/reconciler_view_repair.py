@@ -18,7 +18,7 @@ import math
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from planning_view_drift import OBSERVABLE_FIELDS, compare_views
+from planning_view_drift import MAX_SETTING_DEPTH, OBSERVABLE_FIELDS, compare_views
 
 
 @dataclass(frozen=True)
@@ -113,6 +113,56 @@ def _views_snapshot(views: list[dict[str, Any]]) -> list[str]:
     return sorted(_canonical(view) for view in views)
 
 
+def _snapshot_json_value(value: Any, active: set[int] | None = None) -> Any:
+    """Validate and copy a value conforming to the planning_view_drift JSON model."""
+    if value is None or type(value) in (str, bool, int):
+        return value
+    if type(value) is float and math.isfinite(value):
+        return value
+    if type(value) in (list, dict):
+        active = set() if active is None else active
+        if id(value) in active:
+            raise ValueError('cyclic view setting')
+        if len(active) >= MAX_SETTING_DEPTH:
+            raise ValueError('view setting is too deeply nested')
+        active.add(id(value))
+        try:
+            if type(value) is dict:
+                result: dict[str, Any] = {}
+                for key, item in value.items():
+                    if type(key) is not str:
+                        raise ValueError('view setting keys must be strings')
+                    result[key] = _snapshot_json_value(item, active)
+                return result
+            return [_snapshot_json_value(item, active) for item in value]
+        finally:
+            active.remove(id(value))
+    raise ValueError('view setting must be a JSON value')
+
+
+def _snapshot_registry(registry: Any) -> dict[str, Any]:
+    """Capture supported observable JSON values from a registry once."""
+    if not isinstance(registry, dict) or not isinstance(registry.get('views'), list):
+        raise ValueError('registry must contain a views list')
+    views: list[dict[str, Any]] = []
+    seen_names: set[str] = set()
+    for view in registry['views']:
+        if not isinstance(view, dict):
+            raise ValueError('registry views must have nonempty string names')
+        name = view.get('name')
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError('registry views must have nonempty string names')
+        if name in seen_names:
+            raise ValueError('registry contains duplicate view names')
+        seen_names.add(name)
+        entry: dict[str, Any] = {'name': name}
+        for observable in OBSERVABLE_FIELDS:
+            if observable in view:
+                entry[observable] = _snapshot_json_value(view[observable])
+        views.append(entry)
+    return {'views': views}
+
+
 def _find_registry_view(registry: dict[str, Any], view_name: str) -> dict[str, Any] | None:
     views = registry.get('views')
     if not isinstance(views, list):
@@ -160,8 +210,12 @@ def repair_view_setting(
     if authorization.project_id != project_id:
         return _result('denied', reason='project_mismatch')
 
+    authorization_id = authorization.authorization_id
+    authorized_by = authorization.authorized_by
     view_name = authorization.view_name
     field = authorization.field
+    auth_observed_at = authorization.observed_at
+    max_age_seconds = authorization.max_age_seconds
 
     if field not in OBSERVABLE_FIELDS or field not in ports.supported_fields:
         return _result(
@@ -171,7 +225,12 @@ def repair_view_setting(
         )
 
     try:
-        registry_view = _find_registry_view(registry, view_name)
+        registry_snapshot = _snapshot_registry(registry)
+    except (TypeError, ValueError) as exc:
+        return _result('denied', reason='invalid_registry', error=str(exc))
+
+    try:
+        registry_view = _find_registry_view(registry_snapshot, view_name)
     except ValueError as exc:
         return _result('denied', reason='invalid_registry', error=str(exc))
 
@@ -188,8 +247,10 @@ def repair_view_setting(
     registry_value = registry_view[field]
     try:
         registry_canonical = _canonical(registry_value)
-        expected_canonical = _canonical(authorization.expected_value)
-        prior_canonical = _canonical(authorization.prior_observed_value)
+        expected_value = _snapshot_json_value(authorization.expected_value)
+        prior_observed_value = _snapshot_json_value(authorization.prior_observed_value)
+        expected_canonical = _canonical(expected_value)
+        prior_canonical = _canonical(prior_observed_value)
     except (TypeError, ValueError) as exc:
         return _result('denied', reason='invalid_value', error=str(exc))
 
@@ -199,7 +260,7 @@ def repair_view_setting(
     if prior_canonical == registry_canonical:
         return _result('denied', reason='no_divergence_authorized')
 
-    if not _is_fresh(authorization.observed_at, now, authorization.max_age_seconds):
+    if not _is_fresh(auth_observed_at, now, max_age_seconds):
         return _result('denied', reason='stale_prior_observation')
 
     try:
@@ -221,11 +282,11 @@ def repair_view_setting(
         )
 
     pre_observed_at = pre_inventory.get('observed_at')
-    if not _is_fresh(pre_observed_at, now, authorization.max_age_seconds):
+    if not _is_fresh(pre_observed_at, now, max_age_seconds):
         return _result('denied', reason='stale_inventory')
 
     try:
-        drift_report = compare_views(registry, pre_inventory)
+        drift_report = compare_views(registry_snapshot, pre_inventory)
     except ValueError as exc:
         return _result('denied', reason='invalid_inventory', error=str(exc))
 
@@ -356,7 +417,7 @@ def repair_view_setting(
             drift_report=drift_report,
         )
 
-    if not _is_fresh(post_observed_at, now, authorization.max_age_seconds):
+    if not _is_fresh(post_observed_at, now, max_age_seconds):
         return _result(
             'failed_confirmation',
             applied=True,
@@ -365,7 +426,7 @@ def repair_view_setting(
         )
 
     try:
-        post_report = compare_views(registry, post_inventory)
+        post_report = compare_views(registry_snapshot, post_inventory)
     except ValueError as exc:
         return _result(
             'failed_confirmation',
@@ -423,10 +484,10 @@ def repair_view_setting(
         'project_id': project_id,
         'view_name': view_name,
         'field': field,
-        'previous_value': previous_value,
-        'new_value': new_value,
-        'authorization_id': authorization.authorization_id,
-        'authorized_by': authorization.authorized_by,
+        'previous_value': copy.deepcopy(previous_value),
+        'new_value': copy.deepcopy(new_value),
+        'authorization_id': authorization_id,
+        'authorized_by': authorized_by,
         'pre_observed_at': pre_observed_at,
         'post_observed_at': post_observed_at,
         'verified_at': now,

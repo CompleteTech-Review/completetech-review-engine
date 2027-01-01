@@ -1,0 +1,236 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "rename-collapses-coemitted-checkout-values",
+      "description": "A rename and identity mapping converge at one checkout call; profile uses the same source names at mutually exclusive calls.",
+      "before": {
+        "complete": true,
+        "mappings": [
+          {
+            "event": "checkout",
+            "sourceProperty": "legacy_user",
+            "destinationProperty": "legacy_user"
+          },
+          { "event": "checkout", "sourceProperty": "user_id", "destinationProperty": "user_id" },
+          {
+            "event": "profile",
+            "sourceProperty": "legacy_user",
+            "destinationProperty": "legacy_user"
+          },
+          { "event": "profile", "sourceProperty": "user_id", "destinationProperty": "user_id" }
+        ],
+        "emissions": [
+          {
+            "event": "checkout",
+            "path": "src/checkout.ts",
+            "line": 42,
+            "properties": ["legacy_user", "user_id"]
+          },
+          {
+            "event": "profile",
+            "path": "src/profile/legacy.ts",
+            "line": 18,
+            "properties": ["legacy_user"]
+          },
+          {
+            "event": "profile",
+            "path": "src/profile/current.ts",
+            "line": 31,
+            "properties": ["user_id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "mappings": [
+          {
+            "event": "checkout",
+            "sourceProperty": "legacy_user",
+            "destinationProperty": "user_id"
+          },
+          { "event": "checkout", "sourceProperty": "user_id", "destinationProperty": "user_id" },
+          { "event": "profile", "sourceProperty": "legacy_user", "destinationProperty": "user_id" },
+          { "event": "profile", "sourceProperty": "user_id", "destinationProperty": "user_id" }
+        ],
+        "emissions": [
+          {
+            "event": "checkout",
+            "path": "src/checkout.ts",
+            "line": 42,
+            "properties": ["legacy_user", "user_id"]
+          },
+          {
+            "event": "profile",
+            "path": "src/profile/legacy.ts",
+            "line": 18,
+            "properties": ["legacy_user"]
+          },
+          {
+            "event": "profile",
+            "path": "src/profile/current.ts",
+            "line": 31,
+            "properties": ["user_id"]
+          }
+        ]
+      },
+      "expectedBefore": [],
+      "expectedAfter": [
+        {
+          "event": "checkout",
+          "sourceProperties": ["legacy_user", "user_id"],
+          "destinationProperty": "user_id",
+          "path": "src/checkout.ts",
+          "line": 42
+        }
+      ],
+      "expectedDiagnosticsBefore": [],
+      "expectedDiagnosticsAfter": []
+    },
+    {
+      "id": "moving-property-to-separate-call-removes-collision",
+      "description": "The revised checkout inventory moves user_id to a separate call, removing the only co-emission collision.",
+      "before": {
+        "complete": true,
+        "mappings": [
+          {
+            "event": "checkout",
+            "sourceProperty": "legacy_user",
+            "destinationProperty": "user_id"
+          },
+          { "event": "checkout", "sourceProperty": "user_id", "destinationProperty": "user_id" }
+        ],
+        "emissions": [
+          {
+            "event": "checkout",
+            "path": "src/checkout.ts",
+            "line": 42,
+            "properties": ["legacy_user", "user_id"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "mappings": [
+          {
+            "event": "checkout",
+            "sourceProperty": "legacy_user",
+            "destinationProperty": "user_id"
+          },
+          { "event": "checkout", "sourceProperty": "user_id", "destinationProperty": "user_id" }
+        ],
+        "emissions": [
+          {
+            "event": "checkout",
+            "path": "src/checkout.ts",
+            "line": 42,
+            "properties": ["legacy_user"]
+          },
+          { "event": "checkout", "path": "src/checkout.ts", "line": 47, "properties": ["user_id"] }
+        ]
+      },
+      "expectedBefore": [
+        {
+          "event": "checkout",
+          "sourceProperties": ["legacy_user", "user_id"],
+          "destinationProperty": "user_id",
+          "path": "src/checkout.ts",
+          "line": 42
+        }
+      ],
+      "expectedAfter": [],
+      "expectedDiagnosticsBefore": [],
+      "expectedDiagnosticsAfter": []
+    },
+    {
+      "id": "missing-and-contradictory-mappings-remain-diagnostics",
+      "description": "Missing and conflicting event-scoped mappings are retained as separate diagnostics and do not produce supported collisions.",
+      "before": {
+        "complete": true,
+        "mappings": [
+          {
+            "event": "checkout",
+            "sourceProperty": "legacy_user",
+            "destinationProperty": "user_id"
+          },
+          { "event": "checkout", "sourceProperty": "user_id", "destinationProperty": "user_id" },
+          { "event": "profile", "sourceProperty": "legacy_user", "destinationProperty": "user_id" }
+        ],
+        "emissions": [
+          {
+            "event": "checkout",
+            "path": "src/checkout.ts",
+            "line": 42,
+            "properties": ["legacy_user", "user_id", "account_ref"]
+          },
+          {
+            "event": "profile",
+            "path": "src/profile.ts",
+            "line": 12,
+            "properties": ["legacy_user"]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "mappings": [
+          {
+            "event": "checkout",
+            "sourceProperty": "legacy_user",
+            "destinationProperty": "user_id"
+          },
+          {
+            "event": "checkout",
+            "sourceProperty": "legacy_user",
+            "destinationProperty": "account_id"
+          },
+          { "event": "checkout", "sourceProperty": "user_id", "destinationProperty": "user_id" },
+          { "event": "profile", "sourceProperty": "legacy_user", "destinationProperty": "user_id" }
+        ],
+        "emissions": [
+          {
+            "event": "checkout",
+            "path": "src/checkout.ts",
+            "line": 42,
+            "properties": ["legacy_user", "user_id", "account_ref"]
+          },
+          {
+            "event": "profile",
+            "path": "src/profile.ts",
+            "line": 12,
+            "properties": ["legacy_user"]
+          }
+        ]
+      },
+      "expectedBefore": [
+        {
+          "event": "checkout",
+          "sourceProperties": ["legacy_user", "user_id"],
+          "destinationProperty": "user_id",
+          "path": "src/checkout.ts",
+          "line": 42
+        }
+      ],
+      "expectedAfter": [],
+      "expectedDiagnosticsBefore": [
+        {
+          "code": "missing-mapping",
+          "event": "checkout",
+          "sourceProperty": "account_ref",
+          "path": "src/checkout.ts",
+          "line": 42
+        }
+      ],
+      "expectedDiagnosticsAfter": [
+        { "code": "conflicting-mapping", "event": "checkout", "sourceProperty": "legacy_user" },
+        {
+          "code": "missing-mapping",
+          "event": "checkout",
+          "sourceProperty": "account_ref",
+          "path": "src/checkout.ts",
+          "line": 42
+        }
+      ]
+    }
+  ]
+}
