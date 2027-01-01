@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "checkout": {
+    "flowId": "checkout",
+    "startStateId": "cart",
+    "requiredStepId": "review",
+    "event": "order_reviewed",
+    "terminals": ["delivery", "pickup"],
+    "edges": [
+      { "from": "cart", "action": "open_review", "to": "review", "events": [] },
+      { "from": "review", "action": "confirm", "to": "payment", "events": ["order_reviewed"] },
+      { "from": "payment", "action": "ship", "to": "delivery", "events": [] },
+      { "from": "payment", "action": "collect", "to": "pickup", "events": [] }
+    ]
+  },
+  "cases": [
+    {
+      "id": "shortcut-skips-both",
+      "kind": "seeded",
+      "added": [{ "from": "cart", "action": "express", "to": "delivery", "events": [] }],
+      "expected": [
+        {
+          "obligation": "step",
+          "target": "review",
+          "terminal": "delivery",
+          "path": ["cart", "delivery"]
+        },
+        {
+          "obligation": "event",
+          "target": "order_reviewed",
+          "terminal": "delivery",
+          "path": ["express"]
+        }
+      ]
+    },
+    {
+      "id": "event-only",
+      "kind": "seeded",
+      "added": [
+        { "from": "cart", "action": "express", "to": "delivery", "events": ["order_reviewed"] }
+      ],
+      "expected": [
+        {
+          "obligation": "step",
+          "target": "review",
+          "terminal": "delivery",
+          "path": ["cart", "delivery"]
+        }
+      ]
+    },
+    {
+      "id": "screen-only",
+      "kind": "seeded",
+      "added": [
+        {
+          "from": "review",
+          "action": "quick_ship",
+          "to": "delivery",
+          "events": ["shipping_selected"]
+        }
+      ],
+      "expected": [
+        {
+          "obligation": "event",
+          "target": "order_reviewed",
+          "terminal": "delivery",
+          "path": ["open_review", "quick_ship"]
+        }
+      ]
+    },
+    {
+      "id": "both-terminals",
+      "kind": "seeded",
+      "added": [
+        { "from": "cart", "action": "pay_now", "to": "payment", "events": [], "condition": "known" }
+      ],
+      "expected": [
+        {
+          "obligation": "step",
+          "target": "review",
+          "terminal": "delivery",
+          "path": ["cart", "payment", "delivery"]
+        },
+        {
+          "obligation": "step",
+          "target": "review",
+          "terminal": "pickup",
+          "path": ["cart", "payment", "pickup"]
+        },
+        {
+          "obligation": "event",
+          "target": "order_reviewed",
+          "terminal": "delivery",
+          "path": ["pay_now", "ship"]
+        },
+        {
+          "obligation": "event",
+          "target": "order_reviewed",
+          "terminal": "pickup",
+          "path": ["pay_now", "collect"]
+        }
+      ]
+    },
+    {
+      "id": "existing-and-new",
+      "kind": "seeded",
+      "existing": [{ "from": "cart", "action": "express", "to": "delivery", "events": [] }],
+      "added": [
+        { "from": "cart", "action": "reserve", "to": "pickup", "events": ["order_reviewed"] }
+      ],
+      "preExistingSteps": [{ "terminal": "delivery", "path": ["cart", "delivery"] }],
+      "expected": [
+        {
+          "obligation": "step",
+          "target": "review",
+          "terminal": "pickup",
+          "path": ["cart", "pickup"]
+        }
+      ]
+    },
+    {
+      "id": "tied-routes",
+      "kind": "seeded",
+      "added": [
+        { "from": "cart", "action": "balance", "to": "wallet", "events": [] },
+        { "from": "wallet", "action": "redeem", "to": "pickup", "events": [] },
+        { "from": "cart", "action": "saved_card", "to": "card", "events": [] },
+        { "from": "card", "action": "charge", "to": "pickup", "events": [] },
+        { "from": "cart", "action": "add_card", "to": "billing", "events": [] },
+        { "from": "billing", "action": "save", "to": "card", "events": [] }
+      ],
+      "expected": [
+        {
+          "obligation": "step",
+          "target": "review",
+          "terminal": "pickup",
+          "path": ["cart", "card", "pickup"]
+        },
+        {
+          "obligation": "event",
+          "target": "order_reviewed",
+          "terminal": "pickup",
+          "path": ["balance", "redeem"]
+        }
+      ]
+    },
+    {
+      "id": "unchanged",
+      "kind": "clean",
+      "added": [],
+      "expected": []
+    },
+    {
+      "id": "protected-branch",
+      "kind": "clean",
+      "added": [
+        { "from": "review", "action": "use_wallet", "to": "wallet", "events": ["order_reviewed"] },
+        { "from": "wallet", "action": "redeem", "to": "pickup", "events": [] }
+      ],
+      "expected": []
+    },
+    {
+      "id": "existing-bypass",
+      "kind": "clean",
+      "existing": [
+        { "from": "cart", "action": "balance", "to": "wallet", "events": [] },
+        { "from": "wallet", "action": "redeem", "to": "delivery", "events": [] }
+      ],
+      "added": [{ "from": "cart", "action": "express", "to": "delivery", "events": [] }],
+      "preExistingSteps": [{ "terminal": "delivery", "path": ["cart", "delivery"] }],
+      "expected": []
+    },
+    {
+      "id": "unknown-condition",
+      "kind": "inconclusive",
+      "added": [
+        {
+          "from": "cart",
+          "action": "express",
+          "to": "delivery",
+          "events": [],
+          "condition": "unknown"
+        }
+      ],
+      "expected": []
+    }
+  ]
+}
