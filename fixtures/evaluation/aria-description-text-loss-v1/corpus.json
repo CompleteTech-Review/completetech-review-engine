@@ -1,0 +1,1180 @@
+{
+  "version": 1,
+  "provenance": {
+    "status": "executed",
+    "tool": "accessfirst-static-aria",
+    "toolVersion": "1.0.0"
+  },
+  "mappings": {
+    "version": "1.0.0",
+    "rules": [
+      {
+        "tool": "accessfirst-static-aria",
+        "toolVersion": "1.0.0",
+        "rule": "aria/describedby-text-loss",
+        "findingType": "aria",
+        "wcag": ["1.3.1"]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "retained-target-cleared-to-whitespace",
+      "label": "defect",
+      "before": {
+        "documents": [
+          {
+            "id": "signup-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "password-input",
+                "treeScope": "main",
+                "location": { "path": "src/signup/PasswordField.tsx", "line": 14, "column": 5 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["pwd-hint"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "pwd-hint",
+                "treeScope": "main",
+                "location": { "path": "src/signup/PasswordField.tsx", "line": 22, "column": 7 },
+                "resolution": "resolved",
+                "text": "Use at least 12 characters with one symbol."
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "documents": [
+          {
+            "id": "signup-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "password-input",
+                "treeScope": "main",
+                "location": { "path": "src/signup/PasswordField.tsx", "line": 16, "column": 5 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["pwd-hint"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "pwd-hint",
+                "treeScope": "main",
+                "location": { "path": "src/signup/PasswordField.tsx", "line": 24, "column": 7 },
+                "resolution": "resolved",
+                "text": "   \t\n  "
+              }
+            ]
+          }
+        ]
+      },
+      "expectedWitnesses": [
+        {
+          "rule": "aria/describedby-text-loss",
+          "status": "description_text_lost",
+          "documentId": "signup-page",
+          "treeScope": "main",
+          "elementId": "password-input",
+          "beforeLocation": { "path": "src/signup/PasswordField.tsx", "line": 14, "column": 5 },
+          "afterLocation": { "path": "src/signup/PasswordField.tsx", "line": 16, "column": 5 },
+          "beforeSource": "aria-describedby",
+          "referenceIds": ["pwd-hint"],
+          "contributingTargets": [
+            {
+              "id": "pwd-hint",
+              "beforeLocation": { "path": "src/signup/PasswordField.tsx", "line": 22, "column": 7 },
+              "afterLocation": { "path": "src/signup/PasswordField.tsx", "line": 24, "column": 7 }
+            }
+          ],
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ],
+      "expectedUnknowns": []
+    },
+    {
+      "id": "multiple-targets-all-emptied",
+      "label": "defect",
+      "before": {
+        "documents": [
+          {
+            "id": "checkout-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "expiry-input",
+                "treeScope": "main",
+                "location": { "path": "src/checkout/CardForm.tsx", "line": 31, "column": 5 },
+                "ariaDescribedby": {
+                  "resolution": "resolved",
+                  "targetIds": ["expiry-format", "expiry-policy"]
+                }
+              }
+            ],
+            "targets": [
+              {
+                "id": "expiry-format",
+                "treeScope": "main",
+                "location": { "path": "src/checkout/CardForm.tsx", "line": 40 },
+                "resolution": "resolved",
+                "text": "Format MM/YY"
+              },
+              {
+                "id": "expiry-policy",
+                "treeScope": "main",
+                "location": { "path": "src/checkout/CardForm.tsx", "line": 41 },
+                "resolution": "resolved",
+                "text": "Must be a future month"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "documents": [
+          {
+            "id": "checkout-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "expiry-input",
+                "treeScope": "main",
+                "location": { "path": "src/checkout/CardForm.tsx", "line": 31, "column": 5 },
+                "ariaDescribedby": {
+                  "resolution": "resolved",
+                  "targetIds": ["expiry-format", "expiry-policy"]
+                }
+              }
+            ],
+            "targets": [
+              {
+                "id": "expiry-format",
+                "treeScope": "main",
+                "location": { "path": "src/checkout/CardForm.tsx", "line": 40 },
+                "resolution": "resolved",
+                "text": ""
+              },
+              {
+                "id": "expiry-policy",
+                "treeScope": "main",
+                "location": { "path": "src/checkout/CardForm.tsx", "line": 43 },
+                "resolution": "resolved",
+                "text": "\r\n  "
+              }
+            ]
+          }
+        ]
+      },
+      "expectedWitnesses": [
+        {
+          "rule": "aria/describedby-text-loss",
+          "status": "description_text_lost",
+          "documentId": "checkout-page",
+          "treeScope": "main",
+          "elementId": "expiry-input",
+          "beforeLocation": { "path": "src/checkout/CardForm.tsx", "line": 31, "column": 5 },
+          "afterLocation": { "path": "src/checkout/CardForm.tsx", "line": 31, "column": 5 },
+          "beforeSource": "aria-describedby",
+          "referenceIds": ["expiry-format", "expiry-policy"],
+          "contributingTargets": [
+            {
+              "id": "expiry-format",
+              "beforeLocation": { "path": "src/checkout/CardForm.tsx", "line": 40 },
+              "afterLocation": { "path": "src/checkout/CardForm.tsx", "line": 40 }
+            },
+            {
+              "id": "expiry-policy",
+              "beforeLocation": { "path": "src/checkout/CardForm.tsx", "line": 41 },
+              "afterLocation": { "path": "src/checkout/CardForm.tsx", "line": 43 }
+            }
+          ],
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ],
+      "expectedUnknowns": []
+    },
+    {
+      "id": "hidden-effective-target-emptied",
+      "label": "defect",
+      "before": {
+        "documents": [
+          {
+            "id": "billing-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "manage-billing-btn",
+                "treeScope": "main",
+                "location": { "path": "src/billing/Actions.tsx", "line": 12, "column": 3 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["sr-billing-note"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "sr-billing-note",
+                "treeScope": "main",
+                "location": { "path": "src/billing/Actions.tsx", "line": 18, "column": 3 },
+                "hidden": true,
+                "effectiveWhenHidden": true,
+                "resolution": "resolved",
+                "text": "Opens external billing portal in a new tab"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "documents": [
+          {
+            "id": "billing-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "manage-billing-btn",
+                "treeScope": "main",
+                "location": { "path": "src/billing/Actions.tsx", "line": 12, "column": 3 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["sr-billing-note"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "sr-billing-note",
+                "treeScope": "main",
+                "location": { "path": "src/billing/Actions.tsx", "line": 18, "column": 3 },
+                "hidden": true,
+                "effectiveWhenHidden": true,
+                "resolution": "resolved",
+                "text": "  "
+              }
+            ]
+          }
+        ]
+      },
+      "expectedWitnesses": [
+        {
+          "rule": "aria/describedby-text-loss",
+          "status": "description_text_lost",
+          "documentId": "billing-page",
+          "treeScope": "main",
+          "elementId": "manage-billing-btn",
+          "beforeLocation": { "path": "src/billing/Actions.tsx", "line": 12, "column": 3 },
+          "afterLocation": { "path": "src/billing/Actions.tsx", "line": 12, "column": 3 },
+          "beforeSource": "aria-describedby",
+          "referenceIds": ["sr-billing-note"],
+          "contributingTargets": [
+            {
+              "id": "sr-billing-note",
+              "beforeLocation": { "path": "src/billing/Actions.tsx", "line": 18, "column": 3 },
+              "afterLocation": { "path": "src/billing/Actions.tsx", "line": 18, "column": 3 }
+            }
+          ],
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ],
+      "expectedUnknowns": []
+    },
+    {
+      "id": "precedence-excluded-fallback-still-defect",
+      "label": "defect",
+      "sourcePrecedence": ["aria-describedby", "aria-description"],
+      "before": {
+        "documents": [
+          {
+            "id": "tax-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "ein-input",
+                "treeScope": "main",
+                "location": { "path": "src/tax/EinField.tsx", "line": 9, "column": 4 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["ein-hint"] },
+                "fallbackSources": [
+                  {
+                    "source": "title",
+                    "resolution": "resolved",
+                    "text": "Tooltip excluded by explicit precedence"
+                  }
+                ]
+              }
+            ],
+            "targets": [
+              {
+                "id": "ein-hint",
+                "treeScope": "main",
+                "location": { "path": "src/tax/EinField.tsx", "line": 15, "column": 4 },
+                "resolution": "resolved",
+                "text": "Enter 9-digit employer identification number"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "documents": [
+          {
+            "id": "tax-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "ein-input",
+                "treeScope": "main",
+                "location": { "path": "src/tax/EinField.tsx", "line": 9, "column": 4 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["ein-hint"] },
+                "fallbackSources": [
+                  {
+                    "source": "title",
+                    "resolution": "resolved",
+                    "text": "Tooltip excluded by explicit precedence"
+                  }
+                ]
+              }
+            ],
+            "targets": [
+              {
+                "id": "ein-hint",
+                "treeScope": "main",
+                "location": { "path": "src/tax/EinField.tsx", "line": 15, "column": 4 },
+                "resolution": "resolved",
+                "text": ""
+              }
+            ]
+          }
+        ]
+      },
+      "expectedWitnesses": [
+        {
+          "rule": "aria/describedby-text-loss",
+          "status": "description_text_lost",
+          "documentId": "tax-page",
+          "treeScope": "main",
+          "elementId": "ein-input",
+          "beforeLocation": { "path": "src/tax/EinField.tsx", "line": 9, "column": 4 },
+          "afterLocation": { "path": "src/tax/EinField.tsx", "line": 9, "column": 4 },
+          "beforeSource": "aria-describedby",
+          "referenceIds": ["ein-hint"],
+          "contributingTargets": [
+            {
+              "id": "ein-hint",
+              "beforeLocation": { "path": "src/tax/EinField.tsx", "line": 15, "column": 4 },
+              "afterLocation": { "path": "src/tax/EinField.tsx", "line": 15, "column": 4 }
+            }
+          ],
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ],
+      "expectedUnknowns": []
+    },
+    {
+      "id": "document-and-scope-isolation-mixed",
+      "label": "defect",
+      "before": {
+        "documents": [
+          {
+            "id": "doc-a",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "shared-field",
+                "treeScope": "main",
+                "location": { "path": "src/shared/FieldA.tsx", "line": 10, "column": 2 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["shared-hint"] }
+              },
+              {
+                "elementId": "shadow-field",
+                "treeScope": "shadow",
+                "location": { "path": "src/shared/FieldA.tsx", "line": 20, "column": 2 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["shared-hint"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "shared-hint",
+                "treeScope": "main",
+                "location": { "path": "src/shared/FieldA.tsx", "line": 12, "column": 2 },
+                "resolution": "resolved",
+                "text": "Primary document main hint"
+              },
+              {
+                "id": "shared-hint",
+                "treeScope": "shadow",
+                "location": { "path": "src/shared/FieldA.tsx", "line": 22, "column": 2 },
+                "resolution": "resolved",
+                "text": "Primary document shadow hint"
+              }
+            ]
+          },
+          {
+            "id": "doc-b",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "shared-field",
+                "treeScope": "main",
+                "location": { "path": "src/shared/FieldB.tsx", "line": 10, "column": 2 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["shared-hint"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "shared-hint",
+                "treeScope": "main",
+                "location": { "path": "src/shared/FieldB.tsx", "line": 12, "column": 2 },
+                "resolution": "resolved",
+                "text": "Secondary document hint"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "documents": [
+          {
+            "id": "doc-a",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "shared-field",
+                "treeScope": "main",
+                "location": { "path": "src/shared/FieldA.tsx", "line": 10, "column": 2 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["shared-hint"] }
+              },
+              {
+                "elementId": "shadow-field",
+                "treeScope": "shadow",
+                "location": { "path": "src/shared/FieldA.tsx", "line": 20, "column": 2 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["shared-hint"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "shared-hint",
+                "treeScope": "main",
+                "location": { "path": "src/shared/FieldA.tsx", "line": 12, "column": 2 },
+                "resolution": "resolved",
+                "text": ""
+              },
+              {
+                "id": "shared-hint",
+                "treeScope": "shadow",
+                "location": { "path": "src/shared/FieldA.tsx", "line": 22, "column": 2 },
+                "resolution": "resolved",
+                "text": "Primary document shadow hint"
+              }
+            ]
+          },
+          {
+            "id": "doc-b",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "shared-field",
+                "treeScope": "main",
+                "location": { "path": "src/shared/FieldB.tsx", "line": 10, "column": 2 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["shared-hint"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "shared-hint",
+                "treeScope": "main",
+                "location": { "path": "src/shared/FieldB.tsx", "line": 12, "column": 2 },
+                "resolution": "resolved",
+                "text": "Secondary document hint"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedWitnesses": [
+        {
+          "rule": "aria/describedby-text-loss",
+          "status": "description_text_lost",
+          "documentId": "doc-a",
+          "treeScope": "main",
+          "elementId": "shared-field",
+          "beforeLocation": { "path": "src/shared/FieldA.tsx", "line": 10, "column": 2 },
+          "afterLocation": { "path": "src/shared/FieldA.tsx", "line": 10, "column": 2 },
+          "beforeSource": "aria-describedby",
+          "referenceIds": ["shared-hint"],
+          "contributingTargets": [
+            {
+              "id": "shared-hint",
+              "beforeLocation": { "path": "src/shared/FieldA.tsx", "line": 12, "column": 2 },
+              "afterLocation": { "path": "src/shared/FieldA.tsx", "line": 12, "column": 2 }
+            }
+          ],
+          "mapping": "mapped",
+          "findingType": "aria",
+          "wcag": ["1.3.1"],
+          "evidenceLevel": "static_tool",
+          "evidence": { "source": "static_tool", "tier": 0 }
+        }
+      ],
+      "expectedUnknowns": []
+    },
+    {
+      "id": "whitespace-only-reformat-clean",
+      "label": "clean",
+      "before": {
+        "documents": [
+          {
+            "id": "profile-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "phone-input",
+                "treeScope": "main",
+                "location": { "path": "src/profile/PhoneField.tsx", "line": 8 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["phone-hint"] }
+              },
+              {
+                "elementId": "nickname-input",
+                "treeScope": "main",
+                "location": { "path": "src/profile/PhoneField.tsx", "line": 18 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["nick-hint"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "phone-hint",
+                "treeScope": "main",
+                "location": { "path": "src/profile/PhoneField.tsx", "line": 12 },
+                "resolution": "resolved",
+                "text": "Include country code"
+              },
+              {
+                "id": "nick-hint",
+                "treeScope": "main",
+                "location": { "path": "src/profile/PhoneField.tsx", "line": 22 },
+                "resolution": "resolved",
+                "text": "  \t\n "
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "documents": [
+          {
+            "id": "profile-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "phone-input",
+                "treeScope": "main",
+                "location": { "path": "src/profile/PhoneField.tsx", "line": 8 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["phone-hint"] }
+              },
+              {
+                "elementId": "nickname-input",
+                "treeScope": "main",
+                "location": { "path": "src/profile/PhoneField.tsx", "line": 18 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["nick-hint"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "phone-hint",
+                "treeScope": "main",
+                "location": { "path": "src/profile/PhoneField.tsx", "line": 12 },
+                "resolution": "resolved",
+                "text": "  Include\n\tcountry   code  "
+              },
+              {
+                "id": "nick-hint",
+                "treeScope": "main",
+                "location": { "path": "src/profile/PhoneField.tsx", "line": 22 },
+                "resolution": "resolved",
+                "text": ""
+              }
+            ]
+          }
+        ]
+      },
+      "expectedWitnesses": [],
+      "expectedUnknowns": []
+    },
+    {
+      "id": "multiple-targets-surviving-contributor-clean",
+      "label": "clean",
+      "before": {
+        "documents": [
+          {
+            "id": "invoice-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "po-input",
+                "treeScope": "main",
+                "location": { "path": "src/invoice/PoField.tsx", "line": 7 },
+                "ariaDescribedby": {
+                  "resolution": "resolved",
+                  "targetIds": ["po-format", "po-required"]
+                }
+              }
+            ],
+            "targets": [
+              {
+                "id": "po-format",
+                "treeScope": "main",
+                "location": { "path": "src/invoice/PoField.tsx", "line": 11 },
+                "resolution": "resolved",
+                "text": "Starts with PO-"
+              },
+              {
+                "id": "po-required",
+                "treeScope": "main",
+                "location": { "path": "src/invoice/PoField.tsx", "line": 12 },
+                "resolution": "resolved",
+                "text": "Required for enterprise accounts"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "documents": [
+          {
+            "id": "invoice-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "po-input",
+                "treeScope": "main",
+                "location": { "path": "src/invoice/PoField.tsx", "line": 7 },
+                "ariaDescribedby": {
+                  "resolution": "resolved",
+                  "targetIds": ["po-format", "po-required"]
+                }
+              }
+            ],
+            "targets": [
+              {
+                "id": "po-format",
+                "treeScope": "main",
+                "location": { "path": "src/invoice/PoField.tsx", "line": 11 },
+                "resolution": "resolved",
+                "text": ""
+              },
+              {
+                "id": "po-required",
+                "treeScope": "main",
+                "location": { "path": "src/invoice/PoField.tsx", "line": 12 },
+                "resolution": "resolved",
+                "text": "Required for enterprise accounts"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedWitnesses": [],
+      "expectedUnknowns": []
+    },
+    {
+      "id": "valid-fallback-descriptions-clean",
+      "label": "clean",
+      "before": {
+        "documents": [
+          {
+            "id": "auth-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "otp-input",
+                "treeScope": "main",
+                "location": { "path": "src/auth/OtpField.tsx", "line": 10 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["otp-hint"] }
+              },
+              {
+                "elementId": "zip-input",
+                "treeScope": "main",
+                "location": { "path": "src/auth/OtpField.tsx", "line": 20 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["zip-hint"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "otp-hint",
+                "treeScope": "main",
+                "location": { "path": "src/auth/OtpField.tsx", "line": 14 },
+                "resolution": "resolved",
+                "text": "Enter the 6-digit code from your authenticator"
+              },
+              {
+                "id": "zip-hint",
+                "treeScope": "main",
+                "location": { "path": "src/auth/OtpField.tsx", "line": 24 },
+                "resolution": "resolved",
+                "text": "Enter 5-digit postal code"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "documents": [
+          {
+            "id": "auth-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "otp-input",
+                "treeScope": "main",
+                "location": { "path": "src/auth/OtpField.tsx", "line": 10 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["otp-hint"] },
+                "fallbackSources": [
+                  {
+                    "source": "aria-description",
+                    "resolution": "resolved",
+                    "text": "Enter the 6-digit code from your authenticator"
+                  }
+                ]
+              },
+              {
+                "elementId": "zip-input",
+                "treeScope": "main",
+                "location": { "path": "src/auth/OtpField.tsx", "line": 20 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["zip-hint"] },
+                "fallbackSources": [
+                  {
+                    "source": "title",
+                    "resolution": "resolved",
+                    "text": "Enter 5-digit postal code"
+                  }
+                ]
+              }
+            ],
+            "targets": [
+              {
+                "id": "otp-hint",
+                "treeScope": "main",
+                "location": { "path": "src/auth/OtpField.tsx", "line": 14 },
+                "resolution": "resolved",
+                "text": ""
+              },
+              {
+                "id": "zip-hint",
+                "treeScope": "main",
+                "location": { "path": "src/auth/OtpField.tsx", "line": 24 },
+                "resolution": "resolved",
+                "text": "  "
+              }
+            ]
+          }
+        ]
+      },
+      "expectedWitnesses": [],
+      "expectedUnknowns": []
+    },
+    {
+      "id": "hidden-effective-target-retained-clean",
+      "label": "clean",
+      "before": {
+        "documents": [
+          {
+            "id": "shortcuts-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "close-dialog-btn",
+                "treeScope": "main",
+                "location": { "path": "src/dialog/CloseButton.tsx", "line": 6 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["esc-hint"] }
+              },
+              {
+                "elementId": "search-input",
+                "treeScope": "main",
+                "location": { "path": "src/dialog/CloseButton.tsx", "line": 16 },
+                "ariaDescribedby": {
+                  "resolution": "resolved",
+                  "targetIds": ["visible-search-hint", "hidden-shortcut-hint"]
+                }
+              }
+            ],
+            "targets": [
+              {
+                "id": "esc-hint",
+                "treeScope": "main",
+                "location": { "path": "src/dialog/CloseButton.tsx", "line": 10 },
+                "hidden": false,
+                "resolution": "resolved",
+                "text": "Press Escape to close"
+              },
+              {
+                "id": "visible-search-hint",
+                "treeScope": "main",
+                "location": { "path": "src/dialog/CloseButton.tsx", "line": 20 },
+                "hidden": false,
+                "resolution": "resolved",
+                "text": "Filter repositories"
+              },
+              {
+                "id": "hidden-shortcut-hint",
+                "treeScope": "main",
+                "location": { "path": "src/dialog/CloseButton.tsx", "line": 21 },
+                "hidden": true,
+                "effectiveWhenHidden": true,
+                "resolution": "resolved",
+                "text": "Shortcut Control plus K"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "documents": [
+          {
+            "id": "shortcuts-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "close-dialog-btn",
+                "treeScope": "main",
+                "location": { "path": "src/dialog/CloseButton.tsx", "line": 6 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["esc-hint"] }
+              },
+              {
+                "elementId": "search-input",
+                "treeScope": "main",
+                "location": { "path": "src/dialog/CloseButton.tsx", "line": 16 },
+                "ariaDescribedby": {
+                  "resolution": "resolved",
+                  "targetIds": ["visible-search-hint", "hidden-shortcut-hint"]
+                }
+              }
+            ],
+            "targets": [
+              {
+                "id": "esc-hint",
+                "treeScope": "main",
+                "location": { "path": "src/dialog/CloseButton.tsx", "line": 10 },
+                "hidden": true,
+                "effectiveWhenHidden": true,
+                "resolution": "resolved",
+                "text": "Press Escape to close"
+              },
+              {
+                "id": "visible-search-hint",
+                "treeScope": "main",
+                "location": { "path": "src/dialog/CloseButton.tsx", "line": 20 },
+                "hidden": false,
+                "resolution": "resolved",
+                "text": ""
+              },
+              {
+                "id": "hidden-shortcut-hint",
+                "treeScope": "main",
+                "location": { "path": "src/dialog/CloseButton.tsx", "line": 21 },
+                "hidden": true,
+                "effectiveWhenHidden": true,
+                "resolution": "resolved",
+                "text": "Shortcut Control plus K"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedWitnesses": [],
+      "expectedUnknowns": []
+    },
+    {
+      "id": "duplicate-target-ids-unknown",
+      "label": "unknown",
+      "before": {
+        "documents": [
+          {
+            "id": "dup-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "api-key-input",
+                "treeScope": "main",
+                "location": { "path": "src/settings/ApiKeyField.tsx", "line": 10, "column": 3 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["key-hint"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "key-hint",
+                "treeScope": "main",
+                "location": { "path": "src/settings/ApiKeyField.tsx", "line": 14 },
+                "resolution": "resolved",
+                "text": "Keys are shown once"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "documents": [
+          {
+            "id": "dup-page",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "api-key-input",
+                "treeScope": "main",
+                "location": { "path": "src/settings/ApiKeyField.tsx", "line": 10, "column": 3 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["key-hint"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "key-hint",
+                "treeScope": "main",
+                "location": { "path": "src/settings/ApiKeyField.tsx", "line": 14 },
+                "resolution": "resolved",
+                "text": ""
+              },
+              {
+                "id": "key-hint",
+                "treeScope": "main",
+                "location": { "path": "src/settings/ApiKeyField.tsx", "line": 28 },
+                "resolution": "resolved",
+                "text": ""
+              }
+            ]
+          }
+        ]
+      },
+      "expectedWitnesses": [],
+      "expectedUnknowns": [
+        {
+          "reason": "duplicate_target_id",
+          "documentId": "dup-page",
+          "treeScope": "main",
+          "elementId": "api-key-input",
+          "beforeLocation": { "path": "src/settings/ApiKeyField.tsx", "line": 10, "column": 3 },
+          "afterLocation": { "path": "src/settings/ApiKeyField.tsx", "line": 10, "column": 3 }
+        }
+      ]
+    },
+    {
+      "id": "incomplete-source-resolution-unknown",
+      "label": "unknown",
+      "before": {
+        "documents": [
+          {
+            "id": "partial-sources",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "target-incomplete-input",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Partial.tsx", "line": 10 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["dynamic-target"] }
+              },
+              {
+                "elementId": "fallback-incomplete-input",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Partial.tsx", "line": 20 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["static-target"] }
+              },
+              {
+                "elementId": "attr-incomplete-input",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Partial.tsx", "line": 30 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["attr-target"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "dynamic-target",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Partial.tsx", "line": 14 },
+                "resolution": "resolved",
+                "text": "Loaded help message"
+              },
+              {
+                "id": "static-target",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Partial.tsx", "line": 24 },
+                "resolution": "resolved",
+                "text": "Initial help text"
+              },
+              {
+                "id": "attr-target",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Partial.tsx", "line": 34 },
+                "resolution": "resolved",
+                "text": "Fixed description"
+              }
+            ]
+          },
+          {
+            "id": "incomplete-doc",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "truncated-input",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Truncated.tsx", "line": 5 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["trunc-hint"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "trunc-hint",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Truncated.tsx", "line": 9 },
+                "resolution": "resolved",
+                "text": "Known before truncation"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "documents": [
+          {
+            "id": "partial-sources",
+            "complete": true,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "target-incomplete-input",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Partial.tsx", "line": 10 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["dynamic-target"] }
+              },
+              {
+                "elementId": "fallback-incomplete-input",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Partial.tsx", "line": 20 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["static-target"] },
+                "fallbackSources": [{ "source": "aria-description", "resolution": "incomplete" }]
+              },
+              {
+                "elementId": "attr-incomplete-input",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Partial.tsx", "line": 30 },
+                "ariaDescribedby": { "resolution": "incomplete" }
+              }
+            ],
+            "targets": [
+              {
+                "id": "dynamic-target",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Partial.tsx", "line": 14 },
+                "resolution": "incomplete"
+              },
+              {
+                "id": "static-target",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Partial.tsx", "line": 24 },
+                "resolution": "resolved",
+                "text": ""
+              },
+              {
+                "id": "attr-target",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Partial.tsx", "line": 34 },
+                "resolution": "resolved",
+                "text": ""
+              }
+            ]
+          },
+          {
+            "id": "incomplete-doc",
+            "complete": false,
+            "dynamicContent": false,
+            "elements": [
+              {
+                "elementId": "truncated-input",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Truncated.tsx", "line": 5 },
+                "ariaDescribedby": { "resolution": "resolved", "targetIds": ["trunc-hint"] }
+              }
+            ],
+            "targets": [
+              {
+                "id": "trunc-hint",
+                "treeScope": "main",
+                "location": { "path": "src/forms/Truncated.tsx", "line": 9 },
+                "resolution": "resolved",
+                "text": ""
+              }
+            ]
+          }
+        ]
+      },
+      "expectedWitnesses": [],
+      "expectedUnknowns": [
+        {
+          "reason": "incomplete_document",
+          "documentId": "incomplete-doc",
+          "treeScope": "main",
+          "elementId": "truncated-input",
+          "beforeLocation": { "path": "src/forms/Truncated.tsx", "line": 5 },
+          "afterLocation": { "path": "src/forms/Truncated.tsx", "line": 5 }
+        },
+        {
+          "reason": "incomplete_source_resolution",
+          "documentId": "partial-sources",
+          "treeScope": "main",
+          "elementId": "attr-incomplete-input",
+          "beforeLocation": { "path": "src/forms/Partial.tsx", "line": 30 },
+          "afterLocation": { "path": "src/forms/Partial.tsx", "line": 30 }
+        },
+        {
+          "reason": "incomplete_source_resolution",
+          "documentId": "partial-sources",
+          "treeScope": "main",
+          "elementId": "fallback-incomplete-input",
+          "beforeLocation": { "path": "src/forms/Partial.tsx", "line": 20 },
+          "afterLocation": { "path": "src/forms/Partial.tsx", "line": 20 }
+        },
+        {
+          "reason": "incomplete_source_resolution",
+          "documentId": "partial-sources",
+          "treeScope": "main",
+          "elementId": "target-incomplete-input",
+          "beforeLocation": { "path": "src/forms/Partial.tsx", "line": 10 },
+          "afterLocation": { "path": "src/forms/Partial.tsx", "line": 10 }
+        }
+      ]
+    }
+  ]
+}
