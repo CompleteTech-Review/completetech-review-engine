@@ -1,0 +1,264 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "enum-adds-null",
+      "kind": "seeded",
+      "before": {
+        "type": "object",
+        "properties": { "status": { "type": ["string", "null"], "enum": ["ok", "null"] } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "status": { "type": ["string", "null"], "enum": ["ok", "null", null] } }
+      },
+      "expected": [{ "code": "newly-admitted-null", "path": ["status"] }]
+    },
+    {
+      "id": "restrictive-enum-removed",
+      "kind": "seeded",
+      "before": {
+        "type": "object",
+        "properties": { "rank": { "type": ["integer", "null"], "enum": [1, 2] } }
+      },
+      "after": { "type": "object", "properties": { "rank": { "type": ["integer", "null"] } } },
+      "expected": [{ "code": "newly-admitted-null", "path": ["rank"] }]
+    },
+    {
+      "id": "type-adds-null",
+      "kind": "seeded",
+      "before": {
+        "type": "object",
+        "properties": { "status": { "type": "string", "enum": ["ok", null] } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "status": { "type": ["string", "null"], "enum": ["ok", null] } }
+      },
+      "expected": [{ "code": "newly-admitted-null", "path": ["status"] }]
+    },
+    {
+      "id": "both-add-null",
+      "kind": "seeded",
+      "before": {
+        "type": "object",
+        "properties": { "status": { "type": "string", "enum": ["ok"] } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "status": { "type": ["string", "null"], "enum": ["ok", null] } }
+      },
+      "expected": [{ "code": "newly-admitted-null", "path": ["status"] }]
+    },
+    {
+      "id": "nested-versus-dotted",
+      "kind": "seeded",
+      "before": {
+        "type": "object",
+        "properties": {
+          "result.status": { "type": ["string", "null"], "enum": ["ok", null] },
+          "result": {
+            "type": "object",
+            "properties": { "status": { "type": ["string", "null"], "enum": ["ok"] } }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "properties": { "status": { "type": ["string", "null"], "enum": ["ok", null] } }
+          },
+          "result.status": { "type": ["string", "null"], "enum": ["ok"] }
+        }
+      },
+      "expected": [{ "code": "newly-admitted-null", "path": ["result", "status"] }]
+    },
+    {
+      "id": "sibling-admissions",
+      "kind": "seeded",
+      "before": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "object",
+            "properties": {
+              "verified": { "type": "boolean", "enum": [true, null] },
+              "score": { "type": ["number", "null"], "enum": [0, 1] },
+              "count": { "type": "integer", "enum": [0] }
+            }
+          }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "object",
+            "properties": {
+              "verified": { "type": ["boolean", "null"], "enum": [true, null] },
+              "score": { "type": ["number", "null"], "enum": [0, 1, null] },
+              "count": { "type": ["integer", "null"], "enum": [0] }
+            }
+          }
+        }
+      },
+      "expected": [
+        { "code": "newly-admitted-null", "path": ["summary", "score"] },
+        { "code": "newly-admitted-null", "path": ["summary", "verified"] }
+      ]
+    },
+    {
+      "id": "restrictive-enum-blocks-type-edit",
+      "kind": "clean",
+      "before": {
+        "type": "object",
+        "properties": { "status": { "type": "string", "enum": ["ok"] } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "status": { "type": ["string", "null"], "enum": ["ok"] } }
+      },
+      "expected": []
+    },
+    {
+      "id": "type-blocks-enum-edit",
+      "kind": "clean",
+      "before": {
+        "type": "object",
+        "properties": { "status": { "type": "string", "enum": ["ok"] } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "status": { "type": "string", "enum": ["ok", null] } }
+      },
+      "expected": []
+    },
+    {
+      "id": "literal-null-string",
+      "kind": "clean",
+      "before": {
+        "type": "object",
+        "properties": { "status": { "type": ["string", "null"], "enum": ["ok"] } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "status": { "type": ["string", "null"], "enum": ["ok", "null"] } }
+      },
+      "expected": []
+    },
+    {
+      "id": "swap-blocking-constraint",
+      "kind": "clean",
+      "before": {
+        "type": "object",
+        "properties": {
+          "left": { "type": "string", "enum": ["ok", null] },
+          "right": { "type": ["string", "null"], "enum": ["ok"] }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "left": { "type": ["string", "null"], "enum": ["ok"] },
+          "right": { "type": "string", "enum": ["ok", null] }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "both-preserve-admission",
+      "kind": "clean",
+      "before": {
+        "type": "object",
+        "properties": { "status": { "type": ["string", "null"], "enum": ["ok", null] } }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "status": { "type": ["string", "integer", "null"], "enum": [null, "ok", 1] }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "null-withdrawn",
+      "kind": "clean",
+      "before": {
+        "type": "object",
+        "properties": { "status": { "type": ["string", "null"], "enum": ["ok", null] } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "status": { "type": "string", "enum": ["ok"] } }
+      },
+      "expected": []
+    },
+    {
+      "id": "property-presence-only",
+      "kind": "clean",
+      "before": {
+        "type": "object",
+        "properties": {
+          "retained": { "type": "string" },
+          "removed": { "type": ["string", "null"], "enum": ["ok", null] }
+        },
+        "required": ["retained"]
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "retained": { "type": "string" },
+          "added": { "type": ["string", "null"], "enum": ["ok", null] }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "unchanged",
+      "kind": "clean",
+      "before": {
+        "type": "object",
+        "properties": { "status": { "type": ["string", "null"], "enum": ["ok", null] } }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "status": { "type": ["string", "null"], "enum": ["ok", null] } }
+      },
+      "expected": []
+    },
+    {
+      "id": "unsupported-composition",
+      "kind": "inconclusive",
+      "before": {
+        "type": "object",
+        "properties": {
+          "status": { "type": ["string", "null"], "enum": ["ok"] },
+          "detail": { "type": "string" }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": {
+          "status": { "type": ["string", "null"], "enum": ["ok", null] },
+          "detail": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        }
+      }
+    },
+    {
+      "id": "nonprimitive-enum",
+      "kind": "inconclusive",
+      "before": {
+        "type": "object",
+        "properties": {
+          "status": { "type": ["string", "null"], "enum": ["ok", { "value": null }] }
+        }
+      },
+      "after": {
+        "type": "object",
+        "properties": { "status": { "type": ["string", "null"], "enum": ["ok", null] } }
+      }
+    }
+  ]
+}
