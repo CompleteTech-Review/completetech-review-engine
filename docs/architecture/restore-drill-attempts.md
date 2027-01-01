@@ -11,7 +11,10 @@ An unselected older attempt cannot contribute evidence. RTO and RPO can select
 different attempts, and each selected attempt contributes only its selected
 metric. Identical duplicate records for one drill and attempt are collapsed;
 conflicting duplicates, unauthorized or missing selected attempts, and head
-mismatches leave the affected objective unresolved. A complete snapshot is
+mismatches leave the affected objective unresolved. Attempts are indexed in a
+nested map keyed by `drillId` and then `attemptId`, so identifiers containing
+null characters or other delimiters remain distinct and cannot collide or
+conflict across pairs. A complete snapshot is
 downgraded to unknown when a selected objective is unresolved. Aborted or
 otherwise incomplete attempts do not reproduce a finding, and runtime evidence
 still requires a matching runtime attestation.
