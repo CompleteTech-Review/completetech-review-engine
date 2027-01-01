@@ -1,0 +1,544 @@
+{
+  "version": 1,
+  "checkerVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "mixed-rollout",
+      "description": "Only checkout_completed requires the existing currency and the new channel. Standard and express trade lines. Standard adds both fields, express adds neither and retry adds only channel.",
+      "input": {
+        "before": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_completed",
+              "properties": [
+                { "name": "cart_id", "type": "string", "required": true },
+                { "name": "currency", "type": "string", "required": false }
+              ]
+            },
+            {
+              "name": "checkout_started",
+              "properties": [
+                { "name": "cart_id", "type": "string", "required": true },
+                { "name": "currency", "type": "string", "required": false },
+                { "name": "channel", "type": "string", "required": false }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_started",
+              "properties": [
+                { "name": "cart_id", "type": "string", "required": true },
+                { "name": "currency", "type": "string", "required": false },
+                { "name": "channel", "type": "string", "required": false }
+              ]
+            },
+            {
+              "name": "checkout_completed",
+              "properties": [
+                { "name": "cart_id", "type": "string", "required": true },
+                { "name": "currency", "type": "string", "required": true },
+                { "name": "channel", "type": "string", "required": true }
+              ]
+            }
+          ]
+        },
+        "beforeEmissions": [
+          {
+            "siteId": "standard",
+            "event": "checkout_completed",
+            "path": "src/submit.ts",
+            "line": 12,
+            "properties": [{ "name": "cart_id", "type": "string" }],
+            "hasDynamicProperties": false
+          },
+          {
+            "siteId": "express",
+            "event": "checkout_completed",
+            "path": "src/submit.ts",
+            "line": 36,
+            "properties": [{ "name": "cart_id", "type": "string" }],
+            "hasDynamicProperties": false
+          },
+          {
+            "siteId": "retry",
+            "event": "checkout_completed",
+            "path": "src/submit.ts",
+            "line": 57,
+            "properties": [{ "name": "cart_id", "type": "string" }],
+            "hasDynamicProperties": false
+          },
+          {
+            "siteId": "cart",
+            "event": "checkout_started",
+            "path": "src/cart.ts",
+            "line": 17,
+            "properties": [{ "name": "cart_id", "type": "string" }],
+            "hasDynamicProperties": false
+          }
+        ],
+        "afterEmissions": [
+          {
+            "siteId": "express",
+            "event": "checkout_completed",
+            "path": "src/submit.ts",
+            "line": 12,
+            "properties": [{ "name": "cart_id", "type": "string" }],
+            "hasDynamicProperties": false
+          },
+          {
+            "siteId": "standard",
+            "event": "checkout_completed",
+            "path": "src/submit.ts",
+            "line": 36,
+            "properties": [
+              { "name": "cart_id", "type": "string" },
+              { "name": "currency", "type": "string" },
+              { "name": "channel", "type": "string" }
+            ],
+            "hasDynamicProperties": false
+          },
+          {
+            "siteId": "retry",
+            "event": "checkout_completed",
+            "path": "src/submit.ts",
+            "line": 65,
+            "properties": [
+              { "name": "cart_id", "type": "string" },
+              { "name": "channel", "type": "string" }
+            ],
+            "hasDynamicProperties": false
+          },
+          {
+            "siteId": "cart",
+            "event": "checkout_started",
+            "path": "src/cart.ts",
+            "line": 24,
+            "properties": [{ "name": "cart_id", "type": "string" }],
+            "hasDynamicProperties": false
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expected": {
+        "newObligations": [
+          {
+            "siteId": "standard",
+            "event": "checkout_completed",
+            "property": "currency",
+            "code": "missing-required-property"
+          },
+          {
+            "siteId": "standard",
+            "event": "checkout_completed",
+            "property": "channel",
+            "code": "missing-required-property"
+          },
+          {
+            "siteId": "express",
+            "event": "checkout_completed",
+            "property": "currency",
+            "code": "missing-required-property"
+          },
+          {
+            "siteId": "express",
+            "event": "checkout_completed",
+            "property": "channel",
+            "code": "missing-required-property"
+          },
+          {
+            "siteId": "retry",
+            "event": "checkout_completed",
+            "property": "currency",
+            "code": "missing-required-property"
+          },
+          {
+            "siteId": "retry",
+            "event": "checkout_completed",
+            "property": "channel",
+            "code": "missing-required-property"
+          }
+        ],
+        "newlyProvenOmissions": [
+          {
+            "siteId": "express",
+            "event": "checkout_completed",
+            "property": "currency",
+            "code": "missing-required-property"
+          },
+          {
+            "siteId": "express",
+            "event": "checkout_completed",
+            "property": "channel",
+            "code": "missing-required-property"
+          },
+          {
+            "siteId": "retry",
+            "event": "checkout_completed",
+            "property": "currency",
+            "code": "missing-required-property"
+          }
+        ],
+        "persistentFailures": []
+      }
+    },
+    {
+      "id": "coordinated-update",
+      "description": "The cart caller supplies currency in the same change that adds it to checkout_started.",
+      "input": {
+        "before": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_started",
+              "properties": [{ "name": "cart_id", "type": "string", "required": true }]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_started",
+              "properties": [
+                { "name": "cart_id", "type": "string", "required": true },
+                { "name": "currency", "type": "string", "required": true }
+              ]
+            }
+          ]
+        },
+        "beforeEmissions": [
+          {
+            "siteId": "cart",
+            "event": "checkout_started",
+            "path": "src/cart.ts",
+            "line": 17,
+            "properties": [{ "name": "cart_id", "type": "string" }],
+            "hasDynamicProperties": false
+          }
+        ],
+        "afterEmissions": [
+          {
+            "siteId": "cart",
+            "event": "checkout_started",
+            "path": "src/cart.ts",
+            "line": 24,
+            "properties": [
+              { "name": "cart_id", "type": "string" },
+              { "name": "currency", "type": "string" }
+            ],
+            "hasDynamicProperties": false
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expected": {
+        "newObligations": [
+          {
+            "siteId": "cart",
+            "event": "checkout_started",
+            "property": "currency",
+            "code": "missing-required-property"
+          }
+        ],
+        "newlyProvenOmissions": [],
+        "persistentFailures": []
+      }
+    },
+    {
+      "id": "already-invalid",
+      "description": "Legacy already lacked cart_id. After the callers swap lines, both lack currency but only kiosk was previously valid.",
+      "input": {
+        "before": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_completed",
+              "properties": [
+                { "name": "cart_id", "type": "string", "required": true },
+                { "name": "currency", "type": "string", "required": false }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_completed",
+              "properties": [
+                { "name": "cart_id", "type": "string", "required": true },
+                { "name": "currency", "type": "string", "required": true }
+              ]
+            }
+          ]
+        },
+        "beforeEmissions": [
+          {
+            "siteId": "legacy",
+            "event": "checkout_completed",
+            "path": "src/kiosk.ts",
+            "line": 20,
+            "properties": [],
+            "hasDynamicProperties": false
+          },
+          {
+            "siteId": "kiosk",
+            "event": "checkout_completed",
+            "path": "src/kiosk.ts",
+            "line": 44,
+            "properties": [{ "name": "cart_id", "type": "string" }],
+            "hasDynamicProperties": false
+          }
+        ],
+        "afterEmissions": [
+          {
+            "siteId": "kiosk",
+            "event": "checkout_completed",
+            "path": "src/kiosk.ts",
+            "line": 20,
+            "properties": [{ "name": "cart_id", "type": "string" }],
+            "hasDynamicProperties": false
+          },
+          {
+            "siteId": "legacy",
+            "event": "checkout_completed",
+            "path": "src/kiosk.ts",
+            "line": 44,
+            "properties": [],
+            "hasDynamicProperties": false
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expected": {
+        "newObligations": [
+          {
+            "siteId": "legacy",
+            "event": "checkout_completed",
+            "property": "currency",
+            "code": "missing-required-property"
+          },
+          {
+            "siteId": "kiosk",
+            "event": "checkout_completed",
+            "property": "currency",
+            "code": "missing-required-property"
+          }
+        ],
+        "newlyProvenOmissions": [
+          {
+            "siteId": "kiosk",
+            "event": "checkout_completed",
+            "property": "currency",
+            "code": "missing-required-property"
+          }
+        ],
+        "persistentFailures": [
+          {
+            "siteId": "legacy",
+            "event": "checkout_completed",
+            "property": "cart_id",
+            "code": "missing-required-property"
+          }
+        ]
+      }
+    },
+    {
+      "id": "supplied-in-advance",
+      "description": "The caller already supplies currency when it becomes required. The new channel field stays optional.",
+      "input": {
+        "before": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_completed",
+              "properties": [
+                { "name": "cart_id", "type": "string", "required": true },
+                { "name": "currency", "type": "string", "required": false }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_completed",
+              "properties": [
+                { "name": "cart_id", "type": "string", "required": true },
+                { "name": "currency", "type": "string", "required": true },
+                { "name": "channel", "type": "string", "required": false }
+              ]
+            }
+          ]
+        },
+        "beforeEmissions": [
+          {
+            "siteId": "standard",
+            "event": "checkout_completed",
+            "path": "src/submit.ts",
+            "line": 12,
+            "properties": [
+              { "name": "cart_id", "type": "string" },
+              { "name": "currency", "type": "string" }
+            ],
+            "hasDynamicProperties": false
+          }
+        ],
+        "afterEmissions": [
+          {
+            "siteId": "standard",
+            "event": "checkout_completed",
+            "path": "src/submit.ts",
+            "line": 16,
+            "properties": [
+              { "name": "cart_id", "type": "string" },
+              { "name": "currency", "type": "string" }
+            ],
+            "hasDynamicProperties": false
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expected": { "newObligations": [], "newlyProvenOmissions": [], "persistentFailures": [] }
+    },
+    {
+      "id": "dynamic-spread",
+      "description": "A spread may supply currency in either revision. Only cart_id is statically known.",
+      "input": {
+        "before": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_completed",
+              "properties": [
+                { "name": "cart_id", "type": "string", "required": true },
+                { "name": "currency", "type": "string", "required": false }
+              ]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_completed",
+              "properties": [
+                { "name": "cart_id", "type": "string", "required": true },
+                { "name": "currency", "type": "string", "required": true }
+              ]
+            }
+          ]
+        },
+        "beforeEmissions": [
+          {
+            "siteId": "partner",
+            "event": "checkout_completed",
+            "path": "src/partner.ts",
+            "line": 9,
+            "properties": [{ "name": "cart_id", "type": "string" }],
+            "hasDynamicProperties": true
+          }
+        ],
+        "afterEmissions": [
+          {
+            "siteId": "partner",
+            "event": "checkout_completed",
+            "path": "src/partner.ts",
+            "line": 15,
+            "properties": [{ "name": "cart_id", "type": "string" }],
+            "hasDynamicProperties": true
+          }
+        ]
+      },
+      "expectedStatus": "inconclusive",
+      "expected": {
+        "newObligations": [
+          {
+            "siteId": "partner",
+            "event": "checkout_completed",
+            "property": "currency",
+            "code": "inconclusive",
+            "reason": "dynamic-properties"
+          }
+        ],
+        "newlyProvenOmissions": [
+          {
+            "siteId": "partner",
+            "event": "checkout_completed",
+            "property": "currency",
+            "code": "inconclusive",
+            "reason": "dynamic-properties"
+          }
+        ],
+        "persistentFailures": []
+      }
+    }
+  ],
+  "invalidCases": [
+    {
+      "id": "new-caller",
+      "description": "The coordinated cart change also introduces a quick-buy caller without currency. It has no baseline site.",
+      "input": {
+        "before": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_started",
+              "properties": [{ "name": "cart_id", "type": "string", "required": true }]
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "events": [
+            {
+              "name": "checkout_started",
+              "properties": [
+                { "name": "cart_id", "type": "string", "required": true },
+                { "name": "currency", "type": "string", "required": true }
+              ]
+            }
+          ]
+        },
+        "beforeEmissions": [
+          {
+            "siteId": "cart",
+            "event": "checkout_started",
+            "path": "src/cart.ts",
+            "line": 17,
+            "properties": [{ "name": "cart_id", "type": "string" }],
+            "hasDynamicProperties": false
+          }
+        ],
+        "afterEmissions": [
+          {
+            "siteId": "cart",
+            "event": "checkout_started",
+            "path": "src/cart.ts",
+            "line": 24,
+            "properties": [
+              { "name": "cart_id", "type": "string" },
+              { "name": "currency", "type": "string" }
+            ],
+            "hasDynamicProperties": false
+          },
+          {
+            "siteId": "quick-buy",
+            "event": "checkout_started",
+            "path": "src/quick-buy.ts",
+            "line": 8,
+            "properties": [{ "name": "cart_id", "type": "string" }],
+            "hasDynamicProperties": false
+          }
+        ]
+      },
+      "expectedError": "incomplete emission inventory"
+    }
+  ]
+}
