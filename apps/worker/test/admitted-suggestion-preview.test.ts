@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AdmittedCaptureReader, AdmittedCaptureRead } from '@ctr/db';
 import { runMockReview, type MockReviewResult } from '@ctr/review';
-import { previewAdmittedSuggestions } from '../src/admitted-suggestion-preview.js';
+import {
+  previewAdmittedSuggestions,
+  previewAdmittedSuggestionsWithPostedFingerprints,
+} from '../src/admitted-suggestion-preview.js';
 
 const tenantId = '11111111-1111-1111-1111-111111111111';
 const id = '33333333-3333-3333-3333-333333333333';
@@ -26,14 +29,14 @@ const blob = (text: string) =>
     .digest('hex');
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 
-function admitted(): AdmittedCaptureRead {
+function admitted(headSha = head): AdmittedCaptureRead {
   const binding = {
     tenantId,
     runId,
     snapshotId: id,
     repositoryId: id,
     pullNumber: 9,
-    headSha: head,
+    headSha,
     app: 'review' as const,
     installationId: id,
     githubAppId: 2,
@@ -50,7 +53,7 @@ function admitted(): AdmittedCaptureRead {
     owner: 'acme',
     repo: 'repo',
     pullNumber: 9,
-    headSha: head,
+    headSha,
     baseSha: base,
     mergeBaseSha: base,
     files: [
@@ -74,7 +77,7 @@ function admitted(): AdmittedCaptureRead {
       snapshotId: id,
       repositoryId: id,
       pullNumber: 9,
-      headSha: head,
+      headSha,
       app: 'review',
       installationId: id,
       githubAppId: 2,
@@ -136,6 +139,84 @@ describe('admitted suggestion preview', () => {
     expect(payload.writes).toEqual([]);
     expect(reader.read).toHaveBeenCalledTimes(2);
     expect(reader.close).not.toHaveBeenCalled();
+  });
+
+  it('replays a second push with confirmed history before applying surviving edits', async () => {
+    const secondHead = 'c'.repeat(40);
+    const firstFingerprint = 'confirmed-on-first-push';
+    const survivingFingerprint = 'unconfirmed-on-first-push';
+    const secondReview: MockReviewResult = {
+      ...review,
+      headSha: secondHead,
+      fingerprintIdentity: {
+        algorithm: 'ctr-finding/v2',
+        anchorCodec: 'typescript-5.9.3/ast-v1',
+      },
+      findings: [
+        {
+          ...review.findings[0]!,
+          id: 'confirmed',
+          fingerprint: firstFingerprint,
+          headSha: secondHead,
+        },
+        {
+          ...review.findings[0]!,
+          id: 'surviving',
+          fingerprint: survivingFingerprint,
+          headSha: secondHead,
+        },
+      ],
+    };
+    const history = {
+      tenantId,
+      repository: request.expectedRepository,
+      pullRequestNumber: request.expectedPullRequestNumber,
+      fingerprintIdentity: secondReview.fingerprintIdentity!,
+      fingerprints: [firstFingerprint],
+    };
+    const payload = await previewAdmittedSuggestionsWithPostedFingerprints(
+      fakeReader(() => admitted(secondHead)),
+      { ...request, expectedHeadSha: secondHead },
+      secondReview,
+      [
+        { findingIndex: 0, expected, replacement: 'const value = 2;' },
+        { findingIndex: 1, expected, replacement: 'const value = 3;' },
+      ],
+      [
+        { findingIndex: 0, side: 'RIGHT' },
+        { findingIndex: 1, side: 'RIGHT' },
+      ],
+      history,
+    );
+
+    expect(payload.payload.review.commit_id).toBe(secondHead);
+    expect(payload.payload.review.comments).toHaveLength(1);
+    expect(payload.payload.review.comments[0]?.body).toContain(
+      '```suggestion\nconst value = 3;\n```',
+    );
+    expect(payload.payload.review.comments[0]?.body).not.toContain('const value = 2;');
+    expect(payload.payload.writes).toEqual([]);
+    expect(payload.postedOnSuccess).toEqual([survivingFingerprint]);
+  });
+
+  it('returns no plan when posted history has a mismatched scope', async () => {
+    const history = {
+      tenantId: '44444444-4444-4444-4444-444444444444',
+      repository: request.expectedRepository,
+      pullRequestNumber: request.expectedPullRequestNumber,
+      fingerprintIdentity: { algorithm: 'ctr-finding/v2', anchorCodec: 'typescript-5.9.3/ast-v1' },
+      fingerprints: ['confirmed'],
+    };
+    await expect(
+      previewAdmittedSuggestionsWithPostedFingerprints(
+        fakeReader(),
+        request,
+        { ...review, fingerprintIdentity: history.fingerprintIdentity },
+        [],
+        [],
+        history,
+      ),
+    ).rejects.toThrow();
   });
 
   it.each([
