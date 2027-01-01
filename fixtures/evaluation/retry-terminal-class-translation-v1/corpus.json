@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "description": "Synthetic independent clean and defect labels for retry class translation replay.",
+  "cases": [
+    {
+      "id": "clean-stable-terminal",
+      "label": "clean",
+      "input": {
+        "operation": "op",
+        "boundaries": ["service", "client"],
+        "before": {
+          "mappings": [
+            {
+              "operation": "op",
+              "fromLayer": "service",
+              "fromError": "Declined",
+              "toLayer": "client",
+              "toError": "Declined",
+              "source": {
+                "repository": "sample",
+                "revision": "base",
+                "path": "src/map.ts",
+                "line": 4
+              }
+            }
+          ],
+          "classifications": [
+            {
+              "operation": "op",
+              "layer": "service",
+              "error": "Declined",
+              "kind": "terminal",
+              "source": {
+                "repository": "sample",
+                "revision": "base",
+                "path": "src/errors.ts",
+                "line": 2
+              }
+            },
+            {
+              "operation": "op",
+              "layer": "client",
+              "error": "Declined",
+              "kind": "terminal",
+              "source": {
+                "repository": "sample",
+                "revision": "base",
+                "path": "src/errors.ts",
+                "line": 8
+              }
+            }
+          ]
+        },
+        "after": {
+          "mappings": [
+            {
+              "operation": "op",
+              "fromLayer": "service",
+              "fromError": "Declined",
+              "toLayer": "client",
+              "toError": "Declined",
+              "source": {
+                "repository": "sample",
+                "revision": "head",
+                "path": "src/map.ts",
+                "line": 4
+              }
+            }
+          ],
+          "classifications": [
+            {
+              "operation": "op",
+              "layer": "service",
+              "error": "Declined",
+              "kind": "terminal",
+              "source": {
+                "repository": "sample",
+                "revision": "head",
+                "path": "src/errors.ts",
+                "line": 2
+              }
+            },
+            {
+              "operation": "op",
+              "layer": "client",
+              "error": "Declined",
+              "kind": "terminal",
+              "source": {
+                "repository": "sample",
+                "revision": "head",
+                "path": "src/errors.ts",
+                "line": 8
+              }
+            }
+          ]
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "translation-makes-terminal-retryable",
+      "label": "defect",
+      "input": {
+        "operation": "op",
+        "boundaries": ["service", "client"],
+        "before": {
+          "mappings": [
+            {
+              "operation": "op",
+              "fromLayer": "service",
+              "fromError": "Cause",
+              "toLayer": "client",
+              "toError": "TerminalCode",
+              "source": {
+                "repository": "sample",
+                "revision": "base",
+                "path": "src/map.ts",
+                "line": 10
+              }
+            }
+          ],
+          "classifications": [
+            {
+              "operation": "op",
+              "layer": "service",
+              "error": "Cause",
+              "kind": "terminal",
+              "source": {
+                "repository": "sample",
+                "revision": "base",
+                "path": "src/errors.ts",
+                "line": 3
+              }
+            },
+            {
+              "operation": "op",
+              "layer": "client",
+              "error": "TerminalCode",
+              "kind": "terminal",
+              "source": {
+                "repository": "sample",
+                "revision": "base",
+                "path": "src/errors.ts",
+                "line": 12
+              }
+            }
+          ]
+        },
+        "after": {
+          "mappings": [
+            {
+              "operation": "op",
+              "fromLayer": "service",
+              "fromError": "Cause",
+              "toLayer": "client",
+              "toError": "RetryCode",
+              "source": {
+                "repository": "sample",
+                "revision": "head",
+                "path": "src/map.ts",
+                "line": 11
+              }
+            }
+          ],
+          "classifications": [
+            {
+              "operation": "op",
+              "layer": "service",
+              "error": "Cause",
+              "kind": "terminal",
+              "source": {
+                "repository": "sample",
+                "revision": "head",
+                "path": "src/errors.ts",
+                "line": 3
+              }
+            },
+            {
+              "operation": "op",
+              "layer": "client",
+              "error": "RetryCode",
+              "kind": "retryable",
+              "source": {
+                "repository": "sample",
+                "revision": "head",
+                "path": "src/errors.ts",
+                "line": 13
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        {
+          "code": "terminal-to-retryable",
+          "origin": {
+            "layer": "service",
+            "error": "Cause"
+          },
+          "sources": [
+            {
+              "repository": "sample",
+              "revision": "base",
+              "path": "src/errors.ts",
+              "line": 3
+            },
+            {
+              "repository": "sample",
+              "revision": "base",
+              "path": "src/map.ts",
+              "line": 10
+            },
+            {
+              "repository": "sample",
+              "revision": "base",
+              "path": "src/errors.ts",
+              "line": 12
+            },
+            {
+              "repository": "sample",
+              "revision": "head",
+              "path": "src/map.ts",
+              "line": 11
+            },
+            {
+              "repository": "sample",
+              "revision": "head",
+              "path": "src/errors.ts",
+              "line": 13
+            }
+          ],
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    }
+  ]
+}
