@@ -1,0 +1,208 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "promotion-before-preservation-boundary",
+      "kind": "clean",
+      "routes": [
+        {
+          "routeId": "edge-core",
+          "key": "catalog-item",
+          "insertionOffset": { "state": "finite", "value": 2, "unit": "s" },
+          "promotionOffset": { "state": "finite", "value": 8999, "unit": "ms" },
+          "sourceLifetime": { "state": "finite", "value": 10, "unit": "s" },
+          "destinationPolicy": {
+            "kind": "fresh-duration",
+            "duration": { "state": "finite", "value": 3, "unit": "s" }
+          },
+          "source": { "file": "cache/edge.yaml", "line": 12 }
+        }
+      ],
+      "expected": [
+        {
+          "routeId": "edge-core",
+          "key": "catalog-item",
+          "code": "freshness-preserved",
+          "sourceDeadlineMs": 12000,
+          "destinationDeadlineMs": 11999,
+          "excessMs": 0
+        }
+      ]
+    },
+    {
+      "id": "promotion-at-preservation-boundary",
+      "kind": "clean",
+      "routes": [
+        {
+          "routeId": "edge-core",
+          "key": "catalog-item",
+          "insertionOffset": { "state": "finite", "value": 2, "unit": "s" },
+          "promotionOffset": { "state": "finite", "value": 9, "unit": "s" },
+          "sourceLifetime": { "state": "finite", "value": 10, "unit": "s" },
+          "destinationPolicy": {
+            "kind": "fresh-duration",
+            "duration": { "state": "finite", "value": 3000, "unit": "ms" }
+          },
+          "source": { "file": "cache/edge.yaml", "line": 18 }
+        }
+      ],
+      "expected": [
+        {
+          "routeId": "edge-core",
+          "key": "catalog-item",
+          "code": "freshness-preserved",
+          "sourceDeadlineMs": 12000,
+          "destinationDeadlineMs": 12000,
+          "excessMs": 0
+        }
+      ]
+    },
+    {
+      "id": "promotion-one-ms-after-boundary",
+      "kind": "seeded",
+      "routes": [
+        {
+          "routeId": "edge-core",
+          "key": "catalog-item",
+          "insertionOffset": { "state": "finite", "value": 2, "unit": "s" },
+          "promotionOffset": { "state": "finite", "value": 9001, "unit": "ms" },
+          "sourceLifetime": { "state": "finite", "value": 10, "unit": "s" },
+          "destinationPolicy": {
+            "kind": "fresh-duration",
+            "duration": { "state": "finite", "value": 3, "unit": "s" }
+          },
+          "source": { "file": "cache/edge.yaml", "line": 24 }
+        }
+      ],
+      "expected": [
+        {
+          "routeId": "edge-core",
+          "key": "catalog-item",
+          "code": "freshness-extended",
+          "sourceDeadlineMs": 12000,
+          "destinationDeadlineMs": 12001,
+          "excessMs": 1
+        }
+      ]
+    },
+    {
+      "id": "inherit-remaining-lifetime",
+      "kind": "clean",
+      "routes": [
+        {
+          "routeId": "regional-global",
+          "key": "session",
+          "insertionOffset": { "state": "finite", "value": 1, "unit": "m" },
+          "promotionOffset": { "state": "finite", "value": 65000, "unit": "ms" },
+          "sourceLifetime": { "state": "finite", "value": 30, "unit": "s" },
+          "destinationPolicy": { "kind": "inherit-remaining-lifetime" },
+          "source": { "file": "cache/regional.yaml", "line": 31 }
+        }
+      ],
+      "expected": [
+        {
+          "routeId": "regional-global",
+          "key": "session",
+          "code": "freshness-preserved",
+          "sourceDeadlineMs": 90000,
+          "destinationDeadlineMs": 90000,
+          "excessMs": 0
+        }
+      ]
+    },
+    {
+      "id": "promotion-after-source-expiry",
+      "kind": "seeded",
+      "routes": [
+        {
+          "routeId": "edge-core",
+          "key": "catalog-item",
+          "insertionOffset": { "state": "finite", "value": 2, "unit": "s" },
+          "promotionOffset": { "state": "finite", "value": 12001, "unit": "ms" },
+          "sourceLifetime": { "state": "finite", "value": 10, "unit": "s" },
+          "destinationPolicy": {
+            "kind": "fresh-duration",
+            "duration": { "state": "finite", "value": 3, "unit": "s" }
+          },
+          "source": { "file": "cache/edge.yaml", "line": 40 }
+        }
+      ],
+      "expected": [
+        {
+          "routeId": "edge-core",
+          "key": "catalog-item",
+          "code": "promoted-after-source-expiry",
+          "sourceDeadlineMs": 12000,
+          "destinationDeadlineMs": 15001,
+          "excessMs": 3001
+        }
+      ]
+    },
+    {
+      "id": "unknown-source-timing",
+      "kind": "clean",
+      "routes": [
+        {
+          "routeId": "edge-core",
+          "key": "uncertain-item",
+          "insertionOffset": { "state": "finite", "value": 0, "unit": "ms" },
+          "promotionOffset": { "state": "finite", "value": 2, "unit": "s" },
+          "sourceLifetime": { "state": "unknown" },
+          "destinationPolicy": {
+            "kind": "fresh-duration",
+            "duration": { "state": "finite", "value": 1, "unit": "s" }
+          },
+          "source": { "file": "cache/uncertain.yaml", "line": 8 }
+        }
+      ],
+      "expected": [
+        { "routeId": "edge-core", "key": "uncertain-item", "code": "timing-unavailable" }
+      ]
+    },
+    {
+      "id": "same-key-independent-routes",
+      "kind": "mixed",
+      "routes": [
+        {
+          "routeId": "blue-route",
+          "key": "shared-key",
+          "insertionOffset": { "state": "finite", "value": 0, "unit": "ms" },
+          "promotionOffset": { "state": "finite", "value": 4, "unit": "s" },
+          "sourceLifetime": { "state": "finite", "value": 10, "unit": "s" },
+          "destinationPolicy": {
+            "kind": "fresh-duration",
+            "duration": { "state": "finite", "value": 6, "unit": "s" }
+          },
+          "source": { "file": "cache/blue.yaml", "line": 4 }
+        },
+        {
+          "routeId": "green-route",
+          "key": "shared-key",
+          "insertionOffset": { "state": "finite", "value": 0, "unit": "s" },
+          "promotionOffset": { "state": "finite", "value": 4, "unit": "s" },
+          "sourceLifetime": { "state": "finite", "value": 10, "unit": "s" },
+          "destinationPolicy": { "kind": "inherit-remaining-lifetime" },
+          "source": { "file": "cache/green.yaml", "line": 4 }
+        }
+      ],
+      "expected": [
+        {
+          "routeId": "blue-route",
+          "key": "shared-key",
+          "code": "freshness-preserved",
+          "sourceDeadlineMs": 10000,
+          "destinationDeadlineMs": 10000,
+          "excessMs": 0
+        },
+        {
+          "routeId": "green-route",
+          "key": "shared-key",
+          "code": "freshness-preserved",
+          "sourceDeadlineMs": 10000,
+          "destinationDeadlineMs": 10000,
+          "excessMs": 0
+        }
+      ]
+    }
+  ]
+}

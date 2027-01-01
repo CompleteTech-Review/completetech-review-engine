@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "description": "Hand-labeled fictional dbt source relation observations; labels identify changed physical components on retained logical sources.",
+  "cases": [
+    {
+      "id": "seeded-cross-package-destination-exchange",
+      "kind": "seeded",
+      "base": {
+        "sources": [
+          {
+            "unique_id": "source.pkg_copper.raw.orders",
+            "package_name": "pkg_copper",
+            "database": "warehouse_a",
+            "schema": "landing_a",
+            "identifier": "orders"
+          },
+          {
+            "unique_id": "source.pkg_jade.raw.orders",
+            "package_name": "pkg_jade",
+            "database": "warehouse_b",
+            "schema": "landing_b",
+            "identifier": "orders"
+          },
+          {
+            "unique_id": "source.pkg_slate.raw.orders",
+            "package_name": "pkg_slate",
+            "database": "warehouse_c",
+            "schema": "landing_c",
+            "identifier": "orders"
+          },
+          {
+            "unique_id": "source.pkg_copper.raw.legacy",
+            "database": "warehouse_a",
+            "schema": "landing_a",
+            "identifier": "legacy_orders"
+          },
+          {
+            "unique_id": "source.pkg_copper.raw.events",
+            "database": "${EVENTS_DATABASE}",
+            "schema": "landing_events",
+            "identifier": "events_v1",
+            "connection": "SYNTHETIC_CONN_DO_NOT_REPORT",
+            "raw_code": "SYNTHETIC_SQL_DO_NOT_REPORT"
+          }
+        ]
+      },
+      "head": {
+        "sources": [
+          {
+            "unique_id": "source.pkg_copper.raw.orders",
+            "package_name": "pkg_copper",
+            "database": "warehouse_b",
+            "schema": "landing_b",
+            "identifier": "orders"
+          },
+          {
+            "unique_id": "source.pkg_jade.raw.orders",
+            "package_name": "pkg_jade",
+            "database": "warehouse_a",
+            "schema": "landing_a",
+            "identifier": "orders"
+          },
+          {
+            "unique_id": "source.pkg_slate.raw.orders",
+            "package_name": "pkg_slate",
+            "database": "warehouse_c",
+            "schema": "landing_c",
+            "identifier": "orders"
+          },
+          {
+            "unique_id": "source.pkg_copper.raw.legacy_v2",
+            "database": "warehouse_a",
+            "schema": "landing_a",
+            "identifier": "legacy_orders"
+          },
+          {
+            "unique_id": "source.pkg_copper.raw.events",
+            "database": "warehouse_d",
+            "schema": "landing_events_v2",
+            "identifier": "events_v2",
+            "connection": "SYNTHETIC_CONN_DO_NOT_REPORT",
+            "raw_code": "SYNTHETIC_SQL_DO_NOT_REPORT"
+          }
+        ]
+      },
+      "expectedFindings": [
+        {
+          "source_id": "source.pkg_copper.raw.orders",
+          "package": "pkg_copper",
+          "component": "database"
+        },
+        {
+          "source_id": "source.pkg_copper.raw.orders",
+          "package": "pkg_copper",
+          "component": "schema"
+        },
+        {
+          "source_id": "source.pkg_jade.raw.orders",
+          "package": "pkg_jade",
+          "component": "database"
+        },
+        { "source_id": "source.pkg_jade.raw.orders", "package": "pkg_jade", "component": "schema" },
+        {
+          "source_id": "source.pkg_copper.raw.events",
+          "package": "pkg_copper",
+          "component": "schema"
+        },
+        {
+          "source_id": "source.pkg_copper.raw.events",
+          "package": "pkg_copper",
+          "component": "identifier"
+        }
+      ],
+      "expectedDiagnostics": [
+        {
+          "side": "base",
+          "source_id": "source.pkg_copper.raw.events",
+          "component": "database",
+          "reason": "unresolved-env-substitution"
+        }
+      ]
+    },
+    {
+      "id": "clean-stable-relations",
+      "kind": "clean",
+      "base": {
+        "sources": [
+          {
+            "unique_id": "source.pkg_copper.raw.customers",
+            "database": "warehouse_a",
+            "schema": "landing_customers",
+            "identifier": "customers"
+          },
+          {
+            "unique_id": "source.pkg_jade.raw.customers",
+            "database": "warehouse_b",
+            "schema": "landing_customers",
+            "identifier": "customers"
+          }
+        ]
+      },
+      "head": {
+        "sources": [
+          {
+            "unique_id": "source.pkg_copper.raw.customers",
+            "database": "warehouse_a",
+            "schema": "landing_customers",
+            "identifier": "customers"
+          },
+          {
+            "unique_id": "source.pkg_jade.raw.customers",
+            "database": "warehouse_b",
+            "schema": "landing_customers",
+            "identifier": "customers"
+          }
+        ]
+      },
+      "expectedFindings": [],
+      "expectedDiagnostics": []
+    },
+    {
+      "id": "partial-catalog-unknown-kept-separate",
+      "kind": "unknown",
+      "base": {
+        "complete": false,
+        "sources": [
+          {
+            "unique_id": "source.pkg_copper.raw.invoices",
+            "database": "warehouse_a",
+            "schema": "landing_a",
+            "identifier": "invoices_v1"
+          }
+        ]
+      },
+      "head": {
+        "sources": [
+          {
+            "unique_id": "source.pkg_copper.raw.invoices",
+            "database": "warehouse_b",
+            "schema": "landing_b",
+            "identifier": "invoices_v2"
+          }
+        ]
+      },
+      "expectedFindings": [],
+      "expectedDiagnostics": [{ "side": "base", "reason": "partial-catalog" }]
+    }
+  ]
+}
