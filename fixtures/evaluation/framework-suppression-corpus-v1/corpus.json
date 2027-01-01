@@ -1,0 +1,928 @@
+{
+  "version": 1,
+  "description": "Synthetic offline ESLint snapshots and independently labeled FrontendForge suppression deltas.",
+  "cases": [
+    {
+      "id": "same-span-across-files",
+      "category": "scored",
+      "input": {
+        "baseline": {
+          "report": [
+            {
+              "filePath": "src/cart/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                },
+                {
+                  "ruleId": "react/no-array-index-key",
+                  "severity": 1,
+                  "message": "Array index used as a key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 1
+            },
+            {
+              "filePath": "src/search/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 0
+            },
+            {
+              "filePath": "src/saved/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 0
+            },
+            { "filePath": "src/past/List.tsx", "messages": [], "errorCount": 0, "warningCount": 0 },
+            {
+              "filePath": "src/live/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 0
+            }
+          ],
+          "changedFiles": [
+            { "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/search/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/saved/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/past/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/live/List.tsx", "lines": [{ "start": 8, "end": 10 }] }
+          ],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/no-array-index-key", "react/jsx-key"],
+          "suppressions": [
+            {
+              "path": "src/past/List.tsx",
+              "toolVersion": "10.0.0",
+              "ruleId": "react/jsx-key",
+              "startLine": 8,
+              "endLine": 9,
+              "kind": "directive"
+            }
+          ]
+        },
+        "head": {
+          "report": [
+            {
+              "filePath": "src/live/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 0
+            },
+            {
+              "filePath": "src/saved/List.tsx",
+              "messages": [],
+              "errorCount": 0,
+              "warningCount": 0
+            },
+            { "filePath": "src/past/List.tsx", "messages": [], "errorCount": 0, "warningCount": 0 },
+            {
+              "filePath": "src/search/List.tsx",
+              "messages": [],
+              "errorCount": 0,
+              "warningCount": 0
+            },
+            { "filePath": "src/cart/List.tsx", "messages": [], "errorCount": 0, "warningCount": 0 }
+          ],
+          "changedFiles": [
+            { "path": "src/live/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/saved/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/past/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/search/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] }
+          ],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key", "react/no-array-index-key"],
+          "suppressions": [
+            {
+              "path": "src/search/List.tsx",
+              "toolVersion": "10.0.0",
+              "ruleId": "react/jsx-key",
+              "startLine": 8,
+              "endLine": 9,
+              "kind": "directive"
+            },
+            {
+              "path": "src/past/List.tsx",
+              "toolVersion": "10.0.0",
+              "ruleId": "react/jsx-key",
+              "startLine": 8,
+              "endLine": 9,
+              "kind": "directive"
+            },
+            {
+              "path": "src/cart/List.tsx",
+              "toolVersion": "10.0.0",
+              "ruleId": "react/jsx-key",
+              "startLine": 8,
+              "endLine": 9,
+              "kind": "directive"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "compared",
+        "toolVersion": "10.0.0",
+        "ruleIds": ["react/jsx-key", "react/no-array-index-key"],
+        "source": "static_tool",
+        "evidenceLevel": "static_tool",
+        "newlySuppressed": [
+          {
+            "path": "src/cart/List.tsx",
+            "toolVersion": "10.0.0",
+            "ruleId": "react/jsx-key",
+            "startLine": 8,
+            "endLine": 9,
+            "severity": "high",
+            "kind": "directive",
+            "change": "changed_line"
+          },
+          {
+            "path": "src/search/List.tsx",
+            "toolVersion": "10.0.0",
+            "ruleId": "react/jsx-key",
+            "startLine": 8,
+            "endLine": 9,
+            "severity": "high",
+            "kind": "directive",
+            "change": "changed_line"
+          }
+        ],
+        "resolvedWithoutSuppression": [
+          {
+            "path": "src/cart/List.tsx",
+            "toolVersion": "10.0.0",
+            "ruleId": "react/no-array-index-key",
+            "startLine": 8,
+            "endLine": 9,
+            "severity": "medium",
+            "change": "changed_line"
+          },
+          {
+            "path": "src/saved/List.tsx",
+            "toolVersion": "10.0.0",
+            "ruleId": "react/jsx-key",
+            "startLine": 8,
+            "endLine": 9,
+            "severity": "high",
+            "change": "changed_line"
+          }
+        ],
+        "unchangedSuppressions": [
+          {
+            "path": "src/past/List.tsx",
+            "toolVersion": "10.0.0",
+            "ruleId": "react/jsx-key",
+            "startLine": 8,
+            "endLine": 9,
+            "kind": "directive"
+          }
+        ],
+        "ambiguous": []
+      }
+    },
+    {
+      "id": "preexisting-suppression",
+      "category": "scored",
+      "input": {
+        "baseline": {
+          "report": [
+            { "filePath": "src/past/List.tsx", "messages": [], "errorCount": 0, "warningCount": 0 },
+            {
+              "filePath": "src/saved/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 0
+            }
+          ],
+          "changedFiles": [
+            { "path": "src/past/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/saved/List.tsx", "lines": [{ "start": 8, "end": 10 }] }
+          ],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": [
+            {
+              "path": "src/past/List.tsx",
+              "toolVersion": "10.0.0",
+              "ruleId": "react/jsx-key",
+              "startLine": 8,
+              "endLine": 9,
+              "kind": "directive"
+            }
+          ]
+        },
+        "head": {
+          "report": [
+            { "filePath": "src/past/List.tsx", "messages": [], "errorCount": 0, "warningCount": 0 },
+            { "filePath": "src/saved/List.tsx", "messages": [], "errorCount": 0, "warningCount": 0 }
+          ],
+          "changedFiles": [
+            { "path": "src/past/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/saved/List.tsx", "lines": [{ "start": 8, "end": 10 }] }
+          ],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": [
+            {
+              "path": "src/past/List.tsx",
+              "toolVersion": "10.0.0",
+              "ruleId": "react/jsx-key",
+              "startLine": 8,
+              "endLine": 9,
+              "kind": "directive"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "compared",
+        "toolVersion": "10.0.0",
+        "ruleIds": ["react/jsx-key"],
+        "source": "static_tool",
+        "evidenceLevel": "static_tool",
+        "newlySuppressed": [],
+        "resolvedWithoutSuppression": [
+          {
+            "path": "src/saved/List.tsx",
+            "toolVersion": "10.0.0",
+            "ruleId": "react/jsx-key",
+            "startLine": 8,
+            "endLine": 9,
+            "severity": "high",
+            "change": "changed_line"
+          }
+        ],
+        "unchangedSuppressions": [
+          {
+            "path": "src/past/List.tsx",
+            "toolVersion": "10.0.0",
+            "ruleId": "react/jsx-key",
+            "startLine": 8,
+            "endLine": 9,
+            "kind": "directive"
+          }
+        ],
+        "ambiguous": []
+      }
+    },
+    {
+      "id": "unrelated-rule-outside-changed-lines",
+      "category": "scored",
+      "input": {
+        "baseline": {
+          "report": [
+            {
+              "filePath": "src/cart/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "no-console",
+                  "severity": 1,
+                  "message": "Unexpected console statement",
+                  "line": 24,
+                  "endLine": 24
+                },
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 1
+            },
+            {
+              "filePath": "src/saved/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "no-console",
+                  "severity": 1,
+                  "message": "Unexpected console statement",
+                  "line": 24,
+                  "endLine": 24
+                }
+              ],
+              "errorCount": 0,
+              "warningCount": 1
+            }
+          ],
+          "changedFiles": [
+            { "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/saved/List.tsx", "lines": [{ "start": 8, "end": 10 }] }
+          ],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": []
+        },
+        "head": {
+          "report": [
+            {
+              "filePath": "src/cart/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 0
+            },
+            { "filePath": "src/saved/List.tsx", "messages": [], "errorCount": 0, "warningCount": 0 }
+          ],
+          "changedFiles": [
+            { "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/saved/List.tsx", "lines": [{ "start": 8, "end": 10 }] }
+          ],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": [
+            {
+              "path": "src/cart/List.tsx",
+              "toolVersion": "10.0.0",
+              "ruleId": "no-console",
+              "startLine": 24,
+              "endLine": 24,
+              "kind": "directive"
+            },
+            {
+              "path": "src/saved/List.tsx",
+              "toolVersion": "10.0.0",
+              "ruleId": "no-console",
+              "startLine": 24,
+              "endLine": 24,
+              "kind": "directive"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "compared",
+        "toolVersion": "10.0.0",
+        "ruleIds": ["react/jsx-key"],
+        "source": "static_tool",
+        "evidenceLevel": "static_tool",
+        "newlySuppressed": [],
+        "resolvedWithoutSuppression": [],
+        "unchangedSuppressions": [],
+        "ambiguous": []
+      }
+    },
+    {
+      "id": "selected-rule-outside-changed-lines",
+      "category": "scored",
+      "input": {
+        "baseline": {
+          "report": [
+            {
+              "filePath": "src/cart/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 1,
+                  "message": "List item needs a stable key",
+                  "line": 24,
+                  "endLine": 24
+                }
+              ],
+              "errorCount": 0,
+              "warningCount": 1
+            },
+            {
+              "filePath": "src/search/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 1,
+                  "message": "List item needs a stable key",
+                  "line": 24,
+                  "endLine": 24
+                }
+              ],
+              "errorCount": 0,
+              "warningCount": 1
+            }
+          ],
+          "changedFiles": [
+            { "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/search/List.tsx", "lines": [{ "start": 8, "end": 10 }] }
+          ],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "caller_claimed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": []
+        },
+        "head": {
+          "report": [
+            { "filePath": "src/cart/List.tsx", "messages": [], "errorCount": 0, "warningCount": 0 },
+            {
+              "filePath": "src/search/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 1,
+                  "message": "List item needs a stable key",
+                  "line": 24,
+                  "endLine": 24
+                }
+              ],
+              "errorCount": 0,
+              "warningCount": 1
+            }
+          ],
+          "changedFiles": [
+            { "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/search/List.tsx", "lines": [{ "start": 8, "end": 10 }] }
+          ],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": [
+            {
+              "path": "src/cart/List.tsx",
+              "toolVersion": "10.0.0",
+              "ruleId": "react/jsx-key",
+              "startLine": 24,
+              "endLine": 24,
+              "kind": "bulk"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "compared",
+        "toolVersion": "10.0.0",
+        "ruleIds": ["react/jsx-key"],
+        "source": "model",
+        "evidenceLevel": "model_inferred",
+        "newlySuppressed": [
+          {
+            "path": "src/cart/List.tsx",
+            "toolVersion": "10.0.0",
+            "ruleId": "react/jsx-key",
+            "startLine": 24,
+            "endLine": 24,
+            "severity": "medium",
+            "kind": "bulk",
+            "change": "changed_file"
+          }
+        ],
+        "resolvedWithoutSuppression": [],
+        "unchangedSuppressions": [],
+        "ambiguous": []
+      }
+    },
+    {
+      "id": "duplicate-head-rows",
+      "category": "ambiguous",
+      "input": {
+        "baseline": {
+          "report": [
+            {
+              "filePath": "src/cart/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 0
+            },
+            {
+              "filePath": "src/saved/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 0
+            }
+          ],
+          "changedFiles": [
+            { "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/saved/List.tsx", "lines": [{ "start": 8, "end": 10 }] }
+          ],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": []
+        },
+        "head": {
+          "report": [
+            { "filePath": "src/cart/List.tsx", "messages": [], "errorCount": 0, "warningCount": 0 },
+            {
+              "filePath": "src/saved/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 0
+            }
+          ],
+          "changedFiles": [
+            { "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/saved/List.tsx", "lines": [{ "start": 8, "end": 10 }] }
+          ],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": [
+            {
+              "path": "src/cart/List.tsx",
+              "toolVersion": "10.0.0",
+              "ruleId": "react/jsx-key",
+              "startLine": 8,
+              "endLine": 9,
+              "kind": "directive"
+            },
+            {
+              "path": "src/cart/List.tsx",
+              "toolVersion": "10.0.0",
+              "ruleId": "react/jsx-key",
+              "startLine": 8,
+              "endLine": 9,
+              "kind": "directive"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "compared",
+        "toolVersion": "10.0.0",
+        "ruleIds": ["react/jsx-key"],
+        "source": "static_tool",
+        "evidenceLevel": "static_tool",
+        "newlySuppressed": [],
+        "resolvedWithoutSuppression": [],
+        "unchangedSuppressions": [],
+        "ambiguous": [
+          {
+            "path": "src/cart/List.tsx",
+            "toolVersion": "10.0.0",
+            "ruleId": "react/jsx-key",
+            "startLine": 8,
+            "endLine": 9,
+            "reason": "duplicate_suppression_rows",
+            "baselineActiveCount": 1,
+            "headActiveCount": 0,
+            "baselineSuppressionCount": 0,
+            "headSuppressionCount": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "fatal-head-parse-error",
+      "category": "unavailable",
+      "input": {
+        "baseline": {
+          "report": [
+            {
+              "filePath": "src/cart/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 0
+            },
+            {
+              "filePath": "src/saved/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 0
+            }
+          ],
+          "changedFiles": [
+            { "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/saved/List.tsx", "lines": [{ "start": 8, "end": 10 }] }
+          ],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": []
+        },
+        "head": {
+          "report": [
+            { "filePath": "src/cart/List.tsx", "messages": [], "errorCount": 0, "warningCount": 0 },
+            {
+              "filePath": "src/saved/List.tsx",
+              "messages": [
+                {
+                  "ruleId": null,
+                  "severity": 2,
+                  "fatal": true,
+                  "message": "Unexpected token",
+                  "line": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 0
+            }
+          ],
+          "changedFiles": [
+            { "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] },
+            { "path": "src/saved/List.tsx", "lines": [{ "start": 8, "end": 10 }] }
+          ],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": [
+            {
+              "path": "src/cart/List.tsx",
+              "toolVersion": "10.0.0",
+              "ruleId": "react/jsx-key",
+              "startLine": 8,
+              "endLine": 9,
+              "kind": "directive"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "parse_errors",
+        "toolVersion": "10.0.0",
+        "ruleIds": ["react/jsx-key"],
+        "baselineParseErrors": [],
+        "headParseErrors": [
+          {
+            "ruleId": null,
+            "name": "eslint",
+            "message": "Unexpected token",
+            "status": "error",
+            "severity": "high",
+            "path": "src/saved/List.tsx",
+            "startLine": 9,
+            "endLine": 9,
+            "change": "changed_line"
+          }
+        ]
+      }
+    },
+    {
+      "id": "changed-rule-selection",
+      "category": "unavailable",
+      "input": {
+        "baseline": {
+          "report": [
+            {
+              "filePath": "src/cart/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 0
+            }
+          ],
+          "changedFiles": [{ "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] }],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": []
+        },
+        "head": {
+          "report": [
+            { "filePath": "src/cart/List.tsx", "messages": [], "errorCount": 0, "warningCount": 0 }
+          ],
+          "changedFiles": [{ "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] }],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key", "react/no-array-index-key"],
+          "suppressions": [
+            {
+              "path": "src/cart/List.tsx",
+              "toolVersion": "10.0.0",
+              "ruleId": "react/jsx-key",
+              "startLine": 8,
+              "endLine": 9,
+              "kind": "directive"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "rule_selection_changed",
+        "baselineRuleIds": ["react/jsx-key"],
+        "headRuleIds": ["react/jsx-key", "react/no-array-index-key"]
+      }
+    },
+    {
+      "id": "changed-tool-version",
+      "category": "unavailable",
+      "input": {
+        "baseline": {
+          "report": [
+            {
+              "filePath": "src/cart/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 0
+            }
+          ],
+          "changedFiles": [{ "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] }],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": []
+        },
+        "head": {
+          "report": [
+            { "filePath": "src/cart/List.tsx", "messages": [], "errorCount": 0, "warningCount": 0 }
+          ],
+          "changedFiles": [{ "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] }],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.1.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": [
+            {
+              "path": "src/cart/List.tsx",
+              "toolVersion": "10.1.0",
+              "ruleId": "react/jsx-key",
+              "startLine": 8,
+              "endLine": 9,
+              "kind": "directive"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "status": "tool_version_mismatch",
+        "baselineToolVersion": "10.0.0",
+        "headToolVersion": "10.1.0"
+      }
+    },
+    {
+      "id": "missing-head-inventory",
+      "category": "unavailable",
+      "input": {
+        "baseline": {
+          "report": [
+            {
+              "filePath": "src/cart/List.tsx",
+              "messages": [
+                {
+                  "ruleId": "react/jsx-key",
+                  "severity": 2,
+                  "message": "List item needs a stable key",
+                  "line": 8,
+                  "endLine": 9
+                }
+              ],
+              "errorCount": 1,
+              "warningCount": 0
+            }
+          ],
+          "changedFiles": [{ "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] }],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": []
+        },
+        "head": {
+          "report": [
+            { "filePath": "src/cart/List.tsx", "messages": [], "errorCount": 0, "warningCount": 0 }
+          ],
+          "changedFiles": [{ "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] }],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"]
+        }
+      },
+      "expected": { "status": "missing_evidence", "reason": "head_suppressions_missing" }
+    },
+    {
+      "id": "missing-baseline-report",
+      "category": "unavailable",
+      "input": {
+        "baseline": {
+          "changedFiles": [{ "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] }],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": []
+        },
+        "head": {
+          "report": [
+            { "filePath": "src/cart/List.tsx", "messages": [], "errorCount": 0, "warningCount": 0 }
+          ],
+          "changedFiles": [{ "path": "src/cart/List.tsx", "lines": [{ "start": 8, "end": 10 }] }],
+          "provenance": { "toolName": "eslint", "toolVersion": "10.0.0", "tier": 0 },
+          "origin": "executed",
+          "ruleIds": ["react/jsx-key"],
+          "suppressions": [
+            {
+              "path": "src/cart/List.tsx",
+              "toolVersion": "10.0.0",
+              "ruleId": "react/jsx-key",
+              "startLine": 8,
+              "endLine": 9,
+              "kind": "directive"
+            }
+          ]
+        }
+      },
+      "expected": { "status": "missing_evidence", "reason": "baseline_report_missing" }
+    }
+  ]
+}
