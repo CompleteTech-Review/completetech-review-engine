@@ -1,0 +1,5 @@
+# Delivery metric window replay
+
+The worker replay drives `startDeliverySchedule` with a fake clock and exports each five-minute collection through a local OpenTelemetry in-memory reader. The fixture repeats one delivery ID within each app and across both apps, keeps a review retry in exponential backoff for a window, truncates the planner listing, accepts the review request in the later window, then runs an empty tick. It checks histogram counts and sums as cumulative snapshots: each app/outcome receives one observation per completed tick, while the sum reflects that tick's reconciliation total. A busy callback during the held truncated listing is skipped, and stopping the schedule drains the active measurement callbacks.
+
+The exported dimensions are limited to the fixed `app` and `outcome` values; delivery IDs and attempt identifiers do not become attributes. This is a deterministic local collection-boundary replay. It does not exercise an OTLP endpoint, production storage, remote reader temporality negotiation, or live GitHub delivery behavior. The separate worker retry policy remains unchanged.
