@@ -41,8 +41,14 @@ This renderer is strictly for synthetic offline preview data:
   `finding.evidence.label`, and raw evidence payloads are omitted from the
   output. Only presence (`Present (destination omitted pending disclosure approval)`)
   or absence (`Unavailable`) is rendered.
-- **No public export surface:** no export button, route, download handler, real
-  evidence handling, or GitHub posting capability is included.
+- **Local download only:** the preview offers a keyboard accessible browser
+  download named `assessment-comparison.md`. It uses the same fictional pair
+  shown on the page and never reads clipboard data or posts to GitHub.
+- **Ambiguous identities:** export is unavailable when either assessment has
+  duplicate finding IDs, since the renderer cannot align those findings
+  unambiguously. The page displays the reason next to the disabled control.
+- **Resource cleanup:** temporary download anchors are removed and object URLs
+  are revoked after each attempt. Preparation failures are announced visibly.
 
 ## Open decision
 
@@ -53,5 +59,5 @@ owner approval of evidence disclosure and sanitization rules (`#885`).
 
 ```sh
 pnpm --filter @ctr/core build
-pnpm --filter @ctr/web test --maxWorkers=1 test/comparison-markdown.test.ts
+pnpm --filter @ctr/web test --maxWorkers=1 test/comparison-markdown.test.ts test/comparison-download.test.tsx
 ```

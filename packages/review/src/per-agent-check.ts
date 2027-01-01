@@ -1,5 +1,5 @@
-import type { SpecialistResultStatus } from '@ctr/core';
 import { CheckRunLifecycleError, dashboardRunUrl, type CheckRunRecord } from './check-run.js';
+import { captureAgentCheckRoster, type AgentCheckRosterOptions } from './agent-check-roster.js';
 import { AGGREGATE_CHECK_NAME } from './publication-schema.js';
 
 export interface PerAgentCheckCreateRequest {
@@ -14,16 +14,7 @@ export interface PerAgentCheckWriter {
   create(request: PerAgentCheckCreateRequest, signal?: AbortSignal): Promise<CheckRunRecord>;
 }
 
-export interface PerAgentCheckOptions {
-  readonly enabled?: boolean;
-  readonly runId: string;
-  readonly headSha: string;
-  readonly dashboardOrigin: string;
-  readonly specialists: readonly {
-    readonly agentId: string;
-    readonly status: SpecialistResultStatus;
-  }[];
-}
+export type PerAgentCheckOptions = AgentCheckRosterOptions;
 
 export interface CreatedAgentCheck {
   readonly agentId: string;
@@ -34,39 +25,18 @@ export interface CreatedAgentCheck {
  * send intent, reconciliation and any subsequent lifecycle updates. A failed or
  * mismatched create is uncertain and must not be retried without reconciliation. */
 export function createPerAgentChecks(writer: PerAgentCheckWriter, options: PerAgentCheckOptions) {
-  if (options.enabled !== undefined && typeof options.enabled !== 'boolean') {
-    throw new CheckRunLifecycleError('configuration', 'invalid per-agent check setting');
-  }
-  if (typeof options.headSha !== 'string' || !/^[0-9a-f]{40}$/.test(options.headSha)) {
-    throw new CheckRunLifecycleError('configuration', 'head SHA must be a full lowercase SHA');
-  }
-  const detailsUrl = dashboardRunUrl(options.dashboardOrigin, options.runId);
-  if (!Array.isArray(options.specialists)) {
-    throw new CheckRunLifecycleError('configuration', 'invalid specialists');
-  }
-  const seen = new Set<string>();
+  const roster = captureAgentCheckRoster(options);
+  const detailsUrl = dashboardRunUrl(roster.dashboardOrigin, roster.runId);
   const requests: { agentId: string; request: PerAgentCheckCreateRequest }[] = [];
-  for (const specialist of options.specialists) {
-    if (
-      !specialist ||
-      typeof specialist.agentId !== 'string' ||
-      !/^[A-Za-z0-9._-]{1,100}$/.test(specialist.agentId) ||
-      specialist.agentId === '.' ||
-      specialist.agentId === '..' ||
-      seen.has(specialist.agentId) ||
-      !['completed', 'failed', 'missing', 'skipped'].includes(specialist.status)
-    ) {
-      throw new CheckRunLifecycleError('configuration', 'invalid or duplicate specialist');
-    }
-    seen.add(specialist.agentId);
-    if (options.enabled === true && specialist.status === 'completed') {
+  for (const specialist of roster.specialists) {
+    if (roster.enabled && specialist.status === 'completed') {
       requests.push({
         agentId: specialist.agentId,
         request: {
           name: `${AGGREGATE_CHECK_NAME} / ${specialist.agentId}`,
-          head_sha: options.headSha,
+          head_sha: roster.headSha,
           status: 'queued',
-          external_id: `run:${options.runId}:agent:${specialist.agentId}`,
+          external_id: `run:${roster.runId}:agent:${specialist.agentId}`,
           details_url: detailsUrl,
         },
       });

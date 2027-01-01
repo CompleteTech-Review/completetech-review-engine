@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { Comparison, type Assessment } from './comparison';
+import { ComparisonExport } from './export';
 
-const assessments: [Assessment, Assessment] = [
+export const assessments: [Assessment, Assessment] = [
   {
     name: 'Assessment A',
     status: 'Completed',
@@ -52,6 +53,7 @@ export default function ComparisonPage() {
       <h1>Independent assessment comparison</h1>
       <p>Example data only. This preview does not connect to GitHub or represent your access.</p>
       <Comparison assessments={assessments} />
+      <ComparisonExport assessments={assessments} />
       <section aria-labelledby="evidence-heading">
         <h2 id="evidence-heading">Example verifier evidence</h2>
         <h3 id="verifier-a">Verifier observation A</h3>
