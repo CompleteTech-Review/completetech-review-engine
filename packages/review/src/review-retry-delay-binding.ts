@@ -191,82 +191,97 @@ export function planReviewRetryWithDelay(input: PlanReviewRetryWithDelayInput): 
   const currentHeadSha = input.currentHeadSha;
   const authorized = input.authorized;
   const clock = input.clock;
-  const update = input.update;
+  const rawUpdate = input.update;
   const rawObservation = input.observation;
 
   if (typeof clock !== 'function') {
     throw new Error('Invalid injected clock');
   }
-  const now = clock();
-  if (!validNonNegativeSafeInt(now)) {
-    throw new Error('Invalid injected clock');
-  }
+
+  const update =
+    rawUpdate !== undefined && rawUpdate !== null && typeof rawUpdate === 'object'
+      ? {
+          targetReviewId: rawUpdate.targetReviewId,
+          previousWriteKey: rawUpdate.previousWriteKey,
+        }
+      : rawUpdate;
 
   if (!rawObservation || typeof rawObservation !== 'object') {
     throw new Error('Invalid or mismatched review write binding');
   }
 
   const kind = rawObservation.kind;
-  if (kind !== 'absent') {
-    let observation: ReviewWriteObservation;
-    if (kind === 'completed') {
-      observation = {
-        kind,
-        reviewKey: rawObservation.reviewKey,
-        writeKey: rawObservation.writeKey,
-        receipt: rawObservation.receipt,
-      };
-    } else if (kind === 'accepted') {
-      observation = {
-        kind,
-        reviewKey: rawObservation.reviewKey,
-        writeKey: rawObservation.writeKey,
-        reviewId: rawObservation.reviewId,
-        headSha: rawObservation.headSha,
-        bodyDigest: rawObservation.bodyDigest,
-      };
-    } else if (kind === 'pending' || kind === 'unknown') {
-      observation = {
-        kind,
-        reviewKey: rawObservation.reviewKey,
-        writeKey: rawObservation.writeKey,
-      };
-    } else {
-      throw new Error('Invalid review reconciliation observation');
+  let observation: ReviewWriteObservation;
+  if (kind === 'absent') {
+    const observationReviewKey = rawObservation.reviewKey;
+    const observationWriteKey = rawObservation.writeKey;
+    const independentlyConfirmed = rawObservation.independentlyConfirmed;
+    const rawDelayBinding = rawObservation.delayBinding;
+
+    if (
+      !validOpaqueText(reviewKey) ||
+      !validKey(writeKey) ||
+      observationReviewKey !== reviewKey ||
+      observationWriteKey !== writeKey
+    ) {
+      throw new Error('Invalid or mismatched review write binding');
     }
-    return planReviewRetry({
+
+    if (independentlyConfirmed !== true) {
+      throw new Error(
+        'Retry-After delay path requires an independently confirmed absent observation',
+      );
+    }
+
+    const binding = captureAndValidateBinding(rawDelayBinding, reviewKey, writeKey);
+    observation = {
+      kind: 'absent',
       reviewKey,
       writeKey,
-      headSha,
-      currentHeadSha,
-      authorized,
-      observation,
-      now,
-      ...(update === undefined ? {} : { update }),
-    });
+      retryAfter: binding.retryAfterMs,
+    };
+  } else if (kind === 'completed') {
+    const rawReceipt = rawObservation.receipt;
+    const receipt =
+      rawReceipt !== null && typeof rawReceipt === 'object'
+        ? {
+            reviewKey: rawReceipt.reviewKey,
+            writeKey: rawReceipt.writeKey,
+            state: rawReceipt.state,
+            reviewId: rawReceipt.reviewId,
+            headSha: rawReceipt.headSha,
+            bodyDigest: rawReceipt.bodyDigest,
+          }
+        : rawReceipt;
+    observation = {
+      kind,
+      reviewKey: rawObservation.reviewKey,
+      writeKey: rawObservation.writeKey,
+      receipt,
+    };
+  } else if (kind === 'accepted') {
+    observation = {
+      kind,
+      reviewKey: rawObservation.reviewKey,
+      writeKey: rawObservation.writeKey,
+      reviewId: rawObservation.reviewId,
+      headSha: rawObservation.headSha,
+      bodyDigest: rawObservation.bodyDigest,
+    };
+  } else if (kind === 'pending' || kind === 'unknown') {
+    observation = {
+      kind,
+      reviewKey: rawObservation.reviewKey,
+      writeKey: rawObservation.writeKey,
+    };
+  } else {
+    throw new Error('Invalid review reconciliation observation');
   }
 
-  const observationReviewKey = rawObservation.reviewKey;
-  const observationWriteKey = rawObservation.writeKey;
-  const independentlyConfirmed = rawObservation.independentlyConfirmed;
-  const rawDelayBinding = rawObservation.delayBinding;
-
-  if (
-    !validOpaqueText(reviewKey) ||
-    !validKey(writeKey) ||
-    observationReviewKey !== reviewKey ||
-    observationWriteKey !== writeKey
-  ) {
-    throw new Error('Invalid or mismatched review write binding');
+  const now = clock();
+  if (!validNonNegativeSafeInt(now)) {
+    throw new Error('Invalid injected clock');
   }
-
-  if (independentlyConfirmed !== true) {
-    throw new Error(
-      'Retry-After delay path requires an independently confirmed absent observation',
-    );
-  }
-
-  const binding = captureAndValidateBinding(rawDelayBinding, reviewKey, writeKey);
 
   return planReviewRetry({
     reviewKey,
@@ -274,12 +289,7 @@ export function planReviewRetryWithDelay(input: PlanReviewRetryWithDelayInput): 
     headSha,
     currentHeadSha,
     authorized,
-    observation: {
-      kind: 'absent',
-      reviewKey,
-      writeKey,
-      retryAfter: binding.retryAfterMs,
-    },
+    observation,
     now,
     ...(update === undefined ? {} : { update }),
   });
