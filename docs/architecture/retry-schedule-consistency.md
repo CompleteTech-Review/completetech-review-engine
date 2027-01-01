@@ -1,0 +1,9 @@
+# Retry schedule consistency
+
+`assessRetryScheduleConsistency` accepts caller-normalized exponential retry settings and expands the maximum delay for each retry before delegating deadline arithmetic to `assessRetryTimeEnvelopes`. Inputs include a source reference, total attempts including the first call, initial delay, integer multiplier, explicit cap, per-attempt duration, total deadline and normalized jitter information. All durations are milliseconds.
+
+For retry `n`, the delay bound is `min(capMs, initialDelayMs × multiplier^(n - 1))`. The initial delay is capped too, and multiplication is guarded by comparing against the cap before multiplying. A multiplier of `1` produces a constant delay. The schedule contains `totalAttempts - 1` delay bounds; the envelope helper adds each attempt duration and retry delay to its worst-case total. A total equal to the deadline fits.
+
+The input list is limited to 1,000 policies and each expanded schedule to 1,000 retries (1,001 total attempts). Durations and the multiplier must be nonnegative safe integers, with a multiplier of at least `1`; an explicit cap and all required timing values are required. Unsupported or missing jitter information makes a retrying schedule unknown. `none`, `full` and `equal` are accepted normalized jitter labels; the analyzer uses the configured delay ceiling and does not model a jitter distribution. A one-attempt policy has no retry delay and does not require jitter information.
+
+Results retain the envelope's source, deadline, worst-case total, excess and `static_tool` evidence level. This is a bounded static assessment of caller-supplied normalized settings. It does not execute retries, inspect source configuration, select defaults, establish provenance, or claim tests, drills or tool execution. The caller remains responsible for binding settings and source references to the reviewed snapshot. Deadline policy remains owned by `assessRetryTimeEnvelopes`.
