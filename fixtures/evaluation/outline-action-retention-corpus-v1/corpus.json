@@ -1,0 +1,653 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "outline-action-retention-corpus-v1",
+  "agentId": "spectrace",
+  "checkerVersion": "1.0.0",
+  "scope": "Offline synthetic outline revisions with independently labelled action losses, retained actions and inconclusive comparisons.",
+  "cases": [
+    {
+      "id": "shared-issue-line-swap",
+      "description": "The outlines trade lines. The bank outline gains the card action, so the issue still has two actions but the card outline has only a Then.",
+      "input": {
+        "previous": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            { "kind": "issue", "identifier": "grove/billing#42", "source": "github-issue" }
+          ],
+          "scenarios": [
+            {
+              "id": "billing:card",
+              "path": "features/billing.feature",
+              "line": 10,
+              "name": "Capture payment",
+              "references": [{ "kind": "issue", "identifier": "grove/billing#42" }],
+              "steps": [
+                { "line": 11, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 12, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            },
+            {
+              "id": "billing:bank",
+              "path": "features/billing.feature",
+              "line": 24,
+              "name": "Capture payment",
+              "references": [{ "kind": "issue", "identifier": "grove/billing#42" }],
+              "steps": [
+                { "line": 25, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 26, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            { "kind": "issue", "identifier": "grove/billing#42", "source": "github-issue" }
+          ],
+          "scenarios": [
+            {
+              "id": "billing:bank",
+              "path": "features/billing.feature",
+              "line": 10,
+              "name": "Capture payment",
+              "references": [{ "kind": "issue", "identifier": "grove/billing#42" }],
+              "steps": [
+                { "line": 11, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 12, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 13, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            },
+            {
+              "id": "billing:card",
+              "path": "features/billing.feature",
+              "line": 24,
+              "name": "Capture payment",
+              "references": [{ "kind": "issue", "identifier": "grove/billing#42" }],
+              "steps": [{ "line": 25, "keyword": "then", "resolvedKeyword": "then" }]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "losses": [
+          {
+            "scenarioId": "billing:card",
+            "kind": "issue",
+            "identifier": "grove/billing#42",
+            "source": "github-issue",
+            "reason": "all-when-steps-lost",
+            "previousLocation": {
+              "id": "billing:card",
+              "path": "features/billing.feature",
+              "line": 10,
+              "name": "Capture payment"
+            },
+            "headLocation": {
+              "id": "billing:card",
+              "path": "features/billing.feature",
+              "line": 24,
+              "name": "Capture payment"
+            },
+            "previousActionStepCount": 1,
+            "headActionStepCount": 0,
+            "requirementHasOtherAction": true,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "retainedWithAction": [
+          {
+            "scenarioId": "billing:bank",
+            "kind": "issue",
+            "identifier": "grove/billing#42",
+            "source": "github-issue",
+            "previousLocation": {
+              "id": "billing:bank",
+              "path": "features/billing.feature",
+              "line": 24,
+              "name": "Capture payment"
+            },
+            "headLocation": {
+              "id": "billing:bank",
+              "path": "features/billing.feature",
+              "line": 10,
+              "name": "Capture payment"
+            },
+            "previousActionStepCount": 1,
+            "headActionStepCount": 2,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "cross-repository-loss",
+      "description": "Both counter actions move online in exchange for a Given. Issue 17 in the online repository cannot cover issue 17 in the counter repository.",
+      "input": {
+        "previous": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            { "kind": "issue", "identifier": "grove/counter#17", "source": "github-issue" },
+            { "kind": "issue", "identifier": "grove/online#17", "source": "github-issue" }
+          ],
+          "scenarios": [
+            {
+              "id": "refund:counter",
+              "path": "features/refund.feature",
+              "line": 8,
+              "name": "Refund an order",
+              "references": [{ "kind": "issue", "identifier": "grove/counter#17" }],
+              "steps": [
+                { "line": 9, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 10, "keyword": "and", "resolvedKeyword": "when" },
+                { "line": 11, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            },
+            {
+              "id": "refund:online",
+              "path": "features/refund.feature",
+              "line": 20,
+              "name": "Refund an order",
+              "references": [{ "kind": "issue", "identifier": "grove/online#17" }],
+              "steps": [
+                { "line": 21, "keyword": "given", "resolvedKeyword": "given" },
+                { "line": 22, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 23, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            { "kind": "issue", "identifier": "grove/counter#17", "source": "github-issue" },
+            { "kind": "issue", "identifier": "grove/online#17", "source": "github-issue" }
+          ],
+          "scenarios": [
+            {
+              "id": "refund:counter",
+              "path": "features/refund.feature",
+              "line": 8,
+              "name": "Refund an order",
+              "references": [{ "kind": "issue", "identifier": "grove/counter#17" }],
+              "steps": [
+                { "line": 9, "keyword": "given", "resolvedKeyword": "given" },
+                { "line": 10, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            },
+            {
+              "id": "refund:online",
+              "path": "features/refund.feature",
+              "line": 19,
+              "name": "Refund an order",
+              "references": [{ "kind": "issue", "identifier": "grove/online#17" }],
+              "steps": [
+                { "line": 20, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 21, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 22, "keyword": "and", "resolvedKeyword": "when" },
+                { "line": 23, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "losses": [
+          {
+            "scenarioId": "refund:counter",
+            "kind": "issue",
+            "identifier": "grove/counter#17",
+            "source": "github-issue",
+            "reason": "all-when-steps-lost",
+            "previousLocation": {
+              "id": "refund:counter",
+              "path": "features/refund.feature",
+              "line": 8,
+              "name": "Refund an order"
+            },
+            "headLocation": {
+              "id": "refund:counter",
+              "path": "features/refund.feature",
+              "line": 8,
+              "name": "Refund an order"
+            },
+            "previousActionStepCount": 2,
+            "headActionStepCount": 0,
+            "requirementHasOtherAction": false,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "retainedWithAction": [
+          {
+            "scenarioId": "refund:online",
+            "kind": "issue",
+            "identifier": "grove/online#17",
+            "source": "github-issue",
+            "previousLocation": {
+              "id": "refund:online",
+              "path": "features/refund.feature",
+              "line": 20,
+              "name": "Refund an order"
+            },
+            "headLocation": {
+              "id": "refund:online",
+              "path": "features/refund.feature",
+              "line": 19,
+              "name": "Refund an order"
+            },
+            "previousActionStepCount": 1,
+            "headActionStepCount": 3,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "resolved-and-survives",
+      "description": "The same refund outlines end with the same step counts as the loss case. Only the explicit When moves online. The counter keeps its And resolved as an action.",
+      "input": {
+        "previous": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            { "kind": "issue", "identifier": "grove/counter#17", "source": "github-issue" },
+            { "kind": "issue", "identifier": "grove/online#17", "source": "github-issue" }
+          ],
+          "scenarios": [
+            {
+              "id": "refund:counter",
+              "path": "features/refund.feature",
+              "line": 8,
+              "name": "Refund an order",
+              "references": [{ "kind": "issue", "identifier": "grove/counter#17" }],
+              "steps": [
+                { "line": 9, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 10, "keyword": "and", "resolvedKeyword": "when" },
+                { "line": 11, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            },
+            {
+              "id": "refund:online",
+              "path": "features/refund.feature",
+              "line": 20,
+              "name": "Refund an order",
+              "references": [{ "kind": "issue", "identifier": "grove/online#17" }],
+              "steps": [
+                { "line": 21, "keyword": "given", "resolvedKeyword": "given" },
+                { "line": 22, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 23, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            { "kind": "issue", "identifier": "grove/counter#17", "source": "github-issue" },
+            { "kind": "issue", "identifier": "grove/online#17", "source": "github-issue" }
+          ],
+          "scenarios": [
+            {
+              "id": "refund:counter",
+              "path": "features/refund.feature",
+              "line": 8,
+              "name": "Refund an order",
+              "references": [{ "kind": "issue", "identifier": "grove/counter#17" }],
+              "steps": [
+                { "line": 9, "keyword": "and", "resolvedKeyword": "when" },
+                { "line": 10, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            },
+            {
+              "id": "refund:online",
+              "path": "features/refund.feature",
+              "line": 19,
+              "name": "Refund an order",
+              "references": [{ "kind": "issue", "identifier": "grove/online#17" }],
+              "steps": [
+                { "line": 20, "keyword": "given", "resolvedKeyword": "given" },
+                { "line": 21, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 22, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 23, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "losses": [],
+        "retainedWithAction": [
+          {
+            "scenarioId": "refund:counter",
+            "kind": "issue",
+            "identifier": "grove/counter#17",
+            "source": "github-issue",
+            "previousLocation": {
+              "id": "refund:counter",
+              "path": "features/refund.feature",
+              "line": 8,
+              "name": "Refund an order"
+            },
+            "headLocation": {
+              "id": "refund:counter",
+              "path": "features/refund.feature",
+              "line": 8,
+              "name": "Refund an order"
+            },
+            "previousActionStepCount": 2,
+            "headActionStepCount": 1,
+            "evidenceLevel": "model_inferred"
+          },
+          {
+            "scenarioId": "refund:online",
+            "kind": "issue",
+            "identifier": "grove/online#17",
+            "source": "github-issue",
+            "previousLocation": {
+              "id": "refund:online",
+              "path": "features/refund.feature",
+              "line": 20,
+              "name": "Refund an order"
+            },
+            "headLocation": {
+              "id": "refund:online",
+              "path": "features/refund.feature",
+              "line": 19,
+              "name": "Refund an order"
+            },
+            "previousActionStepCount": 1,
+            "headActionStepCount": 2,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "inconclusive": []
+      }
+    },
+    {
+      "id": "unknown-dialect",
+      "description": "The locker outline appears to lose its action, but its head dialect is unknown. The desk outline still has a known dialect.",
+      "input": {
+        "previous": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "grove/dispatch/LOCKER",
+              "source": "project-field"
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "grove/dispatch/DESK",
+              "source": "project-field"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "pickup:locker",
+              "path": "features/locker.feature",
+              "line": 12,
+              "name": "Collect a parcel",
+              "references": [
+                { "kind": "project_requirement", "identifier": "grove/dispatch/LOCKER" }
+              ],
+              "steps": [
+                { "line": 13, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 14, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            },
+            {
+              "id": "pickup:desk",
+              "path": "features/desk.feature",
+              "line": 12,
+              "name": "Collect a parcel",
+              "references": [
+                { "kind": "project_requirement", "identifier": "grove/dispatch/DESK" }
+              ],
+              "steps": [
+                { "line": 13, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 14, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "grove/dispatch/LOCKER",
+              "source": "project-field"
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "grove/dispatch/DESK",
+              "source": "project-field"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "pickup:locker",
+              "path": "features/locker.feature",
+              "line": 12,
+              "name": "Collect a parcel",
+              "dialectKnown": false,
+              "references": [
+                { "kind": "project_requirement", "identifier": "grove/dispatch/LOCKER" }
+              ],
+              "steps": [{ "line": 13, "keyword": "then", "resolvedKeyword": "then" }]
+            },
+            {
+              "id": "pickup:desk",
+              "path": "features/desk.feature",
+              "line": 12,
+              "name": "Collect a parcel",
+              "references": [
+                { "kind": "project_requirement", "identifier": "grove/dispatch/DESK" }
+              ],
+              "steps": [
+                { "line": 13, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 14, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 15, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "losses": [],
+        "retainedWithAction": [
+          {
+            "scenarioId": "pickup:desk",
+            "kind": "project_requirement",
+            "identifier": "grove/dispatch/DESK",
+            "source": "project-field",
+            "previousLocation": {
+              "id": "pickup:desk",
+              "path": "features/desk.feature",
+              "line": 12,
+              "name": "Collect a parcel"
+            },
+            "headLocation": {
+              "id": "pickup:desk",
+              "path": "features/desk.feature",
+              "line": 12,
+              "name": "Collect a parcel"
+            },
+            "previousActionStepCount": 1,
+            "headActionStepCount": 2,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "inconclusive": [
+          {
+            "scenarioId": "pickup:locker",
+            "reason": "unknown_dialect",
+            "stage": "head",
+            "location": {
+              "id": "pickup:locker",
+              "path": "features/locker.feature",
+              "line": 12,
+              "name": "Collect a parcel"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ambiguous-target",
+      "description": "Two authorized sources compete for the locker requirement in the head. Only the desk target remains unique.",
+      "input": {
+        "previous": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "grove/dispatch/LOCKER",
+              "source": "project-field"
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "grove/dispatch/DESK",
+              "source": "project-field"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "pickup:locker",
+              "path": "features/locker.feature",
+              "line": 12,
+              "name": "Collect a parcel",
+              "references": [
+                { "kind": "project_requirement", "identifier": "grove/dispatch/LOCKER" }
+              ],
+              "steps": [
+                { "line": 13, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 14, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            },
+            {
+              "id": "pickup:desk",
+              "path": "features/desk.feature",
+              "line": 12,
+              "name": "Collect a parcel",
+              "references": [
+                { "kind": "project_requirement", "identifier": "grove/dispatch/DESK" }
+              ],
+              "steps": [
+                { "line": 13, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 14, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        },
+        "head": {
+          "inventoryComplete": true,
+          "parseComplete": true,
+          "dialectKnown": true,
+          "authorizedTargets": [
+            {
+              "kind": "project_requirement",
+              "identifier": "grove/dispatch/LOCKER",
+              "source": "project-field"
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "grove/dispatch/LOCKER",
+              "source": "project-item"
+            },
+            {
+              "kind": "project_requirement",
+              "identifier": "grove/dispatch/DESK",
+              "source": "project-field"
+            }
+          ],
+          "scenarios": [
+            {
+              "id": "pickup:locker",
+              "path": "features/locker.feature",
+              "line": 12,
+              "name": "Collect a parcel",
+              "references": [
+                { "kind": "project_requirement", "identifier": "grove/dispatch/LOCKER" }
+              ],
+              "steps": [{ "line": 13, "keyword": "then", "resolvedKeyword": "then" }]
+            },
+            {
+              "id": "pickup:desk",
+              "path": "features/desk.feature",
+              "line": 12,
+              "name": "Collect a parcel",
+              "references": [
+                { "kind": "project_requirement", "identifier": "grove/dispatch/DESK" }
+              ],
+              "steps": [
+                { "line": 13, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 14, "keyword": "when", "resolvedKeyword": "when" },
+                { "line": 15, "keyword": "then", "resolvedKeyword": "then" }
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "losses": [],
+        "retainedWithAction": [
+          {
+            "scenarioId": "pickup:desk",
+            "kind": "project_requirement",
+            "identifier": "grove/dispatch/DESK",
+            "source": "project-field",
+            "previousLocation": {
+              "id": "pickup:desk",
+              "path": "features/desk.feature",
+              "line": 12,
+              "name": "Collect a parcel"
+            },
+            "headLocation": {
+              "id": "pickup:desk",
+              "path": "features/desk.feature",
+              "line": 12,
+              "name": "Collect a parcel"
+            },
+            "previousActionStepCount": 1,
+            "headActionStepCount": 2,
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "inconclusive": [
+          {
+            "scenarioId": "pickup:locker",
+            "kind": "project_requirement",
+            "identifier": "grove/dispatch/LOCKER",
+            "reason": "ambiguous_link",
+            "stage": "head",
+            "location": {
+              "id": "pickup:locker",
+              "path": "features/locker.feature",
+              "line": 12,
+              "name": "Collect a parcel"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
