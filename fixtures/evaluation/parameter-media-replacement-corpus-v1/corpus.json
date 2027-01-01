@@ -1,0 +1,426 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "inherited-replacement-with-get-override",
+      "status": "complete",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "parameters": [
+              { "name": "view", "in": "query", "content": { "Application/JSON": {} } },
+              { "name": "view", "in": "header", "content": { "application/json": {} } }
+            ],
+            "get": {
+              "parameters": [{ "name": "view", "in": "query", "content": { "text/plain": {} } }]
+            },
+            "post": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/reports": {
+            "parameters": [
+              { "name": "view", "in": "query", "content": { "APPLICATION/XML": {} } },
+              { "name": "view", "in": "header", "content": { "application/json": {} } }
+            ],
+            "get": {
+              "parameters": [{ "name": "view", "in": "query", "content": { "text/plain": {} } }]
+            },
+            "post": {}
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "replaced-parameter-content-media-type",
+          "path": "/reports",
+          "method": "post",
+          "parameter": { "name": "view", "in": "query" },
+          "oldMediaType": "application/json",
+          "newMediaType": "application/xml",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "local-removal-with-inheriting-get",
+      "status": "complete",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/reports/{id}": {
+            "parameters": [
+              { "name": "id", "in": "path", "required": true, "content": { "text/plain": {} } }
+            ],
+            "get": {},
+            "patch": {
+              "parameters": [
+                {
+                  "name": "id",
+                  "in": "path",
+                  "required": true,
+                  "content": { "application/json": {} }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/reports/{id}": {
+            "parameters": [
+              { "name": "id", "in": "path", "required": true, "content": { "text/plain": {} } }
+            ],
+            "get": {},
+            "patch": {
+              "parameters": [
+                { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "removed-parameter-content-media-type",
+          "path": "/reports/{id}",
+          "method": "patch",
+          "parameter": { "name": "id", "in": "path" },
+          "oldMediaType": "application/json",
+          "newMediaType": null,
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "same-name-distinct-locations",
+      "status": "complete",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/search": {
+            "get": {
+              "parameters": [
+                { "name": "mode", "in": "query", "content": { "application/json": {} } },
+                { "name": "mode", "in": "header", "content": { "text/plain": {} } },
+                { "name": "mode", "in": "cookie", "content": { "text/plain": {} } }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/search": {
+            "get": {
+              "parameters": [
+                { "name": "mode", "in": "cookie", "content": { "text/plain": {} } },
+                { "name": "mode", "in": "header", "schema": { "type": "string" } },
+                { "name": "mode", "in": "query", "content": { "text/csv": {} } }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "replaced-parameter-content-media-type",
+          "path": "/search",
+          "method": "get",
+          "parameter": { "name": "mode", "in": "query" },
+          "oldMediaType": "application/json",
+          "newMediaType": "text/csv",
+          "evidenceLevel": "static_tool"
+        },
+        {
+          "code": "removed-parameter-content-media-type",
+          "path": "/search",
+          "method": "get",
+          "parameter": { "name": "mode", "in": "header" },
+          "oldMediaType": "text/plain",
+          "newMediaType": null,
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "mixed-case-header-override",
+      "status": "complete",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/exports": {
+            "parameters": [{ "name": "X-Format", "in": "header", "content": { "Text/Plain": {} } }],
+            "get": {},
+            "post": {}
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/exports": {
+            "parameters": [{ "name": "X-Format", "in": "header", "content": { "Text/Plain": {} } }],
+            "get": {},
+            "post": {
+              "parameters": [
+                { "name": "x-FORMAT", "in": "header", "content": { "Application/JSON": {} } }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "replaced-parameter-content-media-type",
+          "path": "/exports",
+          "method": "post",
+          "parameter": { "name": "x-FORMAT", "in": "header" },
+          "oldMediaType": "text/plain",
+          "newMediaType": "application/json",
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "reserved-name-in-query",
+      "status": "complete",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/formats": {
+            "get": {
+              "parameters": [
+                { "name": "Accept", "in": "header", "content": { "text/plain": {} } },
+                { "name": "Accept", "in": "query", "content": { "text/plain": {} } }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/formats": {
+            "get": {
+              "parameters": [
+                { "name": "Accept", "in": "header", "schema": { "type": "string" } },
+                { "name": "Accept", "in": "query", "schema": { "type": "string" } }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "code": "removed-parameter-content-media-type",
+          "path": "/formats",
+          "method": "get",
+          "parameter": { "name": "Accept", "in": "query" },
+          "oldMediaType": "text/plain",
+          "newMediaType": null,
+          "evidenceLevel": "static_tool"
+        }
+      ]
+    },
+    {
+      "id": "reserved-header-changes",
+      "status": "complete",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/formats": {
+            "post": {
+              "parameters": [
+                { "name": "ACCEPT", "in": "header", "content": { "text/plain": {} } },
+                { "name": "Content-Type", "in": "header", "content": { "text/plain": {} } },
+                { "name": "authorization", "in": "header", "content": { "text/plain": {} } }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/formats": {
+            "post": {
+              "parameters": [
+                { "name": "accept", "in": "header", "content": { "application/json": {} } },
+                { "name": "CONTENT-TYPE", "in": "header", "schema": { "type": "string" } },
+                { "name": "Authorization", "in": "header", "content": { "application/xml": {} } }
+              ]
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "case-only-header-and-media",
+      "status": "complete",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/exports": {
+            "post": {
+              "parameters": [
+                { "name": "X-Format", "in": "header", "content": { "Text/Plain": {} } }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/exports": {
+            "post": {
+              "parameters": [
+                { "name": "x-format", "in": "header", "content": { "text/plain": {} } }
+              ]
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "nonretained-parameters-and-new-content",
+      "status": "complete",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/search": {
+            "get": {
+              "parameters": [
+                { "name": "filter", "in": "query", "content": { "application/json": {} } },
+                { "name": "sort", "in": "query", "content": { "text/plain": {} } },
+                { "name": "view", "in": "query", "schema": { "type": "string" } }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/search": {
+            "get": {
+              "parameters": [
+                { "name": "Filter", "in": "query", "content": { "text/plain": {} } },
+                { "name": "view", "in": "query", "content": { "application/json": {} } }
+              ]
+            }
+          }
+        }
+      },
+      "expected": []
+    },
+    {
+      "id": "multiple-media-before",
+      "status": "inconclusive",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/search": {
+            "get": {
+              "parameters": [
+                { "name": "mode", "in": "query", "content": { "text/plain": {}, "text/csv": {} } }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/search": {
+            "get": {
+              "parameters": [
+                { "name": "mode", "in": "query", "content": { "application/json": {} } }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [{ "code": "inconclusive" }]
+    },
+    {
+      "id": "multiple-media-after-suppresses-removal",
+      "status": "inconclusive",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/formats": {
+            "get": {
+              "parameters": [{ "name": "Accept", "in": "query", "content": { "text/plain": {} } }]
+            },
+            "post": {
+              "parameters": [
+                { "name": "view", "in": "query", "content": { "application/json": {} } }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/formats": {
+            "get": {
+              "parameters": [{ "name": "Accept", "in": "query", "schema": { "type": "string" } }]
+            },
+            "post": {
+              "parameters": [
+                {
+                  "name": "view",
+                  "in": "query",
+                  "content": { "application/json": {}, "text/csv": {} }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [{ "code": "inconclusive" }]
+    },
+    {
+      "id": "duplicate-header-spellings",
+      "status": "inconclusive",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/exports": {
+            "get": {
+              "parameters": [
+                { "name": "X-Format", "in": "header", "content": { "text/plain": {} } }
+              ]
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/exports": {
+            "get": {
+              "parameters": [
+                { "name": "X-Format", "in": "header", "content": { "application/json": {} } },
+                { "name": "x-format", "in": "header", "content": { "text/csv": {} } }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [{ "code": "inconclusive" }]
+    }
+  ]
+}
