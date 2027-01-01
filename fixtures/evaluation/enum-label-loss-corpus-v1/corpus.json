@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "revisions": [
+    {
+      "id": "schema-v1",
+      "complete": true,
+      "enums": [
+        { "schema": "billing", "type": "payment_state", "labels": ["new", "paid", "void"] },
+        { "schema": "billing", "type": "shipment_state", "labels": ["queued", "sent", "returned"] },
+        { "schema": "legacy", "type": "temporary_state", "labels": ["waiting"] },
+        { "schema": "warehouse", "type": "payment_state", "labels": ["new", "paid", "void"] }
+      ]
+    },
+    {
+      "id": "schema-v2",
+      "complete": true,
+      "enums": [
+        { "schema": "billing", "type": "payment_state", "labels": ["paid", "NEW", "settled"] },
+        {
+          "schema": "billing",
+          "type": "shipment_state",
+          "labels": ["returned", "queued", "sent", "delivered"]
+        },
+        { "schema": "warehouse", "type": "payment_state", "labels": ["new", "paid", "void"] },
+        { "schema": "billing", "type": "invoice_state", "labels": ["open", "closed"] }
+      ]
+    },
+    {
+      "id": "schema-v3-repaired",
+      "complete": true,
+      "enums": [
+        {
+          "schema": "billing",
+          "type": "payment_state",
+          "labels": ["new", "paid", "void", "NEW", "settled"]
+        },
+        {
+          "schema": "billing",
+          "type": "shipment_state",
+          "labels": ["returned", "queued", "sent", "delivered"]
+        },
+        { "schema": "warehouse", "type": "payment_state", "labels": ["new", "paid", "void"] },
+        { "schema": "billing", "type": "invoice_state", "labels": ["open", "closed"] }
+      ]
+    },
+    {
+      "id": "schema-v-incomplete",
+      "complete": false,
+      "enums": [{ "schema": "billing", "type": "payment_state", "labels": ["paid"] }]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "v1-to-v2-losses-and-clean-changes",
+      "before": "schema-v1",
+      "after": "schema-v2",
+      "sources": [
+        { "path": "migrations/002_enum_updates.sql", "line": 14 },
+        { "path": "migrations/002_enum_updates.sql", "line": 27 }
+      ],
+      "expected": [
+        {
+          "code": "removed-enum-label",
+          "enum": { "schema": "billing", "type": "payment_state" },
+          "label": "new",
+          "sources": [
+            { "path": "migrations/002_enum_updates.sql", "line": 14 },
+            { "path": "migrations/002_enum_updates.sql", "line": 27 }
+          ]
+        },
+        {
+          "code": "removed-enum-label",
+          "enum": { "schema": "billing", "type": "payment_state" },
+          "label": "void",
+          "sources": [
+            { "path": "migrations/002_enum_updates.sql", "line": 14 },
+            { "path": "migrations/002_enum_updates.sql", "line": 27 }
+          ]
+        }
+      ],
+      "unavailable": []
+    },
+    {
+      "id": "v2-to-v3-repaired-final-revision",
+      "before": "schema-v2",
+      "after": "schema-v3-repaired",
+      "sources": [{ "path": "migrations/003_restore_enum_labels.sql", "line": 9 }],
+      "expected": [],
+      "unavailable": []
+    },
+    {
+      "id": "incomplete-inventory-is-unavailable",
+      "before": "schema-v1",
+      "after": "schema-v-incomplete",
+      "sources": [{ "path": "migrations/004_partial_capture.sql", "line": 3 }],
+      "expected": [],
+      "unavailable": ["after-inventory-incomplete"]
+    }
+  ]
+}
