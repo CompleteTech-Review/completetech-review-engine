@@ -1,0 +1,272 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "three-operations-request-and-response-media-loss",
+      "head": "seeded",
+      "before": {
+        "openapi": "3.0.3",
+        "info": { "title": "Synthetic Media API", "version": "1.0" },
+        "paths": {
+          "/parameter": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "X-Format",
+                  "in": "header",
+                  "content": { "application/json": { "schema": { "type": "string" } } }
+                }
+              ],
+              "responses": { "200": { "description": "OK" } }
+            }
+          },
+          "/response": {
+            "get": {
+              "parameters": [],
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "headers": {
+                    "X-Format": {
+                      "content": { "application/json": { "schema": { "type": "string" } } }
+                    },
+                    "X-Sibling": {
+                      "content": { "text/plain": { "schema": { "type": "string" } } }
+                    },
+                    "Content-Type": {
+                      "content": { "application/json": { "schema": { "type": "string" } } }
+                    }
+                  }
+                },
+                "201": {
+                  "description": "Created",
+                  "headers": {
+                    "X-Format": {
+                      "content": { "application/json": { "schema": { "type": "string" } } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/both": {
+            "post": {
+              "parameters": [
+                {
+                  "name": "X-Format",
+                  "in": "header",
+                  "content": { "text/plain": { "schema": { "type": "string" } } }
+                },
+                {
+                  "name": "Authorization",
+                  "in": "header",
+                  "content": { "text/plain": { "schema": { "type": "string" } } }
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "headers": {
+                    "X-Format": { "content": { "text/plain": { "schema": { "type": "string" } } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "info": { "title": "Synthetic Media API", "version": "1.1" },
+        "paths": {
+          "/parameter": {
+            "get": {
+              "parameters": [
+                {
+                  "name": "X-Format",
+                  "in": "header",
+                  "content": { "application/xml": { "schema": { "type": "string" } } }
+                }
+              ],
+              "responses": { "200": { "description": "OK" } }
+            }
+          },
+          "/response": {
+            "get": {
+              "parameters": [],
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "headers": {
+                    "x-format": { "schema": { "type": "string" } },
+                    "X-Sibling": {
+                      "content": { "text/plain": { "schema": { "type": "string" } } }
+                    },
+                    "content-type": {
+                      "content": { "text/plain": { "schema": { "type": "string" } } }
+                    }
+                  }
+                },
+                "201": {
+                  "description": "Created",
+                  "headers": {
+                    "x-format": {
+                      "content": { "application/json": { "schema": { "type": "string" } } }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "/both": {
+            "post": {
+              "parameters": [
+                {
+                  "name": "x-format",
+                  "in": "header",
+                  "content": { "application/xml": { "schema": { "type": "string" } } }
+                },
+                {
+                  "name": "authorization",
+                  "in": "header",
+                  "content": { "application/json": { "schema": { "type": "string" } } }
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "headers": {
+                    "x-format": {
+                      "content": { "application/xml": { "schema": { "type": "string" } } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "parameter": [
+          {
+            "code": "replaced-parameter-content-media-type",
+            "path": "/parameter",
+            "method": "get",
+            "parameter": { "name": "X-Format", "in": "header" },
+            "oldMediaType": "application/json",
+            "newMediaType": "application/xml",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "replaced-parameter-content-media-type",
+            "path": "/both",
+            "method": "post",
+            "parameter": { "name": "x-format", "in": "header" },
+            "oldMediaType": "text/plain",
+            "newMediaType": "application/xml",
+            "evidenceLevel": "static_tool"
+          }
+        ],
+        "responseHeader": [
+          {
+            "code": "lost-response-header-media-type",
+            "path": "/response",
+            "method": "get",
+            "status": "200",
+            "header": "x-format",
+            "mediaType": "application/json",
+            "evidenceLevel": "static_tool"
+          },
+          {
+            "code": "lost-response-header-media-type",
+            "path": "/both",
+            "method": "post",
+            "status": "200",
+            "header": "x-format",
+            "mediaType": "text/plain",
+            "evidenceLevel": "static_tool"
+          }
+        ]
+      }
+    },
+    {
+      "id": "case-only-identities-and-reserved-headers-clean",
+      "head": "clean",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/clean": {
+            "get": {
+              "parameters": [
+                { "name": "X-Mode", "in": "header", "content": { "text/plain": { "schema": {} } } },
+                { "name": "Accept", "in": "header", "content": { "text/plain": { "schema": {} } } }
+              ],
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "headers": {
+                    "X-Mode": { "content": { "text/plain": { "schema": {} } } },
+                    "Content-Type": { "content": { "application/json": { "schema": {} } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/clean": {
+            "get": {
+              "parameters": [
+                { "name": "x-mode", "in": "header", "content": { "TEXT/PLAIN": { "schema": {} } } },
+                {
+                  "name": "accept",
+                  "in": "header",
+                  "content": { "application/json": { "schema": {} } }
+                }
+              ],
+              "responses": {
+                "200": {
+                  "description": "OK",
+                  "headers": {
+                    "x-mode": { "content": { "TEXT/PLAIN": { "schema": {} } } },
+                    "content-type": { "content": { "text/plain": { "schema": {} } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "expected": { "parameter": [], "responseHeader": [] }
+    },
+    {
+      "id": "invalid-parameter-content-and-schema-inconclusive",
+      "head": "malformed",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/invalid": {
+            "get": {
+              "parameters": [
+                { "name": "X-Mode", "in": "header", "schema": {}, "content": { "text/plain": {} } }
+              ],
+              "responses": { "200": { "description": "OK" } }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/invalid": {
+            "get": { "parameters": [], "responses": { "200": { "description": "OK" } } }
+          }
+        }
+      },
+      "expected": { "parameter": [{ "code": "inconclusive" }], "responseHeader": [] }
+    }
+  ]
+}
