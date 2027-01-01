@@ -1,0 +1,269 @@
+{
+  "version": 1,
+  "revisions": {
+    "r1": {
+      "models": [
+        {
+          "uniqueId": "model.retail.orders",
+          "materialized": "incremental",
+          "fullRefreshOnly": false,
+          "onSchemaChange": "append_new_columns",
+          "outputColumns": ["id", "email"]
+        },
+        {
+          "uniqueId": "model.wholesale.orders",
+          "materialized": "incremental",
+          "fullRefreshOnly": false,
+          "onSchemaChange": "sync_all_columns",
+          "outputColumns": ["id", "email"]
+        }
+      ]
+    },
+    "r2": {
+      "models": [
+        {
+          "uniqueId": "model.retail.orders",
+          "materialized": "incremental",
+          "fullRefreshOnly": false,
+          "onSchemaChange": "sync_all_columns",
+          "outputColumns": ["id"]
+        },
+        {
+          "uniqueId": "model.wholesale.orders",
+          "materialized": "incremental",
+          "fullRefreshOnly": false,
+          "onSchemaChange": "sync_all_columns",
+          "outputColumns": ["id", "email"]
+        }
+      ]
+    },
+    "r3": {
+      "models": [
+        {
+          "uniqueId": "model.retail.orders",
+          "materialized": "incremental",
+          "fullRefreshOnly": false,
+          "onSchemaChange": "sync_all_columns",
+          "outputColumns": ["id", "email"]
+        },
+        {
+          "uniqueId": "model.wholesale.orders",
+          "materialized": "incremental",
+          "fullRefreshOnly": false,
+          "onSchemaChange": "sync_all_columns",
+          "outputColumns": ["id", "email"]
+        }
+      ]
+    },
+    "sync-base": {
+      "models": [
+        {
+          "uniqueId": "model.retail.orders",
+          "materialized": "incremental",
+          "fullRefreshOnly": false,
+          "onSchemaChange": "sync_all_columns",
+          "outputColumns": ["id", "email"]
+        },
+        {
+          "uniqueId": "model.wholesale.orders",
+          "materialized": "incremental",
+          "fullRefreshOnly": false,
+          "onSchemaChange": "sync_all_columns",
+          "outputColumns": ["id", "email"]
+        }
+      ]
+    },
+    "append-drop": {
+      "models": [
+        {
+          "uniqueId": "model.retail.orders",
+          "materialized": "incremental",
+          "fullRefreshOnly": false,
+          "onSchemaChange": "append_new_columns",
+          "outputColumns": ["id"]
+        },
+        {
+          "uniqueId": "model.wholesale.orders",
+          "materialized": "incremental",
+          "fullRefreshOnly": false,
+          "onSchemaChange": "sync_all_columns",
+          "outputColumns": ["id", "email"]
+        }
+      ]
+    }
+  },
+  "inventories": {
+    "retained": {
+      "complete": true,
+      "models": [
+        { "uniqueId": "model.retail.orders", "columns": ["id", "Email", "legacy_code"] },
+        { "uniqueId": "model.wholesale.orders", "columns": ["id", "email"] }
+      ]
+    },
+    "other-only": {
+      "complete": true,
+      "models": [
+        { "uniqueId": "model.retail.orders", "columns": ["id", "legacy_code"] },
+        { "uniqueId": "model.wholesale.orders", "columns": ["id", "email"] }
+      ]
+    },
+    "partial": {
+      "complete": false,
+      "models": [{ "uniqueId": "model.retail.orders", "columns": ["id", "Email", "legacy_code"] }]
+    },
+    "ambiguous": {
+      "complete": true,
+      "models": [
+        { "uniqueId": "model.retail.orders", "columns": ["id", "Email", "email", "legacy_code"] },
+        { "uniqueId": "model.wholesale.orders", "columns": ["id", "email"] }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "switch-and-drop",
+      "before": "r1",
+      "after": "r2",
+      "inventory": "retained",
+      "label": "regression",
+      "expected": {
+        "findings": [
+          {
+            "modelId": "model.retail.orders",
+            "columnName": "Email",
+            "beforeOnSchemaChange": "append_new_columns",
+            "afterOnSchemaChange": "sync_all_columns",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "uncomparable": [],
+        "destinationInventoryComplete": true,
+        "evidenceLevel": "model_inferred"
+      }
+    },
+    {
+      "id": "restore",
+      "before": "r2",
+      "after": "r3",
+      "inventory": "retained",
+      "label": "clean",
+      "expected": {
+        "findings": [],
+        "uncomparable": [],
+        "destinationInventoryComplete": true,
+        "evidenceLevel": "model_inferred"
+      }
+    },
+    {
+      "id": "net-change",
+      "before": "r1",
+      "after": "r3",
+      "inventory": "retained",
+      "label": "clean",
+      "expected": {
+        "findings": [],
+        "uncomparable": [],
+        "destinationInventoryComplete": true,
+        "evidenceLevel": "model_inferred"
+      }
+    },
+    {
+      "id": "already-sync",
+      "before": "sync-base",
+      "after": "r2",
+      "inventory": "retained",
+      "label": "regression",
+      "expected": {
+        "findings": [
+          {
+            "modelId": "model.retail.orders",
+            "columnName": "Email",
+            "beforeOnSchemaChange": "sync_all_columns",
+            "afterOnSchemaChange": "sync_all_columns",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "uncomparable": [],
+        "destinationInventoryComplete": true,
+        "evidenceLevel": "model_inferred"
+      }
+    },
+    {
+      "id": "append-only",
+      "before": "r1",
+      "after": "append-drop",
+      "inventory": "retained",
+      "label": "clean",
+      "expected": {
+        "findings": [],
+        "uncomparable": [],
+        "destinationInventoryComplete": true,
+        "evidenceLevel": "model_inferred"
+      }
+    },
+    {
+      "id": "absent-from-both",
+      "before": "append-drop",
+      "after": "r2",
+      "inventory": "retained",
+      "label": "clean",
+      "expected": {
+        "findings": [],
+        "uncomparable": [],
+        "destinationInventoryComplete": true,
+        "evidenceLevel": "model_inferred"
+      }
+    },
+    {
+      "id": "other-target-only",
+      "before": "r1",
+      "after": "r2",
+      "inventory": "other-only",
+      "label": "clean",
+      "expected": {
+        "findings": [],
+        "uncomparable": [],
+        "destinationInventoryComplete": true,
+        "evidenceLevel": "model_inferred"
+      }
+    },
+    {
+      "id": "partial-inventory",
+      "before": "r1",
+      "after": "r2",
+      "inventory": "partial",
+      "label": "uncertain",
+      "expected": {
+        "findings": [
+          {
+            "modelId": "model.retail.orders",
+            "columnName": "Email",
+            "beforeOnSchemaChange": "append_new_columns",
+            "afterOnSchemaChange": "sync_all_columns",
+            "evidenceLevel": "model_inferred"
+          }
+        ],
+        "uncomparable": [
+          { "modelId": "model.wholesale.orders", "reason": "destination-inventory-unavailable" }
+        ],
+        "destinationInventoryComplete": false,
+        "evidenceLevel": "model_inferred"
+      }
+    },
+    {
+      "id": "ambiguous-column",
+      "before": "r1",
+      "after": "r2",
+      "inventory": "ambiguous",
+      "label": "uncertain",
+      "expected": {
+        "findings": [],
+        "uncomparable": [
+          { "modelId": "model.retail.orders", "reason": "ambiguous-column-identity" }
+        ],
+        "destinationInventoryComplete": true,
+        "evidenceLevel": "model_inferred"
+      }
+    }
+  ]
+}
