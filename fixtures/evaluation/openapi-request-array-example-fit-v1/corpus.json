@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "named-object-member-order",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/orders": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "array", "items": {}, "uniqueItems": false },
+                    "examples": {
+                      "batch": { "value": [1, { "sku": "A", "qty": 2 }, { "qty": 2, "sku": "A" }] }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/orders": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "array", "items": {}, "uniqueItems": true },
+                    "examples": {
+                      "batch": { "value": [1, { "sku": "A", "qty": 2 }, { "qty": 2, "sku": "A" }] }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": [
+        {
+          "path": "/orders",
+          "method": "post",
+          "mediaType": "application/json",
+          "exampleKey": "batch",
+          "duplicateIndices": [1, 2]
+        }
+      ]
+    },
+    {
+      "id": "clean-changed-sample",
+      "before": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "put": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "array", "items": {} },
+                    "example": ["old", "old"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.0.3",
+        "paths": {
+          "/items": {
+            "put": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "array", "items": {}, "uniqueItems": true },
+                    "example": ["new", "unique"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": []
+    },
+    {
+      "id": "singular-numeric-example",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/numbers": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "array", "items": {}, "uniqueItems": false },
+                    "example": [1, "1", 1]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/numbers": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "type": "array", "items": {}, "uniqueItems": true },
+                    "example": [1, "1", 1]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": [
+        {
+          "path": "/numbers",
+          "method": "post",
+          "mediaType": "application/json",
+          "exampleKey": "example",
+          "duplicateIndices": [0, 2]
+        }
+      ]
+    },
+    {
+      "id": "unsupported-composition",
+      "before": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/unknown": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "allOf": [{ "type": "array", "items": {}, "uniqueItems": false }] },
+                    "example": [1, 1]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "after": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/unknown": {
+            "post": {
+              "requestBody": {
+                "content": {
+                  "application/json": {
+                    "schema": { "allOf": [{ "type": "array", "items": {}, "uniqueItems": true }] },
+                    "example": [1, 1]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "labels": null
+    }
+  ]
+}
