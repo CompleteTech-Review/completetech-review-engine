@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "description": "Synthetic offline cases for exact CostWise token estimate delta attribution.",
+  "cases": [
+    {
+      "id": "opposing-effects-zero-net",
+      "kind": "seeded",
+      "summary": "Input volume rises while its unit rate falls, leaving a zero input estimate delta.",
+      "provenance": { "repository": "fixture-costwise-attribution", "revision": "case-01" },
+      "rates": [
+        {
+          "model": "model-a",
+          "revision": "r1",
+          "currency": "USD",
+          "tokensPerRate": "1",
+          "inputMinor": "2",
+          "outputMinor": "0"
+        },
+        {
+          "model": "model-a",
+          "revision": "r2",
+          "currency": "USD",
+          "tokensPerRate": "1",
+          "inputMinor": "1",
+          "outputMinor": "0"
+        }
+      ],
+      "pairs": [
+        {
+          "id": "item-a",
+          "old": { "model": "model-a", "revision": "r1" },
+          "new": { "model": "model-a", "revision": "r2" },
+          "before": { "input": "2", "output": "0" },
+          "after": { "input": "4", "output": "0" }
+        }
+      ],
+      "expectedEffects": [
+        {
+          "item": "item-a",
+          "direction": "increase",
+          "component": "input-volume",
+          "fraction": { "numerator": "4", "denominator": "1" }
+        },
+        {
+          "item": "item-a",
+          "direction": "decrease",
+          "component": "input-rate",
+          "fraction": { "numerator": "-4", "denominator": "1" }
+        }
+      ]
+    },
+    {
+      "id": "revision-switch-identical-rates-clean",
+      "kind": "clean",
+      "summary": "Revision identity changes while rates and token counts stay identical, so no effect is attributable.",
+      "provenance": { "repository": "fixture-costwise-attribution", "revision": "case-02" },
+      "rates": [
+        {
+          "model": "model-b",
+          "revision": "r1",
+          "currency": "USD",
+          "tokensPerRate": "10",
+          "inputMinor": "3",
+          "outputMinor": "5"
+        },
+        {
+          "model": "model-b",
+          "revision": "r2",
+          "currency": "USD",
+          "tokensPerRate": "10",
+          "inputMinor": "3",
+          "outputMinor": "5"
+        }
+      ],
+      "pairs": [
+        {
+          "id": "item-b",
+          "old": { "model": "model-b", "revision": "r1" },
+          "new": { "model": "model-b", "revision": "r2" },
+          "before": { "input": "7", "output": "4" },
+          "after": { "input": "7", "output": "4" }
+        }
+      ],
+      "expectedEffects": []
+    },
+    {
+      "id": "volume-only-change",
+      "kind": "seeded",
+      "summary": "Input token volume changes at an unchanged revision and rate.",
+      "provenance": { "repository": "fixture-costwise-attribution", "revision": "case-03" },
+      "rates": [
+        {
+          "model": "model-c",
+          "revision": "r1",
+          "currency": "USD",
+          "tokensPerRate": "1",
+          "inputMinor": "2",
+          "outputMinor": "0"
+        }
+      ],
+      "pairs": [
+        {
+          "id": "item-c",
+          "old": { "model": "model-c", "revision": "r1" },
+          "new": { "model": "model-c", "revision": "r1" },
+          "before": { "input": "3", "output": "0" },
+          "after": { "input": "5", "output": "0" }
+        }
+      ],
+      "expectedEffects": [
+        {
+          "item": "item-c",
+          "direction": "increase",
+          "component": "input-volume",
+          "fraction": { "numerator": "4", "denominator": "1" }
+        }
+      ]
+    },
+    {
+      "id": "same-model-distinct-revisions",
+      "kind": "seeded",
+      "summary": "The same model name uses distinct old and new revisions with different rates.",
+      "provenance": { "repository": "fixture-costwise-attribution", "revision": "case-04" },
+      "rates": [
+        {
+          "model": "model-d",
+          "revision": "r1",
+          "currency": "USD",
+          "tokensPerRate": "1",
+          "inputMinor": "2",
+          "outputMinor": "0"
+        },
+        {
+          "model": "model-d",
+          "revision": "r2",
+          "currency": "USD",
+          "tokensPerRate": "1",
+          "inputMinor": "5",
+          "outputMinor": "0"
+        }
+      ],
+      "pairs": [
+        {
+          "id": "item-d",
+          "old": { "model": "model-d", "revision": "r1" },
+          "new": { "model": "model-d", "revision": "r2" },
+          "before": { "input": "3", "output": "0" },
+          "after": { "input": "2", "output": "0" }
+        }
+      ],
+      "expectedEffects": [
+        {
+          "item": "item-d",
+          "direction": "decrease",
+          "component": "input-volume",
+          "fraction": { "numerator": "-2", "denominator": "1" }
+        },
+        {
+          "item": "item-d",
+          "direction": "increase",
+          "component": "input-rate",
+          "fraction": { "numerator": "6", "denominator": "1" }
+        }
+      ]
+    },
+    {
+      "id": "above-safe-integer-volume",
+      "kind": "seeded",
+      "summary": "A token count above Number.MAX_SAFE_INTEGER changes by one token at an exact fractional rate.",
+      "provenance": { "repository": "fixture-costwise-attribution", "revision": "case-05" },
+      "rates": [
+        {
+          "model": "model-e",
+          "revision": "r1",
+          "currency": "USD",
+          "tokensPerRate": "3",
+          "inputMinor": "1",
+          "outputMinor": "0"
+        }
+      ],
+      "pairs": [
+        {
+          "id": "item-e",
+          "old": { "model": "model-e", "revision": "r1" },
+          "new": { "model": "model-e", "revision": "r1" },
+          "before": { "input": "9007199254740993", "output": "0" },
+          "after": { "input": "9007199254740994", "output": "0" }
+        }
+      ],
+      "expectedEffects": [
+        {
+          "item": "item-e",
+          "direction": "increase",
+          "component": "input-volume",
+          "fraction": { "numerator": "1", "denominator": "3" }
+        }
+      ]
+    }
+  ]
+}
