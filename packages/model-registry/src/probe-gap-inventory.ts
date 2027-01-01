@@ -1,5 +1,5 @@
 import {
-  validateProbeRequirementBatch,
+  evaluateProbeRequirementBatch,
   type ProbeRequirementBatchInput,
   type ProbeRequirementBatchResult,
 } from './probe-requirement-batch.js';
@@ -103,20 +103,13 @@ function freezeCapabilityGroups(
  * identity. This helper does not schedule probes or modify routing.
  */
 export function buildProbeGapInventory(input: ProbeRequirementBatchInput): ProbeGapInventory {
-  const validation = validateProbeRequirementBatch(input);
+  const { validation, contextLimitsByAlias } = evaluateProbeRequirementBatch(input);
   if (validation.satisfied) {
     return Object.freeze({
       satisfied: true,
       validation,
       targets: Object.freeze([]),
     });
-  }
-
-  const contextLimitsByAlias = new Map<string, number>();
-  for (const requirement of input.requirements) {
-    if (requirement.requiredContextTokens !== undefined) {
-      contextLimitsByAlias.set(requirement.alias, requirement.requiredContextTokens);
-    }
   }
 
   const buckets = new Map<string, MutableTargetBucket>();
