@@ -8,9 +8,10 @@ re-exported from the package entry point.
 
 ## Authoritative validation and status separation
 
-The function calls `validateProbeRequirementBatch` directly and returns its
-result unchanged under `validation` alongside `satisfied`. That validation result
-remains the authoritative admission decision.
+The function calls the internal `evaluateProbeRequirementBatch` helper once so
+the batch validation and gap grouping share a single Zod-parsed snapshot. It
+returns the validation result unchanged under `validation` alongside `satisfied`.
+That validation result remains the authoritative admission decision.
 
 Only checks whose status is `missing` or `insufficient` appear in `targets`:
 
@@ -23,9 +24,10 @@ Only checks whose status is `missing` or `insufficient` appear in `targets`:
   `acceptedContextTokens` is below the alias's requested minimum).
 
 Each unsatisfied capability retains its requesting aliases. For `context` checks,
-each request includes that alias's individual `requiredContextTokens`, so an
-alias sharing the same target with a smaller satisfied context limit is never
-reported as deficient.
+each request includes that alias's individual `requiredContextTokens` captured
+from the same parsed snapshot used during validation, without re-reading the
+caller's `requirements` input. An alias sharing the same target with a smaller
+satisfied context limit is never reported as deficient.
 
 Targets are sorted by `(modelId, modelVersion, connectionId, connectionVersion)`,
 capabilities follow the canonical order (`structuredOutput`, `toolCalls`,

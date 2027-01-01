@@ -82,10 +82,22 @@ function targetKey(target: ProbeRequirementTarget): string {
   ]);
 }
 
-/** Pure, tenant-scoped validation of aliases and exact-version synthetic probe evidence. */
-export function validateProbeRequirementBatch(
+/**
+ * Internal result pairing the public validation outcome with the parsed
+ * per-alias context limits that validation actually checked.
+ */
+export interface EvaluatedProbeRequirementBatch {
+  readonly validation: ProbeRequirementBatchResult;
+  readonly contextLimitsByAlias: ReadonlyMap<string, number>;
+}
+
+/**
+ * Internal helper that parses input once and returns both the validation result
+ * and the exact validated per-alias context limits used during checking.
+ */
+export function evaluateProbeRequirementBatch(
   input: ProbeRequirementBatchInput,
-): ProbeRequirementBatchResult {
+): EvaluatedProbeRequirementBatch {
   const parsed = inputSchema.parse(input);
   const aliases: ModelAliasRequirement[] = parsed.requirements.map((requirement) => ({
     alias: requirement.alias,
@@ -105,11 +117,15 @@ export function validateProbeRequirementBatch(
     observationsByTarget.set(key, group);
   }
 
+  const contextLimitsByAlias = new Map<string, number>();
   const routes = resolved.map(({ alias, model }) => {
     const snapshot = snapshots.get(alias)!;
     if (snapshot.target.modelId !== model)
       throw new TypeError(`Model route mismatch for alias: ${alias}`);
     const requirement = requirements.get(alias)!;
+    if (requirement.requiredContextTokens !== undefined) {
+      contextLimitsByAlias.set(alias, requirement.requiredContextTokens);
+    }
     const matches = observationsByTarget.get(targetKey(snapshot.target)) ?? [];
     // Duplicate receipts are ambiguous; never combine their individually successful fields.
     const selected = matches.length === 1 ? (matches[0] as ProbeRequirementObservation) : undefined;
@@ -128,8 +144,20 @@ export function validateProbeRequirementBatch(
       checks: result.checks,
     });
   });
-  return Object.freeze({
-    satisfied: routes.every((route) => route.checks.every((check) => check.status === 'verified')),
-    routes: Object.freeze(routes),
-  });
+  return {
+    validation: Object.freeze({
+      satisfied: routes.every((route) =>
+        route.checks.every((check) => check.status === 'verified'),
+      ),
+      routes: Object.freeze(routes),
+    }),
+    contextLimitsByAlias,
+  };
+}
+
+/** Pure, tenant-scoped validation of aliases and exact-version synthetic probe evidence. */
+export function validateProbeRequirementBatch(
+  input: ProbeRequirementBatchInput,
+): ProbeRequirementBatchResult {
+  return evaluateProbeRequirementBatch(input).validation;
 }
