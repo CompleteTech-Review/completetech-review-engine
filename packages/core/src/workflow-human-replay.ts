@@ -1,13 +1,9 @@
 import { z } from 'zod';
+import { snapshotObservations, type HumanGateObservation } from './human-observations.js';
 import { replayWorkflowGraph, type WorkflowCompletionLedger } from './workflow-graph.js';
 import { WorkflowDocumentSchema, type WorkflowDocument } from './workflow-document.js';
 import { RoleKeySchema } from './roles.js';
-import {
-  startHumanGate,
-  transitionHumanGate,
-  type HumanGateSignal,
-  type HumanGateState,
-} from './workflow-human-gate.js';
+import { startHumanGate, transitionHumanGate, type HumanGateState } from './workflow-human-gate.js';
 
 const gateStateSchema = z.strictObject({
   runId: z.string().min(1),
@@ -18,11 +14,7 @@ const gateStateSchema = z.strictObject({
   status: z.enum(['pending', 'completed', 'incomplete']),
 });
 
-export interface HumanGateObservation {
-  /** Serialized integer milliseconds from the caller's trusted clock. */
-  readonly at: number;
-  readonly signal?: HumanGateSignal;
-}
+export type { HumanGateObservation };
 
 export interface HumanWorkflowReplayInput {
   readonly runId: string;
@@ -50,6 +42,8 @@ export function replayHumanWorkflowGate(input: HumanWorkflowReplayInput): HumanW
   const initialGraph = replayWorkflowGraph(document, input.contentDigest, input.ledger);
   const existingRecord = input.ledger.records.find((record) => record.nodeId === input.nodeId);
 
+  const observations = snapshotObservations(input.observations);
+
   let state: HumanGateState;
   if (input.priorState) {
     state = gateStateSchema.parse(input.priorState);
@@ -76,19 +70,14 @@ export function replayHumanWorkflowGate(input: HumanWorkflowReplayInput): HumanW
   } else {
     if (existingRecord) throw new Error('Recorded human node requires its restored gate state');
     if (!initialGraph.ready.includes(node.id)) throw new Error('Human node is not ready');
-    const firstObservation = input.observations[0];
+    const firstObservation = observations[0];
     if (!firstObservation) throw new Error('A start observation is required');
     state = startHumanGate(input.runId, node, firstObservation.at);
   }
 
   let nextState = state;
-  let lastObservedAt: number | undefined;
-  for (const observation of input.observations) {
-    if (lastObservedAt !== undefined && observation.at < lastObservedAt) {
-      throw new Error('Observation time precedes previous observation');
-    }
+  for (const observation of observations) {
     nextState = transitionHumanGate(nextState, observation.at, observation.signal);
-    lastObservedAt = observation.at;
   }
 
   let ledger = input.ledger;
