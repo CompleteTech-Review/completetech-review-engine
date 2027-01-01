@@ -233,62 +233,80 @@ export function scoreFeedbackPrecisionSeries(
     throw new FeedbackPrecisionError('too_many');
   }
   // Snapshot validated fields before processing signals, including later observations.
-  const cleanFindings = findings.map((finding) => {
+  const cleanFindings: (FeedbackFinding & {
+    modelProvenance: {
+      provider: string | null;
+      model: string | null;
+      modelRevision: string | null;
+    } | null;
+  })[] = [];
+  for (let index = 0; index < findings.length; index++) {
+    if (!(index in findings)) throw new FeedbackPrecisionError('finding');
+    const finding = findings[index]!;
     const parsed = FeedbackFindingSchema.safeParse(finding);
     if (!parsed.success) throw new FeedbackPrecisionError('finding');
     const provenance = finding.modelProvenance;
+    let cleanProvenance: (typeof cleanFindings)[number]['modelProvenance'] = null;
     if (provenance !== null && provenance !== undefined) {
+      const provenanceRunId = provenance.reviewRunId;
+      const provider = provenance.provider;
+      const model = provenance.model;
+      const modelRevision = provenance.modelRevision;
       if (
         typeof provenance !== 'object' ||
-        provenance.reviewRunId !== parsed.data.reviewRunId ||
-        [provenance.provider, provenance.model, provenance.modelRevision].some(invalidDimension)
+        provenanceRunId !== parsed.data.reviewRunId ||
+        [provider, model, modelRevision].some(invalidDimension)
       ) {
         throw new FeedbackPrecisionError('provenance');
       }
+      cleanProvenance = {
+        provider: provider ?? null,
+        model: model ?? null,
+        modelRevision: modelRevision ?? null,
+      };
     }
-    return {
+    cleanFindings.push({
       ...parsed.data,
-      modelProvenance:
-        provenance === null || provenance === undefined
-          ? null
-          : {
-              provider: provenance.provider ?? null,
-              model: provenance.model ?? null,
-              modelRevision: provenance.modelRevision ?? null,
-            },
-    };
-  });
-  const cleanSignals = signalInputs.map((input) => {
+      modelProvenance: cleanProvenance,
+    });
+  }
+  const cleanSignals: CapturedFeedbackSignal[] = [];
+  for (let index = 0; index < signalInputs.length; index++) {
+    if (!(index in signalInputs)) throw new FeedbackPrecisionError('signal');
+    const input = signalInputs[index];
     const parsed = CapturedFeedbackSignalSchema.safeParse(input);
     if (!parsed.success) throw new FeedbackPrecisionError('signal');
-    return parsed.data;
-  });
+    cleanSignals.push(parsed.data);
+  }
   scoreFeedbackPrecision(cleanFindings, cleanSignals);
   const knownRuns = new Set(cleanFindings.map((finding) => finding.reviewRunId));
   const runs = new Map<string, Omit<FeedbackRunMetadata, 'reviewRunId'>>();
-  for (const input of runInputs) {
-    if (
-      input === null ||
-      typeof input !== 'object' ||
-      !CapturedFeedbackSignalSchema.shape.reviewRunId.safeParse(input.reviewRunId).success
-    ) {
+  for (let index = 0; index < runInputs.length; index++) {
+    if (!(index in runInputs)) throw new FeedbackPrecisionError('run');
+    const input = runInputs[index];
+    const reviewRunId = input?.reviewRunId;
+    const parsedRunId = CapturedFeedbackSignalSchema.shape.reviewRunId.safeParse(reviewRunId);
+    if (input === null || typeof input !== 'object' || !parsedRunId.success) {
       throw new FeedbackPrecisionError('run');
     }
-    if (!knownRuns.has(input.reviewRunId)) throw new FeedbackPrecisionError('unknown_run');
-    if (runs.has(input.reviewRunId)) throw new FeedbackPrecisionError('duplicate_run');
+    const capturedRunId = parsedRunId.data;
     const { preset } = input;
+    if (!knownRuns.has(capturedRunId)) throw new FeedbackPrecisionError('unknown_run');
+    if (runs.has(capturedRunId)) throw new FeedbackPrecisionError('duplicate_run');
     if (invalidDimension(preset)) throw new FeedbackPrecisionError('run');
-    runs.set(input.reviewRunId, { preset: preset ?? null });
+    runs.set(capturedRunId, { preset: preset ?? null });
   }
-  const observations = boundaries
-    .map((boundary) => {
-      if (!CapturedFeedbackSignalSchema.shape.occurredAt.safeParse(boundary).success) {
-        throw new FeedbackPrecisionError('boundary');
-      }
-      const at = instant(boundary);
-      return { at, asOf: canonical(at) };
-    })
-    .sort((a, b) => compareInstants(a.at, b.at));
+  const observations: { at: Instant; asOf: string }[] = [];
+  for (let index = 0; index < boundaries.length; index++) {
+    if (!(index in boundaries)) throw new FeedbackPrecisionError('boundary');
+    const boundary = boundaries[index]!;
+    if (!CapturedFeedbackSignalSchema.shape.occurredAt.safeParse(boundary).success) {
+      throw new FeedbackPrecisionError('boundary');
+    }
+    const at = instant(boundary);
+    observations.push({ at, asOf: canonical(at) });
+  }
+  observations.sort((a, b) => compareInstants(a.at, b.at));
   for (let i = 1; i < observations.length; i++) {
     if (compareInstants(observations[i - 1]!.at, observations[i]!.at) === 0) {
       throw new FeedbackPrecisionError('duplicate_boundary');

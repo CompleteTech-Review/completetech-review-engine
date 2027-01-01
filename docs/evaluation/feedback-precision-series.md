@@ -21,6 +21,11 @@ contributes at most one verdict to each observation, and undetermined findings
 are retained; precision is null when there are no decisive verdicts. Redelivery
 receipt times use the earliest receipt visible at the observation boundary.
 
+Finding attribution and run identity are captured once before grouping, so
+validation and grouping use the same values even if caller supplied getters or
+later input processing mutates source metadata. Sparse findings, signals, runs
+and boundaries are rejected with `FeedbackPrecisionError`.
+
 Groups sort by agent, preset, provider, model and revision (null first), then
 observations sort by time. Empty findings or boundaries produce no points.
 The series accepts at most 100,000 findings, signals, runs or boundaries, and
