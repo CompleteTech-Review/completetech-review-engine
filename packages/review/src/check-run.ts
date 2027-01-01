@@ -252,18 +252,27 @@ export function createAggregateCheckLifecycle(
       ? undefined
       : validateQueuedEstimate(options.queuedEstimate, runId, headSha);
   const now = options.now ?? (() => new Date());
+  function parseTimestamp(value: unknown): number {
+    if (typeof value !== 'string' || !TIMESTAMP.test(value)) {
+      throw new CheckRunLifecycleError('configuration', 'clock did not return a valid timestamp');
+    }
+    const ms = Date.parse(value);
+    if (!Number.isFinite(ms) || new Date(ms).toISOString() !== value) {
+      throw new CheckRunLifecycleError('configuration', 'clock did not return a valid timestamp');
+    }
+    return ms;
+  }
   function timestamp(): string {
-    let value: string;
+    let value: unknown;
     try {
       value = now().toISOString();
     } catch {
       throw new CheckRunLifecycleError('configuration', 'clock did not return a valid timestamp');
     }
-    if (!TIMESTAMP.test(value)) {
-      throw new CheckRunLifecycleError('configuration', 'clock did not return a valid timestamp');
-    }
-    return value;
+    parseTimestamp(value);
+    return value as string;
   }
+  let startedAtMs: number | undefined;
   let status: CheckRunStatus | 'unstarted' | 'create_uncertain' | 'update_uncertain' = 'unstarted';
   let checkRunId: number | undefined;
   if (options.existing) {
@@ -377,6 +386,9 @@ export function createAggregateCheckLifecycle(
         const record = verify(response, to, checkRunId, conclusion);
         checkRunId = record.id;
         status = to;
+        if (request.status === 'in_progress') {
+          startedAtMs = parseTimestamp(request.started_at);
+        }
         return record;
       } catch (error) {
         status = to === 'queued' ? 'create_uncertain' : 'update_uncertain';
@@ -461,13 +473,22 @@ export function createAggregateCheckLifecycle(
       const conclusion = check.conclusion;
       return step(
         'completed',
-        () => ({
-          status: 'completed',
-          conclusion,
-          completed_at: timestamp(),
-          details_url: detailsUrl,
-          output,
-        }),
+        () => {
+          const completedAt = timestamp();
+          if (startedAtMs !== undefined && parseTimestamp(completedAt) < startedAtMs) {
+            throw new CheckRunLifecycleError(
+              'configuration',
+              'completion timestamp cannot be earlier than start timestamp',
+            );
+          }
+          return {
+            status: 'completed',
+            conclusion,
+            completed_at: completedAt,
+            details_url: detailsUrl,
+            output,
+          };
+        },
         signal,
         annotations,
       );
