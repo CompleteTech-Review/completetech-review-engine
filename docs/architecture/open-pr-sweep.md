@@ -55,3 +55,11 @@ telemetry and reliable alert routing, and establish durable ordered continuity f
 production; the operating owner must select cadence and destinations and verify
 live exports and notification delivery. Until then neither acceptance criterion is
 proven in production.
+
+Reader ports are captured once at the start of each run so the coordinator keeps
+the existing choice between a complete paged reader set and legacy iterators.
+If reading any selected reader or enqueue port throws, that run returns exactly
+one failure with zero admissions and reuses. It does not fall back to another
+reader mode, and the next scheduled tick can retry port selection. The failed
+result is still sent through the normal report and report-error fallback path;
+because it is incomplete, it breaks the consecutive missed-work reporting streak.
