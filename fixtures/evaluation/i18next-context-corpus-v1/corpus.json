@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "missing-context-with-base-and-other-namespace-lookalike",
+      "input": {
+        "file": "locales/fr/common.json",
+        "requirements": [
+          {
+            "namespace": "common",
+            "baseKey": "greeting",
+            "context": "formal",
+            "resourceKey": "greeting_formal"
+          }
+        ],
+        "target": [
+          { "namespace": "common", "complete": true, "keys": ["greeting", "greeting_informal"] },
+          { "namespace": "account", "complete": true, "keys": ["greeting_formal"] }
+        ]
+      },
+      "expected": [
+        {
+          "code": "missing-context-variant",
+          "namespace": "common",
+          "resourceKey": "greeting_formal"
+        }
+      ]
+    },
+    {
+      "id": "corrected-context-entry",
+      "input": {
+        "file": "locales/fr/common.json",
+        "requirements": [
+          {
+            "namespace": "common",
+            "baseKey": "greeting",
+            "context": "formal",
+            "resourceKey": "greeting_formal"
+          }
+        ],
+        "target": [
+          { "namespace": "common", "complete": true, "keys": ["greeting", "greeting_formal"] }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "opaque-caller-resolved-dotted-key-present",
+      "input": {
+        "file": "locales/fr/menu.json",
+        "requirements": [
+          {
+            "namespace": "menu",
+            "baseKey": "menu.item",
+            "context": "short",
+            "resourceKey": "menu.item_short"
+          }
+        ],
+        "target": [
+          { "namespace": "menu", "complete": true, "keys": ["menu.item", "menu.item_short"] }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "ambiguous-resource-key-mapping",
+      "input": {
+        "file": "locales/fr/common.json",
+        "requirements": [
+          {
+            "namespace": "common",
+            "baseKey": "greeting",
+            "context": "formal",
+            "resourceKey": "greeting_shared"
+          },
+          {
+            "namespace": "common",
+            "baseKey": "greeting",
+            "context": "casual",
+            "resourceKey": "greeting_shared"
+          }
+        ],
+        "target": [{ "namespace": "common", "complete": true, "keys": ["greeting_shared"] }]
+      },
+      "expected": [
+        { "code": "ambiguous-key-mapping", "namespace": "common", "resourceKey": "greeting_shared" }
+      ]
+    },
+    {
+      "id": "incomplete-namespace-is-unknown",
+      "input": {
+        "file": "locales/fr/account.json",
+        "requirements": [
+          {
+            "namespace": "account",
+            "baseKey": "status",
+            "context": "admin",
+            "resourceKey": "status_admin"
+          }
+        ],
+        "target": [{ "namespace": "account", "complete": false, "keys": ["status"] }]
+      },
+      "expected": [
+        { "code": "unknown-context-variant", "namespace": "account", "resourceKey": "status_admin" }
+      ]
+    },
+    {
+      "id": "complete-namespace-missing-context-is-not-unknown",
+      "input": {
+        "file": "locales/fr/account.json",
+        "requirements": [
+          {
+            "namespace": "account",
+            "baseKey": "status",
+            "context": "admin",
+            "resourceKey": "status_admin"
+          }
+        ],
+        "target": [{ "namespace": "account", "complete": true, "keys": ["status"] }]
+      },
+      "expected": [
+        { "code": "missing-context-variant", "namespace": "account", "resourceKey": "status_admin" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "description": "Fictional file metadata coverage observations with independently authored missing-category labels.",
+  "cases": [
+    {
+      "id": "license-only",
+      "inventory": ["src/license-only.ts"],
+      "observations": [
+        { "path": "src/license-only.ts", "hasLicense": true, "hasCopyright": false }
+      ],
+      "complete": true,
+      "provenance": { "origin": "executed", "tool": "reuse", "version": "4.0.3" },
+      "expected": [{ "path": "src/license-only.ts", "category": "copyright" }]
+    },
+    {
+      "id": "copyright-only",
+      "inventory": ["src/copyright-only.ts"],
+      "observations": [
+        { "path": "src/copyright-only.ts", "hasLicense": false, "hasCopyright": true }
+      ],
+      "complete": true,
+      "provenance": { "origin": "executed", "tool": "reuse", "version": "4.0.3" },
+      "expected": [{ "path": "src/copyright-only.ts", "category": "license" }]
+    },
+    {
+      "id": "fully-annotated",
+      "inventory": ["src/complete.ts"],
+      "observations": [{ "path": "src/complete.ts", "hasLicense": true, "hasCopyright": true }],
+      "complete": true,
+      "provenance": { "origin": "executed", "tool": "reuse", "version": "4.0.3" },
+      "expected": []
+    },
+    {
+      "id": "unannotated",
+      "inventory": ["src/unannotated.ts"],
+      "observations": [
+        { "path": "src/unannotated.ts", "hasLicense": false, "hasCopyright": false }
+      ],
+      "complete": true,
+      "provenance": { "origin": "executed", "tool": "reuse", "version": "4.0.3" },
+      "expected": [
+        { "path": "src/unannotated.ts", "category": "license" },
+        { "path": "src/unannotated.ts", "category": "copyright" }
+      ]
+    },
+    {
+      "id": "complete-inventory-unobserved",
+      "inventory": ["src/a/index.ts", "src/b/index.ts"],
+      "observations": [{ "path": "src/a/index.ts", "hasLicense": true, "hasCopyright": true }],
+      "complete": true,
+      "provenance": { "origin": "caller_claimed", "tool": "reuse", "version": "4.0.3" },
+      "expected": [
+        { "path": "src/b/index.ts", "category": "license" },
+        { "path": "src/b/index.ts", "category": "copyright" }
+      ]
+    },
+    {
+      "id": "incomplete-inventory-unobserved",
+      "inventory": ["src/a/index.ts", "src/b/index.ts"],
+      "observations": [{ "path": "src/a/index.ts", "hasLicense": true, "hasCopyright": true }],
+      "complete": false,
+      "provenance": { "origin": "executed", "tool": "reuse", "version": "4.0.3" },
+      "unavailable": true,
+      "expected": []
+    },
+    {
+      "id": "invalid-provenance",
+      "inventory": ["src/invalid.ts"],
+      "observations": [{ "path": "src/invalid.ts", "hasLicense": true, "hasCopyright": true }],
+      "complete": true,
+      "provenance": { "origin": "executed", "tool": "reuse", "version": "" },
+      "unavailable": true,
+      "expected": []
+    }
+  ]
+}

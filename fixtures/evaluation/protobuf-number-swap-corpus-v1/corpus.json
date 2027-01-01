@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "description": "Synthetic normalized protobuf inventories with independently authored exact field-transition labels.",
+  "cases": [
+    {
+      "id": "qualified-moves-and-swap",
+      "before": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "acme.v1.Record",
+            "fields": [
+              {
+                "number": 1,
+                "name": "id",
+                "type": "string",
+                "source": { "file": "proto/record.proto", "line": 4 }
+              },
+              {
+                "number": 2,
+                "name": "left",
+                "type": "int32",
+                "source": { "file": "proto/record.proto", "line": 5 }
+              },
+              {
+                "number": 3,
+                "name": "right",
+                "type": "int32",
+                "source": { "file": "proto/record.proto", "line": 6 }
+              },
+              { "number": 4, "name": "stable", "type": "bool" },
+              { "number": 5, "name": "payload", "type": "string" }
+            ]
+          },
+          {
+            "fullName": "beta.v1.Record",
+            "fields": [{ "number": 1, "name": "id", "type": "string" }]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "beta.v1.Record",
+            "fields": [{ "number": 8, "name": "id", "type": "string" }]
+          },
+          {
+            "fullName": "acme.v1.Record",
+            "fields": [
+              {
+                "number": 9,
+                "name": "id",
+                "type": "string",
+                "source": { "file": "proto/record.proto", "line": 12 }
+              },
+              {
+                "number": 3,
+                "name": "left",
+                "type": "int32",
+                "source": { "file": "proto/record.proto", "line": 13 }
+              },
+              {
+                "number": 2,
+                "name": "right",
+                "type": "int32",
+                "source": { "file": "proto/record.proto", "line": 14 }
+              },
+              { "number": 4, "name": "stable", "type": "bool" },
+              { "number": 5, "name": "payload", "type": "bytes" }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "fullName": "acme.v1.Record",
+          "kind": "renumbered",
+          "fieldName": "id",
+          "beforeNumber": 1,
+          "afterNumber": 9
+        },
+        {
+          "fullName": "acme.v1.Record",
+          "kind": "swap",
+          "fieldName": "left",
+          "beforeNumber": 2,
+          "afterNumber": 3
+        },
+        {
+          "fullName": "acme.v1.Record",
+          "kind": "swap",
+          "fieldName": "right",
+          "beforeNumber": 3,
+          "afterNumber": 2
+        },
+        {
+          "fullName": "beta.v1.Record",
+          "kind": "renumbered",
+          "fieldName": "id",
+          "beforeNumber": 1,
+          "afterNumber": 8
+        }
+      ]
+    },
+    {
+      "id": "incomplete-inventory-and-message",
+      "before": {
+        "status": "incomplete",
+        "messages": [
+          {
+            "fullName": "acme.v1.Partial",
+            "incomplete": true,
+            "source": { "file": "proto/partial.proto", "line": 1 },
+            "fields": [{ "number": 7, "name": "token", "type": "string" }]
+          },
+          {
+            "fullName": "acme.v1.BeforeOnly",
+            "fields": [{ "number": 1, "name": "id", "type": "string" }]
+          }
+        ]
+      },
+      "after": {
+        "status": "complete",
+        "messages": [
+          {
+            "fullName": "acme.v1.Partial",
+            "fields": [{ "number": 11, "name": "token", "type": "string" }]
+          },
+          {
+            "fullName": "acme.v1.AfterOnly",
+            "fields": [{ "number": 2, "name": "id", "type": "string" }]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "fullName": "acme.v1.Partial",
+          "kind": "renumbered",
+          "fieldName": "token",
+          "beforeNumber": 7,
+          "afterNumber": 11
+        }
+      ]
+    }
+  ]
+}

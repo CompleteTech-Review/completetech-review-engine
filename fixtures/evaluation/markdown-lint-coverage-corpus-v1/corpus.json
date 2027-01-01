@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "markdown-lint-coverage-corpus-v1",
+  "agentId": "docsmith",
+  "normalizer": "normalizeMarkdownLintEvidence",
+  "trustedProvenance": { "toolName": "markdownlint", "toolVersion": "0.35.0", "tier": 0 },
+  "cases": [
+    {
+      "id": "multiline-warning-crosses-second-hunk",
+      "description": "An inclusive multi-line warning intersects the second of two separated changed ranges.",
+      "reviewedFiles": ["docs/guide.md"],
+      "changedFiles": [
+        {
+          "path": "docs/guide.md",
+          "lines": [
+            { "start": 4, "end": 4 },
+            { "start": 12, "end": 13 }
+          ]
+        }
+      ],
+      "diagnostics": [
+        {
+          "path": "docs/guide.md",
+          "ruleId": "MD013",
+          "startLine": 10,
+          "endLine": 14,
+          "excerpt": "PRIVATE EXCERPT",
+          "message": "Long line",
+          "fixInfo": { "insertText": "PRIVATE FIX" },
+          "suggestedFix": "Rewrite this"
+        }
+      ],
+      "expected": [
+        {
+          "ruleId": "MD013",
+          "path": "docs/guide.md",
+          "startLine": 10,
+          "endLine": 14,
+          "change": "changed_line"
+        }
+      ],
+      "expectedStatus": "findings"
+    },
+    {
+      "id": "reviewed-unchanged-file-diagnostic",
+      "description": "A diagnostic in a reviewed file absent from the changed-file list is retained and labeled unchanged_file.",
+      "reviewedFiles": ["docs/guide.md", "docs/reference.md"],
+      "changedFiles": [{ "path": "docs/guide.md", "lines": [{ "start": 8, "end": 8 }] }],
+      "diagnostics": [
+        {
+          "path": "docs/reference.md",
+          "ruleId": "MD022",
+          "startLine": 6,
+          "endLine": 7,
+          "excerpt": "PRIVATE EXCERPT",
+          "suggestedFix": "PRIVATE FIX"
+        }
+      ],
+      "expected": [
+        {
+          "ruleId": "MD022",
+          "path": "docs/reference.md",
+          "startLine": 6,
+          "endLine": 7,
+          "change": "unchanged_file"
+        }
+      ],
+      "expectedStatus": "findings"
+    },
+    {
+      "id": "complete-empty-review",
+      "description": "Explicit complete inventories with no diagnostics yield a clean review.",
+      "reviewedFiles": ["README.md"],
+      "changedFiles": [{ "path": "README.md", "lines": [{ "start": 1, "end": 2 }] }],
+      "diagnostics": [],
+      "expected": [],
+      "expectedStatus": "clean"
+    },
+    {
+      "id": "missing-reviewed-file-inventory",
+      "description": "Diagnostics without the reviewed-file inventory produce unavailable evidence.",
+      "changedFiles": [],
+      "diagnostics": [],
+      "expected": [],
+      "expectedStatus": "unavailable"
+    },
+    {
+      "id": "missing-diagnostic-output",
+      "description": "A reviewed inventory without diagnostic output produces unavailable evidence.",
+      "reviewedFiles": ["README.md"],
+      "changedFiles": [],
+      "expected": [],
+      "expectedStatus": "unavailable"
+    },
+    {
+      "id": "caller-claimed-execution",
+      "description": "Caller-claimed execution is rejected despite trusted-shaped provenance and complete-looking inputs.",
+      "origin": "caller_claimed",
+      "reviewedFiles": ["README.md"],
+      "changedFiles": [],
+      "diagnostics": [],
+      "expected": [],
+      "expectedStatus": "rejected"
+    }
+  ]
+}

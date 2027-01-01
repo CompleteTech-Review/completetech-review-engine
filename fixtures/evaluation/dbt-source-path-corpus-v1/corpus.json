@@ -1,0 +1,304 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "dbt-source-path-corpus-v1",
+  "cases": [
+    {
+      "id": "diamond-two-head-routes",
+      "base": {
+        "nodes": [
+          {
+            "unique_id": "model.pkg.root",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["model.pkg.left", "model.pkg.right"]
+            }
+          },
+          {
+            "unique_id": "model.pkg.left",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["model.pkg.join"]
+            }
+          },
+          {
+            "unique_id": "model.pkg.right",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["model.pkg.join"]
+            }
+          },
+          {
+            "unique_id": "model.pkg.join",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": []
+            }
+          }
+        ],
+        "sources": [
+          {
+            "unique_id": "source.pkg.s"
+          }
+        ]
+      },
+      "head": {
+        "nodes": [
+          {
+            "unique_id": "model.pkg.root",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["model.pkg.left", "model.pkg.right"]
+            }
+          },
+          {
+            "unique_id": "model.pkg.left",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["model.pkg.join"]
+            }
+          },
+          {
+            "unique_id": "model.pkg.right",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["model.pkg.join"]
+            }
+          },
+          {
+            "unique_id": "model.pkg.join",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["source.pkg.s"]
+            }
+          }
+        ],
+        "sources": [
+          {
+            "unique_id": "source.pkg.s"
+          }
+        ]
+      },
+      "expectedRelationships": [
+        {
+          "model_id": "model.pkg.join",
+          "source_id": "source.pkg.s"
+        },
+        {
+          "model_id": "model.pkg.left",
+          "source_id": "source.pkg.s"
+        },
+        {
+          "model_id": "model.pkg.right",
+          "source_id": "source.pkg.s"
+        },
+        {
+          "model_id": "model.pkg.root",
+          "source_id": "source.pkg.s"
+        }
+      ],
+      "expectedDeclarations": []
+    },
+    {
+      "id": "unused-added-declaration",
+      "base": {
+        "nodes": [
+          {
+            "unique_id": "model.pkg.keep",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": []
+            }
+          }
+        ],
+        "sources": []
+      },
+      "head": {
+        "nodes": [
+          {
+            "unique_id": "model.pkg.keep",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": []
+            }
+          }
+        ],
+        "sources": [
+          {
+            "unique_id": "source.pkg.unused"
+          }
+        ]
+      },
+      "expectedRelationships": [],
+      "expectedDeclarations": [
+        {
+          "change": "added",
+          "source_id": "source.pkg.unused"
+        }
+      ]
+    },
+    {
+      "id": "rerouted-existing-relationship",
+      "base": {
+        "nodes": [
+          {
+            "unique_id": "model.pkg.root",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["model.pkg.mid"]
+            }
+          },
+          {
+            "unique_id": "model.pkg.mid",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["source.pkg.old"]
+            }
+          }
+        ],
+        "sources": [
+          {
+            "unique_id": "source.pkg.old"
+          },
+          {
+            "unique_id": "source.pkg.new"
+          }
+        ]
+      },
+      "head": {
+        "nodes": [
+          {
+            "unique_id": "model.pkg.root",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["model.pkg.mid"]
+            }
+          },
+          {
+            "unique_id": "model.pkg.mid",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["source.pkg.new"]
+            }
+          }
+        ],
+        "sources": [
+          {
+            "unique_id": "source.pkg.old"
+          },
+          {
+            "unique_id": "source.pkg.new"
+          }
+        ]
+      },
+      "expectedRelationships": [
+        {
+          "model_id": "model.pkg.mid",
+          "source_id": "source.pkg.new"
+        },
+        {
+          "model_id": "model.pkg.root",
+          "source_id": "source.pkg.new"
+        }
+      ],
+      "expectedDeclarations": []
+    },
+    {
+      "id": "unresolved-head-node-unavailable",
+      "base": {
+        "nodes": [
+          {
+            "unique_id": "model.pkg.keep",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": []
+            }
+          }
+        ],
+        "sources": [
+          {
+            "unique_id": "source.pkg.s"
+          }
+        ]
+      },
+      "head": {
+        "nodes": [
+          {
+            "unique_id": "model.pkg.keep",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["model.pkg.missing"]
+            }
+          }
+        ],
+        "sources": [
+          {
+            "unique_id": "source.pkg.s"
+          }
+        ]
+      },
+      "expectedRelationships": [],
+      "expectedDeclarations": [],
+      "unavailable": "Retained model has an unresolved head dependency; its reachability is uncertain."
+    },
+    {
+      "id": "same-model-name-distinct-ids",
+      "base": {
+        "nodes": [
+          {
+            "unique_id": "model.alpha.shared_name",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": []
+            }
+          },
+          {
+            "unique_id": "model.beta.shared_name",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": []
+            }
+          }
+        ],
+        "sources": [
+          {
+            "unique_id": "source.pkg.s"
+          }
+        ]
+      },
+      "head": {
+        "nodes": [
+          {
+            "unique_id": "model.alpha.shared_name",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["source.pkg.s"]
+            }
+          },
+          {
+            "unique_id": "model.beta.shared_name",
+            "resource_type": "model",
+            "depends_on": {
+              "nodes": ["source.pkg.s"]
+            }
+          }
+        ],
+        "sources": [
+          {
+            "unique_id": "source.pkg.s"
+          }
+        ]
+      },
+      "expectedRelationships": [
+        {
+          "model_id": "model.alpha.shared_name",
+          "source_id": "source.pkg.s"
+        },
+        {
+          "model_id": "model.beta.shared_name",
+          "source_id": "source.pkg.s"
+        }
+      ],
+      "expectedDeclarations": []
+    }
+  ]
+}
