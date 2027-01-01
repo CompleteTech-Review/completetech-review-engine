@@ -1,57 +1,23 @@
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
-import {
-  AgentManifestV1Schema,
-  buildSharedSpecialistPrefix,
-  FindingSchema,
-  type Finding,
-} from '@ctr/core';
+import { AgentManifestV1Schema, type AgentManifestV1, type Finding } from '@ctr/core';
 import type { RegistryModelReference, ValidatedAgentManifestRecord } from '@ctr/db';
 import {
   consumeSharedPrContext,
-  ReviewFindingsSchema,
   type SharedPrContextArtifactRepository,
   type TrustedSharedContextReader,
 } from '@ctr/review';
 import type { RegistryInvocation, RegistryRuntime } from './runtime.js';
+import {
+  resolveSpecialistRubricContract,
+  type SpecialistFindingsEnvelope,
+  type SpecialistRubricContract,
+  type TrustedSpecialistRubricBinding,
+} from './specialist-rubric.js';
 
-// The registry compiler only accepts declarative schemas with no Zod checks.
-// Construct this envelope from existing check-free primitives, then apply FindingSchema.
-const spec = ReviewFindingsSchema.shape.findings.element;
-const text = spec.shape.rule;
-const findingEnvelope = spec
-  .omit({
-    rule: true,
-    column: true,
-    scope: true,
-    discriminator: true,
-    source: true,
-  })
-  .extend({
-    id: text,
-    fingerprint: text,
-    agentId: text,
-    evidenceLevel: text,
-    status: text,
-    headSha: text,
-  });
-const envelope = ReviewFindingsSchema.extend({ findings: findingEnvelope.array() });
-type Envelope = {
-  findings: Array<{
-    id: string;
-    fingerprint: string;
-    agentId: string;
-    title: string;
-    body: string;
-    severity: 'blocker' | 'high' | 'medium' | 'low' | 'info';
-    evidenceLevel: string;
-    confidence: number;
-    file: string;
-    line?: number | undefined;
-    status: string;
-    headSha: string;
-  }>;
-};
+export type { TrustedSpecialistRubricBinding };
+
+type Envelope = SpecialistFindingsEnvelope;
 
 /** All fields are server-owned, obtained from committed run binding and trusted policy. */
 export interface TrustedSpecialistStageBinding {
@@ -67,6 +33,8 @@ export interface TrustedSpecialistStageBinding {
   readonly maxOutputTokens: number;
   readonly timeoutMs: number;
   readonly contextBudgetBytes: number;
+  /** Optional explicit offline rubric selection pinned to the validated manifest key and rubricRef. */
+  readonly rubric?: TrustedSpecialistRubricBinding;
 }
 export interface SpecialistStageDependencies {
   readonly reader: TrustedSharedContextReader;
@@ -114,12 +82,18 @@ export async function executeSpecialistStage(
   if (signal?.aborted) return failure('cancelled');
   const startedAt = performance.now();
   let b: TrustedSpecialistStageBinding;
+  let manifestData: AgentManifestV1;
+  let contract: SpecialistRubricContract;
   try {
     // Snapshot before any await; do not let a caller retarget in-flight execution.
     b = structuredClone(binding);
     const manifest = AgentManifestV1Schema.safeParse(b.manifest.document);
+    const resolved = manifest.success
+      ? resolveSpecialistRubricContract(manifest.data, b.rubric)
+      : null;
     if (
       !manifest.success ||
+      resolved === null ||
       b.manifest.key !== manifest.data.key ||
       b.manifest.version !== manifest.data.version ||
       b.manifest.name !== manifest.data.name ||
@@ -144,6 +118,8 @@ export async function executeSpecialistStage(
       !positive(b.contextBudgetBytes, 900_000)
     )
       return failure('failed');
+    manifestData = manifest.data;
+    contract = resolved;
   } catch {
     return failure('failed');
   }
@@ -200,17 +176,12 @@ export async function executeSpecialistStage(
           throw invalid;
         const invocation: RegistryInvocation<Envelope> = Object.freeze({
           promptCompatibility: 'ctr-review/v1',
-          messages: Object.freeze([
-            ...buildSharedSpecialistPrefix(artifact.encodedContext).map((message) =>
-              Object.freeze(message),
-            ),
-            Object.freeze({
-              role: 'user' as const,
-              content: `Agent:${b.manifest.key};Head:${b.headSha};Scope:${b.manifest.document.scope}`,
-            }),
-          ]),
+          messages: contract.buildMessages(artifact.encodedContext, manifestData, b.headSha),
           maxOutputTokens: b.maxOutputTokens,
-          structuredOutput: Object.freeze({ name: 'specialist_findings_v1', schema: envelope }),
+          structuredOutput: Object.freeze({
+            name: contract.schemaName,
+            schema: contract.envelope,
+          }),
         });
         active();
         const tokens = await deps.preflightInputTokens(
@@ -241,6 +212,11 @@ export async function executeSpecialistStage(
           typeof rawUsage !== 'object'
         )
           throw invalid;
+        if (
+          contract.rejectUnknownOutputKeys &&
+          Reflect.ownKeys(rawOutput).some((key) => key !== 'findings')
+        )
+          throw invalid;
         const rawFindings = rawOutput.findings;
         if (!Array.isArray(rawFindings)) throw invalid;
         const findingCount = rawFindings.length;
@@ -261,14 +237,16 @@ export async function executeSpecialistStage(
           throw invalid;
         const findingsSnapshot = new Array<unknown>(findingCount);
         for (let index = 0; index < findingCount; index += 1) {
-          findingsSnapshot[index] = rawFindings[index];
+          const item: unknown = rawFindings[index];
+          if (!contract.rejectUnknownFindingKeys(item)) throw invalid;
+          findingsSnapshot[index] = item;
         }
-        const checkedOutput = envelope.safeParse({ findings: findingsSnapshot });
+        const checkedOutput = contract.envelope.safeParse({ findings: findingsSnapshot });
         if (!checkedOutput.success) throw invalid;
         const findings: Finding[] = [];
         const ids = new Set<string>();
         for (const value of checkedOutput.data.findings) {
-          const parsed = FindingSchema.safeParse(value);
+          const parsed = contract.parseFinding(value);
           if (
             !parsed.success ||
             parsed.data.agentId !== b.manifest.key ||
