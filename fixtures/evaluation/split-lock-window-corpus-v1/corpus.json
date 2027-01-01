@@ -1,0 +1,580 @@
+{
+  "version": 1,
+  "description": "Synthetic caller-normalized split critical-section observations for RaceWatch evaluation. Expected labels are authored independently of compareSplitCriticalSections output. No threads are scheduled and no runtime races are reproduced; all results remain model_inferred.",
+  "cases": [
+    {
+      "id": "intervening-concurrent-writer",
+      "outcome": "window",
+      "description": "Check and update move into separate critical sections, releasing lock-balance across an intervening concurrent writer to the same state.",
+      "before": {
+        "complete": true,
+        "pairs": [
+          {
+            "pairId": "pair-balance-debit",
+            "stateId": "state-balance",
+            "check": {
+              "operationId": "op-check-balance",
+              "kind": "check",
+              "sectionId": "sec-balance-before",
+              "stateId": "state-balance",
+              "locks": ["lock-balance"],
+              "file": "src/ledger.ts",
+              "line": 14
+            },
+            "update": {
+              "operationId": "op-update-balance",
+              "kind": "update",
+              "sectionId": "sec-balance-before",
+              "stateId": "state-balance",
+              "locks": ["lock-balance"],
+              "file": "src/ledger.ts",
+              "line": 18
+            },
+            "writers": []
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "pairs": [
+          {
+            "pairId": "pair-balance-debit",
+            "stateId": "state-balance",
+            "check": {
+              "operationId": "op-check-balance",
+              "kind": "check",
+              "sectionId": "sec-balance-check",
+              "stateId": "state-balance",
+              "locks": ["lock-balance"],
+              "file": "src/ledger.ts",
+              "line": 24
+            },
+            "update": {
+              "operationId": "op-update-balance",
+              "kind": "update",
+              "sectionId": "sec-balance-update",
+              "stateId": "state-balance",
+              "locks": [],
+              "file": "src/ledger.ts",
+              "line": 38
+            },
+            "writers": [
+              {
+                "access": {
+                  "operationId": "op-writer-reconcile",
+                  "kind": "write",
+                  "sectionId": "sec-reconcile",
+                  "stateId": "state-balance",
+                  "locks": [],
+                  "file": "src/ledger.ts",
+                  "line": 52
+                },
+                "concurrent": true,
+                "order": "between"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expectedEvidenceLevel": "model_inferred",
+      "expectedDiagnostics": [
+        {
+          "code": "split-lock-window",
+          "pairId": "pair-balance-debit",
+          "stateId": "state-balance",
+          "lockId": "lock-balance",
+          "checkOperationId": "op-check-balance",
+          "updateOperationId": "op-update-balance",
+          "writerOperationId": "op-writer-reconcile",
+          "check": { "file": "src/ledger.ts", "line": 24 },
+          "update": { "file": "src/ledger.ts", "line": 38 },
+          "writer": { "file": "src/ledger.ts", "line": 52 },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "relocated-source-positions",
+      "outcome": "window",
+      "description": "Pair and writer identities remain stable when check, update, and intervening writer move to different files and line numbers.",
+      "before": {
+        "complete": true,
+        "pairs": [
+          {
+            "pairId": "pair-session-evict",
+            "stateId": "state-session",
+            "check": {
+              "operationId": "op-check-session",
+              "kind": "check",
+              "sectionId": "sec-session-before",
+              "stateId": "state-session",
+              "locks": ["lock-session"],
+              "file": "src/session.ts",
+              "line": 10
+            },
+            "update": {
+              "operationId": "op-update-session",
+              "kind": "update",
+              "sectionId": "sec-session-before",
+              "stateId": "state-session",
+              "locks": ["lock-session"],
+              "file": "src/session.ts",
+              "line": 16
+            },
+            "writers": [
+              {
+                "access": {
+                  "operationId": "op-writer-refresh",
+                  "kind": "write",
+                  "sectionId": "sec-session-refresh-before",
+                  "stateId": "state-session",
+                  "locks": [],
+                  "file": "src/session.ts",
+                  "line": 40
+                },
+                "concurrent": true,
+                "order": "between"
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "pairs": [
+          {
+            "pairId": "pair-session-evict",
+            "stateId": "state-session",
+            "check": {
+              "operationId": "op-check-session",
+              "kind": "check",
+              "sectionId": "sec-session-check-after",
+              "stateId": "state-session",
+              "locks": ["lock-session"],
+              "file": "src/session/check.ts",
+              "line": 112
+            },
+            "update": {
+              "operationId": "op-update-session",
+              "kind": "update",
+              "sectionId": "sec-session-update-after",
+              "stateId": "state-session",
+              "locks": [],
+              "file": "src/session/update.ts",
+              "line": 88
+            },
+            "writers": [
+              {
+                "access": {
+                  "operationId": "op-writer-refresh",
+                  "kind": "write",
+                  "sectionId": "sec-session-refresh-after",
+                  "stateId": "state-session",
+                  "locks": [],
+                  "file": "src/session/refresh.ts",
+                  "line": 45
+                },
+                "concurrent": true,
+                "order": "between"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expectedEvidenceLevel": "model_inferred",
+      "expectedDiagnostics": [
+        {
+          "code": "split-lock-window",
+          "pairId": "pair-session-evict",
+          "stateId": "state-session",
+          "lockId": "lock-session",
+          "checkOperationId": "op-check-session",
+          "updateOperationId": "op-update-session",
+          "writerOperationId": "op-writer-refresh",
+          "check": { "file": "src/session/check.ts", "line": 112 },
+          "update": { "file": "src/session/update.ts", "line": 88 },
+          "writer": { "file": "src/session/refresh.ts", "line": 45 },
+          "evidenceLevel": "model_inferred"
+        }
+      ]
+    },
+    {
+      "id": "outside-writer",
+      "outcome": "no-window",
+      "description": "Check and update split and release lock-quota, but the concurrent writer is strictly outside the check-to-update interval.",
+      "before": {
+        "complete": true,
+        "pairs": [
+          {
+            "pairId": "pair-quota-consume",
+            "stateId": "state-quota",
+            "check": {
+              "operationId": "op-check-quota",
+              "kind": "check",
+              "sectionId": "sec-quota-before",
+              "stateId": "state-quota",
+              "locks": ["lock-quota"],
+              "file": "src/quota.ts",
+              "line": 20
+            },
+            "update": {
+              "operationId": "op-update-quota",
+              "kind": "update",
+              "sectionId": "sec-quota-before",
+              "stateId": "state-quota",
+              "locks": ["lock-quota"],
+              "file": "src/quota.ts",
+              "line": 26
+            },
+            "writers": []
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "pairs": [
+          {
+            "pairId": "pair-quota-consume",
+            "stateId": "state-quota",
+            "check": {
+              "operationId": "op-check-quota",
+              "kind": "check",
+              "sectionId": "sec-quota-check",
+              "stateId": "state-quota",
+              "locks": ["lock-quota"],
+              "file": "src/quota.ts",
+              "line": 22
+            },
+            "update": {
+              "operationId": "op-update-quota",
+              "kind": "update",
+              "sectionId": "sec-quota-update",
+              "stateId": "state-quota",
+              "locks": [],
+              "file": "src/quota.ts",
+              "line": 34
+            },
+            "writers": [
+              {
+                "access": {
+                  "operationId": "op-writer-reset",
+                  "kind": "write",
+                  "sectionId": "sec-quota-reset",
+                  "stateId": "state-quota",
+                  "locks": [],
+                  "file": "src/quota.ts",
+                  "line": 70
+                },
+                "concurrent": true,
+                "order": "outside"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expectedEvidenceLevel": "model_inferred",
+      "expectedDiagnostics": []
+    },
+    {
+      "id": "previously-split-pair",
+      "outcome": "no-window",
+      "description": "Pair was already split with no common lock before the revision, so no new split-lock regression is introduced.",
+      "before": {
+        "complete": true,
+        "pairs": [
+          {
+            "pairId": "pair-cache-fill",
+            "stateId": "state-cache",
+            "check": {
+              "operationId": "op-check-cache",
+              "kind": "check",
+              "sectionId": "sec-cache-check-before",
+              "stateId": "state-cache",
+              "locks": ["lock-cache"],
+              "file": "src/cache.ts",
+              "line": 12
+            },
+            "update": {
+              "operationId": "op-update-cache",
+              "kind": "update",
+              "sectionId": "sec-cache-update-before",
+              "stateId": "state-cache",
+              "locks": [],
+              "file": "src/cache.ts",
+              "line": 28
+            },
+            "writers": []
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "pairs": [
+          {
+            "pairId": "pair-cache-fill",
+            "stateId": "state-cache",
+            "check": {
+              "operationId": "op-check-cache",
+              "kind": "check",
+              "sectionId": "sec-cache-check-after",
+              "stateId": "state-cache",
+              "locks": ["lock-cache"],
+              "file": "src/cache.ts",
+              "line": 15
+            },
+            "update": {
+              "operationId": "op-update-cache",
+              "kind": "update",
+              "sectionId": "sec-cache-update-after",
+              "stateId": "state-cache",
+              "locks": [],
+              "file": "src/cache.ts",
+              "line": 31
+            },
+            "writers": [
+              {
+                "access": {
+                  "operationId": "op-writer-invalidate",
+                  "kind": "write",
+                  "sectionId": "sec-cache-invalidate",
+                  "stateId": "state-cache",
+                  "locks": [],
+                  "file": "src/cache.ts",
+                  "line": 44
+                },
+                "concurrent": true,
+                "order": "between"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expectedEvidenceLevel": "model_inferred",
+      "expectedDiagnostics": []
+    },
+    {
+      "id": "retained-outer-lock",
+      "outcome": "no-window",
+      "description": "Inner lock is released across separate sections, but outer lock lock-outer remains held by both check and update.",
+      "before": {
+        "complete": true,
+        "pairs": [
+          {
+            "pairId": "pair-pool-lease",
+            "stateId": "state-pool",
+            "check": {
+              "operationId": "op-check-pool",
+              "kind": "check",
+              "sectionId": "sec-pool-before",
+              "stateId": "state-pool",
+              "locks": ["lock-outer", "lock-inner"],
+              "file": "src/pool.ts",
+              "line": 30
+            },
+            "update": {
+              "operationId": "op-update-pool",
+              "kind": "update",
+              "sectionId": "sec-pool-before",
+              "stateId": "state-pool",
+              "locks": ["lock-outer", "lock-inner"],
+              "file": "src/pool.ts",
+              "line": 36
+            },
+            "writers": []
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "pairs": [
+          {
+            "pairId": "pair-pool-lease",
+            "stateId": "state-pool",
+            "check": {
+              "operationId": "op-check-pool",
+              "kind": "check",
+              "sectionId": "sec-pool-check",
+              "stateId": "state-pool",
+              "locks": ["lock-outer"],
+              "file": "src/pool.ts",
+              "line": 32
+            },
+            "update": {
+              "operationId": "op-update-pool",
+              "kind": "update",
+              "sectionId": "sec-pool-update",
+              "stateId": "state-pool",
+              "locks": ["lock-outer"],
+              "file": "src/pool.ts",
+              "line": 48
+            },
+            "writers": [
+              {
+                "access": {
+                  "operationId": "op-writer-reap",
+                  "kind": "write",
+                  "sectionId": "sec-pool-reap",
+                  "stateId": "state-pool",
+                  "locks": [],
+                  "file": "src/pool.ts",
+                  "line": 60
+                },
+                "concurrent": true,
+                "order": "between"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "complete",
+      "expectedEvidenceLevel": "model_inferred",
+      "expectedDiagnostics": []
+    },
+    {
+      "id": "atomic-access-inconclusive",
+      "outcome": "unknown",
+      "description": "Update uses an atomic access; atomic observations are unsupported by lock-window comparison and must be reported as inconclusive.",
+      "before": {
+        "complete": true,
+        "pairs": [
+          {
+            "pairId": "pair-counter-step",
+            "stateId": "state-counter",
+            "check": {
+              "operationId": "op-check-counter",
+              "kind": "check",
+              "sectionId": "sec-counter-before",
+              "stateId": "state-counter",
+              "locks": ["lock-counter"],
+              "file": "src/counter.ts",
+              "line": 8
+            },
+            "update": {
+              "operationId": "op-update-counter",
+              "kind": "update",
+              "sectionId": "sec-counter-before",
+              "stateId": "state-counter",
+              "locks": ["lock-counter"],
+              "file": "src/counter.ts",
+              "line": 12
+            },
+            "writers": []
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "pairs": [
+          {
+            "pairId": "pair-counter-step",
+            "stateId": "state-counter",
+            "check": {
+              "operationId": "op-check-counter",
+              "kind": "check",
+              "sectionId": "sec-counter-check",
+              "stateId": "state-counter",
+              "locks": ["lock-counter"],
+              "file": "src/counter.ts",
+              "line": 9
+            },
+            "update": {
+              "operationId": "op-update-counter",
+              "kind": "atomic",
+              "sectionId": "sec-counter-update",
+              "stateId": "state-counter",
+              "locks": [],
+              "file": "src/counter.ts",
+              "line": 17
+            },
+            "writers": []
+          }
+        ]
+      },
+      "expectedStatus": "inconclusive",
+      "expectedEvidenceLevel": "model_inferred",
+      "expectedDiagnostics": [{ "code": "inconclusive" }]
+    },
+    {
+      "id": "ambiguous-ordering-inconclusive",
+      "outcome": "unknown",
+      "description": "Concurrent writer ordering relative to the check-to-update interval is ambiguous and must be reported as inconclusive.",
+      "before": {
+        "complete": true,
+        "pairs": [
+          {
+            "pairId": "pair-inventory-reserve",
+            "stateId": "state-inventory",
+            "check": {
+              "operationId": "op-check-inventory",
+              "kind": "check",
+              "sectionId": "sec-inventory-before",
+              "stateId": "state-inventory",
+              "locks": ["lock-inventory"],
+              "file": "src/inventory.ts",
+              "line": 50
+            },
+            "update": {
+              "operationId": "op-update-inventory",
+              "kind": "update",
+              "sectionId": "sec-inventory-before",
+              "stateId": "state-inventory",
+              "locks": ["lock-inventory"],
+              "file": "src/inventory.ts",
+              "line": 56
+            },
+            "writers": []
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "pairs": [
+          {
+            "pairId": "pair-inventory-reserve",
+            "stateId": "state-inventory",
+            "check": {
+              "operationId": "op-check-inventory",
+              "kind": "check",
+              "sectionId": "sec-inventory-check",
+              "stateId": "state-inventory",
+              "locks": ["lock-inventory"],
+              "file": "src/inventory.ts",
+              "line": 53
+            },
+            "update": {
+              "operationId": "op-update-inventory",
+              "kind": "update",
+              "sectionId": "sec-inventory-update",
+              "stateId": "state-inventory",
+              "locks": [],
+              "file": "src/inventory.ts",
+              "line": 68
+            },
+            "writers": [
+              {
+                "access": {
+                  "operationId": "op-writer-adjust",
+                  "kind": "write",
+                  "sectionId": "sec-inventory-adjust",
+                  "stateId": "state-inventory",
+                  "locks": [],
+                  "file": "src/inventory.ts",
+                  "line": 84
+                },
+                "concurrent": true,
+                "order": "ambiguous"
+              }
+            ]
+          }
+        ]
+      },
+      "expectedStatus": "inconclusive",
+      "expectedEvidenceLevel": "model_inferred",
+      "expectedDiagnostics": [{ "code": "inconclusive" }]
+    }
+  ]
+}
