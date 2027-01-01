@@ -1,0 +1,428 @@
+{
+  "schemaVersion": 1,
+  "corpusId": "pagination-offset-corpus-v1",
+  "checkerVersion": "1.0.0",
+  "scope": "Versioned synthetic pagination offset-work corpus for offline scoring of compareLoopQueryOffsetWork. No network access, database execution, or external services.",
+  "cases": [
+    {
+      "id": "nested-loop-offset-growth-pair",
+      "kind": "measured",
+      "description": "Two query sites in the same function, each requesting 120 rows via small nested loops before and after, with distinct skipped-row deltas.",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-report",
+              "siteIdentity": "list-orders",
+              "functionName": "exportOrders",
+              "file": "src/reports.ts",
+              "line": 18,
+              "multiplicity": "repeated",
+              "loopBounds": [2, 3],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "offset",
+                "pageSize": 20,
+                "startOffset": 0,
+                "offsetStep": 20
+              }
+            },
+            {
+              "functionIdentity": "fn-report",
+              "siteIdentity": "list-invoices",
+              "functionName": "exportOrders",
+              "file": "src/reports.ts",
+              "line": 42,
+              "multiplicity": "repeated",
+              "loopBounds": [2, 2],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "offset",
+                "pageSize": 30,
+                "startOffset": 0,
+                "offsetStep": 30
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-report",
+              "siteIdentity": "list-orders",
+              "functionName": "exportOrders",
+              "file": "src/reports.ts",
+              "line": 28,
+              "multiplicity": "repeated",
+              "loopBounds": [3, 4],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "offset",
+                "pageSize": 10,
+                "startOffset": 0,
+                "offsetStep": 10
+              }
+            },
+            {
+              "functionIdentity": "fn-report",
+              "siteIdentity": "list-invoices",
+              "functionName": "exportOrders",
+              "file": "src/reports.ts",
+              "line": 54,
+              "multiplicity": "repeated",
+              "loopBounds": [2, 3],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "offset",
+                "pageSize": 20,
+                "startOffset": 10,
+                "offsetStep": 20
+              }
+            }
+          ]
+        }
+      },
+      "expectedGrowth": [
+        {
+          "functionIdentity": "fn-report",
+          "siteIdentity": "list-orders",
+          "requestedRows": "120",
+          "beforeSkips": "300",
+          "afterSkips": "660",
+          "skippedRowDelta": "360"
+        },
+        {
+          "functionIdentity": "fn-report",
+          "siteIdentity": "list-invoices",
+          "requestedRows": "120",
+          "beforeSkips": "180",
+          "afterSkips": "360",
+          "skippedRowDelta": "180"
+        }
+      ]
+    },
+    {
+      "id": "shifted-start-offset-growth",
+      "kind": "measured",
+      "description": "Same nested-loop bounds and page size (40 requested rows), with startOffset shifted from 0 to 15.",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-catalog",
+              "siteIdentity": "fetch-products",
+              "functionName": "loadCatalog",
+              "file": "src/catalog.ts",
+              "line": 14,
+              "multiplicity": "repeated",
+              "loopBounds": [2, 2],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "offset",
+                "pageSize": 10,
+                "startOffset": 0,
+                "offsetStep": 10
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-catalog",
+              "siteIdentity": "fetch-products",
+              "functionName": "loadCatalog",
+              "file": "src/catalog.ts",
+              "line": 22,
+              "multiplicity": "repeated",
+              "loopBounds": [2, 2],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "offset",
+                "pageSize": 10,
+                "startOffset": 15,
+                "offsetStep": 10
+              }
+            }
+          ]
+        }
+      },
+      "expectedGrowth": [
+        {
+          "functionIdentity": "fn-catalog",
+          "siteIdentity": "fetch-products",
+          "requestedRows": "40",
+          "beforeSkips": "60",
+          "afterSkips": "120",
+          "skippedRowDelta": "60"
+        }
+      ]
+    },
+    {
+      "id": "zero-iterations-clean",
+      "kind": "measured",
+      "description": "Nested loop with a zero bound executes zero iterations before and after.",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-empty",
+              "siteIdentity": "sync-archived",
+              "functionName": "syncArchived",
+              "file": "src/archive.ts",
+              "line": 9,
+              "multiplicity": "repeated",
+              "loopBounds": [0, 3],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "offset",
+                "pageSize": 10,
+                "startOffset": 50,
+                "offsetStep": 20
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-empty",
+              "siteIdentity": "sync-archived",
+              "functionName": "syncArchived",
+              "file": "src/archive.ts",
+              "line": 15,
+              "multiplicity": "repeated",
+              "loopBounds": [3, 0],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "offset",
+                "pageSize": 10,
+                "startOffset": 100,
+                "offsetStep": 40
+              }
+            }
+          ]
+        }
+      },
+      "expectedGrowth": []
+    },
+    {
+      "id": "unchanged-offset-clean",
+      "kind": "measured",
+      "description": "Unchanged nested-loop offset schedule with identical cumulative skips (225) and requested rows (90).",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-stable",
+              "siteIdentity": "fetch-audit",
+              "functionName": "fetchAudit",
+              "file": "src/audit.ts",
+              "line": 12,
+              "multiplicity": "repeated",
+              "loopBounds": [2, 3],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "offset",
+                "pageSize": 15,
+                "startOffset": 0,
+                "offsetStep": 15
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-stable",
+              "siteIdentity": "fetch-audit",
+              "functionName": "fetchAudit",
+              "file": "src/audit.ts",
+              "line": 19,
+              "multiplicity": "repeated",
+              "loopBounds": [2, 3],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "offset",
+                "pageSize": 15,
+                "startOffset": 0,
+                "offsetStep": 15
+              }
+            }
+          ]
+        }
+      },
+      "expectedGrowth": []
+    },
+    {
+      "id": "non-offset-cursor-excluded",
+      "kind": "excluded",
+      "description": "Conversion from offset pagination to cursor pagination is excluded as an incomparable strategy.",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-feed",
+              "siteIdentity": "page-events",
+              "functionName": "pageEvents",
+              "file": "src/feed.ts",
+              "line": 20,
+              "multiplicity": "repeated",
+              "loopBounds": [2, 2],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "offset",
+                "pageSize": 10,
+                "startOffset": 0,
+                "offsetStep": 10
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-feed",
+              "siteIdentity": "page-events",
+              "functionName": "pageEvents",
+              "file": "src/feed.ts",
+              "line": 31,
+              "multiplicity": "repeated",
+              "loopBounds": [2, 2],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "cursor"
+              }
+            }
+          ]
+        }
+      },
+      "expectedExclusion": {
+        "code": "incomparable-strategy",
+        "reason": "non-offset-strategy",
+        "functionIdentity": "fn-feed",
+        "siteIdentity": "page-events"
+      }
+    },
+    {
+      "id": "differing-requested-totals-excluded",
+      "kind": "excluded",
+      "description": "Requested row total changed from 40 to 80, so the plans are excluded as incomparable.",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-export",
+              "siteIdentity": "page-rows",
+              "functionName": "pageRows",
+              "file": "src/export.ts",
+              "line": 11,
+              "multiplicity": "repeated",
+              "loopBounds": [2, 2],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "offset",
+                "pageSize": 10,
+                "startOffset": 0,
+                "offsetStep": 10
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-export",
+              "siteIdentity": "page-rows",
+              "functionName": "pageRows",
+              "file": "src/export.ts",
+              "line": 24,
+              "multiplicity": "repeated",
+              "loopBounds": [2, 2],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "offset",
+                "pageSize": 20,
+                "startOffset": 0,
+                "offsetStep": 20
+              }
+            }
+          ]
+        }
+      },
+      "expectedExclusion": {
+        "code": "incomparable-strategy",
+        "reason": "requested-row-count-changed",
+        "functionIdentity": "fn-export",
+        "siteIdentity": "page-rows"
+      }
+    },
+    {
+      "id": "unresolved-loop-bound-excluded",
+      "kind": "excluded",
+      "description": "Inner loop bound becomes unresolved (null) after the change, so the case is excluded as missing bounds.",
+      "input": {
+        "before": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-dynamic",
+              "siteIdentity": "scan-items",
+              "functionName": "scanItems",
+              "file": "src/scan.ts",
+              "line": 16,
+              "multiplicity": "repeated",
+              "loopBounds": [2, 3],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "offset",
+                "pageSize": 10,
+                "startOffset": 0,
+                "offsetStep": 10
+              }
+            }
+          ]
+        },
+        "after": {
+          "complete": true,
+          "sites": [
+            {
+              "functionIdentity": "fn-dynamic",
+              "siteIdentity": "scan-items",
+              "functionName": "scanItems",
+              "file": "src/scan.ts",
+              "line": 29,
+              "multiplicity": "repeated",
+              "loopBounds": [2, null],
+              "callsPerIteration": 1,
+              "pagination": {
+                "kind": "offset",
+                "pageSize": 10,
+                "startOffset": 0,
+                "offsetStep": 10
+              }
+            }
+          ]
+        }
+      },
+      "expectedExclusion": {
+        "code": "missing-bounds",
+        "reason": "missing-loop-bound",
+        "functionIdentity": "fn-dynamic",
+        "siteIdentity": "scan-items"
+      }
+    }
+  ]
+}
