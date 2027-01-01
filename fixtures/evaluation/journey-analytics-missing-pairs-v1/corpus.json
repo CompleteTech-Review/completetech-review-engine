@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "eventPairs": [
+    { "pairId": "request", "startEvent": "request_started", "finishEvent": "request_finished" }
+  ],
+  "cases": [
+    {
+      "id": "retry-cycle-unmatched",
+      "scored": true,
+      "before": {
+        "complete": true,
+        "flows": [
+          {
+            "flowId": "checkout",
+            "complete": true,
+            "startStateId": "start",
+            "terminals": [{ "stateId": "done", "kind": "success" }],
+            "transitions": [
+              {
+                "stateId": "start",
+                "actionId": "begin",
+                "nextStateId": "done",
+                "emittedEvents": ["request_started", "request_finished"]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "flows": [
+          {
+            "flowId": "checkout",
+            "complete": true,
+            "startStateId": "start",
+            "terminals": [{ "stateId": "done", "kind": "success" }],
+            "transitions": [
+              {
+                "stateId": "start",
+                "actionId": "begin",
+                "nextStateId": "retry",
+                "emittedEvents": ["request_started"]
+              },
+              {
+                "stateId": "retry",
+                "actionId": "retry",
+                "nextStateId": "retry",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "retry",
+                "actionId": "finish",
+                "nextStateId": "done",
+                "emittedEvents": []
+              }
+            ]
+          }
+        ]
+      },
+      "expected": [
+        {
+          "code": "unmatched-event-pair",
+          "flowId": "checkout",
+          "pairId": "request",
+          "startEvent": "request_started",
+          "finishEvent": "request_finished",
+          "terminalStateId": "done",
+          "terminalKind": "success",
+          "witness": [
+            { "stateId": "start", "actionId": "begin", "nextStateId": "retry" },
+            { "stateId": "retry", "actionId": "finish", "nextStateId": "done" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alternate-balanced-branches-clean",
+      "scored": true,
+      "before": {
+        "complete": true,
+        "flows": [
+          {
+            "flowId": "signup",
+            "complete": true,
+            "startStateId": "start",
+            "terminals": [{ "stateId": "done", "kind": "success" }],
+            "transitions": [
+              {
+                "stateId": "start",
+                "actionId": "old",
+                "nextStateId": "done",
+                "emittedEvents": ["request_started", "request_finished"]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "flows": [
+          {
+            "flowId": "signup",
+            "complete": true,
+            "startStateId": "start",
+            "terminals": [{ "stateId": "done", "kind": "success" }],
+            "transitions": [
+              {
+                "stateId": "start",
+                "actionId": "fast",
+                "nextStateId": "fast-done",
+                "emittedEvents": ["request_started", "request_finished"]
+              },
+              {
+                "stateId": "start",
+                "actionId": "safe",
+                "nextStateId": "safe-done",
+                "emittedEvents": ["request_started"]
+              },
+              {
+                "stateId": "fast-done",
+                "actionId": "join",
+                "nextStateId": "done",
+                "emittedEvents": []
+              },
+              {
+                "stateId": "safe-done",
+                "actionId": "finish",
+                "nextStateId": "done",
+                "emittedEvents": ["request_finished"]
+              }
+            ]
+          }
+        ]
+      },
+      "expected": []
+    },
+    {
+      "id": "missing-emission-unknown",
+      "scored": false,
+      "before": {
+        "complete": true,
+        "flows": [
+          {
+            "flowId": "billing",
+            "complete": true,
+            "startStateId": "start",
+            "terminals": [{ "stateId": "done", "kind": "success" }],
+            "transitions": [
+              {
+                "stateId": "start",
+                "actionId": "complete",
+                "nextStateId": "done",
+                "emittedEvents": ["request_started", "request_finished"]
+              }
+            ]
+          }
+        ]
+      },
+      "after": {
+        "complete": true,
+        "flows": [
+          {
+            "flowId": "billing",
+            "complete": true,
+            "startStateId": "start",
+            "terminals": [{ "stateId": "done", "kind": "success" }],
+            "transitions": [{ "stateId": "start", "actionId": "complete", "nextStateId": "done" }]
+          }
+        ]
+      },
+      "expected": []
+    }
+  ]
+}
